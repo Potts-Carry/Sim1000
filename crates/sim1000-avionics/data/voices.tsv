@@ -1,0 +1,40 @@
+# What the voice says, one saying on a line. needs: the option without which it is never said.
+row	words	needs
+ANN-047	Airspeed	-
+ANN-048	Minimums, minimums	-
+ANN-049	Vertical track	-
+ANN-050	Traffic	-
+ANN-051	Traffic Not Available	-
+ANN-052	Traffic, Traffic	active traffic system
+ANN-053	Traffic System Test	-
+ANN-054	TAS System Test Passed	active traffic system
+ANN-055	TAS System Test Failed	active traffic system
+ANN-056	One o'clock	-
+ANN-056	Two o'clock	-
+ANN-056	Three o'clock	-
+ANN-056	Four o'clock	-
+ANN-056	Five o'clock	-
+ANN-056	Six o'clock	-
+ANN-056	Seven o'clock	-
+ANN-056	Eight o'clock	-
+ANN-056	Nine o'clock	-
+ANN-056	Ten o'clock	-
+ANN-056	Eleven o'clock	-
+ANN-056	Twelve o'clock	-
+ANN-056	No Bearing	-
+ANN-057	High	-
+ANN-057	Low	-
+ANN-057	Same Altitude	-
+ANN-057	Altitude not available	-
+ANN-058	Less than one mile	-
+ANN-058	One Mile	-
+ANN-058	Two Miles	-
+ANN-058	Three Miles	-
+ANN-058	Four Miles	-
+ANN-058	Five Miles	-
+ANN-058	Six Miles	-
+ANN-058	Seven Miles	-
+ANN-058	Eight Miles	-
+ANN-058	Nine Miles	-
+ANN-058	Ten Miles	-
+ANN-058	More than ten miles	-

@@ -1,0 +1,290 @@
+# What the display says when something is wrong, one text on a line.
+# kind: a crew alert (warning, caution, advisory, safe), a system message, or a message of the
+# standby instrument. detail: the sentence after the head of a system message. A name in braces is
+# filled in when the text is shown. needs: the option without which it cannot come.
+row	kind	text	detail	needs
+ANN-028	warning	CO LVL HIGH	-	carbon monoxide detector
+ANN-029	warning	HIGH VOLTS	-	-
+ANN-030	warning	LOW VOLTS	-	-
+ANN-031	warning	OIL PRESSURE	-	-
+ANN-032	warning	USP ACTIVE	-	-
+ANN-033	caution	LOW FUEL L	-	-
+ANN-034	caution	LOW FUEL R	-	-
+ANN-331	caution	LOW FUEL L-R	-	-
+ANN-035	caution	LOW VACUUM	-	vacuum-driven standby gyro
+ANN-036	caution	PROP HEAT	-	propeller heat
+ANN-037	caution	STBY BATT	-	-
+ANN-038	advisory	AP AIL DISC	-	aileron trim servo
+ANN-039	advisory	ESP CONFIG	-	-
+ANN-040	advisory	ESP CONFIG VALID	-	-
+ANN-041	advisory	ESP DEGRADE	-	-
+ANN-042	advisory	ESP FAIL	-	-
+ANN-043	advisory	ESP OFF	-	-
+ANN-044	safe	PROP HEAT	-	propeller heat
+ANN-063	message	ABORT APR	Loss of GPS navigation. Abort approach.	-
+ANN-064	message	ADC1 ALT EC	ADC1 altitude error correction is unavailable	-
+ANN-065	message	ADC1 AS EC	ADC1 airspeed error correction is unavailable.	-
+ANN-066	message	ADC1 SERVICE	ADC1 needs service. Return unit for repair.	-
+ANN-067	message	AHRS MAG DB	AHRS magnetic model database version mismatch.	second AHRS
+ANN-068	message	AHRS1 CAL	AHRS1 calibration version error. Srvc req'd.	-
+ANN-069	message	AHRS1 CONFIG	AHRS1 config error. Config service req'd.	-
+ANN-070	message	AHRS1 GPS	AHRS1 using backup GPS source.	-
+ANN-071	message	AHRS1 GPS	AHRS1 not receiving any GPS information.	-
+ANN-072	message	AHRS1 GPS	AHRS1 not receiving backup GPS information.	-
+ANN-073	message	AHRS1 GPS	AHRS1 operating exclusively in no-GPS mode.	-
+ANN-074	message	AHRS1 SERVICE	AHRS1 Magnetic-field model needs update.	-
+ANN-075	message	AHRS1 TAS	AHRS1 not receiving airspeed.	-
+ANN-076	message	APR ADVISORY	SBAS VNAV not available. Using Baro VNAV.	-
+ANN-077	message	APR DWNGRADE	Approach downgraded.	-
+ANN-078	message	APR INACTV	Approach is not active.	-
+ANN-079	message	ARSPC AHEAD	Airspace ahead less than 10 minutes.	-
+ANN-080	message	ARSPC NEAR	Airspace near – less than 2 nm.	-
+ANN-081	message	ARSPC NEAR	Airspace near and ahead.	-
+ANN-082	message	AUDIO MANIFEST	Audio software mismatch, communication halted.	-
+ANN-083	message	CHECK CRS	Database course for LOC1 / {station} is {course}°.	-
+ANN-084	message	CHECK CRS	Database course for LOC2 / {station} is {course}°.	-
+ANN-085	message	CNFG MODULE	PFD1 configuration module is inoperative.	-
+ANN-086	message	CO DET SRVC	The carbon monoxide detector needs service.	carbon monoxide detector
+ANN-087	message	CO DET FAIL	The carbon monoxide detector is inoperative.	carbon monoxide detector
+ANN-088	message	COM #{unit} INOP - CAL	Check COM calibration.	-
+ANN-089	message	COM #{unit} INOP - CRNT	Check COM current.	-
+ANN-090	message	COM #{unit} INOP - INTRL	Com internal fault.	-
+ANN-091	message	COM #{unit} INOP - SYNTH	COM synthesizer lock fault.	-
+ANN-092	message	COM #{unit} INOP - VOLT	Check COM voltage.	-
+ANN-093	message	COM #{unit} REDUCED TX POWER	COM synthesizer lock fault.	-
+ANN-094	message	COM1 CONFIG	COM1 config error. Config service req'd.	-
+ANN-095	message	COM1 PTT	COM1 push-to-talk key is stuck.	-
+ANN-096	message	COM1 RMT XFR	COM1 remote transfer key is stuck.	-
+ANN-097	message	COM1 MANIFEST	COM1 software mismatch, communication halted.	-
+ANN-098	message	COM1 SERVICE	COM1 needs service. Return unit for repair.	-
+ANN-099	message	COM1 TEMP	COM1 over temp. Reducing transmitter power.	-
+ANN-100	message	COM2 CONFIG	COM2 config error. Config service req'd.	-
+ANN-101	message	COM2 MANIFEST	COM2 software mismatch, communication halted.	-
+ANN-102	message	COM2 PTT	COM2 push-to-talk key is stuck.	-
+ANN-103	message	COM2 RMT XFR	COM2 remote transfer key is stuck.	-
+ANN-104	message	COM2 SERVICE	COM2 needs service. Return unit for repair.	-
+ANN-105	message	COM2 TEMP	COM2 over temp. Reducing transmitter power.	-
+ANN-106	message	CONFIRM BARO QFE	Confirm BARO QFE Reference Elevation	-
+ANN-107	message	COPILOT PRIM PTT KEYSTK	Copilot primary push-to-talk key is stuck.	-
+ANN-108	message	COPILOT SEC PTT KEYSTK	Copilot secondary push-to-talk key is stuck.	-
+ANN-109	message	DATA LOST	Pilot stored data was lost. Recheck settings.	-
+ANN-110	message	DATABASE CHANGE	Verify user modified procedures.	-
+ANN-111	message	DATABASE CHANGE	Verify stored airways.	-
+ANN-112	message	DATABASES EXPIRED	Restart avionics to activate standby databases.	-
+ANN-113	message	DATABASES MISMATCHED	Restart displays to correct mismatch.	-
+ANN-114	message	DB ERR	Database error exists.	-
+ANN-115	message	DB MISMATCH	Navigation database mismatch. Xtalk is off.	-
+ANN-116	message	DB MISMATCH	Obstacle database mismatch.	-
+ANN-117	message	DB MISMATCH	Terrain database mismatch.	-
+ANN-118	message	DIG AUD1 MANIFEST	DIG AUD 1 software mismatch, communication halted.	-
+ANN-119	message	DME CHECK RANGE	DME range disagreement. Check position sensors.	DME
+ANN-120	message	FAILED PATH	A data path has failed.	-
+ANN-121	message	FPL TRUNC	Flight plan has been truncated.	-
+ANN-122	message	FPL WPT LOCK	Flight plan waypoint is locked.	-
+ANN-123	message	FPL WPT MOVE	Flight plan waypoint moved.	-
+ANN-124	message	WLAN MANIFEST	WLAN software mismatch.	-
+ANN-125	message	WLAN CARD ERROR	WLAN not detected in MFD Bottom Slot.	-
+ANN-126	message	G/S1 FAIL	G/S1 is inoperative.	-
+ANN-127	message	G/S1 SERVICE	G/S1 needs service. Return unit for repair.	-
+ANN-128	message	G/S2 FAIL	G/S2 is inoperative.	-
+ANN-129	message	G/S2 SERVICE	G/S2 needs service. Return unit for repair.	-
+ANN-130	message	ADC1 MANIFEST	ADC1 software mismatch, communication halted.	-
+ANN-131	message	DLR CONFIG	DLR config error. Config service req'd.	satellite radio
+ANN-132	message	DLR FAIL	DLR has failed.	satellite radio
+ANN-133	message	DLR MANIFEST	DLR software mismatch, communication halted.	satellite radio
+ANN-134	message	EAU #1 CM INOP - COMM	Check EAU config module connection.	-
+ANN-135	message	EAU #1 CM INOP - TEMP	Check EAU config module cooling.	-
+ANN-136	message	EAU #1 INOP - CAL	Check EAU rigging.	-
+ANN-137	message	EAU #1 INOP - CNFG	Check EAU software and configuration.	-
+ANN-138	message	EAU #1 INOP - INTRL	EAU internal fault.	-
+ANN-139	message	EAU #1 INOP - SENS	Check EAU configuration.	-
+ANN-140	message	EAU #1 INOP - TEMP	Check EAU cooling arrangement.	-
+ANN-141	message	EAU #1 INOP - VOLT	Check EAU voltages.	-
+ANN-142	message	EAU #1 INSPECT REQD	Redundant power supply is not present.	-
+ANN-143	message	EAU1 MANIFEST	EAU1 software mismatch, communication halted.	-
+ANN-144	message	GEO LIMITS	AHRS1 too far North/South, no magnetic compass.	-
+ANN-145	message	AFCS MANIFEST	AFCS software mismatch, communication halted.	-
+ANN-146	message	IAU #{unit} INOP - CRNT	Check IAU current.	-
+ANN-147	message	IAU #{unit} INOP - SERL	Check IAU Serial Communication.	-
+ANN-148	message	IAU #{unit} INOP - VOLT	Check IAU voltages.	-
+ANN-149	message	IAU #{unit} OVER TEMP	Check IAU temperature.	-
+ANN-150	message	IAU1 CONFIG	IAU1 audio config error. Config service req'd.	-
+ANN-151	message	IAU1 CONFIG	IAU1 config error. Config service req'd.	-
+ANN-152	message	IAU1 COOLING	IAU1 temperature too low.	-
+ANN-153	message	IAU1 COOLING	IAU1 over temperature.	-
+ANN-154	message	IAU1 MANIFEST	IAU1 software mismatch, communication halted.	-
+ANN-155	message	IAU1 SERVICE	IAU1 needs service. Return the unit for repair.	-
+ANN-156	message	IAU2 CONFIG	IAU2 audio config error. Config service req'd.	-
+ANN-157	message	IAU2 CONFIG	IAU2 config error. Config service req'd.	-
+ANN-158	message	IAU2 COOLING	IAU2 over temperature.	-
+ANN-159	message	IAU2 COOLING	IAU2 temperature too low.	-
+ANN-160	message	IAU2 MANIFEST	IAU2 software mismatch, communication halted.	-
+ANN-161	message	IAU2 SERVICE	IAU2 needs service. Return the unit for repair.	-
+ANN-162	message	AUD1 AUX MANIFEST	AUD 1 AUX software mismatch, communication halted.	-
+ANN-163	message	AUD1 CONFIG	AUD1 config error. Config service req'd.	-
+ANN-164	message	AUD1 INSPECTION REQUIRED	Redundant power supply is not present.	-
+ANN-165	message	AUD1 FAIL	AUD1 is inoperative.	-
+ANN-166	message	AUD1 MANIFEST	AUD1 software mismatch, communication halted.	-
+ANN-167	message	AUD1 SERVICE	AUD1 needs service. Return unit for repair.	-
+ANN-168	message	MAG1 MANIFEST	MAG1 software mismatch, communication halted.	-
+ANN-169	message	GPS #{unit} INOP - CAL	Calibration Fault.	-
+ANN-170	message	GPS #{unit} INSPECT RQRD - BATT	Check GPS Battery.	-
+ANN-171	message	GPS NAV LOST	Loss of GPS navigation. Enable GPS sensors.	-
+ANN-172	message	GPS NAV LOST	Loss of GPS navigation. GPS fail.	-
+ANN-173	message	GPS NAV LOST	Loss of GPS navigation. Position error.	-
+ANN-174	message	GPS1 SERVICE	GPS1 needs service. Return unit for repair.	-
+ANN-175	message	GPS2 SERVICE	GPS2 needs service. Return unit for repair.	-
+ANN-176	message	AHRS1 MANIFEST	AHRS1 software mismatch, communication halted.	-
+ANN-177	message	TFC CONFIG	TFC config error. Config service req'd.	active traffic system
+ANN-178	message	TFC MANIFEST	TFC software mismatch, communication halted.	active traffic system
+ANN-179	message	XPDR1 MANIFEST	XPDR1 software mismatch, communication halted.	-
+ANN-180	message	HDG FAULT	AHRS1 magnetometer fault has occurred.	-
+ANN-181	message	HOLD EXPIRED	Holding EFC time expired.	-
+ANN-182	message	HW MISMATCH	IAU hardware mismatch. IAU1 communication halted.	-
+ANN-183	message	HW MISMATCH	IAU hardware mismatch. IAU2 communication halted.	-
+ANN-184	message	INSIDE ARSPC	Inside airspace.	-
+ANN-185	message	INVALID ADM	Invalid ADM: ATN communication halted.	data link
+ANN-186	message	LOCKED FPL	Cannot navigate locked flight plan.	-
+ANN-187	message	LOI	GPS integrity lost. Crosscheck with other NAVS.	-
+ANN-188	message	LOSS OF GPS NAVIGATION	Poor Satellite Coverage.	-
+ANN-189	message	LOW BANK ACTIVE	Disengage for approach.	low bank mode
+ANN-190	message	LOW BANK ACTIVE	Disengage for RNP less than 1.0.	low bank mode
+ANN-191	message	LRG MAG VAR	Verify all course angles.	-
+ANN-192	message	LRU CARD1 ERR	LRU card 1 is invalid.	-
+ANN-193	message	LRU CARD1 REM	LRU card 1 was removed. Reinsert card.	-
+ANN-194	message	LRU CARD2 ERR	LRU card 2 is invalid.	-
+ANN-195	message	LRU CARD2 REM	LRU card 2 was removed. Reinsert card.	-
+ANN-196	message	LRU CARD3 ERR	LRU card 3 is invalid.	-
+ANN-197	message	LRU CARD3 REM	LRU card 3 was removed. Reinsert card.	-
+ANN-198	message	LRU CONFIG	LRU config error. Config service req'd.	-
+ANN-199	message	LRU COOLING	LRU has poor cooling. Reducing power usage.	-
+ANN-200	message	LRU DB ERR	LRU multiple database errors exists.	-
+ANN-201	message	LRU DB ERR	LRU obstacle database error exists.	-
+ANN-202	message	LRU DB ERR	LRU terrain database error exists.	-
+ANN-203	message	LRU DB ERR	LRU terrain database missing.	-
+ANN-204	message	LRU FAN FAIL	LRU internal fan failure. Unit needs service.	-
+ANN-205	message	LRU REPLACEMENT	{name}.	-
+ANN-206	message	LRU SERVICE	LRU needs service. Return unit for repair.	-
+ANN-207	message	LRU SOFTWARE	LRU mismatch, communication halted.	-
+ANN-208	message	LRU TERRAIN DSP	LRU Terrain awareness display unavailable.	-
+ANN-209	message	LRU VOLTAGE	LRU has low voltage. Reducing power usage.	-
+ANN-210	message	MANIFEST	MFD1 software mismatch, communication halted.	-
+ANN-211	message	MANIFEST	PFD1 software mismatch, communication halted.	-
+ANN-212	message	MFD SOFTWARE	MFD mismatch, communication halted.	-
+ANN-213	message	MFD TERRAIN DSP	MFD Terrain awareness display unavailable.	-
+ANN-214	message	MFD1 BACKLIGHT CALIBRATION	MFD1 calibration. Return for repair.	-
+ANN-215	message	MFD1 CARD1 ERR	MFD1 card 1 is invalid.	-
+ANN-216	message	MFD1 CARD1 REM	MFD1 card 1 was removed. Reinsert card.	-
+ANN-217	message	MFD1 CARD2 ERR	MFD1 card 2 is invalid.	-
+ANN-218	message	MFD1 CARD2 REM	MFD1 card 2 was removed. Reinsert card.	-
+ANN-219	message	MFD1 CARD3 ERR	MFD1 card 3 is invalid.	-
+ANN-220	message	MFD1 CARD3 REM	MFD1 card 3 was removed. Reinsert card.	-
+ANN-221	message	MFD1 CONFIG	MFD1 config error. Config service req'd.	-
+ANN-222	message	MFD1 COOLING	MFD1 has poor cooling. Reducing power usage.	-
+ANN-223	message	MFD1 DB ERR	MFD1 multiple database errors exists.	-
+ANN-224	message	MFD1 DB ERR	MFD1 obstacle database missing.	-
+ANN-225	message	MFD1 DB ERR	MFD1 terrain database missing.	-
+ANN-226	message	MFD1 KEYSTK	MFD1 {key} is stuck.	-
+ANN-227	message	MFD1 MANIFEST	MFD1 software mismatch, communication halted.	-
+ANN-228	message	MFD1 SERVICE	MFD1 needs service. Return unit for repair.	-
+ANN-229	message	MFD1 VOLTAGE	MFD1 has low voltage. Reducing power usage	-
+ANN-230	message	NAV #{unit} INOP - CAL	Check NAV calibration.	-
+ANN-231	message	NAV #{unit} INOP - CONFIG	Check NAV Software and Config.	-
+ANN-232	message	NAV #{unit} INOP - INTRL	NAV internal fault.	-
+ANN-233	message	NAV #{unit} INOP - SERL	Check NAV Serial Communication.	-
+ANN-234	message	NAV #{unit} INOP - SYNTH	NAV synthesizer lock fault.	-
+ANN-235	message	NAV1 MANIFEST	NAV1 software mismatch, communication halted.	-
+ANN-236	message	NAV1 RMT XFR	NAV1 remote transfer key is stuck.	-
+ANN-237	message	NAV1 SERVICE	NAV1 needs service. Return unit for repair.	-
+ANN-238	message	NAV2 MANIFEST	NAV2 software mismatch, communication halted.	-
+ANN-239	message	NAV2 RMT XFR	NAV2 remote transfer key is stuck.	-
+ANN-240	message	NAV2 SERVICE	NAV2 needs service. Return unit for repair.	-
+ANN-241	message	NON-MAGNETIC UNITS	Non-magnetic NAV ANGLE display units are active.	-
+ANN-242	message	NON WGS84 WPT	Do not use GPS for navigation to {waypoint}	-
+ANN-243	message	NO RUNWAY POSITION DATA	Inhibit Runway Monitor. No runway position data.	runway monitor
+ANN-244	message	PFD1 BACKLIGHT CALIBRATION	PFD1 calibration lost. Return for repair.	-
+ANN-245	message	PFD1 CONFIG	PFD1 config error. Config service req'd.	-
+ANN-246	message	PFD1 COOLING	PFD1 has poor cooling. Reducing power usage.	-
+ANN-247	message	PFD1 CARD1 ERR	PFD1 card 1 is invalid.	-
+ANN-248	message	PFD1 CARD2 ERR	PFD1 card 2 is invalid.	-
+ANN-249	message	PFD1 CARD3 ERR	PFD1 card 3 is invalid.	-
+ANN-250	message	PFD1 CARD1 REM	PFD1 card 1 was removed. Reinsert card.	-
+ANN-251	message	PFD1 CARD2 REM	PFD1 card 2 was removed. Reinsert card.	-
+ANN-252	message	PFD1 CARD3 REM	PFD1 card 3 was removed. Reinsert card.	-
+ANN-253	message	PFD1 DB ERR	PFD1 multiple database errors exists.	-
+ANN-254	message	PFD1 DB ERR	PFD1 obstacle database missing.	-
+ANN-255	message	PFD1 DB ERR	PFD1 terrain database missing.	-
+ANN-256	message	PFD1 KEYSTK	PFD1 {key} is stuck.	-
+ANN-257	message	PFD1 MANIFEST	PFD1 software mismatch, communication halted.	-
+ANN-258	message	PFD1 SERVICE	PFD1 needs service. Return unit for repair.	-
+ANN-259	message	PFD1 TERRAIN DSP	PFD1 Terrain awareness display unavailable.	-
+ANN-260	message	PFD1 VOLTAGE	PFD1 has low voltage. Reducing power usage	-
+ANN-261	message	SCHEDULER {number}	{text}.	-
+ANN-262	message	SLCT FREQ	Select appropriate frequency for approach.	-
+ANN-263	message	SLCT MAG	Select MAGNETIC NAV ANGLE display units.	-
+ANN-264	message	SLCT NAV	Select NAV on CDI for approach.	-
+ANN-265	message	SLCT NON-MAG	Select alternate NAV ANGLE display units.	-
+ANN-266	message	STEEP TURN	Steep turn ahead.	-
+ANN-267	message	LTNG DET FAIL	Lightning Detector has failed.	lightning detector
+ANN-268	message	RUNWAY MONITOR DISABLED	Too far north/south.	runway monitor
+ANN-269	message	RUNWAY MONITOR FAIL	Invalid audio configuration.	runway monitor
+ANN-270	message	RUNWAY MONITOR FAIL	Invalid configurable alerts.	runway monitor
+ANN-271	message	RUNWAY MONITOR FAIL	One or more inputs invalid.	runway monitor
+ANN-272	message	RUNWAY MONITOR INHIBITED	Runway monitor inhibited.	runway monitor
+ANN-273	message	SVS DISABLED	Out of available terrain region.	-
+ANN-274	message	SVS DISABLED	Terrain DB resolution too low.	-
+ANN-275	message	SW MISMATCH	DU software version mismatch. Xtalk is off.	-
+ANN-276	message	SYSTEM CONFIG	SYSTEM config error. Config service req'd.	-
+ANN-277	message	TERRAIN AUD CFG	Trn Awareness audio config error. Service req'd.	-
+ANN-278	message	TERRAIN DISABLED	Terrain Awareness DB resolution too low.	-
+ANN-279	message	TIMER EXPIRD	Timer has expired.	-
+ANN-280	message	TRAFFIC FAIL	Traffic device has failed.	-
+ANN-281	message	TRN AUD FAIL	Trn Awareness audio source unavailable	-
+ANN-282	message	UNABLE V WPT	Can't reach current vertical waypoint.	-
+ANN-283	message	VNV UNAVAILABLE	Excessive crosstrack error.	-
+ANN-284	message	VNV UNAVAILABLE	Excessive track angle error.	-
+ANN-285	message	VNV UNAVAILABLE	Parallel course selected.	-
+ANN-286	message	VNV UNAVAILABLE	Unsupported leg type in flight plan.	-
+ANN-287	message	WPT ARRIVAL	Arriving at waypoint -{waypoint}	-
+ANN-288	message	XPDR1 ADS-B 1090	Datalinik: ADS-B 1090 receiver has failed.	-
+ANN-289	message	XPDR1 ADS-B NO POS	Transponder: ADS-B is not transmitting position.	-
+ANN-290	message	XPDR1 ADS-B NO TX	Transponder: ADS-B out has failed.	-
+ANN-291	message	XPDR1 ADS-B TRFC	Transponder: ADS-B traffic has failed	-
+ANN-292	message	XPDR1 ADS-B UAT	Datalink: ADS-B in UAT receiver has failed.	-
+ANN-293	message	XPDR1 CONFIG	XPDR1 config error. Config service req'd.	-
+ANN-294	message	XPDR1 CSA FAIL	Traffic: ADS-B In traffic alerting has failed.	-
+ANN-295	message	XPDR1 FAIL	XPDR1 is inoperative.	-
+ANN-296	message	XPDR1 FAULT	Datalink: ADS-B in has failed.	-
+ANN-297	message	XPDR1 FIS-B WX	Datalink: FIS-B Weather has failed.	-
+ANN-298	message	XPDR1 GND TEST	Transponder: Ground test mode active.	-
+ANN-299	message	XPDR1 OVER TEMP	Transponder: Transponder over temp.	-
+ANN-300	message	XPDR1 PRES ALT	Transponder: ADS-B no pressure altitude.	-
+ANN-301	message	XPDR1 SERVICE	XPDR1 needs service. Return unit for repair.	-
+ANN-302	message	XPDR1 TEST MODE	Transponder: Test mode active.	-
+ANN-303	message	XPDR1 UNDER TEMP	Transponder: Transponder under temp.	-
+ANN-304	message	XTALK ERROR	A flight display crosstalk error has occurred.	-
+ANN-305	standby	ADC MISCOMPARE	-	-
+ANN-306	standby	ADC MISSING	-	-
+ANN-307	standby	AHRS 1/2: Magnetic model outdated	-	-
+ANN-308	standby	AHRS MISCOMPARE	-	-
+ANN-309	standby	AHRS MISSING	-	-
+ANN-310	standby	AHRS 1/2 not receiving GPS aiding	-	-
+ANN-311	standby	Backlight calibration lost	-	-
+ANN-312	standby	Battery operation warning	-	-
+ANN-313	standby	Battery unavailable: Capacity test	-	-
+ANN-314	standby	Battery unavailable: Communication lost	-	-
+ANN-315	standby	Battery warning: Charge inhibited	-	-
+ANN-316	standby	GPS 1/2 inoperative	-	-
+ANN-317	standby	Key Stuck: Key knob is stuck	-	-
+ANN-318	standby	Max Temp Exceeded	-	-
+ANN-319	standby	Service required	-	-
+ANN-320	standby	Service soon	-	-
+ANN-321	standby	Service soon	-	-
+ANN-322	standby	Service soon	-	-
+ANN-323	standby	Service soon	-	-
+ANN-324	standby	Service soon	-	-
+ANN-325	standby	Service soon	-	-
+ANN-326	standby	Service soon	-	-
+ANN-327	standby	Service soon	-	-
+ANN-328	standby	System is in Battery Mode	-	-
+ANN-329	standby	USB and WiFi Unavailable	-	-

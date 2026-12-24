@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What the voice says.
+
+use crate::table::{TableError, entries};
+
+/// One saying.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Voice<'a> {
+    /// The requirement that states it.
+    pub row: &'a str,
+    /// The words.
+    pub words: &'a str,
+    /// The option without which it is never said.
+    pub needs: Option<&'a str>,
+}
+
+/// Every saying of the table, in its order.
+pub fn voices() -> Result<impl Iterator<Item = Result<Voice<'static>, TableError>>, TableError> {
+    let lines = entries(
+        include_str!("../data/voices.tsv"),
+        ["row", "words", "needs"],
+    )?;
+    Ok(lines.map(|entry| {
+        let [row, words, needs] = entry?.cells;
+        let needs = (needs != "-").then_some(needs);
+        Ok(Voice { row, words, needs })
+    }))
+}

@@ -3,6 +3,8 @@
 //! The tables of this deck against the requirements.
 
 #[cfg(test)]
+mod alerts;
+#[cfg(test)]
 mod pages;
 #[cfg(test)]
 mod requirements;
