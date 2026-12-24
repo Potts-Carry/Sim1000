@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+[package]
+name = "no-alloc"
+description = "Links the pure logic for a processor without an allocator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Only a finished artefact needs an allocator to be there; a library would pass without one.
+[lib]
+crate-type = ["staticlib"]
+test = false
+doctest = false
+
+[dependencies]
+sim1000-avionics = { path = "../../crates/sim1000-avionics" }
+
+[lints]
+workspace = true

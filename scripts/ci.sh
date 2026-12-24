@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+# Everything a commit has to pass before it is merged.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+gate() {
+    echo "==> $*"
+    "$@"
+}
+
+gate cargo fmt --check
+# A feature can bring code in and can take code out.
+for features in "" --all-features; do
+    # shellcheck disable=SC2086
+    gate cargo clippy --locked --workspace --all-targets $features -- -D warnings
+    # shellcheck disable=SC2086
+    gate cargo test --locked --workspace --all-targets $features
+    # shellcheck disable=SC2086
+    gate cargo test --locked --workspace $features --doc
+    # shellcheck disable=SC2086
+    RUSTDOCFLAGS="-D missing_docs -D rustdoc::broken_intra_doc_links" gate cargo doc --locked --workspace --no-deps $features
+done
+gate cargo build --locked --workspace --release
+
+# The checks do not depend on each other. Each keeps its words to itself until its turn.
+logs="$(mktemp -d)"
+trap 'rm -rf "$logs"' EXIT
+running=()
+for check in scripts/check-*.sh; do
+    "$check" > "$logs/${check##*/}" 2>&1 &
+    running+=("$check $!")
+done
+failed=()
+for each in "${running[@]}"; do
+    check="${each% *}"
+    wait "${each##* }" || failed+=("$check")
+    echo "==> $check"
+    cat "$logs/${check##*/}"
+done
+if [ "${#failed[@]}" -gt 0 ]; then
+    echo "ci: failed: ${failed[*]}" >&2
+    exit 1
+fi
+changed="$(git status --porcelain)"
+echo "ci: ok for $(git rev-parse HEAD)${changed:+ with changes that are not committed}"
