@@ -102,7 +102,9 @@ mod trees {
     #[test]
     fn a_tool_may_loop_and_a_test_may_count() {
         let tree = Tree::new("free");
-        tree.write("tool/src/b.rs", &format!("{HEAD}fn b() {{ loop {{}} }}\n"));
+        for file in ["tool/src/b.rs", "logic/build.rs", "logic/examples/b.rs"] {
+            tree.write(file, &format!("{HEAD}fn b() {{ loop {{}} }}\n"));
+        }
         for file in ["logic/src/a/tests.rs", "logic/tests/a.rs"] {
             tree.write(file, &format!("{HEAD}fn b() {{ loop {{ n += 1; }} }}\n"));
         }

@@ -23,7 +23,24 @@ fn loops_without_a_limit_are_found() {
         "take((get(a), 0..))",
         "match n { 1 => zip(0..), _ => none }",
         "same = zip(0.., a) == b;",
+        "match n { 1 if any(0..) => {} _ => {} }",
+        "t[sum(0..)] = 1;",
+        "take(P { a: 0.., b });",
+        "take(P { a: Some(0..) });",
+        "match N { 1 => Some(0..), _ => c }",
+        "take(&mut (0.., 1));",
         "let all = (a + b)..;",
+        "let all = { 0.. };",
+        "take(P { a: 0.. });",
+        "for i in n?.. {}",
+        "if A { r = Some(0..) } if b {}",
+        "if A { r = Some(0..); } if b {}",
+        "if A { a::b(Some(0..)) } if b {}",
+        "match n { 1 if any::<u8>(0..) => {} _ => {} }",
+        "let all = any::<A<u8>>(0..) | n;",
+        "match n { 1 if any!(0..) => {} _ => {} }",
+        "match n { 1 if (self.any)(0..) => {} _ => {} }",
+        "match n { 1 => (0.., 1), _ => c }",
         "core::iter::repeat(1)",
         "list.iter().cycle()",
         "successors(None, f)",
@@ -52,6 +69,18 @@ fn loops_with_a_limit_pass() {
         "match n { Some((5.., 1)) if a => {} _ => {} }",
         "if let Some(5..) = n {}",
         "let all = matches!(n, Some(5..));",
+        "match n { P { a: 5.., b } => {} _ => {} }",
+        "match n { P { a: Some(5..) } => {} _ => {} }",
+        "match n { P { a: (5.., 1) } => {} _ => {} }",
+        "match n { P { a: Q { b: 5.., c } } => {} _ => {} }",
+        "if let P { a: Some(5..) } = n {}",
+        "if let P { a: 5.. } = n {}",
+        "match n { P::<u8> { a: 5.., b } => {} _ => {} }",
+        "match n { P { a: (1, 2), b: Some(5..) } => {} _ => {} }",
+        "for i in list.get(n?..) {}",
+        "match n { &mut (5.., 1) => {} _ => {} }",
+        "match n { &mut [5.., 1] => {} _ => {} }",
+        "let (5.., b) = n else { return };",
         "let All { a, .. } = all;",
         "let new = All { a, ..old };",
         "if let Some(..) = x {}",
@@ -62,6 +91,13 @@ fn loops_with_a_limit_pass() {
         let text = format!("fn f() {{\n    {line}\n}}\n");
         assert_eq!(found(&text), [], "{line}");
     }
+}
+
+#[test]
+fn a_value_that_a_function_returns_is_no_pattern() {
+    let text = "fn f() -> Pair { Pair(0.., 1) }";
+    assert_eq!(found(text).len(), 1);
+    assert_eq!(found(&format!("impl Pair {{ {text} }}")).len(), 1);
 }
 
 #[test]

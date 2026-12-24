@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 //! Functions that call themselves by their own name.
+use std::ops::Range;
+
 use rows::tokens::{Kind, Token};
 
-use crate::code::{around, closing, is_punct, is_word, opening};
+use crate::code::{angle, around, closing, is_arrow, is_punct, is_word, opening, path_end, word};
 
 /// Where a function stands, and with that how it can be named.
 enum Home<'a> {
@@ -13,8 +15,8 @@ enum Home<'a> {
     Type {
         /// The type, or the trait.
         name: Option<&'a str>,
-        /// Whether `<Type as Trait>` can mean it.
-        by_trait: bool,
+        /// The trait by which `<Type as Trait>` means it.
+        of: Option<&'a str>,
     },
 }
 
@@ -29,13 +31,6 @@ pub fn calls_itself(tokens: &[Token], at: usize, module: &str) -> Option<String>
     let calls = (open..closing(tokens, open))
         .any(|here| is_word(tokens.get(here), name) && is_itself(tokens, here, &home));
     calls.then(|| format!("function {name} calls itself"))
-}
-
-fn word(tokens: &[Token], at: usize) -> Option<&str> {
-    match &tokens.get(at)?.kind {
-        Kind::Word(word) => Some(word),
-        _ => None,
-    }
 }
 
 /// Whether the name at `at` means the function at `home`: alone if it is called, behind `self.`,
@@ -54,14 +49,6 @@ fn is_itself(tokens: &[Token], at: usize, home: &Home<'_>) -> bool {
         return leads_to(tokens, end, home);
     }
     called && !method && !is_word(tokens.get(before), "fn")
-}
-
-/// Index of what stands before the `::` in front of `at`.
-fn path_end(tokens: &[Token], at: usize) -> Option<usize> {
-    let colons = at.checked_sub(2)?;
-    let both = [colons, colons.saturating_add(1)];
-    let path = both.iter().all(|at| is_punct(tokens.get(*at), ':'));
-    path.then(|| colons.checked_sub(1))?
 }
 
 /// Whether what stands before the dot is `self`, also as `(&mut *self)`.
@@ -101,10 +88,13 @@ fn leads_to(tokens: &[Token], end: usize, home: &Home<'_>) -> bool {
         };
         let Some(before) = path_end(tokens, open) else {
             // `<Type>::` or `<Type as Trait>::`.
-            let by_trait = matches!(home, Home::Type { by_trait: true, .. });
-            let mut inside = tokens.get(open..end).unwrap_or_default().iter();
+            let by_trait = (open..end).find(|at| is_word(tokens.get(*at), "as"));
+            let same = |at: usize| {
+                let named = names(tokens, at.saturating_add(1)..end).name;
+                matches!(home, Home::Type { of, .. } if of.is_some() && *of == named)
+            };
             return is_home(word(tokens, open.saturating_add(1)), home)
-                && (by_trait || !inside.any(|token| is_word(Some(token), "as")));
+                && by_trait.is_none_or(same);
         };
         last = before;
     }
@@ -113,7 +103,9 @@ fn leads_to(tokens: &[Token], end: usize, home: &Home<'_>) -> bool {
         first = before;
     }
     let from_here = word(tokens, first).is_some_and(|w| ["crate", "self", "super"].contains(&w));
-    is_home(word(tokens, last), home) && (first == last || from_here)
+    // Alone, the name of a module is one that `use` brought in, and not the module it stands in.
+    let alone = first == last && matches!(home, Home::Type { .. });
+    is_home(word(tokens, last), home) && (alone || from_here)
 }
 
 fn is_home(name: Option<&str>, home: &Home<'_>) -> bool {
@@ -121,27 +113,6 @@ fn is_home(name: Option<&str>, home: &Home<'_>) -> bool {
         Home::Module(module) => name == Some("self") || name == Some(module),
         Home::Type { name: own, .. } => name == Some("Self") || (own.is_some() && name == *own),
     }
-}
-
-/// Index of the `<` that the `>` at `end` closes.
-fn angle(tokens: &[Token], end: usize) -> Option<usize> {
-    let mut depth = 0_usize;
-    for at in (0..=end).rev() {
-        if is_punct(tokens.get(at), '>') && !is_arrow(tokens, at) {
-            depth = depth.saturating_add(1);
-        } else if is_punct(tokens.get(at), '<') {
-            depth = depth.saturating_sub(1);
-            if depth == 0 {
-                return Some(at);
-            }
-        }
-    }
-    None
-}
-
-/// Whether the `>` at `at` belongs to `->`.
-fn is_arrow(tokens: &[Token], at: usize) -> bool {
-    is_punct(at.checked_sub(1).and_then(|at| tokens.get(at)), '-')
 }
 
 /// The `impl` or `trait` whose braces are the innermost around `at`.
@@ -161,23 +132,32 @@ fn in_type(tokens: &[Token], at: usize) -> Option<Home<'_>> {
     })?;
     if is_word(tokens.get(start), "trait") {
         let name = word(tokens, start.checked_add(1)?);
-        return Some(Home::Type {
-            name,
-            by_trait: true,
-        });
+        return Some(Home::Type { name, of: name });
     }
-    let (mut angles, mut name, mut by_trait) = (0_usize, None, false);
-    for at in start.saturating_add(1)..open {
-        match &tokens.get(at)?.kind {
-            Kind::Punct('<') => angles = angles.saturating_add(1),
-            Kind::Punct('>') if !is_arrow(tokens, at) => angles = angles.saturating_sub(1),
-            Kind::Word(word) if angles == 0 && word == "where" => break,
-            Kind::Word(word) if angles == 0 && word == "for" => by_trait = true,
-            Kind::Word(word) if angles == 0 => name = Some(word.as_str()),
+    let Names { name, of } = names(tokens, start.saturating_add(1)..open);
+    Some(Home::Type { name, of })
+}
+
+/// What `Trait for Type` names, or a path alone; each by its last word outside of `<…>`.
+#[derive(Default)]
+struct Names<'a> {
+    name: Option<&'a str>,
+    of: Option<&'a str>,
+}
+
+fn names(tokens: &[Token], within: Range<usize>) -> Names<'_> {
+    let (mut angles, mut out) = (0_usize, Names::default());
+    for at in within {
+        match tokens.get(at).map(|token| &token.kind) {
+            Some(Kind::Punct('<')) => angles = angles.saturating_add(1),
+            Some(Kind::Punct('>')) if !is_arrow(tokens, at) => angles = angles.saturating_sub(1),
+            Some(Kind::Word(word)) if angles == 0 && word == "where" => break,
+            Some(Kind::Word(word)) if angles == 0 && word == "for" => out.of = out.name.take(),
+            Some(Kind::Word(word)) if angles == 0 => out.name = Some(word),
             _ => {}
         }
     }
-    Some(Home::Type { name, by_trait })
+    out
 }
 
 #[cfg(test)]

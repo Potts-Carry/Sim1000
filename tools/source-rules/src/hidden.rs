@@ -3,7 +3,7 @@
 //! Ways to compile code that the other rules do not look at.
 use std::path::Path;
 
-use rows::tokens::Token;
+use rows::tokens::{Kind, Token};
 
 use crate::code::{closing, is_punct, is_word};
 use crate::finding::Finding;
@@ -18,7 +18,7 @@ pub fn check(file: &Path, product: &[Token]) -> Vec<Finding> {
         let next = at.saturating_add(1);
         let body = at.saturating_add(2);
         let runs = punct(next, '!') && ['(', '[', '{'].iter().any(|open| punct(body, *open));
-        let what = if word(at, "include") && (runs || word(next, "as")) {
+        let what = if word(at, "include") && (runs || (word(next, "as") && imported(product, at))) {
             "include! compiles text that no rule reads"
         } else if punct(at, '#') && punct(next, '[') && moves(product, next) {
             "a module lies where its name says, without #[path]"
@@ -30,6 +30,17 @@ pub fn check(file: &Path, product: &[Token]) -> Vec<Finding> {
         findings.push(Finding::at(file, token.at, what));
     }
     findings
+}
+
+/// Whether the name at `at` stands in a `use`.
+fn imported(product: &[Token], at: usize) -> bool {
+    let path = |token: &&Token| match &token.kind {
+        Kind::Word(word) => word != "use",
+        Kind::Punct(c) => [':', '{', '}', ',', '*'].contains(c),
+        _ => false,
+    };
+    let before = product.get(..at).unwrap_or_default().iter();
+    is_word(before.rev().find(|token| !path(token)), "use")
 }
 
 /// Whether the attribute whose bracket is at `open` is `path = "…"`, alone or in a `cfg_attr`.

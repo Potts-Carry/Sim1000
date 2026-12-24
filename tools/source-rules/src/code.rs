@@ -21,6 +21,14 @@ pub fn is_punct(token: Option<&Token>, c: char) -> bool {
     matches!(token, Some(Token { kind: Kind::Punct(p), .. }) if *p == c)
 }
 
+/// The word at `at`.
+pub fn word(tokens: &[Token], at: usize) -> Option<&str> {
+    match &tokens.get(at)?.kind {
+        Kind::Word(word) => Some(word),
+        _ => None,
+    }
+}
+
 /// Index of the bracket that closes the one at `open`, or the last index of an unfinished file.
 pub fn closing(tokens: &[Token], open: usize) -> usize {
     let mut depth = 0_usize;
@@ -52,6 +60,35 @@ pub fn around(tokens: &[Token], at: usize) -> Option<usize> {
         }
     }
     None
+}
+
+/// Index of what stands before the `::` in front of `at`.
+pub fn path_end(tokens: &[Token], at: usize) -> Option<usize> {
+    let colons = at.checked_sub(2)?;
+    let both = [colons, colons.saturating_add(1)];
+    let path = both.iter().all(|at| is_punct(tokens.get(*at), ':'));
+    path.then(|| colons.checked_sub(1))?
+}
+
+/// Index of the `<` that the `>` at `end` closes.
+pub fn angle(tokens: &[Token], end: usize) -> Option<usize> {
+    let mut depth = 0_usize;
+    for at in (0..=end).rev() {
+        if is_punct(tokens.get(at), '>') && !is_arrow(tokens, at) {
+            depth = depth.saturating_add(1);
+        } else if is_punct(tokens.get(at), '<') {
+            depth = depth.saturating_sub(1);
+            if depth == 0 {
+                return Some(at);
+            }
+        }
+    }
+    None
+}
+
+/// Whether the `>` at `at` belongs to `->`.
+pub fn is_arrow(tokens: &[Token], at: usize) -> bool {
+    is_punct(at.checked_sub(1).and_then(|at| tokens.get(at)), '-')
 }
 
 /// The same tokens without items under `#[cfg(test)]`.

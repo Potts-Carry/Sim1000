@@ -87,7 +87,11 @@ fn rust(file: &Path, text: &str, logic: &[PathBuf]) -> Vec<Finding> {
         let product = without_tests(&tokens);
         findings.extend(sizes::counters(file, &product));
         findings.extend(hidden::check(file, &product));
-        if logic.iter().any(|folder| file.starts_with(folder)) {
+        // What builds or shows the crate is not part of it.
+        if logic
+            .iter()
+            .any(|folder| file.starts_with(folder.join("src")))
+        {
             findings.extend(bounded::check(file, text, &product));
         }
     }
