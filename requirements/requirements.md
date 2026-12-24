@@ -170,18 +170,18 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-159 | 02177-03b#s1-4-pfd-softkeys | CAS level: CAS Up scrolls the list up. | std | sourced | low |
 | SYS-160 | 02177-03b#s1-4-pfd-softkeys | CAS level: CAS Down scrolls the list down. | std | sourced | low |
 | SYS-161 | 02177-03b#s1-4-pfd-softkeys | Top level, slot 2 Map/HSI: opens the map display settings. | std | sourced | low |
-| SYS-162 | 02177-03b#s1-4-pfd-softkeys | Map/HSI level, Layout: opens the map selection keys. | std | sourced | low |
+| SYS-162 | 02177-03b#s1-4-pfd-softkeys, 02177-03b#fig-6-66 | Map/HSI level, slot 1 Layout: opens the map selection keys. | std | sourced | low |
 | SYS-163 | 02177-03b#s1-4-pfd-softkeys | Layout level, Map Off: removes the flight display's map (inset, compass card or traffic). | std | sourced | low |
 | SYS-164 | 02177-03b#s1-4-pfd-softkeys | Layout level, Inset Map: shows the inset map. | std | sourced | low |
 | SYS-165 | 02177-03b#s1-4-pfd-softkeys | Layout level, HSI Map: shows the map in the compass card. | std | sourced | low |
 | SYS-166 | 02177-03b#s1-4-pfd-softkeys | Layout level, Inset Trfc: replaces the inset map by a traffic display. | std | sourced | low |
 | SYS-167 | 02177-03b#s1-4-pfd-softkeys | Layout level, HSI Trfc: replaces the map in the compass card by a traffic display. | std | sourced | low |
-| SYS-168 | 02177-03b#s1-4-pfd-softkeys | Map/HSI level, Detail: cycles All (everything), Detail 3 (without land data), Detail 2 (without land and special use airspace), Detail 1 (only the active flight plan). | std | sourced | low |
-| SYS-169 | 02177-03b#s1-4-pfd-softkeys | Map/HSI level, Traffic: traffic on the flight display's map. | std | sourced | low |
-| SYS-170 | 02177-03b#s1-4-pfd-softkeys | Map/HSI level, TER: cycles Topo (topography with elevation scale), REL (relative terrain), Off. | std | sourced | low |
-| SYS-171 | 02177-03b#s1-4-pfd-softkeys | Map/HSI level, WX LGND: shows or removes the name of the selected weather provider (printed example: SiriusXM), the product icon and the age box. | std | sourced | low |
-| SYS-172 | 02177-03b#s1-4-pfd-softkeys | Map/HSI level, NEXRAD: radar mosaic on the flight display's map. | std | sourced | low |
-| SYS-173 | 02177-03b#s1-4-pfd-softkeys | Map/HSI level, METAR: airport weather flags on the inset map. | std | sourced | low |
+| SYS-168 | 02177-03b#s1-4-pfd-softkeys, 02177-03b#fig-6-66 | Map/HSI level, slot 2 Detail: cycles All (everything), Detail 3 (without land data), Detail 2 (without land and special use airspace), Detail 1 (only the active flight plan). | std | sourced | low |
+| SYS-169 | 02177-03b#s1-4-pfd-softkeys, 02177-03b#fig-6-66 | Map/HSI level, slot 3 Traffic: traffic on the flight display's map. | std | sourced | low |
+| SYS-170 | 02177-03b#s1-4-pfd-softkeys, 02177-03b#fig-6-66 | Map/HSI level, slot 4 TER: cycles Topo (topography with elevation scale), REL (relative terrain), Off. | std | sourced | low |
+| SYS-171 | 02177-03b#s1-4-pfd-softkeys, 02177-03b#fig-6-66 | Map/HSI level, slot 5 WX LGND: shows or removes the name of the selected weather provider (printed example: SiriusXM), the product icon and the age box. | std | sourced | low |
+| SYS-172 | 02177-03b#s1-4-pfd-softkeys, 02177-03b#fig-6-66 | Map/HSI level, slot 6 NEXRAD: radar mosaic on the flight display's map. | std | sourced | low |
+| SYS-173 | 02177-03b#s1-4-pfd-softkeys, 02177-03b#fig-6-66 | Map/HSI level, slot 7 METAR: airport weather flags on the inset map. | std | sourced | low |
 | SYS-178 | 02177-03b#s1-4-pfd-softkeys | Top level, slot 3 TFC Map: replaces the flight display's map by a traffic display; it has an annunciator bar. | std | sourced | low |
 | SYS-179 | 02177-03b#s1-4-pfd-softkeys | Top level, slot 4 PFD Opt: opens further flight display options. | std | sourced | low |
 | SYS-180 | 02177-03b#s1-4-pfd-softkeys | PFD Opt level, SVT: opens the synthetic vision keys. | std | sourced | low |
@@ -209,19 +209,19 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-204 | 02177-03b#tab-1-3 | XPDR level, slot 4 On: replies to identification interrogations. | std | sourced | low |
 | SYS-205 | 02177-03b#tab-1-3 | XPDR level, slot 5 ALT: replies to identification and altitude interrogations. | std | sourced | low |
 | SYS-206 | 02177-03b#tab-1-3 | XPDR level, slot 7 VFR: enters the VFR code (1200 in the U.S.A. only). | std | sourced | low |
-| SYS-207 | 02177-03b#tab-1-3 | XPDR level, slot 8 Code: opens the digit keys 0 to 7 (slots 1 to 8). | std | sourced | low |
-| SYS-208 | 02177-03b#tab-1-3 | Ident (slot 9 in the top, XPDR and Code levels): identification pulse for 18 seconds. | std | sourced | low |
+| SYS-207 | 02177-03b#tab-1-3 | XPDR level, slot 8 Code: opens the Code level with the digit keys 0 to 7 (slots 1 to 8). | std | sourced | low |
+| SYS-208 | 02177-03b#tab-1-3 | Ident (slot 9 in the Top level, the XPDR level and the Code level): identification pulse for 18 seconds. | std | sourced | low |
 | SYS-209 | 02177-03b#tab-1-3 | Code level, slot 10 BKSP: removes the digits one at a time. | std | sourced | low |
 | SYS-210 | 02177-03b#s1-4-pfd-softkeys | Top level, slot 10 TMR/REF: opens the timer and references window. | std | sourced | low |
 | SYS-211 | 02177-03b#tab-1-3 | Top level, slot 11 Nearest: opens the 'Nearest Airports' window. | std | sourced | low |
 | SYS-212 | 02177-03b#tab-1-3 | Top level, slot 12 Alerts: opens the 'Alerts' window. A new system message changes the label to a flashing 'Message'; pressing it opens the window, acknowledges the message and restores the label 'Alerts'. | std | sourced | low |
-| SYS-213 | 02177-03b#s1-4-mfd-softkeys | Multi-function display, navigation map page, slot 1 Engine: opens the engine keys. | std | sourced | low |
+| SYS-213 | 02177-03b#s1-4-mfd-softkeys | Top level of the navigation map page (multi-function display), slot 1 Engine: opens the engine keys. | std | sourced | low |
 | SYS-214 | 02177-03b#s1-4-mfd-softkeys | Engine level, Engine: default engine page. | std | sourced | low |
 | SYS-215 | 02177-03b#s1-4-mfd-softkeys | Engine level, Lean: leaning page and keys. | std | sourced | low |
 | SYS-216 | 02177-03b#s1-4-mfd-softkeys | Lean level, CYL SLCT: chooses the cylinder shown in detail. | std | sourced | low |
 | SYS-217 | 02177-03b#s1-4-mfd-softkeys | Lean level, Assist: leaning assist on and off. | std | sourced | low |
 | SYS-218 | 02177-03b#s1-4-mfd-softkeys | Engine level, System: oil pressure and temperature, fuel calculation, electrical data and system keys. | std | sourced | low |
-| SYS-219 | 02177-03b#s1-4-mfd-softkeys | System level, RST Fuel: fuel remaining to its default and fuel used to zero. | std | sourced | low |
+| SYS-219 | 02177-03b#s1-4-mfd-softkeys | System level, RST Fuel: fuel remaining and fuel used to zero, as EIS-032 says; the table calls the zero of the fuel remaining its default. | std | sourced | low |
 | SYS-220 | 02177-03b#s1-4-mfd-softkeys | System level, GAL REM: opens the fuel totalizer keys. | std | sourced | low |
 | SYS-221 | 02177-03b#s1-4-mfd-softkeys | GAL REM level, -10 GAL: less fuel in steps of 10 gallons. | std | sourced | low |
 | SYS-222 | 02177-03b#s1-4-mfd-softkeys | GAL REM level, -1 GAL: less fuel in steps of 1 gallon. | std | sourced | low |
@@ -229,27 +229,22 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-224 | 02177-03b#s1-4-mfd-softkeys | GAL REM level, +10 GAL: more fuel in steps of 10 gallons. | std | sourced | low |
 | SYS-225 | 02177-03b#s1-4-mfd-softkeys | GAL REM level, 35 GAL: sets fuel remaining to 35 gallons (this airplane). | std | sourced | low |
 | SYS-226 | 02177-03b#s1-4-mfd-softkeys | GAL REM level, 53 GAL: sets fuel remaining to 53 gallons (this airplane). | std | sourced | low |
-| SYS-227 | 02177-03b#s1-4-mfd-softkeys | Slot 3 Map Opt: opens the map option keys. | std | sourced | low |
-| SYS-228 | 02177-03b#s1-4-mfd-softkeys | Map Opt level, Traffic: traffic on the navigation map. | std | sourced | low |
-| SYS-229 | 02177-03b#s1-4-mfd-softkeys | Map Opt level, Inset: opens the keys of the vertical profile inset; Off removes it. | std | sourced | low |
-| SYS-230 | 02177-03b#s1-4-mfd-softkeys | Inset level, VSD: vertical profile with terrain and obstacles, vertical track vector and selected altitude; cycles Auto (flight plan if one is active, else current track), FPL, TRK. | std | sourced | low |
-| SYS-231 | 02177-03b#s1-4-mfd-softkeys | Map Opt level, TER: cycles Off, Topo, REL. | std | sourced | low |
-| SYS-232 | 02177-03b#s1-4-mfd-softkeys | Map Opt level, AWY: cycles Off, On (all airways), LO (low), HI (high). | std | sourced | low |
-| SYS-234 | 02177-03b#s1-4-mfd-softkeys | Map Opt level, NEXRAD: radar mosaic on the navigation map. | std | sourced | low |
-| SYS-236 | 02177-03b#s1-4-mfd-softkeys | Map Opt level, METAR: airport weather flags. | std | sourced | low |
-| SYS-237 | 02177-03b#s1-4-mfd-softkeys | Map Opt level, Legend: legends of the weather products shown. | std | sourced | low |
-| SYS-238 | 02177-03b#s1-4-mfd-softkeys | Slot 10 Detail: cycles All, Detail-3 (without land data), Detail-2 (without land and special use airspace), Detail-1 (only the active flight plan); the chosen level stands in cyan after the word. | std | sourced | low |
-| SYS-239 | 02177-03b#s1-4-mfd-softkeys | Slot 11 Charts: shows airport and terminal procedure charts when available; subdued otherwise. | std | sourced | low |
+| SYS-227 | 02177-03b#s1-4-mfd-softkeys | Top level of the navigation map page, slot 3 Map Opt: opens the map option keys. | std | sourced | low |
+| SYS-228 | 02177-03b#s1-4-mfd-softkeys, 02177-03b#fig-6-74 | Map Opt level, slot 1 Traffic: traffic on the navigation map. | std | sourced | low |
+| SYS-229 | 02177-03b#s1-4-mfd-softkeys, 02177-03b#fig-6-74, 02177-03b#fig-6-64 | Map Opt level, slot 3 Inset: opens the keys of the vertical profile inset (Inset level), where slot 1 Off removes it. | std | sourced | low |
+| SYS-230 | 02177-03b#s1-4-mfd-softkeys, 02177-03b#fig-6-64 | Inset level, slot 3 VSD: vertical profile with terrain and obstacles, vertical track vector and selected altitude; slot 5 VSD, with the mode after the word: cycles Auto (flight plan if one is active, else current track), FPL, TRK. | std | sourced | low |
+| SYS-231 | 02177-03b#s1-4-mfd-softkeys, 02177-03b#fig-6-74 | Map Opt level, slot 4 TER: cycles Off, Topo, REL. | std | sourced | low |
+| SYS-232 | 02177-03b#s1-4-mfd-softkeys, 02177-03b#fig-6-74 | Map Opt level, slot 5 AWY: cycles Off, On (all airways), LO (low), HI (high). | std | sourced | low |
+| SYS-234 | 02177-03b#s1-4-mfd-softkeys, 02177-03b#fig-6-74 | Map Opt level, slot 7 NEXRAD: radar mosaic on the navigation map. | std | sourced | low |
+| SYS-236 | 02177-03b#s1-4-mfd-softkeys, 02177-03b#fig-6-74 | Map Opt level, slot 9 METAR: airport weather flags. | std | sourced | low |
+| SYS-237 | 02177-03b#s1-4-mfd-softkeys, 02177-03b#fig-6-74 | Map Opt level, slot 10 Legend: legends of the weather products shown. | std | sourced | low |
+| SYS-238 | 02177-03b#s1-4-mfd-softkeys | Top level of the navigation map page, slot 10 Detail: cycles All, Detail-3 (without land data), Detail-2 (without land and special use airspace), Detail-1 (only the active flight plan); the chosen level stands in cyan after the word. | std | sourced | low |
+| SYS-239 | 02177-03b#s1-4-mfd-softkeys | Top level of the navigation map page, slot 11 Charts: shows airport and terminal procedure charts when available; subdued otherwise. | std | sourced | low |
 | SYS-240 | 02177-03b#s1-4-mfd-softkeys | Charts level, slot 3 CHRT Opt: opens the chart display keys. | std | sourced | low |
 | SYS-241 | 02177-03b#s1-4-mfd-softkeys | CHRT Opt level, ROT CCW: turns the chart 90 degrees counter-clockwise. | std | sourced | low |
 | SYS-242 | 02177-03b#s1-4-mfd-softkeys | CHRT Opt level, ROT CW: turns the chart 90 degrees clockwise. | std | sourced | low |
-| SYS-243 | 02177-03b#s1-4-mfd-softkeys | CHRT Opt level, All: entire chart. | std | sourced | low |
-| SYS-244 | 02177-03b#s1-4-mfd-softkeys | CHRT Opt level, Header: chart header. | std | sourced | low |
-| SYS-245 | 02177-03b#s1-4-mfd-softkeys | CHRT Opt level, Plan: approach plan view. | std | sourced | low |
-| SYS-246 | 02177-03b#s1-4-mfd-softkeys | CHRT Opt level, Profile: approach profile view. | std | sourced | low |
-| SYS-247 | 02177-03b#s1-4-mfd-softkeys | CHRT Opt level, Minimums: approach minimums. | std | sourced | low |
-| SYS-248 | 02177-03b#s1-4-mfd-softkeys | CHRT Opt level, Fit WDTH: zoom to the display's width. | std | sourced | low |
-| SYS-249 | 02177-03b#s1-4-mfd-softkeys | CHRT Opt level, Full SCN: annunciator green in full screen, gray in split screen. | std | sourced | low |
+| SYS-248 | 02177-03b#s1-4-mfd-softkeys, 02177-02a#fig-8-10 | CHRT Opt level, slot 8 Fit WDTH: zoom to the display's width. | std | sourced | low |
+| SYS-249 | 02177-03b#s1-4-mfd-softkeys, 02177-02a#fig-8-10 | CHRT Opt level, slot 9 Full SCN: annunciator green in full screen, gray in split screen. | std | sourced | low |
 | SYS-250 | 02177-03b#s1-4-mfd-softkeys | Charts level, slot 4 SYNC: chart belonging to the current phase of flight. | std | sourced | low |
 | SYS-251 | 02177-03b#tab-1-4 | Charts level, slot 5 Info: back to the airport information chart (airport diagram, alternate minimums, climb/descent table, diverse vector area, hot spot, inoperative components, land and hold short, takeoff minimums). | std | sourced | low |
 | SYS-252 | 02177-03b#tab-1-4 | Charts level, slot 6 DP: departure chart. | std | sourced | low |
@@ -257,7 +252,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-254 | 02177-03b#tab-1-4 | Charts level, slot 8 APR: approach chart. | std | sourced | low |
 | SYS-255 | 02177-03b#tab-1-4 | Charts level, WX: weather information. | std | sourced | low |
 | SYS-256 | 02177-03b#tab-1-4 | Charts level, NOTAM: notices for the chosen airport when available. | std | sourced | low |
-| SYS-257 | 02177-03b#s1-4-mfd-softkeys | Slot 12 Checklist: shows the checklists when available; subdued otherwise. | std | sourced | low |
+| SYS-257 | 02177-03b#s1-4-mfd-softkeys | Top level of the navigation map page, slot 12 Checklist: shows the checklists when available; subdued otherwise. | std | sourced | low |
 | SYS-258 | 02177-03b#s1-4-menus | MENU shows a 'Page Menu' for the current window or page; there is no menu that covers everything. | std | sourced | low |
 | SYS-259 | 02177-03b#s1-4-menus | A window or page without options shows 'No Options'. | std | sourced | low |
 | SYS-260 | 02177-03b#s1-4-menus | Pressing a softkey never shows a menu. | std | sourced | low |
@@ -407,6 +402,21 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-410 | 02765-04r3#s4-6 | The flight display, the attitude and air data unit, the first integrated avionics unit and the engine unit have two power inputs each; the loss of one changes nothing on the displays. | std | sourced | high |
 | SYS-411 | 02765-04r3#s5-1-2 | Without a valid outside air temperature the true airspeed is not available either; the wind goes with it (inference). | std | derived | high |
 | SYS-412 | 02246-01t#fig-failure-annunciators-example | Standby instrument: the red X's carry white words 'ATTITUDE FAIL', 'AIRSPD FAIL', 'ALT FAIL', 'HDG FAIL'; the vertical speed has a yellow X. | std | sourced | high |
+| SYS-413 | 02177-03b#fig-6-74, 02177-03b#fig-6-64 | Multi-function display, Map Opt level and Inset level: Back in slot 12 returns to the level before. | std | sourced | low |
+| SYS-414 | 02177-02a#fig-8-10 | CHRT Opt level: Back in slot 11 returns to the Charts level. | std | sourced | low |
+| SYS-415 | 02177-03b#tab-1-4, 02177-02a#fig-8-10 | CHRT Opt level: ROT CCW in slot 1, ROT CW in slot 2. The table has them before All, which is in slot 3; the figure is cut off left of it. | std | derived | low |
+| SYS-416 | 02177-03b#tab-1-4, 02177-03b#s5-3-airport-information | Charts level: WX in slot 9, NOTAM in slot 10, as on 'WPT - Airport Information'. Beside the navigation map both places are blank (02177-03b#fig-1-12). | std | derived | low |
+| SYS-417 | 00352-00n#fig-2-34 | Engine level: Engine in slot 1, Lean in slot 2, System in slot 3, Back in slot 11; System level: Engine in slot 1, Lean in slot 2, System in slot 3, RST Fuel in slot 7, GAL REM in slot 8, Back in slot 11 to that of Engine. The key of the level shown is highlighted. The figure is of the generation before; nothing newer shows these levels of this aircraft. | std | derived | low |
+| SYS-418 | 02177-03b#tab-3-1 | Lean level: Engine in slot 1, Lean in slot 2, System in slot 3, CYL SLCT in slot 7, Assist in slot 8, Back in slot 11, built like that of System (our choice). No original shows this level: looked at the pictures of 02177-03b, 02177-03a, 02177-02a, 02177-01a, 02178-03a, 02622-00a, 02823-00a, 02824-00a, 02765-04r3, 00352-00n and 00907-00b. | std | assumed | low |
+| SYS-419 | 02177-03b#tab-1-4 | GAL REM level: -10 GAL in slot 1, -1 GAL in slot 2, +1 GAL in slot 3, +10 GAL in slot 4, 35 GAL in slot 5, 53 GAL in slot 6, Back in slot 11; on the types 182 and 206 64 GAL in slot 5, 87 GAL in slot 6: the order of the table (our choice). No original shows this level (looked where SYS-418 says). | std | assumed | low |
+| SYS-420 | 02177-03b#tab-1-3 | CAS level: CAS Up in slot 1, CAS Down in slot 2: the order of the table (our choice). No original shows this level (looked where SYS-418 says). | std | assumed | low |
+| SYS-421 | 02177-03b#tab-1-3 | Layout level: Map Off in slot 1, Inset Map in slot 2, HSI Map in slot 3, Inset Trfc in slot 4, HSI Trfc in slot 5: the order of the table (our choice). No original shows this level (looked where SYS-418 says). | std | assumed | low |
+| SYS-422 | 02177-03b#tab-1-3 | PFD Opt level: SVT in slot 1, Wind in slot 2, DME in slot 3, Bearing 1 in slot 4, Bearing 2 in slot 5, ALT Units in slot 6, STD Baro in slot 7: the order of the table (our choice). No original shows this level (looked where SYS-418 says). | std | assumed | low |
+| SYS-423 | 02177-03b#tab-1-3 | ALT Units level: Meters in slot 1, IN in slot 2, HPA in slot 3: the order of the table (our choice). No original shows this level (looked where SYS-418 says). | std | assumed | low |
+| SYS-424 | 02177-03b#fig-1-12, 02177-03b#s1-4-enabling-disabling-split-screen-mode | Charts level: Charts in slot 11, its bar green, ends the split screen; Checklist in slot 12 opens the checklists. | std | sourced | low |
+| SYS-431 | 02177-03b#fig-3-18, 02177-03b#fig-1-6 | Top level of the flight display in reversion: Engine in slot 1, CAS in slot 2, Map/HSI in slot 3; the key TFC Map is not there; the others are those of normal operation. | std | sourced | low |
+| SYS-432 | 02177-03b#s3-2, 02177-03b#s1-4-pfd-softkeys | In reversion the levels Engine, Lean, System and GAL REM are those of the multi-function display, with Alerts as in all levels of the flight display. | std | derived | low |
+| SYS-433 | 02177-03b#s1-4-softkey-function, 02177-03b#tab-1-3, 02177-03b#tab-1-4, 02177-03b#fig-1-12, 02177-03b#fig-2-32, 02177-03b#fig-2-34, 02177-03b#fig-4-21, 02177-03b#fig-6-58, 02177-03b#fig-6-64, 02177-03b#fig-6-66, 02177-03b#fig-6-74, 02177-03b#fig-8-1, 02177-02a#fig-8-10 | These softkeys have the annunciator bar of SYS-149. Flight display: Top level TFC Map, OBS; Map/HSI level Traffic, WX LGND, NEXRAD, PRECIP, METAR; Layout level Map Off, Inset Map, HSI Map, Inset Trfc, HSI Trfc; Lightning level LTNG Off, Datalink, STRMSCP; PFD Opt level DME; SVT level Pathways, Terrain, HDG LBL, APT Sign, Wire; Wind level Off, Option 1, Option 2, Option 3; ALT Units level Meters, IN, HPA; XPDR level Standby, On, ALT, VFR. Both displays: Lean level Assist. Navigation map page: Top level Charts; Map Opt level Traffic, STRMSCP, NEXRAD, PRECIP, XM LTNG, DL LTNG, METAR; Inset level Off, VSD; Charts level Info, DP, STAR, APR, WX, Charts; CHRT Opt level All, Header, Plan, Profile, Minimums, Full SCN. | std | derived | low |
 | PFD-001 | 02177-03b#s2 | Items on the flight display: airspeed with ground speed and true airspeed, awareness ranges and speed bugs; attitude with slip/skid; altimeter with trend, setting, selected altitude; vertical deviation, glideslope, glidepath; vertical speed; VNV indications; outside air temperature with its difference from the standard temperature; flight ID; compass card with turn rate, bearing pointers, source, deviation bar, map, DME window (optional); DME tuning window (optional); transponder box; references window; wind. | std | sourced | high |
 | PFD-002 | 02177-03b#fig-2-1 | Default flight display: places as in Figure 2-1 (see Figures, geometry list): navigation status box top centre, transponder box, timer and time at the lower right, temperature at the lower left. | std | sourced | high |
 | PFD-003 | 02177-03b#fig-2-2 | Additional items as in Figure 2-2: wind box left of the compass card, inset map lower left, bearing windows at both sides below the card, minimum altitude box lower left of the altimeter, VNV target altitude box above the vertical speed scale. | std | sourced | high |
@@ -448,7 +458,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-039 | 02177-03b#s2-1-setting-the-selected-altitude | Selected altitude steps in metric mode: large knob 500 m, small knob 50 m. | std | sourced | high |
 | PFD-040 | 02177-03b#s2-1-setting-the-selected-altitude | With a minimum altitude set, that value too can be reached by turning the ALT knob (between the hundreds). | std | sourced | high |
 | PFD-041 | 02177-03b#s2-1-setting-the-selected-altitude | Complementary unit overlay: indicated and selected altitude also in the other unit in small boxes ("1524M"), the scale unchanged. | std | sourced | high |
-| PFD-042 | 02177-03b#s2-1-enabling-complementary-altitude-units-overlays | Overlay on and off: PFD Opt, ALT Units, Meters (or Feet). | std | sourced | high |
+| PFD-042 | 02177-03b#s2-1-enabling-complementary-altitude-units-overlays | Overlay on and off: PFD Opt, ALT Units, Meters. The procedure also names a Feet softkey; the list of the softkeys has none (02177-03b#tab-1-3), and none is shown. | std | sourced | high |
 | PFD-043 | 02177-03b#s2-1-altimeter | Altimeter setting under the altimeter in in Hg ("29.92IN") or hPa ("987HPA"), chosen independently of the altitude unit. | std | sourced | high |
 | PFD-044 | 02177-03b#s2-1-selecting-standard-barometric-pressure-29-92-in-hg | STD Baro softkey: setting 29.92 in Hg shown as "STD BARO"; the softkeys return to the top level by themselves. | std | sourced | high |
 | PFD-045 | 02177-03b#s2-1-enabling-complementary-altitude-units-overlays | A change of the setting shifts the VNV descent path at once (a step in the vertical deviation). | std | sourced | high |
@@ -1762,7 +1772,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | WXR-024 | 02177-03b#s6-1-weather-product-age | At its expiration time a product is removed from all displays and white dashes stand in place of its age | std | sourced | low |
 | WXR-025 | 02177-03b#s6-1-weather-product-age | A product of which nothing has been received yet shows "N/A" in place of the age (after power-up, or in an outage) | std | sourced | low |
 | WXR-026 | 02177-03b#s6-1-weather-product-age | On MFD maps the ages of the shown products appear by themselves; they cannot be switched off | std | sourced | low |
-| WXR-027 | 02177-03b#s6-1-enabling-disabling-the-weather-product-age-for-pfd-maps | On PFD maps the pilot switches the ages on and off: Map/HSI softkey, Layout softkey, "WX LGND" softkey; "Back" twice returns to the top-level softkeys | std | sourced | low |
+| WXR-027 | 02177-03b#s6-1-enabling-disabling-the-weather-product-age-for-pfd-maps | On PFD maps the pilot switches the ages on and off: Map/HSI softkey, "WX LGND" softkey; "Back" returns to the top-level softkeys. One of the two procedures goes through Layout; the list and the figure of the softkeys have the key on the Map/HSI level (02177-03b#s1-4-pfd-softkeys, 02177-03b#fig-6-66) | std | sourced | low |
 | WXR-048 | 02177-03b#s6-1-enabling-disabling-the-weather-product-age-for-pfd-maps | Broadcast NEXRAD Composite (US): expires after 30 minutes; symbol a green-yellow-red precipitation patch | std | sourced | low |
 | WXR-049 | 02177-03b#s6-1-enabling-disabling-the-weather-product-age-for-pfd-maps | Broadcast NEXRAD Composite (Regional): expires after 30 minutes; symbol a precipitation patch inside a white ticked circle | std | sourced | low |
 | WXR-050 | 02177-03b#s6-1-enabling-disabling-the-weather-product-age-for-pfd-maps | Broadcast METARs: expire after 90 minutes; symbol a wind sock | std | sourced | low |
@@ -3150,7 +3160,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | id | source | requirement | gear | basis | level |
 |---|---|---|---|---|---|
 | SYS-012 | 02177-03b#s1-1-line-replaceable-units-lru | Satellite weather and radio receiver: weather to the multi-function display and the flight display map, audio entertainment; needs a subscription. | opt: satellite radio weather | sourced | high |
-| SYS-235 | 02177-03b#s1-4-mfd-softkeys | Map Opt level, XM LTNG: satellite lightning on 'Map - Navigation Map'. | opt: satellite radio weather | sourced | low |
+| SYS-235 | 02177-03b#s1-4-mfd-softkeys, 02177-03b#fig-6-74 | Map Opt level, slot 8 XM LTNG: satellite lightning on 'Map - Navigation Map'. | opt: satellite radio weather | sourced | low |
 | WXR-005 | 02177-03b#s6-1 | Satellite radio weather is received at any altitude throughout North America, periodically and automatically, given an active subscription | opt: satellite radio weather | sourced | low |
 | WXR-007 | 02177-03b#s6-1-activating-the-siriusxm-weather-service | 'Aux - XM Information' page: opened from the 'Aux - XM Radio' page with the "Info" softkey | opt: satellite radio weather | sourced | low |
 | WXR-008 | 02177-03b#s6-1-activating-the-siriusxm-weather-service | 'Aux - XM Information' page shows the "Data Radio ID" (weather) and the "Audio Radio ID" (entertainment); the two may be identical | opt: satellite radio weather | sourced | low |
@@ -3306,6 +3316,9 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 
 | id | source | requirement | gear | basis | level |
 |---|---|---|---|---|---|
+| SYS-426 | 02177-03b#fig-6-58 | Map Opt level, slot 7 PRECIP: precipitation on the navigation map; it stands in the place of NEXRAD while the satellite telephone is the source of the weather. | opt: satellite telephone weather | sourced | low |
+| SYS-427 | 02177-03b#fig-6-58 | Map Opt level, slot 8 DL LTNG: lightning on the navigation map while the satellite telephone is the source of the weather. | opt: satellite telephone weather | sourced | low |
+| SYS-428 | 02177-03b#fig-6-66, 02177-03b#s6-1-displaying-precipitation-weather-information | Map/HSI level, slot 6 PRECIP: precipitation on the map of the flight display; it stands in the place of NEXRAD, as in the Map Opt level. | opt: satellite telephone weather | derived | low |
 | WXR-006 | 02177-03b#s6-1 | Satellite telephone weather is sent only after the pilot has defined an area and has made a manual request or an automatically repeated one; it is worldwide, with products that vary by region | opt: satellite telephone weather | sourced | low |
 | WXR-014 | 02177-03b#s6-1-obtaining-the-lru-serial-numbers-and-system-id | Serial numbers for the registration: on the 'Aux - System Status' page the "LRU" softkey puts the cursor into the 'LRU Information' window; turning the FMS knob scrolls to 'GSR 1' and shows its serial number; pushing the FMS knob ends the cursor | opt: satellite telephone weather | sourced | low |
 | WXR-016 | 02177-03b#s6-1-registering-the-system-to-receive-garmin-connext-weather | Page menu entry 'Register With Connext' on the 'Map - Weather Data Link (CNXT)' page, taken with the ENT key, opens the 'Connext Registration' window | opt: satellite telephone weather | sourced | low |
@@ -3674,7 +3687,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | id | source | requirement | gear | basis | level |
 |---|---|---|---|---|---|
 | SYS-177 | 02177-03b#s1-4-pfd-softkeys | Lightning level, STRMSCP: adds or removes the lightning detector's data on the flight display's map; annunciator green on, gray off. | opt: lightning detector | sourced | low |
-| SYS-233 | 02177-03b#s1-4-mfd-softkeys | Map Opt level, STRMSCP: the lightning detector's data on the navigation map. | opt: lightning detector | sourced | low |
+| SYS-233 | 02177-03b#s1-4-mfd-softkeys, 02177-03b#fig-6-74 | Map Opt level, slot 6 STRMSCP: the lightning detector's data on the navigation map. | opt: lightning detector | sourced | low |
 | SYS-271 | 02177-03b#s1-4-selecting-a-page-using-the-knob | Group Map: Stormscope. | opt: lightning detector | sourced | low |
 | MAP-076 | 02177-03b#s5-2-map-orientation | Page menu item `Clear Stormscope® Lightning`: subdued unless the lightning detector is installed | opt: lightning detector | sourced | medium |
 | LTG-001 | 02177-03b#s6-2 | On-board lightning and data link lightning cannot be shown on the same map at the same time | opt: lightning detector | sourced | low |
@@ -3770,6 +3783,11 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 
 | id | source | requirement | gear | basis | level |
 |---|---|---|---|---|---|
+| SYS-243 | 02177-03b#s1-4-mfd-softkeys, 02177-02a#fig-8-10, 02177-03b#s8-4-chartview-softkeys-chart-options | CHRT Opt level, slot 3 All: entire chart. | opt: commercial charts | sourced | low |
+| SYS-244 | 02177-03b#s1-4-mfd-softkeys, 02177-02a#fig-8-10, 02177-03b#s8-4-chartview-softkeys-chart-options | CHRT Opt level, slot 4 Header: chart header. | opt: commercial charts | sourced | low |
+| SYS-245 | 02177-03b#s1-4-mfd-softkeys, 02177-02a#fig-8-10, 02177-03b#s8-4-chartview-softkeys-chart-options | CHRT Opt level, slot 5 Plan: approach plan view. | opt: commercial charts | sourced | low |
+| SYS-246 | 02177-03b#s1-4-mfd-softkeys, 02177-02a#fig-8-10, 02177-03b#s8-4-chartview-softkeys-chart-options | CHRT Opt level, slot 6 Profile: approach profile view. | opt: commercial charts | sourced | low |
+| SYS-247 | 02177-03b#s1-4-mfd-softkeys, 02177-02a#fig-8-10, 02177-03b#s8-4-chartview-softkeys-chart-options | CHRT Opt level, slot 7 Minimums: approach minimums. | opt: commercial charts | sourced | low |
 | ADD-063 | 02177-03b#s8-4, 02177-03b#s8-4-selecting-preferred-charts-source | The preferred charts source is chosen in the 'Chart Setup' window ('Preferred Charts Source': 'FliteCharts' or 'ChartView') when both databases are loaded; the window also tells the active source. | opt: commercial charts | sourced | low |
 | ADD-108 | 02177-03b#s8-4-chartview-optional | The commercial charts look like that publisher's paper charts, in full colour; the aircraft is shown in the plan view of approach charts and on airport diagrams. | opt: commercial charts | sourced | low |
 | ADD-109 | 02177-03b#s8-4-chartview-optional | The aircraft symbol is removed when it reaches the chart's boundary line or an inset box. | opt: commercial charts | sourced | low |
@@ -3845,7 +3863,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 
 | id | source | requirement | gear | basis | level |
 |---|---|---|---|---|---|
-| SYS-201 | 02177-03b#tab-1-3 | Top level, slot 7 DME (ADF/DME, ADF): opens the tuning window. | opt: ADF, DME | sourced | low |
+| SYS-201 | 02177-03b#tab-1-3 | Top level, slot 7 ADF/DME (reads ADF or DME where only one of them is installed): opens the tuning window. | opt: ADF, DME | sourced | low |
 | CNS-014 | 02177-03b#s4-1-pfd-controls-and-frequency-display | 'ADF/DME Tuning' window opens with the ADF/DME softkey; ENT confirms the DME pairing and tuning entries. | opt: ADF, DME | sourced | medium |
 | CNS-098 | 02177-03b#s4-3-adf-dme-tuning | Softkey 7 reads ADF/DME, ADF or DME according to the equipment installed. | opt: ADF, DME | sourced | medium |
 | CNS-100 | 02177-03b#s4-3-adf-dme-tuning | 'ADF/DME Tuning' window: active and standby ADF frequency, ADF mode, ADF volume, DME tuning mode. | opt: ADF, DME | sourced | medium |
@@ -3855,6 +3873,8 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 
 | id | source | requirement | gear | basis | level |
 |---|---|---|---|---|---|
+| SYS-429 | 02177-03b#tab-1-4 | GAL REM level, 64 GAL: sets fuel remaining to 64 gallons (types 182 and 206); it stands there instead of 35 GAL. | opt: airframes 182 and 206 | sourced | low |
+| SYS-430 | 02177-03b#tab-1-4 | GAL REM level, 87 GAL: sets fuel remaining to 87 gallons (types 182 and 206); it stands there instead of 53 GAL. | opt: airframes 182 and 206 | sourced | low |
 | AFC-231 | 02177-03b#tab-7-7 | Table 7-7: 'MINSPD' at 61 kias, protection at the stall warning (types 182 and 206). | opt: airframes 182 and 206 | sourced | high |
 | AFC-236 | 02177-03b#tab-7-8 | Table 7-8: both at 61 kias (types 182 and 206). | opt: airframes 182 and 206 | sourced | high |
 | ESP-035 | 02177-03b#s8-11-cessna-182-and-cessna-206 | Types 182 and 206: the low speed force begins half a second after the stall warning and ends with it. | opt: airframes 182 and 206 | sourced | high |
@@ -3871,8 +3891,9 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 
 | id | source | requirement | gear | basis | level |
 |---|---|---|---|---|---|
-| SYS-174 | 02177-03b#s1-4-pfd-softkeys | Map/HSI level, Lightning: opens the lightning keys; adds or removes SiriusXM or Connext lightning on the flight display's map according to the weather source. | opt: satellite weather or lightning detector | sourced | low |
+| SYS-174 | 02177-03b#s1-4-pfd-softkeys, 02177-03b#fig-6-66 | Map/HSI level, slot 8 Lightning: opens the lightning keys; adds or removes SiriusXM or Connext lightning on the flight display's map according to the weather source. | opt: satellite weather or lightning detector | sourced | low |
 | SYS-175 | 02177-03b#s1-4-pfd-softkeys | Lightning level, LTNG Off: disables lightning; annunciator green while lightning is off. | opt: satellite weather or lightning detector | sourced | low |
+| SYS-425 | 02177-03b#tab-1-3 | Lightning level: LTNG Off in slot 1, Datalink in slot 2, STRMSCP in slot 3: the order of the table (our choice). No original shows this level (looked where SYS-418 says). | opt: satellite weather or lightning detector | assumed | low |
 
 ### Vacuum-driven standby gyro
 

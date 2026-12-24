@@ -10,5 +10,6 @@
 pub mod alerts;
 pub mod gauges;
 pub mod pages;
+pub mod softkeys;
 pub mod table;
 pub mod voices;
