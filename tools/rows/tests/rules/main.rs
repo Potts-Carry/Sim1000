@@ -13,4 +13,6 @@ mod inputs;
 #[cfg(test)]
 mod pictures;
 #[cfg(test)]
+mod reasons;
+#[cfg(test)]
 mod sources;

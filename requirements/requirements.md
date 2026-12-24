@@ -1,12 +1,12 @@
 # Requirements of the second flight deck
 
-One row is one behaviour that can be tested. `tools/rows` reads this file, `steps.md` (which step of the plan closes a row), `done.txt` (which steps are finished) and `anchors.txt` (which places of the originals a row may cite); `scripts/check-rows.sh` runs it.
+One row is one behaviour that can be tested. `tools/rows` reads this file, `steps.md` (which step of the plan closes a row), `done.txt` (which steps are finished), `anchors.txt` (which places of the originals a row may cite) and `reasons.tsv` (why a row is not `sourced`); `scripts/check-rows.sh` runs it.
 
 - `id`: a group and a number, never used again for something else. SYS system and displays, PFD flight instruments, SVT synthetic vision, EIS engine, CNS radios and audio, MAP maps, WPT waypoints, ASP airspace, FPL flight plan, VNV vertical navigation, PRC procedures, TRP trip planning, WXR weather, LTG lightning, TER terrain, TFC traffic, AFC autopilot, ESP stability protection, ADD further functions, ANN alerts and messages, DBM databases.
 - `source`: where an original says it, as `<document>#<anchor>`, several with a comma between. The document is the maker's number without the leading `190-`, with its revision in lower case. The anchor is a section (`s2-1-altimeter`), a figure (`fig-2-8`) or a table (`tab-5-1`), the smallest that holds it. No page numbers. An anchor cited for the first time is added to `anchors.txt`.
 - `requirement`: words in single quotes stand on the screen as written, words in double quotes are spoken. Colour values were measured on printed figures: they name a colour and are not the colour of the screen.
 - `gear`: `std`, or `opt: <device>` for what exists only with that device.
-- `basis`: `sourced` when an original says or shows it, `derived` when it follows from what they say, `assumed` when it was chosen. A row takes the weakest of its parts.
+- `basis`: `sourced` when an original says or shows it, `derived` when it follows from what they say, `assumed` when it was chosen. A row takes the weakest of its parts. Each row that is not `sourced` has its reason in `reasons.tsv`.
 - `level`: `high`, `medium` or `low`. It decides how much evidence a row needs and is provisional; it is not a software level.
 
 ## Standard
@@ -548,7 +548,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-142 | 02177-03b#tab-2-3 | Phase text DPRT, full scale 0.3 nm. | std | sourced | high |
 | PFD-143 | 02177-03b#tab-2-3 | Phase text TERM, full scale 1.0 nm. | std | sourced | high |
 | PFD-144 | 02177-03b#tab-2-3 | Phase text ENR, full scale 2.0 nm. | std | sourced | high |
-| PFD-145 | 02177-03b#tab-2-3 | Phase text OCN, full scale 4.0 nm (02177-03b#s2-1-changing-the-selected-gps-cdi-setting: 2.0 nm; see open points). | std | sourced | high |
+| PFD-145 | 02177-03b#tab-2-3 | Phase text OCN, full scale 4.0 nm, as in the table; the text of the guide has 2.0 nm (02177-03b#s2-1-changing-the-selected-gps-cdi-setting). | std | sourced | high |
 | PFD-146 | 02177-03b#tab-2-3 | Phase text LNAV: 1.0 nm decreasing to 350 feet. | std | sourced | high |
 | PFD-147 | 02177-03b#tab-2-3 | Phase text LNAV+V: 1.0 nm decreasing to 350 feet. | std | sourced | high |
 | PFD-148 | 02177-03b#tab-2-3 | Phase text VISUAL: 1.0 nm decreasing to 350 feet. | std | sourced | high |
@@ -923,7 +923,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | CNS-181 | 02177-03b#s4-5-clearance-recorder-and-player | PLAY lamp lit while playing; playback also ends at the end of the recording. | std | sourced | low |
 | CNS-182 | 02177-03b#s4-5-clearance-recorder-and-player | Power off clears the recordings. | std | sourced | low |
 | CNS-183 | 02177-03b#s4-5-telephone-and-entertainment-inputs | Two stereo music inputs (3.5 mm jacks); they cannot be turned off altogether. | std | sourced | low |
-| CNS-184 | 02177-03b#s4-5-music-input | Non-flight audio is distributed by the distribution mode without regard to the intercom keys (the guide also says isolation affects music 1; see open points). | std | sourced | low |
+| CNS-184 | 02177-03b#s4-5-music-input, 02177-02a#s4-5-music-input-1 | Non-flight audio is distributed by the distribution mode without regard to the intercom keys (the sentence that isolation affects music 1 is about an older audio panel). | std | sourced | low |
 | CNS-185 | 02177-03b#s4-5-music-input-muting | Music is muted by radio and marker audio and returns gradually within one-half to four seconds. | std | sourced | low |
 | CNS-186 | 02177-03b#s4-5-telephone-and-music-input-muting-enable-disable | Telephone and music are always muted during alerts. | std | sourced | low |
 | CNS-188 | 02177-03b#s4-6-setting-the-audio-panel-during-preflight | Preflight: MAN SQ lit, squelch open, intercom keys lit, cursor to each source and level set, MAN SQ off. | std | sourced | medium |
@@ -1733,8 +1733,8 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | TRP-023 | 02177-03b#s5-7-fuel-statistics | `Total Endurance` = fuel on board / fuel flow, hours+minutes | std | sourced | low |
 | TRP-024 | 02177-03b#s5-7-fuel-statistics | `Fuel Required` = time to go x fuel flow | std | sourced | low |
 | TRP-025 | 02177-03b#s5-7-fuel-statistics | `Remaining Fuel` = fuel on board - fuel required | std | sourced | low |
-| TRP-026 | 02177-03b#s5-7-fuel-statistics | `Remaining Endurance`: endurance left at the end of the leg, hours+minutes (read as remaining fuel / fuel flow, see open points) | std | derived | low |
-| TRP-027 | 02177-03b#s5-7-fuel-statistics | `Total Range` = endurance x ground speed (read as `Total Endurance` x ground speed, see open points) | std | sourced | low |
+| TRP-026 | 02177-03b#s5-7-fuel-statistics, 02177-02a#s5-9-fuel-statistics | `Remaining Endurance` = `Total Endurance` - time to the end of the leg, hours+minutes (02177-02a; the formula in 02177-03b refers to itself) | std | sourced | low |
+| TRP-027 | 02177-03b#s5-7-fuel-statistics, 02177-02a#s5-9-fuel-statistics | `Total Range` = `Total Endurance` x ground speed (02177-02a; 02177-03b names the remaining endurance, which would not be the total) | std | sourced | low |
 | TRP-028 | 02177-03b#s5-7-fuel-statistics | Fuel statistics of a flown leg are dashes | std | sourced | low |
 | TRP-029 | 02177-03b#s5-7-other-statistics | `Density Altitude` and `True Airspeed` from the sensors or the manual inputs | std | sourced | low |
 | TRP-030 | 02177-03b#s5-7-other-statistics | Automatic mode: only plan, leg or waypoints can be edited | std | sourced | low |
@@ -1787,7 +1787,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | WXR-144 | 02177-03b#s6-1-weather-data-link-fis-b-page-softkeys | Softkey "Wind" (broadcast, level 2): shows the third level "PREV, Off, altitudes, Next, Legend, Back" for the winds aloft | std | sourced | low |
 | WXR-145 | 02177-03b#s6-1-weather-data-link-fis-b-page-softkeys | Softkey "PREV" (broadcast, Wind level 3): previous set of altitudes | std | sourced | low |
 | WXR-146 | 02177-03b#s6-1-weather-data-link-fis-b-page-softkeys | Softkey "Off" (broadcast, Wind level 3): winds aloft off | std | sourced | low |
-| WXR-147 | 02177-03b#s6-1-weather-data-link-fis-b-page-softkeys | Wind level 3 altitude softkeys (broadcast): from the surface (SFC) in steps of 3,000 feet, to 42,000 feet (the description says "through 15,000 feet", see open points) | std | sourced | low |
+| WXR-147 | 02177-03b#s6-1-weather-data-link-fis-b-page-softkeys | Wind level 3 altitude softkeys (broadcast): from the surface (SFC) in steps of 3,000 feet, to 42,000 feet (the description says "through 15,000 feet"; the operating steps and the figures go on to 42,000) | std | sourced | low |
 | WXR-148 | 02177-03b#s6-1-weather-data-link-fis-b-page-softkeys | Softkey "Next" (broadcast, Wind level 3): next set of altitudes | std | sourced | low |
 | WXR-149 | 02177-03b#s6-1-weather-data-link-fis-b-page-softkeys | Softkey "Legend" (broadcast, Wind level 3): legends window on and off; only with a product on | std | derived | low |
 | WXR-150 | 02177-03b#s6-1-weather-data-link-fis-b-page-softkeys | Softkey "Back" (broadcast, Wind level 3): returns to the second level | std | sourced | low |
@@ -1838,7 +1838,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | WXR-265 | 02177-03b#s6-1-nexrad-fis-b | With "All", regional NEXRAD is drawn over the national one where it has data | std | sourced | low |
 | WXR-266 | 02177-03b#s6-1-displaying-the-nexrad-weather-product-on-the-map-weather | The mode stands in cyan on the "NXRD" softkey: "Off", "US", "REG", "All" | std | sourced | low |
 | WXR-267 | 02177-03b#s6-1-displaying-the-nexrad-weather-product-on-the-map-weather | In 'Weather Setup' national NEXRAD has its own On/Off field, set with the small FMS knob and ENT | std | sourced | low |
-| WXR-268 | 02177-03b#s6-1-nexrad-fis-b | In 'Weather Setup' the region has its own field; the text calls it Regional On/Off, the figure shows "Region: Combined" (see open points) | std | sourced | low |
+| WXR-268 | 02177-03b#s6-1-nexrad-fis-b | In 'Weather Setup' the region has its own field; the text calls it Regional On/Off, the figure shows "Region: Combined", which counts | std | sourced | low |
 | WXR-269 | 02177-03b#s6-1-displaying-the-nexrad-weather-product-on-the-map-weather | With NXRD "US" the age box shows the patch symbol, "US" and the age, e.g. "9m" | std | sourced | low |
 | WXR-270 | 02177-03b#fig-6-15 | Broadcast page menu entries: 'Display FIS-B Weather', 'Display Connext Weather' (each only when installed and not shown), 'Weather Setup', 'Weather Legend', 'Enable FIS-B Weather' / 'Disable FIS-B Weather' last (order of figure 6-15 in 190-02177-01 and -02) | std | sourced | low |
 | WXR-271 | 02177-03b#s6-1-displaying-the-nexrad-weather-product-on-the-map-weather | 'Weather Setup' with the broadcast source, group box 'Product Group 1', has the rows NEXRAD (On, 1000NM), Region (Combined), SIGMET / AIRMET, METAR, Winds Aloft, TEMP(°C), Altitude (1000FT), PIREPS, TFR, Orientation (North up); each product with On/Off and a maximum range | std | sourced | low |
@@ -1873,7 +1873,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | WXR-330 | 02177-03b#s6-1-metars-and-tafs | METARs are drawn as coloured flags (a bar 20 px wide and 2 thick, a triangle 10 wide and 18 high hanging from its left end, 22 x 21 with the dark edge) at the airports that send them | std | sourced | low |
 | WXR-331 | 02177-03b#s6-1-metars-and-tafs | Pointer on a METAR flag: the flag is picked out and a box shows the original text line by line | std | sourced | low |
 | WXR-332 | 02177-03b#s6-1-metars-and-tafs | TAFs cover 24 hours and may span up to 36 hours | std | sourced | low |
-| WXR-333 | 02177-03b#s6-1-metars-and-tafs | METAR and TAF are shown on 'WPT - Weather Information' decoded and as original text (order: see open points) | std | sourced | low |
+| WXR-333 | 02177-03b#s6-1-metars-and-tafs | METAR and TAF are shown on 'WPT - Weather Information' as original text and below it decoded | std | sourced | low |
 | WXR-334 | 02177-03b#s6-1-displaying-metar-and-taf-text-on-the-mfd | Weather Data Link page, METAR on, pointer on an airport, ENT: opens 'WPT - Weather Information' with the METAR and TAF text of that airport | std | sourced | low |
 | WXR-335 | 02177-03b#s6-1-displaying-metar-and-taf-text-on-the-mfd | The texts are scrolled with the FMS knob or ENT; the METAR text must be scrolled to its end before the TAF text moves | std | sourced | low |
 | WXR-336 | 02177-03b#s6-1-displaying-metar-and-taf-text-on-the-mfd | The FMS knob push or CLR returns to the Weather Data Link page | std | sourced | low |
@@ -2553,8 +2553,8 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | AFC-374 | 02177-03b#s7-6-overspeed-protection | Transition (speed): in GA or LVL, on overspeed → no protection: neither is in the list of 02177-03b#s7-6-overspeed-protection (our reading; the guide does not print it) | std | assumed | high |
 | AFC-375 | 02177-03b#s7-6-altitude-critical-modes-alt-gs-gp-ga-flc, 02177-03b#s7-6-non-altitude-critical-modes-vs-vnav-pit-lvl | Transition (speed): in AP in ALT, GS, GP, GA or FLC, on airspeed valid and below 60 kias → underspeed protection: lateral and vertical modes armed (white), pitch down, wings level, voice "AIRSPEED" every 5 s, red annunciation | std | sourced | high |
 | AFC-376 | 02177-03b#s7-6-non-altitude-critical-modes-vs-vnav-pit-lvl | Transition (speed): in AP in VS, VPTH, PIT or LVL, on airspeed valid and below 60 kias → underspeed protection: lateral and vertical modes armed (AFC-237 for this aircraft; 02177-03b#s7-6-non-altitude-critical-modes-vs-vnav-pit-lvl names only the vertical), pitch held for the minimum speed, wings level, one voice "AIRSPEED", red annunciation | std | sourced | high |
-| AFC-377 | 02177-03b#s7-6-altitude-critical-modes-alt-gs-gp-ga-flc | Transition (speed): in AP in ALTS or ALTV, on airspeed below 60 kias → as altitude-critical: the captures are in neither list (our reading; the guide does not print it) | std | derived | high |
-| AFC-378 | 02177-03b#s7-6-altitude-critical-modes-alt-gs-gp-ga-flc, 02177-03b#s7-6-non-altitude-critical-modes-vs-vnav-pit-lvl | Transition (speed): in underspeed protection, on airspeed above the release speed → the modes go from armed to active; pitch up until the vertical reference is recaptured | std | derived | high |
+| AFC-377 | 02177-03b#s7-6-altitude-critical-modes-alt-gs-gp-ga-flc, 02177-03b#s7-6-non-altitude-critical-modes-vs-vnav-pit-lvl | Transition (speed): in AP in ALTS or ALTV, on airspeed below 60 kias → as in AFC-375, the voice "AIRSPEED" every 5 s (our choice; the guide names neither capture, and ALTV comes from VNAV, which it counts with the other modes) | std | assumed | high |
+| AFC-378 | 02177-03b#s7-6-altitude-critical-modes-alt-gs-gp-ga-flc, 02177-03b#s7-6-non-altitude-critical-modes-vs-vnav-pit-lvl, 02177-03b#tab-7-8 | Transition (speed): in underspeed protection, on airspeed above 60 kias → the modes go from armed to active; pitch up until the vertical reference is recaptured. The guide has this for the modes that are not altitude-critical; that it holds for the others too, in place of the speed of AFC-229, is our reading | std | derived | high |
 | AFC-379 | 02177-03b#s7-6-underspeed-protection | Transition (speed): in underspeed protection, on AP disconnected → protection ends (it needs the autopilot); stability protection takes over by hand (our reading; the guide does not print it) | std | derived | high |
 | AFC-380 | 02177-03b#s7-4-level-mode, 02177-03b#s8-11 | Transition (combined): in OFF or FD only, stability protection pushing, on 10 s of pushing within 20 s, not for low airspeed → AP engaged, LVL in both axes, voice "Engaging Autopilot" | std | sourced | high |
 | AFC-381 | 00352-00n#s4-10-2-1, 00907-00b#s5-13-2 | The status alert 'AFCS' stands until both integrated avionics units, the attitude unit and the servos are online; the preflight test must pass on both units and fails when it is not complete after one minute. (Generation before.) | std | sourced | high |
@@ -3069,7 +3069,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | DBM-001 | 02177-03b#s8-12-cycle-number-and-revision | The deck holds these databases: navigation, basemap land, terrain, obstacle, taxi diagrams, airport directory, government charts, commercial charts, IFR/VFR charts, checklist. | std | sourced | low |
 | DBM-002 | 02177-03b#s8-12-cycle-number-and-revision | Expired data can still be viewed until the disables date. | std | sourced | medium |
 | DBM-003 | 02177-03b#tab-8-7 | The power-up page tells the state of each chart database in one of four texts below the line 'FliteCharts Data:' (table 8-7, pictures only; the meanings are our reading): 'N/A' (white), none installed or no date. | std | derived | low |
-| DBM-004 | 02177-03b#s8-12 | Second text: 'Expires DD-MMM-YYYY' (white): the data are current (our reading). | std | derived | low |
+| DBM-004 | 02177-03b#s8-12-cycle-number-and-revision | Second text: 'Expires DD-MMM-YYYY' (white): the data are current. | std | sourced | low |
 | DBM-005 | 02177-03b#s8-12-cycle-number-and-revision | Third text: 'Disables DD-MMM-YYYY' (white): past the expiration, still viewable until that date (our reading). | std | derived | low |
 | DBM-006 | 02177-03b#s8-12-cycle-number-and-revision | Fourth text: 'Disabled', with the line above it, in amber: no longer viewable. | std | sourced | low |
 | DBM-007 | 02177-03b#fig-8-72 | The power-up page lists, each with its icon and a second line below: the aircraft ('System 2501.11'), 'Checklist File:', 'Basemap Land:', 'SafeTaxi Data:', 'Terrain Data:', 'Obstacle Data:', 'Navigation Data:', 'Apt Directory:', 'ChartView Data:' (if installed), 'FliteCharts Data:', 'IFR/VFR charts:', 'Crew Profile:' (figure 8-72). | std | sourced | low |
@@ -3329,7 +3329,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | WXR-126 | 02177-03b#s6-1-weather-data-link-cnxt-page-softkeys | Softkey "Wind" (satellite telephone, level 2): shows the third level "PREV, Off, altitudes, Next, Legend, Back" for the winds aloft | opt: satellite telephone weather | sourced | low |
 | WXR-127 | 02177-03b#s6-1-weather-data-link-cnxt-page-softkeys | Softkey "PREV" (satellite telephone, Wind level 3): previous set of altitudes | opt: satellite telephone weather | sourced | low |
 | WXR-128 | 02177-03b#s6-1-weather-data-link-cnxt-page-softkeys | Softkey "Off" (satellite telephone, Wind level 3): winds aloft off | opt: satellite telephone weather | sourced | low |
-| WXR-129 | 02177-03b#s6-1-weather-data-link-cnxt-page-softkeys | Wind level 3 altitude softkeys (satellite telephone): from the surface (SFC) in steps of 3,000 feet, to 42,000 feet (the description says "through 15,000 feet", see open points) | opt: satellite telephone weather | sourced | low |
+| WXR-129 | 02177-03b#s6-1-weather-data-link-cnxt-page-softkeys | Wind level 3 altitude softkeys (satellite telephone): from the surface (SFC) in steps of 3,000 feet, to 42,000 feet (the description says "through 15,000 feet"; the operating steps and the figures go on to 42,000) | opt: satellite telephone weather | sourced | low |
 | WXR-130 | 02177-03b#s6-1-weather-data-link-cnxt-page-softkeys | Softkey "Next" (satellite telephone, Wind level 3): next set of altitudes | opt: satellite telephone weather | sourced | low |
 | WXR-131 | 02177-03b#s6-1-weather-data-link-cnxt-page-softkeys | Softkey "Legend" (satellite telephone, Wind level 3): legends window on and off; only with a product on | opt: satellite telephone weather | sourced | low |
 | WXR-132 | 02177-03b#s6-1-weather-data-link-cnxt-page-softkeys | Softkey "Back" (satellite telephone, Wind level 3): returns to the second level | opt: satellite telephone weather | sourced | low |
@@ -3499,7 +3499,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | TER-136 | 02177-03b#s6-3-negative-climb-rate-after-takeoff-alert-ncr | NCR is triggered by altitude loss or by sink rate | opt: class B terrain warning | sourced | medium |
 | TER-137 | 02177-03b#s6-3-negative-climb-rate-after-takeoff-alert-ncr | NCR altitude loss line: 10 ft at 50 ft above terrain, straight to 70 ft at 700 ft (read off the curve) | opt: class B terrain warning | sourced | medium |
 | TER-138 | 02177-03b#s6-3-negative-climb-rate-after-takeoff-alert-ncr | NCR sink rate line: 65 fpm at 50 ft above terrain, straight to 500 fpm at 700 ft (read off the curve) | opt: class B terrain warning | sourced | medium |
-| TER-139 | 02177-03b#s6-3-negative-climb-rate-after-takeoff-alert-ncr | NCR voice: "Don't Sink" with the annunciations; the charts also name "Too Low, Terrain" (see open points) | opt: class B terrain warning | sourced | medium |
+| TER-139 | 02177-03b#s6-3-negative-climb-rate-after-takeoff-alert-ncr, 02046-02a#tab-6-19 | NCR voice: "Don't Sink" with the annunciations; the charts also name "Too Low, Terrain", which is another setting made at installation | opt: class B terrain warning | sourced | medium |
 | TER-140 | 02177-03b#s6-3-five-hundred-voice-alert | "Five-hundred" call when the aircraft descends to 500 feet above the terrain or the runway threshold | opt: class B terrain warning | sourced | medium |
 | TER-141 | 02177-03b#s6-3-five-hundred-voice-alert | Within 5 nm of an airport the call refers to the elevation of the nearest runway threshold; more than 5 nm away to the terrain below (GPS altitude less terrain database) | opt: class B terrain warning | sourced | medium |
 | TER-142 | 02177-03b#s6-3-five-hundred-voice-alert | The five-hundred call has no annunciation and no pop-up | opt: class B terrain warning | sourced | medium |

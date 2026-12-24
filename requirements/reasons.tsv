@@ -1,0 +1,76 @@
+# Why a row of requirements.md is not `sourced`: what the originals say, and which part is ours.
+row	why
+SYS-109	the table gives the condition and the picture; that the values coast first and the cross comes after is our reading of the name of the mode
+SYS-110	the table gives the condition and the picture; that the values coast first and the cross comes after is our reading of the name of the mode
+SYS-407	said of the generation before; that the engine unit is wired the same way here is an inference
+SYS-411	true airspeed needs the temperature and the wind needs true airspeed; no original says so for the loss of the temperature
+MAP-027	the shape is in the picture; its size in pixels is not settled and was chosen
+MAP-028	the shape is in the picture; its size in pixels is not settled and was chosen
+MAP-029	the shape is in the picture; its size in pixels is not settled and was chosen
+MAP-030	the shape is in the picture; its size in pixels is not settled and was chosen
+MAP-032	the shape is in the picture; its size in pixels is not settled and was chosen
+MAP-033	the shape is in the picture; its size in pixels is not settled and was chosen
+MAP-119	the scale prints flat steps; that the map runs evenly between them is read from the pictures of the map
+WXR-142	the description of this key is that of another weather source; read as that of the broadcast weather
+WXR-143	the description of this key is that of another weather source; read as that of the broadcast weather
+WXR-149	the description of this key names the window of the broadcast weather, and the condition in it names another source of the weather; read as that of the broadcast weather
+WXR-260	the guide says that they cannot be shown together; that switching one on switches the other off is our reading
+WXR-283	the guide prints "wide" for both numbers; read as width and height
+TER-093	the table prints the line without the word "Warning"; read as the warning, as its pop-up and its voice say
+AFC-058	the table has no line for FLC; read like its line for VS
+AFC-114	the guide takes the present airspeed as the reference and prints 70 kt as the lowest one; that both hold on the ground too was chosen
+AFC-118	the step of 1 kt is in the table; the direction is read from the names of the keys
+AFC-244	the guide calls the autopilot inoperative or unavailable under ROLL, PTCH and AFCS and warns against the AP DISC button during the test; that the key is refused in all these cases and changes nothing is our reading
+AFC-254	the guide engages by the AP key and ends the alert by the AP DISC or MET ARM switch; that engaging ends the alert as well is our reading
+AFC-258	the guide describes the button with the autopilot engaged; that it moves the references of the flight director alone in the same way is our reading
+AFC-265	the guide lets the key hold the present altitude and does not mention a capture; the rule of the key was applied to this case
+AFC-268	the guide arms the capture whenever vertical speed is selected and does not mention a capture that is already active; the rule was applied to this case
+AFC-271	the guide arms the capture whenever flight level change is selected and does not mention a capture that is already active; the rule was applied to this case
+AFC-274	the guide lets each key select its mode and calls the two axes independent; that the path is not armed again is our reading
+AFC-275	the guide has no line for this case and nothing it says decides it; chosen
+AFC-276	the guide says that level mode lasts until the pilot selects another mode, and not whether the axis for which none was selected leaves it too; that it stays was chosen
+AFC-281	the guide says that path tracking arms itself behind the capture and that a mode key pressed again takes its mode back; that the capture goes on without it is our reading
+AFC-282	the guide removes the descent path of the flight plan once the path of the approach takes over; that the key is refused from then on is our reading
+AFC-283	the guide lets path tracking be armed at any time and keeps level mode until the pilot selects another mode; that arming is no such selection is our reading
+AFC-291	the guide gives these keys to pitch hold, vertical speed and flight level change and names their effect in go-around; that they do nothing in the modes it leaves out is our reading
+AFC-299	the guide keeps level mode until the pilot selects another mode; that this button selects none is our reading
+AFC-302	the table says "in air" for this button; that it is refused on the ground was chosen
+AFC-306	the guide says of altitude hold that the knob changes the selected altitude and not the mode; the same was read for these modes, which do not follow the selected altitude either
+AFC-319	the guide gives the change to the glidepath; that VPTH is given up with it is our reading
+AFC-320	the guide gives the change to the glideslope; that VPTH is given up with it is our reading
+AFC-323	the guide falls back to pitch hold when air data is lost and disconnects the autopilot on invalid data; that a mode which needs the attitude alone goes on is our reading
+AFC-325	the guide has no line for this case and nothing it says decides it; chosen
+AFC-326	the guide shows an armed mode beside whichever mode is active; that this key leaves it armed is our reading
+AFC-328	the guide has no line for this case and nothing it says decides it; chosen
+AFC-329	the guide says that level mode lasts until the pilot selects another mode, and not whether the axis for which none was selected leaves it too; that it stays was chosen
+AFC-336	the guide flies an approach without its path by the NAV key; that the key also gives up a path that is armed or flown already is our reading
+AFC-337	the guide gives the NAV key the navigation mode of the selected source; that it takes over from the approach mode of the same station is our reading
+AFC-338	the guide bars the capture of a localizer more than 105 degrees off its course and arms what cannot be captured yet; that back course is flown until then is our reading
+AFC-339	the guide arms or captures by the one-dot rule; what becomes of the vertical half of go-around it does not say, and pitch hold is its default for that axis
+AFC-344	the guide gives the change to ROL and says that an axis without a mode goes back to its default; that the path is disarmed with it is our reading
+AFC-345	the guide asks for the source and the APR key and does not name the mode before it; that navigation mode gives way at once is our reading
+AFC-346	the guide arms the localizer and its glideslope by this key and bars a capture more than 105 degrees off the course; that back course is flown until then is our reading
+AFC-348	the guide arms or captures back course by the one-dot rule; that the glideslope, which belongs to the front course, is given up is our reading
+AFC-355	the guide says that the knob sets the selected heading and names no mode that it changes; that these modes do not follow it is what they are
+AFC-357	the guide says that the knob sets the selected course and names no mode that it changes; that these modes do not follow it is what they are
+AFC-358	the guide gives the change to ROL; what becomes of the path and of armed modes is our reading
+AFC-359	the guide falls back to roll hold when the source is switched under a mode that follows it; that only the armed mode is lost when the active one follows no source is our reading
+AFC-365	the guide prints this case for the navigation mode of the station, which goes back to armed; the same was read for its approach mode
+AFC-366	the guide prints the case of another station only for VOR navigation and arms that mode again; that a localizer falls back in the same way and is not armed again is our reading
+AFC-368	the guide gives the change to ROL and the flash and says that an axis whose data are lost goes back to its default mode; that the path is lost with the signal of the course is our reading
+AFC-374	the guide has no line for this case and nothing it says decides it; chosen
+AFC-377	the guide names neither capture in its lists of modes, and ALTV comes from VNAV, which stands in the list of the others; both were chosen to act as altitude hold does, in which a capture ends
+AFC-378	for the modes that are not altitude-critical the guide lets go above the lowest airspeed the autopilot may command, and its table has 60 kias for it; for the others it prints the airspeed at which the stall warning turns off plus two knots, and this aircraft does not use the stall warning for it
+AFC-379	the guide has this protection only while the autopilot is on and the stability protection while it is off; that the one hands over to the other at once is our reading
+AFC-382	follows from the preflight test and from AFC-215; no original describes the loss in flight for this system
+ADD-234	the name of the file has local time; the guide does not say which time the lines have
+ANN-331	the text is known from a figure; that it stands instead of the two others while both tanks are low is our reading
+DBM-003	the table shows the text in a picture only; the meaning is our reading
+DBM-005	the guide says that data can be viewed until the disables date; that this text stands for that time is our reading
+WXR-111	the table says "Icing" where it describes these softkeys of the turbulence; read as turbulence
+WXR-112	the table says "Icing" where it describes these softkeys of the turbulence; read as turbulence
+WXR-233	the guide says that they cannot be shown together and, of echo tops alone, that switching them on removes the radar; the same was read for the others and the other way round
+WXR-258	the guide gives both rules and not which goes first
+WXR-286	the guide says that they cannot be shown together; that switching one on switches the other off is our reading
+LTG-005	the table ends at 3 minutes; that older strikes have no symbol is our reading
+WXR-301	the guide says that they cannot be shown together; that switching one on switches the other off is our reading

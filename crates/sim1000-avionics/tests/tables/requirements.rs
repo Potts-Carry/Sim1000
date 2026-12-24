@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use rows::table::{Table, parse};
@@ -21,4 +22,40 @@ pub fn rows() -> Table {
     parse("2", Path::new(file), &read(file), &mut table, &mut findings).unwrap();
     assert_eq!(findings, []);
     table
+}
+
+/// Each row with the option under whose heading it stands, in the words of the heading.
+fn placed(text: &str) -> BTreeMap<String, Option<String>> {
+    let (mut options, mut heading) = (false, None);
+    let mut out = BTreeMap::new();
+    for line in text.lines() {
+        if let Some(part) = line.strip_prefix("## ") {
+            (options, heading) = (part == "Options", None);
+        } else if let Some(option) = line.strip_prefix("### ").filter(|_| options) {
+            heading = Some(option.to_lowercase());
+        } else if let Some((id, _)) = line.strip_prefix("| ").and_then(|row| row.split_once(' ')) {
+            out.insert(format!("2: {id}"), heading.clone());
+        }
+    }
+    out
+}
+
+#[test]
+fn a_row_needs_the_option_under_which_it_stands() {
+    let placed = placed(&read("requirements/requirements.md"));
+    let mut found = BTreeSet::new();
+    for (id, row) in rows() {
+        let id = format!("{id}");
+        let option = row.gear.strip_prefix("opt: ").map(str::to_lowercase);
+        assert_eq!(option, placed[&id], "{id}");
+        found.extend(option);
+    }
+    assert!(found.len() > 20, "{found:?}");
+}
+
+#[test]
+fn no_row_sends_the_reader_to_papers_that_are_not_here() {
+    for (id, row) in rows() {
+        assert!(!row.text.contains("open point"), "{id}");
+    }
 }

@@ -196,9 +196,14 @@ impl Header {
         let word = |at: usize| cells.get(at).copied().unwrap_or_default();
         let basis = Basis::read(word(self.basis));
         let level = Level::read(word(self.level));
+        let text = self.text.map(word);
+        let gear = self.gear.map(word);
+        let known = |gear: &str| gear == "std" || gear.starts_with("opt: ");
         let bad = [
             ("basis", basis.is_none(), word(self.basis)),
             ("level", level.is_none(), word(self.level)),
+            ("requirement", text == Some(""), ""),
+            ("gear", !gear.is_none_or(known), gear.unwrap_or_default()),
         ];
         for (column, _, value) in bad.into_iter().filter(|(_, bad, _)| *bad) {
             findings.push(Finding::BadValue {
@@ -210,8 +215,8 @@ impl Header {
         }
         Row {
             source: self.source.map(word).unwrap_or_default().into(),
-            text: self.text.map(word).unwrap_or_default().into(),
-            gear: self.gear.map(word).unwrap_or_default().into(),
+            text: text.unwrap_or_default().into(),
+            gear: gear.unwrap_or_default().into(),
             basis,
             level,
             place,

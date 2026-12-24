@@ -18,6 +18,7 @@ pub mod ids;
 pub mod job;
 pub mod junit;
 pub mod pictures;
+pub mod reasons;
 pub mod sources;
 pub mod steps;
 pub mod table;
