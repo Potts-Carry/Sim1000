@@ -13,6 +13,9 @@ fn code_from_elsewhere_is_found() {
         "include!(\"a.inc\");",
         "core::include!(\"a.inc\");",
         "#[path = \"b.txt\"]\nmod b;",
+        "include![\"a.inc\"];",
+        "use core::include as text;",
+        "#[cfg_attr(all(), path = \"b.txt\")]\nmod b;",
         "pub mod tests;",
         "mod tests { fn f() {} }",
         "#[cfg(any(test, x))]\nmod tests;",
@@ -28,6 +31,10 @@ fn data_and_marked_tests_pass() {
         "#[cfg(test)]\nmod tests;",
         "fn path(path: &str) {}",
         "let include = 1;",
+        "let a = include != 1;",
+        "let a = [path, 1];",
+        "a[path] = 1;",
+        "#[other(path = \"b\")]\nfn a() {}",
     ] {
         assert_eq!(found(text), 0, "{text}");
     }

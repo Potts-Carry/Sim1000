@@ -21,6 +21,8 @@ fn loops_without_a_limit_are_found() {
         "let all = 1..;",
         "for (i, x) in zip(0.., list) {}",
         "take((get(a), 0..))",
+        "match n { 1 => zip(0..), _ => none }",
+        "same = zip(0.., a) == b;",
         "let all = (a + b)..;",
         "core::iter::repeat(1)",
         "list.iter().cycle()",
@@ -43,6 +45,13 @@ fn loops_with_a_limit_pass() {
         "let tail = list.get(1..=2);",
         "let tail = list.get(1..);",
         "let tail = list.get_mut(at(a)..);",
+        "list.copy_within(4.., 0);",
+        "if (5..).contains(&n) {}",
+        "match n { (5.., 1) => {} _ => {} }",
+        "match n { Some(5..) | None => {} _ => {} }",
+        "match n { Some((5.., 1)) if a => {} _ => {} }",
+        "if let Some(5..) = n {}",
+        "let all = matches!(n, Some(5..));",
         "let All { a, .. } = all;",
         "let new = All { a, ..old };",
         "if let Some(..) = x {}",
@@ -57,51 +66,8 @@ fn loops_with_a_limit_pass() {
 
 #[test]
 fn a_function_that_calls_itself_is_found_at_its_head() {
-    for call in [
-        "f(n)",
-        "f::<u8>(n)",
-        "self.f(n)",
-        "Self::f(n)",
-        "Self::f::<u8>(n)",
-        "n.map(Self::f)",
-        "self::f(n)",
-        "crate::a::f(n)",
-    ] {
-        let text = format!("struct S;\nfn f(n: u8) -> A<{{ N }}> {{\n    {call}\n}}\n");
-        assert_eq!(found(&text), [(2, "function f calls itself".into())]);
-    }
-}
-
-#[test]
-fn a_method_may_be_named_by_its_type() {
-    for head in [
-        "impl S",
-        "impl<T: A<B>> S<T>",
-        "impl T for S",
-        "unsafe impl<'a> x::T<u8> for S where u8: X",
-    ] {
-        let text = format!("fn g() {{}}\n{head} {{ fn f() {{ S::f() }} }}\n");
-        assert_eq!(found(&text).len(), 1, "{head}");
-        let text = format!("{head} {{ fn g() {{}} }}\nfn f() {{ S::f() }}\n");
-        assert_eq!(found(&text), [], "{head}");
-    }
-}
-
-#[test]
-fn another_function_of_the_same_name_is_not_itself() {
-    for call in [
-        "self.inner.f(n)",
-        "other.f(n)",
-        "f64::f(n)",
-        "x::S::f(n)",
-        "f.g(n)",
-        "g(f)",
-        "fn f() {}",
-    ] {
-        let text = format!("fn f(n: u8) {{\n    {call}\n}}\n");
-        assert_eq!(found(&text), [], "{call}");
-    }
-    assert_eq!(found("trait T {\n    fn f();\n    fn g() { f() }\n}\n"), []);
+    let text = "struct S;\nfn f(n: u8) -> u8 {\n    f(n)\n}\n";
+    assert_eq!(found(text), [(2, "function f calls itself".into())]);
 }
 
 #[test]

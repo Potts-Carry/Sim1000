@@ -11,10 +11,17 @@ gate() {
 }
 
 gate cargo fmt --check
-gate cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-gate cargo test --locked --workspace --all-targets --all-features
-gate cargo test --locked --workspace --all-features --doc
-RUSTDOCFLAGS="-D missing_docs -D rustdoc::broken_intra_doc_links" gate cargo doc --locked --workspace --no-deps
+# A feature can bring code in and can take code out.
+for features in "" --all-features; do
+    # shellcheck disable=SC2086
+    gate cargo clippy --locked --workspace --all-targets $features -- -D warnings
+    # shellcheck disable=SC2086
+    gate cargo test --locked --workspace --all-targets $features
+    # shellcheck disable=SC2086
+    gate cargo test --locked --workspace $features --doc
+    # shellcheck disable=SC2086
+    RUSTDOCFLAGS="-D missing_docs -D rustdoc::broken_intra_doc_links" gate cargo doc --locked --workspace --no-deps $features
+done
 gate cargo build --locked --workspace --release
 
 # The checks do not depend on each other. Each keeps its words to itself until its turn.

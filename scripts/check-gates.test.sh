@@ -24,9 +24,10 @@ begin() {
 fresh() {
     rm -rf "$tree" "$outside"
     mkdir -p "$tree" "$outside/src"
-    git ls-files -co --exclude-standard | while IFS= read -r file; do
+    # The reader leaves the rest of the last block in the pipe, which stops the writer with an error.
+    git -c core.quotePath=false ls-files -co --exclude-standard | while IFS= read -r file; do
         [ -e "$file" ] && printf '%s\n' "$file"
-    done | tar -cf - -T - | tar -xf - -C "$tree"
+    done | tar -cf - -T - | { tar -xf - -C "$tree"; cat > /dev/null; }
     # The gates ask git for the files.
     git init --quiet "$tree"
     printf '[package]\nname = "outside"\nversion = "0.1.0"\nedition = "2024"\nlicense = "GPL-3.0-only"\n' > "$outside/Cargo.toml"
@@ -68,6 +69,12 @@ source() {
     rejects check-source "crates/sim1000-avionics/src/new.rs:1: a symbolic link"
     sed -i.tmp '/^panic = /d' "$logic/Cargo.toml"
     rejects check-source '[lints.clippy] lacks `panic="forbid"`'
+    sed -i.tmp '/^arithmetic_side_effects = /d' "$logic/Cargo.toml"
+    rejects check-source 'pure logic needs `arithmetic_side_effects = "deny"`'
+    touch "$logic/src/höhe.rs"
+    rejects check-source "crates/sim1000-avionics/src/höhe.rs:1: does not start with"
+    touch "$logic/src/a\"b.rs"
+    rejects check-source "a name with quotes"
 }
 
 boundaries() {
@@ -88,6 +95,9 @@ boundaries() {
     mkdir -p "$tree/new"
     cp "$logic/Cargo.toml" "$tree/new/Cargo.toml"
     rejects check-boundaries "new/Cargo.toml is no crate of the workspace"
+    mkdir -p "$tree/höhe"
+    cp "$logic/Cargo.toml" "$tree/höhe/Cargo.toml"
+    rejects check-boundaries "höhe/Cargo.toml is no crate of the workspace"
     depend ../../../outside --optional
     rejects check-boundaries "sim1000-avionics stands on outside"
 }
@@ -115,7 +125,11 @@ licenses() {
     rejects check-licenses "GPL-3.0-only"
     sed -i.tmp '/^license/d' "$outside/Cargo.toml"
     depend ../../../outside
-    rejects check-licenses "unlicensed"
+    rejects check-licenses "no licence in the manifest: outside"
+    sed -i.tmp 's/^license = .*/license-file = "LICENSE"/' "$outside/Cargo.toml"
+    cp LICENSE "$outside/LICENSE"
+    depend ../../../outside
+    rejects check-licenses "no licence in the manifest: outside"
     printf 'publish = false\n' >> "$outside/Cargo.toml"
     depend ../../../outside --optional
     rejects check-licenses "GPL-3.0-only"
@@ -132,6 +146,9 @@ no_alloc() {
     rejects check-no-alloc "no global memory allocator found"
     printf '\n[features]\nmore = []\n' >> "$logic/Cargo.toml"
     printf '#[cfg(feature = "more")]\nextern crate alloc;\n' >> "$logic/src/lib.rs"
+    rejects check-no-alloc "no global memory allocator found"
+    printf '\n[features]\nless = []\n' >> "$logic/Cargo.toml"
+    printf '#[cfg(not(feature = "less"))]\nextern crate alloc;\n' >> "$logic/src/lib.rs"
     rejects check-no-alloc "no global memory allocator found"
     sed -i.tmp '/^#!\[no_std\]/d' "$logic/src/lib.rs"
     rejects check-no-alloc "can't find crate for \`std\`"

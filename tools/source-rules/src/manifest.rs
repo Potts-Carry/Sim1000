@@ -6,7 +6,11 @@ use std::path::Path;
 
 use crate::finding::Finding;
 
-/// The lines `key = value` under one `[head]`, without spaces and remarks.
+/// What the pure logic has on top of the lints of the workspace: overflow is a decision there.
+const LOGIC: &str = "arithmetic_side_effects";
+
+/// The lines `key = value` under one `[head]`, without spaces and remarks. What comes before the
+/// first head has none.
 struct Section<'a> {
     head: &'a str,
     at: usize,
@@ -14,29 +18,48 @@ struct Section<'a> {
 }
 
 fn sections(text: &str) -> Vec<Section<'_>> {
-    let mut out: Vec<Section<'_>> = Vec::new();
+    let new = |head, at| Section {
+        head,
+        at,
+        lines: Vec::new(),
+    };
+    let (mut out, mut last) = (Vec::new(), new("", 0));
     for (at, line) in text.lines().enumerate() {
-        let line = line.trim();
+        let line = without_remark(line).trim();
         if let Some(head) = line
             .strip_prefix('[')
             .and_then(|rest| rest.strip_suffix(']'))
         {
-            let lines = Vec::new();
-            out.push(Section { head, at, lines });
-        } else if let Some(section) = out.last_mut()
-            && !line.is_empty()
-            && !line.starts_with('#')
-        {
-            section.lines.push(line.replace(' ', ""));
+            out.push(std::mem::replace(&mut last, new(head.trim(), at)));
+        } else if !line.is_empty() {
+            last.lines.push(line.replace(' ', ""));
         }
     }
+    out.push(last);
     out
 }
 
-/// Checks the manifest `text` of `file` against that of the workspace.
-pub fn check(file: &Path, text: &str, workspace: &str) -> Vec<Finding> {
+/// The line up to a `#` that is not inside quotes.
+fn without_remark(line: &str) -> &str {
+    let mut quote = None;
+    let remark = line.find(|c: char| {
+        match quote {
+            Some(open) if c == open => quote = None,
+            None if c == '"' || c == '\'' => quote = Some(c),
+            _ => {}
+        }
+        quote.is_none() && c == '#'
+    });
+    remark.and_then(|at| line.get(..at)).unwrap_or(line)
+}
+
+/// Checks the manifest `text` of `file`, of the pure `logic` or not, against that of the workspace.
+pub fn check(file: &Path, text: &str, workspace: &str, logic: bool) -> Vec<Finding> {
     let own = sections(text);
     let find = |head: &str| own.iter().find(|section| section.head == head);
+    let has = |head: &str, wanted: &str| {
+        find(head).is_some_and(|section| section.lines.iter().any(|line| line == wanted))
+    };
     let mut findings = Vec::new();
     if let Some(section) = find("workspace")
         && section.lines.iter().any(|line| line.starts_with("exclude"))
@@ -44,9 +67,21 @@ pub fn check(file: &Path, text: &str, workspace: &str) -> Vec<Finding> {
         let what = "a crate that is left out of the workspace is not checked";
         findings.push(Finding::at(file, section.at, what));
     }
-    let inherits =
-        |section: &Section<'_>| section.lines.iter().any(|line| line == "workspace=true");
-    if find("package").is_none() || find("lints").is_some_and(inherits) {
+    if find("package").is_none() {
+        return findings;
+    }
+    if logic
+        && !["deny", "forbid"]
+            .iter()
+            .any(|level| has("lints.clippy", &format!("{LOGIC}=\"{level}\"")))
+    {
+        let what = format!("[lints.clippy] of pure logic needs `{LOGIC} = \"deny\"`");
+        findings.push(Finding::at(file, 0, what));
+    }
+    let inherits = has("lints", "workspace=true")
+        || has("", "lints.workspace=true")
+        || has("", "lints={workspace=true}");
+    if inherits {
         return findings;
     }
     for wanted in sections(workspace) {
@@ -54,13 +89,10 @@ pub fn check(file: &Path, text: &str, workspace: &str) -> Vec<Finding> {
             continue;
         };
         let head = format!("lints.{head}");
-        let held = find(&head);
-        for line in &wanted.lines {
-            if !held.is_some_and(|section| section.lines.contains(line)) {
-                let at = held.map_or(0, |section| section.at);
-                let what = format!("[{head}] lacks `{line}` of the workspace");
-                findings.push(Finding::at(file, at, what));
-            }
+        for line in wanted.lines.iter().filter(|line| !has(&head, line)) {
+            let at = find(&head).map_or(0, |section| section.at);
+            let what = format!("[{head}] lacks `{line}` of the workspace");
+            findings.push(Finding::at(file, at, what));
         }
     }
     findings

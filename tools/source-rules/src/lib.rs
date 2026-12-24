@@ -4,8 +4,8 @@
 //! licence line, words of other makers, the lints of each crate, code that hides from these rules,
 //! and loops without a limit in pure logic.
 //!
-//! It reads text, not types. A function that calls itself by way of a trait, a second function or
-//! its bare name as a value is not seen as recursion.
+//! It reads text, not types. A function that calls itself by way of a trait, a second function,
+//! another value of its type or its bare name as a value is not seen as recursion.
 
 pub mod args;
 pub mod bounded;
@@ -15,6 +15,7 @@ pub mod finding;
 pub mod hidden;
 pub mod job;
 pub mod manifest;
+pub mod recursion;
 pub mod sizes;
 pub mod text;
 

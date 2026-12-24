@@ -14,8 +14,9 @@ while IFS=$'\t' read -r crate layer _; do
         echo "check-no-alloc: tools/no-alloc does not hold $crate" >&2
         exit 1
     }
-    # Named here, a crate is built with all its features.
+    # Features are only turned on for crates that are named here.
     packages+=(-p "$crate")
 done < <(grep -v '^#' scripts/layers.tsv)
+cargo build --quiet --locked "${packages[@]}" --target "$target"
 cargo build --quiet --locked "${packages[@]}" --all-features --target "$target"
 echo "check-no-alloc: ok"

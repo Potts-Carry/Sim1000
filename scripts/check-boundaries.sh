@@ -17,7 +17,7 @@ members="$(awk 'NF { print $1 }' <<< "$tree" | sort -u)"
 table="$(grep -v '^#' scripts/layers.tsv)"
 
 here="$(pwd -P)"
-manifests="$(git ls-files -co --exclude-standard -- '*/Cargo.toml')"
+manifests="$(git -c core.quotePath=false ls-files -co --exclude-standard -- '*/Cargo.toml')"
 while IFS= read -r manifest; do
     [ -e "$manifest" ] || continue
     grep -qF -- "($here/${manifest%/Cargo.toml})" <<< "$tree" || fail "$manifest is no crate of the workspace"

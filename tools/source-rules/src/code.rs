@@ -39,6 +39,21 @@ pub fn closing(tokens: &[Token], open: usize) -> usize {
     tokens.len().saturating_sub(1)
 }
 
+/// Index of the innermost bracket that is still open before `at`; for a closing bracket at `at`
+/// the one it closes.
+pub fn around(tokens: &[Token], at: usize) -> Option<usize> {
+    let mut depth = 0_usize;
+    for open in (0..at).rev() {
+        match tokens.get(open)?.kind {
+            Kind::Punct(')' | ']' | '}') => depth = depth.saturating_add(1),
+            Kind::Punct('(' | '[' | '{') if depth == 0 => return Some(open),
+            Kind::Punct('(' | '[' | '{') => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    None
+}
+
 /// The same tokens without items under `#[cfg(test)]`.
 pub fn without_tests(tokens: &[Token]) -> Vec<Token> {
     const GATE: [&str; 7] = ["#", "[", "cfg", "(", "test", ")", "]"];

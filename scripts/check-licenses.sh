@@ -14,6 +14,12 @@ if [ -n "$other" ]; then
 fi
 here="$(pwd -P)"
 all="$(cargo tree --locked --workspace --all-features --target all -e all --prefix none --format '{p}: {l}')"
+# A crate whose manifest names no licence: what its files say is for a person to read.
+silent="$(grep -E ': *(\(\*\))?$' <<< "$all" | sort -u || true)"
+if [ -n "$silent" ]; then
+    echo "check-licenses: no licence in the manifest: $silent" >&2
+    exit 1
+fi
 foreign="$(grep AGPL <<< "$all" | grep -vF "($here/" | sort -u || true)"
 if [ -n "$foreign" ]; then
     echo "check-licenses: AGPL, but not ours: $foreign" >&2

@@ -59,7 +59,8 @@ pub fn run_blocking(args: &Args, files: &[PathBuf]) -> Result<Report, Error> {
         }
         report.findings.extend(text::licence(file, &text));
         if file.file_name().is_some_and(|name| name == "Cargo.toml") {
-            let found = manifest::check(file, &text, &workspace);
+            let logic = args.logic.iter().any(|logic| file.starts_with(logic));
+            let found = manifest::check(file, &text, &workspace, logic);
             report.findings.extend(found);
         }
         if is_rust(file) {

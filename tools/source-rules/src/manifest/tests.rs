@@ -5,7 +5,11 @@ use super::*;
 const WORKSPACE: &str = "[workspace]\nmembers = [\"a\"]\n\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n\n[workspace.lints.clippy]\npanic = \"forbid\"\nexit = \"forbid\"\n";
 
 fn found(text: &str) -> Vec<String> {
-    check(Path::new("Cargo.toml"), text, WORKSPACE)
+    all(text, false)
+}
+
+fn all(text: &str, logic: bool) -> Vec<String> {
+    check(Path::new("Cargo.toml"), text, WORKSPACE, logic)
         .into_iter()
         .map(|finding| finding.what)
         .collect()
@@ -38,4 +42,34 @@ fn the_workspace_leaves_no_crate_out() {
     assert_eq!(found(WORKSPACE), [""; 0]);
     let without = WORKSPACE.replace("[workspace]\n", "[workspace]\nexclude = [\"b\"]\n");
     assert_eq!(found(&without).len(), 1);
+}
+
+#[test]
+fn a_crate_may_inherit_in_any_form_that_cargo_reads() {
+    for text in [
+        "[package]\n[lints]\nworkspace = true # as all do\n",
+        "[package] # a\nname = \"#\"\n[lints]\nworkspace=true\n",
+        "lints.workspace = true\n[package]\n",
+        "lints = { workspace = true }\n[package]\n",
+    ] {
+        assert_eq!(found(text), [""; 0], "{text}");
+    }
+    assert_eq!(found("[package]\n[lints]\n# workspace = true\n").len(), 3);
+}
+
+#[test]
+fn pure_logic_decides_about_overflow() {
+    let lints = "[lints.rust]\nunsafe_code = \"forbid\"\n[lints.clippy]\nexit = \"forbid\"\npanic = \"forbid\"\n";
+    let text = format!("[package]\n{lints}");
+    assert_eq!(all(&text, false), [""; 0]);
+    assert_eq!(all(&text, true).len(), 1);
+    assert_eq!(
+        all(&format!("{text}arithmetic_side_effects = \"warn\"\n"), true).len(),
+        1
+    );
+    assert_eq!(
+        all(&format!("{text}arithmetic_side_effects = \"deny\"\n"), true),
+        [""; 0]
+    );
+    assert_eq!(all("[package]\n[lints]\nworkspace = true\n", true).len(), 1);
 }
