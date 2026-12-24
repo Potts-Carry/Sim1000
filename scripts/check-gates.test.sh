@@ -38,11 +38,11 @@ rejects() {
 }
 
 relock() {
-    (cd "$tree" && cargo metadata --format-version 1 > /dev/null 2>&1)
+    (cd "$tree" && cargo metadata --quiet --format-version 1 > /dev/null)
 }
 
 depend() {
-    printf '\n[dependencies]\n%s\n' "$1" >> "$logic/Cargo.toml"
+    (cd "$logic" && cargo add --quiet --path "$1")
     relock
 }
 
@@ -55,7 +55,7 @@ rejects check-source "crates/sim1000-avionics/src/new.rs:3: \`loop\` has no limi
 head -1 <(grep -v '^#' "$tree/scripts/foreign-words.txt") > "$tree/NOTES.md"
 rejects check-source "NOTES.md:1: "
 
-depend 'rows = { path = "../../tools/rows" }'
+depend ../../tools/rows
 rejects check-boundaries "sim1000-avionics stands on rows"
 mkdir -p "$tree/crates/new/src"
 sed 's/^name = .*/name = "new"/' "$logic/Cargo.toml" > "$tree/crates/new/Cargo.toml"
@@ -65,7 +65,7 @@ rejects check-boundaries "new is not in scripts/layers.tsv"
 printf 'gone\tlogic\t-\n' >> "$tree/scripts/layers.tsv"
 rejects check-boundaries "names gone, which is no crate here"
 
-depend 'outside = { path = "../../../outside" }'
+depend ../../../outside
 rejects check-pins "outside lies outside this repository"
 source='git+https://example.com/core?rev='
 a="$(printf 'a%.0s' {1..40})" b="$(printf 'b%.0s' {1..40})"
@@ -74,10 +74,10 @@ rejects check-pins "git+https://example.com/core is pinned to more than one revi
 printf 'source = "git+https://example.com/core?branch=main#%s"\n' "$a" >> "$tree/Cargo.lock"
 rejects check-pins "has no full revision"
 
-depend 'outside = { path = "../../../outside" }'
+depend ../../../outside
 rejects check-licenses "GPL-3.0-only"
 sed -i.tmp '/^license/d' "$scratch/outside/Cargo.toml"
-depend 'outside = { path = "../../../outside" }'
+depend ../../../outside
 rejects check-licenses "unlicensed"
 sed -i.tmp 's/^license\.workspace.*/license = "MIT"/' "$logic/Cargo.toml"
 rejects check-licenses "not AGPL-3.0-or-later: sim1000-avionics"

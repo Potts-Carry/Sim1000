@@ -15,7 +15,24 @@ gate cargo clippy --locked --workspace --all-targets -- -D warnings
 gate cargo test --locked --workspace --all-targets
 RUSTDOCFLAGS="-D missing_docs -D rustdoc::broken_intra_doc_links" gate cargo doc --locked --workspace --no-deps
 gate cargo build --locked --workspace --release
+
+# The checks do not depend on each other. Each keeps its words to itself until its turn.
+logs="$(mktemp -d)"
+trap 'rm -rf "$logs"' EXIT
+running=()
 for check in scripts/check-*.sh; do
-    gate "$check"
+    "$check" > "$logs/${check##*/}" 2>&1 &
+    running+=("$check $!")
 done
+failed=()
+for each in "${running[@]}"; do
+    check="${each% *}"
+    wait "${each##* }" || failed+=("$check")
+    echo "==> $check"
+    cat "$logs/${check##*/}"
+done
+if [ "${#failed[@]}" -gt 0 ]; then
+    echo "ci: failed: ${failed[*]}" >&2
+    exit 1
+fi
 echo "ci: ok"
