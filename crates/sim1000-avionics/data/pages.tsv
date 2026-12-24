@@ -1,0 +1,53 @@
+# The pages of the multi-function display, one title on a line, in the order of the knobs.
+# rows: the requirements that name it. page: its name in the window of the page groups; the lines of
+# one page follow each other. softkey: the key that brings the title; a page without a press shows
+# its first title. source: the source of the weather whose choice brings the title. needs: the
+# option without which it is not there; of the three terrain pages one is there.
+rows	group	page	title	softkey	source	needs
+SYS-268	Map	Navigation Map	Navigation Map	-	-	-
+SYS-269	Map	IFR/VFR Charts	IFR/VFR Charts	-	-	-
+SYS-270	Map	Traffic Map	Traffic Map	-	-	-
+SYS-271	Map	Lightning Detector	Lightning Detector	-	-	lightning detector
+SYS-272 WXR-068 WXR-005	Map	Weather Data Link	Weather Data Link (SRAD)	-	SRAD	satellite radio weather
+SYS-272 WXR-068 WXR-016	Map	Weather Data Link	Weather Data Link (GTWY)	-	GTWY	satellite telephone weather
+SYS-272 WXR-068	Map	Weather Data Link	Weather Data Link (FIS-B)	-	FIS-B	-
+SYS-273 TER-047	Map	Terrain Proximity	Terrain Proximity	-	-	terrain proximity
+SYS-273 TER-049	Map	TAWS-B	TAWS-B	-	-	class B terrain warning
+SYS-273 TER-048	Map	Terrain-SVS	Terrain-SVS	-	-	-
+SYS-274 WPT-017	WPT	Airport Information	Airport Information	Info 1	-	-
+SYS-274 WPT-017 WPT-028	WPT	Airport Information	Airport Directory	Info 2	-	airport directory
+SYS-274 PRC-010	WPT	Airport Information	Departure Information	DP	-	-
+SYS-274 PRC-010	WPT	Airport Information	Arrival Information	STAR	-	-
+SYS-274 PRC-010	WPT	Airport Information	Approach Information	APR	-	-
+SYS-274 WXR-337	WPT	Airport Information	Weather Information	WX	-	-
+SYS-275	WPT	Intersection Information	Intersection Information	-	-	-
+SYS-276	WPT	NDB Information	NDB Information	-	-	-
+SYS-277	WPT	VOR Information	VOR Information	-	-	-
+SYS-278	WPT	VRP Information	VRP Information	-	-	-
+SYS-279 WPT-061	WPT	User Waypoint Information	User WPT Information	-	-	-
+SYS-280	Aux	Trip Planning	Trip Planning	-	-	-
+SYS-281	Aux	Utility	Utility	-	-	-
+SYS-282	Aux	GPS Status	GPS Status	-	-	-
+SYS-283 SYS-311 SYS-312	Aux	System Setup 1/2	System Setup 1	Setup 1	-	-
+SYS-283 SYS-311 CNS-150	Aux	System Setup 1/2	System Setup 2	Setup 2	-	-
+SYS-284	Aux	Satellite Radio	Satellite Radio	Radio	-	satellite radio
+SYS-284	Aux	Satellite Radio	SRAD Information	Info	-	satellite radio
+SYS-285 ADD-144	Aux	Satellite Phone	Telephone	Phone	-	satellite telephone
+SYS-285 ADD-144	Aux	Satellite Phone	Text Messaging	SMS	-	satellite telephone
+SYS-286	Aux	System Status	System Status	-	-	-
+SYS-287	Aux	Video	Video	-	-	video
+SYS-288	Aux	ADS-B Status	ADS-B Status	-	-	-
+SYS-289	Aux	Gateway Setup	Gateway Setup	-	-	-
+SYS-290	Aux	Databases	Databases	-	-	-
+SYS-291	FPL	Active Flight Plan	Active Flight Plan	-	-	-
+SYS-292	FPL	Flight Plan Catalog	Flight Plan Catalog	-	-	-
+SYS-292 FPL-093	FPL	Flight Plan Catalog	Stored Flight Plan	New	-	-
+SYS-293	FPL	Runway Monitor Setup	Runway Monitor Setup	-	-	runway monitor
+SYS-294	NRST	Nearest Airports	Nearest Airports	-	-	-
+SYS-295 WPT-071	NRST	Nearest Intersections	Nearest Intersections	-	-	-
+SYS-296	NRST	Nearest NDB	Nearest NDB	-	-	-
+SYS-297	NRST	Nearest VOR	Nearest VOR	-	-	-
+SYS-298	NRST	Nearest VRP	Nearest VRP	-	-	-
+SYS-299	NRST	Nearest User WPTS	Nearest User WPTS	-	-	-
+SYS-300	NRST	Nearest Frequencies	Nearest Frequencies	-	-	-
+SYS-301	NRST	Nearest Airspaces	Nearest Airspaces	-	-	-

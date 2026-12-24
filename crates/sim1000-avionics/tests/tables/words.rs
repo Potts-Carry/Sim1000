@@ -56,7 +56,7 @@ fn texts() -> Vec<String> {
 }
 
 /// What stands in quotes: the texts that a screen shows. A quote inside a word is an apostrophe.
-fn quoted(text: &str) -> Vec<&str> {
+pub fn quoted(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut rest = text;
     while let Some(open) = rest.find(['\'', '"', '`']) {

@@ -273,7 +273,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-270 | 02177-03b#s1-4-selecting-a-page-using-the-knob | Group Map: Traffic Map. | std | sourced | low |
 | SYS-272 | 02177-03b#s1-4-selecting-a-page-using-the-knob | Group Map: Weather Data Link. | std | sourced | low |
 | SYS-273 | 02177-03b#s1-4-selecting-a-page-using-the-knob | Group Map: terrain page, here Terrain SVT (the table prints 'Terrain Proximity / TAWS / Terrain SVT', one of them by equipment). | std | sourced | low |
-| SYS-274 | 02177-03b#s1-4-selecting-a-page-using-the-knob | Group WPT: airport pages in one place: Airport Information (Info 1), Airport Directory (Info 2), Departure (DP), Arrival (STAR), Approach (APR), Weather (WX). | std | sourced | low |
+| SYS-274 | 02177-03b#s1-4-selecting-a-page-using-the-knob | Group WPT: Airport Information, one page with six titles: Airport Information (Info 1 softkey), Airport Directory (Info 2 softkey), Departure Information (DP softkey), Arrival Information (STAR softkey), Approach Information (APR softkey), Weather Information (WX softkey). | std | sourced | low |
 | SYS-275 | 02177-03b#s1-4-selecting-a-page-using-the-knob | Group WPT: Intersection Information. | std | sourced | low |
 | SYS-276 | 02177-03b#s1-4-selecting-a-page-using-the-knob | Group WPT: NDB Information. | std | sourced | low |
 | SYS-277 | 02177-03b#s1-4-selecting-a-page-using-the-knob | Group WPT: VOR Information. | std | sourced | low |
@@ -282,13 +282,13 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-280 | 02177-03b#tab-1-5 | Group Aux: Trip Planning. | std | sourced | low |
 | SYS-281 | 02177-03b#tab-1-5 | Group Aux: Utility. | std | sourced | low |
 | SYS-282 | 02177-03b#tab-1-5 | Group Aux: GPS Status. | std | sourced | low |
-| SYS-283 | 02177-03b#tab-1-5 | Group Aux: System Setup 1/2. | std | sourced | low |
+| SYS-283 | 02177-03b#tab-1-5 | Group Aux: System Setup 1/2, one page with two titles: 'Aux - System Setup 1' (Setup 1 softkey) and 'Aux - System Setup 2' (Setup 2 softkey). | std | sourced | low |
 | SYS-286 | 02177-03b#tab-1-5 | Group Aux: System Status. | std | sourced | low |
 | SYS-288 | 02177-03b#tab-1-5 | Group Aux: ADS-B Status. | std | sourced | low |
 | SYS-289 | 02177-03b#tab-1-5 | Group Aux: Connext Setup. | std | sourced | low |
 | SYS-290 | 02177-03b#tab-1-5 | Group Aux: Databases. | std | sourced | low |
-| SYS-291 | 02177-03b#tab-1-5 | Group FPL: Active Flight Plan (wide and narrow view by the View softkey). | std | sourced | low |
-| SYS-292 | 02177-03b#tab-1-5 | Group FPL: Flight Plan Catalog; stored flight plan through the New softkey. | std | sourced | low |
+| SYS-291 | 02177-03b#tab-1-5 | Group FPL: Active Flight Plan; the View softkey changes between its wide and narrow view. | std | sourced | low |
+| SYS-292 | 02177-03b#tab-1-5 | Group FPL: Flight Plan Catalog; from it 'FPL - Stored Flight Plan' (New softkey). | std | sourced | low |
 | SYS-294 | 02177-03b#tab-1-5 | Group NRST: Nearest Airports. | std | sourced | low |
 | SYS-295 | 02177-03b#tab-1-5 | Group NRST: Nearest Intersections. | std | sourced | low |
 | SYS-296 | 02177-03b#tab-1-5 | Group NRST: Nearest NDB. | std | sourced | low |
@@ -1236,7 +1236,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | WPT-068 | 02177-03b#s5-3-waypoint-information | User waypoint page: identifier, `Temporary` box, `Waypoint Type`; comment; reference waypoints with radials and distance, or region and latitude/longitude; list with identifier and comment | std | sourced | low |
 | WPT-069 | 02177-03b#s5-3-viewing-waypoint-information | On these pages: push the knob for the cursor, enter identifier, facility or city, `ENT`, push the knob | std | sourced | low |
 | WPT-070 | 02177-03b#s5-3-nearest-waypoints | Nearest pages list up to 25 waypoints within 200 nm with bearing and distance; a white arrow marks the one shown on the map and in the lower boxes | std | sourced | low |
-| WPT-071 | 02177-03b#s5-3-nearest-waypoints | `NRST - Nearest Intersection`: boxes `Nearest INT`, `Information`, `Reference VOR` | std | sourced | low |
+| WPT-071 | 02177-03b#s5-3-nearest-waypoints, 02177-03b#fig-5-32 | `NRST - Nearest Intersections` (the caption and the text have the singular): boxes `Nearest INT`, `Information`, `Reference VOR` | std | sourced | low |
 | WPT-072 | 02177-03b#s5-3-nearest-waypoints | `NRST - Nearest NDB`: boxes `Nearest NDB`, `Information`, `Frequency`; `Information` says `Compass Locator` for a locator at the outer (LOM) or middle (LMM) marker | std | sourced | low |
 | WPT-073 | 02177-03b#s5-3-nearest-waypoints | `NRST - Nearest VOR`: boxes `Nearest VOR`, `Information`, `Frequency`; softkey `FREQ` leads to the frequency, which can be loaded | std | sourced | low |
 | WPT-074 | 02177-03b#s5-3-nearest-waypoints | `NRST - Nearest VRP`: boxes `Nearest VRP`, `Information` with name, country, latitude/longitude | std | sourced | low |
@@ -3706,7 +3706,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 
 | id | source | requirement | gear | basis | level |
 |---|---|---|---|---|---|
-| SYS-284 | 02177-03b#tab-1-5 | Group Aux: XM Radio, one page with two titles: 'Aux - XM Information' (Info softkey) and 'Aux - XM Radio' (Radio softkey). | opt: satellite radio | sourced | low |
+| SYS-284 | 02177-03b#tab-1-5 | Group Aux: XM Radio, one page with two titles: 'Aux - XM Radio' (Radio softkey) and 'Aux - XM Information' (Info softkey). | opt: satellite radio | sourced | low |
 | CNS-187 | 02177-03b#s4-5-siriusxm-radio-entertainment | Satellite radio audio is heard by pilot and passengers; a plug in a music jack removes it from that input. | opt: satellite radio | sourced | low |
 | ADD-218 | 02177-03b#s8-7 | The satellite radio receiver plays entertainment channels at any altitude over the continental United States. | opt: satellite radio | sourced | low |
 | ADD-219 | 02177-03b#s8-7-activating-siriusxm-satellite-radio-services, 02177-03b#s8-7-activating-the-siriusxm-satellite-radio-services | The page 'Aux - XM Information' (softkey 'Info') shows 'Data Radio ID', 'Audio Radio ID', 'Data Signal Strength', 'Audio Signal Strength', 'Service Class' and the box 'Weather Products'. | opt: satellite radio | sourced | low |
