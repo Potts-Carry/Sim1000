@@ -68,17 +68,84 @@ pub fn without_tests(tokens: &[Token]) -> Vec<Token> {
     out
 }
 
-/// Index after the item that starts at `from`: past its `;`, or past its closing brace.
+/// The words that start an item or a `let`. Anything else under an attribute is a field, a variant
+/// or an arm, which a comma ends.
+const ITEMS: [&str; 16] = [
+    "fn",
+    "mod",
+    "use",
+    "struct",
+    "enum",
+    "impl",
+    "const",
+    "static",
+    "trait",
+    "type",
+    "extern",
+    "unsafe",
+    "async",
+    "macro_rules",
+    "pub",
+    "let",
+];
+
+/// Index after what stands at `from` under an attribute, or of the bracket that closes around it.
+/// Where that is not certain it ends early, so that too much is checked and not too little.
 fn item_end(tokens: &[Token], from: usize) -> usize {
     let mut at = from;
+    while is_punct(tokens.get(at), '#') {
+        at = closing(tokens, at.saturating_add(1)).saturating_add(1);
+    }
+    let item = ITEMS.iter().any(|word| is_word(tokens.get(at), word)) && !public_field(tokens, at);
     while let Some(token) = tokens.get(at) {
         match token.kind {
             Kind::Punct(';') => return at.saturating_add(1),
-            Kind::Punct('{') => return closing(tokens, at).saturating_add(1),
-            Kind::Punct('(' | '[') => at = closing(tokens, at),
+            Kind::Punct(',') if !item => return at.saturating_add(1),
+            Kind::Punct('}' | ')' | ']') => return at,
+            Kind::Punct('{') if !is_argument(tokens, at) => {
+                return closing(tokens, at).saturating_add(1);
+            }
+            Kind::Punct('(' | '[' | '{') => at = closing(tokens, at),
             _ => {}
         }
         at = at.saturating_add(1);
     }
     at
 }
+
+/// Whether `pub` or `pub(…)` at `at` is followed by `name:`.
+fn public_field(tokens: &[Token], at: usize) -> bool {
+    if !is_word(tokens.get(at), "pub") {
+        return false;
+    }
+    let mut name = at.saturating_add(1);
+    if is_punct(tokens.get(name), '(') {
+        name = closing(tokens, name).saturating_add(1);
+    }
+    is_punct(tokens.get(name.saturating_add(1)), ':')
+}
+
+/// Whether the `{` at `open` stands around a generic argument, as in `A<{ N }>`.
+fn is_argument(tokens: &[Token], open: usize) -> bool {
+    let after = tokens.get(closing(tokens, open).saturating_add(1));
+    is_punct(after, '>') || is_punct(after, ',')
+}
+
+/// Index of the first of the brackets `wanted` that opens the body of the item at `at`; none if a
+/// `;` comes first.
+pub fn opening(tokens: &[Token], at: usize, wanted: &[char]) -> Option<usize> {
+    let mut at = at;
+    loop {
+        match tokens.get(at)?.kind {
+            Kind::Punct(';') => return None,
+            Kind::Punct('{') if is_argument(tokens, at) => at = closing(tokens, at),
+            Kind::Punct(c) if wanted.contains(&c) => return Some(at),
+            Kind::Punct('(' | '[' | '{') => at = closing(tokens, at),
+            _ => {}
+        }
+        at = at.saturating_add(1);
+    }
+}
+
+#[cfg(test)]
+mod tests;

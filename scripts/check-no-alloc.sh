@@ -6,13 +6,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 target=thumbv7em-none-eabihf
-held="$(cargo tree --locked -p no-alloc -e normal --target "$target" --prefix none --format '{p}' | awk 'NF { print $1 }')"
+packages=(-p no-alloc)
 while IFS=$'\t' read -r crate layer _; do
     [ "$layer" = logic ] || continue
-    grep -qxF -- "$crate" <<< "$held" || {
+    # A crate that is only named in the manifest is not linked.
+    grep -qxF -- "use ${crate//-/_} as _;" tools/no-alloc/src/lib.rs || {
         echo "check-no-alloc: tools/no-alloc does not hold $crate" >&2
         exit 1
     }
+    # Named here, a crate is built with all its features.
+    packages+=(-p "$crate")
 done < <(grep -v '^#' scripts/layers.tsv)
-cargo build --quiet --locked -p no-alloc --target "$target"
+cargo build --quiet --locked "${packages[@]}" --all-features --target "$target"
 echo "check-no-alloc: ok"

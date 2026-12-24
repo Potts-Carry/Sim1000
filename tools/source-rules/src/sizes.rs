@@ -5,7 +5,7 @@ use std::path::Path;
 
 use rows::tokens::{Kind, Token};
 
-use crate::code::{closing, is_punct, is_word};
+use crate::code::{closing, is_punct, opening};
 use crate::finding::Finding;
 
 const FILE_LINES: usize = 500;
@@ -81,20 +81,6 @@ fn library_only_lists(file: &Path, text: &str, tokens: &[Token]) -> Vec<Finding>
     findings
 }
 
-/// The opening `{` or `(` of the item whose keyword is at `at`; none if a `;` comes first.
-fn opening(tokens: &[Token], at: usize, wanted: &[char]) -> Option<usize> {
-    let mut at = at;
-    loop {
-        match tokens.get(at)?.kind {
-            Kind::Punct(';') => return None,
-            Kind::Punct(c) if wanted.contains(&c) => return Some(at),
-            Kind::Punct('(' | '[') => at = closing(tokens, at),
-            _ => {}
-        }
-        at = at.saturating_add(1);
-    }
-}
-
 fn long_function(tokens: &[Token], at: usize, name: &str) -> Option<String> {
     let end = closing(tokens, opening(tokens, at, &['{'])?);
     let from = tokens.get(at)?.at;
@@ -144,7 +130,7 @@ pub fn counters(file: &Path, tokens: &[Token]) -> Vec<Finding> {
     let grows = |at: usize| {
         is_punct(tokens.get(at), '+')
             && is_punct(tokens.get(at.saturating_add(1)), '=')
-            && is_word(tokens.get(at.saturating_add(2)), "1")
+            && is_one(tokens.get(at.saturating_add(2)))
             && !is_punct(tokens.get(at.saturating_add(3)), '.')
     };
     let what = "`+= 1`: say what happens at the end, wrapping_add(1) for ids and epochs";
@@ -154,6 +140,17 @@ pub fn counters(file: &Path, tokens: &[Token]) -> Vec<Finding> {
         .filter(|(at, _)| grows(*at))
         .map(|(_, token)| Finding::at(file, token.at, what))
         .collect()
+}
+
+/// `1`, also with its type behind it.
+fn is_one(token: Option<&Token>) -> bool {
+    let Some(Kind::Word(word)) = token.map(|token| &token.kind) else {
+        return false;
+    };
+    let kind = word
+        .strip_prefix('1')
+        .map(|rest| rest.trim_start_matches('_'));
+    kind.is_some_and(|kind| kind.is_empty() || kind.starts_with(['u', 'i']))
 }
 
 #[cfg(test)]

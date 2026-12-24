@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use crate::error::Error;
 
 /// One line that names every argument.
-pub const USAGE: &str =
-    "usage: source-rules --root DIR --words FILE [--words-exempt PATH]... [--logic DIR]...";
+pub const USAGE: &str = "usage: source-rules --root DIR --words FILE [--words-exempt PATH]... \
+     [--logic DIR]... < LIST, a file on each line";
 
 /// What the command line asked for. Every path but `root` is relative to `root`.
 #[derive(Debug, Default, PartialEq, Eq)]

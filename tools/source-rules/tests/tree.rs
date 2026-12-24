@@ -4,15 +4,21 @@
 
 #[cfg(test)]
 mod trees {
+    use std::cell::RefCell;
+    use std::collections::BTreeSet;
+    use std::io::Write;
     use std::path::{Path, PathBuf};
+    use std::process::{Command, Output, Stdio};
 
     use source_rules::args::Args;
     use source_rules::job::run_blocking;
     use source_rules::{Error, Finding};
 
     const HEAD: &str = "// SPDX-License-Identifier: AGPL-3.0-or-later\n";
+    const MANIFEST: &str = "# SPDX-License-Identifier: AGPL-3.0-or-later\n";
 
-    struct Tree(PathBuf);
+    /// A folder and the files in it that the check is told about.
+    struct Tree(PathBuf, RefCell<BTreeSet<PathBuf>>);
 
     impl Tree {
         /// A tree that breaks no rule.
@@ -24,8 +30,10 @@ mod trees {
             if root.exists() {
                 std::fs::remove_dir_all(&root).unwrap();
             }
-            let tree = Self(root);
+            let tree = Self(root, RefCell::default());
             tree.write("words.txt", "acme\n");
+            let workspace = "[workspace]\n[workspace.lints.clippy]\nexit = \"forbid\"\n";
+            tree.write("Cargo.toml", &format!("{MANIFEST}{workspace}"));
             tree.write("logic/src/lib.rs", &format!("{HEAD}//! About.\nmod a;\n"));
             tree.write("logic/src/a.rs", &format!("{HEAD}fn a() {{}}\n"));
             tree.write("tool/src/main.rs", &format!("{HEAD}fn main() {{}}\n"));
@@ -36,6 +44,11 @@ mod trees {
             let path = self.0.join(file);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, text).unwrap();
+            self.1.borrow_mut().insert(file.into());
+        }
+
+        fn files(&self) -> Vec<PathBuf> {
+            self.1.borrow().iter().cloned().collect()
         }
 
         fn args(&self) -> Args {
@@ -48,7 +61,7 @@ mod trees {
         }
 
         fn findings(&self) -> Vec<Finding> {
-            run_blocking(&self.args()).unwrap().findings
+            run_blocking(&self.args(), &self.files()).unwrap().findings
         }
 
         /// The only finding, after `file` was given `text`.
@@ -66,11 +79,8 @@ mod trees {
     fn a_tree_that_keeps_every_rule_passes() {
         let tree = Tree::new("good");
         tree.write("quoted/table.md", "Acme said so\n");
-        tree.write("target/CACHEDIR.TAG", "");
-        tree.write("target/mod.rs", "acme");
-        tree.write(".git/config", "acme");
-        let report = run_blocking(&tree.args()).unwrap();
-        assert_eq!((report.findings.as_slice(), report.files), (&[][..], 5));
+        let report = run_blocking(&tree.args(), &tree.files()).unwrap();
+        assert_eq!((report.findings.as_slice(), report.files), (&[][..], 6));
     }
 
     #[test]
@@ -82,6 +92,8 @@ mod trees {
             ("name", "tool/src/mod.rs", HEAD.into()),
             ("counter", "tool/src/b.rs", logic("n += 1;")),
             ("loop", "logic/src/b.rs", logic("loop {}")),
+            ("hidden", "tool/src/b.rs", logic("include!(\"c\");")),
+            ("lints", "tool/Cargo.toml", format!("{MANIFEST}[package]\n")),
         ] {
             Tree::new(name).breaks(file, &text);
         }
@@ -98,27 +110,54 @@ mod trees {
     }
 
     #[test]
+    fn a_link_is_a_finding_and_is_not_followed() {
+        let tree = Tree::new("link");
+        std::os::unix::fs::symlink("/nowhere", tree.0.join("tool/src/b.rs")).unwrap();
+        tree.1.borrow_mut().insert("tool/src/b.rs".into());
+        let findings = tree.findings();
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert!(findings[0].what.contains("symbolic link"));
+    }
+
+    #[test]
     fn a_check_that_would_look_at_nothing_is_an_error() {
         let tree = Tree::new("nothing");
         let mut args = tree.args();
         args.logic = vec!["logic".into(), "moved".into()];
-        let error = run_blocking(&args).unwrap_err();
+        let error = run_blocking(&args, &tree.files()).unwrap_err();
         assert!(matches!(error, Error::NothingThere { .. }), "{error}");
         tree.write("words.txt", "# none yet\n");
-        let error = run_blocking(&tree.args()).unwrap_err();
+        let error = run_blocking(&tree.args(), &tree.files()).unwrap_err();
         assert!(matches!(error, Error::NoWords { .. }), "{error}");
+        let error = run_blocking(&tree.args(), &[]).unwrap_err();
+        assert!(matches!(error, Error::NoFiles), "{error}");
     }
 
     #[test]
     fn the_program_exits_by_outcome() {
         let tree = Tree::new("program");
-        let run = |more: &[&str]| {
-            std::process::Command::new(env!("CARGO_BIN_EXE_source-rules"))
+        let run = |more: &[&str]| -> Output {
+            let mut program = Command::new(env!("CARGO_BIN_EXE_source-rules"))
                 .arg("--root")
                 .arg(&tree.0)
                 .args(more)
-                .output()
+                .stdin(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap();
+            let list: Vec<_> = tree
+                .files()
+                .iter()
+                .map(|file| file.display().to_string())
+                .collect();
+            // A wrong command line ends the program before it reads the list.
+            program
+                .stdin
+                .take()
                 .unwrap()
+                .write_all(list.join("\n").as_bytes())
+                .ok();
+            program.wait_with_output().unwrap()
         };
         assert_eq!(run(&["--words", "words.txt"]).status.code(), Some(0));
         assert_eq!(run(&[]).status.code(), Some(2));
@@ -127,7 +166,7 @@ mod trees {
         assert_eq!(out.status.code(), Some(1));
         assert_eq!(
             String::from_utf8(out.stderr).unwrap(),
-            "README.md:1: `acme` is another maker's name\n5 files, 1 wrong\n"
+            "README.md:1: `acme` is another maker's name\n6 files, 1 wrong\n"
         );
     }
 }

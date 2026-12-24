@@ -5,20 +5,25 @@ chartview
 connext
 fg1000
 flightgear
+flight stream
 flightstream
 flitecharts
 foreflight
+g-1000
 g1000
 garmin
 iridium
 jeppesen
+nxi
 realsimgear
+safe taxi
 safetaxi
 siriusxm
 stormscope
 surfacewatch
 telligence
 textron
+wireaware
 gcu
 gdc
 gdl
@@ -33,4 +38,5 @@ grs
 gsa
 gsr
 gtc
+gts
 gtx

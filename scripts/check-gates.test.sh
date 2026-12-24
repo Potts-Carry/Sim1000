@@ -3,24 +3,34 @@
 # Copyright (C) 2026 Fang Luo
 # Breaks one rule at a time in a copy of this repository and requires the gate that guards it to
 # fail for that reason. The copy uses the same settings, so this also shows that they are in force.
+# Each gate has a copy of its own, and they run side by side.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 scratch="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$scratch"' EXIT
-export CARGO_TARGET_DIR="$scratch/target" CARGO_NET_OFFLINE=true
-tree="$scratch/tree"
-logic="$tree/crates/sim1000-avionics"
+export CARGO_NET_OFFLINE=true
 spdx='SPDX-License-Identifier: AGPL-3.0-or-later'
 
+# begin NAME: a folder for the gate, with a copy that breaks no rule.
+begin() {
+    tree="$scratch/$1/tree"
+    outside="$scratch/$1/outside"
+    logic="$tree/crates/sim1000-avionics"
+    export CARGO_TARGET_DIR="$scratch/$1/target"
+    fresh
+}
+
 fresh() {
-    rm -rf "$tree" "$scratch/outside"
-    mkdir -p "$tree" "$scratch/outside/src"
+    rm -rf "$tree" "$outside"
+    mkdir -p "$tree" "$outside/src"
     git ls-files -co --exclude-standard | while IFS= read -r file; do
         [ -e "$file" ] && printf '%s\n' "$file"
     done | tar -cf - -T - | tar -xf - -C "$tree"
-    printf '[package]\nname = "outside"\nversion = "0.1.0"\nedition = "2024"\nlicense = "GPL-3.0-only"\n' > "$scratch/outside/Cargo.toml"
-    touch "$scratch/outside/src/lib.rs"
+    # The gates ask git for the files.
+    git init --quiet "$tree"
+    printf '[package]\nname = "outside"\nversion = "0.1.0"\nedition = "2024"\nlicense = "GPL-3.0-only"\n' > "$outside/Cargo.toml"
+    touch "$outside/src/lib.rs"
 }
 
 # rejects GATE REASON: runs the gate in the copy. After a change to a manifest, `relock` comes first.
@@ -42,66 +52,121 @@ relock() {
 }
 
 depend() {
-    (cd "$logic" && cargo add --quiet --path "$1")
+    (cd "$logic" && cargo add --quiet --path "$@")
     relock
 }
 
-fresh
+source() {
+    begin source
+    touch "$logic/src/new.rs"
+    rejects check-source "crates/sim1000-avionics/src/new.rs:1: does not start with"
+    printf '// %s\nfn f() {\n    loop {}\n}\n' "$spdx" > "$logic/src/new.rs"
+    rejects check-source "crates/sim1000-avionics/src/new.rs:3: \`loop\` has no limit"
+    head -1 <(grep -v '^#' "$tree/scripts/foreign-words.txt") > "$tree/NOTES.md"
+    rejects check-source "NOTES.md:1: "
+    ln -s /nowhere "$logic/src/new.rs"
+    rejects check-source "crates/sim1000-avionics/src/new.rs:1: a symbolic link"
+    sed -i.tmp '/^panic = /d' "$logic/Cargo.toml"
+    rejects check-source '[lints.clippy] lacks `panic="forbid"`'
+}
 
-touch "$logic/src/new.rs"
-rejects check-source "crates/sim1000-avionics/src/new.rs:1: does not start with"
-printf '// %s\nfn f() {\n    loop {}\n}\n' "$spdx" > "$logic/src/new.rs"
-rejects check-source "crates/sim1000-avionics/src/new.rs:3: \`loop\` has no limit"
-head -1 <(grep -v '^#' "$tree/scripts/foreign-words.txt") > "$tree/NOTES.md"
-rejects check-source "NOTES.md:1: "
+boundaries() {
+    begin boundaries
+    depend ../../tools/rows
+    rejects check-boundaries "sim1000-avionics stands on rows"
+    mkdir -p "$tree/crates/new/src"
+    sed 's/^name = .*/name = "new"/' "$logic/Cargo.toml" > "$tree/crates/new/Cargo.toml"
+    printf '// %s\n//! New.\n' "$spdx" > "$tree/crates/new/src/lib.rs"
+    relock
+    rejects check-boundaries "new is not in scripts/layers.tsv"
+    printf 'gone\tlogic\t-\n' >> "$tree/scripts/layers.tsv"
+    rejects check-boundaries "names gone, which is no crate here"
+    sed -i.tmp 's/\tlogic\t/\tLogic\t/' "$tree/scripts/layers.tsv"
+    rejects check-boundaries "with a known layer, what sim1000-avionics is"
+    sed -i.tmp 's/\tlogic\t.*/\tlogic\t*/' "$tree/scripts/layers.tsv"
+    rejects check-boundaries "sim1000-avionics is logic and has to name"
+    mkdir -p "$tree/new"
+    cp "$logic/Cargo.toml" "$tree/new/Cargo.toml"
+    rejects check-boundaries "new/Cargo.toml is no crate of the workspace"
+    depend ../../../outside --optional
+    rejects check-boundaries "sim1000-avionics stands on outside"
+}
 
-depend ../../tools/rows
-rejects check-boundaries "sim1000-avionics stands on rows"
-mkdir -p "$tree/crates/new/src"
-sed 's/^name = .*/name = "new"/' "$logic/Cargo.toml" > "$tree/crates/new/Cargo.toml"
-printf '// %s\n//! New.\n' "$spdx" > "$tree/crates/new/src/lib.rs"
-relock
-rejects check-boundaries "new is not in scripts/layers.tsv"
-printf 'gone\tlogic\t-\n' >> "$tree/scripts/layers.tsv"
-rejects check-boundaries "names gone, which is no crate here"
+pins() {
+    begin pins
+    depend ../../../outside
+    rejects check-pins "outside lies outside this repository"
+    printf '\n[lib]\nproc-macro = true\n' >> "$outside/Cargo.toml"
+    depend ../../../outside --optional
+    rejects check-pins "outside lies outside this repository"
+    source='git+https://example.com/core?rev='
+    a="$(printf 'a%.0s' {1..40})" b="$(printf 'b%.0s' {1..40})"
+    printf 'source = "%s"\n' "$source$a#$a" "$source$b#$b" >> "$tree/Cargo.lock"
+    rejects check-pins "git+https://example.com/core is pinned to more than one revision"
+    printf 'source = "%s"\n' "$source$a#$a" "${source/core/Core}$b#$b" >> "$tree/Cargo.lock"
+    rejects check-pins "git+https://example.com/core is pinned to more than one revision"
+    printf 'source = "git+https://example.com/core?branch=main#%s"\n' "$a" >> "$tree/Cargo.lock"
+    rejects check-pins "has no full revision"
+}
 
-depend ../../../outside
-rejects check-pins "outside lies outside this repository"
-source='git+https://example.com/core?rev='
-a="$(printf 'a%.0s' {1..40})" b="$(printf 'b%.0s' {1..40})"
-printf 'source = "%s"\n' "$source$a#$a" "$source$b#$b" >> "$tree/Cargo.lock"
-rejects check-pins "git+https://example.com/core is pinned to more than one revision"
-printf 'source = "git+https://example.com/core?branch=main#%s"\n' "$a" >> "$tree/Cargo.lock"
-rejects check-pins "has no full revision"
+licenses() {
+    begin licenses
+    depend ../../../outside
+    rejects check-licenses "GPL-3.0-only"
+    sed -i.tmp '/^license/d' "$outside/Cargo.toml"
+    depend ../../../outside
+    rejects check-licenses "unlicensed"
+    printf 'publish = false\n' >> "$outside/Cargo.toml"
+    depend ../../../outside --optional
+    rejects check-licenses "GPL-3.0-only"
+    sed -i.tmp 's/GPL-3.0-only/AGPL-3.0-or-later/' "$outside/Cargo.toml"
+    depend ../../../outside
+    rejects check-licenses "AGPL, but not ours: outside"
+    sed -i.tmp 's/^license\.workspace.*/license = "MIT"/' "$logic/Cargo.toml"
+    rejects check-licenses "not AGPL-3.0-or-later: sim1000-avionics"
+}
 
-depend ../../../outside
-rejects check-licenses "GPL-3.0-only"
-sed -i.tmp '/^license/d' "$scratch/outside/Cargo.toml"
-depend ../../../outside
-rejects check-licenses "unlicensed"
-sed -i.tmp 's/^license\.workspace.*/license = "MIT"/' "$logic/Cargo.toml"
-rejects check-licenses "not AGPL-3.0-or-later: sim1000-avionics"
+no_alloc() {
+    begin no_alloc
+    printf 'extern crate alloc;\n' >> "$logic/src/lib.rs"
+    rejects check-no-alloc "no global memory allocator found"
+    printf '\n[features]\nmore = []\n' >> "$logic/Cargo.toml"
+    printf '#[cfg(feature = "more")]\nextern crate alloc;\n' >> "$logic/src/lib.rs"
+    rejects check-no-alloc "no global memory allocator found"
+    sed -i.tmp '/^#!\[no_std\]/d' "$logic/src/lib.rs"
+    rejects check-no-alloc "can't find crate for \`std\`"
+    printf 'other\tlogic\t-\n' >> "$tree/scripts/layers.tsv"
+    rejects check-no-alloc "tools/no-alloc does not hold other"
+}
 
-printf 'extern crate alloc;\n' >> "$logic/src/lib.rs"
-rejects check-no-alloc "no global memory allocator found"
-sed -i.tmp '/^#!\[no_std\]/d' "$logic/src/lib.rs"
-rejects check-no-alloc "can't find crate for \`std\`"
-printf 'other\tlogic\t-\n' >> "$tree/scripts/layers.tsv"
-rejects check-no-alloc "tools/no-alloc does not hold other"
+rows() {
+    begin rows
+    mkdir -p "$logic/tests"
+    printf '// %s\n//! A.\n\n/// [2: SYS-999]\n#[test]\nfn a() {}\n' "$spdx" > "$logic/tests/a.rs"
+    rejects check-rows "no row [2: SYS-999]"
+    printf '\n#[cfg(test)]\nmod more {\n    /// [2: SYS-999]\n    #[test]\n    fn a() {}\n}\n' >> "$tree/tools/no-alloc/src/lib.rs"
+    rejects check-rows "no row [2: SYS-999]"
+    mkdir -p "$logic/tests"
+    printf '// %s\n//! A.\n\n/// [2: MAP-220]\n#[test]\nfn a() {\n    assert_eq!(1, 2);\n}\n' "$spdx" > "$logic/tests/a.rs"
+    rejects check-rows "a\` failed"
+    "$tree/scripts/check-rows.sh" > /dev/null 2>&1
+    mkdir -p "$logic/tests"
+    printf '// %s\nbroken\n' "$spdx" > "$logic/tests/a.rs"
+    rejects check-rows "junit.xml: No such file"
+    printf 'fms 7' >> "$tree/requirements/done.txt"
+    rejects check-rows "[2: MAP-220] is in a finished step and has neither test nor picture"
+    sed -i.tmp '1d' "$tree/requirements/anchors.txt"
+    rejects check-rows "which is not among the anchors"
+}
 
-mkdir -p "$logic/tests"
-printf '// %s\n//! A.\n\n/// [2: SYS-999]\n#[test]\nfn a() {}\n' "$spdx" > "$logic/tests/a.rs"
-rejects check-rows "no row [2: SYS-999]"
-mkdir -p "$logic/tests"
-printf '// %s\n//! A.\n\n/// [2: MAP-220]\n#[test]\nfn a() {\n    assert_eq!(1, 2);\n}\n' "$spdx" > "$logic/tests/a.rs"
-rejects check-rows "a\` failed"
-"$tree/scripts/check-rows.sh" > /dev/null 2>&1
-mkdir -p "$logic/tests"
-printf '// %s\nbroken\n' "$spdx" > "$logic/tests/a.rs"
-rejects check-rows "junit.xml: No such file"
-echo 'fms 7' >> "$tree/requirements/done.txt"
-rejects check-rows "[2: MAP-220] is in a finished step and has neither test nor picture"
-sed -i.tmp '1d' "$tree/requirements/anchors.txt"
-rejects check-rows "which is not among the anchors"
-
+running=()
+for each in source boundaries pins licenses no_alloc rows; do
+    "$each" &
+    running+=("$!")
+done
+failed=0
+for each in "${running[@]}"; do
+    wait "$each" || failed=1
+done
+[ "$failed" -eq 0 ] || exit 1
 echo "check-gates: ok"

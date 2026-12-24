@@ -11,8 +11,9 @@ gate() {
 }
 
 gate cargo fmt --check
-gate cargo clippy --locked --workspace --all-targets -- -D warnings
-gate cargo test --locked --workspace --all-targets
+gate cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+gate cargo test --locked --workspace --all-targets --all-features
+gate cargo test --locked --workspace --all-features --doc
 RUSTDOCFLAGS="-D missing_docs -D rustdoc::broken_intra_doc_links" gate cargo doc --locked --workspace --no-deps
 gate cargo build --locked --workspace --release
 
@@ -35,4 +36,5 @@ if [ "${#failed[@]}" -gt 0 ]; then
     echo "ci: failed: ${failed[*]}" >&2
     exit 1
 fi
-echo "ci: ok"
+changed="$(git status --porcelain)"
+echo "ci: ok for $(git rev-parse HEAD)${changed:+ with changes that are not committed}"

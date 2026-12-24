@@ -19,6 +19,8 @@ fn loops_without_a_limit_are_found() {
         "for i in 0.. {}",
         "for (i, x) in (0..).zip(list) {}",
         "let all = 1..;",
+        "for (i, x) in zip(0.., list) {}",
+        "take((get(a), 0..))",
         "let all = (a + b)..;",
         "core::iter::repeat(1)",
         "list.iter().cycle()",
@@ -39,6 +41,8 @@ fn loops_with_a_limit_pass() {
         "for x in list.iter().take(3) {}",
         "let tail = &list[1..];",
         "let tail = list.get(1..=2);",
+        "let tail = list.get(1..);",
+        "let tail = list.get_mut(at(a)..);",
         "let All { a, .. } = all;",
         "let new = All { a, ..old };",
         "if let Some(..) = x {}",
@@ -53,9 +57,33 @@ fn loops_with_a_limit_pass() {
 
 #[test]
 fn a_function_that_calls_itself_is_found_at_its_head() {
-    for call in ["f(n)", "self.f(n)", "Self::f(n)"] {
-        let text = format!("struct S;\nfn f(n: u8) -> u8 {{\n    {call}\n}}\n");
+    for call in [
+        "f(n)",
+        "f::<u8>(n)",
+        "self.f(n)",
+        "Self::f(n)",
+        "Self::f::<u8>(n)",
+        "n.map(Self::f)",
+        "self::f(n)",
+        "crate::a::f(n)",
+    ] {
+        let text = format!("struct S;\nfn f(n: u8) -> A<{{ N }}> {{\n    {call}\n}}\n");
         assert_eq!(found(&text), [(2, "function f calls itself".into())]);
+    }
+}
+
+#[test]
+fn a_method_may_be_named_by_its_type() {
+    for head in [
+        "impl S",
+        "impl<T: A<B>> S<T>",
+        "impl T for S",
+        "unsafe impl<'a> x::T<u8> for S where u8: X",
+    ] {
+        let text = format!("fn g() {{}}\n{head} {{ fn f() {{ S::f() }} }}\n");
+        assert_eq!(found(&text).len(), 1, "{head}");
+        let text = format!("{head} {{ fn g() {{}} }}\nfn f() {{ S::f() }}\n");
+        assert_eq!(found(&text), [], "{head}");
     }
 }
 
@@ -65,6 +93,8 @@ fn another_function_of_the_same_name_is_not_itself() {
         "self.inner.f(n)",
         "other.f(n)",
         "f64::f(n)",
+        "x::S::f(n)",
+        "f.g(n)",
         "g(f)",
         "fn f() {}",
     ] {

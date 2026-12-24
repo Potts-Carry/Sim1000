@@ -17,6 +17,9 @@ pub enum Error {
         /// The cause.
         source: std::io::Error,
     },
+    /// No file was named.
+    #[error("standard input names no file")]
+    NoFiles,
     /// A list of words that holds none.
     #[error("{}: no words", path.display())]
     NoWords {

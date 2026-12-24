@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Fang Luo
-# Names, sizes, licence lines, other makers' names, and loops in the pure logic.
+# Names, sizes, licence lines, other makers' names, the lints of each crate, and loops in the pure
+# logic, in every file that git knows or would add.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -10,4 +11,8 @@ args=(--root . --words scripts/foreign-words.txt --words-exempt requirements)
 while IFS=$'\t' read -r crate layer _; do
     [ "$layer" = logic ] && args+=(--logic "crates/$crate/src")
 done < <(grep -v '^#' scripts/layers.tsv)
-cargo run --quiet --locked -p source-rules -- "${args[@]}"
+files="$(git ls-files -co --exclude-standard)"
+while IFS= read -r file; do
+    # A file that was deleted but not committed is still listed; a link to nowhere is there.
+    if [ -e "$file" ] || [ -L "$file" ]; then printf '%s\n' "$file"; fi
+done <<< "$files" | cargo run --quiet --locked -p source-rules -- "${args[@]}"

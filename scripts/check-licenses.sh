@@ -12,8 +12,15 @@ if [ -n "$other" ]; then
     echo "check-licenses: not AGPL-3.0-or-later: $other" >&2
     exit 1
 fi
+here="$(pwd -P)"
+all="$(cargo tree --locked --workspace --all-features --target all -e all --prefix none --format '{p}: {l}')"
+foreign="$(grep AGPL <<< "$all" | grep -vF "($here/" | sort -u || true)"
+if [ -n "$foreign" ]; then
+    echo "check-licenses: AGPL, but not ours: $foreign" >&2
+    exit 1
+fi
 command -v cargo-deny > /dev/null || {
     echo "check-licenses: cargo-deny is missing; cargo install --locked cargo-deny" >&2
     exit 1
 }
-cargo deny --locked check licenses sources
+cargo deny --locked --all-features check licenses sources

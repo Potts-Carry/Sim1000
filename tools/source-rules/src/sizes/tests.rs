@@ -103,8 +103,10 @@ fn a_counter_says_what_happens_at_its_end() {
     let found = |text: &str| counters(Path::new("a.rs"), &code(text)).len();
     assert_eq!(found("n += 1;"), 1);
     assert_eq!(found("*n +=1 ;"), 1);
+    assert_eq!(found("n += 1u32; n += 1_usize;"), 2);
     for good in [
         "n += 10;",
+        "n += 1_000;",
         "n += 1.5;",
         "n += step;",
         "n = n.wrapping_add(1);",

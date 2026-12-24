@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Fang Luo
-# Every crate has a layer, and nothing stands below it that its line in layers.tsv does not name.
+# Every crate belongs to the workspace and has a layer, and nothing stands below it that its line in
+# layers.tsv does not name.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -11,8 +12,24 @@ fail() {
     failures=$((failures + 1))
 }
 
-members="$(cargo tree --locked --workspace --depth 0 --prefix none --format '{p}' | awk 'NF { print $1 }' | sort -u)"
+tree="$(cargo tree --locked --workspace --depth 0 --prefix none --format '{p}')"
+members="$(awk 'NF { print $1 }' <<< "$tree" | sort -u)"
 table="$(grep -v '^#' scripts/layers.tsv)"
+
+here="$(pwd -P)"
+manifests="$(git ls-files -co --exclude-standard -- '*/Cargo.toml')"
+while IFS= read -r manifest; do
+    [ -e "$manifest" ] || continue
+    grep -qF -- "($here/${manifest%/Cargo.toml})" <<< "$tree" || fail "$manifest is no crate of the workspace"
+done <<< "$manifests"
+
+while IFS=$'\t' read -r crate layer allowed more; do
+    case "$layer:$allowed:$more" in
+        'logic:*:') fail "$crate is logic and has to name what it stands on" ;;
+        logic:?*: | tool:?*:) ;;
+        *) fail "scripts/layers.tsv does not say in three columns, with a known layer, what $crate is" ;;
+    esac
+done <<< "$table"
 
 while IFS= read -r crate; do
     line="$(awk -F'\t' -v crate="$crate" '$1 == crate' <<< "$table")"
@@ -22,8 +39,8 @@ while IFS= read -r crate; do
     fi
     allowed="$(cut -f3 <<< "$line")"
     [ "$allowed" = '*' ] && continue
-    below="$(cargo tree --locked -p "$crate" -e normal,build --target all --prefix none --format '{p}' |
-        awk -v crate="$crate" 'NF && $1 != crate { print $1 }' | sort -u)"
+    tree="$(cargo tree --locked -p "$crate" --all-features -e normal,build --target all --prefix none --format '{p}')"
+    below="$(awk -v crate="$crate" 'NF && $1 != crate { print $1 }' <<< "$tree" | sort -u)"
     for name in $below; do
         grep -qxF -- "$name" <<< "$(tr ' ' '\n' <<< "$allowed")" || fail "$crate stands on $name"
     done

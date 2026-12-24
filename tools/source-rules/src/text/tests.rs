@@ -7,6 +7,8 @@ fn a_source_file_names_its_licence_first() {
     let named = |file: &str, text: &str| licence(Path::new(file), text).is_none();
     assert!(named("a.rs", &format!("// {LICENCE}\n")));
     assert!(named("a.toml", &format!("# {LICENCE}\n")));
+    assert!(named("a.py", &format!("# {LICENCE}\n")));
+    assert!(!named("a.js", "let a = 1;\n"));
     assert!(named(
         "a.sh",
         &format!("#!/usr/bin/env bash\n# {LICENCE}\n")
@@ -39,6 +41,13 @@ fn foreign_words_are_found_in_text_and_in_paths() {
     };
     assert_eq!(found("a.rs", "x\nABC 12\nAbc1200\nx_abc_y\n"), [2, 3, 4]);
     assert_eq!(found("a.rs", "MyLongNameUnit\n"), [1]);
+    assert_eq!(
+        found("a.rs", "AbcMode\nUnitAbc3\nABCMode\nunitABC\nabcMode\n"),
+        [1, 2, 3, 4, 5]
+    );
     assert_eq!(found("abc.rs", ""), [1]);
-    assert_eq!(found("a.rs", "abcess xabc 9abc\n"), [0_usize; 0]);
+    assert_eq!(
+        found("a.rs", "abcess xabc 9abc ABCESS XABC Abcess\n"),
+        [0_usize; 0]
+    );
 }

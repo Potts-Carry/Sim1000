@@ -14,17 +14,20 @@ command -v cargo-nextest > /dev/null || {
 # `rows` reports a failed test itself, with the rows it leaves open. Without the report of an
 # earlier run it also notices when the tests do not compile.
 rm -f target/nextest/rows/junit.xml
-cargo nextest run --locked --workspace --profile rows --no-fail-fast --status-level fail || true
+tree="$(cargo tree --locked --workspace --depth 0 --prefix none --format '{p}')"
+cargo nextest run --locked --workspace --all-features --profile rows --no-fail-fast --status-level fail || true
 args=(
     --table 2=requirements/requirements.md
     --steps 2=requirements/steps.md
     --anchors requirements/anchors.txt
     --junit target/nextest/rows/junit.xml
-    --src crates
     --pictures target/pictures
     --out target/rows.tsv
 )
-while IFS= read -r step; do
+while IFS= read -r folder; do
+    args+=(--src "$folder")
+done < <(sed -nE 's/^.* \((\/[^)]*)\).*/\1/p' <<< "$tree")
+while IFS= read -r step || [ -n "$step" ]; do
     [ -n "$step" ] && args+=(--done "$step")
 done < requirements/done.txt
 cargo run --quiet --locked -p rows -- "${args[@]}"
