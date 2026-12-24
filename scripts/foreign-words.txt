@@ -1,0 +1,36 @@
+# Names of other makers, their products and their units. None may stand in code, data or on a screen.
+# A word of five letters or more is found inside other words as well.
+cessna
+chartview
+connext
+fg1000
+flightgear
+flightstream
+flitecharts
+foreflight
+g1000
+garmin
+iridium
+jeppesen
+realsimgear
+safetaxi
+siriusxm
+stormscope
+surfacewatch
+telligence
+textron
+gcu
+gdc
+gdl
+gdu
+gea
+gfc
+gia
+gma
+gmc
+gmu
+grs
+gsa
+gsr
+gtc
+gtx

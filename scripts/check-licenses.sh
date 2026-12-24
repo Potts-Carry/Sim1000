@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+# Our crates are AGPL-3.0-or-later. What they stand on has a licence that also allows them to be
+# licensed otherwise, and comes from a source that deny.toml names.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+ours="$(cargo tree --locked --workspace --depth 0 --prefix none --format '{p}: {l}')"
+other="$(awk 'NF && !/: AGPL-3\.0-or-later$/' <<< "$ours")"
+if [ -n "$other" ]; then
+    echo "check-licenses: not AGPL-3.0-or-later: $other" >&2
+    exit 1
+fi
+command -v cargo-deny > /dev/null || {
+    echo "check-licenses: cargo-deny is missing; cargo install --locked cargo-deny" >&2
+    exit 1
+}
+cargo deny --locked check licenses sources

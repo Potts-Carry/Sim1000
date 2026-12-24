@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What this flight deck adds to the shared avionics core: installation values, words, softkeys
+//! and page groups.
+//!
+//! Pure logic. It knows no simulator, screen, file, network or clock, allocates nothing, and every
+//! loop in it has a limit. Time comes in from the caller, so equal inputs give equal outputs.
+#![no_std]
