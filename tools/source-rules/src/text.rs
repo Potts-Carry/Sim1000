@@ -31,7 +31,7 @@ pub fn words(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Below this length a word is only found on its own, `abc`, `ABC 12` and `Abc1200`, or as a part of
+/// With fewer letters a word is only found on its own, `abc`, `ABC 12` and `Abc1200`, or as a part of
 /// a joined name, `UnitAbc` and `ABCMode`, but not in `abcess`. Longer ones are found anywhere.
 const SHORT: usize = 5;
 
@@ -54,10 +54,11 @@ pub fn foreign(file: &Path, text: &str, words: &[String]) -> Vec<Finding> {
 
 /// Whether `line`, which is `lower` in lower case, holds `word`.
 fn holds(line: &str, lower: &str, word: &str) -> bool {
+    let letters = word.chars().filter(|c| c.is_alphabetic()).count();
     lower.match_indices(word).any(|(at, found)| {
         let (before, rest) = line.split_at_checked(at).unwrap_or((line, ""));
         let (found, after) = rest.split_at_checked(found.len()).unwrap_or((rest, ""));
-        word.len() >= SHORT || (starts(before, found) && ends(found, after))
+        letters >= SHORT || (starts(before, found) && ends(found, after))
     })
 }
 
@@ -67,12 +68,16 @@ fn starts(before: &str, found: &str) -> bool {
     !before.ends_with(char::is_alphanumeric) || joined
 }
 
-/// Whether a name can end with `found` before `after`: at an edge, or where another word begins.
+/// Whether a name can end with `found` before `after`: at an edge, which a letter after a digit is
+/// as well, or where another word begins.
 fn ends(found: &str, after: &str) -> bool {
     let mut after = after.chars();
     let (first, second) = (after.next(), after.next());
     let next_word = found.ends_with(char::is_lowercase) || second.is_some_and(char::is_lowercase);
-    !first.is_some_and(char::is_alphabetic) || (first.is_some_and(char::is_uppercase) && next_word)
+    let model = found.ends_with(char::is_numeric);
+    model
+        || !first.is_some_and(char::is_alphabetic)
+        || (first.is_some_and(char::is_uppercase) && next_word)
 }
 
 #[cfg(test)]

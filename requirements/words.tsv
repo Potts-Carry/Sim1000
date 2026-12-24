@@ -1,0 +1,53 @@
+# Names of makers, products and units that the originals show, and what this deck shows instead.
+# `-`: the whole text is left out. A longer name comes before a shorter one that it contains. The
+# names in the second column are our choice. The deck never reads this file, since its first column
+# is what the deck must not show; the tests of its tables do.
+original	ours	about
+Garmin ESP	ESP	stability protection on the start page; the letters are those of the words beside them
+(c) 2002-21 Garmin Ltd or subs	-	copyright line of the maker
+GARMIN LTD. AND ITS SUBSIDI...	-	copyright line of the maker
+GARMIN	-	name of the maker
+G1000 NXi	SIM1000	name of the system
+Cessna 172S	172S	name of the aircraft; the rest comes with the aircraft
+Cessna	-	name of the maker of the aircraft
+SKYHAWK	-	name of the maker for the aircraft
+TEXTRON AVIATION	-	name of the maker of the aircraft
+Copyright 2021. Jeppesen	-	copyright line of a data supplier
+Clear Stormscope® Lightning	Clear Lightning	menu entry; the name of the device goes
+Stormscope®	Lightning Detector	lightning detector
+Stormscope	Lightning Detector	lightning detector
+STORMSCOPE	LIGHTNING DETECTOR	lightning detector
+STRMSCP	LTNG DET	lightning detector, short
+SURFACEWATCH	RUNWAY MONITOR	runway monitor
+SurfaceWatch	Runway Monitor	runway monitor
+Surfacewatch	Runway monitor	runway monitor
+SAFETAXI	TAXI DIAGRAM	taxi diagrams
+SafeTaxi	Taxi Diagram	taxi diagrams
+FliteCharts	Terminal Charts	charts of the authorities
+ChartView	Commercial Charts	charts of a commercial supplier
+Connext	Gateway	pairing with devices, and weather over the satellite telephone
+CNXT	GTWY	the same, short
+SiriusXM	Satellite Radio	satellite radio and its weather
+XM Radio	Satellite Radio	the page of the radio
+XM	SRAD	satellite radio and its weather, short
+Iridium	Satphone	satellite telephone
+CO GUARDIAN	CO DETECTOR	carbon monoxide detector
+510 MAC Addr	MAC Addr	address of the wireless card
+FS 510	WLAN	wireless card
+FS510	WLAN	wireless card
+GDL 69	DLR	receiver of the satellite radio weather
+GDL69	DLR	receiver of the satellite radio weather
+GDL	DLR	receiver of the satellite radio weather
+GDC	ADC	air data computer
+GDU	DU	display unit
+GEA	EAU	engine and airframe unit
+GFC	AFCS	autopilot
+GIA	IAU	integrated avionics unit
+GMA	AUD	audio controller
+GMU	MAG	magnetometer
+GRS	AHRS	attitude and heading unit
+GSA	SERVO	servo
+GSR	SATCOM	transceiver of the satellite telephone
+GTS	TFC	active traffic system
+GTX	XPDR	transponder
+SVT	SVS	synthetic vision

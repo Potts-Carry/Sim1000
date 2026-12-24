@@ -51,3 +51,15 @@ fn foreign_words_are_found_in_text_and_in_paths() {
         [0_usize; 0]
     );
 }
+
+#[test]
+fn a_number_does_not_make_a_word_long() {
+    let words = words("k 1000\nk1000\n");
+    let found = |text: &str| !foreign(Path::new("a.rs"), text, &words).is_empty();
+    for text in ["the K 1000", "K1000", "K1000X", "MyK1000Unit", "k1000_page"] {
+        assert!(found(text), "{text}");
+    }
+    for text in ["back 1000 feet", "BACK 1000", "back1000"] {
+        assert!(!found(text), "{text}");
+    }
+}
