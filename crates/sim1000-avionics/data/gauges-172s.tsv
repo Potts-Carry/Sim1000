@@ -1,0 +1,23 @@
+# The engine gauges of the 172S: how far each scale runs, and its bands from the low end up.
+# The exhaust gauge is missing: no original gives a number for its ends.
+row	gauge	unit	part	from	to
+EIS-062	rpm	rpm	scale	0	3000
+EIS-008	rpm	rpm	white	0	2100
+EIS-008	rpm	rpm	green	2100	2500
+EIS-008	rpm	rpm	white	2500	2700
+EIS-008	rpm	rpm	red	2700	3000
+EIS-015	fuel flow	gal/h	scale	0	20
+EIS-015	fuel flow	gal/h	green	0	12
+EIS-063	oil pressure	psi	scale	0	120
+EIS-063	oil pressure	psi	red	0	20
+EIS-009	oil pressure	psi	green	50	90
+EIS-063	oil pressure	psi	red	115	120
+EIS-064	oil temperature	degF	scale	75	250
+EIS-010	oil temperature	degF	green	100	245
+EIS-010	oil temperature	degF	red	245	250
+EIS-065	fuel quantity	gal	scale	0	29.5
+EIS-065	fuel quantity	gal	red	0	1
+EIS-011	fuel quantity	gal	amber	1	5
+EIS-011	fuel quantity	gal	green	5	24
+EIS-066	vacuum	inHg	scale	3	7
+EIS-019	vacuum	inHg	green	4.5	5.5

@@ -74,3 +74,13 @@ WXR-258	the guide gives both rules and not which goes first
 WXR-286	the guide says that they cannot be shown together; that switching one on switches the other off is our reading
 LTG-005	the table ends at 3 minutes; that older strikes have no symbol is our reading
 WXR-301	the guide says that they cannot be shown together; that switching one on switches the other off is our reading
+EIS-008	the figure prints 0 and 3000; the ends of the bands were measured between them
+EIS-011	the figure prints 0, 10, 20 and F; the ends of the bands were measured at the spacing of the three numbers
+EIS-015	the figure prints 0 and 20; the end of the band was measured between them
+EIS-009	the figure draws the bands and prints no number, and no original at hand gives one; chosen to be checked against the flight manual, which has not been obtained
+EIS-010	the figure draws the bands and prints no number, and no original at hand gives one; chosen to be checked against the flight manual, which has not been obtained
+EIS-019	the figure draws the bands and prints no number, and no original at hand gives one; chosen to be checked against the flight manual, which has not been obtained
+EIS-063	the figure prints no number at the ends of this scale; chosen so that the bands stand where it draws them, to be checked against the flight manual, which has not been obtained
+EIS-064	the figure prints no number at the ends of this scale; chosen so that the bands stand where it draws them, to be checked against the flight manual, which has not been obtained
+EIS-065	the figure prints 0, 10, 20 and F; the end of the scale and that of the red band were measured at the spacing of the three numbers
+EIS-066	the figure prints no number at the ends of this scale; chosen so that the bands stand where it draws them, to be checked against the flight manual, which has not been obtained
