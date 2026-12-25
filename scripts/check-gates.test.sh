@@ -6,6 +6,7 @@
 # Each gate has a copy of its own, and they run side by side.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. scripts/paths.sh
 
 scratch="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$scratch"' EXIT
@@ -34,18 +35,29 @@ fresh() {
     touch "$outside/src/lib.rs"
 }
 
-# rejects GATE REASON: runs the gate in the copy. After a change to a manifest, `relock` comes first.
+# rejects GATE REASON...: runs the gate in the copy, which has to give every reason. After a change to a manifest, `relock` comes first.
 rejects() {
-    local gate="$1" reason="$2" out
+    local gate="$1" reason out
+    shift
     if out="$("$tree/scripts/$gate.sh" 2>&1)"; then
-        echo "check-gates: $gate passed, expected: $reason" >&2
+        echo "check-gates: $gate passed, expected: $*" >&2
         exit 1
     fi
-    grep -qF -- "$reason" <<< "$out" || {
-        printf 'check-gates: %s failed without saying: %s\n%s\n' "$gate" "$reason" "$out" >&2
-        exit 1
-    }
+    for reason in "$@"; do
+        grep -qF -- "$reason" <<< "$out" || {
+            printf 'check-gates: %s failed without saying: %s\n%s\n' "$gate" "$reason" "$out" >&2
+            exit 1
+        }
+    done
     fresh
+}
+
+# list MODE NAME: tells git of a file that need not be on the disk, not even one whose name or kind
+# this system does not have.
+list() {
+    local empty
+    empty="$(git -C "$tree" hash-object -w --stdin < /dev/null)"
+    git -C "$tree" -c core.protectNTFS=false update-index --add --cacheinfo "$1,$empty,$2"
 }
 
 relock() {
@@ -65,8 +77,13 @@ source() {
     rejects check-source "crates/sim1000-avionics/src/new.rs:3: \`loop\` has no limit"
     head -1 <(grep -v '^#' "$tree/scripts/foreign-words.txt") > "$tree/NOTES.md"
     rejects check-source "NOTES.md:1: "
-    ln -s /nowhere "$logic/src/new.rs"
-    rejects check-source "crates/sim1000-avionics/src/new.rs:1: a symbolic link"
+    list 120000 crates/sim1000-avionics/src/new.rs
+    rejects check-source "a symbolic link" "crates/sim1000-avionics/src/new.rs"
+    # On Windows a link needs a right that few have, and git writes a file in its place.
+    if [ "$between" = / ]; then
+        ln -s /nowhere "$logic/src/new.rs"
+        rejects check-source "crates/sim1000-avionics/src/new.rs:1: a symbolic link"
+    fi
     sed -i.tmp '/^panic = /d' "$logic/Cargo.toml"
     rejects check-source '[lints.clippy] lacks `panic="forbid"`'
     sed -i.tmp '/^arithmetic_side_effects = /d' "$logic/Cargo.toml"
@@ -77,7 +94,7 @@ source() {
     rejects check-source "requirements/guide.txt:1: "
     printf '%%PDF-1.7\n' > "$tree/requirements/guide.pdf"
     rejects check-source "requirements/guide.pdf:1: no kind of file that belongs here"
-    touch "$logic/src/a\"b.rs"
+    list 100644 'crates/sim1000-avionics/src/a"b.rs'
     rejects check-source "a name with quotes"
 }
 
@@ -179,10 +196,15 @@ rows() {
     mkdir -p "$logic/tests"
     printf '// %s\n//! A.\n\n/// [2: MAP-220]\n#[test]\nfn a() {\n    assert_eq!(1, 2);\n}\n' "$spdx" > "$logic/tests/a.rs"
     rejects check-rows "a\` failed"
-    "$tree/scripts/check-rows.sh" > /dev/null 2>&1
+    local out
+    out="$("$tree/scripts/check-rows.sh" 2>&1)" || {
+        printf 'check-gates: check-rows failed, though no rule is broken\n%s\n' "$out" >&2
+        exit 1
+    }
     mkdir -p "$logic/tests"
     printf '// %s\nbroken\n' "$spdx" > "$logic/tests/a.rs"
-    rejects check-rows "junit.xml: No such file"
+    # The words for a missing file differ from system to system, the number does not.
+    rejects check-rows "junit.xml: " "(os error 2)"
     printf 'fms 7' >> "$tree/requirements/done.txt"
     rejects check-rows "[2: MAP-220] is in a finished step and has neither test nor picture"
     printf 'SYS-001\tno need\n' >> "$tree/requirements/reasons.tsv"

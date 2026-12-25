@@ -5,6 +5,7 @@
 # layers.tsv does not name.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. scripts/paths.sh
 
 failures=0
 fail() {
@@ -12,11 +13,11 @@ fail() {
     failures=$((failures + 1))
 }
 
-tree="$(cargo tree --locked --workspace --depth 0 --prefix none --format '{p}')"
+tree="$(cargo tree --locked --workspace --depth 0 --prefix none --format '{p}' | slashes)"
 members="$(awk 'NF { print $1 }' <<< "$tree" | sort -u)"
 table="$(grep -v '^#' scripts/layers.tsv)"
 
-here="$(pwd -P)"
+here="$(here)"
 manifests="$(git -c core.quotePath=false ls-files -co --exclude-standard -- '*/Cargo.toml')"
 while IFS= read -r manifest; do
     [ -e "$manifest" ] || continue
@@ -33,10 +34,10 @@ done <<< "$table"
 
 # check-source looks for loops in the `.rs` files of `src`, and in no file of tests there. In a
 # manifest a path has many notations, so cargo says where the library and each program start.
-starts="$(cargo metadata --locked --no-deps --format-version 1 | jq -r '
+starts="$(cargo metadata --locked --no-deps --format-version 1 | jq -r --arg between "$between" '
     .packages[] | .name as $crate | (.manifest_path | rtrimstr("Cargo.toml")) as $home
     | .targets[] | select(.kind - ["test", "bench", "example", "custom-build"] != [])
-    | [$crate, (.src_path | ltrimstr($home))] | @tsv')"
+    | [$crate, (.src_path | ltrimstr($home) | split($between) | join("/"))] | @tsv' | slashes)"
 while IFS=$'\t' read -r crate start; do
     [ "$(awk -F'\t' -v crate="$crate" '$1 == crate { print $2 }' <<< "$table")" = logic ] || continue
     case "/$start" in
