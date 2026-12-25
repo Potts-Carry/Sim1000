@@ -1,0 +1,41 @@
+# The marks on the scales of the flight instruments.
+# rows: the requirements that say it. mark: `label` is a figure, `major` and `minor` are ticks, `view` is
+# how much of a moving tape is in view at a time. every: from one mark to the next, counted from zero; for
+# `view` the whole. from, to: between which values, both with it; `-`: no end is given.
+# Where marks fall together only the greater one is drawn. Pitch, roll, turn and vertical speed have no
+# mark at zero from here: the horizon, the triangle of the roll scale, the lubber line and the notch for
+# the pointer of the vertical speed stand there. Altitude and compass have one like any other.
+# How figures are printed: on the compass in tens, with letters for the four cardinal points; for the
+# vertical speed in feet in thousands; for pitch and vertical speed without a sign below zero.
+# Of two distances between minor ticks the closer ones are the shorter.
+# turn: the change of heading in six seconds. The pitch scale with synthetic vision is not here.
+rows	scale	unit	mark	every	from	to
+PFD-013 PFD-014	airspeed	kt	label	10	20	-
+PFD-013 PFD-014	airspeed	kt	major	10	20	-
+PFD-013 PFD-014	airspeed	kt	minor	5	20	-
+PFD-014	airspeed	kt	view	60	20	-
+PFD-032	altitude	ft	label	100	-	-
+PFD-032	altitude	ft	major	100	-	-
+PFD-032	altitude	ft	minor	20	-	-
+PFD-032	altitude	ft	view	600	-	-
+PFD-033	altitude	m	label	50	-	-
+PFD-033	altitude	m	major	50	-	-
+PFD-033	altitude	m	minor	10	-	-
+PFD-033	altitude	m	view	180	-	-
+PFD-055	vertical speed	ft/min	label	1000	-2000	2000
+PFD-055	vertical speed	ft/min	major	1000	-2000	2000
+PFD-055	vertical speed	ft/min	minor	500	-2000	2000
+PFD-055	vertical speed	m/s	label	5	-10	10
+PFD-055	vertical speed	m/s	major	5	-10	10
+PFD-055	vertical speed	m/s	minor	2.5	-10	10
+PFD-005	pitch	deg	label	10	-90	90
+PFD-005	pitch	deg	major	10	-90	90
+PFD-006	pitch	deg	minor	5	-25	45
+PFD-007	pitch	deg	minor	2.5	-20	20
+PFD-009	roll	deg	major	30	-60	60
+PFD-009	roll	deg	minor	45	-45	45
+PFD-009	roll	deg	minor	10	-20	20
+PFD-085	compass	deg	label	30	-	-
+PFD-085	compass	deg	major	10	-	-
+PFD-085	compass	deg	minor	5	-	-
+PFD-101	turn	deg	major	9	-18	18
