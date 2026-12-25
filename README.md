@@ -10,7 +10,7 @@ A flight deck on the [shared avionics core](https://github.com/luofang34/avionic
 scripts/ci.sh
 ```
 
-It needs stable Rust with the target `thumbv7em-none-eabihf`, `cargo-deny`, `cargo-nextest` and `jq`. `scripts/coverage.sh` records the coverage of the pure logic.
+It needs stable Rust with the target `thumbv7em-none-eabihf`, `cargo-deny`, `cargo-nextest` and `jq`. On Windows, run it in Git Bash and clone with `core.autocrlf=false`. `scripts/coverage.sh` records the coverage of the pure logic.
 
 ## Where things are
 

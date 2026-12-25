@@ -5,6 +5,7 @@
 # for each repository, and no dependency lies outside this folder.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. scripts/paths.sh
 
 failures=0
 fail() {
@@ -21,14 +22,14 @@ while IFS= read -r repository; do
     [ -n "$repository" ] && fail "$repository is pinned to more than one revision"
 done < <(sed -E 's/[?#].*//; s/\.git$//' <<< "$git" | tr '[:upper:]' '[:lower:]' | sort | uniq -d)
 
-here="$(pwd -P)"
-tree="$(cargo tree --locked --workspace --all-features --target all -e all --prefix none --format '{p}')"
+here="$(here)"
+tree="$(cargo tree --locked --workspace --all-features --target all -e all --prefix none --format '{p}' | slashes)"
 while IFS= read -r path; do
     case "$path/" in
         "$here"/*) ;;
         *) fail "$path lies outside this repository" ;;
     esac
-done < <(sed -nE 's/^.* \((\/[^)]*)\).*/\1/p' <<< "$tree" | sort -u)
+done < <(folders <<< "$tree" | sort -u)
 
 [ "$failures" -eq 0 ] || exit 1
 echo "check-pins: ok"

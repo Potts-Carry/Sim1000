@@ -15,6 +15,13 @@ done
 while IFS=$'\t' read -r crate layer _; do
     [ "$layer" = logic ] && args+=(--logic "crates/$crate")
 done < <(grep -v '^#' scripts/layers.tsv)
+# Where links are turned off, git writes one as a file that holds its target, and nothing shows that
+# it is a link elsewhere.
+links="$(git -c core.quotePath=false ls-files -s | grep '^120000 ' || true)"
+if [ -n "$links" ]; then
+    echo "check-source: a symbolic link hides what is compiled: $links" >&2
+    exit 1
+fi
 files="$(git -c core.quotePath=false ls-files -co --exclude-standard)"
 while IFS= read -r file; do
     case "$file" in

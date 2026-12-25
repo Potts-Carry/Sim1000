@@ -5,6 +5,7 @@
 # licensed otherwise, and comes from a source that deny.toml names.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. scripts/paths.sh
 
 ours="$(cargo tree --locked --workspace --depth 0 --prefix none --format '{p}: {l}')"
 other="$(awk 'NF && !/: AGPL-3\.0-or-later$/' <<< "$ours")"
@@ -12,8 +13,8 @@ if [ -n "$other" ]; then
     echo "check-licenses: not AGPL-3.0-or-later: $other" >&2
     exit 1
 fi
-here="$(pwd -P)"
-all="$(cargo tree --locked --workspace --all-features --target all -e all --prefix none --format '{p}: {l}')"
+here="$(here)"
+all="$(cargo tree --locked --workspace --all-features --target all -e all --prefix none --format '{p}: {l}' | slashes)"
 # A crate whose manifest names no licence: what its files say is for a person to read.
 silent="$(grep -E ': *(\(\*\))?$' <<< "$all" | sort -u || true)"
 if [ -n "$silent" ]; then

@@ -128,10 +128,28 @@ mod trees {
         assert_eq!(tree.findings(), []);
     }
 
+    #[cfg(unix)]
+    fn link_to_nowhere(at: &Path) {
+        std::os::unix::fs::symlink("/nowhere", at).unwrap();
+    }
+
+    /// A junction: a symbolic link needs a right that not every user has. The command takes `/` in a
+    /// path for the start of a switch, so the parts are joined anew.
+    #[cfg(windows)]
+    fn link_to_nowhere(at: &Path) {
+        let at: PathBuf = at.components().collect();
+        let made = Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .args([&at, Path::new("C:\\nowhere")])
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "{made:?}");
+    }
+
     #[test]
     fn a_link_is_a_finding_and_is_not_followed() {
         let tree = Tree::new("link");
-        std::os::unix::fs::symlink("/nowhere", tree.0.join("tool/src/b.rs")).unwrap();
+        link_to_nowhere(&tree.0.join("tool/src/b.rs"));
         tree.1.borrow_mut().insert("tool/src/b.rs".into());
         let findings = tree.findings();
         assert_eq!(findings.len(), 1, "{findings:?}");
