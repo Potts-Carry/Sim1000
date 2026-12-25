@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "avionics-base"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=55a910094e58a7f4fef6392d2121c696011c4483#55a910094e58a7f4fef6392d2121c696011c4483"
+source = "git+https://github.com/luofang34/avionics-core?rev=95dc7d0c518c9f3aaaf6de66fc5f3d56eb379204#95dc7d0c518c9f3aaaf6de66fc5f3d56eb379204"
 dependencies = [
  "libm",
  "serde",
@@ -14,12 +14,12 @@ dependencies = [
 [[package]]
 name = "avionics-scales"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=55a910094e58a7f4fef6392d2121c696011c4483#55a910094e58a7f4fef6392d2121c696011c4483"
+source = "git+https://github.com/luofang34/avionics-core?rev=95dc7d0c518c9f3aaaf6de66fc5f3d56eb379204#95dc7d0c518c9f3aaaf6de66fc5f3d56eb379204"
 
 [[package]]
 name = "glass-instruments"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=55a910094e58a7f4fef6392d2121c696011c4483#55a910094e58a7f4fef6392d2121c696011c4483"
+source = "git+https://github.com/luofang34/avionics-core?rev=95dc7d0c518c9f3aaaf6de66fc5f3d56eb379204#95dc7d0c518c9f3aaaf6de66fc5f3d56eb379204"
 dependencies = [
  "avionics-scales",
  "sim-glass",
@@ -112,7 +112,7 @@ dependencies = [
 [[package]]
 name = "rows"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=55a910094e58a7f4fef6392d2121c696011c4483#55a910094e58a7f4fef6392d2121c696011c4483"
+source = "git+https://github.com/luofang34/avionics-core?rev=95dc7d0c518c9f3aaaf6de66fc5f3d56eb379204#95dc7d0c518c9f3aaaf6de66fc5f3d56eb379204"
 dependencies = [
  "thiserror",
 ]
@@ -150,7 +150,7 @@ dependencies = [
 [[package]]
 name = "sim-glass"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=55a910094e58a7f4fef6392d2121c696011c4483#55a910094e58a7f4fef6392d2121c696011c4483"
+source = "git+https://github.com/luofang34/avionics-core?rev=95dc7d0c518c9f3aaaf6de66fc5f3d56eb379204#95dc7d0c518c9f3aaaf6de66fc5f3d56eb379204"
 dependencies = [
  "indicate-instrument-glyphs",
  "indicate-instrument-scene",
@@ -186,7 +186,7 @@ dependencies = [
 [[package]]
 name = "source-rules"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=55a910094e58a7f4fef6392d2121c696011c4483#55a910094e58a7f4fef6392d2121c696011c4483"
+source = "git+https://github.com/luofang34/avionics-core?rev=95dc7d0c518c9f3aaaf6de66fc5f3d56eb379204#95dc7d0c518c9f3aaaf6de66fc5f3d56eb379204"
 dependencies = [
  "rows",
  "thiserror",

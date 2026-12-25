@@ -5,6 +5,7 @@
 mod airspeed;
 mod altitude;
 mod attitude;
+mod compass;
 mod tape;
 mod vertical_speed;
 
@@ -76,6 +77,14 @@ impl FlightFace {
         let vertical_speed = instrument(&mut self.buffers, field, |canvas| {
             vertical_speed::draw(canvas, scales, unit, shown.vertical_speed)
         })?;
+        let compass = instrument(&mut self.buffers, compass::FIELD, |canvas| {
+            let shown = compass::Shown {
+                heading: shown.heading,
+                track: shown.track,
+                turn: shown.attitude.turn,
+            };
+            compass::draw(canvas, scales, &shown)
+        })?;
         let slot = |scene| SceneSlot {
             rect: SCREEN,
             scene,
@@ -83,9 +92,16 @@ impl FlightFace {
         };
         let instruments = Sheet {
             maps: Vec::new(),
-            scenes: [ground, attitude, airspeed, altitude, vertical_speed]
-                .map(slot)
-                .into(),
+            scenes: [
+                ground,
+                attitude,
+                airspeed,
+                altitude,
+                vertical_speed,
+                compass,
+            ]
+            .map(slot)
+            .into(),
         };
         Ok(UnitFrame {
             size: SIZE,
