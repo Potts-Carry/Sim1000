@@ -106,3 +106,4 @@ PFD-233	no figure shows the lower edge at a high nose or a band in a bank; both 
 PFD-234	the guide says that the indication starts at 20 kt and not what is shown before; dashes say that there is no figure, which a held 20 would not
 PFD-235	the figures print -600, -100 and 5.0 and no step is stated; 50 fpm divides both, and one place stands behind the point
 PFD-236	the guide does not say what a value outside the counter does; without its first figure it would be taken for a smaller one
+PFD-237	the guide shows the crossed box and not the card with it; a card with letters would name a direction that is not known

@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 //! The colours of the flight instruments.
 //!
-//! They are derived: measured in 02177-03b#fig-2-3, those of the tapes in #fig-5-83 and that of the
-//! chevrons in #fig-2-53. What the figures show a little dulled, as white and black, has its full value
+//! They are derived: measured in 02177-03b#fig-2-3, those of the tapes in #fig-5-83, those of the
+//! compass in #fig-2-16 and #fig-2-20 and that of the chevrons in #fig-2-53. What the figures show a little dulled, as white and black, has its full value
 //! here.
 
 use glass_instruments::CrossedOut;
@@ -38,6 +38,10 @@ pub const POINTER: Rgba8 = Rgba8::rgb(38, 42, 45);
 pub const NAME: Rgba8 = Rgba8::rgb(46, 46, 46);
 /// The box below a tape.
 pub const BOX: Rgba8 = Rgba8::rgba(38, 43, 48, 222);
+/// The ground of the compass and of the scale of the turn, chosen as that of the tapes is.
+pub const CARD: Rgba8 = Rgba8::rgba(0, 59, 66, 94);
+/// What comes from the navigation by satellite, and what lies ahead.
+pub const MAGENTA: Rgba8 = Rgba8::rgb(156, 110, 176);
 /// What the crew sets, and the names of units.
 pub const CYAN: Rgba8 = Rgba8::rgb(155, 214, 212);
 

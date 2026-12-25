@@ -6,7 +6,9 @@
 //! cursor belongs here. Whoever draws the screen has this alone, so that every place that shows the
 //! display shows the same.
 
-use avionics_base::readings::{AltimeterSetting, Attitude, Feet, FeetPerMinute, Knots, Reading};
+use avionics_base::readings::{
+    AltimeterSetting, Attitude, Bearing, Feet, FeetPerMinute, Knots, Reading,
+};
 
 /// The unit in which altitude and vertical speed are shown. The crew chooses one for both.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -32,6 +34,11 @@ pub struct FlightDisplay {
     pub altimeter: AltimeterSetting,
     /// Vertical speed, up.
     pub vertical_speed: Reading<FeetPerMinute>,
+    /// Heading from magnetic north, read as the attitude is.
+    pub heading: Reading<Bearing>,
+    /// Track over the ground from the same north as the heading, which the unit works out from that of
+    /// true north.
+    pub track: Reading<Bearing>,
     /// The unit of altitude and vertical speed on the tape and the scale.
     pub height_unit: HeightUnit,
 }
