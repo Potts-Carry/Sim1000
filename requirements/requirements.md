@@ -48,7 +48,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-037 | 02177-03b#s1-2-pfd-mfd-controls | Direct-to key: opens the direct-to function for a destination given by identifier or taken from the active route. | std | sourced | medium |
 | SYS-038 | 02177-03b#s1-2-pfd-mfd-controls | FPL key: shows flight plan information. | std | sourced | medium |
 | SYS-039 | 02177-03b#s1-2-pfd-mfd-controls | CLR key: erases information, cancels entries, removes menus. | std | sourced | medium |
-| SYS-040 | 02177-03b#s1-2-pfd-mfd-controls | CLR key held on the multi-function display (DFLT MAP): shows the navigation map page. On the flight display holding has no such effect. | std | sourced | medium |
+| SYS-040 | 02177-03b#s1-2-pfd-mfd-controls, 02177-03b#s3-1-enabling-disabling-the-fuel-range-ring-and-selecting-a | CLR key held two seconds on the multi-function display (DFLT MAP): shows the navigation map page. On the flight display holding has no such effect. | std | sourced | medium |
 | SYS-041 | 02177-03b#s1-2-pfd-mfd-controls | MENU key: shows a list of options for the current context. | std | sourced | medium |
 | SYS-042 | 02177-03b#s1-2-pfd-mfd-controls | PROC key: gives access to departures, arrivals and approaches for a flight plan or a chosen airport. | std | sourced | medium |
 | SYS-043 | 02177-03b#s1-2-pfd-mfd-controls | ENT key: confirms a menu selection or a data entry. | std | sourced | medium |
@@ -66,7 +66,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-055 | 02177-03b#s1-2-pfd-mfd-controls | FLC key: selects and deselects flight level change mode. | std | sourced | medium |
 | SYS-056 | 02177-03b#s1-2-pfd-mfd-controls | FD key: turns the flight director on in the default modes, pressed again turns it off and removes the command bars; without effect while the autopilot is engaged. | std | sourced | medium |
 | SYS-057 | 02177-03b#s1-2-pfd-mfd-controls | ALT key: selects and deselects altitude hold mode. | std | sourced | medium |
-| SYS-058 | 02177-03b#s1-2-pfd-mfd-controls | VNV key: selects and deselects vertical navigation mode. | std | sourced | medium |
+| SYS-058 | 02177-03b#s1-2-pfd-mfd-controls | VNV key: selects and deselects vertical navigation mode. The list of the controls marks this key '(if equipped)'. | std | sourced | medium |
 | SYS-059 | 02177-03b#s1-2-pfd-mfd-controls | BC key: selects and deselects back course mode. | std | sourced | medium |
 | SYS-060 | 02177-03b#s1-2-pfd-mfd-controls | NOSE UP and NOSE DN keys: change the pitch reference of pitch hold, vertical speed and flight level change modes. | std | sourced | medium |
 | SYS-061 | 02177-03b#s1-2-sd-cards | Each bezel has two memory card slots at the top right; a card is pushed in until it latches, and pushed again to eject. | std | sourced | medium |
@@ -297,7 +297,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-304 | 02177-03b#s1-4-split-screen-functionality | Charts softkey on the active flight plan page: split screen with the title 'FPL - Chart + Active Flight Plan'. | std | sourced | low |
 | SYS-305 | 02177-03b#s1-4-controlling-display-panes | The active pane has a cyan outline; softkeys and menus belong to the active pane. | std | sourced | low |
 | SYS-306 | 02177-03b#s1-4-controlling-display-panes | Narrow view: panes side by side, joystick left or right moves the outline. Wide view: panes one above the other, joystick up or down moves it. | std | sourced | low |
-| SYS-307 | 02177-03b#s1-4-controlling-display-panes | Joystick pushed and held: changes between wide and narrow view. | std | sourced | low |
+| SYS-307 | 02177-03b#s1-4-controlling-display-panes | Split screen, which only the multi-function display has: joystick pushed and held changes between wide and narrow view. | std | sourced | low |
 | SYS-308 | 02177-03b#s1-4-enabling-disabling-split-screen-mode | Split screen off: Charts softkey again, or MENU and 'Chart Mode Off'; the display goes back to the base page. On through MENU: 'Chart Mode On'. | std | sourced | low |
 | SYS-309 | 02177-03b#s1-4-system-settings | 'Aux - System Setup' pages: a field in cyan can be edited, a white one cannot. | std | sourced | low |
 | SYS-310 | 02177-03b#s1-4-restoring-system-setup-defaults | Defaults softkey (slot 10), or MENU and 'Restore Page Defaults': shows 'Restore Setup X Page Defaults?'; ENT on 'OK' restores. | std | sourced | low |

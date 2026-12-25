@@ -5,6 +5,8 @@
 #[cfg(test)]
 mod alerts;
 #[cfg(test)]
+mod controls;
+#[cfg(test)]
 mod gauges;
 #[cfg(test)]
 mod pages;
