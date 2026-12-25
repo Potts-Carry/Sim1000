@@ -17,6 +17,47 @@ allow = [
     "Zlib",
 ]
 unused-allowed-license = "allow"
+# The repository of Indicate names no licence. The owner of this project knows that and chose to go on.
+# `LicenseRef-none` is no licence: it says that there is none. Only these crates may go without, and
+# check-licenses.sh takes them only from their own address at the pinned revision.
+exceptions = [
+    { crate = "indicate-alerts", allow = ["LicenseRef-none"] },
+    { crate = "indicate-frames", allow = ["LicenseRef-none"] },
+    { crate = "indicate-instrument-glyphs", allow = ["LicenseRef-none"] },
+    { crate = "indicate-instrument-scene", allow = ["LicenseRef-none"] },
+    { crate = "indicate-instrument-state", allow = ["LicenseRef-none"] },
+    { crate = "indicate-sha256", allow = ["LicenseRef-none"] },
+]
+
+[[licenses.clarify]]
+crate = "indicate-alerts"
+expression = "LicenseRef-none"
+license-files = []
+
+[[licenses.clarify]]
+crate = "indicate-frames"
+expression = "LicenseRef-none"
+license-files = []
+
+[[licenses.clarify]]
+crate = "indicate-instrument-glyphs"
+expression = "LicenseRef-none"
+license-files = []
+
+[[licenses.clarify]]
+crate = "indicate-instrument-scene"
+expression = "LicenseRef-none"
+license-files = []
+
+[[licenses.clarify]]
+crate = "indicate-instrument-state"
+expression = "LicenseRef-none"
+license-files = []
+
+[[licenses.clarify]]
+crate = "indicate-sha256"
+expression = "LicenseRef-none"
+license-files = []
 
 [sources]
 unknown-registry = "deny"
@@ -24,4 +65,5 @@ unknown-git = "deny"
 # One by one, by the whole address and never by owner; Cargo.toml and Cargo.lock hold the revision.
 allow-git = [
     "https://github.com/luofang34/avionics-core", # the shared core
+    "https://github.com/SokolySystems/Indicate", # the scenes and letters that the core draws with
 ]

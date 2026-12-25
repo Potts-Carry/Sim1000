@@ -12,8 +12,14 @@ publish = false
 
 # One revision for all of the core. It is also that of scripts/tool.sh.
 [workspace.dependencies]
-rows = { git = "https://github.com/luofang34/avionics-core", rev = "4a5511913ebcec943fa4ad6a89cece3e0fd015bc" }
-source-rules = { git = "https://github.com/luofang34/avionics-core", rev = "4a5511913ebcec943fa4ad6a89cece3e0fd015bc" }
+avionics-base = { git = "https://github.com/luofang34/avionics-core", rev = "55a910094e58a7f4fef6392d2121c696011c4483" }
+avionics-scales = { git = "https://github.com/luofang34/avionics-core", rev = "55a910094e58a7f4fef6392d2121c696011c4483" }
+glass-instruments = { git = "https://github.com/luofang34/avionics-core", rev = "55a910094e58a7f4fef6392d2121c696011c4483" }
+rows = { git = "https://github.com/luofang34/avionics-core", rev = "55a910094e58a7f4fef6392d2121c696011c4483" }
+sim-glass = { git = "https://github.com/luofang34/avionics-core", rev = "55a910094e58a7f4fef6392d2121c696011c4483" }
+source-rules = { git = "https://github.com/luofang34/avionics-core", rev = "55a910094e58a7f4fef6392d2121c696011c4483" }
+# The revision that the core has as well.
+indicate-instrument-scene = { git = "https://github.com/SokolySystems/Indicate", rev = "2d16c8e8f56be723b4d5df51b1c5c14d245de57b" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

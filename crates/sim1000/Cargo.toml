@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+[package]
+name = "sim1000"
+description = "What the screens of this flight deck show, as scenes that a host draws"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+avionics-base = { workspace = true }
+avionics-scales = { workspace = true }
+glass-instruments = { workspace = true }
+sim-glass = { workspace = true }
+sim1000-avionics = { path = "../sim1000-avionics" }
+thiserror = "2"
+
+[dev-dependencies]
+indicate-instrument-scene = { workspace = true }
+
+[lints]
+workspace = true

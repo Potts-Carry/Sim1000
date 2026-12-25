@@ -7,7 +7,7 @@
 use core::ops::RangeInclusive;
 
 use crate::softkeys::Display;
-use crate::table::{TableError, entries};
+use avionics_scales::table::{TableError, entries};
 
 /// The numbers of the controls in the figure of the bezel.
 pub const NUMBERS: RangeInclusive<u8> = 1..=29;
