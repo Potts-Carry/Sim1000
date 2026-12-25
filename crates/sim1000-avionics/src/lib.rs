@@ -14,4 +14,5 @@ pub mod pages;
 pub mod scales;
 pub mod softkeys;
 pub mod table;
+pub mod unusual_attitude;
 pub mod voices;
