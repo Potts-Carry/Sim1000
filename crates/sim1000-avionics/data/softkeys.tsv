@@ -1,0 +1,160 @@
+# The softkeys, one on a line: every level of the flight display, and those of the navigation map
+# page of the multi-function display. A slot without a line is blank.
+# rows: the requirements that name the key, its own first. display, page, level: where the key is; `-`
+# stands for any. The pages of the flight display are Normal and Reversion, in which either display
+# shows it with the engine strip; those of the multi-function display have the group and the name of
+# pages.tsv, whatever title they show. A page begins with the level `Top`. slot: 1 at the left to 12.
+# label: at rest; OBS reads SUSP too, Alerts also Message, WARNING or CAUTION, and ADF/DME leaves out
+# what is not installed. kind: `switch` is on or off, `choice` steps through `choices`, `level` opens
+# the level in `to`, `do` is any other. A key whose own level stands in `to` is highlighted. Without
+# an ADF the two Bearing keys leave out that choice. bar: whether a bar under the label shows on and
+# off; a switch has one, `do` has none.
+# needs: the option without which the key is not there. Of two keys in one slot the one that needs
+# an option wins over the one that needs none; PRECIP, SRAD LTNG and DL LTNG are there only while
+# their option is the chosen source of the weather.
+rows	display	page	level	slot	label	kind	to	choices	bar	needs
+SYS-155 SYS-156 SYS-212 SYS-372 ANN-006 ANN-007 ANN-014 ANN-015 ANN-019 ANN-020 ANN-025 SVT-011 CNS-119 CNS-120 ANN-008 SYS-432	PFD	-	-	12	Alerts	do	-	-	-	-
+SYS-158	PFD	Normal	Top	1	CAS	level	CAS	-	-	-
+SYS-161 WXR-206	PFD	Normal	Top	2	Map/HSI	level	Map/HSI	-	-	-
+SYS-178 TFC-140	PFD	Normal	Top	3	TFC Map	switch	-	-	bar	-
+SYS-431 EIS-061	PFD	Reversion	Top	1	Engine	level	Engine	-	-	-
+SYS-431	PFD	Reversion	Top	2	CAS	level	CAS	-	-	-
+SYS-431	PFD	Reversion	Top	3	Map/HSI	level	Map/HSI	-	-	-
+SYS-179	PFD	-	Top	4	PFD Opt	level	PFD Opt	-	-	-
+SYS-199 PFD-157 PFD-158 PFD-163 PFD-164 FPL-163 PRC-092 ADD-289 ADD-290 ADD-291 ADD-292	PFD	-	Top	5	OBS	switch	-	-	bar	-
+SYS-200 PFD-120 PFD-121 CNS-074 CNS-079 AFC-358 AFC-359	PFD	-	Top	6	CDI	choice	-	GPS/NAV1/NAV2	-	-
+SYS-201 CNS-014 CNS-098	PFD	-	Top	7	ADF/DME	do	-	-	-	ADF, DME
+SYS-202	PFD	-	Top	8	XPDR	level	XPDR	-	-	-
+SYS-157 SYS-208 CNS-139	PFD	-	Top	9	Ident	do	-	-	-	-
+SYS-210 PFD-029	PFD	-	Top	10	TMR/REF	do	-	-	-	-
+SYS-211 CNS-065 WPT-033	PFD	-	Top	11	Nearest	do	-	-	-	-
+SYS-159 SYS-420 ANN-003	PFD	-	CAS	1	CAS Up	do	-	-	-	-
+SYS-160 SYS-420 ANN-003	PFD	-	CAS	2	CAS Down	do	-	-	-	-
+SYS-154	PFD	-	CAS	11	Back	level	Top	-	-	-
+SYS-162	PFD	-	Map/HSI	1	Layout	level	Layout	-	-	-
+SYS-168 MAP-008 MAP-195 MAP-202 ADD-019 MAP-200	PFD	-	Map/HSI	2	Detail	choice	-	All/3/2/1	-	-
+SYS-169 TFC-020 TFC-142	PFD	-	Map/HSI	3	Traffic	switch	-	-	bar	-
+SYS-170 MAP-122 TER-038	PFD	-	Map/HSI	4	TER	choice	-	Off/Topo/REL	-	-
+SYS-171 WXR-027 WXR-208	PFD	-	Map/HSI	5	WX LGND	switch	-	-	bar	-
+SYS-172 WXR-238 WXR-274	PFD	-	Map/HSI	6	NEXRAD	switch	-	-	bar	-
+SYS-428 WXR-288	PFD	-	Map/HSI	6	PRECIP	switch	-	-	bar	satellite telephone weather
+SYS-173 WXR-351	PFD	-	Map/HSI	7	METAR	switch	-	-	bar	-
+SYS-174	PFD	-	Map/HSI	8	Lightning	level	Lightning	-	-	satellite weather or lightning detector
+SYS-154	PFD	-	Map/HSI	11	Back	level	Top	-	-	-
+SYS-163 SYS-421 PFD-087 MAP-006	PFD	-	Layout	1	Map Off	switch	-	-	bar	-
+SYS-164 SYS-421 MAP-005	PFD	-	Layout	2	Inset Map	switch	-	-	bar	-
+SYS-165 SYS-421 PFD-087 MAP-005	PFD	-	Layout	3	HSI Map	switch	-	-	bar	-
+SYS-166 SYS-421	PFD	-	Layout	4	Inset Trfc	switch	-	-	bar	-
+SYS-167 SYS-421 TFC-143	PFD	-	Layout	5	HSI Trfc	switch	-	-	bar	-
+SYS-154	PFD	-	Layout	11	Back	level	Map/HSI	-	-	-
+SYS-175 SYS-425	PFD	-	Lightning	1	LTNG Off	switch	-	-	bar	satellite weather or lightning detector
+SYS-176 SYS-425 WXR-305	PFD	-	Lightning	2	Datalink	switch	-	-	bar	satellite weather
+SYS-177 SYS-425 LTG-023	PFD	-	Lightning	3	LTNG DET	switch	-	-	bar	lightning detector
+SYS-154	PFD	-	Lightning	11	Back	level	Map/HSI	-	-	-
+SYS-180 SYS-422 SVT-011	PFD	-	PFD Opt	1	SVS	level	SVS	-	-	-
+SYS-186 SYS-422	PFD	-	PFD Opt	2	Wind	level	Wind	-	-	-
+SYS-191 SYS-422 PFD-115	PFD	-	PFD Opt	3	DME	switch	-	-	bar	DME
+SYS-192 SYS-422 PFD-112	PFD	-	PFD Opt	4	Bearing 1	choice	-	NAV1/NAV2/GPS/ADF/Off	-	-
+SYS-192 SYS-193 SYS-422 PFD-112	PFD	-	PFD Opt	5	Bearing 2	choice	-	NAV1/NAV2/GPS/ADF/Off	-	-
+SYS-194 SYS-422	PFD	-	PFD Opt	6	ALT Units	level	ALT Units	-	-	-
+SYS-198 SYS-422 PFD-044	PFD	-	PFD Opt	7	STD Baro	do	-	-	-	-
+SYS-154	PFD	-	PFD Opt	11	Back	level	Top	-	-	-
+SYS-181 SVT-011 SVT-014	PFD	-	SVS	1	Pathways	switch	-	-	bar	-
+SYS-182 SVT-011 SVT-014	PFD	-	SVS	2	Terrain	switch	-	-	bar	-
+SYS-183 SVT-011 SVT-014	PFD	-	SVS	3	HDG LBL	switch	-	-	bar	-
+SYS-184 SVT-011 SVT-014	PFD	-	SVS	4	APT Sign	switch	-	-	bar	-
+SYS-185 SVT-011 SVT-061 SVT-014	PFD	-	SVS	8	Wire	switch	-	-	bar	-
+SYS-154 SVT-011	PFD	-	SVS	11	Back	level	PFD Opt	-	-	-
+SYS-187	PFD	-	Wind	2	Off	switch	-	-	bar	-
+SYS-188	PFD	-	Wind	3	Option 1	switch	-	-	bar	-
+SYS-189	PFD	-	Wind	4	Option 2	switch	-	-	bar	-
+SYS-190	PFD	-	Wind	5	Option 3	switch	-	-	bar	-
+SYS-154	PFD	-	Wind	11	Back	level	PFD Opt	-	-	-
+SYS-195 SYS-423 PFD-042	PFD	-	ALT Units	1	Meters	switch	-	-	bar	-
+SYS-196 SYS-423	PFD	-	ALT Units	2	IN	switch	-	-	bar	-
+SYS-197 SYS-423	PFD	-	ALT Units	3	HPA	switch	-	-	bar	-
+SYS-154	PFD	-	ALT Units	11	Back	level	PFD Opt	-	-	-
+SYS-203 CNS-119	PFD	-	XPDR	3	Standby	switch	-	-	bar	-
+SYS-204 CNS-119	PFD	-	XPDR	4	On	switch	-	-	bar	-
+SYS-205 CNS-119	PFD	-	XPDR	5	ALT	switch	-	-	bar	-
+SYS-206 CNS-119 CNS-132	PFD	-	XPDR	7	VFR	switch	-	-	bar	-
+SYS-207 CNS-119	PFD	-	XPDR	8	Code	level	Code	-	-	-
+SYS-157 SYS-208 CNS-119 CNS-124 CNS-139	PFD	-	XPDR	9	Ident	do	-	-	-	-
+SYS-154 CNS-119 CNS-122	PFD	-	XPDR	11	Back	level	Top	-	-	-
+SYS-207 CNS-120 CNS-123 CNS-133 CNS-134	PFD	-	Code	1	0	do	-	-	-	-
+SYS-207 CNS-120 CNS-123 CNS-133 CNS-134	PFD	-	Code	2	1	do	-	-	-	-
+SYS-207 CNS-120 CNS-123 CNS-133 CNS-134	PFD	-	Code	3	2	do	-	-	-	-
+SYS-207 CNS-120 CNS-123 CNS-133 CNS-134	PFD	-	Code	4	3	do	-	-	-	-
+SYS-207 CNS-120 CNS-123 CNS-133 CNS-134	PFD	-	Code	5	4	do	-	-	-	-
+SYS-207 CNS-120 CNS-123 CNS-133 CNS-134	PFD	-	Code	6	5	do	-	-	-	-
+SYS-207 CNS-120 CNS-123 CNS-133 CNS-134	PFD	-	Code	7	6	do	-	-	-	-
+SYS-207 CNS-120 CNS-123 CNS-133 CNS-134	PFD	-	Code	8	7	do	-	-	-	-
+SYS-157 SYS-208 CNS-120 CNS-124 CNS-139	PFD	-	Code	9	Ident	do	-	-	-	-
+SYS-209 CNS-120 CNS-121	PFD	-	Code	10	BKSP	do	-	-	-	-
+SYS-154 CNS-120 CNS-122	PFD	-	Code	11	Back	level	XPDR	-	-	-
+SYS-213 EIS-002	MFD	Map - Navigation Map	Top	1	Engine	level	Engine	-	-	-
+SYS-227 MAP-081	MFD	Map - Navigation Map	Top	3	Map Opt	level	Map Opt	-	-	-
+SYS-238 MAP-008 MAP-081 MAP-195 ADD-019 MAP-200	MFD	Map - Navigation Map	Top	10	Detail	choice	-	All/3/2/1	-	-
+SYS-239 SYS-303 MAP-081 ADD-069	MFD	Map - Navigation Map	Top	11	Charts	level	Charts	-	bar	-
+SYS-257 MAP-081 ADD-256 ADD-257	MFD	Map - Navigation Map	Top	12	Checklist	do	-	-	-	-
+SYS-214 SYS-417 EIS-026 EIS-027	-	-	Engine	1	Engine	level	Engine	-	-	-
+SYS-215 SYS-417 EIS-026 EIS-028	-	-	Engine	2	Lean	level	Lean	-	-	-
+SYS-218 SYS-417 EIS-026 EIS-031	-	-	Engine	3	System	level	System	-	-	-
+SYS-417 EIS-026	-	-	Engine	11	Back	level	Top	-	-	-
+SYS-418 SYS-214 EIS-027	-	-	Lean	1	Engine	level	Engine	-	-	-
+SYS-418 SYS-215 EIS-028	-	-	Lean	2	Lean	level	Lean	-	-	-
+SYS-418 SYS-218 EIS-031	-	-	Lean	3	System	level	System	-	-	-
+SYS-216 SYS-418 EIS-028 EIS-029	-	-	Lean	7	CYL SLCT	do	-	-	-	-
+SYS-217 SYS-418 EIS-028 EIS-030 EIS-048	-	-	Lean	8	Assist	switch	-	-	bar	-
+SYS-418	-	-	Lean	11	Back	level	Engine	-	-	-
+SYS-417 SYS-214 EIS-027	-	-	System	1	Engine	level	Engine	-	-	-
+SYS-417 SYS-215 EIS-028	-	-	System	2	Lean	level	Lean	-	-	-
+SYS-417 SYS-218 EIS-031	-	-	System	3	System	level	System	-	-	-
+SYS-219 SYS-417 EIS-031 EIS-032	-	-	System	7	RST Fuel	do	-	-	-	-
+SYS-220 SYS-417 EIS-031 EIS-033	-	-	System	8	GAL REM	level	GAL REM	-	-	-
+SYS-417	-	-	System	11	Back	level	Engine	-	-	-
+SYS-221 SYS-419 EIS-034	-	-	GAL REM	1	-10 GAL	do	-	-	-	-
+SYS-222 SYS-419 EIS-035	-	-	GAL REM	2	-1 GAL	do	-	-	-	-
+SYS-223 SYS-419 EIS-036	-	-	GAL REM	3	+1 GAL	do	-	-	-	-
+SYS-224 SYS-419 EIS-037	-	-	GAL REM	4	+10 GAL	do	-	-	-	-
+SYS-225 SYS-419 EIS-038	-	-	GAL REM	5	35 GAL	do	-	-	-	-
+SYS-429 SYS-419	-	-	GAL REM	5	64 GAL	do	-	-	-	airframes 182 and 206
+SYS-226 SYS-419 EIS-039	-	-	GAL REM	6	53 GAL	do	-	-	-	-
+SYS-430 SYS-419	-	-	GAL REM	6	87 GAL	do	-	-	-	airframes 182 and 206
+SYS-419	-	-	GAL REM	11	Back	level	System	-	-	-
+SYS-228 TFC-016 ADD-141	MFD	Map - Navigation Map	Map Opt	1	Traffic	switch	-	-	bar	-
+SYS-229 VNV-084	MFD	Map - Navigation Map	Map Opt	3	Inset	level	Inset	-	-	-
+SYS-231 MAP-120 TER-038	MFD	Map - Navigation Map	Map Opt	4	TER	choice	-	Off/Topo/REL	-	-
+SYS-232 MAP-193	MFD	Map - Navigation Map	Map Opt	5	AWY	choice	-	Off/On/LO/HI	-	-
+SYS-233 LTG-019	MFD	Map - Navigation Map	Map Opt	6	LTNG DET	switch	-	-	bar	lightning detector
+SYS-234 WXR-202 WXR-237 WXR-272 WXR-310	MFD	Map - Navigation Map	Map Opt	7	NEXRAD	switch	-	-	bar	-
+SYS-426 WXR-202 WXR-288	MFD	Map - Navigation Map	Map Opt	7	PRECIP	switch	-	-	bar	satellite telephone weather
+SYS-235 WXR-202 WXR-304	MFD	Map - Navigation Map	Map Opt	8	SRAD LTNG	switch	-	-	bar	satellite radio weather
+SYS-427 WXR-202 WXR-304	MFD	Map - Navigation Map	Map Opt	8	DL LTNG	switch	-	-	bar	satellite telephone weather
+SYS-236 WXR-202	MFD	Map - Navigation Map	Map Opt	9	METAR	switch	-	-	bar	-
+SYS-237 WXR-203	MFD	Map - Navigation Map	Map Opt	10	Legend	do	-	-	-	-
+SYS-413	MFD	Map - Navigation Map	Map Opt	12	Back	level	Top	-	-	-
+SYS-229 VNV-084	MFD	Map - Navigation Map	Inset	1	Off	switch	-	-	bar	-
+SYS-230 VNV-084 TER-065 WXR-373	MFD	Map - Navigation Map	Inset	3	VSD	switch	-	-	bar	-
+SYS-230 VNV-069 VNV-070 VNV-085 TER-078	MFD	Map - Navigation Map	Inset	5	VSD	choice	-	Auto/FPL/TRK	-	-
+SYS-413	MFD	Map - Navigation Map	Inset	12	Back	level	Map Opt	-	-	-
+SYS-240 FPL-078 ADD-070 ADD-071	MFD	Map - Navigation Map	Charts	3	CHRT Opt	level	CHRT Opt	-	-	-
+SYS-250 FPL-070 FPL-078 ADD-070 ADD-072	MFD	Map - Navigation Map	Charts	4	SYNC	do	-	-	-	-
+SYS-251 FPL-078 ADD-070 ADD-073	MFD	Map - Navigation Map	Charts	5	Info	switch	-	-	bar	-
+SYS-252 FPL-078 ADD-070 ADD-074	MFD	Map - Navigation Map	Charts	6	DP	switch	-	-	bar	-
+SYS-253 FPL-078 ADD-070 ADD-075	MFD	Map - Navigation Map	Charts	7	STAR	switch	-	-	bar	-
+SYS-254 FPL-078 ADD-070 ADD-076	MFD	Map - Navigation Map	Charts	8	APR	switch	-	-	bar	-
+SYS-255 SYS-416	MFD	Map - Navigation Map	Charts	9	WX	switch	-	-	bar	-
+SYS-256 SYS-416 ADD-070 ADD-077	MFD	Map - Navigation Map	Charts	10	NOTAM	do	-	-	-	-
+SYS-308 SYS-424 FPL-078 ADD-070 ADD-078 ADD-121 FPL-071	MFD	Map - Navigation Map	Charts	11	Charts	level	Top	-	bar	-
+SYS-424 FPL-078 ADD-070 ADD-079	MFD	Map - Navigation Map	Charts	12	Checklist	do	-	-	-	-
+SYS-241 SYS-415 ADD-081 ADD-113	MFD	Map - Navigation Map	CHRT Opt	1	ROT CCW	do	-	-	-	-
+SYS-242 SYS-415 ADD-082 ADD-113	MFD	Map - Navigation Map	CHRT Opt	2	ROT CW	do	-	-	-	-
+SYS-243 SYS-415 ADD-113 ADD-114	MFD	Map - Navigation Map	CHRT Opt	3	All	switch	-	-	bar	commercial charts
+SYS-244 ADD-113 ADD-115	MFD	Map - Navigation Map	CHRT Opt	4	Header	switch	-	-	bar	commercial charts
+SYS-245 ADD-113 ADD-116	MFD	Map - Navigation Map	CHRT Opt	5	Plan	switch	-	-	bar	commercial charts
+SYS-246 ADD-113 ADD-117	MFD	Map - Navigation Map	CHRT Opt	6	Profile	switch	-	-	bar	commercial charts
+SYS-247 ADD-113 ADD-118	MFD	Map - Navigation Map	CHRT Opt	7	Minimums	switch	-	-	bar	commercial charts
+SYS-248 ADD-083 ADD-113 ADD-119	MFD	Map - Navigation Map	CHRT Opt	8	Fit WDTH	do	-	-	-	-
+SYS-249 FPL-069 ADD-084 ADD-113	MFD	Map - Navigation Map	CHRT Opt	9	Full SCN	switch	-	-	bar	-
+SYS-414 ADD-085 ADD-113	MFD	Map - Navigation Map	CHRT Opt	11	Back	level	Charts	-	-	-
