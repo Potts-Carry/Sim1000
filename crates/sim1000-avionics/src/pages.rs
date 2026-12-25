@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The pages of the multi-function display: groups, pages in a group, titles of a page.
 
-use crate::table::{TableError, entries};
+use avionics_scales::table::{TableError, entries};
 
 /// A group of pages, in the order of the large knob.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

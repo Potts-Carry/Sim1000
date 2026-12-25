@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! What this flight deck adds to the shared avionics core: installation values, words, softkeys
-//! and page groups.
+//! What this flight deck adds to the shared avionics core: installation values, words, softkeys,
+//! page groups and the state of its displays.
 //!
 //! Pure logic. It knows no simulator, screen, file, network or clock, allocates nothing, and every
 //! loop in it has a limit. Time comes in from the caller, so equal inputs give equal outputs.
@@ -9,10 +9,10 @@
 
 pub mod alerts;
 pub mod controls;
+pub mod flight_display;
 pub mod gauges;
 pub mod pages;
 pub mod scales;
 pub mod softkeys;
-pub mod table;
 pub mod unusual_attitude;
 pub mod voices;

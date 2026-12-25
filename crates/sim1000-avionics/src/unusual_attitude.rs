@@ -4,7 +4,7 @@
 //!
 //! When an attitude is unusual is judged elsewhere.
 
-use crate::table::{TableError, entries};
+use avionics_scales::table::{TableError, entries};
 
 /// What becomes of a part of the display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

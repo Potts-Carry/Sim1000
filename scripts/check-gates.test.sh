@@ -122,6 +122,11 @@ boundaries() {
     rejects check-boundaries "with a known layer, what sim1000-avionics is"
     sed -i.tmp 's/\tlogic\t.*/\tlogic\t*/' "$tree/scripts/layers.tsv"
     rejects check-boundaries "sim1000-avionics is logic and has to name"
+    sed -i.tmp 's/\tdrawing\t.*/\tdrawing\t*/' "$tree/scripts/layers.tsv"
+    rejects check-boundaries "sim1000 is drawing and has to name"
+    (cd "$tree/crates/sim1000" && cargo add --quiet --path ../../../outside)
+    relock
+    rejects check-boundaries "sim1000 stands on outside"
     printf '\n[[ bin ]]\nname = "new"\n"path"\t= "new.rs"\n' >> "$logic/Cargo.toml"
     printf 'fn main() {}\n' > "$logic/new.rs"
     rejects check-boundaries "sim1000-avionics is logic and starts in new.rs"
@@ -171,6 +176,20 @@ licenses() {
     cp LICENSE "$outside/LICENSE"
     depend ../../../outside
     rejects check-licenses "no licence in the manifest: outside"
+    # Indicate may go without a licence, but no namesake of its crates from elsewhere, nor its own
+    # crates from another address, at another revision or under a name that is not in the list.
+    sed -i.tmp -e '/^license/d' -e 's/^name = .*/name = "indicate-alerts"/' "$outside/Cargo.toml"
+    depend ../../../outside
+    rejects check-licenses "no licence in the manifest: indicate-alerts v0.1.0 ($(cd "$outside" && here))"
+    sed -i.tmp 's|/SokolySystems/Indicate?|/other/Indicate?|' "$tree/scripts/check-licenses.sh"
+    rejects check-licenses "no licence in the manifest: indicate-alerts"
+    sed -i.tmp 's|Indicate?rev=2d16|Indicate?rev=3d16|' "$tree/scripts/check-licenses.sh"
+    rejects check-licenses "no licence in the manifest: indicate-alerts"
+    sed -i.tmp '/^without=/s/ indicate-sha256 / /' "$tree/scripts/check-licenses.sh"
+    rejects check-licenses "no licence in the manifest: indicate-sha256"
+    # cargo-deny has a list of its own.
+    sed -i.tmp '/crate = "indicate-sha256", allow/d' "$tree/deny.toml"
+    rejects check-licenses "LicenseRef-none"
     printf 'publish = false\n' >> "$outside/Cargo.toml"
     depend ../../../outside --optional
     rejects check-licenses "GPL-3.0-only"

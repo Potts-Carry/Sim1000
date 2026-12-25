@@ -26,8 +26,8 @@ done <<< "$manifests"
 
 while IFS=$'\t' read -r crate layer allowed more; do
     case "$layer:$allowed:$more" in
-        'logic:*:') fail "$crate is logic and has to name what it stands on" ;;
-        logic:?*: | tool:?*:) ;;
+        'logic:*:' | 'drawing:*:') fail "$crate is $layer and has to name what it stands on" ;;
+        logic:?*: | drawing:?*: | tool:?*:) ;;
         *) fail "scripts/layers.tsv does not say in three columns, with a known layer, what $crate is" ;;
     esac
 done <<< "$table"

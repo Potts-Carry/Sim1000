@@ -4,7 +4,7 @@
 
 use core::ops::RangeInclusive;
 
-use crate::table::{TableError, entries};
+use avionics_scales::table::{TableError, entries};
 
 /// The slots of a display, from the left.
 pub const SLOTS: RangeInclusive<u8> = 1..=12;

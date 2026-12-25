@@ -5,7 +5,7 @@
 //! The values belong to an aircraft and not to this deck, so they stand in a table. A part of a scale
 //! may be without a band. [`read`] refuses bands that leave their scale or cover each other.
 
-use crate::table::{TableError, entries};
+use avionics_scales::table::{TableError, entries};
 
 /// The table of the 172S.
 pub const OF_172S: &str = include_str!("../data/gauges-172s.tsv");

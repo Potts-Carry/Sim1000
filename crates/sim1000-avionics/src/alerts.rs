@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The texts of crew alerts and messages.
 
-use crate::table::{TableError, entries};
+use avionics_scales::table::{TableError, entries};
 
 /// What sort of text it is, and with that where it stands and how it sounds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
