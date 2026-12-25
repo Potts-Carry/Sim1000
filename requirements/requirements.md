@@ -501,7 +501,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-082 | 02177-03b#s2-1-vertical-navigation-vnv-indications | Airplane more than 250 feet below the active VNV target altitude: required vertical speed, deviation and target altitude removed. | std | sourced | high |
 | PFD-083 | 02177-03b#s2-1-vertical-navigation-vnv-indications | Crosstrack or track angle error beyond the limit: required vertical speed, deviation and target altitude removed. Limits: 10 NM crosstrack (02327-03h#navigation-advisories, 01004-03p#tab-16-1), 90° track angle error (02537-01b#tab-2-2, 02537-02a#tab-2-2); this guide prints none | std | sourced | high |
 | PFD-084 | 02177-03b#s2-1-vertical-navigation-vnv-indications | Constrained waypoint not reachable within the largest allowed path angle and vertical speed: required vertical speed and deviation removed, target altitude kept. | std | sourced | high |
-| PFD-085 | 02177-03b#s2-1-horizontal-situation-indicator-hsi, 02177-03b#fig-2-1 | Compass card turns with the heading up; cardinal letters, figures every 30°, long ticks every 10°, short ticks every 5°. The figures are in tens, 3 for 30° (Figure 2-1). | std | sourced | high |
+| PFD-085 | 02177-03b#s2-1-horizontal-situation-indicator-hsi, 02177-03b#fig-2-1, 02177-03b#fig-2-16 | Compass card turns with the heading up; cardinal letters, figures every 30°, long ticks every 10°, short ticks every 5°. The figures are in tens, 3 for 30° (Figure 2-1). | std | sourced | high |
 | PFD-086 | 02177-03b#s2-1-horizontal-situation-indicator-hsi | Two forms: 360° card and 210° map card. The map card and the inset map cannot be shown at the same time. | std | sourced | high |
 | PFD-087 | 02177-03b#s2-1-enabling-disabling-the-hsi-map-on-the-pfd | Map card on: Map/HSI, Layout, HSI Map; off: Map Off; two presses of Back return to the top level. | std | sourced | high |
 | PFD-088 | 02177-03b#s2-1-enabling-disabling-the-hsi-map-on-the-pfd | Course pointer: single line arrow for GPS, VOR1 and LOC1, double line arrow for VOR2 and LOC2. | std | sourced | high |
@@ -517,7 +517,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-098 | 02177-03b#s2-1-enabling-disabling-the-hsi-map-on-the-pfd | The boxes HDG (upper left) and DTK or CRS (upper right) are shown all the time (Figures 2-1 and 2-2). | std | sourced | high |
 | PFD-099 | 02177-03b#s2-1-adjusting-the-selected-course | When an approach referenced to true north is loaded, an alert asks to change the navigation angle to True at the proper time. | std | sourced | high |
 | PFD-100 | 02177-03b#s2-1-changing-the-navigation-angle-true-magnetic-setting | Navigation angle True: headings and courses carry the letter T after the degree sign ("180°T"). | std | sourced | high |
-| PFD-101 | 02177-03b#s2-1-turn-rate-indicator | Turn rate marks left and right of the lubber line: half standard (9°) and standard rate (18°). | std | sourced | high |
+| PFD-101 | 02177-03b#s2-1-turn-rate-indicator, 02177-03b#fig-2-20 | Turn rate marks left and right of the lubber line: half standard (9°) and standard rate (18°). | std | sourced | high |
 | PFD-102 | 02177-03b#s2-1-turn-rate-indicator | Turn rate trend: magenta arc whose end is the heading expected in six seconds. | std | sourced | high |
 | PFD-103 | 02177-03b#s2-1-turn-rate-indicator | Turn rate greater than 4 deg/sec: arrowhead at the end of the arc, the prediction no longer valid. | std | sourced | high |
 | PFD-104 | 02177-03b#s2-1-bearing-pointers-and-information-windows | Two bearing pointers, cyan: bearing 1 single line, bearing 2 double line. | std | sourced | high |
@@ -650,6 +650,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-234 | 02177-03b#s2-1-airspeed-indicator | Below 20 kt the tape stands at its beginning and the pointer holds three dashes. | std | assumed | medium |
 | PFD-235 | 02177-03b#s2-1-vertical-speed-indicator-vsi, 02177-03b#fig-2-8 | The rate in the pointer of the vertical speed goes in steps of 50 fpm (0.1 mps), a descent with a minus sign, a climb without a sign. | std | assumed | medium |
 | PFD-236 | 02177-03b#s1-3-system-annunciations | A value for which its counter or pointer has no room is treated as lost: red X over the tape or the scale. Airspeed above 999 kt, altitude above 99,980 ft or below -9,980 ft, vertical speed above 9,950 fpm (99.9 mps) either way. | std | assumed | high |
+| PFD-237 | 02177-03b#tab-1-1 | No valid heading: the compass card keeps its ticks and has no letters and figures; no track, no turn rate trend and no lubber line. | std | assumed | high |
 | SVT-001 | 02177-03b#s2-3 | Forward view of terrain, runways and obstacles in perspective behind the instruments, from attitude, heading and GPS position. | std | sourced | medium |
 | SVT-002 | 02177-03b#s2-3 | Field of view 29° to the left and 35.5° to the right of the nose. | std | sourced | medium |
 | SVT-003 | 02177-03b#s2-3 | Field of view in reversionary mode 21.5° to the left and 35.5° to the right. | std | sourced | medium |
