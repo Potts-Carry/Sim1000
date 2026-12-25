@@ -623,7 +623,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-207 | 02177-03b#s2-5-abnormal-gps-conditions | Dead reckoning, amber: desired track (DTK). | std | sourced | high |
 | PFD-208 | 02177-03b#s2-5-unusual-attitudes | Red chevrons pointing to the horizon on the pitch scale from 50° above and from 30° below the horizon. | std | sourced | high |
 | PFD-209 | 02177-03b#s2-5-unusual-attitudes | Decluttered view when pitch exceeds +30° or -20° or bank exceeds 65°. | std | sourced | high |
-| PFD-210 | 02177-03b#s2-5-unusual-attitudes | Decluttered view keeps altimeter, airspeed, attitude, vertical speed and compass; bearing windows, alerts and annunciation windows may be shown. | std | sourced | high |
+| PFD-210 | 02177-03b#s2-5-unusual-attitudes | Decluttered view keeps altimeter, airspeed, attitude, vertical speed and compass; bearing windows, alerts and annunciation windows may be shown. The window of the alerts is also one of those that close (PFD-227): it closes when the view begins and may be opened again (our reading; the guide does not print it). | std | assumed | high |
 | PFD-211 | 02177-03b#s2-5-unusual-attitudes | Decluttered view removes, with the softkeys disabled: traffic annunciations. | std | sourced | high |
 | PFD-212 | 02177-03b#s2-5-unusual-attitudes | Decluttered view removes: autopilot annunciations. | std | sourced | high |
 | PFD-213 | 02177-03b#s2-5-unusual-attitudes | Decluttered view removes: inset map. | std | sourced | high |
@@ -640,7 +640,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-224 | 02177-03b#s2-5-unusual-attitudes | Decluttered view removes: selected altitude. | std | sourced | high |
 | PFD-225 | 02177-03b#s2-5-unusual-attitudes | Decluttered view removes: VNV target altitude. | std | sourced | high |
 | PFD-226 | 02177-03b#s2-5-unusual-attitudes | Decluttered view removes: true airspeed. | std | sourced | high |
-| PFD-227 | 02177-03b#s2-5-unusual-attitudes | Decluttered view closes the windows of the lower right corner: references, nearest airports, flight plan, alerts, procedures. | std | sourced | high |
+| PFD-227 | 02177-03b#s2-5-unusual-attitudes, 02177-03b#fig-2-54 | Decluttered view closes the windows of the lower right corner: references, nearest airports, flight plan, alerts, procedures. Their softkeys are disabled, as the text says, except that of the alerts (our choice; Figure 2-54 shows TMR/REF, Nearest and Message lit). | std | assumed | high |
 | PFD-228 | 02177-03a#s2 | Ground speed in knots in a box of its own ('GS 139KT') close at the left of the true airspeed box and as high as it, under the airspeed tape. Always shown. | std | sourced | high |
 | PFD-229 | 02177-03a#s2 | Right of the outside air temperature its difference from the standard temperature with sign ('ISA +0°C'). Always shown. | std | sourced | high |
 | PFD-230 | 02177-03a#s2 | Flight ID, always shown: a black box at the right edge under the COM frequency box, 'ID' in small letters and the identification in white ('ID NCC1731'). | std | sourced | high |
