@@ -2,8 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! The colours of the flight instruments.
 //!
-//! They are derived: measured in 02177-03b#fig-2-3, that of the chevrons in #fig-2-53. What the figures
-//! show a little dulled, as white and black, has its full value here.
+//! They are derived: measured in 02177-03b#fig-2-3, those of the tapes in #fig-5-83 and that of the
+//! chevrons in #fig-2-53. What the figures show a little dulled, as white and black, has its full value
+//! here.
 
 use glass_instruments::CrossedOut;
 use sim_glass::Rgba8;
@@ -24,6 +25,21 @@ pub const YELLOW: Rgba8 = Rgba8::rgb(250, 221, 85);
 pub const SHADED: Rgba8 = Rgba8::rgb(156, 133, 65);
 /// The chevrons at a steep pitch.
 pub const CHEVRON: Rgba8 = Rgba8::rgb(240, 72, 42);
+/// The ground of a tape and of a scale, through which sky and ground are seen. Chosen so that
+/// the ground has its measured colour in a drawn picture; over the sky the original is a brighter blue.
+pub const STRIP: Rgba8 = Rgba8::rgba(0, 41, 50, 115);
+/// The thin line round it.
+pub const RIM: Rgba8 = Rgba8::rgba(255, 255, 255, 70);
+/// The figures of a tape, which are not as bright as those in its pointer.
+pub const FIGURES: Rgba8 = Rgba8::rgba(255, 255, 255, 215);
+/// The pointers.
+pub const POINTER: Rgba8 = Rgba8::rgb(38, 42, 45);
+/// The box with the name of the unit, which stands on the tape and hides its figures.
+pub const NAME: Rgba8 = Rgba8::rgb(46, 46, 46);
+/// The box below a tape.
+pub const BOX: Rgba8 = Rgba8::rgba(38, 43, 48, 222);
+/// What the crew sets, and the names of units.
+pub const CYAN: Rgba8 = Rgba8::rgb(155, 214, 212);
 
 /// A field whose value is lost: 02177-03b#tab-1-1.
 pub const LOST: CrossedOut = CrossedOut {
