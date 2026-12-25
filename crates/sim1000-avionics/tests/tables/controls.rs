@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use rows::ids::row_id;
-use sim1000_avionics::controls::{Control, Move, NUMBERS, controls};
+use sim1000_avionics::controls::{Control, Move, NUMBERS, Needs, controls};
 use sim1000_avionics::softkeys::Display;
 
 use crate::requirements::rows;
@@ -92,11 +92,13 @@ fn each_requirement_of_the_list_of_controls_is_cited() {
 
 #[test]
 fn the_bezel_has_as_many_controls_as_the_figure_with_and_without_the_autopilot() {
-    let count = |needs: Option<&str>| {
-        let numbers = all().into_iter().filter(|c| c.needs == needs);
+    let count = |always: bool| {
+        let numbers = all()
+            .into_iter()
+            .filter(|c| (c.needs == Needs::Nothing) == always);
         numbers.map(|c| c.number).collect::<BTreeSet<_>>()
     };
-    let (always, autopilot) = (count(None), count(Some("autopilot")));
+    let (always, autopilot) = (count(true), count(false));
     assert!(always.iter().chain(&autopilot).copied().eq(NUMBERS));
     let text = &rows()[&row_id("2", "SYS-017").unwrap()].text;
     let said = format!(
@@ -122,14 +124,40 @@ fn a_knob_turns_by_one_ring_or_by_two() {
 }
 
 #[test]
+fn a_key_that_the_guide_marks_needs_more_than_the_autopilot() {
+    let table = rows();
+    for control in all() {
+        let mut texts = control
+            .rows
+            .split(' ')
+            .map(|id| &table[&row_id("2", id).unwrap()].text);
+        let marked = texts.any(|text| text.contains("'(if equipped)'"));
+        let more = control.needs == Needs::AutopilotWithVnvKey;
+        assert_eq!(more, marked, "{control:?}");
+    }
+}
+
+#[test]
 fn a_movement_for_one_display_is_one_that_the_requirement_denies_the_other() {
     let table = rows();
-    let only = |control: &Control<'_>| control.display.is_some();
-    let one: Vec<_> = all().into_iter().filter(only).collect();
-    let [clear] = one[..] else {
-        panic!("{one:?}");
-    };
-    assert_eq!(clear.display, Some(Display::MultiFunction));
-    let text = &table[&row_id("2", clear.rows).unwrap()].text;
-    assert!(text.contains("On the flight display holding has no such effect"));
+    let all = all();
+    let denies = [
+        "On the flight display holding has no such effect",
+        "which only the multi-function display has",
+    ];
+    for control in &all {
+        let mut texts = control
+            .rows
+            .split(' ')
+            .map(|id| &table[&row_id("2", id).unwrap()].text);
+        let denied = texts.any(|text| denies.iter().any(|words| text.contains(words)));
+        let only = denied.then_some(Display::MultiFunction);
+        assert_eq!(control.display, only, "{control:?}");
+    }
+    assert_eq!(
+        all.iter()
+            .filter(|control| control.display.is_some())
+            .count(),
+        2
+    );
 }

@@ -4,7 +4,8 @@
 # move: `press`, `hold` (pressed and kept so), `turn` for a knob of one ring, `large` and `small` for the
 # rings of a knob that has two, `tilt` to one of four sides. seconds: how long to hold; `-` where no
 # original gives a time. display: `-` where the movement works on both.
-# needs: the equipment without which the control is not on the bezel.
+# needs: the equipment without which the control is not on the bezel: `autopilot`, or `autopilot, VNV key`
+# for the one key that not every autopilot has.
 rows	number	control	move	seconds	display	needs
 SYS-019	1	NAV VOL/ID knob	press	-	-	-
 SYS-018	1	NAV VOL/ID knob	turn	-	-	-
@@ -15,7 +16,7 @@ SYS-021	3	NAV knob	small	-	-	-
 SYS-024	4	Heading knob	press	-	-	-
 SYS-023	4	Heading knob	turn	-	-	-
 SYS-026 MAP-099 MAP-104	5	Joystick	press	-	-	-
-SYS-307	5	Joystick	hold	-	-	-
+SYS-307	5	Joystick	hold	-	MFD	-
 SYS-025 MAP-014	5	Joystick	turn	-	-	-
 MAP-104 SYS-306	5	Joystick	tilt	-	-	-
 SYS-029	6	CRS/BARO knob	press	-	-	-
@@ -48,7 +49,7 @@ SYS-054 AFC-020	22	VS key	press	-	-	autopilot
 SYS-055 AFC-021	23	FLC key	press	-	-	autopilot
 SYS-056 AFC-022	24	FD key	press	-	-	autopilot
 SYS-057 AFC-024	25	ALT key	press	-	-	autopilot
-SYS-058 AFC-025	26	VNV key	press	-	-	autopilot
+SYS-058 AFC-025	26	VNV key	press	-	-	autopilot, VNV key
 SYS-059 AFC-026	27	BC key	press	-	-	autopilot
 SYS-060 AFC-027	28	NOSE UP key	press	-	-	autopilot
 SYS-060 AFC-028	29	NOSE DN key	press	-	-	autopilot

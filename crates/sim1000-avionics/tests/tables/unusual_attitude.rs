@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use rows::ids::row_id;
+use rows::table::Basis;
 use sim1000_avionics::unusual_attitude::{Fate, Part, parts};
 
 use crate::requirements::rows;
@@ -81,4 +82,21 @@ fn only_the_window_of_the_alerts_has_two_fates() {
         .map(|part| (part.name, part.fate))
         .collect();
     assert_eq!(twice, [("alerts", Fate::Closes)]);
+}
+
+/// The text of the guide and its figure differ, so what the table follows was chosen.
+#[test]
+fn what_was_chosen_about_the_windows_is_marked_as_chosen() {
+    let table = rows();
+    for (id, words) in [
+        ("PFD-210", "may be opened again (our reading"),
+        (
+            "PFD-227",
+            "Their softkeys are disabled, as the text says, except that of the alerts (our choice; Figure 2-54 shows TMR/REF, Nearest and Message lit)",
+        ),
+    ] {
+        let row = &table[&row_id("2", id).unwrap()];
+        assert!(row.text.contains(words), "{id}: {:?}", row.text);
+        assert_eq!(row.basis, Some(Basis::Assumed), "{id}");
+    }
 }

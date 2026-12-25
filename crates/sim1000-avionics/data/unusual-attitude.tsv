@@ -1,8 +1,10 @@
 # What becomes of the parts of the flight display at an unusual attitude, one part on a line. From which
 # pitch and bank an attitude is unusual is not said here.
 # fate: `stays`; `may` be there, as at any other time; `goes`, with its softkey disabled, until the
-# attitude is usual again; `closes`, for a window of the lower right corner. The window of the alerts
-# closes, and may be opened again.
+# attitude is usual again; `closes`, for a window of the lower right corner, with its softkey disabled too.
+# On these softkeys the text of the guide and its Figure 2-54 differ: the text disables them, the figure
+# shows TMR/REF, Nearest and Message lit. This table follows the text, with one exception that is our
+# reading: the window of the alerts closes and may be opened again, so its softkey stays live.
 row	part	fate
 PFD-210	altimeter	stays
 PFD-210	airspeed	stays

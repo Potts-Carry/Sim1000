@@ -16,7 +16,8 @@ fn all(lines: &str) -> Result<Vec<(u8, Move)>, ControlsError> {
 
 #[test]
 fn a_control_has_its_movements_in_order() {
-    let lines = "A\t2\tK\tpress\t-\t-\t-\nA\t2\tK\thold\t3\tMFD\t-\nA\t5\tL\ttilt\t-\t-\tx\n";
+    let lines =
+        "A\t2\tK\tpress\t-\t-\t-\nA\t2\tK\thold\t3\tMFD\t-\nA\t5\tL\ttilt\t-\t-\tautopilot\n";
     let expected = [(2, Move::Press), (2, Move::Hold(Some(3))), (5, Move::Tilt)];
     assert_eq!(all(lines).unwrap(), expected);
 }
@@ -41,6 +42,10 @@ fn a_line_that_no_bezel_has_is_refused_by_its_number() {
             ControlsError::NoDisplay { line: 3 },
         ),
         (
+            "A\t2\tK\tturn\t-\t-\tradar",
+            ControlsError::NoNeed { line: 3 },
+        ),
+        (
             "A\t2\tK\tpress\t-\t-\t-",
             ControlsError::OutOfOrder { line: 3 },
         ),
@@ -57,7 +62,7 @@ fn a_line_that_no_bezel_has_is_refused_by_its_number() {
             ControlsError::OtherControl { line: 3 },
         ),
         (
-            "A\t2\tK\tturn\t-\t-\tx",
+            "A\t2\tK\tturn\t-\t-\tautopilot",
             ControlsError::OtherControl { line: 3 },
         ),
     ] {

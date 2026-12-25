@@ -2,10 +2,12 @@
 # rows: the requirements that say it. mark: `label` is a figure, `major` and `minor` are ticks, `view` is
 # how much of a moving tape is in view at a time. every: from one mark to the next, counted from zero; for
 # `view` the whole. from, to: between which values, both with it; `-`: no end is given.
-# Where marks fall together only the greater one is drawn. A scale that goes to both sides of zero has
-# no mark at zero from here: the horizon, the triangle of the roll scale and the lubber line stand there.
-# On the compass the four cardinal points have letters in place of the figures; the vertical speed in feet
-# has its figures in thousands. Of two distances between minor ticks the closer ones are the shorter.
+# Where marks fall together only the greater one is drawn. Pitch, roll, turn and vertical speed have no
+# mark at zero from here: the horizon, the triangle of the roll scale, the lubber line and the notch for
+# the pointer of the vertical speed stand there. Altitude and compass have one like any other.
+# How figures are printed: on the compass in tens, with letters for the four cardinal points; for the
+# vertical speed in feet in thousands; for pitch and vertical speed without a sign below zero.
+# Of two distances between minor ticks the closer ones are the shorter.
 # turn: the change of heading in six seconds. The pitch scale with synthetic vision is not here.
 rows	scale	unit	mark	every	from	to
 PFD-013 PFD-014	airspeed	kt	label	10	20	-

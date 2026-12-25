@@ -297,7 +297,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-304 | 02177-03b#s1-4-split-screen-functionality | Charts softkey on the active flight plan page: split screen with the title 'FPL - Chart + Active Flight Plan'. | std | sourced | low |
 | SYS-305 | 02177-03b#s1-4-controlling-display-panes | The active pane has a cyan outline; softkeys and menus belong to the active pane. | std | sourced | low |
 | SYS-306 | 02177-03b#s1-4-controlling-display-panes | Narrow view: panes side by side, joystick left or right moves the outline. Wide view: panes one above the other, joystick up or down moves it. | std | sourced | low |
-| SYS-307 | 02177-03b#s1-4-controlling-display-panes | Joystick pushed and held: changes between wide and narrow view. | std | sourced | low |
+| SYS-307 | 02177-03b#s1-4-controlling-display-panes | Split screen, which only the multi-function display has: joystick pushed and held changes between wide and narrow view. | std | sourced | low |
 | SYS-308 | 02177-03b#s1-4-enabling-disabling-split-screen-mode | Split screen off: Charts softkey again, or MENU and 'Chart Mode Off'; the display goes back to the base page. On through MENU: 'Chart Mode On'. | std | sourced | low |
 | SYS-309 | 02177-03b#s1-4-system-settings | 'Aux - System Setup' pages: a field in cyan can be edited, a white one cannot. | std | sourced | low |
 | SYS-310 | 02177-03b#s1-4-restoring-system-setup-defaults | Defaults softkey (slot 10), or MENU and 'Restore Page Defaults': shows 'Restore Setup X Page Defaults?'; ENT on 'OK' restores. | std | sourced | low |
@@ -421,7 +421,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-002 | 02177-03b#fig-2-1 | Default flight display: places as in Figure 2-1 (see Figures, geometry list): navigation status box top centre, transponder box, timer and time at the lower right, temperature at the lower left. | std | sourced | high |
 | PFD-003 | 02177-03b#fig-2-2 | Additional items as in Figure 2-2: wind box left of the compass card, inset map lower left, bearing windows at both sides below the card, minimum altitude box lower left of the altimeter, VNV target altitude box above the vertical speed scale. | std | sourced | high |
 | PFD-004 | 02177-03b#s2-1-attitude-indicator | Blue sky, brown ground, white horizon line; the horizon line is part of the pitch scale. | std | sourced | high |
-| PFD-005 | 02177-03b#s2-1-attitude-indicator | Major pitch marks with figures at both ends every 10°, up to 90°. | std | sourced | high |
+| PFD-005 | 02177-03b#s2-1-attitude-indicator, 02177-03b#fig-2-3 | Major pitch marks with figures at both ends every 10°, up to 90°. Below the horizon the figures have no sign (Figure 2-3). | std | sourced | high |
 | PFD-006 | 02177-03b#s2-1-attitude-indicator | Pitch marks every 5° up to 25° below and 45° above the horizon. | std | sourced | high |
 | PFD-007 | 02177-03b#s2-1-attitude-indicator, 02177-03b#fig-2-3 | Pitch marks every 2.5° between 20° below and 20° above the horizon, shorter than those every 5° (Figure 2-3). | std | sourced | high |
 | PFD-008 | 02177-03b#s2-1-attitude-indicator | With synthetic vision on, the pitch scale is reduced to 10° up and 7.5° down (field from the centre; 14.3 px per degree instead of 6.9). | std | sourced | high |
@@ -471,7 +471,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-052 | 02177-03b#s2-1-baro-qfe-altimeter-setting | References 'FMS ORIG' and 'FMS DEST' do not follow later flight plan changes. | std | sourced | high |
 | PFD-053 | 02177-03b#s2-1-setting-baro-qfe-while-on-the-ground | 'BARO QFE' box, field REF: 'Manual' (field elevation entered in ELEV), 'FMS ORIG' or 'FMS DEST' (elevation taken from the flight plan and shown); then the On/Off field is highlighted by itself. | std | sourced | high |
 | PFD-054 | 02177-03b#s2-1-setting-baro-qfe-while-in-flight | QFE in flight: set STD BARO, choose 'Manual' or 'FMS DEST', On (armed); it becomes active when the setting changes. | std | sourced | high |
-| PFD-055 | 02177-03b#s2-1-vertical-speed-indicator-vsi, 02177-03b#fig-2-8 | Vertical speed: fixed scale, labels at 1000 and 2000 fpm (5 and 10 mps), minor ticks every 500 fpm (2.5 mps), linear. Each label has a long tick; in fpm it reads 1 or 2 (Figure 2-8). | std | sourced | high |
+| PFD-055 | 02177-03b#s2-1-vertical-speed-indicator-vsi, 02177-03b#fig-2-8 | Vertical speed: fixed scale, labels at 1000 and 2000 fpm (5 and 10 mps), minor ticks every 500 fpm (2.5 mps), linear. Each label has a long tick; in fpm it reads 1 or 2, below zero too without a sign; zero has no mark (Figure 2-8). | std | sourced | high |
 | PFD-056 | 02177-03b#s2-1-vertical-speed-indicator-vsi | Figures in the pointer when climb or descent is greater than 100 fpm (0.5 mps). | std | sourced | high |
 | PFD-057 | 02177-03b#s2-1-vertical-speed-indicator-vsi | Beyond 2000 fpm (10 mps) the pointer stays at the edge of the scale with the rate inside. | std | sourced | high |
 | PFD-058 | 02177-03b#s2-1-vertical-speed-indicator-vsi | Required vertical speed: magenta chevron on the vertical speed scale, shown once "TOD within 1 minute" has been given. | std | sourced | high |
@@ -501,7 +501,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-082 | 02177-03b#s2-1-vertical-navigation-vnv-indications | Airplane more than 250 feet below the active VNV target altitude: required vertical speed, deviation and target altitude removed. | std | sourced | high |
 | PFD-083 | 02177-03b#s2-1-vertical-navigation-vnv-indications | Crosstrack or track angle error beyond the limit: required vertical speed, deviation and target altitude removed. Limits: 10 NM crosstrack (02327-03h#navigation-advisories, 01004-03p#tab-16-1), 90° track angle error (02537-01b#tab-2-2, 02537-02a#tab-2-2); this guide prints none | std | sourced | high |
 | PFD-084 | 02177-03b#s2-1-vertical-navigation-vnv-indications | Constrained waypoint not reachable within the largest allowed path angle and vertical speed: required vertical speed and deviation removed, target altitude kept. | std | sourced | high |
-| PFD-085 | 02177-03b#s2-1-horizontal-situation-indicator-hsi | Compass card turns with the heading up; cardinal letters, figures every 30°, long ticks every 10°, short ticks every 5°. | std | sourced | high |
+| PFD-085 | 02177-03b#s2-1-horizontal-situation-indicator-hsi, 02177-03b#fig-2-1 | Compass card turns with the heading up; cardinal letters, figures every 30°, long ticks every 10°, short ticks every 5°. The figures are in tens, 3 for 30° (Figure 2-1). | std | sourced | high |
 | PFD-086 | 02177-03b#s2-1-horizontal-situation-indicator-hsi | Two forms: 360° card and 210° map card. The map card and the inset map cannot be shown at the same time. | std | sourced | high |
 | PFD-087 | 02177-03b#s2-1-enabling-disabling-the-hsi-map-on-the-pfd | Map card on: Map/HSI, Layout, HSI Map; off: Map Off; two presses of Back return to the top level. | std | sourced | high |
 | PFD-088 | 02177-03b#s2-1-enabling-disabling-the-hsi-map-on-the-pfd | Course pointer: single line arrow for GPS, VOR1 and LOC1, double line arrow for VOR2 and LOC2. | std | sourced | high |
@@ -623,7 +623,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-207 | 02177-03b#s2-5-abnormal-gps-conditions | Dead reckoning, amber: desired track (DTK). | std | sourced | high |
 | PFD-208 | 02177-03b#s2-5-unusual-attitudes | Red chevrons pointing to the horizon on the pitch scale from 50° above and from 30° below the horizon. | std | sourced | high |
 | PFD-209 | 02177-03b#s2-5-unusual-attitudes | Decluttered view when pitch exceeds +30° or -20° or bank exceeds 65°. | std | sourced | high |
-| PFD-210 | 02177-03b#s2-5-unusual-attitudes | Decluttered view keeps altimeter, airspeed, attitude, vertical speed and compass; bearing windows, alerts and annunciation windows may be shown. The window of the alerts is also one of those that close (PFD-227): it closes when the view begins and may be opened again (our reading; the guide does not print it). | std | derived | high |
+| PFD-210 | 02177-03b#s2-5-unusual-attitudes | Decluttered view keeps altimeter, airspeed, attitude, vertical speed and compass; bearing windows, alerts and annunciation windows may be shown. The window of the alerts is also one of those that close (PFD-227): it closes when the view begins and may be opened again (our reading; the guide does not print it). | std | assumed | high |
 | PFD-211 | 02177-03b#s2-5-unusual-attitudes | Decluttered view removes, with the softkeys disabled: traffic annunciations. | std | sourced | high |
 | PFD-212 | 02177-03b#s2-5-unusual-attitudes | Decluttered view removes: autopilot annunciations. | std | sourced | high |
 | PFD-213 | 02177-03b#s2-5-unusual-attitudes | Decluttered view removes: inset map. | std | sourced | high |
@@ -640,7 +640,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-224 | 02177-03b#s2-5-unusual-attitudes | Decluttered view removes: selected altitude. | std | sourced | high |
 | PFD-225 | 02177-03b#s2-5-unusual-attitudes | Decluttered view removes: VNV target altitude. | std | sourced | high |
 | PFD-226 | 02177-03b#s2-5-unusual-attitudes | Decluttered view removes: true airspeed. | std | sourced | high |
-| PFD-227 | 02177-03b#s2-5-unusual-attitudes | Decluttered view closes the windows of the lower right corner: references, nearest airports, flight plan, alerts, procedures. | std | sourced | high |
+| PFD-227 | 02177-03b#s2-5-unusual-attitudes, 02177-03b#fig-2-54 | Decluttered view closes the windows of the lower right corner: references, nearest airports, flight plan, alerts, procedures. Their softkeys are disabled, as the text says, except that of the alerts (our choice; Figure 2-54 shows TMR/REF, Nearest and Message lit). | std | assumed | high |
 | PFD-228 | 02177-03a#s2 | Ground speed in knots in a box of its own ('GS 139KT') close at the left of the true airspeed box and as high as it, under the airspeed tape. Always shown. | std | sourced | high |
 | PFD-229 | 02177-03a#s2 | Right of the outside air temperature its difference from the standard temperature with sign ('ISA +0°C'). Always shown. | std | sourced | high |
 | PFD-230 | 02177-03a#s2 | Flight ID, always shown: a black box at the right edge under the COM frequency box, 'ID' in small letters and the identification in white ('ID NCC1731'). | std | sourced | high |

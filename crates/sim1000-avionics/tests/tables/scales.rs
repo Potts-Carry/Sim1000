@@ -153,6 +153,7 @@ fn angles(book: &Book) -> Vec<(&'static str, String)> {
         .map(|mark| book.one("PFD-085", Scale::Compass, mark).every);
     let compass =
         format!("figures every {label}°, long ticks every {long}°, short ticks every {short}°");
+    let tens = format!("The figures are in tens, {} for {label}°", label / 10.0);
     let turn = values(&book.one("PFD-101", Scale::Turn, Mark::Major));
     let turn = format!(
         "half standard ({}°) and standard rate ({}°)",
@@ -164,6 +165,7 @@ fn angles(book: &Book) -> Vec<(&'static str, String)> {
         ("PFD-007", narrow),
         ("PFD-009", roll),
         ("PFD-085", compass),
+        ("PFD-085", tens),
         ("PFD-101", turn),
     ]
 }
@@ -187,4 +189,42 @@ fn the_requirements_say_the_sentences_that_the_table_gives() {
         .filter(|(_, used)| !**used)
         .collect();
     assert!(left.is_empty(), "{left:#?}");
+}
+
+/// What the requirements put at zero of a scale that has no mark there.
+#[test]
+fn a_scale_with_both_signs_has_something_else_at_zero() {
+    let table = rows();
+    let book = Book::open();
+    let mut both: Vec<_> = book
+        .0
+        .iter()
+        .filter(|marks| marks.from.is_some_and(|from| from < 0.0))
+        .map(|marks| marks.scale)
+        .collect();
+    both.dedup();
+    let instead = [
+        (Scale::VerticalSpeedFeet, "PFD-055", "zero has no mark"),
+        (Scale::VerticalSpeedMeters, "PFD-055", "zero has no mark"),
+        (Scale::Pitch, "PFD-004", "white horizon line"),
+        (Scale::Roll, "PFD-009", "white triangle at zero"),
+        (Scale::Turn, "PFD-101", "left and right of the lubber line"),
+    ];
+    assert_eq!(both, instead.map(|(scale, _, _)| scale));
+    for (_, row, words) in instead {
+        let text = &table[&row_id("2", row).unwrap()].text;
+        assert!(text.contains(words), "{row}: no {words:?} in {text:?}");
+    }
+}
+
+#[test]
+fn figures_below_zero_have_no_sign() {
+    let table = rows();
+    for (row, words) in [
+        ("PFD-005", "Below the horizon the figures have no sign"),
+        ("PFD-055", "below zero too without a sign"),
+    ] {
+        let text = &table[&row_id("2", row).unwrap()].text;
+        assert!(text.contains(words), "{row}: no {words:?} in {text:?}");
+    }
 }

@@ -15,7 +15,8 @@ pub enum Fate {
     May,
     /// It is not shown and its softkey is disabled, until the attitude is usual again.
     Goes,
-    /// It is a window that is closed when the attitude becomes unusual.
+    /// It is a window that is closed when the attitude becomes unusual. Its softkey is disabled until the
+    /// attitude is usual again, except that of a window that is also [`Fate::May`].
     Closes,
 }
 

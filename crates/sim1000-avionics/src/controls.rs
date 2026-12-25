@@ -56,6 +56,28 @@ impl Move {
     }
 }
 
+/// The equipment without which a control is not on the bezel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Needs {
+    /// The control is always there.
+    Nothing,
+    /// The autopilot.
+    Autopilot,
+    /// The autopilot, and one that has the VNV key.
+    AutopilotWithVnvKey,
+}
+
+impl Needs {
+    fn read(words: &str) -> Option<Self> {
+        match words {
+            "-" => Some(Self::Nothing),
+            "autopilot" => Some(Self::Autopilot),
+            "autopilot, VNV key" => Some(Self::AutopilotWithVnvKey),
+            _ => None,
+        }
+    }
+}
+
 /// One movement of one control.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Control<'a> {
@@ -70,7 +92,7 @@ pub struct Control<'a> {
     /// The only display on which the movement does something, or both.
     pub display: Option<Display>,
     /// The equipment without which the control is not there.
-    pub needs: Option<&'a str>,
+    pub needs: Needs,
 }
 
 /// Why the table of controls cannot be used.
@@ -94,6 +116,12 @@ pub enum ControlsError {
     /// A display that does not exist.
     #[error("line {line}: there is no such display")]
     NoDisplay {
+        /// Where.
+        line: usize,
+    },
+    /// Equipment that no control needs.
+    #[error("line {line}: there is no such equipment")]
+    NoNeed {
         /// Where.
         line: usize,
     },
@@ -147,7 +175,7 @@ fn read(
             name,
             how: Move::read(how, seconds).ok_or(ControlsError::NoMove { line })?,
             display,
-            needs: (needs != "-").then_some(needs),
+            needs: Needs::read(needs).ok_or(ControlsError::NoNeed { line })?,
         };
         if let Some(last) = last {
             let place = |of: Control<'_>| (of.number, of.how.place());
