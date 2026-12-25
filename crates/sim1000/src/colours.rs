@@ -3,8 +3,8 @@
 //! The colours of the flight instruments.
 //!
 //! They are derived: measured in 02177-03b#fig-2-3, those of the tapes in #fig-5-83, those of the
-//! compass in #fig-2-16 and #fig-2-20 and that of the chevrons in #fig-2-53. What the figures show a little dulled, as white and black, has its full value
-//! here.
+//! compass in #fig-2-16 and #fig-2-20, that of the chevrons in #fig-2-53 and those of the bars in
+//! #fig-4-1. What the figures show a little dulled, as white and black, has its full value here.
 
 use glass_instruments::CrossedOut;
 use sim_glass::Rgba8;
@@ -44,6 +44,22 @@ pub const CARD: Rgba8 = Rgba8::rgba(0, 59, 66, 94);
 pub const MAGENTA: Rgba8 = Rgba8::rgb(156, 110, 176);
 /// What the crew sets, and the names of units.
 pub const CYAN: Rgba8 = Rgba8::rgb(155, 214, 212);
+/// The radio in use.
+pub const GREEN: Rgba8 = Rgba8::rgb(128, 196, 88);
+/// What is not certain.
+pub const AMBER: Rgba8 = Rgba8::rgb(250, 224, 74);
+/// A frequency that no knob changes now.
+pub const IDLE: Rgba8 = Rgba8::rgb(118, 116, 118);
+/// The names of the figures in a bar.
+pub const LABEL: Rgba8 = Rgba8::rgb(184, 192, 195);
+/// The ground of a bar at the top of the screen, from its upper edge to its lower one.
+pub const BAR_TOP: Rgba8 = Rgba8::rgb(43, 48, 52);
+/// The same at the lower edge.
+pub const BAR_LOW: Rgba8 = Rgba8::rgb(51, 62, 72);
+/// The thin line round a bar.
+pub const BAR_EDGE: Rgba8 = Rgba8::rgb(120, 146, 160);
+/// The thin lines in it.
+pub const BAR_LINE: Rgba8 = Rgba8::rgb(150, 160, 165);
 
 /// A field whose value is lost: 02177-03b#tab-1-1.
 pub const LOST: CrossedOut = CrossedOut {

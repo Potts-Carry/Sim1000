@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+use avionics_base::memory::Ident;
+use avionics_base::readings::Bearing;
+use sim_glass::Rgba8;
+use sim1000_avionics::flight_display::FlightDisplay;
+
+use super::*;
+use crate::seen::{Seen, areas, instrument, texts};
+
+/// What the box shows.
+fn told(navigation: NavigationStatus) -> Vec<Seen> {
+    let display = FlightDisplay {
+        navigation,
+        ..FlightDisplay::default()
+    };
+    instrument(&display, 7)
+}
+
+fn name(text: &str) -> Ident {
+    Ident::new(text).unwrap()
+}
+
+/// The words of this colour, in the order in which they are drawn.
+fn shown(seen: &[Seen], colour: Rgba8) -> Vec<String> {
+    let all = texts(seen, colour).into_iter();
+    all.map(|(word, _)| word).collect()
+}
+
+fn at(distance_nm: f64, bearing: f64) -> NavigationStatus {
+    NavigationStatus {
+        ahead: Some(Ahead {
+            distance_nm,
+            bearing: Bearing(bearing),
+        }),
+        ..NavigationStatus::default()
+    }
+}
+
+/// [2: MAP-022, MAP-025]
+#[test]
+fn a_leg_has_an_arrow_between_its_waypoints() {
+    let seen = told(NavigationStatus {
+        leg: Some(Leg::Between(name("TIFTO"), name("TOP"))),
+        ..NavigationStatus::default()
+    });
+    let words = texts(&seen, MAGENTA);
+    let [(from, a), (to, b), ..] = &words[..] else {
+        panic!("{words:?}");
+    };
+    assert_eq!((from.as_str(), to.as_str()), ("TIFTO", "TOP"));
+    let arrows = areas(&seen, MAGENTA);
+    let [arrow] = &arrows[..] else {
+        panic!("{arrows:?}");
+    };
+    // The tip is the point farthest to the right, and the arrow stands between the words.
+    let tip = arrow.iter().map(|[x, _]| *x).fold(f32::MIN, f32::max);
+    let foot = arrow.iter().map(|[x, _]| *x).fold(f32::MAX, f32::min);
+    assert!((tip - foot - 24.7).abs() < 0.1);
+    assert!(a[0] < foot && tip < b[0]);
+    assert!(b[0] - tip - 8.0 < 0.1);
+}
+
+/// [2: MAP-022, MAP-026]
+#[test]
+fn a_direct_to_has_its_symbol_before_the_waypoint() {
+    let seen = told(NavigationStatus {
+        leg: Some(Leg::Direct(name("KLUA"))),
+        ..NavigationStatus::default()
+    });
+    assert_eq!(shown(&seen, MAGENTA)[..2], ["D", "KLUA"]);
+    assert_eq!(areas(&seen, MAGENTA).len(), 1);
+}
+
+/// [2: MAP-024]
+#[test]
+fn distance_and_bearing_stand_beside_their_names() {
+    let seen = told(at(60.34, 198.7));
+    assert_eq!(shown(&seen, LABEL), ["DIS", "BRG"]);
+    assert_eq!(shown(&seen, MAGENTA), ["60.3", "NM", "199\u{b0}"]);
+    assert_eq!(shown(&told(at(5.5, 0.2)), MAGENTA)[2], "360\u{b0}");
+}
+
+/// [2: PFD-238]
+#[test]
+fn a_figure_that_is_not_known_has_lines_in_its_place() {
+    let none = ["__._", "NM", "___\u{b0}"];
+    let seen = told(NavigationStatus::default());
+    assert_eq!(shown(&seen, MAGENTA), none);
+    assert!(areas(&seen, MAGENTA).is_empty());
+    for bad in [f64::NAN, f64::INFINITY, -0.1, 9_999.5] {
+        assert_eq!(shown(&told(at(bad, f64::NAN)), MAGENTA), none, "{bad}");
+    }
+    for (distance, text) in [
+        (0.0, "0.0"),
+        (99.94, "99.9"),
+        (99.96, "100"),
+        (9_999.4, "9999"),
+    ] {
+        assert_eq!(shown(&told(at(distance, 90.0)), MAGENTA)[0], text);
+    }
+}
+
+#[test]
+fn what_is_reckoned_is_amber_and_the_leg_is_not() {
+    let seen = told(NavigationStatus {
+        leg: Some(Leg::Direct(name("TOP"))),
+        dead_reckoning: true,
+        ..at(22.9, 148.0)
+    });
+    assert_eq!(shown(&seen, AMBER), ["22.9", "NM", "148\u{b0}"]);
+    assert_eq!(shown(&seen, MAGENTA), ["D", "TOP"]);
+}
+
+#[test]
+fn long_names_stay_in_their_field() {
+    let long = name("WWWWWWWWWWWWWWWW");
+    for leg in [Leg::Direct(long), Leg::Between(long, long)] {
+        let seen = told(NavigationStatus {
+            leg: Some(leg),
+            ..NavigationStatus::default()
+        });
+        let words = texts(&seen, MAGENTA);
+        let [first, ..] = &words[..] else {
+            panic!("{leg:?}");
+        };
+        assert!(first.1[0] > FIELD.x, "{leg:?} {first:?}");
+        assert!(first.1[0] < LEG_X);
+    }
+}

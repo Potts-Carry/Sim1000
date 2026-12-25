@@ -6,6 +6,7 @@ use avionics_base::readings::{Attitude, Quantity, Range, Reading};
 use indicate_instrument_scene::{Cmd, HAlign, PaintMode, SceneCmds};
 use sim_glass::{Rgba8, UnitFrame};
 use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::radios::{ComRadio, Frequencies, NavRadio, Radios};
 
 use crate::FlightFace;
 
@@ -65,6 +66,40 @@ pub(crate) fn attitude(pitch: f64, bank: f64, side_force: f64) -> FlightDisplay 
             ..Attitude::default()
         },
         ..FlightDisplay::default()
+    }
+}
+
+/// Two radios with these frequencies on standby and active, the first of which is tuned.
+pub(crate) fn tuned<R: Default + Tunable>([standby, active]: [u32; 2]) -> Radios<R> {
+    let frequencies = Frequencies { active, standby };
+    Radios {
+        first: R::on(frequencies),
+        second: R::on(frequencies),
+        ..Radios::default()
+    }
+}
+
+/// What has frequencies.
+pub(crate) trait Tunable {
+    /// A radio on these.
+    fn on(frequencies: Frequencies) -> Self;
+}
+
+impl Tunable for NavRadio {
+    fn on(frequencies: Frequencies) -> Self {
+        Self {
+            frequencies: Some(frequencies),
+            ..Self::default()
+        }
+    }
+}
+
+impl Tunable for ComRadio {
+    fn on(frequencies: Frequencies) -> Self {
+        Self {
+            frequencies: Some(frequencies),
+            ..Self::default()
+        }
     }
 }
 
