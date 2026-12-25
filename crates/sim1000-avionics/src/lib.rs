@@ -8,6 +8,7 @@
 #![no_std]
 
 pub mod alerts;
+pub mod gauges;
 pub mod pages;
 pub mod table;
 pub mod voices;
