@@ -1,0 +1,37 @@
+# What becomes of the parts of the flight display at an unusual attitude, one part on a line. From which
+# pitch and bank an attitude is unusual is not said here.
+# fate: `stays`; `may` be there, as at any other time; `goes`, with its softkey disabled, until the
+# attitude is usual again; `closes`, for a window of the lower right corner. The window of the alerts
+# closes, and may be opened again.
+row	part	fate
+PFD-210	altimeter	stays
+PFD-210	airspeed	stays
+PFD-210	attitude	stays
+PFD-210	vertical speed	stays
+PFD-210	compass	stays
+PFD-210	bearing windows	may
+PFD-210	alerts	may
+PFD-210	annunciation windows	may
+PFD-211	traffic annunciations	goes
+PFD-212	autopilot annunciations	goes
+PFD-213	inset map	goes
+PFD-214	outside air temperature	goes
+PFD-215	wind	goes
+PFD-216	selected heading box	goes
+PFD-217	selected course box	goes
+PFD-218	transponder status box	goes
+PFD-219	system time	goes
+PFD-220	setup menu of the flight display	goes
+PFD-221	minimum altitude alert box	goes
+PFD-222	vertical deviation	goes
+PFD-222	glideslope	goes
+PFD-222	glidepath	goes
+PFD-223	altimeter setting	goes
+PFD-224	selected altitude	goes
+PFD-225	VNV target altitude	goes
+PFD-226	true airspeed	goes
+PFD-227	references	closes
+PFD-227	nearest airports	closes
+PFD-227	flight plan	closes
+PFD-227	alerts	closes
+PFD-227	procedures	closes

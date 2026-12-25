@@ -17,4 +17,6 @@ mod scales;
 #[cfg(test)]
 mod softkeys;
 #[cfg(test)]
+mod unusual_attitude;
+#[cfg(test)]
 mod words;

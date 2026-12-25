@@ -623,7 +623,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-207 | 02177-03b#s2-5-abnormal-gps-conditions | Dead reckoning, amber: desired track (DTK). | std | sourced | high |
 | PFD-208 | 02177-03b#s2-5-unusual-attitudes | Red chevrons pointing to the horizon on the pitch scale from 50° above and from 30° below the horizon. | std | sourced | high |
 | PFD-209 | 02177-03b#s2-5-unusual-attitudes | Decluttered view when pitch exceeds +30° or -20° or bank exceeds 65°. | std | sourced | high |
-| PFD-210 | 02177-03b#s2-5-unusual-attitudes | Decluttered view keeps altimeter, airspeed, attitude, vertical speed and compass; bearing windows, alerts and annunciation windows may be shown. | std | sourced | high |
+| PFD-210 | 02177-03b#s2-5-unusual-attitudes | Decluttered view keeps altimeter, airspeed, attitude, vertical speed and compass; bearing windows, alerts and annunciation windows may be shown. The window of the alerts is also one of those that close (PFD-227): it closes when the view begins and may be opened again (our reading; the guide does not print it). | std | derived | high |
 | PFD-211 | 02177-03b#s2-5-unusual-attitudes | Decluttered view removes, with the softkeys disabled: traffic annunciations. | std | sourced | high |
 | PFD-212 | 02177-03b#s2-5-unusual-attitudes | Decluttered view removes: autopilot annunciations. | std | sourced | high |
 | PFD-213 | 02177-03b#s2-5-unusual-attitudes | Decluttered view removes: inset map. | std | sourced | high |
