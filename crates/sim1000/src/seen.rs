@@ -3,7 +3,7 @@
 //! What a frame shows, in units of the screen, for the tests of the pages.
 
 use avionics_base::readings::{Attitude, Quantity, Range, Reading};
-use indicate_instrument_scene::{Cmd, HAlign, PaintMode, SceneCmds};
+use indicate_instrument_scene::{Cmd, FaceSlot, HAlign, PaintMode, SceneCmds};
 use sim_glass::{Rgba8, UnitFrame};
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::radios::{ComRadio, Frequencies, NavRadio, Radios};
@@ -31,6 +31,8 @@ pub(crate) enum Shape {
 pub(crate) struct Seen {
     pub(crate) shape: Shape,
     pub(crate) colour: Rgba8,
+    /// The slot of the letters that were chosen last.
+    pub(crate) face: Option<FaceSlot>,
 }
 
 #[derive(Clone, Copy)]
@@ -39,6 +41,7 @@ struct State {
     turned: f32,
     fill: Rgba8,
     stroke: (Rgba8, f32),
+    face: Option<FaceSlot>,
     /// The left, upper, right and lower edge of what is seen.
     window: [f32; 4],
 }
@@ -140,6 +143,7 @@ fn read(scene: &[u8], origin: At, out: &mut Vec<Seen>) {
         turned: 0.0,
         fill: none,
         stroke: (none, 0.0),
+        face: None,
         window: [f32::MIN, f32::MIN, f32::MAX, f32::MAX],
     };
     let mut saved = Vec::new();
@@ -151,6 +155,7 @@ fn read(scene: &[u8], origin: At, out: &mut Vec<Seen>) {
             Cmd::Translate { x, y } => now.origin = now.at([x, y]),
             Cmd::Rotate { radians } => now.turned += radians,
             Cmd::FillColor { color } => now.fill = color,
+            Cmd::Font { slot } => now.face = Some(slot),
             Cmd::Stroke { color, width } => now.stroke = (color, width),
             Cmd::ClipRect { x, y, w, h } => {
                 let [a, b] = [now.at([x, y]), now.at([x + w, y + h])];
@@ -193,7 +198,12 @@ fn edge(command: &Cmd<'_>, now: &State) -> Option<Seen> {
     let (colour, width) = now.stroke;
     let points = points.iter().map(|p| now.at(p)).collect();
     let shape = Shape::Line(points, width);
-    (*mode == PaintMode::FillStroke).then_some(Seen { shape, colour })
+    let face = now.face;
+    (*mode == PaintMode::FillStroke).then_some(Seen {
+        shape,
+        colour,
+        face,
+    })
 }
 
 fn show(command: &Cmd<'_>, now: &State) -> Option<Seen> {
@@ -238,7 +248,12 @@ fn show(command: &Cmd<'_>, now: &State) -> Option<Seen> {
         }
         _ => return None,
     };
-    Some(Seen { shape, colour })
+    let face = now.face;
+    Some(Seen {
+        shape,
+        colour,
+        face,
+    })
 }
 
 /// The ends of every line of this colour and width.
