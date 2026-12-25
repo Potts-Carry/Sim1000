@@ -10,6 +10,11 @@ edition = "2024"
 license = "AGPL-3.0-or-later"
 publish = false
 
+# One revision for all of the core. It is also that of scripts/tool.sh.
+[workspace.dependencies]
+rows = { git = "https://github.com/luofang34/avionics-core", rev = "4a5511913ebcec943fa4ad6a89cece3e0fd015bc" }
+source-rules = { git = "https://github.com/luofang34/avionics-core", rev = "4a5511913ebcec943fa4ad6a89cece3e0fd015bc" }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "deny"

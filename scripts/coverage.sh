@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Fang Luo
 # Statement and branch coverage of the pure logic. It records and sets no limit.
-# Further arguments replace the crates: scripts/coverage.sh -p rows
+# Further arguments replace the crates: scripts/coverage.sh -p no-alloc
 # With --ready it only says whether this computer has what it needs.
 set -euo pipefail
 cd "$(dirname "$0")/.."

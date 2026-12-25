@@ -21,7 +21,9 @@ if [ -n "$silent" ]; then
     echo "check-licenses: no licence in the manifest: $silent" >&2
     exit 1
 fi
-foreign="$(grep AGPL <<< "$all" | grep -vF "($here/" | sort -u || true)"
+# The shared core is ours as well. Its address stands here whole, so a namesake elsewhere is not.
+core='(https://github.com/luofang34/avionics-core?rev='
+foreign="$(grep AGPL <<< "$all" | grep -vF -e "($here/" -e "$core" | sort -u || true)"
 if [ -n "$foreign" ]; then
     echo "check-licenses: AGPL, but not ours: $foreign" >&2
     exit 1

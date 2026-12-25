@@ -22,6 +22,10 @@ while IFS= read -r repository; do
     [ -n "$repository" ] && fail "$repository is pinned to more than one revision"
 done < <(sed -E 's/[?#].*//; s/\.git$//' <<< "$git" | tr '[:upper:]' '[:lower:]' | sort | uniq -d)
 
+# The check programs and the code come from one revision of the core.
+core="$(sed -n 's/^repository=//p' scripts/tool.sh)?rev=$(sed -n 's/^revision=//p' scripts/tool.sh)#"
+grep -qF -- "git+$core" <<< "$git" || fail "scripts/tool.sh and Cargo.lock differ in the core: $core"
+
 here="$(here)"
 tree="$(cargo tree --locked --workspace --all-features --target all -e all --prefix none --format '{p}' | slashes)"
 while IFS= read -r path; do

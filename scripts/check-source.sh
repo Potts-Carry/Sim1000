@@ -32,4 +32,4 @@ while IFS= read -r file; do
     esac
     # A file that was deleted but not committed is still listed; a link to nowhere is there.
     if [ -e "$file" ] || [ -L "$file" ]; then printf '%s\n' "$file"; fi
-done <<< "$files" | cargo run --quiet --locked -p source-rules -- "${args[@]}"
+done <<< "$files" | scripts/tool.sh source-rules "${args[@]}"
