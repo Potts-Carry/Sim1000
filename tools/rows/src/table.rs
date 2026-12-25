@@ -79,6 +79,8 @@ impl fmt::Display for Level {
 pub struct Row {
     /// Column `source`; empty in a table without one.
     pub source: String,
+    /// Column `requirement`; empty in a table without one.
+    pub text: String,
     /// Column `basis`.
     pub basis: Option<Basis>,
     /// Column `level`.
@@ -163,6 +165,7 @@ fn cells(line: &str) -> Option<Vec<&str>> {
 struct Header {
     width: usize,
     source: Option<usize>,
+    text: Option<usize>,
     basis: usize,
     level: usize,
 }
@@ -179,6 +182,7 @@ impl Header {
         Ok(Self {
             width: cells.len(),
             source: cells.iter().position(|cell| *cell == "source"),
+            text: cells.iter().position(|cell| *cell == "requirement"),
             basis: find("basis")?,
             level: find("level")?,
         })
@@ -202,6 +206,7 @@ impl Header {
         }
         Row {
             source: self.source.map(word).unwrap_or_default().into(),
+            text: self.text.map(word).unwrap_or_default().into(),
             basis,
             level,
             place,

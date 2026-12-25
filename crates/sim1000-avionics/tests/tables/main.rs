@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The tables of this deck against the requirements.
+
+#[cfg(test)]
+mod requirements;
+#[cfg(test)]
+mod words;

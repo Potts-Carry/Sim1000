@@ -6,3 +6,5 @@
 //! Pure logic. It knows no simulator, screen, file, network or clock, allocates nothing, and every
 //! loop in it has a limit. Time comes in from the caller, so equal inputs give equal outputs.
 #![no_std]
+
+pub mod table;

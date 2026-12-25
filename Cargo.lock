@@ -37,6 +37,11 @@ dependencies = [
 [[package]]
 name = "sim1000-avionics"
 version = "0.1.0"
+dependencies = [
+ "rows",
+ "source-rules",
+ "thiserror",
+]
 
 [[package]]
 name = "source-rules"
