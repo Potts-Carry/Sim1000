@@ -32,4 +32,4 @@ done < <(folders <<< "$tree")
 while IFS= read -r step || [ -n "$step" ]; do
     [ -n "$step" ] && args+=(--done "$step")
 done < requirements/done.txt
-cargo run --quiet --locked -p rows -- "${args[@]}"
+scripts/tool.sh rows "${args[@]}"

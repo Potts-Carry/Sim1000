@@ -2,5 +2,3 @@
 # Layers: logic (no std, no allocation, bounded loops), tool (not part of the product; `*`: anything).
 sim1000-avionics	logic	proc-macro2 quote syn thiserror thiserror-impl unicode-ident
 no-alloc	tool	*
-rows	tool	*
-source-rules	tool	*

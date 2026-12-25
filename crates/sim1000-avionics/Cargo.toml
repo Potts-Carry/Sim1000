@@ -12,8 +12,8 @@ publish.workspace = true
 thiserror = { version = "2", default-features = false }
 
 [dev-dependencies]
-rows = { path = "../../tools/rows" }
-source-rules = { path = "../../tools/source-rules" }
+rows = { workspace = true }
+source-rules = { workspace = true }
 
 [lints.rust]
 unsafe_code = "forbid"
