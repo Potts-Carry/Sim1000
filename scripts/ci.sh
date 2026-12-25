@@ -28,7 +28,14 @@ gate cargo build --locked --workspace --release
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
 running=()
-for check in scripts/check-*.sh; do
+checks=(scripts/check-*.sh)
+# Coverage has no limit to fail, but the script that records it can break unseen.
+if scripts/coverage.sh --ready; then
+    checks+=(scripts/coverage.sh)
+else
+    echo "==> scripts/coverage.sh: not run on this computer"
+fi
+for check in "${checks[@]}"; do
     "$check" > "$logs/${check##*/}" 2>&1 &
     running+=("$check $!")
 done
