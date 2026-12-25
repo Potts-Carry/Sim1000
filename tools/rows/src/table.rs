@@ -81,6 +81,8 @@ pub struct Row {
     pub source: String,
     /// Column `requirement`; empty in a table without one.
     pub text: String,
+    /// Column `gear`; empty in a table without one.
+    pub gear: String,
     /// Column `basis`.
     pub basis: Option<Basis>,
     /// Column `level`.
@@ -166,6 +168,7 @@ struct Header {
     width: usize,
     source: Option<usize>,
     text: Option<usize>,
+    gear: Option<usize>,
     basis: usize,
     level: usize,
 }
@@ -183,6 +186,7 @@ impl Header {
             width: cells.len(),
             source: cells.iter().position(|cell| *cell == "source"),
             text: cells.iter().position(|cell| *cell == "requirement"),
+            gear: cells.iter().position(|cell| *cell == "gear"),
             basis: find("basis")?,
             level: find("level")?,
         })
@@ -207,6 +211,7 @@ impl Header {
         Row {
             source: self.source.map(word).unwrap_or_default().into(),
             text: self.text.map(word).unwrap_or_default().into(),
+            gear: self.gear.map(word).unwrap_or_default().into(),
             basis,
             level,
             place,
