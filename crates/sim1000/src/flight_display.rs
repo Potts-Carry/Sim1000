@@ -2,7 +2,11 @@
 // Copyright (C) 2026 Fang Luo
 //! The flight display.
 
+mod airspeed;
+mod altitude;
 mod attitude;
+mod tape;
+mod vertical_speed;
 
 use sim_glass::{
     Canvas, CanvasBuffers, Faces, Keep, LayerId, Point, Rect, SceneSlot, Sheet, UnitFrame, pt,
@@ -56,6 +60,22 @@ impl FlightFace {
         let attitude = instrument(&mut self.buffers, attitude::FIELD, |canvas| {
             attitude::draw(canvas, scales, &shown.attitude)
         })?;
+        let airspeed = instrument(&mut self.buffers, airspeed::FIELD, |canvas| {
+            airspeed::draw(canvas, scales, shown.airspeed)
+        })?;
+        let altitude = instrument(&mut self.buffers, altitude::FIELD, |canvas| {
+            let shown = altitude::Shown {
+                altitude: shown.altitude,
+                setting: shown.altimeter,
+                unit: shown.height_unit,
+            };
+            altitude::draw(canvas, scales, &shown)
+        })?;
+        let unit = shown.height_unit;
+        let field = vertical_speed::field(unit);
+        let vertical_speed = instrument(&mut self.buffers, field, |canvas| {
+            vertical_speed::draw(canvas, scales, unit, shown.vertical_speed)
+        })?;
         let slot = |scene| SceneSlot {
             rect: SCREEN,
             scene,
@@ -63,7 +83,9 @@ impl FlightFace {
         };
         let instruments = Sheet {
             maps: Vec::new(),
-            scenes: [ground, attitude].map(slot).into(),
+            scenes: [ground, attitude, airspeed, altitude, vertical_speed]
+                .map(slot)
+                .into(),
         };
         Ok(UnitFrame {
             size: SIZE,

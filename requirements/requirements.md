@@ -647,6 +647,9 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-231 | 02177-03b#s2-1-attitude-indicator | Side force not known, but pitch and bank are: no slip/skid bar; pointer, roll scale and the rest of the attitude stay. | std | assumed | high |
 | PFD-232 | 02177-03b#fig-2-53 | Nose low without synthetic vision: a band of blue sky stays at the upper edge of the screen when the horizon would leave it, without the white line. | std | assumed | high |
 | PFD-233 | 02177-03b#fig-2-53, 02177-03b#s2-5-svt-unusual-attitudes | Nose high without synthetic vision: a band of brown ground stays at the lower edge in the same way, as high as that of the sky. In a bank both turn with the horizon and stay in view at the edge on its side. | std | assumed | medium |
+| PFD-234 | 02177-03b#s2-1-airspeed-indicator | Below 20 kt the tape stands at its beginning and the pointer holds three dashes. | std | assumed | medium |
+| PFD-235 | 02177-03b#s2-1-vertical-speed-indicator-vsi, 02177-03b#fig-2-8 | The rate in the pointer of the vertical speed goes in steps of 50 fpm (0.1 mps), a descent with a minus sign, a climb without a sign. | std | assumed | medium |
+| PFD-236 | 02177-03b#s1-3-system-annunciations | A value for which its counter or pointer has no room is treated as lost: red X over the tape or the scale. Airspeed above 999 kt, altitude above 99,980 ft or below -9,980 ft, vertical speed above 9,950 fpm (99.9 mps) either way. | std | assumed | high |
 | SVT-001 | 02177-03b#s2-3 | Forward view of terrain, runways and obstacles in perspective behind the instruments, from attitude, heading and GPS position. | std | sourced | medium |
 | SVT-002 | 02177-03b#s2-3 | Field of view 29° to the left and 35.5° to the right of the nose. | std | sourced | medium |
 | SVT-003 | 02177-03b#s2-3 | Field of view in reversionary mode 21.5° to the left and 35.5° to the right. | std | sourced | medium |

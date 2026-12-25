@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The tape of the altitude with the altimeter setting below.
+//!
+//! Places and sizes are derived: measured in 02177-03b#fig-5-83, which has the original size, and in
+//! #fig-2-8, to about half a unit. What is assumed says so.
+//!
+//! Not here yet: the selected altitude with its bug, the trend, the minimum altitude, the altitude in the
+//! other unit, and that the setting goes at an unusual attitude.
+
+use avionics_base::readings::{AltimeterSetting, Feet, Reading};
+use avionics_scales::rolling::Counter;
+use glass_instruments::{Outer, plate};
+use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
+use sim1000_avionics::flight_display::HeightUnit;
+use sim1000_avionics::scales::Scale;
+
+use super::Scales;
+use super::tape::{HEIGHT, Pointer, TOP, Tape, room_for_a_sign};
+use crate::FaceError;
+use crate::colours::{BOX, CYAN, FIGURES, NAME, RIM, STRIP, WHITE};
+
+/// The tape, which is also what is crossed out without an altitude.
+pub(super) const FIELD: Rect = Rect::new(703.5, TOP, 105.0, HEIGHT);
+/// The box with the name of the unit, in the corner of the tape, and the middle of its word.
+const UNIT: Rect = Rect::new(732.5, 429.5, 76.0, 25.5);
+const UNIT_AT: [f32; 2] = [771.2, 441.8];
+/// The box of the setting, below the tape.
+const SETTING: Rect = Rect::new(703.5, 455.0, 105.0, 27.5);
+const SETTING_Y: f32 = 467.5;
+/// Radius of its round corner.
+const ROUND: f32 = 10.0;
+const POINTER: Pointer = Pointer {
+    main: [716.5, 771.5],
+    end: 804.5,
+    tip: 709.5,
+    beside: 762.8,
+    rest: (
+        801.0,
+        Text::new(FaceId::Regular, 18.0, WHITE)
+            .in_cells(14.2)
+            .right(),
+    ),
+    next: 27.3,
+};
+/// The figures of the tape: their right end, and how much higher than the tick they stand.
+const RIGHT: f32 = 800.5;
+const LIFT: f32 = 1.5;
+const FEET_PER_METER: f64 = 1.0 / 0.3048;
+
+/// What of the display is drawn here.
+pub(super) struct Shown {
+    pub(super) altitude: Reading<Feet>,
+    pub(super) setting: AltimeterSetting,
+    pub(super) unit: HeightUnit,
+}
+
+/// How the altimeter counts in one unit.
+struct Counting {
+    scale: Scale,
+    name: &'static str,
+    /// Feet in one of it.
+    feet: f64,
+    /// From one figure of the lowest wheel to the next, and how many figures that has.
+    step: u8,
+    figures: u8,
+}
+
+const fn counting(unit: HeightUnit) -> Counting {
+    match unit {
+        HeightUnit::Feet => Counting {
+            scale: Scale::AltitudeFeet,
+            name: "FEET",
+            feet: 1.0,
+            step: 20,
+            figures: 5,
+        },
+        HeightUnit::Meters => Counting {
+            scale: Scale::AltitudeMeters,
+            name: "METERS",
+            feet: FEET_PER_METER,
+            step: 10,
+            figures: 10,
+        },
+    }
+}
+
+/// Draws the altitude, or what stands in its place, and the setting. The crew chooses that, and it does
+/// not fail with the altitude.
+pub(super) fn draw(
+    canvas: &mut Canvas<'_>,
+    scales: &Scales,
+    shown: &Shown,
+) -> Result<(), FaceError> {
+    canvas.layer(LayerId::Tapes);
+    setting(canvas, shown.setting);
+    let unit = counting(shown.unit);
+    let tape = Tape {
+        scale: unit.scale,
+        field: FIELD,
+        foot: 704.5,
+        major: 719.5,
+        minor: 712.5,
+    };
+    let step = f64::from(unit.step);
+    let altitude = shown
+        .altitude
+        .valid()
+        .map(|altitude| altitude.0 / unit.feet);
+    // Assumed: the sign comes when the nearest figure is no longer the zero.
+    let minus = altitude.is_some_and(|altitude| altitude < -step / 2.0);
+    let counter = altitude.and_then(|altitude| Counter::<3>::of(altitude, step, unit.figures));
+    // An altitude for which the counter has too few wheels is not one of this aircraft.
+    let counter = counter.filter(|counter| !minus || room_for_a_sign(counter));
+    let (Some(altitude), Some(counter)) = (altitude, counter) else {
+        return tape.lost(canvas, scales, 0.0);
+    };
+    canvas.fill(FIELD, STRIP);
+    canvas.frame(FIELD, 1.0, RIM);
+    tape.ticks(canvas, scales, altitude as f32, WHITE)?;
+    tape.figures(canvas, scales, altitude as f32, label)?;
+    canvas.fill(UNIT, NAME);
+    let [x, y] = UNIT_AT;
+    canvas.text(pt(x, y), Text::new(FaceId::Regular, 12.0, CYAN), unit.name);
+    POINTER.body(canvas);
+    POINTER.count(canvas, &counter, minus, |figure| {
+        format!("{:02}", figure.saturating_mul(unit.step))
+    });
+    Ok(())
+}
+
+/// A figure of the tape. Its last two places are smaller.
+fn label(canvas: &mut Canvas<'_>, y: f32, value: f32) {
+    let whole = value.abs() as u32;
+    let sign = if value < 0.0 { "-" } else { "" };
+    let (hundreds, rest) = (whole / 100, whole % 100);
+    // Assumed for below a hundred, which the figures do not show: no zero before the first place.
+    let (tall, low) = if hundreds == 0 {
+        (sign.to_owned(), rest.to_string())
+    } else {
+        (format!("{sign}{hundreds}"), format!("{rest:02}"))
+    };
+    let style = Text::new(FaceId::Regular, 17.7, FIGURES).in_cells(14.2);
+    let small = style.sized(15.0).in_cells(11.9);
+    let at = pt(RIGHT, y - LIFT);
+    canvas.runs(at, Align::Right, &[(style, &tall), (small, &low)]);
+}
+
+/// The altimeter setting in its box, in the unit in which it was chosen.
+fn setting(canvas: &mut Canvas<'_>, setting: AltimeterSetting) {
+    let corners = plate(SETTING, Outer::Right, ROUND, [false, true]);
+    canvas.polygon(&corners, BOX);
+    let (figure, unit) = match setting {
+        AltimeterSetting::Standard => {
+            // Assumed: as high as the letters of the unit above. No figure has been measured.
+            let style = Text::new(FaceId::Regular, 12.0, CYAN);
+            canvas.text(pt(SETTING.centre().x, SETTING_Y), style, "STD BARO");
+            return;
+        }
+        AltimeterSetting::InchesOfMercury { hundredths } => {
+            let figure = format!("{}.{:02}", hundredths / 100, hundredths % 100);
+            (figure, "IN")
+        }
+        AltimeterSetting::Hectopascals { whole } => (whole.to_string(), "HPA"),
+    };
+    let style = Text::new(FaceId::Regular, 15.0, CYAN);
+    let runs = [(style, figure.as_str()), (style.sized(11.0), unit)];
+    canvas.runs(pt(SETTING.centre().x, SETTING_Y), Align::Centre, &runs);
+}
+
+#[cfg(test)]
+mod tests;

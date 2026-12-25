@@ -103,3 +103,6 @@ EIS-066	the figure prints no number at the ends of this scale; chosen so that th
 PFD-231	the guide does not say what becomes of the bar without its input; one that stayed under the pointer would say that there is no slip
 PFD-232	the figure shows the band without synthetic vision and the text speaks of it only with it; that the horizon is held from where the band has this height, and not from where it leaves the screen, is ours
 PFD-233	no figure shows the lower edge at a high nose or a band in a bank; both follow the rule of the upper edge
+PFD-234	the guide says that the indication starts at 20 kt and not what is shown before; dashes say that there is no figure, which a held 20 would not
+PFD-235	the figures print -600, -100 and 5.0 and no step is stated; 50 fpm divides both, and one place stands behind the point
+PFD-236	the guide does not say what a value outside the counter does; without its first figure it would be taken for a smaller one
