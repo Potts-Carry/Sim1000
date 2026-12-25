@@ -423,7 +423,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-004 | 02177-03b#s2-1-attitude-indicator | Blue sky, brown ground, white horizon line; the horizon line is part of the pitch scale. | std | sourced | high |
 | PFD-005 | 02177-03b#s2-1-attitude-indicator | Major pitch marks with figures at both ends every 10°, up to 90°. | std | sourced | high |
 | PFD-006 | 02177-03b#s2-1-attitude-indicator | Pitch marks every 5° up to 25° below and 45° above the horizon. | std | sourced | high |
-| PFD-007 | 02177-03b#s2-1-attitude-indicator | Pitch marks every 2.5° between 20° below and 20° above the horizon. | std | sourced | high |
+| PFD-007 | 02177-03b#s2-1-attitude-indicator, 02177-03b#fig-2-3 | Pitch marks every 2.5° between 20° below and 20° above the horizon, shorter than those every 5° (Figure 2-3). | std | sourced | high |
 | PFD-008 | 02177-03b#s2-1-attitude-indicator | With synthetic vision on, the pitch scale is reduced to 10° up and 7.5° down (field from the centre; 14.3 px per degree instead of 6.9). | std | sourced | high |
 | PFD-009 | 02177-03b#s2-1-attitude-indicator | Roll scale: inverted white triangle at zero; major marks at 30° and 60°, minor marks at 10°, 20° and 45°, both sides. | std | sourced | high |
 | PFD-010 | 02177-03b#fig-2-4 | The roll scale turns with the horizon together with its zero triangle; the white pointer stays at the top centre and shows the bank on the scale (Figure 2-4). | std | sourced | high |
@@ -471,7 +471,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-052 | 02177-03b#s2-1-baro-qfe-altimeter-setting | References 'FMS ORIG' and 'FMS DEST' do not follow later flight plan changes. | std | sourced | high |
 | PFD-053 | 02177-03b#s2-1-setting-baro-qfe-while-on-the-ground | 'BARO QFE' box, field REF: 'Manual' (field elevation entered in ELEV), 'FMS ORIG' or 'FMS DEST' (elevation taken from the flight plan and shown); then the On/Off field is highlighted by itself. | std | sourced | high |
 | PFD-054 | 02177-03b#s2-1-setting-baro-qfe-while-in-flight | QFE in flight: set STD BARO, choose 'Manual' or 'FMS DEST', On (armed); it becomes active when the setting changes. | std | sourced | high |
-| PFD-055 | 02177-03b#s2-1-vertical-speed-indicator-vsi | Vertical speed: fixed scale, labels at 1000 and 2000 fpm (5 and 10 mps), minor ticks every 500 fpm (2.5 mps), linear. | std | sourced | high |
+| PFD-055 | 02177-03b#s2-1-vertical-speed-indicator-vsi, 02177-03b#fig-2-8 | Vertical speed: fixed scale, labels at 1000 and 2000 fpm (5 and 10 mps), minor ticks every 500 fpm (2.5 mps), linear. Each label has a long tick; in fpm it reads 1 or 2 (Figure 2-8). | std | sourced | high |
 | PFD-056 | 02177-03b#s2-1-vertical-speed-indicator-vsi | Figures in the pointer when climb or descent is greater than 100 fpm (0.5 mps). | std | sourced | high |
 | PFD-057 | 02177-03b#s2-1-vertical-speed-indicator-vsi | Beyond 2000 fpm (10 mps) the pointer stays at the edge of the scale with the rate inside. | std | sourced | high |
 | PFD-058 | 02177-03b#s2-1-vertical-speed-indicator-vsi | Required vertical speed: magenta chevron on the vertical speed scale, shown once "TOD within 1 minute" has been given. | std | sourced | high |
