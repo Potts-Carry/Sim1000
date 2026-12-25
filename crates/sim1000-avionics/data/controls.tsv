@@ -1,0 +1,54 @@
+# What a hand can do on the bezel of a display, one movement of one control on a line. Both displays have
+# the same bezel. What the movement does stands in the requirements.
+# rows: the requirements that say it. number: the control's number in the figure of the bezel.
+# move: `press`, `hold` (pressed and kept so), `turn` for a knob of one ring, `large` and `small` for the
+# rings of a knob that has two, `tilt` to one of four sides. seconds: how long to hold; `-` where no
+# original gives a time. display: `-` where the movement works on both.
+# needs: the equipment without which the control is not on the bezel.
+rows	number	control	move	seconds	display	needs
+SYS-019	1	NAV VOL/ID knob	press	-	-	-
+SYS-018	1	NAV VOL/ID knob	turn	-	-	-
+SYS-020	2	NAV frequency transfer key	press	-	-	-
+SYS-022	3	NAV knob	press	-	-	-
+SYS-021	3	NAV knob	large	-	-	-
+SYS-021	3	NAV knob	small	-	-	-
+SYS-024	4	Heading knob	press	-	-	-
+SYS-023	4	Heading knob	turn	-	-	-
+SYS-026 MAP-099 MAP-104	5	Joystick	press	-	-	-
+SYS-307	5	Joystick	hold	-	-	-
+SYS-025 MAP-014	5	Joystick	turn	-	-	-
+MAP-104 SYS-306	5	Joystick	tilt	-	-	-
+SYS-029	6	CRS/BARO knob	press	-	-	-
+SYS-027	6	CRS/BARO knob	large	-	-	-
+SYS-028	6	CRS/BARO knob	small	-	-	-
+SYS-031	7	COM knob	press	-	-	-
+SYS-030	7	COM knob	large	-	-	-
+SYS-030	7	COM knob	small	-	-	-
+SYS-033	8	COM frequency transfer key	press	-	-	-
+SYS-034	8	COM frequency transfer key	hold	2	-	-
+SYS-036	9	COM VOL/SQ knob	press	-	-	-
+SYS-035	9	COM VOL/SQ knob	turn	-	-	-
+SYS-037	10	Direct-to key	press	-	-	-
+SYS-038	11	FPL key	press	-	-	-
+SYS-039	12	CLR key	press	-	-	-
+SYS-040	12	CLR key	hold	2	MFD	-
+SYS-041	13	MENU key	press	-	-	-
+SYS-042	14	PROC key	press	-	-	-
+SYS-043	15	ENT key	press	-	-	-
+SYS-044	16	FMS knob	press	-	-	-
+SYS-045 SYS-047 SYS-048	16	FMS knob	large	-	-	-
+SYS-045 SYS-048	16	FMS knob	small	-	-	-
+SYS-049	17	ALT knob	large	-	-	autopilot
+SYS-049	17	ALT knob	small	-	-	autopilot
+SYS-050 AFC-016	18	AP key	press	-	-	autopilot
+SYS-051 AFC-017	19	HDG key	press	-	-	autopilot
+SYS-052 AFC-018	20	NAV key	press	-	-	autopilot
+SYS-053 AFC-019	21	APR key	press	-	-	autopilot
+SYS-054 AFC-020	22	VS key	press	-	-	autopilot
+SYS-055 AFC-021	23	FLC key	press	-	-	autopilot
+SYS-056 AFC-022	24	FD key	press	-	-	autopilot
+SYS-057 AFC-024	25	ALT key	press	-	-	autopilot
+SYS-058 AFC-025	26	VNV key	press	-	-	autopilot
+SYS-059 AFC-026	27	BC key	press	-	-	autopilot
+SYS-060 AFC-027	28	NOSE UP key	press	-	-	autopilot
+SYS-060 AFC-028	29	NOSE DN key	press	-	-	autopilot
