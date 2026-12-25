@@ -1,22 +1,51 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The licence line, and words that may not appear.
+//! What may be in the repository at all, the licence line, and words that may not appear.
+use std::ffi::OsStr;
 use std::path::Path;
 
 use crate::finding::Finding;
 
 const LICENCE: &str = "SPDX-License-Identifier: AGPL-3.0-or-later";
 
+/// How a line starts that is a remark in a source file of this kind.
+fn comment(file: &Path) -> Option<&'static str> {
+    match file.extension()?.to_str()? {
+        "rs" | "wgsl" | "glsl" | "metal" | "js" | "mjs" | "ts" | "swift" | "c" | "h" | "cpp" => {
+            Some("// ")
+        }
+        "toml" | "sh" | "py" | "yml" | "yaml" => Some("# "),
+        _ => None,
+    }
+}
+
+/// What may be here besides source code.
+const KINDS: [&str; 4] = ["lock", "md", "tsv", "txt"];
+const NAMES: [&str; 2] = ["LICENSE", ".gitignore"];
+
+/// The text of a file, if it is one that belongs here. The originals are other people's property
+/// and a push cannot be taken back, so a new kind of file needs a line above, not an exception.
+pub fn plain(file: &Path, bytes: Vec<u8>) -> Result<String, Finding> {
+    let among = |list: &[&str], part: Option<&OsStr>| {
+        part.and_then(OsStr::to_str)
+            .is_some_and(|part| list.contains(&part))
+    };
+    let known = comment(file).is_some()
+        || among(&KINDS, file.extension())
+        || among(&NAMES, file.file_name());
+    if !known {
+        return Err(Finding::at(file, 0, "no kind of file that belongs here"));
+    }
+    let shown = |c: char| !c.is_control() || matches!(c, '\n' | '\r' | '\t');
+    String::from_utf8(bytes)
+        .ok()
+        .filter(|text| !text.starts_with("%PDF-") && text.chars().all(shown))
+        .ok_or_else(|| Finding::at(file, 0, "is not text"))
+}
+
 /// Whether a source file names its licence in the first line, or in the second below a `#!`.
 pub fn licence(file: &Path, text: &str) -> Option<Finding> {
-    let kind = file.extension()?.to_str()?;
-    let comment = match kind {
-        "rs" | "wgsl" | "glsl" | "metal" | "js" | "mjs" | "ts" | "swift" | "c" | "h" | "cpp" => {
-            "// "
-        }
-        "toml" | "sh" | "py" | "yml" | "yaml" => "# ",
-        _ => return None,
-    };
+    let comment = comment(file)?;
     let mut lines = text.lines().skip_while(|line| line.starts_with("#!/"));
     let named = lines.next().and_then(|line| line.strip_prefix(comment)) == Some(LICENCE);
     (!named).then(|| Finding::at(file, 0, format!("does not start with `{comment}{LICENCE}`")))

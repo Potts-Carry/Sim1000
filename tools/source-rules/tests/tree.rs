@@ -33,14 +33,14 @@ mod trees {
             let tree = Self(root, RefCell::default());
             tree.write("words.txt", "acme\n");
             let workspace = "[workspace]\n[workspace.lints.clippy]\nexit = \"forbid\"\n";
-            tree.write("Cargo.toml", &format!("{MANIFEST}{workspace}"));
-            tree.write("logic/src/lib.rs", &format!("{HEAD}//! About.\nmod a;\n"));
-            tree.write("logic/src/a.rs", &format!("{HEAD}fn a() {{}}\n"));
-            tree.write("tool/src/main.rs", &format!("{HEAD}fn main() {{}}\n"));
+            tree.write("Cargo.toml", format!("{MANIFEST}{workspace}"));
+            tree.write("logic/src/lib.rs", format!("{HEAD}//! About.\nmod a;\n"));
+            tree.write("logic/src/a.rs", format!("{HEAD}fn a() {{}}\n"));
+            tree.write("tool/src/main.rs", format!("{HEAD}fn main() {{}}\n"));
             tree
         }
 
-        fn write(&self, file: &str, text: &str) {
+        fn write(&self, file: &str, text: impl AsRef<[u8]>) {
             let path = self.0.join(file);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, text).unwrap();
@@ -65,7 +65,7 @@ mod trees {
         }
 
         /// The only finding, after `file` was given `text`.
-        fn breaks(&self, file: &str, text: &str) {
+        fn breaks(&self, file: &str, text: impl AsRef<[u8]>) {
             self.write(file, text);
             let findings = self.findings();
             assert!(
@@ -100,13 +100,29 @@ mod trees {
     }
 
     #[test]
+    fn a_picture_or_a_document_of_others_is_refused() {
+        for (name, file, bytes) in [
+            ("picture", "quoted/fig.png", &b"\x89PNG\r\n\x1a\n"[..]),
+            ("pdf", "quoted/guide.pdf", b"%PDF-1.7\n"),
+            ("capital", "quoted/guide.PDF", b"%PDF-1.7\n"),
+            ("drawing", "quoted/fig.svg", b"<svg/>\n"),
+            ("nameless", "quoted/guide", b"text\n"),
+            ("renamed", "quoted/guide.txt", b"%PDF-1.7\n"),
+            ("bytes", "quoted/guide.md", b"a\xff\n"),
+            ("control", "quoted/table.tsv", b"a\0b\n"),
+        ] {
+            Tree::new(name).breaks(file, bytes);
+        }
+    }
+
+    #[test]
     fn a_tool_may_loop_and_a_test_may_count() {
         let tree = Tree::new("free");
         for file in ["tool/src/b.rs", "logic/build.rs", "logic/examples/b.rs"] {
-            tree.write(file, &format!("{HEAD}fn b() {{ loop {{}} }}\n"));
+            tree.write(file, format!("{HEAD}fn b() {{ loop {{}} }}\n"));
         }
         for file in ["logic/src/a/tests.rs", "logic/tests/a.rs"] {
-            tree.write(file, &format!("{HEAD}fn b() {{ loop {{ n += 1; }} }}\n"));
+            tree.write(file, format!("{HEAD}fn b() {{ loop {{ n += 1; }} }}\n"));
         }
         assert_eq!(tree.findings(), []);
     }

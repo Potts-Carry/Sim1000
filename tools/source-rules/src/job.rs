@@ -27,7 +27,7 @@ pub fn run_blocking(args: &Args, files: &[PathBuf]) -> Result<Report, Error> {
         let path = args.root.join(file);
         std::fs::read(&path).map_err(Error::io(&path))
     };
-    // Pictures and other files without text have no words to check.
+    // What is not text here has a finding of its own below.
     let text = |bytes: Vec<u8>| String::from_utf8(bytes).unwrap_or_default();
     let words = text::words(&text(read(&args.words)?));
     if words.is_empty() {
@@ -53,7 +53,13 @@ pub fn run_blocking(args: &Args, files: &[PathBuf]) -> Result<Report, Error> {
             report.findings.push(Finding::at(file, 0, what));
             continue;
         }
-        let text = text(read(file)?);
+        let text = match text::plain(file, read(file)?) {
+            Ok(text) => text,
+            Err(finding) => {
+                report.findings.push(finding);
+                continue;
+            }
+        };
         if *file != args.words && !args.exempt.iter().any(|exempt| file.starts_with(exempt)) {
             report.findings.extend(text::foreign(file, &text, &words));
         }
