@@ -2794,7 +2794,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | ANN-031 | 02177-03b#warning-annunciations | Warning 'OIL PRESSURE': repeating chime. | std | sourced | high |
 | ANN-032 | 02177-03b#warning-annunciations | Warning 'USP ACTIVE': repeating chime. | std | sourced | high |
 | ANN-033 | 02177-03b#caution-annunciations | Caution 'LOW FUEL L': single chime. | std | sourced | high |
-| ANN-034 | 02177-03b#caution-annunciations, 02177-03b#fig-a-2 | Caution 'LOW FUEL R': single chime (figure A-2 joins both: 'LOW FUEL L-R'). | std | sourced | high |
+| ANN-034 | 02177-03b#caution-annunciations | Caution 'LOW FUEL R': single chime. | std | sourced | high |
 | ANN-037 | 02177-03b#caution-annunciations | Caution 'STBY BATT': single chime. | std | sourced | high |
 | ANN-039 | 02177-03b#advisory-annunciations | Advisory 'ESP CONFIG': configuration error, service required; no sound. | std | sourced | high |
 | ANN-040 | 02177-03b#advisory-annunciations | Advisory 'ESP CONFIG VALID': correctly configured; no sound. | std | sourced | high |
@@ -3065,6 +3065,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | ANN-328 | 02177-03b#standby-adi-gi-275-system-messages | Standby instrument message 'System is in Battery Mode': the instrument runs on its battery. | std | sourced | medium |
 | ANN-329 | 02177-03b#standby-adi-gi-275-system-messages | Standby instrument message 'USB and WiFi Unavailable': on the internal battery these are switched off. | std | sourced | medium |
 | ANN-330 | 02765-04r3#s5-1-1 | The message 'FAILED PATH' stays in the list until the next power cycle, also when it was read and the path works again. | std | sourced | medium |
+| ANN-331 | 02177-03b#fig-a-2, 02177-03b#caution-annunciations | Caution 'LOW FUEL L-R': single chime; stands in one line instead of the cautions of both tanks (ANN-033, ANN-034) while both are low. | std | derived | high |
 | DBM-001 | 02177-03b#s8-12-cycle-number-and-revision | The deck holds these databases: navigation, basemap land, terrain, obstacle, taxi diagrams, airport directory, government charts, commercial charts, IFR/VFR charts, checklist. | std | sourced | low |
 | DBM-002 | 02177-03b#s8-12-cycle-number-and-revision | Expired data can still be viewed until the disables date. | std | sourced | medium |
 | DBM-003 | 02177-03b#tab-8-7 | The power-up page tells the state of each chart database in one of four texts below the line 'FliteCharts Data:' (table 8-7, pictures only; the meanings are our reading): 'N/A' (white), none installed or no date. | std | derived | low |
