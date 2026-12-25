@@ -172,6 +172,8 @@ rows() {
     rejects check-rows "junit.xml: No such file"
     printf 'fms 7' >> "$tree/requirements/done.txt"
     rejects check-rows "[2: MAP-220] is in a finished step and has neither test nor picture"
+    printf 'SYS-001\tno need\n' >> "$tree/requirements/reasons.tsv"
+    rejects check-rows "a reason for [2: SYS-001]"
     sed -i.tmp '1d' "$tree/requirements/anchors.txt"
     rejects check-rows "which is not among the anchors"
 }

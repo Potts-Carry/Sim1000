@@ -110,7 +110,7 @@ pub enum Finding {
         /// The row.
         row: RowId,
     },
-    /// `basis` or `level` is not one of its words.
+    /// `basis`, `level` or `gear` is not one of its words, or the requirement says nothing.
     BadValue {
         /// The table line.
         place: Place,
@@ -136,6 +136,27 @@ pub enum Finding {
         row: RowId,
         /// What it cites.
         cited: String,
+    },
+    /// The list of anchors has a place that no row cites.
+    IdleAnchor {
+        /// The line of the list.
+        place: Place,
+        /// The place.
+        anchor: String,
+    },
+    /// A row that no original states does not say why it is there.
+    NoReason {
+        /// The table line.
+        place: Place,
+        /// The row.
+        row: RowId,
+    },
+    /// A reason stands for a row that is `sourced` or does not exist.
+    IdleReason {
+        /// The line of the reason.
+        place: Place,
+        /// The row.
+        row: RowId,
     },
     /// A tag stands on something that is not a recognised test function.
     TagNotOnTest {
@@ -191,10 +212,7 @@ impl fmt::Display for Finding {
                 fault,
             } => write!(f, "{place}: picture {} {fault}", picture.display()),
             Self::NoPictureDir { place } => {
-                write!(
-                    f,
-                    "{place}: names a picture, but --pictures DIR was not given"
-                )
+                write!(f, "{place}: a picture needs --pictures DIR")
             }
             Self::NoEvidence { row } => write!(
                 f,
@@ -227,15 +245,20 @@ impl fmt::Display for Finding {
                     "{place}: [{row}] cites `{cited}`, which is not among the anchors"
                 )
             }
-            Self::TagNotOnTest { place } => {
-                write!(f, "{place}: tag is not on a test function")
+            Self::IdleAnchor { place, anchor } => write!(f, "{place}: no row cites `{anchor}`"),
+            Self::NoReason { place, row } => {
+                write!(f, "{place}: [{row}] is not sourced and has no reason")
             }
-            Self::UnreadableTag { place, tag } => write!(f, "{place}: unreadable tag `{tag}`"),
-            Self::HiddenTag { place, inside } => {
+            Self::IdleReason { place, row } => {
                 write!(
                     f,
-                    "{place}: a tag inside {inside} cannot be joined to a test"
+                    "{place}: a reason for [{row}], which no table has unsourced"
                 )
+            }
+            Self::TagNotOnTest { place } => write!(f, "{place}: tag is not on a test function"),
+            Self::UnreadableTag { place, tag } => write!(f, "{place}: unreadable tag `{tag}`"),
+            Self::HiddenTag { place, inside } => {
+                write!(f, "{place}: a tag inside {inside} joins no test")
             }
             Self::MisplacedPicture { place } => write!(
                 f,

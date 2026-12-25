@@ -36,6 +36,10 @@ impl Fixture {
         let fixture = Self { dir };
         fixture.write("table.md", TABLE);
         fixture.write("plan.md", PLAN);
+        fixture.write(
+            "reasons.tsv",
+            "# About.\nrow\twhy\nCNS-002\tfollows from a\n",
+        );
         fixture.write("anchors.txt", "1a#fig-1\n1a#s1\n");
         fixture.write("src/Cargo.toml", "[package]\nname = \"p\"\n");
         fixture.write("src/src/lib.rs", TESTS);
@@ -72,6 +76,7 @@ impl Fixture {
             tables: vec![("2".into(), self.dir.join("table.md"))],
             steps: vec![("2".into(), self.dir.join("plan.md"))],
             anchors: Some(self.dir.join("anchors.txt")),
+            reasons: vec![("2".into(), self.dir.join("reasons.tsv"))],
             done: vec!["s1".into()],
             junit: vec![self.dir.join("junit.xml")],
             src: vec![self.dir.join("src")],

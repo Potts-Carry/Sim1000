@@ -7,7 +7,7 @@ use crate::error::Error;
 
 /// One line that names every argument.
 pub const USAGE: &str = "usage: rows --table DECK=FILE --steps DECK=FILE --junit FILE --src DIR \
-                         [--anchors FILE] [--done STEP] [--pictures DIR] [--out FILE]";
+                         [--anchors FILE] [--reasons DECK=FILE] [--done STEP] [--pictures DIR] [--out FILE]";
 
 /// What the command line asked for.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -18,6 +18,8 @@ pub struct Args {
     pub steps: Vec<(String, PathBuf)>,
     /// The places of the originals that rows may cite.
     pub anchors: Option<PathBuf>,
+    /// Why rows are not `sourced`, by deck.
+    pub reasons: Vec<(String, PathBuf)>,
     /// Finished steps.
     pub done: Vec<String>,
     /// JUnit reports.
@@ -33,7 +35,7 @@ pub struct Args {
 /// What each flag takes.
 fn wants(flag: &str) -> Option<&'static str> {
     Some(match flag {
-        "--table" | "--steps" => "DECK=FILE",
+        "--table" | "--steps" | "--reasons" => "DECK=FILE",
         "--done" => "STEP",
         "--anchors" | "--junit" | "--out" => "FILE",
         "--src" | "--pictures" => "DIR",
@@ -71,6 +73,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Args, Error> {
         match flag.as_str() {
             "--table" => out.tables.push(deck_file()?),
             "--steps" => out.steps.push(deck_file()?),
+            "--reasons" => out.reasons.push(deck_file()?),
             "--done" => out.done.push(value),
             "--junit" => out.junit.push(value.into()),
             "--src" => out.src.push(value.into()),

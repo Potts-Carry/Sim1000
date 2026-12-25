@@ -6,7 +6,7 @@ use std::path::Path;
 use crate::args::Args;
 use crate::check::{Input, Outcome, check_blocking};
 use crate::error::Error;
-use crate::{anchors, junit, sources, steps, table};
+use crate::{anchors, junit, reasons, sources, steps, table};
 
 /// The outcome and how much was looked at.
 #[derive(Debug)]
@@ -31,7 +31,10 @@ pub fn run_blocking(args: &Args) -> Result<Report, Error> {
         table::parse(deck, path, &read(path)?, &mut rows, &mut findings)?;
     }
     if let Some(path) = &args.anchors {
-        findings.extend(anchors::check(&read(path)?, &rows));
+        findings.extend(anchors::check(path, &read(path)?, &rows));
+    }
+    for (deck, path) in &args.reasons {
+        findings.extend(reasons::check(deck, path, &read(path)?, &rows)?);
     }
     let mut plan = steps::Steps::new();
     for (deck, path) in &args.steps {

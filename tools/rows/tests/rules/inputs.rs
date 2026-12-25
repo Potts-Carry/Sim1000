@@ -191,7 +191,7 @@ fn the_program_exits_by_outcome_and_says_what_is_wrong() {
     );
     let (code, said) = run(&[]);
     assert_eq!(code, Some(1));
-    assert!(said.contains("--pictures DIR was not given"), "{said}");
+    assert!(said.contains("a picture needs --pictures DIR"), "{said}");
     let (code, said) = run(&["--junit"]);
     assert_eq!(code, Some(2));
     assert!(

@@ -4,6 +4,9 @@
 00907-00b#s5-13-2
 00907-00b#s8-2
 00907-00b#s8-4
+02046-02a#tab-6-19
+02177-02a#s4-5-music-input-1
+02177-02a#s5-9-fuel-statistics
 02177-03a#fig-2-56
 02177-03a#fig-2-57
 02177-03a#fig-2-58
@@ -744,7 +747,6 @@
 02177-03b#s8-11-enabling-disabling-esp
 02177-03b#s8-11-pitch-engagement
 02177-03b#s8-11-roll-engagement
-02177-03b#s8-12
 02177-03b#s8-12-cycle-number-and-revision
 02177-03b#s8-12-viewing-database-information
 02177-03b#s8-12-yyii

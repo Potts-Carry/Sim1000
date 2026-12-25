@@ -20,6 +20,7 @@ args=(
     --table 2=requirements/requirements.md
     --steps 2=requirements/steps.md
     --anchors requirements/anchors.txt
+    --reasons 2=requirements/reasons.tsv
     --junit target/nextest/rows/junit.xml
     --pictures target/pictures
     --out target/rows.tsv

@@ -58,6 +58,27 @@ fn a_word_outside_the_lists_is_reported_with_its_line() {
 }
 
 #[test]
+fn a_row_says_something_and_which_gear_it_needs() {
+    let head = "| id | requirement | gear | basis | level |\n|---|---|---|---|---|\n";
+    let bad = |cells: &str| {
+        let (result, _, findings) = read(&format!("{head}| CNS-001 | {cells} | sourced | low |\n"));
+        assert!(result.is_ok(), "{result:?}");
+        let column = |finding: &Finding| match finding {
+            Finding::BadValue { column, .. } => Some(*column),
+            _ => None,
+        };
+        findings.iter().map(column).collect::<Vec<_>>()
+    };
+    for cells in ["a | std", "a | opt: radar"] {
+        assert_eq!(bad(cells), [], "{cells}");
+    }
+    for gear in ["", "maybe", "opt", "opt:", "optional"] {
+        assert_eq!(bad(&format!("a | {gear}")), [Some("gear")], "{gear}");
+    }
+    assert_eq!(bad(" | std"), [Some("requirement")]);
+}
+
+#[test]
 fn a_line_that_is_not_a_row_is_not_passed_over() {
     for line in ["| CNS-1 | x | sourced | low |", "| CNS-001 | x | sourced |"] {
         let (result, ..) = read(&format!("{HEAD}{line}\n"));
