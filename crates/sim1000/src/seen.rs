@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What a frame shows, in units of the screen, for the tests of the pages.
+
+use avionics_base::readings::{Attitude, Quantity, Range, Reading};
+use indicate_instrument_scene::{Cmd, HAlign, PaintMode, SceneCmds};
+use sim_glass::Rgba8;
+use sim1000_avionics::flight_display::FlightDisplay;
+
+use crate::FlightFace;
+
+/// A place on the screen.
+pub(crate) type At = [f32; 2];
+
+/// What was drawn.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Shape {
+    /// A line or a chain of them, with its width.
+    Line(Vec<At>, f32),
+    /// The corners of a filled polygon or rectangle.
+    Area(Vec<At>),
+    /// An arc: its radius, its start clockwise from straight up and its sweep, in degrees.
+    Arc(At, f32, [f32; 2]),
+    /// Letters: the text, the height of its capitals, and how it lies to its place.
+    Text(String, At, f32, HAlign),
+}
+
+/// One thing on the screen.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Seen {
+    pub(crate) shape: Shape,
+    pub(crate) colour: Rgba8,
+}
+
+#[derive(Clone, Copy)]
+struct State {
+    origin: At,
+    turned: f32,
+    fill: Rgba8,
+    stroke: (Rgba8, f32),
+    /// The left, upper, right and lower edge of what is seen.
+    window: [f32; 4],
+}
+
+impl State {
+    fn at(&self, [x, y]: At) -> At {
+        let (sin, cos) = self.turned.sin_cos();
+        let [left, top] = self.origin;
+        [left + x * cos - y * sin, top + x * sin + y * cos]
+    }
+}
+
+/// A reading that is there.
+pub(crate) fn is<Q: Quantity>(value: f64) -> Reading<Q> {
+    Reading::measured(value, Range::new(value, value).unwrap())
+}
+
+/// A display that has been told pitch, bank and side force.
+pub(crate) fn attitude(pitch: f64, bank: f64, side_force: f64) -> FlightDisplay {
+    FlightDisplay {
+        attitude: Attitude {
+            pitch: is(pitch),
+            bank: is(bank),
+            side_force: is(side_force),
+            ..Attitude::default()
+        },
+    }
+}
+
+/// Everything in the scene of one instrument, which are counted from the lowest: the attitude is 1.
+pub(crate) fn instrument(display: &FlightDisplay, number: usize) -> Vec<Seen> {
+    let frame = FlightFace::new().unwrap().frame(display).unwrap();
+    let [instruments, _] = &frame.sheets;
+    scene(&instruments.scenes[number].scene)
+}
+
+/// Everything in one scene.
+pub(crate) fn scene(scene: &[u8]) -> Vec<Seen> {
+    let mut out = Vec::new();
+    read(scene, [0.0, 0.0], &mut out);
+    out
+}
+
+fn read(scene: &[u8], origin: At, out: &mut Vec<Seen>) {
+    let none = Rgba8::rgba(0, 0, 0, 0);
+    let mut now = State {
+        origin,
+        turned: 0.0,
+        fill: none,
+        stroke: (none, 0.0),
+        window: [f32::MIN, f32::MIN, f32::MAX, f32::MAX],
+    };
+    let mut saved = Vec::new();
+    for command in SceneCmds::new(scene).unwrap() {
+        let command = command.unwrap();
+        match command {
+            Cmd::Save => saved.push(now),
+            Cmd::Restore => now = saved.pop().unwrap(),
+            Cmd::Translate { x, y } => now.origin = now.at([x, y]),
+            Cmd::Rotate { radians } => now.turned += radians,
+            Cmd::FillColor { color } => now.fill = color,
+            Cmd::Stroke { color, width } => now.stroke = (color, width),
+            Cmd::ClipRect { x, y, w, h } => {
+                let [a, b] = [now.at([x, y]), now.at([x + w, y + h])];
+                let [left, top, right, foot] = now.window;
+                now.window = [
+                    left.max(a[0].min(b[0])),
+                    top.max(a[1].min(b[1])),
+                    right.min(a[0].max(b[0])),
+                    foot.min(a[1].max(b[1])),
+                ];
+            }
+            shape => {
+                let all = [show(&shape, &now), edge(&shape, &now)];
+                let seen = all.into_iter().flatten();
+                out.extend(seen.filter(|one| in_window(one, now.window)));
+            }
+        }
+    }
+}
+
+/// Whether a part of it is in the window. Where letters are cut across is not looked at.
+fn in_window(one: &Seen, [left, top, right, foot]: [f32; 4]) -> bool {
+    let (points, half) = match &one.shape {
+        Shape::Line(points, _) | Shape::Area(points) => (points.clone(), 0.0),
+        Shape::Arc([x, y], radius, _) => (vec![[*x, *y]], *radius),
+        Shape::Text(_, at, size, _) => (vec![*at], size / 2.0),
+    };
+    let beyond = |axis: usize, low: f32, high: f32| {
+        points.iter().all(|at| at[axis] + half < low)
+            || points.iter().all(|at| at[axis] - half > high)
+    };
+    !beyond(0, left, right) && !beyond(1, top, foot)
+}
+
+/// The edge of a polygon that is filled as well.
+fn edge(command: &Cmd<'_>, now: &State) -> Option<Seen> {
+    let Cmd::Polygon { mode, points } = command else {
+        return None;
+    };
+    let (colour, width) = now.stroke;
+    let points = points.iter().map(|p| now.at(p)).collect();
+    let shape = Shape::Line(points, width);
+    (*mode == PaintMode::FillStroke).then_some(Seen { shape, colour })
+}
+
+fn show(command: &Cmd<'_>, now: &State) -> Option<Seen> {
+    let (stroke, width) = now.stroke;
+    let line = |points: Vec<At>| (Shape::Line(points, width), stroke);
+    let area = |points: Vec<At>, mode: &PaintMode| match mode {
+        PaintMode::Stroke => (Shape::Line(points, width), stroke),
+        _ => (Shape::Area(points), now.fill),
+    };
+    let (shape, colour) = match command {
+        Cmd::Line { x1, y1, x2, y2 } => line(vec![now.at([*x1, *y1]), now.at([*x2, *y2])]),
+        Cmd::Polyline { points } => line(points.iter().map(|p| now.at(p)).collect()),
+        Cmd::Polygon { mode, points } => area(points.iter().map(|p| now.at(p)).collect(), mode),
+        Cmd::Rect { mode, x, y, w, h } => {
+            let corners = [[0.0, 0.0], [*w, 0.0], [*w, *h], [0.0, *h]];
+            let corners = corners.map(|[right, down]| now.at([x + right, y + down]));
+            area(corners.to_vec(), mode)
+        }
+        Cmd::Arc {
+            cx,
+            cy,
+            r,
+            start,
+            sweep,
+        } => {
+            let start = (start + now.turned).to_degrees() + 90.0;
+            let shape = Shape::Arc(now.at([*cx, *cy]), *r, [start, sweep.to_degrees()]);
+            (shape, stroke)
+        }
+        Cmd::Text {
+            x,
+            y,
+            size,
+            anchor,
+            text,
+        } => {
+            let at = now.at([*x, *y]);
+            (
+                Shape::Text((*text).to_owned(), at, *size, anchor.h),
+                now.fill,
+            )
+        }
+        _ => return None,
+    };
+    Some(Seen { shape, colour })
+}
+
+/// The ends of every line of this colour and width.
+pub(crate) fn lines(seen: &[Seen], colour: Rgba8, wide: f32) -> Vec<[At; 2]> {
+    let ends = |seen: &Seen| match &seen.shape {
+        Shape::Line(points, width) if seen.colour == colour && (width - wide).abs() < 1e-3 => {
+            Some([points[0], points[points.len() - 1]])
+        }
+        _ => None,
+    };
+    seen.iter().filter_map(ends).collect()
+}
+
+/// The corners of every area of this colour.
+pub(crate) fn areas(seen: &[Seen], colour: Rgba8) -> Vec<Vec<At>> {
+    let corners = |seen: &Seen| match &seen.shape {
+        Shape::Area(points) if seen.colour == colour => Some(points.clone()),
+        _ => None,
+    };
+    seen.iter().filter_map(corners).collect()
+}
+
+/// Every text of this colour and its place.
+pub(crate) fn texts(seen: &[Seen], colour: Rgba8) -> Vec<(String, At)> {
+    let text = |seen: &Seen| match &seen.shape {
+        Shape::Text(text, at, ..) if seen.colour == colour => Some((text.clone(), *at)),
+        _ => None,
+    };
+    seen.iter().filter_map(text).collect()
+}
+
+/// Whether two places are the same to a tenth of a unit.
+pub(crate) fn near(a: At, b: At) -> bool {
+    (a[0] - b[0]).abs() < 0.1 && (a[1] - b[1]).abs() < 0.1
+}

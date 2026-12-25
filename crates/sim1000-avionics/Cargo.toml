@@ -9,6 +9,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+avionics-base = { workspace = true }
+avionics-scales = { workspace = true }
 thiserror = { version = "2", default-features = false }
 
 [dev-dependencies]

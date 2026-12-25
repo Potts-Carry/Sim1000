@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use sim1000_avionics::table::entries;
+use avionics_scales::table::entries;
 use source_rules::text;
 
 use crate::requirements::{read, rows};

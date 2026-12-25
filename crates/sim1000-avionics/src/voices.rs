@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! What the voice says.
 
-use crate::table::{TableError, entries};
+use avionics_scales::table::{TableError, entries};
 
 /// One saying.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

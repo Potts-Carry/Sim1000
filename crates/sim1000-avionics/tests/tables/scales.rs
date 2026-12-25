@@ -2,13 +2,14 @@
 // Copyright (C) 2026 Fang Luo
 use std::cell::RefCell;
 
+use avionics_scales::scales::{Mark, Marks};
 use rows::ids::row_id;
-use sim1000_avionics::scales::{Mark, Marks, Scale, scales};
+use sim1000_avionics::scales::{Scale, scales};
 
 use crate::requirements::rows;
 
 /// The table, and which of its lines a sentence has used.
-struct Book(Vec<Marks<'static>>, RefCell<Vec<bool>>);
+struct Book(Vec<Marks<'static, Scale>>, RefCell<Vec<bool>>);
 
 impl Book {
     fn open() -> Self {
@@ -18,7 +19,7 @@ impl Book {
     }
 
     /// The marks of this kind, with the widest distance first.
-    fn all(&self, row: &str, scale: Scale, mark: Mark) -> Vec<Marks<'static>> {
+    fn all(&self, row: &str, scale: Scale, mark: Mark) -> Vec<Marks<'static, Scale>> {
         let mut out = Vec::new();
         for (at, marks) in self.0.iter().enumerate() {
             if (marks.scale, marks.mark) == (scale, mark) && marks.rows.split(' ').any(|r| r == row)
@@ -31,7 +32,7 @@ impl Book {
     }
 
     /// The only marks of this kind.
-    fn one(&self, row: &str, scale: Scale, mark: Mark) -> Marks<'static> {
+    fn one(&self, row: &str, scale: Scale, mark: Mark) -> Marks<'static, Scale> {
         let all = self.all(row, scale, mark);
         let [one] = all[..] else {
             panic!("{row}: {scale:?} {mark:?}: {all:?}");
@@ -41,7 +42,7 @@ impl Book {
 }
 
 /// The values above zero that have such a mark, up to its end.
-fn values(marks: &Marks<'_>) -> Vec<f32> {
+fn values(marks: &Marks<'_, Scale>) -> Vec<f32> {
     let to = marks.to.unwrap();
     assert_eq!(marks.from, Some(-to), "{marks:?}");
     (1..)
