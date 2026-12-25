@@ -73,6 +73,8 @@ source() {
     rejects check-source 'pure logic needs `arithmetic_side_effects = "deny"`'
     touch "$logic/src/höhe.rs"
     rejects check-source "crates/sim1000-avionics/src/höhe.rs:1: does not start with"
+    head -1 <(grep -v '^#' "$tree/scripts/foreign-words.txt") > "$tree/requirements/guide.txt"
+    rejects check-source "requirements/guide.txt:1: "
     printf '%%PDF-1.7\n' > "$tree/requirements/guide.pdf"
     rejects check-source "requirements/guide.pdf:1: no kind of file that belongs here"
     touch "$logic/src/a\"b.rs"

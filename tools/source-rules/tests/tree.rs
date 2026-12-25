@@ -108,6 +108,7 @@ mod trees {
             ("drawing", "quoted/fig.svg", b"<svg/>\n"),
             ("nameless", "quoted/guide", b"text\n"),
             ("renamed", "quoted/guide.txt", b"%PDF-1.7\n"),
+            ("shifted", "quoted/guide.txt", b"\n\xef\xbb\xbf%PDF-1.7\n"),
             ("bytes", "quoted/guide.md", b"a\xff\n"),
             ("control", "quoted/table.tsv", b"a\0b\n"),
         ] {

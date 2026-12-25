@@ -1,6 +1,6 @@
 # Steps
 
-The rows each step of the plan shows on the screens and thereby closes. A row stands in one step. `SYS 044-048` are five rows; the number of rows is in brackets.
+The rows each step of the work shows on the screens and thereby closes. A row stands in one step. The names of the steps are labels. `SYS 044-048` are five rows; the number of rows is in brackets.
 
 ## `2.1`: 242 rows
 

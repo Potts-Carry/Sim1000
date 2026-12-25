@@ -37,9 +37,14 @@ pub fn plain(file: &Path, bytes: Vec<u8>) -> Result<String, Finding> {
         return Err(Finding::at(file, 0, "no kind of file that belongs here"));
     }
     let shown = |c: char| !c.is_control() || matches!(c, '\n' | '\r' | '\t');
+    // Readers of the format look for its mark this far into a file.
+    let document = |text: &str| {
+        let mut start = text.as_bytes().windows(5).take(1024);
+        start.any(|five| five == b"%PDF-")
+    };
     String::from_utf8(bytes)
         .ok()
-        .filter(|text| !text.starts_with("%PDF-") && text.chars().all(shown))
+        .filter(|text| !document(text) && text.chars().all(shown))
         .ok_or_else(|| Finding::at(file, 0, "is not text"))
 }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The plan's steps and the rows each one closes.
+//! The steps of the work and the rows each one closes.
 use std::collections::BTreeMap;
 use std::path::Path;
 

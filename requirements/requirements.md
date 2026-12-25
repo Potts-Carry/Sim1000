@@ -1,6 +1,6 @@
-# Requirements of the second flight deck
+# Requirements
 
-One row is one behaviour that can be tested. `tools/rows` reads this file, `steps.md` (which step of the plan closes a row), `done.txt` (which steps are finished), `anchors.txt` (which places of the originals a row may cite) and `reasons.tsv` (why a row is not `sourced`); `scripts/check-rows.sh` runs it.
+One row is one behaviour that can be tested. `tools/rows` reads this file, `steps.md` (which step closes a row), `done.txt` (which steps are finished), `anchors.txt` (which places of the originals a row may cite) and `reasons.tsv` (why a row is not `sourced`); `scripts/check-rows.sh` runs it.
 
 - `id`: a group and a number, never used again for something else. SYS system and displays, PFD flight instruments, SVT synthetic vision, EIS engine, CNS radios and audio, MAP maps, WPT waypoints, ASP airspace, FPL flight plan, VNV vertical navigation, PRC procedures, TRP trip planning, WXR weather, LTG lightning, TER terrain, TFC traffic, AFC autopilot, ESP stability protection, ADD further functions, ANN alerts and messages, DBM databases.
 - `source`: where an original says it, as `<document>#<anchor>`, several with a comma between. The document is the maker's number without the leading `190-`, with its revision in lower case. The anchor is a section (`s2-1-altimeter`), a figure (`fig-2-8`) or a table (`tab-5-1`), the smallest that holds it. No page numbers. An anchor cited for the first time is added to `anchors.txt`.
@@ -407,12 +407,12 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-415 | 02177-03b#tab-1-4, 02177-02a#fig-8-10 | CHRT Opt level: ROT CCW in slot 1, ROT CW in slot 2. The table has them before All, which is in slot 3; the figure is cut off left of it. | std | derived | low |
 | SYS-416 | 02177-03b#tab-1-4, 02177-03b#s5-3-airport-information | Charts level: WX in slot 9, NOTAM in slot 10, as on 'WPT - Airport Information'. Beside the navigation map both places are blank (02177-03b#fig-1-12). | std | derived | low |
 | SYS-417 | 00352-00n#fig-2-34 | Engine level: Engine in slot 1, Lean in slot 2, System in slot 3, Back in slot 11; System level: Engine in slot 1, Lean in slot 2, System in slot 3, RST Fuel in slot 7, GAL REM in slot 8, Back in slot 11 to that of Engine. The key of the level shown is highlighted. The figure is of the generation before; nothing newer shows these levels of this aircraft. | std | derived | low |
-| SYS-418 | 02177-03b#tab-3-1 | Lean level: Engine in slot 1, Lean in slot 2, System in slot 3, CYL SLCT in slot 7, Assist in slot 8, Back in slot 11, built like that of System (our choice). No original shows this level: looked at the pictures of 02177-03b, 02177-03a, 02177-02a, 02177-01a, 02178-03a, 02622-00a, 02823-00a, 02824-00a, 02765-04r3, 00352-00n and 00907-00b. | std | assumed | low |
-| SYS-419 | 02177-03b#tab-1-4 | GAL REM level: -10 GAL in slot 1, -1 GAL in slot 2, +1 GAL in slot 3, +10 GAL in slot 4, 35 GAL in slot 5, 53 GAL in slot 6, Back in slot 11; on the types 182 and 206 64 GAL in slot 5, 87 GAL in slot 6: the order of the table (our choice). No original shows this level (looked where SYS-418 says). | std | assumed | low |
-| SYS-420 | 02177-03b#tab-1-3 | CAS level: CAS Up in slot 1, CAS Down in slot 2: the order of the table (our choice). No original shows this level (looked where SYS-418 says). | std | assumed | low |
-| SYS-421 | 02177-03b#tab-1-3 | Layout level: Map Off in slot 1, Inset Map in slot 2, HSI Map in slot 3, Inset Trfc in slot 4, HSI Trfc in slot 5: the order of the table (our choice). No original shows this level (looked where SYS-418 says). | std | assumed | low |
-| SYS-422 | 02177-03b#tab-1-3 | PFD Opt level: SVT in slot 1, Wind in slot 2, DME in slot 3, Bearing 1 in slot 4, Bearing 2 in slot 5, ALT Units in slot 6, STD Baro in slot 7: the order of the table (our choice). No original shows this level (looked where SYS-418 says). | std | assumed | low |
-| SYS-423 | 02177-03b#tab-1-3 | ALT Units level: Meters in slot 1, IN in slot 2, HPA in slot 3: the order of the table (our choice). No original shows this level (looked where SYS-418 says). | std | assumed | low |
+| SYS-418 | 02177-03b#tab-3-1 | Lean level: Engine in slot 1, Lean in slot 2, System in slot 3, CYL SLCT in slot 7, Assist in slot 8, Back in slot 11, built like that of System (our choice). No original shows this level. | std | assumed | low |
+| SYS-419 | 02177-03b#tab-1-4 | GAL REM level: -10 GAL in slot 1, -1 GAL in slot 2, +1 GAL in slot 3, +10 GAL in slot 4, 35 GAL in slot 5, 53 GAL in slot 6, Back in slot 11; on the types 182 and 206 64 GAL in slot 5, 87 GAL in slot 6: the order of the table (our choice). No original shows this level. | std | assumed | low |
+| SYS-420 | 02177-03b#tab-1-3 | CAS level: CAS Up in slot 1, CAS Down in slot 2: the order of the table (our choice). No original shows this level. | std | assumed | low |
+| SYS-421 | 02177-03b#tab-1-3 | Layout level: Map Off in slot 1, Inset Map in slot 2, HSI Map in slot 3, Inset Trfc in slot 4, HSI Trfc in slot 5: the order of the table (our choice). No original shows this level. | std | assumed | low |
+| SYS-422 | 02177-03b#tab-1-3 | PFD Opt level: SVT in slot 1, Wind in slot 2, DME in slot 3, Bearing 1 in slot 4, Bearing 2 in slot 5, ALT Units in slot 6, STD Baro in slot 7: the order of the table (our choice). No original shows this level. | std | assumed | low |
+| SYS-423 | 02177-03b#tab-1-3 | ALT Units level: Meters in slot 1, IN in slot 2, HPA in slot 3: the order of the table (our choice). No original shows this level. | std | assumed | low |
 | SYS-424 | 02177-03b#fig-1-12, 02177-03b#s1-4-enabling-disabling-split-screen-mode | Charts level: Charts in slot 11, its bar green, ends the split screen; Checklist in slot 12 opens the checklists. | std | sourced | low |
 | SYS-431 | 02177-03b#fig-3-18, 02177-03b#fig-1-6 | Top level of the flight display in reversion: Engine in slot 1, CAS in slot 2, Map/HSI in slot 3; the key TFC Map is not there; the others are those of normal operation. | std | sourced | low |
 | SYS-432 | 02177-03b#s3-2, 02177-03b#s1-4-pfd-softkeys | In reversion the levels Engine, Lean, System and GAL REM are those of the multi-function display, with Alerts as in all levels of the flight display. | std | derived | low |
@@ -955,7 +955,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | MAP-004 | 02177-03b#s5-1 | The HSI Map is drawn in the centre of the HSI | std | sourced | medium |
 | MAP-005 | 02177-03b#s5-1 | PFD softkeys: `Map/HSI`, then `Layout`, then `Inset Map` or `HSI Map` shows the PFD Map in that place | std | sourced | medium |
 | MAP-006 | 02177-03b#s5-1 | PFD softkeys: `Map/HSI`, `Layout`, `Map Off` removes the PFD Map | std | sourced | medium |
-| MAP-007 | 02177-03b#s5-1 | The page `Map - Navigation Map` shows aviation data (airports, VORs, airways, airspaces), geographic data (cities, lakes, highways, borders), terrain shading by elevation, and hazard data (traffic, terrain, weather) | std | sourced | medium |
+| MAP-007 | 02177-03b#s5-1 | The page `Map - Navigation Map` shows airspaces, airways, airports, VORs, borders, lakes, highways and cities, the height of the ground as shading, and weather, traffic and terrain hazards | std | sourced | medium |
 | MAP-008 | 02177-03b#s5-1 | The amount of data on the PFD Map is reduced with `Map/HSI`, then `Detail`; on the MFD map with the `Detail` softkey | std | sourced | medium |
 | MAP-009 | 02177-03b#s5-1 | The map has three orientations with the labels `NORTH UP`, `TRK UP`, `HDG UP` | std | sourced | medium |
 | MAP-010 | 02177-03b#s5-1 | An aircraft icon stands on the map at the calculated present position | std | sourced | medium |
@@ -1725,7 +1725,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | TRP-001 | 02177-03b#s5-7 | Page `Aux - Trip Planning`: statistics for a plan or a leg, from automatic or manual data | std | sourced | low |
 | TRP-002 | 02177-03b#s5-7 | The page shows: page mode (`Automatic`/`Manual`), plan number and leg, the two waypoints, a small map of them, box `Input Data`, boxes `Trip Stats`, `Fuel Stats`, `Other Stats` | std | sourced | low |
 | TRP-003 | 02177-03b#s5-7 | `Input Data` has eight fields: `Departure Time` (local), `Ground Speed`, `Fuel Flow`, `Fuel on Board`, `Calibrated Airspeed`, `Indicated Altitude`, `Barometric Pressure`, `Total Air Temperature` | std | sourced | low |
-| TRP-004 | 02177-03b#s5-7 | `Departure Time` is the current time in automatic mode, as the aircraft is always just departing | std | sourced | low |
+| TRP-004 | 02177-03b#s5-7 | `Departure Time` is the current time in automatic mode | std | sourced | low |
 | TRP-005 | 02177-03b#s5-7 | `Calibrated Airspeed` comes from the air data system, else from GPS ground speed | std | sourced | low |
 | TRP-006 | 02177-03b#s5-7 | `Indicated Altitude` is the barometric altitude, else GPS altitude | std | sourced | low |
 | TRP-007 | 02177-03b#s5-7-trip-statistics | Stored plan (01-99) with `CUM`: from its first to its last waypoint | std | sourced | low |
@@ -2303,15 +2303,15 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | AFC-108 | 02177-03b#s7-4-vertical-speed-mode-vs | VS takes the present vertical speed, to the nearest 100 fpm, as its reference. | std | sourced | high |
 | AFC-109 | 02177-03b#s7-4-vertical-speed-mode-vs | The vertical speed reference is also shown above the vertical speed indicator, with a bug on the scale. | std | sourced | high |
 | AFC-110 | 02177-03b#s7-4-changing-the-vertical-speed-reference | The vertical speed reference is changed with the NOSE UP/NOSE DN keys or CWS. | std | sourced | high |
-| AFC-111 | 02177-03b#s7-4-changing-the-vertical-speed-reference | If the selected altitude is reached while CWS is held in VS, the altitude reference is not changed; CWS must be pressed again after the selected altitude is reached. | std | sourced | high |
+| AFC-111 | 02177-03b#s7-4-changing-the-vertical-speed-reference | A press of CWS in VS during which the aircraft reaches the selected altitude leaves the altitude reference alone; for CWS to change it, it must be released and pressed once more. | std | sourced | high |
 | AFC-112 | 02177-03b#fig-7-8 | Figure 7-8: a climbing vertical speed reference in the status box has an up arrow before the figure ('VS', arrow, '500 FPM'), a descending one a down arrow. | std | sourced | high |
 | AFC-113 | 02177-03b#s7-4-flight-level-change-mode-flc | FLC takes the present airspeed as its reference and holds it while climbing or descending to the selected altitude. | std | sourced | high |
-| AFC-114 | 02177-03b#s7-4-flight-level-change-mode-flc | On the ground the first deck's FLC takes the climb speed; this guide prints nothing of the sort: use the present airspeed, not below 70 kt. | std | assumed | high |
+| AFC-114 | 02177-03b#s7-4-flight-level-change-mode-flc | FLC on the ground takes the present airspeed as its reference, not below 70 kt; the guide says nothing about the ground. | std | assumed | high |
 | AFC-115 | 02177-03b#s7-4-flight-level-change-mode-flc | The airspeed reference is also shown directly above the airspeed indicator, with a bug on the tape. | std | sourced | high |
 | AFC-116 | 02177-03b#s7-4-flight-level-change-mode-flc | FLC keeps the present altitude until power or the airspeed reference is changed, and never lets the aircraft climb or descend away from the selected altitude. | std | sourced | high |
 | AFC-117 | 02177-03b#s7-4-changing-the-airspeed-reference | The airspeed reference is changed with the NOSE UP/NOSE DN keys or CWS. | std | sourced | high |
 | AFC-118 | 02177-03b#s7-4-changing-the-airspeed-reference | NOSE UP lowers and NOSE DN raises the airspeed reference by 1 kt (our reading: the keys name the pitch). | std | derived | high |
-| AFC-119 | 02177-03b#s7-4-changing-the-airspeed-reference | If the selected altitude is reached while CWS is held in FLC, the airspeed reference is not changed; CWS must be pressed again after the selected altitude is reached. | std | sourced | high |
+| AFC-119 | 02177-03b#s7-4-changing-the-airspeed-reference | A press of CWS in FLC during which the aircraft reaches the selected altitude leaves the airspeed reference alone; for CWS to change it, it must be released and pressed once more. | std | sourced | high |
 | AFC-120 | 02177-03b#tab-7-3 | Table 7-3: roll hold 'ROL', default mode, at most 22°. | std | sourced | high |
 | AFC-121 | 02177-03b#tab-7-3 | Table 7-3: heading select 'HDG', key HDG, at most 22°. | std | sourced | high |
 | AFC-122 | 02177-03b#tab-7-3 | Table 7-3: navigation GPS 'GPS', key NAV, at most 22° to capture and 10° to track. | std | sourced | high |
@@ -2573,7 +2573,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | AFC-380 | 02177-03b#s7-4-level-mode, 02177-03b#s8-11 | Transition (combined): in OFF or FD only, stability protection pushing, on 10 s of pushing within 20 s, not for low airspeed → AP engaged, LVL in both axes, voice "Engaging Autopilot" | std | sourced | high |
 | AFC-381 | 00352-00n#s4-10-2-1, 00907-00b#s5-13-2 | The status alert 'AFCS' stands until both integrated avionics units, the attitude unit and the servos are online; the preflight test must pass on both units and fails when it is not complete after one minute. (Generation before.) | std | sourced | high |
 | AFC-382 | 00352-00n#s4-10-2-1 | Loss of an integrated avionics unit in flight: 'AFCS' stands, an engaged autopilot disconnects by itself, the flight director goes on (inference from the preflight test and AFC-215). | std | derived | high |
-| ADD-001 | 02177-03b#s8-1 | Taxi diagrams give detailed taxiway, runway and ramp information at more than 700 airports in the United States. | std | sourced | low |
+| ADD-001 | 02177-03b#s8-1 | The database of taxi diagrams covers more than 700 airports of the United States; an airport that it does not hold is drawn without one. | std | sourced | low |
 | ADD-002 | 02177-03b#s8-2 | The taxi diagram is drawn on a map when its range is at or below a range the pilot sets; the lower the range, the finer the detail. | std | sourced | low |
 | ADD-003 | 02177-03b#s8-2 | The diagram shows taxiways with their letters or numbers, runways, ramps, buildings, control towers, other landmarks and hot spots. | std | sourced | low |
 | ADD-004 | 02177-03b#s8-2 | Hot spots are outlined by a magenta circle or outline. | std | sourced | low |
@@ -3893,7 +3893,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 |---|---|---|---|---|---|
 | SYS-174 | 02177-03b#s1-4-pfd-softkeys, 02177-03b#fig-6-66 | Map/HSI level, slot 8 Lightning: opens the lightning keys; adds or removes SiriusXM or Connext lightning on the flight display's map according to the weather source. | opt: satellite weather or lightning detector | sourced | low |
 | SYS-175 | 02177-03b#s1-4-pfd-softkeys | Lightning level, LTNG Off: disables lightning; annunciator green while lightning is off. | opt: satellite weather or lightning detector | sourced | low |
-| SYS-425 | 02177-03b#tab-1-3 | Lightning level: LTNG Off in slot 1, Datalink in slot 2, STRMSCP in slot 3: the order of the table (our choice). No original shows this level (looked where SYS-418 says). | opt: satellite weather or lightning detector | assumed | low |
+| SYS-425 | 02177-03b#tab-1-3 | Lightning level: LTNG Off in slot 1, Datalink in slot 2, STRMSCP in slot 3: the order of the table (our choice). No original shows this level. | opt: satellite weather or lightning detector | assumed | low |
 
 ### Vacuum-driven standby gyro
 
