@@ -18,7 +18,7 @@ pub struct Args {
     pub words: PathBuf,
     /// Files and folders in which those words may appear.
     pub exempt: Vec<PathBuf>,
-    /// Folders of pure logic, whose loops must have a limit.
+    /// Crates of pure logic, whose loops must have a limit.
     pub logic: Vec<PathBuf>,
 }
 

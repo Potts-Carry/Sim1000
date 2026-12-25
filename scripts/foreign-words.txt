@@ -13,12 +13,14 @@ flightstream
 flitecharts
 foreflight
 fs 510
+fs-510
 fs510
 g 1000
 g-1000
 g1000
 garmin
 gi 275
+gi-275
 gi275
 guardian
 honeywell
@@ -38,6 +40,7 @@ surfacewatch
 telligence
 textron
 wireaware
+wx 500
 wx-500
 wx500
 gcu

@@ -5,7 +5,7 @@ use std::path::Path;
 
 use rows::tokens::{Kind, Token};
 
-use crate::code::{around, closing, is_punct, is_word};
+use crate::code::{angle, around, closing, is_punct, is_word, path_end, word};
 use crate::finding::Finding;
 use crate::recursion::calls_itself;
 
@@ -62,10 +62,10 @@ fn open_range(tokens: &[Token], at: usize) -> bool {
     let after = tokens.get(at.saturating_add(2)).map(|token| &token.kind);
     let before = at.checked_sub(1).and_then(|before| tokens.get(before));
     is_punct(tokens.get(at.saturating_add(1)), '.')
-        && matches!(after, Some(Kind::Punct(')' | '{' | ';' | ',')))
+        && matches!(after, Some(Kind::Punct(')' | '{' | '}' | ';' | ',')))
         && matches!(
             before.map(|token| &token.kind),
-            Some(Kind::Word(_) | Kind::Punct(')' | ']'))
+            Some(Kind::Word(_) | Kind::Punct(')' | ']' | '?'))
         )
         && !cuts(tokens, at)
         && !is_pattern(tokens, at)
@@ -87,24 +87,33 @@ fn cuts(tokens: &[Token], at: usize) -> bool {
 }
 
 /// Whether the brackets around `at`, from the inside out, end where a pattern ends: before `=`,
-/// `=>`, `|` or `if`, or in `matches!`.
+/// `=>`, `|` or `if`, or in `matches!`. A pattern calls nothing, and takes a struct apart by its
+/// name and its fields.
 fn is_pattern(tokens: &[Token], at: usize) -> bool {
     let mut at = at;
     while let Some(open) = around(tokens, at) {
+        let before = |steps| open.checked_sub(steps).and_then(|at| tokens.get(at));
+        if is_word(before(2), "matches") && is_punct(before(1), '!') {
+            return true;
+        }
+        let name = name_before(tokens, open);
+        let named = name.is_some_and(|name| name.starts_with(|c: char| c.is_ascii_uppercase()));
+        let calls = name.map_or_else(
+            || [')', '>', '!'].iter().any(|c| is_punct(before(1), *c)),
+            |name| !named && name != "let" && name != "mut",
+        );
+        let block = is_punct(tokens.get(open), '{') && !(named && in_field(tokens, open, at));
+        if calls || block {
+            return false;
+        }
         let after = closing(tokens, open).saturating_add(1);
         let single = |c: char| {
             is_punct(tokens.get(after), c) && !is_punct(tokens.get(after.saturating_add(1)), c)
         };
-        let called = open.checked_sub(2).and_then(|name| tokens.get(name));
-        if is_punct(tokens.get(open), '{') {
-            return false;
-        } else if single('=')
-            || single('|')
-            || is_word(tokens.get(after), "if")
-            || is_word(called, "matches")
-        {
+        if single('=') || single('|') || is_word(tokens.get(after), "if") {
             return true;
-        } else if ![')', ']', ',']
+        }
+        if ![')', ']', '}', ',']
             .iter()
             .any(|c| is_punct(tokens.get(after), *c))
         {
@@ -113,6 +122,27 @@ fn is_pattern(tokens: &[Token], at: usize) -> bool {
         at = open;
     }
     false
+}
+
+/// The word in front of the bracket at `open`, or in front of the `::<…>` before it.
+fn name_before(tokens: &[Token], open: usize) -> Option<&str> {
+    let mut last = open.checked_sub(1)?;
+    if is_punct(tokens.get(last), '>') {
+        last = path_end(tokens, angle(tokens, last)?)?;
+    }
+    word(tokens, last)
+}
+
+/// Whether `at` belongs to a `field: …` inside the braces at `open`, and not to a statement.
+fn in_field(tokens: &[Token], open: usize, at: usize) -> bool {
+    let comma = |at: &usize| is_punct(tokens.get(*at), ',') && around(tokens, *at) == Some(open);
+    let first = (open..at)
+        .rev()
+        .find(comma)
+        .unwrap_or(open)
+        .saturating_add(1);
+    let colon = |steps| is_punct(tokens.get(first.saturating_add(steps)), ':');
+    word(tokens, first).is_some() && colon(1) && !colon(2)
 }
 
 #[cfg(test)]

@@ -8,7 +8,7 @@ The second flight deck on the shared avionics core: two displays, their controls
 scripts/ci.sh
 ```
 
-It needs stable Rust with the target `thumbv7em-none-eabihf`, `cargo-deny` and `cargo-nextest`. `scripts/coverage.sh` records the coverage of the pure logic.
+It needs stable Rust with the target `thumbv7em-none-eabihf`, `cargo-deny`, `cargo-nextest` and `jq`. `scripts/coverage.sh` records the coverage of the pure logic.
 
 ## Where things are
 

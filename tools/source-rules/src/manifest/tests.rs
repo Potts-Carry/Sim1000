@@ -73,3 +73,20 @@ fn pure_logic_decides_about_overflow() {
     );
     assert_eq!(all("[package]\n[lints]\nworkspace = true\n", true).len(), 1);
 }
+
+#[test]
+fn a_crate_is_checked_however_its_manifest_is_written() {
+    let unread = "a crate says what it is under [package], or its lints are not checked";
+    for text in [
+        "package.name = \"a\"\n",
+        "package = { name = \"a\" }\n",
+        "package.name = \"a\"\n[workspace]\n",
+    ] {
+        assert_eq!(found(text), [unread], "{text}");
+    }
+    for text in ["[ package ]\n", "[\"package\"]\n", "[package]\n[lints]\n"] {
+        assert_eq!(found(text).len(), 3, "{text}");
+    }
+    let quoted = "[\"package\"]\n[\"lints\"]\n\"workspace\"\t=\ttrue\n";
+    assert_eq!(found(quoted), [""; 0]);
+}

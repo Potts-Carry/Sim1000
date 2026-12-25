@@ -88,9 +88,22 @@ fn a_method() {
 
 #[test]
 fn a_type_that_has_the_name_from_a_trait_as_well() {
+    let show = |of: &str| {
+        let call = "<Self as fmt::Display>::f(self)";
+        found(&format!(
+            "impl fmt::{of} for S {{ fn f(&self) {{ {call} }} }}"
+        ))
+    };
+    assert!(show("Display"));
+    assert!(!show("Debug"));
     let call = |head: &str| found(&format!("{head} {{ fn f(&self) {{ <S as T>::f(self) }} }}"));
     assert!(call("impl T for S"));
     assert!(!call("impl S"));
+}
+
+#[test]
+fn a_module_of_another_crate_with_the_name_of_ours() {
+    assert!(!found("use other::a; fn f(n: u8) { a::f(n) }"));
 }
 
 #[test]

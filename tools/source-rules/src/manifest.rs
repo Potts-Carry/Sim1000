@@ -10,16 +10,16 @@ use crate::finding::Finding;
 const LOGIC: &str = "arithmetic_side_effects";
 
 /// The lines `key = value` under one `[head]`, without spaces and remarks. What comes before the
-/// first head has none.
-struct Section<'a> {
-    head: &'a str,
+/// first head has an empty one.
+struct Section {
+    head: String,
     at: usize,
     lines: Vec<String>,
 }
 
-fn sections(text: &str) -> Vec<Section<'_>> {
-    let new = |head, at| Section {
-        head,
+fn sections(text: &str) -> Vec<Section> {
+    let new = |head: &str, at| Section {
+        head: plain(head),
         at,
         lines: Vec::new(),
     };
@@ -30,9 +30,9 @@ fn sections(text: &str) -> Vec<Section<'_>> {
             .strip_prefix('[')
             .and_then(|rest| rest.strip_suffix(']'))
         {
-            out.push(std::mem::replace(&mut last, new(head.trim(), at)));
+            out.push(std::mem::replace(&mut last, new(head, at)));
         } else if !line.is_empty() {
-            last.lines.push(line.replace(' ', ""));
+            last.lines.push(plain(line));
         }
     }
     out.push(last);
@@ -53,6 +53,13 @@ fn without_remark(line: &str) -> &str {
     remark.and_then(|at| line.get(..at)).unwrap_or(line)
 }
 
+/// `key = value` without spaces, and the key without quotes.
+fn plain(line: &str) -> String {
+    let line: String = line.split_whitespace().collect();
+    let (key, value) = line.split_at(line.find('=').unwrap_or(line.len()));
+    key.replace(['"', '\''], "") + value
+}
+
 /// Checks the manifest `text` of `file`, of the pure `logic` or not, against that of the workspace.
 pub fn check(file: &Path, text: &str, workspace: &str, logic: bool) -> Vec<Finding> {
     let own = sections(text);
@@ -68,6 +75,12 @@ pub fn check(file: &Path, text: &str, workspace: &str, logic: bool) -> Vec<Findi
         findings.push(Finding::at(file, section.at, what));
     }
     if find("package").is_none() {
+        let dotted = find("")
+            .is_some_and(|section| section.lines.iter().any(|line| line.starts_with("package")));
+        if dotted || find("workspace").is_none() {
+            let what = "a crate says what it is under [package], or its lints are not checked";
+            findings.push(Finding::at(file, 0, what));
+        }
         return findings;
     }
     if logic

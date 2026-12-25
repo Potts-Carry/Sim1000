@@ -31,6 +31,21 @@ while IFS=$'\t' read -r crate layer allowed more; do
     esac
 done <<< "$table"
 
+# check-source looks for loops in the `.rs` files of `src`, and in no file of tests there. In a
+# manifest a path has many notations, so cargo says where the library and each program start.
+starts="$(cargo metadata --locked --no-deps --format-version 1 | jq -r '
+    .packages[] | .name as $crate | (.manifest_path | rtrimstr("Cargo.toml")) as $home
+    | .targets[] | select(.kind - ["test", "bench", "example", "custom-build"] != [])
+    | [$crate, (.src_path | ltrimstr($home))] | @tsv')"
+while IFS=$'\t' read -r crate start; do
+    [ "$(awk -F'\t' -v crate="$crate" '$1 == crate { print $2 }' <<< "$table")" = logic ] || continue
+    case "/$start" in
+        */../* | */tests/* | */tests.rs) ;;
+        /src/*.rs) continue ;;
+    esac
+    fail "$crate is logic and starts in $start"
+done <<< "$starts"
+
 while IFS= read -r crate; do
     line="$(awk -F'\t' -v crate="$crate" '$1 == crate' <<< "$table")"
     if [ -z "$line" ]; then
