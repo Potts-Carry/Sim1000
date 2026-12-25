@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! Joins requirement rows, the plan's steps, the tags on tests and what a test run reported.
+//! Joins requirement rows, the steps of the work, the tags on tests and what a test run reported.
 //!
 //! A tag that cannot be joined to a test is reported, never dropped. Test names are derived from
 //! source text and default cargo target paths, so renamed targets, `include!` and macros that

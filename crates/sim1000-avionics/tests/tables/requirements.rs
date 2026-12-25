@@ -56,6 +56,8 @@ fn a_row_needs_the_option_under_which_it_stands() {
 #[test]
 fn no_row_sends_the_reader_to_papers_that_are_not_here() {
     for (id, row) in rows() {
-        assert!(!row.text.contains("open point"), "{id}");
+        for elsewhere in ["open point", "first deck"] {
+            assert!(!row.text.contains(elsewhere), "{id}");
+        }
     }
 }

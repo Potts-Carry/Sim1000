@@ -6,8 +6,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# The requirements quote the screens and messages of the originals word for word.
-args=(--root . --words scripts/foreign-words.txt --words-exempt requirements)
+args=(--root . --words scripts/foreign-words.txt)
+# These quote screens, messages and headings of the originals word for word. Each is named by
+# itself, so that a piece of an original put beside them is found by the names in it.
+for quoting in anchors.txt requirements.md words.tsv; do
+    args+=(--words-exempt "requirements/$quoting")
+done
 while IFS=$'\t' read -r crate layer _; do
     [ "$layer" = logic ] && args+=(--logic "crates/$crate")
 done < <(grep -v '^#' scripts/layers.tsv)

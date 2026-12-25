@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Fang Luo
 [package]
 name = "sim1000-avionics"
-description = "What the second flight deck adds to the shared avionics core"
+description = "What this flight deck adds to the shared avionics core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
