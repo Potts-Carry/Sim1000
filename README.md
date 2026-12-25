@@ -1,6 +1,8 @@
 # Sim1000
 
-The second flight deck on the shared avionics core: two displays, their controls and the autopilot of a light single-engine aircraft, for simulation and training. Not for use in flight.
+**In development. For simulation only: not approved for flight, navigation or training credit.**
+
+The second flight deck on the [shared avionics core](https://github.com/luofang34/avionics-core): two displays, their controls and the autopilot of a light single-engine aircraft.
 
 ## Check a change
 
