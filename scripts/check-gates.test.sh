@@ -8,6 +8,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/paths.sh
 
+# The copies take the shared programs from here instead of building them again.
+scripts/tool.sh source-rules --root . --words scripts/foreign-words.txt <<< README.md
+
 scratch="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$scratch"' EXIT
 export CARGO_NET_OFFLINE=true
@@ -33,6 +36,8 @@ fresh() {
     git init --quiet "$tree"
     printf '[package]\nname = "outside"\nversion = "0.1.0"\nedition = "2024"\nlicense = "GPL-3.0-only"\n' > "$outside/Cargo.toml"
     touch "$outside/src/lib.rs"
+    mkdir -p "$tree/target"
+    cp -R target/tools "$tree/target/"
 }
 
 # rejects GATE REASON...: runs the gate in the copy, which has to give every reason. After a change to a manifest, `relock` comes first.
@@ -84,6 +89,10 @@ source() {
         ln -s /nowhere "$logic/src/new.rs"
         rejects check-source "crates/sim1000-avionics/src/new.rs:1: a symbolic link"
     fi
+    # The crates agree with the workspace here, so only the rule itself can tell.
+    sed -i.tmp 's/^unsafe_code = .*/unsafe_code = "deny"/' "$tree"/{,crates/*/,tools/*/}Cargo.toml
+    rm "$tree"/{,crates/*/,tools/*/}Cargo.toml.tmp
+    rejects check-source '[workspace.lints.rust] needs `unsafe_code = "forbid"`'
     sed -i.tmp '/^panic = /d' "$logic/Cargo.toml"
     rejects check-source '[lints.clippy] lacks `panic="forbid"`'
     sed -i.tmp '/^arithmetic_side_effects = /d' "$logic/Cargo.toml"
@@ -100,8 +109,8 @@ source() {
 
 boundaries() {
     begin boundaries
-    depend ../../tools/rows
-    rejects check-boundaries "sim1000-avionics stands on rows"
+    depend ../../../outside
+    rejects check-boundaries "sim1000-avionics stands on outside"
     mkdir -p "$tree/crates/new/src"
     sed 's/^name = .*/name = "new"/' "$logic/Cargo.toml" > "$tree/crates/new/Cargo.toml"
     printf '// %s\n//! New.\n' "$spdx" > "$tree/crates/new/src/lib.rs"
@@ -147,6 +156,8 @@ pins() {
     rejects check-pins "git+https://example.com/core is pinned to more than one revision"
     printf 'source = "git+https://example.com/core?branch=main#%s"\n' "$a" >> "$tree/Cargo.lock"
     rejects check-pins "has no full revision"
+    sed -i.tmp "s/^revision=.*/revision=$a/" "$tree/scripts/tool.sh"
+    rejects check-pins "scripts/tool.sh and Cargo.lock differ in the core"
 }
 
 licenses() {
@@ -213,8 +224,14 @@ rows() {
     rejects check-rows "which is not among the anchors"
 }
 
+tool() {
+    begin tool
+    sed -i.tmp 's/^revision=.*/revision=main/' "$tree/scripts/tool.sh"
+    rejects check-source "main is no full revision"
+}
+
 running=()
-for each in source boundaries pins licenses no_alloc rows; do
+for each in source boundaries pins licenses no_alloc rows tool; do
     "$each" &
     running+=("$!")
 done
