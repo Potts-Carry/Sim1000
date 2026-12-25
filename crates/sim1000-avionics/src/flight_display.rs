@@ -6,7 +6,17 @@
 //! cursor belongs here. Whoever draws the screen has this alone, so that every place that shows the
 //! display shows the same.
 
-use avionics_base::readings::Attitude;
+use avionics_base::readings::{AltimeterSetting, Attitude, Feet, FeetPerMinute, Knots, Reading};
+
+/// The unit in which altitude and vertical speed are shown. The crew chooses one for both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum HeightUnit {
+    /// Feet, and feet a minute.
+    #[default]
+    Feet,
+    /// Meters, and meters a second.
+    Meters,
+}
 
 /// The state of the flight display. The default is a display that has been told nothing yet.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -14,4 +24,14 @@ pub struct FlightDisplay {
     /// How the aircraft lies, as `Message::read_at` gives it at the instant of this state: what is too
     /// old then is not in it. After a gap it is read anew and never carried on.
     pub attitude: Attitude,
+    /// Indicated airspeed, read as the attitude is.
+    pub airspeed: Reading<Knots>,
+    /// Altitude at the altimeter setting, which the unit works out from that of the standard atmosphere.
+    pub altitude: Reading<Feet>,
+    /// What the altimeter is set to.
+    pub altimeter: AltimeterSetting,
+    /// Vertical speed, up.
+    pub vertical_speed: Reading<FeetPerMinute>,
+    /// The unit of altitude and vertical speed on the tape and the scale.
+    pub height_unit: HeightUnit,
 }

@@ -4,7 +4,7 @@
 
 use avionics_base::readings::{Attitude, Quantity, Range, Reading};
 use indicate_instrument_scene::{Cmd, HAlign, PaintMode, SceneCmds};
-use sim_glass::Rgba8;
+use sim_glass::{Rgba8, UnitFrame};
 use sim1000_avionics::flight_display::FlightDisplay;
 
 use crate::FlightFace;
@@ -64,7 +64,14 @@ pub(crate) fn attitude(pitch: f64, bank: f64, side_force: f64) -> FlightDisplay 
             side_force: is(side_force),
             ..Attitude::default()
         },
+        ..FlightDisplay::default()
     }
+}
+
+/// Everything that the face shows of `display`, the lowest first.
+pub(crate) fn seen(display: &FlightDisplay) -> Vec<Seen> {
+    let frame = FlightFace::new().unwrap().frame(display).unwrap();
+    of(&frame)
 }
 
 /// Everything in the scene of one instrument, which are counted from the lowest: the attitude is 1.
@@ -72,6 +79,16 @@ pub(crate) fn instrument(display: &FlightDisplay, number: usize) -> Vec<Seen> {
     let frame = FlightFace::new().unwrap().frame(display).unwrap();
     let [instruments, _] = &frame.sheets;
     scene(&instruments.scenes[number].scene)
+}
+
+/// Everything in `frame`, the lowest first.
+fn of(frame: &UnitFrame) -> Vec<Seen> {
+    let slots = frame.sheets.iter().flat_map(|sheet| &sheet.scenes);
+    let mut out = Vec::new();
+    for slot in slots {
+        read(&slot.scene, [slot.rect.x, slot.rect.y], &mut out);
+    }
+    out
 }
 
 /// Everything in one scene.
@@ -221,4 +238,41 @@ pub(crate) fn texts(seen: &[Seen], colour: Rgba8) -> Vec<(String, At)> {
 /// Whether two places are the same to a tenth of a unit.
 pub(crate) fn near(a: At, b: At) -> bool {
     (a[0] - b[0]).abs() < 0.1 && (a[1] - b[1]).abs() < 0.1
+}
+
+/// Every text of this colour whose letters may stand in cells of their own: the word and the place of
+/// its first letter.
+pub(crate) fn words(seen: &[Seen], colour: Rgba8) -> Vec<(String, At)> {
+    let mut out: Vec<(String, At)> = Vec::new();
+    let mut last: Option<(At, f32)> = None;
+    for one in seen {
+        let Shape::Text(text, at, size, _) = &one.shape else {
+            continue;
+        };
+        if one.colour != colour {
+            continue;
+        }
+        let goes_on = last.is_some_and(|([x, y], tall)| {
+            tall == *size && y == at[1] && at[0] > x && at[0] - x < 1.1 * size
+        });
+        match out.last_mut() {
+            Some((word, _)) if goes_on => word.push_str(text),
+            _ => out.push((text.clone(), *at)),
+        }
+        last = Some((*at, *size));
+    }
+    out
+}
+
+/// Whether a red cross and no figure stands in this field, from its left upper to its right lower corner,
+/// and nothing in it is as bright as it was. Dim ticks may stand there.
+pub(crate) fn crossed(seen: &[Seen], [left, top]: At, [right, foot]: At) -> bool {
+    let red = Rgba8::rgb(255, 0, 0);
+    let cross = [[[left, top], [right, foot]], [[right, top], [left, foot]]];
+    let inside = |one: &&Seen| match &one.shape {
+        Shape::Text(_, [x, y], ..) => (left..right).contains(x) && (top..foot).contains(y),
+        Shape::Line(..) => one.colour != red && one.colour != Rgba8::rgb(191, 127, 127),
+        _ => false,
+    };
+    lines(seen, red, 1.5) == cross && !seen.iter().any(|one| inside(&one))
 }

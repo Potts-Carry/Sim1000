@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The tape of the airspeed.
+//!
+//! Places and sizes are derived: measured in 02177-03b#fig-5-83, which has the original size, to about
+//! half a unit. What is assumed says so.
+//!
+//! Not here yet: the coloured ranges with the red pointer from the never exceed speed on, which belong to
+//! an aircraft; the trend; the bugs; and the boxes of true airspeed and ground speed below.
+
+use avionics_base::readings::{Knots, Reading};
+use avionics_scales::rolling::Counter;
+use glass_instruments::{Outer, plate};
+use sim_glass::{Canvas, FaceId, LayerId, Rect, Text, pt};
+use sim1000_avionics::scales::Scale;
+
+use super::Scales;
+use super::tape::{HEIGHT, Pointer, TOP, Tape};
+use crate::FaceError;
+use crate::colours::{FIGURES, RIM, STRIP, WHITE};
+
+/// The tape, which is also what is crossed out without an airspeed: 02177-03b#tab-1-1.
+pub(super) const FIELD: Rect = Rect::new(154.5, TOP, 86.0, HEIGHT);
+const TAPE: Tape = Tape {
+    scale: Scale::Airspeed,
+    field: FIELD,
+    foot: 239.5,
+    major: 222.0,
+    minor: 230.0,
+};
+const POINTER: Pointer = Pointer {
+    main: [159.5, 205.5],
+    end: 227.5,
+    tip: 236.7,
+    beside: 196.3,
+    rest: (215.3, Text::new(FaceId::Regular, 22.0, WHITE)),
+    next: 29.7,
+};
+/// Radius of the round corner.
+const ROUND: f32 = 14.0;
+/// The figures of the tape: their right end, and how wide each is.
+const RIGHT: f32 = 213.3;
+const WIDE: f32 = 14.6;
+/// The lowest speed that is indicated.
+const LEAST: f64 = 20.0;
+/// Where the crossed-out tape stands: the lowest speed at which the whole of it has ticks.
+const REST: f32 = 50.0;
+
+/// Draws the airspeed, or what stands in its place.
+pub(super) fn draw(
+    canvas: &mut Canvas<'_>,
+    scales: &Scales,
+    airspeed: Reading<Knots>,
+) -> Result<(), FaceError> {
+    canvas.layer(LayerId::Tapes);
+    let speed = airspeed.valid().map(|speed| speed.0);
+    // A speed for which the counter has too few wheels is no speed of this aircraft.
+    let counted = speed.and_then(|speed| Some((speed, Counter::<2>::of(speed, 1.0, 10)?)));
+    let Some((speed, counter)) = counted else {
+        return TAPE.lost(canvas, scales, REST);
+    };
+    let strip = plate(FIELD, Outer::Left, ROUND, [true, false]);
+    canvas.polygon(&strip, STRIP);
+    canvas.outline(&strip, 1.0, RIM);
+    let style = Text::new(FaceId::Regular, 17.5, FIGURES)
+        .in_cells(WIDE)
+        .right();
+    let now = speed.max(LEAST) as f32;
+    TAPE.ticks(canvas, scales, now, WHITE)?;
+    TAPE.figures(canvas, scales, now, |canvas, y, value| {
+        canvas.text(pt(RIGHT, y), style, &format!("{value}"));
+    })?;
+    POINTER.body(canvas);
+    if speed < LEAST {
+        // Assumed: the guide says where the indication begins and not what the pointer holds before.
+        let style = Text::new(FaceId::Regular, 22.0, WHITE);
+        canvas.text(pt(193.5, super::NOSE.y), style, "---");
+    } else {
+        POINTER.count(canvas, &counter, false, |figure| figure.to_string());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;
