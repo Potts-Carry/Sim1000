@@ -12,6 +12,7 @@ use avionics_base::readings::{
 
 use crate::navigation_status::NavigationStatus;
 use crate::radios::{ComRadio, NavRadio, Radios};
+use crate::softkeys::levels::Row;
 
 /// The unit in which altitude and vertical speed are shown. The crew chooses one for both.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -50,4 +51,6 @@ pub struct FlightDisplay {
     pub com_radios: Radios<ComRadio>,
     /// What is flown now, and the way to its end.
     pub navigation: NavigationStatus,
+    /// The labels of the softkeys, which `Levels::row` gives.
+    pub softkeys: Row,
 }
