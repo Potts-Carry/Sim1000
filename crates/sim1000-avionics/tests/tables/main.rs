@@ -13,6 +13,8 @@ mod pages;
 #[cfg(test)]
 mod requirements;
 #[cfg(test)]
+mod scales;
+#[cfg(test)]
 mod softkeys;
 #[cfg(test)]
 mod words;
