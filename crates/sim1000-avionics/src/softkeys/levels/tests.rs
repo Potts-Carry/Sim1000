@@ -166,3 +166,14 @@ fn an_option_brings_its_key_and_takes_the_place_of_another() {
     assert_eq!(levels.row(all).unwrap()[5].unwrap().label, "PRECIP");
     assert_eq!(levels.row(plain).unwrap()[5].unwrap().label, "NEXRAD");
 }
+
+#[test]
+fn a_clock_that_was_set_back_lets_a_level_go_back_in_its_time() {
+    let mut levels = flight(NORMAL);
+    levels.press(4, at(1_000), plain).unwrap();
+    levels.advance(at(10)).unwrap();
+    levels.advance(at(54)).unwrap();
+    assert_eq!(levels.open(), "PFD Opt");
+    levels.advance(at(55)).unwrap();
+    assert_eq!(levels.open(), TOP);
+}

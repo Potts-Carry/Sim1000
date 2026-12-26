@@ -1,0 +1,282 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What the unit of the flight display knows and remembers, step by step.
+//!
+//! It changes in a step and nowhere else, so a picture of it can be drawn twice, late or not at all,
+//! and a flight that is taken back repeats itself.
+//!
+//! Not here yet: a unit for the other display, the choice of another sensor, the radios' knobs, what the
+//! audio panel says of who transmits, the station that a radio hears, and most of what the softkeys do.
+//! Such a key is there and subdued, as one that does nothing now.
+
+use avionics_base::laws;
+use avionics_base::readings::{
+    AltimeterSetting, Bearing, Degrees, Feet, Message, Radio, Range, Reading, Readings, Told,
+    UnitKind,
+};
+use avionics_base::time::Time;
+
+use crate::flight_display::FlightDisplay;
+use crate::radios::Frequencies;
+use crate::softkeys::levels::{KeyState, Levels};
+use crate::softkeys::{Display, Key, Kind, NORMAL, SoftkeysError};
+
+/// What a hand does on the bezel of a display.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Act {
+    /// Presses the softkey in this slot, counted from 1 at the left.
+    Softkey(u8),
+    /// Turns the large ring of the knob for course and altimeter by so many clicks, to the right positive.
+    AltimeterSetting(i8),
+}
+
+/// What a crew can choose for the altimeter setting, both ends among it, and what it begins with.
+/// Basis: assumed; no original says how far the knob goes.
+const INCHES: [u16; 2] = [2_600, 3_200];
+const HECTOPASCALS: [u16; 2] = [880, 1_084];
+const STANDARD_INCHES: u16 = 2_992;
+const STANDARD_HECTOPASCALS: u16 = 1_013;
+/// Hectopascals in a hundredth of an inch of mercury.
+const HECTOPASCALS_IN_ONE: f64 = 0.338_639;
+
+/// What the altitude can be when the altimeter is set. It is no limit of the aircraft. Basis: assumed.
+const ALTITUDE_FT: Option<Range<Feet>> = Range::new(-4_000.0, 62_000.0);
+/// Every direction there is.
+const ROUND: Option<Range<Bearing>> = Range::new(0.0, 360.0);
+
+/// The unit in which the altimeter is set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum PressureUnit {
+    Inches,
+    Hectopascals,
+}
+
+/// The unit of the flight display.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FlightUnit {
+    shown: FlightDisplay,
+    levels: Levels,
+    /// It stays while the setting is that of the standard atmosphere.
+    pressure: PressureUnit,
+}
+
+impl FlightUnit {
+    /// A unit that gets its power `now`. It knows nothing yet.
+    #[must_use]
+    pub fn new(now: Time) -> Self {
+        Self {
+            shown: FlightDisplay {
+                altimeter: AltimeterSetting::InchesOfMercury {
+                    hundredths: STANDARD_INCHES,
+                },
+                ..FlightDisplay::default()
+            },
+            levels: Levels::new(Display::Flight, NORMAL, now),
+            pressure: PressureUnit::Inches,
+        }
+    }
+
+    /// What its screen shows.
+    #[must_use]
+    pub const fn shown(&self) -> &FlightDisplay {
+        &self.shown
+    }
+
+    /// Goes on to what the units say at `now`, after the crew has done `acts`, the first of them first.
+    ///
+    /// There is an error only when the table of the softkeys in the build cannot be used. Everything
+    /// else is up to date then too, and there are no softkeys.
+    pub fn step(
+        &mut self,
+        now: Time,
+        readings: &Readings<'_>,
+        acts: impl IntoIterator<Item = Act>,
+    ) -> Result<(), SoftkeysError> {
+        let mut keys = self.levels.advance(now);
+        for act in acts {
+            match act {
+                Act::Softkey(slot) => keys = keys.and(self.press(slot, now)),
+                Act::AltimeterSetting(clicks) => self.turn_setting(clicks),
+            }
+        }
+        self.read(now, readings);
+        let row = keys.and_then(|()| self.levels.row(|key| self.state(key)));
+        self.shown.softkeys = row.unwrap_or_default();
+        row.map(|_| ())
+    }
+
+    fn read(&mut self, now: Time, readings: &Readings<'_>) {
+        let shown = &mut self.shown;
+        shown.attitude = first(readings.attitude, UnitKind::Attitude, now);
+        shown.heading = first(readings.heading, UnitKind::Attitude, now).magnetic;
+        let air = first(readings.air, UnitKind::AirData, now);
+        shown.airspeed = air.airspeed;
+        shown.vertical_speed = air.vertical_speed;
+        shown.altitude = altitude(air.pressure_altitude, shown.altimeter);
+        let track = first(readings.track, UnitKind::SatelliteReceiver, now).true_track;
+        let variation = readings.variation.map(|told| told.read_at(now));
+        shown.track = magnetic(track, variation.unwrap_or_default().east);
+        let tuned = |kind, number| tuned(&told(readings.radios, kind, number, now));
+        shown.navigation_radios.first.frequencies = tuned(UnitKind::Nav, 1);
+        shown.navigation_radios.second.frequencies = tuned(UnitKind::Nav, 2);
+        shown.com_radios.first.frequencies = tuned(UnitKind::Com, 1);
+        shown.com_radios.second.frequencies = tuned(UnitKind::Com, 2);
+    }
+
+    fn press(&mut self, slot: u8, now: Time) -> Result<(), SoftkeysError> {
+        let before = *self;
+        let Some(key) = self.levels.press(slot, now, |key| before.state(key))? else {
+            return Ok(());
+        };
+        match key.label {
+            INCHES_KEY => self.choose(PressureUnit::Inches),
+            HECTOPASCALS_KEY => self.choose(PressureUnit::Hectopascals),
+            STANDARD_KEY => {
+                self.shown.altimeter = AltimeterSetting::Standard;
+                self.levels.close(now);
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// How a key stands.
+    fn state(&self, key: &Key<'_>) -> KeyState {
+        let chosen = |unit| {
+            if self.pressure == unit {
+                KeyState::On
+            } else {
+                KeyState::Ready
+            }
+        };
+        match (key.label, key.kind) {
+            // Nothing that is an option is installed yet.
+            _ if key.needs.is_some() => KeyState::Missing,
+            (INCHES_KEY, _) => chosen(PressureUnit::Inches),
+            (HECTOPASCALS_KEY, _) => chosen(PressureUnit::Hectopascals),
+            (STANDARD_KEY, _) => KeyState::Ready,
+            // It needs more messages than its window holds, and there are none.
+            (MESSAGES_KEY, _) => KeyState::Unavailable,
+            (_, Kind::Level(_)) => KeyState::Ready,
+            _ => KeyState::Unavailable,
+        }
+    }
+
+    /// Goes over to another unit, with the setting as near to what it was as that unit has it.
+    fn choose(&mut self, unit: PressureUnit) {
+        self.pressure = unit;
+        self.shown.altimeter = match (self.shown.altimeter, unit) {
+            (AltimeterSetting::InchesOfMercury { hundredths }, PressureUnit::Hectopascals) => {
+                let whole = f64::from(hundredths) * HECTOPASCALS_IN_ONE + 0.5;
+                AltimeterSetting::Hectopascals {
+                    whole: whole as u16,
+                }
+            }
+            (AltimeterSetting::Hectopascals { whole }, PressureUnit::Inches) => {
+                let hundredths = f64::from(whole) / HECTOPASCALS_IN_ONE + 0.5;
+                AltimeterSetting::InchesOfMercury {
+                    hundredths: hundredths as u16,
+                }
+            }
+            (as_it_was, _) => as_it_was,
+        };
+    }
+
+    /// Turns the setting. From that of the standard atmosphere it goes on from there. Basis: assumed.
+    fn turn_setting(&mut self, clicks: i8) {
+        let turned = |from: u16, [least, greatest]: [u16; 2]| {
+            from.saturating_add_signed(i16::from(clicks))
+                .clamp(least, greatest)
+        };
+        self.shown.altimeter = match (self.shown.altimeter, self.pressure) {
+            (AltimeterSetting::InchesOfMercury { hundredths }, _) => {
+                AltimeterSetting::InchesOfMercury {
+                    hundredths: turned(hundredths, INCHES),
+                }
+            }
+            (AltimeterSetting::Hectopascals { whole }, _) => AltimeterSetting::Hectopascals {
+                whole: turned(whole, HECTOPASCALS),
+            },
+            (AltimeterSetting::Standard, PressureUnit::Inches) => {
+                AltimeterSetting::InchesOfMercury {
+                    hundredths: turned(STANDARD_INCHES, INCHES),
+                }
+            }
+            (AltimeterSetting::Standard, PressureUnit::Hectopascals) => {
+                AltimeterSetting::Hectopascals {
+                    whole: turned(STANDARD_HECTOPASCALS, HECTOPASCALS),
+                }
+            }
+        };
+    }
+}
+
+const INCHES_KEY: &str = "IN";
+const HECTOPASCALS_KEY: &str = "HPA";
+const STANDARD_KEY: &str = "STD Baro";
+const MESSAGES_KEY: &str = "CAS";
+
+/// What unit `number` of its `kind` says at `now`. Without a message nothing is known.
+pub(crate) fn told<T: Told + Default>(
+    messages: &[Message<T>],
+    kind: UnitKind,
+    number: u8,
+    now: Time,
+) -> T {
+    let mut messages = messages.iter();
+    let its = messages.find(|told| {
+        let unit = told.from().unit();
+        unit.kind == kind && unit.number == number
+    });
+    its.map(|told| told.read_at(now)).unwrap_or_default()
+}
+
+/// What the first unit of its `kind` says, which this display goes by. The standby instrument
+/// measures the same and is none of them.
+fn first<T: Told + Default>(messages: &[Message<T>], kind: UnitKind, now: Time) -> T {
+    told(messages, kind, 1, now)
+}
+
+/// What a radio is tuned to, when both of its frequencies are known.
+fn tuned(radio: &Radio) -> Option<Frequencies> {
+    let (active, standby) = (radio.active.valid()?, radio.standby.valid()?);
+    // A whole number in kilohertz, but for how the host has reckoned it.
+    let [active, standby] = [active, standby].map(|frequency| (frequency.0 + 0.5) as u32);
+    Some(Frequencies { active, standby })
+}
+
+/// The altitude at the pressure altitude `pressure`, when the altimeter is set to `setting`.
+fn altitude(pressure: Reading<Feet>, setting: AltimeterSetting) -> Reading<Feet> {
+    let Some(range) = ALTITUDE_FT else {
+        return Reading::no_data();
+    };
+    pressure.map(range, |pressure| {
+        laws::altitude(pressure, setting).map_or(f64::NAN, |altitude| altitude.0)
+    })
+}
+
+/// A direction from magnetic north, which lies `variation` to the east of true north.
+fn magnetic(direction: Reading<Bearing>, variation: Reading<Degrees>) -> Reading<Bearing> {
+    let (Some(range), Some(variation)) = (ROUND, variation.valid()) else {
+        // Without the variation a direction from the other north is not known.
+        return match direction.valid() {
+            Some(_) => Reading::no_data(),
+            None => direction,
+        };
+    };
+    direction.map(range, |direction| {
+        let turned = direction.0 - variation.0;
+        if turned < 0.0 {
+            // Next to a whole turn the sum may be rounded up to it.
+            let whole = turned + 360.0;
+            if whole < 360.0 { whole } else { 0.0 }
+        } else if turned >= 360.0 {
+            turned - 360.0
+        } else {
+            turned
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests;

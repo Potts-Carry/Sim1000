@@ -1,0 +1,278 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+extern crate std;
+
+use core::time::Duration;
+use std::vec::Vec;
+
+use avionics_base::readings::{
+    AirData, Failure, FeetPerMinute, Kilohertz, Knots, Message, Part, Quantity, State, Track, Unit,
+    Variation,
+};
+
+use super::*;
+use crate::softkeys::levels::Look;
+
+fn at(millis: u64) -> Time {
+    Time::START.after(Duration::from_millis(millis))
+}
+
+fn is<Q: Quantity>(value: f64) -> Reading<Q> {
+    Reading::measured(value, Range::new(value - 1.0, value + 1.0).unwrap())
+}
+
+/// Air data of this unit at a second: 100 kt, 4 000 ft at the pressure of the standard atmosphere,
+/// climbing.
+fn air(kind: UnitKind, number: u8) -> Message<AirData> {
+    let air = AirData {
+        airspeed: is::<Knots>(100.0 * f64::from(number)),
+        pressure_altitude: is::<Feet>(4_000.0),
+        vertical_speed: is::<FeetPerMinute>(500.0),
+        ..AirData::default()
+    };
+    Message::measured(at(1_000), kind, number, air)
+}
+
+/// Goes on to `now` with the same air data.
+fn fly(unit: &mut FlightUnit, now: Time, acts: &[Act]) {
+    let air = [air(UnitKind::AirData, 1)];
+    let readings = Readings {
+        air: &air,
+        ..Readings::NONE
+    };
+    unit.step(now, &readings, acts.iter().copied()).unwrap();
+}
+
+/// A unit that has done `acts` in its step at a second.
+fn after(acts: &[Act]) -> FlightUnit {
+    let mut unit = FlightUnit::new(at(980));
+    fly(&mut unit, at(1_000), acts);
+    unit
+}
+
+fn keys(slots: &[u8]) -> Vec<Act> {
+    slots.iter().copied().map(Act::Softkey).collect()
+}
+
+fn altitude_of(unit: &FlightUnit) -> f64 {
+    unit.shown().altitude.valid().unwrap().0
+}
+
+const fn inches(hundredths: u16) -> AltimeterSetting {
+    AltimeterSetting::InchesOfMercury { hundredths }
+}
+
+const fn hectopascals(whole: u16) -> AltimeterSetting {
+    AltimeterSetting::Hectopascals { whole }
+}
+
+#[test]
+fn what_is_too_old_is_not_shown() {
+    let mut unit = FlightUnit::new(at(0));
+    fly(&mut unit, at(1_400), &[]);
+    assert_eq!(unit.shown().airspeed.valid(), Some(Knots(100.0)));
+    fly(&mut unit, at(1_600), &[]);
+    assert_eq!(unit.shown().airspeed.state(), State::NoData);
+    fly(&mut unit, at(2_100), &[]);
+    let silent = State::Failed(Failure::Silent);
+    assert_eq!(unit.shown().airspeed.state(), silent);
+    assert_eq!(unit.shown().altitude.state(), silent);
+    // What nobody has said has not failed.
+    assert_eq!(unit.shown().heading.state(), State::NoData);
+}
+
+/// [2: SYS-027]
+#[test]
+fn the_knob_turns_the_setting_and_the_altitude_goes_with_it() {
+    let unit = after(&[]);
+    assert_eq!(unit.shown().altimeter, inches(2_992));
+    assert!((altitude_of(&unit) - 4_000.0).abs() < 0.01);
+    let unit = after(&[Act::AltimeterSetting(10), Act::AltimeterSetting(-2)]);
+    assert_eq!(unit.shown().altimeter, inches(3_000));
+    // Near the ground an inch is a little less than a thousand feet.
+    assert!((altitude_of(&unit) - 4_074.0).abs() < 1.0);
+    let ends = [(127, 3_200), (-128, 2_600)];
+    for (clicks, end) in ends {
+        let unit = after(&[Act::AltimeterSetting(clicks); 9]);
+        assert_eq!(unit.shown().altimeter, inches(end));
+    }
+}
+
+/// [2: SYS-196, SYS-197]
+#[test]
+fn the_setting_goes_over_to_the_unit_that_is_chosen() {
+    let bars = |unit: &FlightUnit| {
+        let [_, inches, hectopascals, ..] = unit.shown().softkeys;
+        [inches, hectopascals].map(|key| key.unwrap().bar)
+    };
+    let mut acts = keys(&[4, 6]);
+    assert_eq!(bars(&after(&acts)), [Some(true), Some(false)]);
+    acts.extend(keys(&[3]));
+    let unit = after(&acts);
+    assert_eq!(unit.shown().altimeter, hectopascals(1_013));
+    assert_eq!(bars(&unit), [Some(false), Some(true)]);
+    acts.push(Act::AltimeterSetting(-3));
+    assert_eq!(after(&acts).shown().altimeter, hectopascals(1_010));
+    acts.extend(keys(&[2]));
+    assert_eq!(after(&acts).shown().altimeter, inches(2_983));
+    // The scale of the altitude stays as it is.
+    assert_eq!(after(&acts).shown().height_unit, Default::default());
+}
+
+/// [2: SYS-198, PFD-044]
+#[test]
+fn the_standard_setting_goes_back_to_the_first_level() {
+    let mut acts = keys(&[4, 7]);
+    let unit = after(&acts);
+    assert_eq!(unit.shown().altimeter, AltimeterSetting::Standard);
+    let [first, ..] = unit.shown().softkeys;
+    assert_eq!(first.unwrap().label, "CAS");
+    // The knob goes on from there, in the unit that was chosen before.
+    acts.push(Act::AltimeterSetting(1));
+    assert_eq!(after(&acts).shown().altimeter, inches(2_993));
+    let mut acts = keys(&[4, 6, 3, 11, 7]);
+    acts.push(Act::AltimeterSetting(1));
+    assert_eq!(after(&acts).shown().altimeter, hectopascals(1_014));
+}
+
+/// [2: SYS-151, SYS-152, SYS-153]
+#[test]
+fn a_key_opens_its_level_and_one_without_work_does_nothing() {
+    let first = |unit: &FlightUnit| {
+        let [first, ..] = unit.shown().softkeys;
+        first.unwrap().label
+    };
+    let mut unit = after(&keys(&[2]));
+    assert_eq!(first(&unit), "Layout");
+    fly(&mut unit, at(45_000), &[]);
+    assert_eq!(first(&unit), "Layout");
+    fly(&mut unit, at(46_000), &[]);
+    assert_eq!(first(&unit), "CAS");
+    // CAS, CDI, Ident, Alerts and a blank slot.
+    let unit = after(&keys(&[1, 6, 9, 12, 7]));
+    let idle = after(&[]);
+    assert_eq!(unit, idle);
+    let [cas, map, .., alerts] = idle.shown().softkeys;
+    assert_eq!(cas.unwrap().look, Look::Subdued);
+    assert_eq!(map.unwrap().look, Look::Plain);
+    assert_eq!(alerts.unwrap().look, Look::Subdued);
+}
+
+/// The standby instrument measures the same, and the second unit is that of the other display.
+#[test]
+fn only_the_first_unit_of_its_kind_is_shown() {
+    let mut unit = FlightUnit::new(at(980));
+    let others = [air(UnitKind::Standby, 1), air(UnitKind::AirData, 2)];
+    let readings = Readings {
+        air: &others,
+        ..Readings::NONE
+    };
+    unit.step(at(1_000), &readings, []).unwrap();
+    assert_eq!(unit.shown().airspeed.state(), State::NoData);
+    let all = [others[0], others[1], air(UnitKind::AirData, 1)];
+    let readings = Readings {
+        air: &all,
+        ..Readings::NONE
+    };
+    unit.step(at(1_020), &readings, []).unwrap();
+    assert_eq!(unit.shown().airspeed.valid(), Some(Knots(100.0)));
+}
+
+/// The track that is shown when the receiver has this one from true north.
+fn track(from_true: f64, east: Reading<Degrees>) -> Reading<Bearing> {
+    let track = Track {
+        true_track: is(from_true),
+        ..Track::default()
+    };
+    let receiver = Unit {
+        kind: UnitKind::SatelliteReceiver,
+        number: 1,
+    };
+    let track = [Message::measured(at(1_000), receiver.kind, 1, track)];
+    let field = Variation { east };
+    let field = Message::worked_out(Part::FieldModel, receiver, at(1_000), [], field);
+    let readings = Readings {
+        track: &track,
+        variation: Some(field),
+        ..Readings::NONE
+    };
+    let mut unit = FlightUnit::new(at(980));
+    unit.step(at(1_000), &readings, []).unwrap();
+    unit.shown().track
+}
+
+#[test]
+fn the_track_is_shown_from_magnetic_north() {
+    for (from_true, east, shown) in [
+        (90.0, 12.0, 78.0),
+        (5.0, 12.0, 353.0),
+        (355.0, -12.0, 7.0),
+        (12.0, 12.0, 0.0),
+        (0.0, 1e-20, 0.0),
+    ] {
+        let there = track(from_true, is(east)).valid().unwrap().0;
+        assert!((there - shown).abs() < 1e-9, "{from_true} {east}: {there}");
+    }
+    assert_eq!(track(90.0, Reading::no_data()).state(), State::NoData);
+}
+
+#[test]
+fn the_radios_are_as_they_were_told_last() {
+    let radio = |kind, number, active, standby| {
+        let radio = Radio {
+            active: is::<Kilohertz>(active),
+            standby,
+        };
+        Message::measured(at(0), kind, number, radio)
+    };
+    let radios = [
+        radio(UnitKind::Com, 2, 118_004.999_9, is(121_500.0)),
+        radio(UnitKind::Nav, 1, 110_800.0, is(117_000.000_1)),
+        // One that does not know what it changes to next.
+        radio(UnitKind::Com, 1, 119_800.0, Reading::no_data()),
+    ];
+    let readings = Readings {
+        radios: &radios,
+        ..Readings::NONE
+    };
+    let mut unit = FlightUnit::new(at(0));
+    unit.step(at(20), &readings, []).unwrap();
+    let shown = unit.shown();
+    let on = |active, standby| Some(Frequencies { active, standby });
+    let nav = shown.navigation_radios;
+    assert_eq!(nav.first.frequencies, on(110_800, 117_000));
+    assert_eq!(nav.second.frequencies, None);
+    assert_eq!(shown.com_radios.first.frequencies, None);
+    assert_eq!(shown.com_radios.second.frequencies, on(118_005, 121_500));
+    // One that has not been heard for long is crossed out.
+    unit.step(at(2_100), &readings, []).unwrap();
+    assert_eq!(unit.shown().com_radios.second.frequencies, None);
+}
+
+/// Numbers that are none do not get past the unit.
+#[test]
+fn what_is_no_number_is_not_shown() {
+    fn wrong<Q: Quantity>(value: f64) -> Reading<Q> {
+        Reading::measured(value, Range::new(-1e9, 1e9).unwrap())
+    }
+    for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        let air = AirData {
+            airspeed: wrong(value),
+            pressure_altitude: wrong(value),
+            vertical_speed: wrong(value),
+            ..AirData::default()
+        };
+        let air = [Message::measured(at(1_000), UnitKind::AirData, 1, air)];
+        let readings = Readings {
+            air: &air,
+            ..Readings::NONE
+        };
+        let mut unit = FlightUnit::new(at(980));
+        unit.step(at(1_000), &readings, []).unwrap();
+        let shown = unit.shown();
+        assert_eq!(shown.airspeed.valid(), None, "{value}");
+        assert_eq!(shown.altitude.valid(), None, "{value}");
+        assert_eq!(shown.vertical_speed.valid(), None, "{value}");
+        assert_eq!(track(90.0, wrong(value)).valid(), None, "{value}");
+    }
+}

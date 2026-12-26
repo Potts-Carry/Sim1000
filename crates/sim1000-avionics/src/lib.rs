@@ -9,6 +9,7 @@
 
 pub mod alerts;
 pub mod controls;
+pub mod deck;
 pub mod flight_display;
 pub mod gauges;
 pub mod navigation_status;
@@ -16,5 +17,6 @@ pub mod pages;
 pub mod radios;
 pub mod scales;
 pub mod softkeys;
+pub mod unit;
 pub mod unusual_attitude;
 pub mod voices;

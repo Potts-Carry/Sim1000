@@ -87,9 +87,18 @@ impl Levels {
         }
     }
 
+    /// Goes back to the first level, as after a key that does so by itself.
+    pub const fn close(&mut self, now: Time) {
+        self.open = TOP;
+        self.used = now;
+    }
+
     /// Goes back a level when the open one has not been used for [`LEVEL_TIME`]. The level before then
     /// has the same time.
+    ///
+    /// When the clock was set back the time begins anew.
     pub fn advance(&mut self, now: Time) -> Result<(), SoftkeysError> {
+        self.used = self.used.min(now);
         for _ in 0..DEEPEST {
             let unused = now.since(self.used).unwrap_or_default();
             if self.open == TOP || unused < LEVEL_TIME {
