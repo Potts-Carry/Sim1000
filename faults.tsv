@@ -1,0 +1,5 @@
+sim1000-avionics	unusual_attitude.rs	const MARGIN: f64 = 2.0;	const MARGIN: f64 = 0.0;
+sim1000-avionics	unusual_attitude.rs	const MARGIN: f64 = 2.0;	const MARGIN: f64 = 2.5;
+sim1000-avionics	unusual_attitude.rs	pitch < DOWN + within	pitch < DOWN
+sim1000-avionics	unusual_attitude.rs	bank.abs() > BANK - within	bank.abs() > BANK
+sim1000-avionics	unit.rs	&shown.attitude, shown.is_unusual)	&shown.attitude, false)
