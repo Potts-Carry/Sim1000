@@ -96,11 +96,11 @@ impl MultiFunctionUnit {
         for act in acts {
             let done = match act {
                 Act::Softkey(slot) => self.press(slot, now, counted),
-                Act::LargeFms(clicks) => self.turn_large(clicks, now),
+                Act::LargeFms(clicks) => self.turn_large(clicks, now, &counted.utility),
                 Act::SmallFms(clicks) => self.turn_small(clicks, now, &counted.utility),
                 Act::Menu => self.open_menu(),
                 Act::Clear => {
-                    self.clear(now);
+                    self.clear(now, &counted.utility);
                     Ok(())
                 }
                 Act::ClearReleased => {
@@ -226,12 +226,12 @@ impl MultiFunctionUnit {
     }
 
     /// Presses the key that takes back: a menu closes, and otherwise what is entered at the cursor goes.
-    fn clear(&mut self, now: Time) {
+    fn clear(&mut self, now: Time, utility: &Utility) {
         self.clear_held = Some(now);
         if self.shown.menu.take().is_none()
             && let Some(cursor) = &mut self.cursor
         {
-            cursor.entry = None;
+            cursor.clear(utility);
         }
     }
 
@@ -259,10 +259,10 @@ impl MultiFunctionUnit {
         }
     }
 
-    fn turn_large(&mut self, clicks: i8, now: Time) -> Result<(), DeckError> {
+    fn turn_large(&mut self, clicks: i8, now: Time, utility: &Utility) -> Result<(), DeckError> {
         match &mut self.cursor {
             Some(cursor) if self.shown.menu.is_none() => {
-                cursor.large(clicks);
+                cursor.large(clicks, utility);
                 Ok(())
             }
             _ => self.turn(clicks, now, Self::go_to_group),
