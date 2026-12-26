@@ -1,0 +1,44 @@
+sim1000-avionics	navigation_source.rs	full: Degrees(10.0)	full: Degrees(12.0)
+sim1000-avionics	navigation_source.rs	across: Degrees(1.0)	across: Degrees(2.0)
+sim1000-avionics	navigation_source.rs	const FIRST_COURSE: u16 = 360	const FIRST_COURSE: u16 = 1
+sim1000-avionics	navigation_source.rs	Source::Satellites => Source::Radio(Which::First),	Source::Satellites => Source::Radio(Which::Second),
+sim1000-avionics	navigation_source.rs	Source::Radio(Which::Second) => Source::Satellites,	Source::Radio(Which::Second) => Source::Radio(Which::First),
+sim1000-avionics	navigation_source.rs	.saturating_add(i32::from(clicks))	.saturating_sub(i32::from(clicks))
+sim1000-avionics	navigation_source.rs	!= Some(Heard::Vor)	== Some(Heard::Nothing)
+sim1000-avionics	navigation_source.rs	radial.0 + 180.5	radial.0 + 0.5
+sim1000-avionics	navigation_source.rs	radial.0 + 180.5	radial.0 + 180.0
+sim1000-avionics	navigation_source.rs	Which::Second => (which, &mut self.second)	Which::Second => (which, &mut self.first)
+sim1000-avionics	navigation_source.rs	Some(Way::To) => Some(Leads::To)	Some(Way::To) => Some(Leads::From)
+sim1000-avionics	navigation_source.rs	Some(Way::Inbound | Way::Against | Way::Neither) | None => None	Some(Way::Inbound | Way::Against | Way::Neither) => Some(Leads::To), None => None
+sim1000-avionics	navigation_source.rs	Some(Heard::Localizer) => signal.beam,	Some(Heard::Localizer) => along.deflection,
+sim1000-avionics	navigation_source.rs	signal.is_of(tuned)	signal.khz.valid().is_some()
+sim1000-avionics	navigation_source.rs	Which::Second => 2	Which::Second => 1
+sim1000-avionics	navigation_source.rs	khz + 0.5	khz
+sim1000-avionics	navigation_source.rs	1_081..1_120	1_080..1_180
+sim1000-avionics	navigation_source.rs	tenths & 1 == 1	tenths & 1 == 0
+sim1000-avionics	navigation_source.rs	signal.letters.known()?	signal.letters.known().unwrap_or_default()
+sim1000-avionics	tuning.rs	            self.nav.boxed = which;	
+sim1000-avionics	tuning.rs	        if self.source == source {\n            return;\n        }\n	
+sim1000-avionics	tuning.rs	Source::Radio(which) => Some(which),	Source::Radio(_) => None,
+sim1000-avionics	tuning.rs	filter(|(khz, _)| Some(*khz) == active)	filter(|_| active.is_some())
+sim1000-avionics	tuning.rs	nav.second.station = self.nav.second	nav.second.station = self.nav.first
+sim1000-avionics	deck.rs	            self.tuning.go_by(unit.source());\n	
+sim1000-avionics	deck.rs	                        | Act::SelectedCourse(_)\n	
+sim1000-avionics	deck.rs	                        | Act::PushCourse\n	
+sim1000-avionics	unit.rs	SOURCE_KEY => self.courses.choose(),	SOURCE_KEY => {}
+sim1000-avionics	unit.rs	(STANDARD_KEY | SOURCE_KEY, _)	(STANDARD_KEY, _)
+sim1000-avionics	unit.rs	            courses: Courses::default(),	            courses: { let mut one = Courses::default(); one.choose(); one },
+sim1000-cockpit	hands.rs	Ring::Small => Act::SelectedCourse(near(clicks))	Ring::Small => Act::AltimeterSetting(near(clicks))
+sim1000-cockpit	hands.rs	        (Control::Knob(TwoRings::SettingAndCourse, _), Movement::Press) => Act::PushCourse,\n	
+sim1000	flight_display/compass/course.rs	Source::Radio(_) => GREEN	Source::Radio(_) => MAGENTA
+sim1000	flight_display/compass/course.rs	=> "LOC2"	=> "LOC1"
+sim1000	flight_display/compass/course.rs	Source::Satellites => "DTK"	Source::Satellites => "CRS"
+sim1000	flight_display/compass/course.rs	== Source::Radio(Which::Second)	!= Source::Satellites
+sim1000	flight_display/compass/course.rs	angle.to_radians()	-angle.to_radians()
+sim1000	flight_display/compass/course.rs	.clamp(-STOP, STOP)	.clamp(-62.8, 62.8)
+sim1000	flight_display/compass/course.rs	deviation as f32 * one	-deviation as f32 * one
+sim1000	flight_display/compass/course.rs	Leads::To => -1.0	Leads::To => 1.0
+sim1000	flight_display/compass/course.rs	{:03}\u{b0}	{}\u{b0}
+sim1000	flight_display/compass/course.rs	two(canvas, x, [-BAR, BAR], colour)	two(canvas, 0.0, [-BAR, BAR], colour)
+sim1000	flight_display/compass.rs	f32::from(shown.course.degrees) - heading	f32::from(shown.course.degrees)
+sim1000	flight_display/compass.rs	    course::figures(canvas, &shown.course);\n	

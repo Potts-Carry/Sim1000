@@ -1,0 +1,19 @@
+name: Faults
+on:
+  push:
+    branches: [try-faults-station-letters]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+jobs:
+  faults:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - name: Write the lock
+        run: cargo metadata --format-version 1 > /dev/null
+      - name: Every fault
+        run: python3 -X utf8 faults.py faults.tsv
