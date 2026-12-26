@@ -1,0 +1,15 @@
+sim1000-avionics	user_points.rs	self.0.retain(|point| !point.is_temporary);	
+sim1000-avionics	user_points.rs	!ident.is_empty() && at.is_on_earth()	at.is_on_earth()
+sim1000-avionics	user_points.rs	!ident.is_empty() && at.is_on_earth()	!ident.is_empty()
+sim1000-avionics	user_page.rs	1.. => *is_yes = false,	1.. => {}
+sim1000-avionics	user_page.rs	self.large(0, points);	
+sim1000-avionics	user_page.rs	place.saturating_add(1).saturating_sub(LINES)	place.saturating_sub(LINES)
+sim1000-avionics	user_page.rs	cursor.field = Field::Name;	
+sim1000-avionics	user_page.rs	&& cursor.entry.take().is_none()	&& true
+sim1000-avionics	multi_function_unit.rs	            self.user.leave();	
+sim1000-avionics	deck.rs	            self.counted.points.lose_power();	
+sim1000	place.rs	let hundredths = (degrees.abs() * 6_000.0).round();	let hundredths = degrees.abs() * 6_000.0;
+sim1000	multi_function_display/user_page.rs	.is_some_and(|point| point.is_temporary)	.is_some()
+sim1000	multi_function_display/user_page.rs	Field::Listed(shown.above + line)	Field::Listed(line)
+sim1000	multi_function_display/user_page.rs	(high - thumb) * above / (all - lines)	0.0
+sim1000	multi_function_display/question.rs	NO_X, !is_yes)	NO_X, is_yes)
