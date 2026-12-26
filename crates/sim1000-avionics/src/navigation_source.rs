@@ -6,6 +6,7 @@
 //! has without one, which is a course and nothing beside it.
 
 use avionics_base::course::{self, Rule, Way};
+use avionics_base::memory::Ident;
 use avionics_base::readings::{Degrees, Heard, Kilohertz, NavSignal, Radio, Readings, UnitKind};
 use avionics_base::time::Time;
 
@@ -185,6 +186,16 @@ fn heard(readings: &Readings<'_>, which: Which, now: Time) -> Option<NavSignal> 
     // One that listens on two frequencies says something of each.
     let mut its = its.map(|told| told.read_at(now));
     its.find(|signal| signal.is_of(tuned))
+}
+
+/// The letters of the station that this radio hears, once they are decoded, and its frequency.
+pub(crate) fn station(
+    readings: &Readings<'_>,
+    which: Which,
+    now: Time,
+) -> Option<(Kilohertz, Ident)> {
+    let signal = heard(readings, which, now)?;
+    Some((signal.khz.valid()?, signal.letters.known()?))
 }
 
 /// Whether a frequency is that of a localizer: from 108.10 to 111.95 MHz those with an odd tenth.

@@ -11,11 +11,12 @@
 
 use core::time::Duration;
 
+use avionics_base::memory::Ident;
 use avionics_base::readings::{Kilohertz, Radio, Readings, Unit, UnitKind};
 use avionics_base::time::Time;
 use avionics_base::tuning::{Channels, Tune};
 
-use crate::navigation_source::Source;
+use crate::navigation_source::{self, Source};
 use crate::radios::{ComRadio, Frequencies, NavRadio, Radios, Which};
 use crate::softkeys::Display;
 use crate::unit::told;
@@ -71,6 +72,8 @@ struct Tuned {
     asked: Option<(Fields, Time)>,
     /// What it is asked for in this step.
     asks: Fields,
+    /// The letters of the station that it hears, and on which frequency.
+    station: Option<(u32, Ident)>,
 }
 
 impl Tuned {
@@ -82,6 +85,13 @@ impl Tuned {
             active: asked.active.unwrap_or(says.active),
             standby: asked.standby.unwrap_or(says.standby),
         })
+    }
+
+    /// The letters beside its active frequency. Those of the station that it goes away from are gone at once.
+    fn station(&self) -> Ident {
+        let active = self.frequencies().map(|frequencies| frequencies.active);
+        let its = self.station.filter(|(khz, _)| Some(*khz) == active);
+        its.map(|(_, letters)| letters).unwrap_or_default()
     }
 
     /// Hears what the radio says at `now`. One that does not know what it has gets nothing either.
@@ -170,6 +180,15 @@ impl Tuning {
             for (radio, number) in pair.each().into_iter().zip([1, 2]) {
                 radio.hear(tuned(&told(readings.radios, kind, number, now)), now);
             }
+        }
+        for (radio, which) in self
+            .nav
+            .each()
+            .into_iter()
+            .zip([Which::First, Which::Second])
+        {
+            let station = navigation_source::station(readings, which, now);
+            radio.station = station.map(|(khz, letters)| (whole(khz), letters));
         }
         for (held, power) in self.held.iter_mut().zip(power) {
             if !power {
@@ -270,6 +289,8 @@ impl Tuning {
     pub(crate) fn show(&self, nav: &mut Radios<NavRadio>, com: &mut Radios<ComRadio>) {
         nav.first.frequencies = self.nav.first.frequencies();
         nav.second.frequencies = self.nav.second.frequencies();
+        nav.first.station = self.nav.first.station();
+        nav.second.station = self.nav.second.station();
         nav.tuned = self.nav.boxed;
         nav.selected = match self.source {
             Source::Radio(which) => Some(which),
@@ -284,9 +305,13 @@ impl Tuning {
 /// What a radio is tuned to, when both of its frequencies are known.
 fn tuned(radio: &Radio) -> Option<Frequencies> {
     let (active, standby) = (radio.active.valid()?, radio.standby.valid()?);
-    // A whole number in kilohertz, but for how the host has reckoned it.
-    let [active, standby] = [active, standby].map(|frequency| (frequency.0 + 0.5) as u32);
+    let [active, standby] = [active, standby].map(whole);
     Some(Frequencies { active, standby })
+}
+
+/// A whole number in kilohertz, which a frequency is but for how the host has reckoned it.
+const fn whole(frequency: Kilohertz) -> u32 {
+    (frequency.0 + 0.5) as u32
 }
 
 #[cfg(test)]
