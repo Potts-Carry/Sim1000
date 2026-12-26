@@ -19,7 +19,7 @@ use sim1000_avionics::selected_altitude::SelectedAltitude;
 use super::Scales;
 use super::tape::{HEIGHT, Pointer, TOP, Tape, room_for_a_sign};
 use crate::FaceError;
-use crate::colours::{BOX, CYAN, FIGURES, NAME, RIM, STRIP, WHITE};
+use crate::colours::{self, BOX, CYAN, FIGURES, NAME, RIM, STRIP, WHITE};
 
 mod glideslope;
 mod marker;
@@ -175,10 +175,14 @@ pub(super) fn draw(
     canvas.fill(UNIT, NAME);
     let [x, y] = UNIT_AT;
     canvas.text(pt(x, y), Text::new(FaceId::Regular, 12.0, CYAN), unit.name);
-    POINTER.body(canvas);
-    POINTER.count(canvas, &counter, minus, |figure| {
-        format!("{:02}", figure.saturating_mul(unit.step))
-    });
+    POINTER.body(canvas, colours::POINTER);
+    POINTER.count(
+        canvas,
+        [colours::POINTER, WHITE],
+        &counter,
+        minus,
+        |figure| format!("{:02}", figure.saturating_mul(unit.step)),
+    );
     if shown.has_other_unit {
         other_unit::present(canvas, shown.unit, altitude * unit.feet);
         if let Some(feet) = selected {

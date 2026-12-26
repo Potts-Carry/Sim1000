@@ -54,6 +54,13 @@ pub const GAUGE_GREEN: Rgba8 = Rgba8::rgb(63, 183, 73);
 pub const GAUGE_AMBER: Rgba8 = Rgba8::rgb(243, 236, 40);
 /// Warning.
 pub const GAUGE_RED: Rgba8 = Rgba8::rgb(232, 28, 37);
+/// The ranges of the airspeed, measured in 02177-03b#fig-2-5, and the amber in #fig-2-53: too low or
+/// too high, and the pointer from the never exceed speed on.
+pub const RANGE_RED: Rgba8 = Rgba8::rgb(241, 68, 34);
+/// Normal flight.
+pub const RANGE_GREEN: Rgba8 = Rgba8::rgb(76, 131, 60);
+/// Caution.
+pub const RANGE_AMBER: Rgba8 = Rgba8::rgb(251, 216, 80);
 /// What is not certain.
 pub const AMBER: Rgba8 = Rgba8::rgb(250, 224, 74);
 /// A frequency that no knob changes now.

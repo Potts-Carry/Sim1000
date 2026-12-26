@@ -5,20 +5,21 @@
 //! Places and sizes are derived: measured in 02177-03b#fig-5-83, which has the original size, to about
 //! half a unit. What is assumed says so.
 //!
-//! Not here yet: the coloured ranges with the red pointer from the never exceed speed on, which belong to
-//! an aircraft, with the amber figures of a trend that crosses it; and the bugs.
+//! Not here yet: the bugs.
 
 use avionics_base::readings::{Knots, Reading};
 use avionics_scales::rolling::Counter;
 use glass_instruments::{Outer, plate};
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Text, pt};
+use sim1000_avionics::airspeed_ranges::OF_172S;
 use sim1000_avionics::scales::Scale;
 
 use super::Scales;
 use super::tape::{HEIGHT, Pointer, TOP, Tape};
 use crate::FaceError;
-use crate::colours::{FIGURES, RIM, STRIP, WHITE};
+use crate::colours::{self, AMBER, FIGURES, RANGE_RED, RIM, STRIP, WHITE};
 
+mod ranges;
 mod trend;
 
 /// The tape, which is also what is crossed out without an airspeed: 02177-03b#tab-1-1.
@@ -69,11 +70,18 @@ pub(super) fn draw(
         .in_cells(WIDE)
         .right();
     let now = speed.max(LEAST) as f32;
+    ranges::draw(canvas, scales, now);
     TAPE.ticks(canvas, scales, now, WHITE)?;
     TAPE.figures(canvas, scales, now, |canvas, y, value| {
         canvas.text(pt(RIGHT, y), style, &format!("{value}"));
     })?;
-    POINTER.body(canvas);
+    let never = f64::from(OF_172S.never_exceed);
+    let ground = if speed < never {
+        colours::POINTER
+    } else {
+        RANGE_RED
+    };
+    POINTER.body(canvas, ground);
     if speed < LEAST {
         // Assumed: the guide says where the indication begins and not what the pointer holds before.
         let style = Text::new(FaceId::Regular, 22.0, WHITE);
@@ -86,7 +94,15 @@ pub(super) fn draw(
         let [from, to] = [now, there].map(|speed| TAPE.held(scales, now, speed));
         trend::draw(canvas, from, to);
     }
-    POINTER.count(canvas, &counter, false, |figure| figure.to_string());
+    let soon = ahead.map_or(speed, |Knots(faster)| speed + faster);
+    let figures = if speed < never && soon >= never {
+        AMBER
+    } else {
+        WHITE
+    };
+    POINTER.count(canvas, [ground, figures], &counter, false, |figure| {
+        figure.to_string()
+    });
     Ok(())
 }
 

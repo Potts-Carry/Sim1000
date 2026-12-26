@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The marks on the scales of the flight instruments: figures, ticks, and how much is in view.
 //!
-//! The coloured ranges of the airspeed belong to an aircraft and are not here.
+//! The coloured ranges of the airspeed belong to an aircraft and are in [`crate::airspeed_ranges`].
 
 use avionics_scales::scales::{Marks, ScalesError, read};
 

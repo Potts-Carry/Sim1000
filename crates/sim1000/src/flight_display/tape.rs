@@ -14,7 +14,7 @@ use sim1000_avionics::scales::Scale;
 
 use super::{NOSE, Scales};
 use crate::FaceError;
-use crate::colours::{LOST, POINTER, WHITE};
+use crate::colours::{LOST, WHITE};
 
 /// The upper edge of both tapes and their height.
 pub(super) const TOP: f32 = 115.0;
@@ -48,10 +48,15 @@ impl Tape {
         NOSE.y - (value - now) * self.field.h / view
     }
 
+    /// Where a mark for `value` stands while `now` is at the pointer, also far beyond the field.
+    pub(super) fn place(&self, scales: &Scales, now: f32, value: f32) -> f32 {
+        self.height(self.view(scales), now, value)
+    }
+
     /// Where a mark for `value` stands while `now` is at the pointer. One beyond the field is held at its
     /// edge.
     pub(super) fn held(&self, scales: &Scales, now: f32, value: f32) -> f32 {
-        let y = self.height(self.view(scales), now, value);
+        let y = self.place(scales, now, value);
         y.clamp(self.field.y, self.field.bottom())
     }
 
@@ -138,7 +143,7 @@ const APART: f32 = 17.6;
 /// is assumed.
 const NEXT: f32 = 25.7;
 
-/// The black pointer with its counter.
+/// The pointer with its counter.
 pub(super) struct Pointer {
     /// From where to where the higher wheels are, across.
     pub(super) main: [f32; 2],
@@ -155,8 +160,8 @@ pub(super) struct Pointer {
 }
 
 impl Pointer {
-    /// Draws the pointer without a figure.
-    pub(super) fn body(&self, canvas: &mut Canvas<'_>) {
+    /// Draws the pointer in the colour `ground`, without a figure.
+    pub(super) fn body(&self, canvas: &mut Canvas<'_>, ground: Rgba8) {
         let [left, seam] = self.main;
         let foot = if self.tip > self.end { self.end } else { left };
         let at = |x: f32, y: f32| pt(x, NOSE.y + y);
@@ -181,9 +186,9 @@ impl Pointer {
             round(e, f, g),
         ];
         let [first, last] = [round(h, a, b), round(g, h, a)];
-        canvas.polygon(&[&first[..], &[b, g], &last].concat(), POINTER);
-        canvas.polygon(&window.concat(), POINTER);
-        canvas.polygon(&notch, POINTER);
+        canvas.polygon(&[&first[..], &[b, g], &last].concat(), ground);
+        canvas.polygon(&window.concat(), ground);
+        canvas.polygon(&notch, ground);
         let [upper_left, upper_right, lower_right, lower_left] = window;
         let mut edge = [&first[..], &[b], &upper_left, &upper_right].concat();
         if self.tip > self.end {
@@ -201,11 +206,12 @@ impl Pointer {
         Rect::new(seam, NOSE.y - DRUM, self.end - seam, 2.0 * DRUM)
     }
 
-    /// Draws what `counter` shows. `name` is how a figure of the lowest wheel is written. With `minus`
+    /// Draws what `counter` shows, in the colour `figures` on `ground`. `name` is how a figure of the lowest wheel is written. With `minus`
     /// a sign stands before the first figure.
     pub(super) fn count<const HIGHER: usize>(
         &self,
         canvas: &mut Canvas<'_>,
+        [ground, figures]: [Rgba8; 2],
         counter: &Counter<HIGHER>,
         minus: bool,
         name: impl Fn(u8) -> String,
@@ -216,21 +222,21 @@ impl Pointer {
             part,
             rest: pt(x, NOSE.y),
             pitch: self.next,
-            style,
+            style: style.coloured(figures),
         };
         wheel.roll(
             canvas,
             counter.lowest.map(|(figure, above)| (name(figure), above)),
         );
-        let clear = Rgba8 { a: 0, ..POINTER };
+        let clear = Rgba8 { a: 0, ..ground };
         let dark = |y: f32| Rect::new(part.x, y, part.w, DARK);
-        canvas.shade(dark(part.y), POINTER, clear);
-        canvas.shade(dark(part.bottom() - DARK), clear, POINTER);
-        let style = Text::new(FaceId::Regular, TALL, WHITE);
+        canvas.shade(dark(part.y), ground, clear);
+        canvas.shade(dark(part.bottom() - DARK), clear, ground);
+        let style = Text::new(FaceId::Regular, TALL, figures);
         let mut x = self.beside;
-        for figures in &counter.higher {
-            let mut figures = shown(figures).peekable();
-            if figures.peek().is_none() {
+        for wheel in &counter.higher {
+            let mut wheel_figures = shown(wheel).peekable();
+            if wheel_figures.peek().is_none() {
                 break;
             }
             let wheel = Window {
@@ -239,7 +245,7 @@ impl Pointer {
                 pitch: NEXT,
                 style,
             };
-            wheel.roll(canvas, figures);
+            wheel.roll(canvas, wheel_figures);
             x -= APART;
         }
         if minus {

@@ -2525,6 +2525,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "sim-pack",
+ "sim1000-avionics",
  "thiserror 2.0.24",
 ]
 
