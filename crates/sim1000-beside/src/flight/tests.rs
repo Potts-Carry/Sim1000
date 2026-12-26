@@ -152,6 +152,7 @@ fn a_hand_on_the_radios_reaches_x_plane_and_nothing_else_does() {
             work(Display::Flight, radio(tuning::Hand::Large(Kind::Com, 1)));
         }
         let tuned = before[1] + 3_000.0;
+        std::thread::sleep(Duration::from_millis(800));
         // As many as there were steps in which it was turned, and the last one has it all.
         let written = until(&mut stand_in, &(standby.clone(), tuned));
         assert!(written.iter().all(|(path, _)| *path == standby));

@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+name: Working tree
+on:
+  push:
+    branches: [try-wip-stall]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [lint, test]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          components: clippy, rustfmt
+      - name: Look
+        run: |
+          cargo fmt; git diff | sed 's/^/FMT /'
+          bash scripts/check-source.sh
+          if [ ${{ matrix.what }} = lint ]; then cargo clippy --locked --workspace --all-targets -- -D warnings; else cargo test --locked --workspace --no-fail-fast; fi
