@@ -135,14 +135,22 @@ impl Courses {
         }
     }
 
+    /// What the radio that is the source hears.
+    pub(crate) fn signal(&self, now: Time, readings: &Readings<'_>) -> Option<NavSignal> {
+        match self.source {
+            Source::Satellites => None,
+            Source::Radio(which) => heard(readings, which, now),
+        }
+    }
+
     /// The course as it is shown at `now`.
     pub(crate) fn shown(mut self, now: Time, readings: &Readings<'_>) -> Course {
         let source = self.source;
+        let signal = self.signal(now, readings).unwrap_or_default();
         let Some((which, degrees)) = self.chosen() else {
             return Course::default();
         };
         let degrees = *degrees;
-        let signal = heard(readings, which, now).unwrap_or_default();
         let along = course::along(&signal, Degrees(f64::from(degrees)), RADIAL);
         // As in a mechanical indicator the beam alone moves the bar, whatever course is selected. So the
         // front course is to be selected on the back course too: 02177-03b#s7-4-backcourse-mode-bc.

@@ -3,7 +3,7 @@
 extern crate std;
 
 use avionics_base::readings::{
-    Deflection, Display as Supply, Fact, Message, Quantity, Range, Reading, Volts,
+    Deflection, Display as Supply, Fact, Heading, Message, Quantity, Range, Reading, Volts,
 };
 use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::STEP;
@@ -11,6 +11,7 @@ use std::vec::Vec;
 
 use super::*;
 use crate::deck::{Deck, Hand};
+use crate::glideslope::Glideslope;
 use crate::softkeys::Display;
 use crate::unit::Act;
 
@@ -56,6 +57,8 @@ struct Flight {
     now: Time,
     /// What the radios are tuned to.
     tuned: [f64; 2],
+    /// The magnetic heading, if one is told.
+    heading: Option<f64>,
     signals: Vec<(u8, NavSignal)>,
     /// What the flight display has for a supply.
     volts: f64,
@@ -68,6 +71,7 @@ impl Flight {
             events: Events::new(),
             now: Time::START,
             tuned: [VOR; 2],
+            heading: None,
             signals: Vec::new(),
             volts: 28.0,
         }
@@ -108,7 +112,13 @@ impl Flight {
             ..Supply::default()
         };
         let displays = [Message::measured(now, UnitKind::Display, 1, supply)];
+        let heading = self.heading.map(|degrees| Heading {
+            magnetic: is(degrees),
+            ..Heading::default()
+        });
+        let heading = heading.map(|heading| Message::measured(now, UnitKind::Attitude, 1, heading));
         let readings = Readings {
+            heading: heading.as_slice(),
             radios: &radios,
             signals: &signals,
             displays: &displays,
@@ -316,6 +326,33 @@ fn the_letters_of_the_station_stand_at_its_frequency_and_nowhere_else() {
     let transfer = crate::tuning::Hand::Press(crate::tuning::Kind::Nav);
     flight.work(&[Act::Radios(transfer)]);
     assert_eq!(letters(&flight), [Ident::default(), ident("IXYZ")]);
+}
+
+/// [2: PFD-060, PFD-061]
+#[test]
+fn the_glideslope_is_that_of_the_radio_that_is_the_source() {
+    let silent = on_localizer(LOCALIZER, 90.0, 0.0);
+    let sloping = NavSignal {
+        hears_slope: yes(true),
+        slope: Deflection {
+            by: is(0.4),
+            is_least: false,
+        },
+        ..silent
+    };
+    let mut flight = Flight::by(silent);
+    flight.signals.push((2, sloping));
+    flight.heading = Some(20.0);
+    let glideslope = |flight: &Flight| {
+        let flight = flight.deck.flight_display().unwrap();
+        flight.unit.shown().glideslope
+    };
+    flight.work(&[]);
+    assert_eq!(glideslope(&flight), Some(Glideslope::Missing));
+    flight.work(&[Act::Softkey(6)]);
+    assert_eq!(glideslope(&flight), Some(Glideslope::Above(0.4)));
+    flight.work(&[Act::Softkey(6)]);
+    assert_eq!(glideslope(&flight), None);
 }
 
 #[test]

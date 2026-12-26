@@ -13,6 +13,7 @@ use avionics_scales::rolling::Counter;
 use glass_instruments::{Outer, plate};
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::flight_display::HeightUnit;
+use sim1000_avionics::glideslope::Glideslope;
 use sim1000_avionics::scales::Scale;
 use sim1000_avionics::selected_altitude::SelectedAltitude;
 
@@ -21,6 +22,7 @@ use super::tape::{HEIGHT, Pointer, TOP, Tape, room_for_a_sign};
 use crate::FaceError;
 use crate::colours::{BOX, CYAN, FIGURES, NAME, RIM, STRIP, WHITE};
 
+mod glideslope;
 mod selected;
 mod trend;
 
@@ -61,6 +63,7 @@ pub(super) struct Shown {
     pub(super) setting: AltimeterSetting,
     pub(super) unit: HeightUnit,
     pub(super) selected: SelectedAltitude,
+    pub(super) glideslope: Option<Glideslope>,
     pub(super) vertical_speed: Reading<FeetPerMinute>,
 }
 
@@ -105,6 +108,9 @@ pub(super) fn draw(
     setting(canvas, shown.setting);
     let unit = counting(shown.unit);
     selected::boxed(canvas, &shown.selected, unit.feet);
+    if let Some(shown) = shown.glideslope {
+        glideslope::draw(canvas, shown);
+    }
     let tape = Tape {
         scale: unit.scale,
         field: FIELD,
