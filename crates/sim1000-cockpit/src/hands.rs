@@ -2,9 +2,10 @@
 // Copyright (C) 2026 Fang Luo
 //! From a control of the cockpit to what it does on this deck.
 
-use cockpit_link::{Control, Movement, Place, Ring, TwoRings};
+use cockpit_link::{Control, Key, Movement, Place, Ring, TwoRings};
 use sim1000_avionics::deck::Hand;
 use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::tuning::{self, Kind};
 use sim1000_avionics::unit::Act;
 
 /// What a hand in the cockpit does on this deck; none for a control or a movement that does nothing here
@@ -28,9 +29,31 @@ pub fn hand(moved: &cockpit_link::Hand) -> Option<Hand> {
             Ring::Large => Act::LargeFms(near(clicks)),
             Ring::Small => Act::SmallFms(near(clicks)),
         },
-        _ => return None,
+        (control, movement) => Act::Radios(radios(control, movement)?),
     };
     Some(Hand { on, act })
+}
+
+/// What it does to the radios. How long the transfer key is held the deck finds out by its own clock, so
+/// that a simulator's word for that says nothing.
+fn radios(control: Control, movement: Movement) -> Option<tuning::Hand> {
+    let kind = match control {
+        Control::Knob(TwoRings::Com, _) | Control::Key(Key::ComTransfer) => Kind::Com,
+        Control::Knob(TwoRings::Nav, _) | Control::Key(Key::NavTransfer) => Kind::Nav,
+        _ => return None,
+    };
+    Some(match (control, movement) {
+        (Control::Knob(_, Ring::Large), Movement::Turn(clicks)) => {
+            tuning::Hand::Large(kind, near(clicks))
+        }
+        (Control::Knob(_, Ring::Small), Movement::Turn(clicks)) => {
+            tuning::Hand::Small(kind, near(clicks))
+        }
+        (Control::Knob(..), Movement::Press) => tuning::Hand::Push(kind),
+        (Control::Key(_), Movement::Press) => tuning::Hand::Press(kind),
+        (Control::Key(_), Movement::Release) => tuning::Hand::Release(kind),
+        _ => return None,
+    })
 }
 
 /// So many clicks, or as many as there can be in one movement.

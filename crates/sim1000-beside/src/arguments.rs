@@ -18,6 +18,9 @@ sim1000 [--xplane 127.0.0.1:49000] [--cockpit 127.0.0.1:48100] [--window] [--win
 In a window the mouse presses the softkeys, and so do F1 to F12. The arrows up and down turn the altimeter
 knob. The arrows left and right turn the large ring of the knob for the pages, page up and down the small one.
 
+The tuning knobs and transfer keys in the cockpit set the frequencies of X-Plane's radios. Nothing else is
+written to X-Plane.
+
 To fly with it, build it with `cargo build --release -p sim1000-beside`. Without `--release` it draws
 only about a third of the pictures.
 With RUST_LOG=info,wgpu_hal=error,sim1000_beside=debug the log says what the display shows.";

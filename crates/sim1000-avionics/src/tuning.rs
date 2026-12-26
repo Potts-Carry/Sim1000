@@ -1,0 +1,276 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The knobs and the transfer keys of the radios.
+//!
+//! The deck asks a radio for a frequency, and the radio says later what it has. Until then the deck shows
+//! what it has asked for and goes on from there, or fast clicks would all begin at the same old frequency.
+//!
+//! Both displays tune the same radios, so that this works when either of them has no power.
+//!
+//! Not here yet: the volume, the channels of 8.33 kHz between those of 25, and the box that the source of
+//! the navigation moves.
+
+use core::time::Duration;
+
+use avionics_base::readings::{Kilohertz, Radio, Readings, Unit, UnitKind};
+use avionics_base::time::Time;
+use avionics_base::tuning::{Channels, Tune};
+
+use crate::radios::{ComRadio, Frequencies, NavRadio, Radios, Which};
+use crate::softkeys::Display;
+use crate::unit::told;
+
+/// The channel for an emergency, in kilohertz: 02177-03b#s4-2-quick-tuning-and-activating-121-500-mhz.
+const EMERGENCY: u32 = 121_500;
+/// The key for the radios to talk with has to be held for so long until it puts that channel in.
+const HELD: Duration = Duration::from_secs(2);
+/// A radio that does not have after this long what it was asked for will not get it. Basis: assumed.
+const PATIENCE: Duration = Duration::from_secs(1);
+/// What a radio says so soon after it was asked may still be from before. Basis: assumed.
+const ON_ITS_WAY: Duration = Duration::from_millis(200);
+
+/// The two kinds of radio.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Kind {
+    /// To talk.
+    Com,
+    /// To navigate by.
+    Nav,
+}
+
+/// What a hand does to the radios.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Hand {
+    /// Turns the large ring of the knob by so many clicks, to the right positive.
+    Large(Kind, i8),
+    /// Turns its small ring.
+    Small(Kind, i8),
+    /// Pushes the knob.
+    Push(Kind),
+    /// Presses the transfer key.
+    Press(Kind),
+    /// Lets it go.
+    Release(Kind),
+    /// Is gone from the bezel without a word, as with a cockpit that has ended.
+    Gone,
+}
+
+/// A frequency for each field of a radio, where there is one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct Fields {
+    active: Option<u32>,
+    standby: Option<u32>,
+}
+
+/// One radio.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Tuned {
+    /// What the radio says that it has.
+    says: Option<Frequencies>,
+    /// What it was asked for and has not said yet, and when it was asked last.
+    asked: Option<(Fields, Time)>,
+    /// What it is asked for in this step.
+    asks: Fields,
+}
+
+impl Tuned {
+    /// What it has or will have.
+    fn frequencies(&self) -> Option<Frequencies> {
+        let says = self.says?;
+        let (asked, _) = self.asked.unwrap_or_default();
+        Some(Frequencies {
+            active: asked.active.unwrap_or(says.active),
+            standby: asked.standby.unwrap_or(says.standby),
+        })
+    }
+
+    /// Hears what the radio says at `now`. One that does not know what it has gets nothing either.
+    fn hear(&mut self, says: Option<Frequencies>, now: Time) {
+        self.says = says;
+        self.asks = Fields::default();
+        self.asked = self.asked.filter(|(asked, at)| {
+            let since = now.since(*at).unwrap_or(PATIENCE);
+            says.is_some_and(|says| {
+                let is_there = asked.active.is_none_or(|active| active == says.active)
+                    && asked.standby.is_none_or(|standby| standby == says.standby);
+                since < if is_there { ON_ITS_WAY } else { PATIENCE }
+            })
+        });
+    }
+
+    /// Asks it at `now` for what `change` makes of what it has. Nobody knows that of one that has said
+    /// nothing, and so it is not asked.
+    fn ask(&mut self, now: Time, change: impl FnOnce(Frequencies) -> Fields) {
+        let Some(has) = self.frequencies() else {
+            return;
+        };
+        let new = change(has);
+        let over = |old: Fields| Fields {
+            active: new.active.or(old.active),
+            standby: new.standby.or(old.standby),
+        };
+        self.asks = over(self.asks);
+        self.asked = Some((over(self.asked.unwrap_or_default().0), now));
+    }
+
+    fn transfer(&mut self, now: Time) {
+        self.ask(now, |has| Fields {
+            active: Some(has.standby),
+            standby: Some(has.active),
+        });
+    }
+}
+
+/// The two radios of a kind, and which of them the knob tunes.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Pair {
+    first: Tuned,
+    second: Tuned,
+    boxed: Which,
+}
+
+impl Pair {
+    const fn boxed(&mut self) -> &mut Tuned {
+        match self.boxed {
+            Which::First => &mut self.first,
+            Which::Second => &mut self.second,
+        }
+    }
+
+    fn turn(&mut self, now: Time, to: impl FnOnce(u32) -> u32) {
+        self.boxed().ask(now, |has| Fields {
+            active: None,
+            standby: Some(to(has.standby)),
+        });
+    }
+
+    fn each(&mut self) -> [&mut Tuned; 2] {
+        [&mut self.first, &mut self.second]
+    }
+}
+
+/// The radios as the crew tunes them.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(crate) struct Tuning {
+    com: Pair,
+    nav: Pair,
+    /// Since when the transfer key to talk is held, on the left and on the right.
+    held: [Option<Time>; 2],
+}
+
+impl Tuning {
+    /// Goes on to what the radios say at `now`. A key is let go where a display has no `power`.
+    pub(crate) fn hear(&mut self, now: Time, readings: &Readings<'_>, power: [bool; 2]) {
+        for (pair, kind) in [
+            (&mut self.com, UnitKind::Com),
+            (&mut self.nav, UnitKind::Nav),
+        ] {
+            for (radio, number) in pair.each().into_iter().zip([1, 2]) {
+                radio.hear(tuned(&told(readings.radios, kind, number, now)), now);
+            }
+        }
+        for (held, power) in self.held.iter_mut().zip(power) {
+            if !power {
+                *held = None;
+            }
+            let long = held.is_some_and(|at| now.since(at).is_some_and(|since| since >= HELD));
+            if long {
+                *held = None;
+                self.com.boxed().ask(now, |_| Fields {
+                    active: Some(EMERGENCY),
+                    standby: None,
+                });
+            }
+        }
+    }
+
+    /// Does what a hand does on the bezel of `on` at `now`, after it has heard what the radios say then.
+    pub(crate) fn work(&mut self, on: Display, hand: Hand, now: Time) {
+        let [left, right] = &mut self.held;
+        let held = match on {
+            Display::Flight => left,
+            Display::MultiFunction => right,
+        };
+        match hand {
+            Hand::Large(kind, clicks) => {
+                let (pair, channels) = self.pair(kind);
+                pair.turn(now, |khz| channels.coarse(khz, clicks));
+            }
+            Hand::Small(kind, clicks) => {
+                let (pair, channels) = self.pair(kind);
+                pair.turn(now, |khz| channels.fine(khz, clicks));
+            }
+            Hand::Push(kind) => {
+                let (pair, _) = self.pair(kind);
+                pair.boxed = match pair.boxed {
+                    Which::First => Which::Second,
+                    Which::Second => Which::First,
+                };
+            }
+            Hand::Press(Kind::Nav) => self.nav.boxed().transfer(now),
+            // It may be held for the other thing that it does, so it waits for the release.
+            Hand::Press(Kind::Com) => *held = Some(now),
+            Hand::Release(Kind::Com) => {
+                if held.take().is_some() {
+                    self.com.boxed().transfer(now);
+                }
+            }
+            Hand::Release(Kind::Nav) => {}
+            Hand::Gone => *held = None,
+        }
+    }
+
+    const fn pair(&mut self, kind: Kind) -> (&mut Pair, Channels) {
+        match kind {
+            Kind::Com => (&mut self.com, Channels::COM_25),
+            Kind::Nav => (&mut self.nav, Channels::NAV),
+        }
+    }
+
+    /// Forgets what was asked for and which key is held. What the crew has chosen stays.
+    pub(crate) fn forget(&mut self) {
+        self.held = [None; 2];
+        for radio in self.com.each().into_iter().chain(self.nav.each()) {
+            radio.asked = None;
+            radio.asks = Fields::default();
+        }
+    }
+
+    /// What the radios are asked for in this step.
+    pub(crate) fn asks(&self) -> impl Iterator<Item = Tune> + use<> {
+        let radios = [
+            (UnitKind::Com, 1, self.com.first),
+            (UnitKind::Com, 2, self.com.second),
+            (UnitKind::Nav, 1, self.nav.first),
+            (UnitKind::Nav, 2, self.nav.second),
+        ];
+        let khz = |khz: u32| Kilohertz(f64::from(khz));
+        let asks = radios.into_iter().map(move |(kind, number, radio)| Tune {
+            radio: Unit { kind, number },
+            active: radio.asks.active.map(khz),
+            standby: radio.asks.standby.map(khz),
+        });
+        asks.filter(|tune| tune.active.is_some() || tune.standby.is_some())
+    }
+
+    /// Writes into the bars of a display what the radios have or will have.
+    pub(crate) fn show(&self, nav: &mut Radios<NavRadio>, com: &mut Radios<ComRadio>) {
+        nav.first.frequencies = self.nav.first.frequencies();
+        nav.second.frequencies = self.nav.second.frequencies();
+        nav.tuned = self.nav.boxed;
+        com.first.frequencies = self.com.first.frequencies();
+        com.second.frequencies = self.com.second.frequencies();
+        com.tuned = self.com.boxed;
+    }
+}
+
+/// What a radio is tuned to, when both of its frequencies are known.
+fn tuned(radio: &Radio) -> Option<Frequencies> {
+    let (active, standby) = (radio.active.valid()?, radio.standby.valid()?);
+    // A whole number in kilohertz, but for how the host has reckoned it.
+    let [active, standby] = [active, standby].map(|frequency| (frequency.0 + 0.5) as u32);
+    Some(Frequencies { active, standby })
+}
+
+#[cfg(test)]
+mod tests;

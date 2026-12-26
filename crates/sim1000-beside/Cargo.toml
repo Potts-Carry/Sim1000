@@ -29,5 +29,8 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 wgpu = "30.0.1"
 winit = "0.30.13"
 
+[dev-dependencies]
+avionics-xplane = { workspace = true, features = ["stand-in"] }
+
 [lints]
 workspace = true

@@ -89,7 +89,10 @@ impl<O: Observation, C: Camera> Serving<O, C> {
                 Heard::Arrived(greeting) => {
                     info!(place = greeting.place.0, simulator = %greeting.simulator, "a cockpit calls");
                 }
-                Heard::Left(place) => info!(place = place.0, "a cockpit has gone"),
+                Heard::Left(place) => {
+                    info!(place = place.0, "a cockpit has gone");
+                    self.beside.leave();
+                }
                 Heard::Refused { greeting, reason } => {
                     warn!(place = greeting.place.0, ?reason, "a cockpit was refused");
                 }

@@ -5,22 +5,25 @@
 use std::convert::Infallible;
 use std::time::Instant;
 
-use avionics_base::readings::Readings;
+use avionics_base::readings::{Message, Radio, Range, Reading, Readings, UnitKind};
 use avionics_base::step::{Events, Pacer};
 use avionics_base::time::STEP;
-use cockpit_link::{CockpitGreeting, Control, Form, Hand, Movement, Ring, TwoRings};
+use cockpit_link::{CockpitGreeting, Control, Form, Hand, Key, Movement, Ring, TwoRings};
 use cockpit_screen::{Glass, Image};
 use sim_glass::UnitFrame;
 
 use super::*;
 use crate::Turn;
 
-/// Sensors that say nothing.
-struct Nothing;
+/// A radio to talk with, and nothing else.
+struct Talks([Message<Radio>; 1]);
 
-impl Observation for Nothing {
+impl Observation for Talks {
     fn readings(&self) -> Readings<'_> {
-        Readings::NONE
+        Readings {
+            radios: &self.0,
+            ..Readings::NONE
+        }
     }
 }
 
@@ -40,7 +43,7 @@ impl Camera for Film {
 
 /// The program's loop, with a simulator whose clock goes on by a step each time.
 struct Loop {
-    serving: Serving<Nothing, Film>,
+    serving: Serving<Talks, Film>,
     begun: Instant,
 }
 
@@ -55,10 +58,19 @@ impl Loop {
 
     fn turn(&mut self) {
         self.serving.attend();
-        let turn = |pacer: &mut Pacer, _: &mut Events| Turn {
-            clock_set: None,
-            steps: pacer.frame(STEP),
-            seen: Some(Nothing),
+        let turn = |pacer: &mut Pacer, _: &mut Events| {
+            let steps = pacer.frame(STEP);
+            let is = |khz| Reading::measured(khz, Range::new(118_000.0, 137_000.0).unwrap());
+            let radio = Radio {
+                active: is(118_000.0),
+                standby: is(121_800.0),
+            };
+            let at = steps.clone().last();
+            Turn {
+                clock_set: None,
+                steps,
+                seen: at.map(|at| Talks([Message::measured(at, UnitKind::Com, 1, radio)])),
+            }
         };
         self.serving.beside().go_on(turn).unwrap();
         self.serving.show(self.begun.elapsed());
@@ -229,10 +241,54 @@ fn the_cockpit_chooses_the_size() {
 
 #[test]
 fn only_this_computer_can_call_the_deck() {
-    let open =
-        Serving::<Nothing, Film>::new("0.0.0.0:0".parse().unwrap(), [Film(0), Film(0)], || {});
+    let open = Serving::<Talks, Film>::new("0.0.0.0:0".parse().unwrap(), [Film(0), Film(0)], || {});
     assert!(matches!(
         open,
         Err(ServingError::Cockpit(CockpitError::NotLocal(_)))
     ));
+}
+
+/// A transfer key that is held when its cockpit ends is let go, and does not tune the emergency channel two
+/// seconds later. With the cockpit there it does.
+///
+/// [2: SYS-034]
+#[test]
+fn a_cockpit_that_leaves_holds_no_key() {
+    let press = |control| {
+        FromCockpit::Hand(Hand {
+            place: Place::LEFT,
+            control,
+            movement: Movement::Press,
+        })
+    };
+    for leaves in [false, true] {
+        let mut deck = Loop::new();
+        let screen = cockpit(deck.serving.address());
+        deck.picture(&screen);
+        screen.tell(press(Control::Key(Key::ComTransfer)));
+        // The key was heard when the one after it was.
+        screen.tell(press(Control::Softkey(2)));
+        let end = Instant::now() + Duration::from_secs(20);
+        while deck.first_label() != "Layout" {
+            assert!(Instant::now() < end, "the key does nothing");
+            deck.turn();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let mut screen = Some(screen);
+        if leaves {
+            screen = None;
+            while deck.serving.server.cockpit(Place::LEFT).is_some() {
+                assert!(Instant::now() < end, "the cockpit does not leave");
+                deck.serving.attend();
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+        // Four seconds of the deck.
+        let asks = (0..200).map(|_| {
+            deck.turn();
+            deck.serving.beside().asks().len()
+        });
+        assert_eq!(asks.sum::<usize>(), usize::from(!leaves), "{leaves}");
+        drop(screen);
+    }
 }
