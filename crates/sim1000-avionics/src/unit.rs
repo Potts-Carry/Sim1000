@@ -19,6 +19,7 @@ use avionics_base::time::Time;
 use crate::alerts_window::{self, Alerts};
 use crate::engine_strip::is_dark;
 use crate::flight_display::FlightDisplay;
+use crate::navigation_source::{Courses, Source};
 use crate::selected_altitude::{Alerter, LARGE, SMALL};
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, NORMAL, SoftkeysError};
@@ -33,6 +34,11 @@ pub enum Act {
     Softkey(u8),
     /// Turns the large ring of the knob for course and altimeter by so many clicks, to the right positive.
     AltimeterSetting(i8),
+    /// Turns the small ring of the knob for course and altimeter by so many clicks of a degree, to the right
+    /// positive.
+    SelectedCourse(i8),
+    /// Pushes this knob.
+    PushCourse,
     /// Turns the knob of the selected heading by so many clicks of a degree, to the right positive.
     SelectedHeading(i8),
     /// Pushes this knob.
@@ -94,6 +100,7 @@ pub struct FlightUnit {
     pressure: PressureUnit,
     alerts: Alerts,
     selected: Alerter,
+    courses: Courses,
     transponder: Panel,
 }
 
@@ -113,6 +120,7 @@ impl FlightUnit {
             pressure: PressureUnit::Inches,
             alerts: Alerts::default(),
             selected: Alerter::default(),
+            courses: Courses::default(),
             transponder: Panel::default(),
         }
     }
@@ -141,6 +149,8 @@ impl FlightUnit {
             match act {
                 Act::Softkey(slot) => keys = keys.and(self.press(slot, now, scheduler)),
                 Act::AltimeterSetting(clicks) => self.turn_setting(clicks),
+                Act::SelectedCourse(clicks) => self.courses.turn(clicks),
+                Act::PushCourse => self.courses.centre(now, readings),
                 Act::SelectedHeading(clicks) => self.turn_heading(clicks),
                 Act::PushHeading => self.take_heading(now, readings),
                 Act::LargeAltitude(clicks) => self.turn_altitude(clicks, LARGE),
@@ -175,7 +185,13 @@ impl FlightUnit {
         let altitude = shown.altitude.valid().map(|altitude| altitude.0);
         self.selected.step(now, altitude);
         shown.selected_altitude = self.selected.shown(now);
+        shown.course = self.courses.shown(now, readings);
         shown.transponder = self.transponder.shown();
+    }
+
+    /// What the navigation goes by.
+    pub(crate) const fn source(&self) -> Source {
+        self.courses.source()
     }
 
     /// Shows what the radios are tuned to.
@@ -222,6 +238,7 @@ impl FlightUnit {
                 self.shown.altimeter = AltimeterSetting::Standard;
                 self.levels.close(now);
             }
+            SOURCE_KEY => self.courses.choose(),
             alerts_window::KEY => self.alerts.press(scheduler),
             _ => {}
         }
@@ -245,7 +262,7 @@ impl FlightUnit {
             _ if key.needs.is_some() => KeyState::Missing,
             (INCHES_KEY, _) => chosen(PressureUnit::Inches),
             (HECTOPASCALS_KEY, _) => chosen(PressureUnit::Hectopascals),
-            (STANDARD_KEY, _) => KeyState::Ready,
+            (STANDARD_KEY | SOURCE_KEY, _) => KeyState::Ready,
             (alerts_window::KEY, _) => self.alerts.state(scheduler),
             // It needs more messages than its window holds, and there are none.
             (MESSAGES_KEY, _) => KeyState::Unavailable,
@@ -327,6 +344,7 @@ const INCHES_KEY: &str = "IN";
 const HECTOPASCALS_KEY: &str = "HPA";
 const STANDARD_KEY: &str = "STD Baro";
 const MESSAGES_KEY: &str = "CAS";
+const SOURCE_KEY: &str = "CDI";
 
 /// What unit `number` of its `kind` says at `now`. Without a message nothing is known.
 pub(crate) fn told<T: Told + Default>(
@@ -382,7 +400,7 @@ fn altitude(pressure: Reading<Feet>, setting: AltimeterSetting) -> Reading<Feet>
 }
 
 /// The same direction from 1 to 360 degrees.
-fn once_round(degrees: i32) -> u16 {
+pub(crate) fn once_round(degrees: i32) -> u16 {
     let into = degrees.saturating_sub(1).checked_rem_euclid(360);
     let into = u16::try_from(into.unwrap_or_default()).unwrap_or_default();
     into.saturating_add(1)

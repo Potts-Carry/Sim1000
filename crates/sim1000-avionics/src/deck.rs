@@ -167,14 +167,16 @@ impl Deck {
             .step(&tick, readings, flight || multi_function);
         self.tune(now, readings, power, hands);
         self.transponder.hear(now, readings);
-        // Either display sets the one altimeter, the one selected heading and the one selected altitude,
-        // which the unit of the flight display keeps.
+        // Either display sets the one altimeter and selects the one heading, altitude and course, which the
+        // unit of the flight display keeps.
         let for_flight = |hand: &&Hand| match hand.on {
             Display::Flight => true,
             Display::MultiFunction => {
                 let is_shared = matches!(
                     hand.act,
                     Act::AltimeterSetting(_)
+                        | Act::SelectedCourse(_)
+                        | Act::PushCourse
                         | Act::SelectedHeading(_)
                         | Act::PushHeading
                         | Act::LargeAltitude(_)
@@ -190,6 +192,7 @@ impl Deck {
             unit.lend(self.transponder);
             let step = unit.step(now, readings, scheduler, acts);
             self.transponder = unit.transponder();
+            self.tuning.go_by(unit.source());
             unit.tune(&self.tuning);
             went = step.map_err(DeckError::from);
         }
