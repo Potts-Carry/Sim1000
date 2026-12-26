@@ -104,11 +104,8 @@ impl<O: Observation> Beside<O> {
             self.last = None;
             self.deck.hear(event)?;
         }
-        if turn.seen.is_some() {
-            self.is_aboard = true;
-            self.last = turn.seen;
-        }
-        self.step(turn.steps)
+        self.is_aboard |= turn.seen.is_some();
+        self.step(turn.steps, turn.seen)
     }
 
     /// The simulator says that it is paused.
@@ -134,12 +131,18 @@ impl<O: Observation> Beside<O> {
         self.deck.multi_function_display()
     }
 
-    fn step(&mut self, steps: Steps) -> Result<(), DeckError> {
+    /// Takes the `steps` of a turn. What the sensors have `seen` was measured at its end, so it is for the
+    /// last step: to one before that it would seem to be ahead of the clock, and so not to be believed.
+    fn step(&mut self, steps: Steps, mut seen: Option<O>) -> Result<(), DeckError> {
         if !self.is_aboard {
             return Ok(());
         }
         let mut result = Ok(());
-        for now in steps {
+        let mut steps = steps.peekable();
+        while let Some(now) = steps.next() {
+            if steps.peek().is_none() && seen.is_some() {
+                self.last = seen.take();
+            }
             let mut readings = self.last.as_ref().map_or(Readings::NONE, O::readings);
             let told = Display::ALL.into_iter().zip(self.power);
             let supplies = told.filter_map(|(which, power)| supplied(which, power, now));
@@ -150,6 +153,10 @@ impl<O: Observation> Beside<O> {
             // Each hand counts in one step only.
             let hands = std::mem::take(&mut self.hands);
             result = result.and(self.deck.step(now, handed, &hands));
+        }
+        if seen.is_some() {
+            // There was no step, so it is for the first one of the next turn.
+            self.last = seen;
         }
         result
     }

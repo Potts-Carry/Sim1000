@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use std::num::NonZeroU8;
 use std::time::Duration;
 
 use avionics_base::readings::{AltimeterSetting, Heading, State};
@@ -296,4 +297,49 @@ fn the_cockpit_counts_more_than_the_sensors() {
     };
     assert!(!is_lit(Power::Unknown));
     assert!(is_lit(Power::Switched(true)));
+}
+
+/// An engine that turns, measured at one moment.
+struct Turning([Message<readings::Engine>; 1]);
+
+impl Observation for Turning {
+    fn readings(&self) -> Readings<'_> {
+        Readings {
+            engines: &self.0,
+            ..Readings::NONE
+        }
+    }
+}
+
+/// Of the steps in one turn only the last one is as late as what the sensors say now. The others go by
+/// what was said before, and not by something that they take to be ahead of the clock.
+///
+/// [2: EIS-023 normal]
+#[test]
+fn every_step_of_a_long_turn_knows_what_the_sensors_say() {
+    let engine = readings::Engine {
+        speed: Reading::measured(2_200.0, Range::new(0.0, 5_000.0).unwrap()),
+        ..readings::Engine::of(NonZeroU8::MIN)
+    };
+    let mut beside = Beside::new();
+    for frame in 0..=10 {
+        let turn = |pacer: &mut Pacer, events: &mut Events| {
+            let clock_set = (frame == 0).then(|| pacer.set_clock(0, events));
+            let on = if frame == 0 { 0 } else { 100 };
+            let steps = pacer.frame(Duration::from_millis(on));
+            let at = pacer.time_of(frame * 100_000);
+            Turn {
+                clock_set,
+                steps,
+                seen: at.map(|at| {
+                    let kind = UnitKind::EngineInterface;
+                    Turning([Message::measured(at, kind, 1, engine)])
+                }),
+            }
+        };
+        beside.go_on(turn).unwrap();
+    }
+    let engine = beside.right().unwrap().unit.shown().engine;
+    // The first step has none before it.
+    assert_eq!(engine.in_service, Duration::from_millis(980));
 }
