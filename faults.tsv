@@ -1,0 +1,7 @@
+sim1000-avionics	flight_plan.rs	DestinationLeg::StaysBeforeApproach	DestinationLeg::GivesWay
+sim1000-avionics	flight_plan.rs	ActiveRemoved::DirectToIt	ActiveRemoved::NextLeg
+sim1000-avionics	flight_plan.rs	Inverting::LeavesThemOut	Inverting::NoProcedure
+sim1000-avionics	flight_plan.rs	ProcedureAirport::AtTheEnd	ProcedureAirport::ItsOwn
+sim1000-avionics	flight_plan.rs	LEGS: usize = 100;	LEGS: usize = 101;
+sim1000-avionics	deck.rs	if power == [false; 2] {	if power != [true; 2] {
+sim1000-avionics	deck.rs	self.plan.clear();	
