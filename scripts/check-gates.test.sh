@@ -134,6 +134,16 @@ boundaries() {
         relock
         rejects check-boundaries "$crate stands on sim-render"
     done
+    # What an aircraft package is made of is for one crate alone, and not with the flight model.
+    for crate in sim1000-avionics sim1000 sim1000-cockpit sim1000-beside; do
+        sed -i.tmp 's/^\[dependencies\]$/&\nsim-pack = { workspace = true }/' "$tree/crates/$crate/Cargo.toml"
+        relock
+        rejects check-boundaries "$crate stands on sim-pack" "$crate stands on sim-devices"
+    done
+    sed -i.tmp 's/^name = .*/name = "jsbsim"/' "$outside/Cargo.toml"
+    (cd "$tree/crates/sim1000-aircraft" && cargo add --quiet --optional --path ../../../outside)
+    relock
+    rejects check-boundaries "sim1000-aircraft stands on jsbsim"
     (cd "$tree/tools/no-alloc" && cargo add --quiet --path ../../crates/sim1000-beside)
     relock
     rejects check-boundaries "no-alloc stands on the program sim1000-beside"
@@ -209,6 +219,8 @@ licenses() {
     rejects check-licenses "no licence in the manifest: sim-apollo"
     sed -i.tmp '/^at_the_top=/s/ sim-render / /' "$tree/scripts/check-licenses.sh"
     rejects check-licenses "no licence in the manifest: sim-render"
+    sed -i.tmp '/^at_the_top=/s/ sim-pack / /' "$tree/scripts/check-licenses.sh"
+    rejects check-licenses "no licence in the manifest: sim-pack"
     sed -i.tmp 's|{simulator}world?|{simulator}worlds?|' "$tree/scripts/check-licenses.sh"
     rejects check-licenses "AGPL, but not ours: world-"
     sed -i.tmp '/crate = "sim-core"/,/^$/s/hash = 0x[0-9a-f]*/hash = 0x1/' "$tree/deny.toml"

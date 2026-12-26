@@ -278,6 +278,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ccsds-ndm"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c"
+dependencies = [
+ "quick-xml",
+ "serde_json",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1216,6 +1226,20 @@ source = "git+https://github.com/SokolySystems/mbd?rev=1b90e113cbec0e6aa4ba8e436
 dependencies = [
  "glam",
  "libm",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "mbd-design"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/mbd?rev=1b90e113cbec0e6aa4ba8e436dcd860add59c4eb#1b90e113cbec0e6aa4ba8e436dcd860add59c4eb"
+dependencies = [
+ "glam",
+ "mbd-core",
+ "mbd-provenance",
+ "mbd-systems",
+ "serde",
+ "syspack",
  "thiserror 2.0.24",
 ]
 
@@ -2218,6 +2242,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "sim-devices"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c"
+dependencies = [
+ "ccsds-ndm",
+ "glam",
+ "libm",
+ "mbd-core",
+ "serde",
+ "sim-atmosphere",
+ "sim-core",
+ "sim-geo",
+ "sim-spacetime",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "sim-geo"
 version = "0.1.0"
 source = "git+https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c"
@@ -2293,6 +2334,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "sim-pack"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c"
+dependencies = [
+ "flate2",
+ "glam",
+ "mbd-core",
+ "mbd-design",
+ "mbd-multibody",
+ "mbd-provenance",
+ "mbd-systems",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "sim-atmosphere",
+ "sim-core",
+ "sim-devices",
+ "sim-geo",
+ "syspack",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "sim-render"
 version = "0.1.0"
 source = "git+https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c"
@@ -2351,6 +2415,16 @@ dependencies = [
  "indicate-instrument-scene",
  "sim-glass",
  "sim1000-avionics",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "sim1000-aircraft"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "sha2 0.11.3",
+ "sim-pack",
  "thiserror 2.0.24",
 ]
 
