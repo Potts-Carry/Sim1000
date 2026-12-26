@@ -37,7 +37,7 @@ impl Tried {
     }
 
     fn set(&self) -> Scheduled {
-        self.utility.scheduler.get(0)
+        self.utility.messages.scheduler.get(0)
     }
 
     /// Writes this from the place of the cursor on.
@@ -128,7 +128,7 @@ fn the_day_of_an_event_begins_with_today_and_its_year_stays_in_the_century() {
         day: 26,
     };
     let mut tried = Tried::at(Part::Time);
-    let scheduler = &mut tried.utility.scheduler;
+    let scheduler = &mut tried.utility.messages.scheduler;
     scheduler.set(0, |set| set.kind = Kind::Event);
     scheduler.step(Duration::ZERO, today.begins_s());
     tried.small(0);
@@ -171,6 +171,7 @@ fn a_message_is_cleared_brought_back_and_deleted() {
     tried.enter();
     tried
         .utility
+        .messages
         .scheduler
         .set(0, |set| set.kind = Kind::Periodic);
     tried.clear();
