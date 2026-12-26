@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 //! What the unit of the multi-function display knows and remembers, step by step.
 //!
-//! Not here yet: the page with which it starts, what stands on the pages, the cursor,
-//! and what is said for the unit of the flight display. A page without contents has its title.
+//! Not here yet: the page with which it starts, what stands on the pages, the cursor, what the options of
+//! the page menu do, and what is said for the unit of the flight display. A page without contents has its title.
 
 use core::time::Duration;
 
@@ -13,6 +13,7 @@ use avionics_base::time::Time;
 use crate::deck::DeckError;
 use crate::engine_strip::{Counted, StripPage};
 use crate::leaning::Leaning;
+use crate::menu::Menu;
 use crate::multi_function_display::{Datum, MultiFunctionDisplay, PageNames};
 use crate::pages::{Group, PagesError, Title, pages};
 use crate::softkeys::levels::{KeyState, Levels};
@@ -24,6 +25,9 @@ use crate::unit::{Act, track};
 /// How long the window of the page groups stays after the last click. The crew will choose from two to
 /// ten seconds; 02177-03b#fig-1-14 shows this one.
 pub const WINDOW_TIME: Duration = Duration::from_secs(3);
+
+/// How long the key that takes back is held until the navigation map comes.
+pub const HELD: Duration = Duration::from_secs(2);
 
 /// The level of the softkeys for the engine.
 const ENGINE_KEYS: &str = "Engine";
@@ -43,6 +47,8 @@ pub struct MultiFunctionUnit {
     leaning: Leaning,
     /// The last click of the knob, for as long as the window is open.
     turned: Option<Time>,
+    /// Since when the key that takes back is held.
+    clear_held: Option<Time>,
 }
 
 impl MultiFunctionUnit {
@@ -54,6 +60,7 @@ impl MultiFunctionUnit {
             levels: Levels::new(Display::MultiFunction, "", now),
             leaning: Leaning::default(),
             turned: None,
+            clear_held: None,
         }
     }
 
@@ -78,11 +85,28 @@ impl MultiFunctionUnit {
         let mut went = self.begin(now);
         went = went.and(self.levels.advance(now).map_err(DeckError::from));
         self.close_window(now);
+        went = went.and(self.go_to_map(now));
         for act in acts {
             let done = match act {
                 Act::Softkey(slot) => self.press(slot, now, counted),
                 Act::LargeFms(clicks) => self.turn(clicks, now, Self::go_to_group),
                 Act::SmallFms(clicks) => self.turn(clicks, now, Self::go_to_page),
+                Act::Menu => self.open_menu(),
+                Act::Clear => {
+                    self.clear_held = Some(now);
+                    self.shown.menu = None;
+                    Ok(())
+                }
+                Act::ClearReleased => {
+                    self.let_go();
+                    Ok(())
+                }
+                Act::PushFms => {
+                    self.shown.menu = None;
+                    Ok(())
+                }
+                // No option can be chosen yet.
+                Act::Enter => Ok(()),
                 // The unit of the flight display takes the one, and the deck the other.
                 Act::AltimeterSetting(_) | Act::Radios(_) => Ok(()),
             };
@@ -175,13 +199,45 @@ impl MultiFunctionUnit {
             .filter(|turned| now.since(*turned).unwrap_or_default() < WINDOW_TIME);
     }
 
-    /// Turns the knob. The first click opens the window and does nothing else.
+    /// Forgets that a key is held.
+    pub(crate) const fn let_go(&mut self) {
+        self.clear_held = None;
+    }
+
+    /// Shows the navigation map when the key that takes back was held for long enough.
+    fn go_to_map(&mut self, now: Time) -> Result<(), DeckError> {
+        let since = self.clear_held.and_then(|at| now.since(at));
+        if since.is_none_or(|since| since < HELD) {
+            return Ok(());
+        }
+        self.let_go();
+        self.shown.menu = None;
+        self.turned = None;
+        self.open(self.first(Group::Map)?, now)
+    }
+
+    /// Opens the menu of the page. One that is open stays as it is.
+    fn open_menu(&mut self) -> Result<(), DeckError> {
+        if self.shown.menu.is_none() {
+            let (group, page) = (self.shown.group.name(), self.shown.page);
+            self.shown.menu = Some(Menu::of(group, page, |_| false)?);
+            self.turned = None;
+        }
+        Ok(())
+    }
+
+    /// Turns the knob: in the menu when that is open, otherwise in the window of the page groups. The first
+    /// click opens the window and does nothing else.
     fn turn(
         &mut self,
         clicks: i8,
         now: Time,
         go: impl FnOnce(&mut Self, i8, Time) -> Result<(), DeckError>,
     ) -> Result<(), DeckError> {
+        if let Some(menu) = &mut self.shown.menu {
+            menu.turn(clicks);
+            return Ok(());
+        }
         if clicks == 0 {
             return Ok(());
         }

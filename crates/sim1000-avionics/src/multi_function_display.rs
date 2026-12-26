@@ -7,6 +7,7 @@
 use avionics_base::readings::{Bearing, Knots, Reading};
 
 use crate::engine_strip::EngineStrip;
+use crate::menu::Menu;
 use crate::pages::Group;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::softkeys::levels::Row;
@@ -50,6 +51,8 @@ pub struct MultiFunctionDisplay {
     pub title: &'static str,
     /// What the window of the page groups lists, for as long as it is open.
     pub window: Option<PageNames>,
+    /// The page menu, for as long as it is open.
+    pub menu: Option<Menu>,
     /// The labels of the softkeys.
     pub softkeys: Row,
 }
@@ -70,6 +73,7 @@ impl Default for MultiFunctionDisplay {
             page: "",
             title: "",
             window: None,
+            menu: None,
             softkeys: Row::default(),
         }
     }

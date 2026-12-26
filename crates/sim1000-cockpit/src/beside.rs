@@ -98,7 +98,7 @@ impl<O: Observation> Beside<O> {
         // A key whose release is lost would be held for ever, so there is room left for that.
         let let_go = matches!(
             hand.act,
-            Act::Radios(tuning::Hand::Release(_) | tuning::Hand::Gone)
+            Act::Radios(tuning::Hand::Release(_) | tuning::Hand::Gone) | Act::ClearReleased
         );
         let most = if let_go {
             MOST_HANDS.saturating_mul(2)
@@ -113,8 +113,9 @@ impl<O: Observation> Beside<O> {
     /// Hears that a cockpit has ended, and with it the hands on its keys.
     pub fn leave(&mut self) {
         for on in Display::ALL {
-            let act = Act::Radios(tuning::Hand::Gone);
-            self.take(Hand { on, act });
+            for act in [Act::Radios(tuning::Hand::Gone), Act::ClearReleased] {
+                self.take(Hand { on, act });
+            }
         }
     }
 

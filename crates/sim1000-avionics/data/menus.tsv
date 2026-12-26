@@ -1,0 +1,10 @@
+# What the page menu of the multi-function display offers, in its order.
+# rows: the requirements that say it. group, page: whose menu it is, by the names of the table of the pages;
+# a page without a line has no options. option: its label.
+# Not here: what needs equipment that no aircraft of ours has.
+rows	group	page	option
+MAP-074 MAP-075	Map	Navigation Map	Map Settings
+MAP-075 MAP-195	Map	Navigation Map	Declutter (Current Detail All)
+MAP-075 MAP-108	Map	Navigation Map	Measure Bearing/Distance
+MAP-075 SYS-308	Map	Navigation Map	Chart Mode On
+MAP-075	Map	Navigation Map	Show VSD
