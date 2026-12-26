@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+extern crate std;
+
+use avionics_base::readings::{Display as Report, Message, Range, Reading, Volts};
+use avionics_base::step::{Events, Of};
+use avionics_base::time::STEP;
+
+use super::*;
+use crate::flight_display::FlightDisplay;
+
+/// Steps `deck` from the instant after `now`, `count` times, and gives the last instant.
+fn go_on(deck: &mut Deck, mut now: Time, count: u16, events: &Events) -> Time {
+    let nothing = Readings::NONE;
+    for _ in 0..count {
+        now = now.after(STEP);
+        let handed = HandedOver::new(events.last(), &nothing);
+        deck.step(now, handed, &[]).unwrap();
+    }
+    now
+}
+
+fn softkey(slot: u8) -> Hand {
+    Hand {
+        on: Display::Flight,
+        act: Act::Softkey(slot),
+    }
+}
+
+fn first_label(deck: &Deck) -> &'static str {
+    let unit = deck.display(Display::Flight).unwrap().unit;
+    let [first, ..] = unit.shown().softkeys;
+    first.unwrap().label
+}
+
+fn steps(deck: &Deck) -> u64 {
+    deck.display(Display::Flight).unwrap().steps
+}
+
+/// What the flight display says of its supply at `now`.
+fn supplied(volts: Reading<Volts>, now: Time) -> [Message<Report>; 1] {
+    let report = Report {
+        supply: volts,
+        ..Report::default()
+    };
+    [Message::measured(now, UnitKind::Display, 1, report)]
+}
+
+fn volts(value: f64) -> Reading<Volts> {
+    Reading::measured(value, Range::new(0.0, 40.0).unwrap())
+}
+
+/// Steps `deck` once more with a press of the second softkey and this supply, and says what it shows.
+fn with(deck: &mut Deck, now: &mut Time, supply: Reading<Volts>) -> Option<(&'static str, u64)> {
+    *now = now.after(STEP);
+    let displays = supplied(supply, *now);
+    let readings = Readings {
+        displays: &displays,
+        ..Readings::NONE
+    };
+    let handed = HandedOver::new(Events::new().last(), &readings);
+    deck.step(*now, handed, &[softkey(2)]).unwrap();
+    let running = deck.display(Display::Flight);
+    running.map(|_| (first_label(deck), steps(deck)))
+}
+
+#[test]
+fn a_display_forgets_everything_without_power() {
+    let mut deck = Deck::default();
+    let mut now = go_on(&mut deck, Time::START, 3, &Events::new());
+    // The second softkey opens a level, and there it has no level of its own.
+    assert_eq!(with(&mut deck, &mut now, volts(28.0)), Some(("Layout", 4)));
+    assert_eq!(with(&mut deck, &mut now, volts(9.0)), Some(("Layout", 5)));
+    for low in [8.9, 0.0] {
+        assert_eq!(with(&mut deck, &mut now, volts(low)), None, "{low}");
+    }
+    // It begins anew, and its count goes on.
+    now = go_on(&mut deck, now, 1, &Events::new());
+    assert_eq!((first_label(&deck), steps(&deck)), ("CAS", 6));
+    // Where nobody knows the supply, or what is told is no voltage, the display works.
+    for unknown in [Reading::no_data(), volts(f64::NAN)] {
+        assert!(with(&mut deck, &mut now, unknown).is_some());
+    }
+}
+
+#[test]
+fn the_supply_of_another_display_is_not_that_of_this_one() {
+    let mut deck = Deck::default();
+    let now = Time::START.after(STEP);
+    let report = Report {
+        supply: volts(0.0),
+        ..Report::default()
+    };
+    let displays = [Message::measured(now, UnitKind::Display, 2, report)];
+    let readings = Readings {
+        displays: &displays,
+        ..Readings::NONE
+    };
+    deck.step(now, HandedOver::new(Events::new().last(), &readings), &[])
+        .unwrap();
+    assert!(deck.display(Display::Flight).is_some());
+}
+
+#[test]
+fn the_same_flight_comes_out_the_same_and_a_copy_goes_on_alike() {
+    let events = Events::new();
+    let nothing = Readings::NONE;
+    let fly = |deck: &mut Deck, from: Time| {
+        let now = go_on(deck, from, 5, &events);
+        let handed = HandedOver::new(events.last(), &nothing);
+        deck.step(now.after(STEP), handed, &[softkey(4), softkey(6)])
+            .unwrap();
+        now.after(STEP)
+    };
+    let (mut one, mut other) = (Deck::default(), Deck::default());
+    let now = fly(&mut one, Time::START);
+    assert_eq!(fly(&mut other, Time::START), now);
+    assert_eq!(one, other);
+    let kept = one.clone();
+    fly(&mut one, now);
+    assert_ne!(one, kept);
+    let mut again = kept;
+    fly(&mut again, now);
+    assert_eq!(one, again);
+}
+
+#[test]
+fn a_step_that_does_not_follow_changes_nothing() {
+    let events = Events::new();
+    let mut deck = Deck::default();
+    let now = go_on(&mut deck, Time::START, 3, &events);
+    let before = deck.clone();
+    let nothing = Readings::NONE;
+    let handed = HandedOver::new(events.last(), &nothing);
+    let refused = deck.step(now, handed, &[softkey(2)]);
+    assert!(matches!(refused, Err(DeckError::Step(_))));
+    assert_eq!(deck, before);
+}
+
+#[test]
+fn what_was_measured_before_an_event_is_not_taken() {
+    let mut events = Events::new();
+    let mut deck = Deck::default();
+    let now = go_on(&mut deck, Time::START, 3, &events);
+    let old = events.last();
+    let event = events.happen(now, Of::Deck, Happening::Rewind);
+    deck.hear(&event).unwrap();
+    let before = deck.clone();
+    let nothing = Readings::NONE;
+    let refused = deck.step(now.after(STEP), HandedOver::new(old, &nothing), &[]);
+    assert!(matches!(refused, Err(DeckError::HandedOver(_))));
+    assert_eq!(deck, before);
+    go_on(&mut deck, now, 1, &events);
+    // A clock that was set back is followed.
+    let event = events.happen(Time::START, Of::Deck, Happening::ClockSet);
+    deck.hear(&event).unwrap();
+    go_on(&mut deck, Time::START, 1, &events);
+}
+
+#[test]
+fn a_pause_holds_until_the_next_step() {
+    let events = Events::new();
+    let mut deck = Deck::default();
+    let now = go_on(&mut deck, Time::START, 2, &events);
+    assert!(!deck.is_paused());
+    let shown =
+        |deck: &Deck| -> FlightDisplay { *deck.display(Display::Flight).unwrap().unit.shown() };
+    let before = shown(&deck);
+    deck.pause();
+    assert!(deck.is_paused());
+    assert_eq!((shown(&deck), steps(&deck)), (before, 2));
+    go_on(&mut deck, now, 1, &events);
+    assert!(!deck.is_paused());
+}
+
+#[test]
+fn a_hand_on_the_other_display_does_nothing_here() {
+    let hand = Hand {
+        on: Display::MultiFunction,
+        act: Act::Softkey(2),
+    };
+    let mut deck = Deck::default();
+    let nothing = Readings::NONE;
+    let handed = HandedOver::new(Events::new().last(), &nothing);
+    deck.step(Time::START.after(STEP), handed, &[hand]).unwrap();
+    assert_eq!(first_label(&deck), "CAS");
+    assert_eq!(deck.display(Display::MultiFunction), None);
+}
