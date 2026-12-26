@@ -42,6 +42,7 @@
 02177-03b#deleting-databases
 02177-03b#display-inhibits
 02177-03b#fig-1-12
+02177-03b#fig-1-18
 02177-03b#fig-1-2
 02177-03b#fig-1-6
 02177-03b#fig-2-1

@@ -153,12 +153,15 @@ impl Deck {
         hands: &[Hand],
     ) -> Result<(), DeckError> {
         let readings = self.gate.take(handed)?;
-        self.clock.tick(now)?;
+        let tick = self.clock.tick(now)?;
         self.paused = false;
         let last = self.last.replace(now).unwrap_or(now);
         self.counted.count(last, now, readings);
         let power = Display::ALL.map(|which| has_power(readings, which.number(), now));
         let [flight, multi_function] = power;
+        self.counted
+            .utility
+            .step(&tick, readings, flight || multi_function);
         self.tune(now, readings, power, hands);
         // Either display sets the one altimeter, whose setting the unit of the flight display keeps.
         let for_flight = |hand: &&Hand| match hand.on {

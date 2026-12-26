@@ -12,6 +12,8 @@ use avionics_base::time::STEP;
 use super::*;
 use crate::softkeys::levels::{LEVEL_TIME, Look};
 
+mod cursor;
+
 const SECOND: Duration = Duration::from_secs(1);
 
 /// A unit, and the instant of its last step.

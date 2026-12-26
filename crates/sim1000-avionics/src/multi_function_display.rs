@@ -11,6 +11,7 @@ use crate::menu::Menu;
 use crate::pages::Group;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::softkeys::levels::Row;
+use crate::utility::UtilityPage;
 
 /// More pages than any group has, with every option.
 pub const MOST_PAGES: usize = 12;
@@ -51,6 +52,8 @@ pub struct MultiFunctionDisplay {
     pub title: &'static str,
     /// What the window of the page groups lists, for as long as it is open.
     pub window: Option<PageNames>,
+    /// What stands on the page with the timers, while that is open.
+    pub utility: Option<UtilityPage>,
     /// The page menu, for as long as it is open.
     pub menu: Option<Menu>,
     /// The labels of the softkeys.
@@ -73,6 +76,7 @@ impl Default for MultiFunctionDisplay {
             page: "",
             title: "",
             window: None,
+            utility: None,
             menu: None,
             softkeys: Row::default(),
         }
