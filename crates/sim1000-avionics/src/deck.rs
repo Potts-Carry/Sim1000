@@ -173,7 +173,8 @@ impl Deck {
         let mut went = Ok(());
         if let Some(unit) = self.flight.next(flight, || FlightUnit::new(now)) {
             let acts = hands.iter().filter(for_flight).map(|hand| hand.act);
-            let step = unit.step(now, readings, acts);
+            let scheduler = self.counted.utility.scheduler_mut();
+            let step = unit.step(now, readings, scheduler, acts);
             unit.tune(&self.tuning);
             went = step.map_err(DeckError::from);
         }

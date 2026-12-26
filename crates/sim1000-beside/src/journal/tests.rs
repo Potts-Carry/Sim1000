@@ -5,6 +5,7 @@ use avionics_base::time::Time;
 use sim1000_avionics::engine_strip::{Counted, Pointer};
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
 use sim1000_avionics::unit::{Act, FlightUnit};
+use sim1000_avionics::utility::Scheduler;
 
 use super::*;
 
@@ -28,8 +29,13 @@ fn only_what_changes_is_told() {
     assert_eq!(journal.note(None, None), [false, false]);
     assert_eq!(journal.note(running(&unit), None), [true, false]);
     assert_eq!(journal.note(running(&unit), right(&other)), [false, true]);
-    unit.step(now, &nothing, [Act::AltimeterSetting(1)])
-        .unwrap();
+    unit.step(
+        now,
+        &nothing,
+        &mut Scheduler::default(),
+        [Act::AltimeterSetting(1)],
+    )
+    .unwrap();
     assert_eq!(journal.note(running(&unit), right(&other)), [true, false]);
     other
         .step(now, &nothing, &mut new, [Act::SmallFms(2)])

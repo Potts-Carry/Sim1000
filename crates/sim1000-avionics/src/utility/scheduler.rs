@@ -2,7 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 //! The messages that the crew leaves for a later time.
 //!
-//! Not here yet: the window in which they come. A host that ends keeps none of them.
+//! They come in the [window of the flight display](crate::alerts_window). A host that ends keeps none of
+//! them.
 
 use core::time::Duration;
 
@@ -73,6 +74,15 @@ impl Scheduled {
     }
 }
 
+/// A message that has come.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Came {
+    /// Its number, from one.
+    pub number: usize,
+    /// What it says.
+    pub words: Words,
+}
+
 /// A message, and what has become of it.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct Slot {
@@ -83,6 +93,8 @@ struct Slot {
     is_over: bool,
     /// The words that have come and that the crew has not deleted.
     came: Option<Words>,
+    /// The crew has acknowledged them.
+    is_read: bool,
 }
 
 impl Slot {
@@ -110,6 +122,7 @@ impl Slot {
         };
         if comes {
             self.came = Some(self.set.words);
+            self.is_read = false;
         }
     }
 
@@ -163,7 +176,7 @@ impl Scheduler {
     }
 
     /// Goes on by the time that has `passed`, to an instant that is known or not.
-    pub(super) fn step(&mut self, passed: Duration, unix_s: Option<f64>) {
+    pub(crate) fn step(&mut self, passed: Duration, unix_s: Option<f64>) {
         self.unix_s = unix_s;
         for slot in &mut self.slots {
             slot.step(passed, unix_s);
@@ -191,12 +204,13 @@ impl Scheduler {
     }
 
     /// Gives a message other words. Without words it is deleted.
-    pub(super) fn say(&mut self, number: usize, words: Words) {
+    pub(crate) fn say(&mut self, number: usize, words: Words) {
         if let Some(slot) = self.slots.get_mut(number) {
             if words.is_empty() {
-                let came = slot.came;
+                let Slot { came, is_read, .. } = *slot;
                 *slot = Slot {
                     came,
+                    is_read,
                     ..Slot::default()
                 };
                 return;
@@ -210,7 +224,7 @@ impl Scheduler {
     }
 
     /// Changes when a message comes, and lets its timer run from the beginning.
-    pub(super) fn set(&mut self, number: usize, change: impl FnOnce(&mut Scheduled)) {
+    pub(crate) fn set(&mut self, number: usize, change: impl FnOnce(&mut Scheduled)) {
         if let Some(slot) = self.slots.get_mut(number) {
             change(&mut slot.set);
             slot.is_over = false;
@@ -218,11 +232,34 @@ impl Scheduler {
         }
     }
 
-    /// The messages that have come, with their numbers from one, as long as the crew has not deleted them.
-    pub fn came(&self) -> impl Iterator<Item = (usize, Words)> + use<> {
+    /// Whether a message has come that the crew has not acknowledged.
+    pub(crate) fn calls(&self) -> bool {
+        let mut slots = self.slots.iter();
+        slots.any(|slot| slot.came.is_some() && !slot.is_read)
+    }
+
+    /// Acknowledges everything that has come.
+    pub(crate) fn acknowledge(&mut self) {
+        for slot in &mut self.slots {
+            slot.is_read = true;
+        }
+    }
+
+    /// Deletes what has come and was acknowledged. What is scheduled stays.
+    pub(crate) fn delete_read(&mut self) {
+        for slot in self.slots.iter_mut().filter(|slot| slot.is_read) {
+            slot.came = None;
+        }
+    }
+
+    /// The messages that have come, as long as the crew has not deleted them.
+    pub fn came(&self) -> impl Iterator<Item = Came> + use<> {
         let came = self.slots.map(|slot| slot.came);
         let all = came.into_iter().enumerate();
-        all.filter_map(|(number, came)| Some((number.saturating_add(1), came?)))
+        all.filter_map(|(place, words)| {
+            let number = place.saturating_add(1);
+            words.map(|words| Came { number, words })
+        })
     }
 }
 

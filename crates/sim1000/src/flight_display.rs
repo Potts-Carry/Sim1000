@@ -3,6 +3,7 @@
 //! The flight display.
 
 mod airspeed;
+mod alerts;
 mod altitude;
 mod attitude;
 mod compass;
@@ -86,7 +87,7 @@ impl FlightFace {
             &shown.com_radios,
             &shown.softkeys,
         )?;
-        Ok(frame([
+        let mut scenes = vec![
             ground,
             attitude,
             airspeed,
@@ -97,7 +98,14 @@ impl FlightFace {
             status,
             talking,
             softkeys,
-        ]))
+        ];
+        if let Some(window) = &shown.alerts {
+            scenes.push(instrument(&mut self.buffers, alerts::FIELD, |canvas| {
+                alerts::draw(canvas, window);
+                Ok(())
+            })?);
+        }
+        Ok(frame(scenes))
     }
 }
 

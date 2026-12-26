@@ -8,6 +8,7 @@
 #![no_std]
 
 pub mod alerts;
+pub mod alerts_window;
 pub mod controls;
 pub mod deck;
 pub mod engine_strip;
