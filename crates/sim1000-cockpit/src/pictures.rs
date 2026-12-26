@@ -54,6 +54,10 @@ impl Face for MultiFunctionFace {
     }
 }
 
+/// A picture so many steps behind its display does not stand any longer: 0.2 s. A host may have stopped
+/// drawing while nobody saw the display. Basis: assumed.
+const TOO_OLD: u64 = 10;
+
 /// Whether a display has a frame to draw.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Due {
@@ -61,7 +65,8 @@ pub enum Due {
     Nothing,
     /// A newer frame than that of its picture. The picture may stand until its turn comes.
     Soon,
-    /// A frame, and no picture of this size that could stand meanwhile.
+    /// A frame, and no picture that could stand meanwhile: there is none, or it has another size, or it is
+    /// too old.
     Now,
 }
 
@@ -149,7 +154,11 @@ impl<F: Face, E: Error + 'static> Pictures<F, E> {
             now,
         });
         match self.screen.shown() {
-            Shown::Picture { size: old, .. } if old == size => Due::Soon,
+            Shown::Picture {
+                size: old,
+                steps: drawn,
+                ..
+            } if old == size && steps.abs_diff(drawn) < TOO_OLD => Due::Soon,
             _ => Due::Now,
         }
     }

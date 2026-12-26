@@ -175,6 +175,23 @@ fn a_display_that_changes_alone_is_drawn_at_once_and_the_other_one_comes_next() 
     assert_eq!(turns, [[0, 1], [0, 1], [1, 0], [0, 1]]);
 }
 
+/// As when no camera of the simulator has seen the cockpit for a while.
+#[test]
+fn displays_that_were_not_drawn_for_a_while_do_not_wait() {
+    let (mut set, mut bench) = (Set::switched_on(Rc::default()), Bench::new());
+    change(&mut set, 1, [1, 1]);
+    bench.drawn(&set);
+    for (steps, drawn) in [(9, [1, 0]), (10, [1, 1])] {
+        let from = bench.steps()[0];
+        for nth in (from + 1)..=(from + steps) {
+            let nth = u32::try_from(nth).unwrap();
+            change(&mut set, nth, [nth, nth]);
+        }
+        assert_eq!(bench.drawn(&set), drawn, "{steps} steps later");
+        bench.drawn(&set);
+    }
+}
+
 #[test]
 fn a_picture_that_waits_does_not_pass_for_one_to_fly_by() {
     let (mut set, mut bench) = (Set::switched_on(Rc::default()), Bench::new());
