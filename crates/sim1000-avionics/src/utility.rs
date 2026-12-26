@@ -3,11 +3,11 @@
 //! The page with the timers and the statistics of the trip, and what is counted for it whether or not
 //! anybody looks.
 //!
-//! Not here yet: the messages for a later time, and the record of the flight's data.
+//! Not here yet: the record of the flight's data.
 
 use core::time::Duration;
 
-use avionics_base::readings::{Knots, Readings, UnitKind};
+use avionics_base::readings::{Knots, Readings, UnitKind, Utc};
 use avionics_base::step::{Tick, Timer};
 use avionics_base::time::Time;
 use avionics_systems::timers::{Airborne, Counts, CrewTimer, FlightTime, Shown};
@@ -15,8 +15,12 @@ use avionics_systems::timers::{Airborne, Counts, CrewTimer, FlightTime, Shown};
 use crate::unit::{told, track};
 
 mod fields;
+mod plans;
+mod scheduler;
 
 pub use fields::{Button, Cursor, Entry, Field, direction, figures};
+pub use plans::{Letters, Part, long_figures};
+pub use scheduler::{Kind, LETTERS, MESSAGES, Scheduled, Scheduler, Words};
 
 /// The seconds of a day.
 const DAY_S: f64 = 86_400.0;
@@ -71,6 +75,8 @@ pub struct UtilityPage {
     pub average: Option<f64>,
     /// The most knots over the ground.
     pub maximum: f64,
+    /// The messages for a later time.
+    pub scheduled: [Scheduled; MESSAGES],
     /// The cursor, while it is on.
     pub cursor: Option<Cursor>,
 }
@@ -132,6 +138,7 @@ pub struct Utility {
     trip: f64,
     trip_time: Duration,
     maximum: f64,
+    scheduler: Scheduler,
 }
 
 impl Utility {
@@ -143,6 +150,7 @@ impl Utility {
             self.flown.reset();
             self.airborne = Airborne::new();
             self.departures = [Departure::At(now), Departure::None];
+            self.scheduler.begin();
         } else {
             self.powered.step(tick, has_power);
         }
@@ -154,8 +162,11 @@ impl Utility {
         let (_, speed) = track(readings, now);
         let speed = speed.valid();
         self.fly(tick, readings, speed);
-        self.record(readings, now);
-        self.travel(speed, tick.since_last().unwrap_or_default());
+        let utc = told(readings.utc, UnitKind::SatelliteReceiver, 1, now);
+        self.record(&utc, now);
+        let passed = tick.since_last().unwrap_or_default();
+        self.scheduler.step(passed, utc.unix_s());
+        self.travel(speed, passed);
     }
 
     fn fly(&mut self, tick: &Tick, readings: &Readings<'_>, speed: Option<Knots>) {
@@ -171,8 +182,7 @@ impl Utility {
     }
 
     /// Writes the time of day of the departures down, as soon as it is known.
-    fn record(&mut self, readings: &Readings<'_>, now: Time) {
-        let utc = told(readings.utc, UnitKind::SatelliteReceiver, 1, now);
+    fn record(&mut self, utc: &Utc, now: Time) {
         let Some(time) = utc.time.valid() else {
             return;
         };
@@ -219,6 +229,12 @@ impl Utility {
         }
     }
 
+    /// The messages for a later time.
+    #[must_use]
+    pub const fn scheduler(&self) -> &Scheduler {
+        &self.scheduler
+    }
+
     /// What the page shows, with this cursor.
     #[must_use]
     pub fn page(&self, cursor: Option<Cursor>) -> UtilityPage {
@@ -241,6 +257,7 @@ impl Utility {
             trip: self.trip,
             average: (hours > 0.0).then_some(self.trip / hours),
             maximum: self.maximum,
+            scheduled: self.scheduler.shown(),
             cursor,
         }
     }

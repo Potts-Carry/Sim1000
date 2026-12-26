@@ -25,6 +25,10 @@ impl Tried {
         self.cursor.enter(&mut self.utility);
     }
 
+    fn large(&mut self, clicks: i8) {
+        self.cursor.large(clicks, &self.utility);
+    }
+
     fn small(&mut self, clicks: i8) {
         self.cursor.small(clicks, &self.utility);
     }
@@ -46,20 +50,20 @@ fn the_timer_is_set_started_stopped_and_set_back() {
     tried.enter();
     assert_eq!(tried.timer(), (0, "Dn", "Start?"));
     // Ten seconds: the fifth of the figures.
-    tried.cursor.large(1);
+    tried.large(1);
     tried.small(0);
-    tried.cursor.large(4);
+    tried.large(4);
     tried.small(1);
     assert_eq!(tried.cursor.entry, Some(Entry::Time([0, 0, 0, 0, 1, 0], 4)));
     tried.enter();
     // The other way, it counts from the same time.
-    tried.cursor.large(-1);
+    tried.large(-1);
     for (click, way) in [(-1, "Up"), (1, "Dn")] {
         tried.small(click);
         tried.enter();
         assert_eq!(tried.timer(), (10, way, "Start?"));
     }
-    tried.cursor.large(2);
+    tried.large(2);
     assert_eq!(tried.cursor.field, Field::Button);
     tried.enter();
     tried.after(4);
@@ -79,7 +83,7 @@ fn the_timer_is_set_started_stopped_and_set_back() {
     // A time that is entered while it runs stops it.
     tried.enter();
     assert_eq!(tried.timer(), (0, "Dn", "Stop?"));
-    tried.cursor.large(-1);
+    tried.large(-1);
     tried.small(1);
     tried.enter();
     tried.after(4);
@@ -90,13 +94,13 @@ fn the_timer_is_set_started_stopped_and_set_back() {
 #[test]
 fn the_large_ring_goes_through_the_fields_and_drops_what_was_not_confirmed() {
     let mut tried = Tried::default();
-    tried.cursor.large(-1);
+    tried.large(-1);
     assert_eq!(tried.cursor.field, Field::Counts);
-    tried.cursor.large(3);
+    tried.large(3);
     assert_eq!(tried.cursor.field, Field::Flight);
     tried.small(1);
     assert_eq!(tried.cursor.entry, Some(Entry::Begins(Begins::InAir)));
-    tried.cursor.large(5);
+    tried.large(1);
     let there = Cursor {
         field: Field::Departure,
         ..Cursor::default()
@@ -120,12 +124,12 @@ fn the_large_ring_goes_through_the_fields_and_drops_what_was_not_confirmed() {
 #[test]
 fn the_tens_of_the_minutes_and_of_the_seconds_go_to_five() {
     let mut tried = Tried::default();
-    tried.cursor.large(1);
+    tried.large(1);
     tried.small(0);
     // The ring stays at the last figure when it goes on.
     for _ in 0..6 {
         tried.small(-1);
-        tried.cursor.large(1);
+        tried.large(1);
     }
     let last = [9, 9, 5, 9, 5, 9];
     assert_eq!(tried.cursor.entry, Some(Entry::Time(last, 5)));
@@ -138,7 +142,7 @@ fn a_figure_goes_round_and_the_time_is_that_of_its_figures() {
     assert_eq!(turned(3, 9, -128), 5);
     for seconds in [0, 59, 3_600, 86_399, 359_999] {
         let whole = Duration::from_secs(seconds);
-        assert_eq!(time(figures(whole)), whole);
+        assert_eq!(together(figures(whole), WORTH), whole);
     }
     let [tens, ones, ..] = figures(Duration::from_secs(12 * 3_600 + 34 * 60));
     assert_eq!([tens, ones], [1, 2]);
