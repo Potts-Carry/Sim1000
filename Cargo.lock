@@ -25,6 +25,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cockpit-screen"
+version = "0.1.0"
+source = "git+https://github.com/luofang34/avionics-core?rev=c3d680bcc9c1f6d5eae94d562a8ce34b46a1f1d6#c3d680bcc9c1f6d5eae94d562a8ce34b46a1f1d6"
+dependencies = [
+ "cockpit-link",
+ "thiserror",
+]
+
+[[package]]
 name = "glass-instruments"
 version = "0.1.0"
 source = "git+https://github.com/luofang34/avionics-core?rev=c3d680bcc9c1f6d5eae94d562a8ce34b46a1f1d6#c3d680bcc9c1f6d5eae94d562a8ce34b46a1f1d6"
@@ -100,6 +109,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "pin-project-lite"
+version = "0.2.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
+
+[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -168,6 +183,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sim-glass-screen"
+version = "0.1.0"
+source = "git+https://github.com/luofang34/avionics-core?rev=c3d680bcc9c1f6d5eae94d562a8ce34b46a1f1d6#c3d680bcc9c1f6d5eae94d562a8ce34b46a1f1d6"
+dependencies = [
+ "sim-glass",
+ "thiserror",
+]
+
+[[package]]
 name = "sim1000"
 version = "0.1.0"
 dependencies = [
@@ -197,7 +221,13 @@ version = "0.1.0"
 dependencies = [
  "avionics-base",
  "cockpit-link",
+ "cockpit-screen",
+ "sim-glass",
+ "sim-glass-screen",
+ "sim1000",
  "sim1000-avionics",
+ "thiserror",
+ "tracing",
 ]
 
 [[package]]
@@ -239,6 +269,34 @@ dependencies = [
  "quote",
  "syn",
 ]
+
+[[package]]
+name = "tracing"
+version = "0.1.45"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9261c4c33832b1ab2d4467efefbcb48b616461db0bc85dbbb398ef8058d71e77"
+dependencies = [
+ "pin-project-lite",
+ "tracing-attributes",
+ "tracing-core",
+]
+
+[[package]]
+name = "tracing-attributes"
+version = "0.1.32"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a1bf18edb3c3149ac77584ae2b04ad490ff938f9acf35a61296cf105509fef64"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
+name = "tracing-core"
+version = "0.1.37"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
 
 [[package]]
 name = "unicode-ident"

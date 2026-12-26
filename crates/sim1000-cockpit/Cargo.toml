@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Fang Luo
 [package]
 name = "sim1000-cockpit"
-description = "This flight deck beside a simulator: its steps and the hands of the crew"
+description = "This flight deck beside a simulator: its steps, the hands of the crew and the pictures for the cockpit"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,7 +11,15 @@ publish.workspace = true
 [dependencies]
 avionics-base = { workspace = true }
 cockpit-link = { workspace = true }
+cockpit-screen = { workspace = true }
+sim-glass-screen = { workspace = true }
+sim1000 = { path = "../sim1000" }
 sim1000-avionics = { path = "../sim1000-avionics" }
+thiserror = "2"
+tracing = "0.1.44"
+
+[dev-dependencies]
+sim-glass = { workspace = true }
 
 [lints]
 workspace = true

@@ -4,5 +4,5 @@
 # another host stands on it), tool (not part of the product; `*`: anything).
 sim1000-avionics	logic	avionics-base avionics-scales libm proc-macro2 quote serde serde_core serde_derive syn thiserror thiserror-impl unicode-ident
 sim1000	drawing	sim1000-avionics avionics-base avionics-scales glass-instruments sim-glass indicate-alerts indicate-frames indicate-instrument-glyphs indicate-instrument-scene indicate-instrument-state indicate-sha256 libm serde serde_core serde_derive thiserror thiserror-impl proc-macro2 quote syn unicode-ident
-sim1000-cockpit	host	sim1000-avionics avionics-base avionics-scales cockpit-link libm proc-macro2 quote serde serde_core serde_derive syn thiserror thiserror-impl unicode-ident
+sim1000-cockpit	host	sim1000 sim1000-avionics avionics-base avionics-scales cockpit-link cockpit-screen glass-instruments sim-glass sim-glass-screen indicate-alerts indicate-frames indicate-instrument-glyphs indicate-instrument-scene indicate-instrument-state indicate-sha256 pin-project-lite tracing tracing-attributes tracing-core libm proc-macro2 quote serde serde_core serde_derive syn thiserror thiserror-impl unicode-ident
 no-alloc	tool	*
