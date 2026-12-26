@@ -260,6 +260,13 @@ fn show(command: &Cmd<'_>, now: &State) -> Option<Seen> {
             let shape = Shape::Arc(now.at([*cx, *cy]), *r, [start, sweep.to_degrees()]);
             (shape, stroke)
         }
+        // A ring; one that is filled is not looked at.
+        Cmd::Circle {
+            mode: PaintMode::Stroke,
+            cx,
+            cy,
+            r,
+        } => (Shape::Arc(now.at([*cx, *cy]), *r, [0.0, 360.0]), stroke),
         Cmd::Text {
             x,
             y,
