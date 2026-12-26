@@ -32,6 +32,7 @@ const UNITS: Units = Units {
 /// flight of such an aircraft, and keep out what no sensor can say. Basis: assumed.
 const RANGES: Ranges = Ranges {
     side_force: range(-4.0, 4.0),
+    load_factor: range(-10.0, 10.0),
     turn: range(-200.0, 200.0),
     airspeed: range(0.0, 400.0),
     mach: range(0.0, 1.0),

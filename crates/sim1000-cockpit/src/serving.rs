@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use avionics_base::memory::List;
 use avionics_base::step::{Events, Pacer};
-use cockpit_link::{DeckGreeting, FromCockpit, Label, Place, Player, Power};
+use cockpit_link::{DeckGreeting, FromCockpit, Label, Place, Player, Power, Reason};
 use cockpit_screen::{Cockpit, CockpitError, Heard, Server, Stamp};
 use sim_glass_screen::{Camera, Shown};
 use sim1000::{FaceError, FlightFace, MultiFunctionFace};
@@ -46,6 +46,8 @@ pub struct Serving<O, C: Camera> {
     cameras: [C; 2],
     server: Server,
     instants: Instants,
+    /// The last refusal that the log was told of. Who is refused calls again every second.
+    refused: Option<(Place, Reason)>,
 }
 
 impl<O: Observation, C: Camera> Serving<O, C> {
@@ -65,6 +67,7 @@ impl<O: Observation, C: Camera> Serving<O, C> {
             cameras,
             server: Server::listen(address, greeting, bell)?,
             instants: Instants::default(),
+            refused: None,
         })
     }
 
@@ -92,6 +95,8 @@ impl<O: Observation, C: Camera> Serving<O, C> {
                 }
                 // The deck has no display yet that is worked by touch.
                 Heard::Said(..) => {}
+                // It has no use for the yoke yet either, and the greeting offers no place for one.
+                Heard::Yoke(_) => {}
                 Heard::Arrived(greeting) => {
                     info!(place = greeting.place.0, simulator = %greeting.simulator, "a cockpit calls");
                 }
@@ -100,7 +105,10 @@ impl<O: Observation, C: Camera> Serving<O, C> {
                     self.beside.leave();
                 }
                 Heard::Refused { greeting, reason } => {
-                    warn!(place = greeting.place.0, ?reason, "a cockpit was refused");
+                    let place = greeting.place;
+                    if self.refused.replace((place, reason)) != Some((place, reason)) {
+                        warn!(place = place.0, ?reason, "a cockpit was refused");
+                    }
                 }
                 Heard::Unfit(error) => {
                     warn!(error = &error as &dyn Error, "a caller does not fit");
