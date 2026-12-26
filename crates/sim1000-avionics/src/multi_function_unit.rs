@@ -378,6 +378,7 @@ impl MultiFunctionUnit {
                     || option.is_some_and(|option| option.is_available(navigation))
             };
             self.shown.menu = Some(Menu::of(group, page, is_available)?);
+            self.plan.drop_unconfirmed();
             self.turned = None;
         }
         Ok(())

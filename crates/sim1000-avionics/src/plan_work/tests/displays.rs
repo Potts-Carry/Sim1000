@@ -196,3 +196,30 @@ fn on_the_flight_display_the_window_has_the_menu() {
         ((false, false), [true, true, false])
     );
 }
+
+/// What was not confirmed does not come back when the menu closes, whether it was a question or a name.
+///
+/// [2: FPL-045 limit]
+#[test]
+fn the_menu_drops_what_was_not_confirmed_on_either_display() {
+    for on in [Display::Flight, Display::MultiFunction] {
+        let mut flown = Flown::new();
+        flown.work(on, &[Act::FlightPlan]);
+        if on == Display::MultiFunction {
+            flown.work(on, &[Act::PushFms]);
+        }
+        flown.work(on, &ENTER_B);
+        for unconfirmed in [&[Act::LargeFms(-9), Act::Clear][..], &[Act::SmallFms(3)]] {
+            let has_window = |flown: &Flown| match on {
+                Display::Flight => flown.left()[2],
+                Display::MultiFunction => flown.right()[2],
+            };
+            flown.work(on, unconfirmed);
+            assert!(has_window(&flown));
+            flown.work(on, &[Act::Menu]);
+            assert!(!has_window(&flown));
+            flown.work(on, &[Act::Clear, Act::ClearReleased]);
+            assert_eq!((has_window(&flown), flown.points()), (false, 1));
+        }
+    }
+}

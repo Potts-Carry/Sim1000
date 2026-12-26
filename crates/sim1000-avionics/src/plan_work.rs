@@ -172,7 +172,7 @@ impl PlanWork {
     /// assumed too.
     pub(crate) fn open_menu(&mut self, navigation: &Navigation) -> Result<(), MenusError> {
         if self.has_cursor && self.menu.is_none() {
-            self.step = Step::Nothing;
+            self.drop_unconfirmed();
             let is_available = |label: &str| {
                 PlanOption::of(label).is_some_and(|option| option.is_available(navigation))
             };
@@ -180,6 +180,11 @@ impl PlanWork {
             self.menu = Some(menu);
         }
         Ok(())
+    }
+
+    /// What was entered or asked and is not confirmed is lost, because a menu opens. Basis: assumed.
+    pub(crate) fn drop_unconfirmed(&mut self) {
+        self.step = Step::Nothing;
     }
 
     /// Closes the menu and leaves the window.
