@@ -13,6 +13,7 @@ use avionics_base::step::Clock;
 use avionics_base::time::STEP;
 
 use super::*;
+use crate::flight_display::HeightUnit;
 use crate::selected_altitude::{SelectedAltitude, Stage};
 use crate::softkeys::levels::Look;
 
@@ -383,7 +384,7 @@ fn the_time_of_day_comes_from_the_deck() {
     assert_eq!(time, Some(Duration::from_secs(71_274)));
 }
 
-/// [2: PFD-036, PFD-240]
+/// [2: PFD-036, PFD-039, PFD-240]
 #[test]
 fn an_altitude_is_selected_from_the_one_that_is_shown_and_the_alerter_watches_it() {
     let mut unit = FlightUnit::new(at(0));
@@ -399,6 +400,13 @@ fn an_altitude_is_selected_from_the_one_that_is_shown_and_the_alerter_watches_it
         (selected.feet, selected.stage),
         (Some(next), Stage::Approaching)
     );
+    // With the tape in meters a click goes on to the next 50 of them.
+    unit.shown.height_unit = HeightUnit::Meters;
+    fly(&mut unit, at(1_040), &[Act::SmallAltitude(1)]);
+    let feet = unit.shown().selected_altitude.feet.unwrap();
+    let meters = (f64::from(feet) * 0.3048).round() as i32;
+    assert_eq!(meters % 50, 0, "{meters}");
+    assert!((1..=164).contains(&feet.saturating_sub(next)), "{feet}");
 }
 
 /// [2: PFD-185, PFD-186, PFD-187]

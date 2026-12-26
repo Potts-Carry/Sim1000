@@ -350,7 +350,8 @@ impl FlightUnit {
         let altitude = self.shown.altitude.valid();
         let minimum = self.references.minimum.shown();
         let minimum = minimum.map(|minimum| i32::from(minimum.feet));
-        self.selected.turn(clicks, step, altitude, minimum);
+        let unit = self.shown.height_unit;
+        self.selected.turn(clicks, step, unit, altitude, minimum);
     }
 }
 

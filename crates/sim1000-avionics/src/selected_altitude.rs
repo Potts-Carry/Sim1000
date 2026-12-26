@@ -3,7 +3,7 @@
 //! The altitude that the crew selects, with the steps of this deck. The altitude itself and the alerter
 //! that watches how far away it is are those of the core.
 //!
-//! Not here yet: the tones of the alerter, and steps in meters.
+//! Not here yet: the tones of the alerter.
 
 use avionics_base::readings::Feet;
 use avionics_base::time::Time;
@@ -12,10 +12,12 @@ use avionics_systems::selected;
 pub use avionics_systems::selected::Stage;
 
 use crate::engine_strip::is_dark;
+use crate::flight_display::HeightUnit;
 
-/// What a click of the large ring and one of the small ring adds, in feet.
-pub(crate) const LARGE: i32 = 1_000;
-pub(crate) const SMALL: i32 = 100;
+/// How many small steps a click of the large ring and one of the small ring adds. A small step is 100 feet
+/// or 50 meters.
+pub(crate) const LARGE: i32 = 10;
+pub(crate) const SMALL: i32 = 1;
 /// What can be selected, in feet, both ends among it. Basis: assumed.
 const SELECTABLE: [i32; 2] = [-1_000, 50_000];
 /// Every altitude that can be written.
@@ -37,26 +39,31 @@ pub struct SelectedAltitude {
 pub(crate) struct Alerter(selected::SelectedAltitude);
 
 impl Alerter {
-    /// Selects another altitude, so many clicks of so many feet away, which starts the alerter anew. A
-    /// `minimum` altitude that is no whole hundred lies between the steps.
+    /// Selects another altitude, so many clicks of so many small steps away, which starts the alerter anew.
+    /// The steps are those of the `unit` of the tape, which the guide calls the metric mode when it is meters;
+    /// that these two are one is derived. A `minimum` altitude that is not on them lies between.
     pub(crate) fn turn(
         &mut self,
         clicks: i8,
         step: i32,
+        unit: HeightUnit,
         altitude: Option<Feet>,
         minimum: Option<i32>,
     ) {
         if clicks == 0 {
             return;
         }
-        // Where the core counts the first click from.
-        let mut from = self.0;
-        from.turn(by(0), ANY, altitude);
-        let from = from.feet().unwrap_or_default();
+        // The core counts the first click from the next whole hundred feet, whatever the unit.
+        let mut core = self.0;
+        core.turn(by(0), ANY, altitude);
+        let core = core.feet().unwrap_or_default();
+        let scale = Scale::of(unit);
+        let seen = altitude.map_or(core, |altitude| scale.nearest(altitude));
+        let from = self.0.feet().unwrap_or(seen);
         let one = i32::from(clicks.signum()).saturating_mul(step);
-        let to = (0..clicks.unsigned_abs()).fold(from, |from, _| next(from, one, minimum));
-        self.0
-            .turn(by(to.saturating_sub(from)), SELECTABLE, altitude);
+        let to = (0..clicks.unsigned_abs()).fold(from, |from, _| scale.next(from, one, minimum));
+        let by = by(to.saturating_sub(core));
+        self.0.turn(by, scale.selectable(), altitude);
     }
 
     /// Goes on to the `altitude` at `now`. Without one the alerter starts anew.
@@ -82,20 +89,84 @@ const fn by(feet: i32) -> selected::Clicks {
     }
 }
 
-/// One step on from here, up or down. The steps go by whole hundreds, and stop at the `minimum` on their way
-/// when it is none.
-fn next(from: i32, step: i32, minimum: Option<i32>) -> i32 {
-    let beyond = from.rem_euclid(SMALL);
-    let mut whole = from.saturating_sub(beyond);
-    if step < 0 && beyond > 0 {
-        whole = whole.saturating_add(SMALL);
+/// The altitudes at which the rings stop, all of them small steps from zero. Each is told in the whole feet
+/// next to it, from which its meters come back when they are rounded.
+#[derive(Clone, Copy)]
+struct Scale {
+    /// A small step is so many feet, a fraction that is exact.
+    feet: i64,
+    of: i64,
+}
+
+impl Scale {
+    const fn of(unit: HeightUnit) -> Self {
+        match unit {
+            HeightUnit::Feet => Self { feet: 100, of: 1 },
+            // 50 / 0.3048
+            HeightUnit::Meters => Self {
+                feet: 62_500,
+                of: 381,
+            },
+        }
     }
-    let to = whole.saturating_add(step);
-    let between = |altitude: &i32| from.min(to) < *altitude && *altitude < from.max(to);
-    minimum
-        .filter(|altitude| altitude.rem_euclid(SMALL) != 0)
-        .filter(between)
-        .unwrap_or(to)
+
+    /// The altitude so many small steps from zero, in whole feet.
+    fn at(self, steps: i32) -> i32 {
+        let twice = i64::from(steps).saturating_mul(2).saturating_mul(self.feet);
+        let feet = twice
+            .saturating_add(self.of)
+            .div_euclid(self.of.saturating_mul(2));
+        i32::try_from(feet).unwrap_or(if steps < 0 { i32::MIN } else { i32::MAX })
+    }
+
+    /// How many small steps the last of these altitudes has that is not above `feet`.
+    fn below(self, feet: i32) -> i32 {
+        let twice = i64::from(feet).saturating_mul(2).saturating_add(1);
+        let steps = twice
+            .saturating_mul(self.of)
+            .div_euclid(self.feet.saturating_mul(2));
+        // A small step has more than one foot.
+        i32::try_from(steps).unwrap_or_default()
+    }
+
+    /// The same for the first that is not below it.
+    fn above(self, feet: i32) -> i32 {
+        let below = self.below(feet);
+        if self.at(below) == feet {
+            below
+        } else {
+            below.saturating_add(1)
+        }
+    }
+
+    /// The altitude next to the one that the crew sees.
+    fn nearest(self, altitude: Feet) -> i32 {
+        let steps = altitude.0 * self.of as f64 / self.feet as f64;
+        let up = if steps < 0.0 { -0.5 } else { 0.5 };
+        self.at((steps + up) as i32)
+    }
+
+    /// The least and the greatest of them that can be selected.
+    fn selectable(self) -> [i32; 2] {
+        let [least, greatest] = SELECTABLE;
+        [self.at(self.above(least)), self.at(self.below(greatest))]
+    }
+
+    /// One click on from here, up or down. It stops at the `minimum` on its way when that is none of these
+    /// altitudes.
+    fn next(self, from: i32, steps: i32, minimum: Option<i32>) -> i32 {
+        let whole = if steps < 0 {
+            self.above(from)
+        } else {
+            self.below(from)
+        };
+        let to = self.at(whole.saturating_add(steps));
+        let between = |altitude: &i32| from.min(to) < *altitude && *altitude < from.max(to);
+        minimum
+            .filter(|altitude| self.at(self.below(*altitude)) != *altitude)
+            .filter(between)
+            .unwrap_or(to)
+    }
 }
 
 #[cfg(test)]

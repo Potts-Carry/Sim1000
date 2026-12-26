@@ -6,6 +6,7 @@ use core::time::Duration;
 use std::vec::Vec;
 
 use super::*;
+use HeightUnit::{Feet as InFeet, Meters};
 
 const HALF: Duration = Duration::from_millis(500);
 const LONG: Duration = Duration::from_secs(50);
@@ -19,7 +20,7 @@ struct Tried {
 impl Tried {
     fn new() -> Self {
         let mut alerter = Alerter::default();
-        alerter.turn(4, LARGE, None, None);
+        alerter.turn(4, LARGE, InFeet, None, None);
         Self {
             alerter,
             now: Time::START,
@@ -56,7 +57,7 @@ fn the_rings_select_thousands_and_hundreds() {
     let selected = |altitude: Option<f64>, turns: &[(i8, i32)]| {
         let mut alerter = Alerter::default();
         for (clicks, step) in turns {
-            alerter.turn(*clicks, *step, altitude.map(Feet), None);
+            alerter.turn(*clicks, *step, InFeet, altitude.map(Feet), None);
         }
         alerter.0.feet()
     };
@@ -116,14 +117,14 @@ fn another_altitude_starts_the_alerter_anew() {
     let mut tried = Tried::new();
     tried.at(4_000.0);
     assert_eq!(tried.at(4_300.0), Stage::Left);
-    tried.alerter.turn(6, SMALL, None, None);
+    tried.alerter.turn(6, SMALL, InFeet, None, None);
     assert_eq!(tried.at(4_300.0), Stage::Approaching);
     assert_eq!(tried.flashes(4_300.0), 0);
     // A turn beyond the last altitude changes nothing.
-    tried.alerter.turn(100, LARGE, None, None);
+    tried.alerter.turn(100, LARGE, InFeet, None, None);
     tried.at(50_000.0);
     assert_eq!(tried.at(49_000.0), Stage::Left);
-    tried.alerter.turn(1, LARGE, None, None);
+    tried.alerter.turn(1, LARGE, InFeet, None, None);
     assert_eq!(tried.at(49_000.0), Stage::Left);
 }
 
@@ -161,11 +162,12 @@ fn a_clock_that_was_set_back_begins_the_time_anew() {
 #[test]
 fn a_minimum_altitude_lies_between_the_steps() {
     let way = |from: i32, step, clicks: &[i8], minimum| {
+        let unit = InFeet;
         let mut alerter = Alerter::default();
         alerter.0.turn(by(from), SELECTABLE, None);
         let mut seen = Vec::new();
         for clicks in clicks {
-            alerter.turn(*clicks, step, None, minimum);
+            alerter.turn(*clicks, step, unit, None, minimum);
             seen.push(alerter.0.feet().unwrap());
         }
         seen
@@ -185,4 +187,67 @@ fn a_minimum_altitude_lies_between_the_steps() {
     assert_eq!(way(1_180, SMALL, &[-1, -1], None), [1_100, 1_000]);
     assert_eq!(way(-150, SMALL, &[1], None), [-100]);
     assert_eq!(way(-150, SMALL, &[-1], None), [-200]);
+}
+
+/// What stands in the box while the tape is in meters, after each of these turns.
+fn in_meters(altitude: Option<f64>, minimum: Option<i32>, turns: &[(i8, i32)]) -> Vec<i32> {
+    let mut alerter = Alerter::default();
+    let mut seen = Vec::new();
+    for (clicks, step) in turns {
+        alerter.turn(*clicks, *step, Meters, altitude.map(Feet), minimum);
+        let feet = f64::from(alerter.0.feet().unwrap());
+        seen.push((feet * 0.3048).round() as i32);
+    }
+    seen
+}
+
+/// [2: PFD-039]
+#[test]
+fn in_meters_the_rings_select_five_hundreds_and_fifties() {
+    let turns = [(3, LARGE), (-2, SMALL), (-4, LARGE), (1, SMALL)];
+    assert_eq!(in_meters(None, None, &turns), [1_500, 1_400, -300, -250]);
+    for (meters, first) in [(1_024.0, 1_050), (1_026.0, 1_100), (-26.0, 0), (-24.0, 50)] {
+        let altitude = Some(meters / 0.3048);
+        assert_eq!(
+            in_meters(altitude, None, &[(1, SMALL)]),
+            [first],
+            "{meters}"
+        );
+    }
+    // Every step is a whole fifty, up to the last and down again.
+    let up = in_meters(None, None, &[(1, SMALL); 304]);
+    assert!(up.iter().copied().eq((1..=304).map(|step| step * 50)));
+    let ends = [
+        (127, LARGE),
+        (1, SMALL),
+        (-1, SMALL),
+        (-127, LARGE),
+        (1, SMALL),
+    ];
+    assert_eq!(
+        in_meters(None, None, &ends),
+        [15_200, 15_200, 15_150, -300, -250]
+    );
+}
+
+/// [2: PFD-039, PFD-040]
+#[test]
+fn a_minimum_altitude_lies_between_the_steps_in_meters_too() {
+    // 1180 ft are 360 m, and 1640 ft are 500 m, which have a step of their own.
+    let up = [(6, SMALL), (1, SMALL), (1, SMALL), (1, SMALL)];
+    assert_eq!(in_meters(None, Some(1_180), &up), [300, 350, 360, 400]);
+    let down = [(1, LARGE), (-1, LARGE)];
+    assert_eq!(in_meters(None, Some(1_180), &down), [360, -100]);
+    assert_eq!(in_meters(None, Some(1_640), &[(2, LARGE)]), [1_000]);
+}
+
+/// Another unit on the tape leaves the selected altitude as it is, and the next click goes by its steps.
+#[test]
+fn an_altitude_selected_in_feet_goes_on_in_meters() {
+    let mut alerter = Alerter::default();
+    alerter.turn(1, LARGE, InFeet, None, None);
+    alerter.turn(1, SMALL, Meters, None, None);
+    assert_eq!(alerter.0.feet(), Some(1_148), "350 m");
+    alerter.turn(-1, SMALL, InFeet, None, None);
+    assert_eq!(alerter.0.feet(), Some(1_100));
 }
