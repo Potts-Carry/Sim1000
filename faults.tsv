@@ -1,0 +1,8 @@
+sim1000-beside	flight.rs	        kept.waypoints.go_on_blocking(beside.user_points());	
+sim1000-beside	flight.rs	.with_user_points(kept.waypoints.kept().clone())	
+sim1000-beside	flight.rs	    kept.waypoints.keep_blocking();	
+sim1000-beside	flight.rs	serving.beside().has_acted()	false
+sim1000-beside	flight.rs	cameras, pane, Pace::new(PICTURE))	cameras, pane, Pace::new(Duration::from_secs(3_600)))
+sim1000-beside	flight.rs	        kept.hours.go_on_blocking(beside.engine_in_service());	
+sim1000-beside	pace.rs	is_over(self.drawn) || self.is_owed && is_over(self.answered)	is_over(self.drawn)
+sim1000-beside	pace.rs	self.is_owed && is_over(self.answered)	self.is_owed
