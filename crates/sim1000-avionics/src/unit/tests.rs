@@ -359,7 +359,7 @@ fn the_temperatures_come_from_the_air_data() {
     let mut unit = FlightUnit::new(at(980));
     unit.step(at(1_000), &readings, &mut Utility::default(), [])
         .unwrap();
-    let shown = unit.shown().temperatures;
+    let shown = unit.shown().outside.temperatures;
     let degrees = |reading: Reading<Celsius>| reading.valid().unwrap().0.round();
     assert_eq!(degrees(shown.outside), 5.0);
     assert_eq!(degrees(shown.above_standard), -10.0);

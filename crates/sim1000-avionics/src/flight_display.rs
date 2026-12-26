@@ -25,6 +25,7 @@ use crate::speed_references::{Reference, ReferencesWindow, SPEEDS};
 use crate::temperatures::Temperatures;
 use crate::transponder::TransponderStatus;
 use crate::utility::GenericTimer;
+use crate::wind_box::WindBox;
 
 /// The unit in which altitude and vertical speed are shown. The crew chooses one for both.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -45,6 +46,15 @@ pub enum Marker {
     Middle,
     /// The one just before it.
     Inner,
+}
+
+/// The air outside.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Outside {
+    /// Its temperatures.
+    pub temperatures: Temperatures,
+    /// The box of the wind, if the crew wants it.
+    pub wind: Option<WindBox>,
 }
 
 /// The two clocks at the foot of the display.
@@ -84,8 +94,8 @@ pub struct FlightDisplay {
     pub ground_speed: Reading<Knots>,
     /// The speed through the air around the aircraft.
     pub true_airspeed: Reading<Knots>,
-    /// The temperatures of the air outside.
-    pub temperatures: Temperatures,
+    /// The air outside.
+    pub outside: Outside,
     /// The unit of altitude and vertical speed on the tape and the scale.
     pub height_unit: HeightUnit,
     /// Whether the altitude and the selected one are shown in the other unit too.
