@@ -12,6 +12,7 @@ use avionics_base::time::Time;
 
 use crate::deck::DeckError;
 use crate::engine_strip::{Counted, StripPage};
+use crate::leaning::Leaning;
 use crate::multi_function_display::{Datum, MultiFunctionDisplay, PageNames};
 use crate::pages::{Group, PagesError, Title, pages};
 use crate::softkeys::levels::{KeyState, Levels};
@@ -30,11 +31,16 @@ const ENGINE_KEYS: &str = "Engine";
 /// The key that is there and dead without charts.
 const CHARTS_KEY: &str = "Charts";
 
+/// The keys for leaning.
+const NEXT_CYLINDER: &str = "CYL SLCT";
+const ASSISTANCE: &str = "Assist";
+
 /// The unit of the multi-function display.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MultiFunctionUnit {
     shown: MultiFunctionDisplay,
     levels: Levels,
+    leaning: Leaning,
     /// The last click of the knob, for as long as the window is open.
     turned: Option<Time>,
 }
@@ -46,6 +52,7 @@ impl MultiFunctionUnit {
         Self {
             shown: MultiFunctionDisplay::default(),
             levels: Levels::new(Display::MultiFunction, "", now),
+            leaning: Leaning::default(),
             turned: None,
         }
     }
@@ -83,10 +90,11 @@ impl MultiFunctionUnit {
         }
         self.read(now, readings);
         let gauges = self.shown.engine.read(now, readings, counted);
+        self.leaning.follow(&mut self.shown.engine);
         went = went.and(gauges.map_err(DeckError::from));
         let names = self.turned.map(|_| self.names()).transpose();
         self.shown.window = names.unwrap_or_default();
-        let row = self.levels.row(state);
+        let row = self.levels.row(|key| self.state(key));
         self.shown.softkeys = row.unwrap_or_default();
         went.and(names.map(|_| ()).map_err(DeckError::from))
             .and(row.map(|_| ()).map_err(DeckError::from))
@@ -121,9 +129,17 @@ impl MultiFunctionUnit {
     fn press(&mut self, slot: u8, now: Time, counted: &mut Counted) -> Result<(), DeckError> {
         self.levels.advance(now)?;
         let before = self.levels.open();
-        let Some(key) = self.levels.press(slot, now, state)? else {
+        let mut levels = self.levels;
+        let pressed = levels.press(slot, now, |key| self.state(key));
+        self.levels = levels;
+        let Some(key) = pressed? else {
             return Ok(());
         };
+        match key.label {
+            NEXT_CYLINDER => self.leaning.select_next(self.shown.engine.selected),
+            ASSISTANCE => self.leaning.turn_assistance(),
+            _ => {}
+        }
         if let Some(entry) = Entry::of(key.label) {
             counted.fuel.enter(entry);
         }
@@ -131,8 +147,24 @@ impl MultiFunctionUnit {
             && let Some(page) = page_after(before, to)
         {
             self.shown.engine.page = page;
+            self.leaning.turn_to(page);
         }
         Ok(())
+    }
+
+    /// How a key stands.
+    fn state(&self, key: &Key<'_>) -> KeyState {
+        let assisting = self.leaning.is_assisting();
+        match (key.label, key.kind) {
+            _ if key.needs.is_some_and(|option| !is_installed(option)) => KeyState::Missing,
+            (CHARTS_KEY, _) => KeyState::Unavailable,
+            (_, Kind::Level(_)) => KeyState::Ready,
+            (label, _) if Entry::of(label).is_some() => KeyState::Ready,
+            (NEXT_CYLINDER, _) if !assisting && !self.shown.engine.is_alarming => KeyState::Ready,
+            (ASSISTANCE, _) if assisting => KeyState::On,
+            (ASSISTANCE, _) => KeyState::Ready,
+            _ => KeyState::Unavailable,
+        }
     }
 
     /// Closes the window when its time is over. When the clock was set back the time begins anew.
@@ -228,6 +260,7 @@ impl MultiFunctionUnit {
 /// when the key has nothing to do with the strip.
 fn page_after(before: &str, to: &str) -> Option<StripPage> {
     match (before, to) {
+        (_, "Lean") => Some(StripPage::Lean),
         (_, "System" | "GAL REM") => Some(StripPage::System),
         // Back from the level of the engine, too.
         (_, ENGINE_KEYS) | (ENGINE_KEYS, TOP) => Some(StripPage::Engine),
@@ -243,17 +276,6 @@ fn moved(place: usize, clicks: i8, last: usize) -> usize {
 /// Nothing that is an option is installed yet.
 const fn is_installed(_option: &str) -> bool {
     false
-}
-
-/// How a key stands.
-fn state(key: &Key<'_>) -> KeyState {
-    match (key.label, key.kind) {
-        _ if key.needs.is_some_and(|option| !is_installed(option)) => KeyState::Missing,
-        (CHARTS_KEY, _) => KeyState::Unavailable,
-        (_, Kind::Level(_)) => KeyState::Ready,
-        (label, _) if Entry::of(label).is_some() => KeyState::Ready,
-        _ => KeyState::Unavailable,
-    }
 }
 
 #[cfg(test)]

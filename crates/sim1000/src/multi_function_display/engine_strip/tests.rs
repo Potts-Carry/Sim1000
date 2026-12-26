@@ -3,7 +3,7 @@
 use core::num::NonZeroU8;
 use core::time::Duration;
 
-use sim1000_avionics::engine_strip::{Hottest, Pointer};
+use sim1000_avionics::engine_strip::{CylinderHeat, Hottest, Pointer};
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 
 use super::*;
@@ -32,6 +32,10 @@ pub(super) fn figure() -> EngineStrip {
         }),
         fuel: [pointer(14.75); 2],
         totalizer: Some([11.0, 17.0]),
+        cylinders: [CylinderHeat::default(); 4],
+        selected: None,
+        peaks: None,
+        is_alarming: false,
         in_service: Duration::from_secs(3_600),
         volts: [Some(28.0); 2],
         amperes: [Some(11.0), Some(3.0)],

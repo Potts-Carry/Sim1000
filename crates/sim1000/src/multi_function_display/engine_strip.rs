@@ -9,6 +9,7 @@
 
 mod bars;
 mod dial;
+mod lean;
 mod system;
 
 use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Text, pt};
@@ -42,6 +43,10 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &EngineStrip) -> Result<(), F
         StripPage::Engine => {
             bars::draw(canvas, shown)?;
             hours(canvas, shown);
+        }
+        StripPage::Lean => {
+            lean::draw(canvas, shown);
+            bars::tanks(canvas, shown, system::TANKS)?;
         }
         StripPage::System => {
             system::draw(canvas, shown);

@@ -193,6 +193,52 @@ fn a_value_in_a_band_of_caution_or_warning_flashes() {
     assert_eq!(with(|told| told.pounds[1] = 0.0), of(5));
 }
 
+/// [2: EIS-044 limit] [2: EIS-078]
+#[test]
+fn a_caution_or_warning_is_one_in_both_halves_of_its_flashing() {
+    let alarming = |told: &Told| [BRIGHT, DARK].map(|now| told.at(now).is_alarming);
+    let mut told = normal();
+    assert_eq!(alarming(&told), [false; 2]);
+    told.pounds[1] = 0.0;
+    assert_eq!(alarming(&told), [true; 2]);
+    told = normal();
+    told.engine.speed = is(2_800.0);
+    assert_eq!(alarming(&told), [true; 2]);
+}
+
+/// [2: EIS-041 normal] [2: EIS-073]
+#[test]
+fn each_cylinder_has_its_exhaust_and_its_head() {
+    let [first, second, fourth] = [1, 2, 4].map(|cylinder| {
+        let own = f64::from(cylinder);
+        says(Cylinder {
+            exhaust: is(700.0 + own),
+            head: is(200.0 + own),
+            ..Cylinder::of(FIRST, number(cylinder))
+        })
+    });
+    let other = says(Cylinder {
+        head: is(1.0),
+        ..Cylinder::of(number(2), FIRST)
+    });
+    let readings = Readings {
+        cylinders: &[other, fourth, second, first],
+        ..Readings::NONE
+    };
+    let all = cylinders(&readings, BRIGHT);
+    let heat = |own: f32| CylinderHeat {
+        exhaust: Some((700.0 + own) * 1.8 + 32.0),
+        head: Some((200.0 + own) * 1.8 + 32.0),
+    };
+    let wanted = [heat(1.0), heat(2.0), CylinderHeat::default(), heat(4.0)];
+    for (shown, wanted) in all.iter().zip(wanted) {
+        for (shown, wanted) in [(shown.exhaust, wanted.exhaust), (shown.head, wanted.head)] {
+            assert_eq!(shown.is_some(), wanted.is_some());
+            assert!((shown.unwrap_or_default() - wanted.unwrap_or_default()).abs() < 0.01);
+        }
+    }
+}
+
 /// [2: EIS-005 invalid]
 #[test]
 fn what_is_not_told_is_not_known() {
