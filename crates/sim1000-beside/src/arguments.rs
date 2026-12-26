@@ -23,7 +23,7 @@ sim1000 [--xplane 127.0.0.1:49000] [--cockpit 127.0.0.1:48100] [--window] [--win
 
 In a window the mouse presses the softkeys, and so do F1 to F12. The arrows up and down turn the altimeter
 knob. The arrows left and right turn the large ring of the knob for the pages, page up and down the small one;
-Home pushes it. Enter is the key ENT, Backspace CLR, and M MENU.
+Home pushes it. Enter is the key ENT, Backspace CLR, M MENU and P FPL.
 
 The tuning knobs and transfer keys in the cockpit set the frequencies of X-Plane's radios. The softkeys of the
 transponder set its code and its mode, and have it identify the aircraft. Nothing else is written to X-Plane.

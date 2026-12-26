@@ -1,0 +1,239 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+extern crate std;
+
+use std::format;
+use std::string::String;
+use std::vec::Vec;
+
+use avionics_base::earth::LatLon;
+use avionics_base::readings::{Attitude, Message, Range, Reading};
+use avionics_base::step::{Events, HandedOver};
+use avionics_base::time::STEP;
+use avionics_plan::PlanCommand;
+
+use super::*;
+use crate::deck::{Deck, Hand};
+use crate::flight_plan::FlightPlan;
+use crate::flight_plan::tests::with_a_runway;
+use crate::softkeys::Display;
+use crate::unit::Act;
+
+/// The plan from AAAA over ONE and TWO to BBBB, whose legs are 60, 60 and 120 miles long to the north.
+fn flying(place: Option<usize>) -> FlightPlan {
+    let mut plan = FlightPlan::default();
+    plan.change(&crate::flight_plan::tests::two_points).unwrap();
+    if let Some(place) = place {
+        let id = plan.navigation().plan().legs()[place].id();
+        plan.command(&PlanCommand::Activate(id));
+    }
+    plan
+}
+
+/// The aircraft half a degree north of the equator, on the way from AAAA to ONE.
+const HERE: Here = Here {
+    at: Some(LatLon {
+        lat_deg: 0.5,
+        lon_deg: 0.0,
+    }),
+};
+
+fn list<const LINES: usize>(plan: &FlightPlan) -> PlanList<LINES> {
+    PlanList::of(plan.navigation(), HERE, Some(10.0))
+}
+
+/// The lines as somebody would read them.
+fn read<const LINES: usize>(list: &PlanList<LINES>) -> Vec<String> {
+    let line = |line: &Line| match line {
+        Line::Heading {
+            name,
+            airport,
+            runway,
+        } => {
+            let more = [airport, runway].into_iter().flatten();
+            more.fold(String::from(*name), |all, one| {
+                format!("{all} {}", one.as_str())
+            })
+        }
+        Line::Room => String::from("room"),
+        Line::Point(point) => {
+            let ident = point.ident.unwrap();
+            let miles = point.distance_nm.map_or(0.0, f64::round);
+            format!(
+                "{} {:?} {:?} {miles}",
+                ident.as_str(),
+                point.stands,
+                point.course
+            )
+        }
+    };
+    list.lines.iter().flatten().map(line).collect()
+}
+
+/// [2: FPL-049]
+#[test]
+fn an_empty_plan_has_its_three_parts_with_room_in_each() {
+    let list = list::<10>(&FlightPlan::default());
+    let expected = ["Origin", "room", "Enroute", "room", "Destination", "room"];
+    assert_eq!(read(&list), expected);
+    assert_eq!(list.ends, [None, None]);
+    assert_eq!((list.above, list.all, list.active), (0, 6, None));
+}
+
+/// [2: FPL-046] [2: FPL-052]
+#[test]
+fn the_points_stand_below_the_headings_of_their_parts() {
+    let list = list::<10>(&flying(None));
+    let expected = [
+        "Origin AAAA",
+        "AAAA First None 0",
+        "Enroute",
+        "ONE Ahead None 60",
+        "TWO Ahead None 60",
+        "room",
+        "Destination BBBB",
+        "BBBB Ahead None 120",
+    ];
+    assert_eq!(read(&list), expected);
+    let ends = list.ends.map(|end| end.unwrap());
+    assert_eq!(ends.each_ref().map(|end| end.as_str()), ["AAAA", "BBBB"]);
+    assert_eq!(list.all, 8);
+}
+
+/// [2: FPL-052]
+#[test]
+fn a_runway_stands_in_the_heading_and_is_the_point_below_it() {
+    let mut plan = FlightPlan::default();
+    plan.change(&with_a_runway).unwrap();
+    let read = read(&list::<10>(&plan));
+    assert_eq!(read[..2], ["Origin AAAA RW01", "RW01 First None 0"]);
+}
+
+/// Magnetic north lies 10 degrees to the east, and the leg leads to true north. What is flown already has no
+/// figures, and of the active leg the way that is left counts.
+///
+/// [2: FPL-047]
+#[test]
+fn the_active_leg_has_its_course_and_the_way_that_is_left() {
+    let list = list::<10>(&flying(Some(1)));
+    assert_eq!(read(&list)[3], "ONE Active Some(350) 30");
+    let active = ActiveLines {
+        from: Some(1),
+        to: 3,
+    };
+    assert_eq!(list.active, Some(active));
+
+    let list = self::list::<10>(&flying(Some(2)));
+    let expected = [
+        "ONE Behind None 0",
+        "TWO Active Some(350) 90",
+        "room",
+        "Destination BBBB",
+        "BBBB Ahead None 120",
+    ];
+    assert_eq!(read(&list)[3..], expected);
+    // From the point before it, over the heading between them.
+    let last = self::list::<10>(&flying(Some(3))).active.unwrap();
+    assert_eq!((last.from, last.to), (Some(4), 7));
+}
+
+#[test]
+fn without_a_place_or_a_variation_there_is_no_value_in_its_place() {
+    let plan = flying(Some(1));
+    let list = PlanList::<10>::of(plan.navigation(), Here::default(), None);
+    let Some(Line::Point(point)) = list.lines[3] else {
+        panic!("{list:?}");
+    };
+    assert_eq!((point.course, point.distance_nm), (None, None));
+    assert_eq!(point.stands, Stands::Active);
+}
+
+/// Flown direct, the leg does not begin at the point before it.
+#[test]
+fn a_direct_course_begins_at_no_point_of_the_list() {
+    let mut plan = flying(None);
+    let leg = plan.navigation().plan().legs()[2].id();
+    let direct = avionics_plan::Direct::default();
+    plan.command_at(&PlanCommand::DirectTo { leg, direct }, HERE);
+    let list = list::<10>(&plan);
+    let active = ActiveLines { from: None, to: 4 };
+    assert_eq!(list.active, Some(active));
+    assert_eq!(read(&list)[4], "TWO Active Some(350) 90");
+}
+
+#[test]
+fn the_active_leg_stands_in_the_middle_of_a_long_list() {
+    for (active, above) in [(None, 0), (Some(1), 1), (Some(2), 2), (Some(3), 3)] {
+        let list = list::<5>(&flying(active));
+        assert_eq!((list.above, list.all), (above, 8), "{active:?}");
+        assert_eq!(read(&list).len(), 5);
+    }
+}
+
+#[test]
+fn due_north_is_360() {
+    for (true_deg, east_deg, shown) in [
+        (0.0, 0.0, 360),
+        (10.2, 10.0, 360),
+        (359.7, 0.0, 360),
+        (5.0, 10.0, 355),
+        (350.0, -15.0, 5),
+    ] {
+        assert_eq!(magnetic(true_deg, east_deg), Some(shown), "{true_deg}");
+    }
+}
+
+/// Lets the crew do these things on the flight display, one after the other and with the nose this high,
+/// and says whether the window is open.
+fn after(deck: &mut Deck, now: &mut Time, pitch: f64, acts: &[Act]) -> bool {
+    for act in acts.iter().map(Some).chain([None]) {
+        *now = now.after(STEP);
+        let lies = Attitude {
+            pitch: Reading::measured(pitch, Range::new(-90.0, 90.0).unwrap()),
+            bank: Reading::measured(0.0, Range::new(-90.0, 90.0).unwrap()),
+            ..Attitude::default()
+        };
+        let lies = [Message::measured(*now, UnitKind::Attitude, 1, lies)];
+        let readings = Readings {
+            attitude: &lies,
+            ..Readings::NONE
+        };
+        let hands = act.map(|act| Hand {
+            on: Display::Flight,
+            act: *act,
+        });
+        let handed = HandedOver::new(Events::new().last(), &readings);
+        deck.step(*now, handed, hands.as_slice()).unwrap();
+    }
+    deck.flight_display().unwrap().unit.shown().plan.is_some()
+}
+
+/// One window has the corner at a time.
+///
+/// [2: SYS-038] [2: PFD-227]
+#[test]
+fn the_key_opens_the_window_and_what_opens_another_closes_it() {
+    let (deck, now) = (&mut Deck::default(), &mut Time::START.after(STEP));
+    let is_there = |deck: &Deck| {
+        let flight = deck.flight_display().unwrap().unit;
+        let shown = flight.shown();
+        [shown.references.is_some(), shown.alerts.is_some()]
+    };
+    let [references, alerts] = [10, 12].map(Act::Softkey);
+    assert!(!after(deck, now, 0.0, &[]));
+    assert!(after(deck, now, 0.0, &[Act::FlightPlan]));
+    assert!(!after(deck, now, 0.0, &[Act::FlightPlan]));
+    assert!(!after(deck, now, 0.0, &[Act::FlightPlan, Act::Clear]));
+    assert!(!after(deck, now, 0.0, &[Act::FlightPlan, references]));
+    assert_eq!(is_there(deck), [true, false]);
+    assert!(after(deck, now, 0.0, &[Act::FlightPlan]));
+    assert_eq!(is_there(deck), [false, false]);
+    assert!(!after(deck, now, 0.0, &[alerts]));
+    assert_eq!(is_there(deck), [false, true]);
+    assert!(after(deck, now, 0.0, &[Act::FlightPlan]));
+    assert_eq!(is_there(deck), [false, false]);
+    // At an unusual attitude it closes and cannot be opened.
+    assert!(!after(deck, now, 40.0, &[]));
+    assert!(!after(deck, now, 40.0, &[Act::FlightPlan]));
+    assert!(!after(deck, now, 0.0, &[]));
+}
