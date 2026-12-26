@@ -1,0 +1,2 @@
+sim1000	flight_display/references.rs	if set.knots != speed.first {	if set.knots > speed.first.saturating_add(1) {
+sim1000-avionics	speed_references.rs	if clicks != 0 => speed.is_on = clicks > 0	if true => speed.is_on = clicks > 0
