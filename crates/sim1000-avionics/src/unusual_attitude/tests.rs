@@ -4,7 +4,13 @@ extern crate std;
 
 use std::vec::Vec;
 
+use avionics_base::readings::{Message, Quantity, Range, Reading, Readings, UnitKind};
+use avionics_base::time::{STEP, Time};
+
 use super::*;
+use crate::softkeys::levels::{Look, Softkey};
+use crate::unit::{Act, FlightUnit};
+use crate::utility::Scheduler;
 
 #[test]
 fn a_part_has_one_of_four_fates() {
@@ -16,4 +22,107 @@ fn a_part_has_one_of_four_fates() {
     assert_eq!(fates(text).unwrap(), expected);
     let text = "row\tpart\tfate\nA\ta\tstays\nA\tb\tfades\n";
     assert_eq!(fates(text), Err(PartsError::NoFate { line: 3 }));
+}
+
+fn is<Q: Quantity>(value: f64) -> Reading<Q> {
+    Reading::measured(value, Range::new(value, value).unwrap())
+}
+
+fn lying(pitch: f64, bank: f64) -> Attitude {
+    Attitude {
+        pitch: is(pitch),
+        bank: is(bank),
+        ..Attitude::default()
+    }
+}
+
+/// [2: PFD-209 limit]
+#[test]
+fn an_attitude_is_unusual_beyond_its_limits() {
+    for (pitch, bank, unusual) in [
+        (0.0, 0.0, false),
+        (30.0, 65.0, false),
+        (-20.0, -65.0, false),
+        (30.1, 0.0, true),
+        (-20.1, 0.0, true),
+        (0.0, 65.1, true),
+        (0.0, -65.1, true),
+        (0.0, 180.0, true),
+    ] {
+        assert_eq!(is_unusual(&lying(pitch, bank)), unusual, "{pitch} {bank}");
+    }
+    // Nobody knows the one, and the other alone says enough.
+    assert!(!is_unusual(&Attitude::default()));
+    let bank_alone = Attitude {
+        pitch: Reading::no_data(),
+        ..lying(0.0, 70.0)
+    };
+    assert!(is_unusual(&bank_alone));
+}
+
+/// The flight display and its clock.
+struct Flight {
+    unit: FlightUnit,
+    now: Time,
+}
+
+impl Flight {
+    /// Takes a step at this pitch, in which the crew presses the key with this label, if there is one.
+    fn at(&mut self, pitch: f64, label: &str) {
+        self.now = self.now.after(STEP);
+        let keys = self.unit.shown().softkeys.into_iter().zip(1..);
+        let its = |(key, slot): (Option<Softkey>, u8)| {
+            (key?.label == label).then_some(Act::Softkey(slot))
+        };
+        let act = keys.filter_map(its).next();
+        let lies = [Message::measured(
+            self.now,
+            UnitKind::Attitude,
+            1,
+            lying(pitch, 0.0),
+        )];
+        let readings = Readings {
+            attitude: &lies,
+            ..Readings::NONE
+        };
+        let mut scheduler = Scheduler::default();
+        self.unit
+            .step(self.now, &readings, &mut scheduler, act)
+            .unwrap();
+    }
+
+    /// The labels of the keys that can be pressed.
+    fn ready(&self) -> Vec<&'static str> {
+        let keys = self.unit.shown().softkeys.into_iter().flatten();
+        let live = keys.filter(|key| key.look != Look::Subdued);
+        live.map(|key| key.label).collect()
+    }
+}
+
+/// [2: PFD-210] [2: PFD-249]
+#[test]
+fn the_window_closes_and_the_keys_of_what_is_gone_do_nothing() {
+    let mut flight = Flight {
+        unit: FlightUnit::new(Time::START),
+        now: Time::START,
+    };
+    flight.at(0.0, "");
+    flight.at(0.0, "Alerts");
+    flight.at(0.0, "PFD Opt");
+    assert!(flight.unit.shown().alerts.is_some());
+    assert!(flight.ready().contains(&"Bearing 1"));
+    flight.at(40.0, "");
+    let shown = flight.unit.shown();
+    assert!(shown.is_unusual && shown.alerts.is_none());
+    assert_eq!(flight.ready(), ["CDI", "Alerts"]);
+    // A key that is disabled does not open its level, and the window of the alerts can be opened again.
+    flight.at(40.0, "PFD Opt");
+    assert_eq!(flight.ready(), ["CDI", "Alerts"]);
+    flight.at(40.0, "Alerts");
+    flight.at(40.0, "");
+    assert!(flight.unit.shown().alerts.is_some());
+    flight.at(0.0, "");
+    assert!(!flight.unit.shown().is_unusual);
+    assert!(flight.unit.shown().alerts.is_some());
+    assert!(flight.ready().contains(&"PFD Opt"));
 }

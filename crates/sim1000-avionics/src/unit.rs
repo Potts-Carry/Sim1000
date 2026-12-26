@@ -26,6 +26,7 @@ use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, NORMAL, SoftkeysError};
 use crate::transponder::{self, Panel};
 use crate::tuning::{self, Tuning};
+use crate::unusual_attitude;
 use crate::utility::Scheduler;
 
 /// What a hand does on the bezel of a display.
@@ -167,7 +168,12 @@ impl FlightUnit {
                 Act::Radios(_) => {}
             }
         }
+        let was_unusual = self.shown.is_unusual;
         self.read(now, readings);
+        if self.shown.is_unusual && !was_unusual {
+            self.alerts.close();
+            self.levels.close(now);
+        }
         let row = keys.and_then(|()| self.levels.row(|key| self.state(key, scheduler)));
         self.shown.softkeys = row.unwrap_or_default();
         Alerts::call(&mut self.shown.softkeys, scheduler, is_dark(now));
@@ -178,6 +184,7 @@ impl FlightUnit {
     fn read(&mut self, now: Time, readings: &Readings<'_>) {
         let shown = &mut self.shown;
         shown.attitude = first(readings.attitude, UnitKind::Attitude, now);
+        shown.is_unusual = unusual_attitude::is_unusual(&shown.attitude);
         shown.heading = first(readings.heading, UnitKind::Attitude, now).magnetic;
         let air = first(readings.air, UnitKind::AirData, now);
         shown.airspeed = air.airspeed;
@@ -263,6 +270,9 @@ impl FlightUnit {
                 KeyState::Ready
             }
         };
+        if self.shown.is_unusual && unusual_attitude::DISABLED.contains(&key.label) {
+            return KeyState::Unavailable;
+        }
         if let Some(state) = self.transponder.state(key) {
             return state;
         }

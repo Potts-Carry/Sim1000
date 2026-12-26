@@ -5,13 +5,13 @@
 //! Places and sizes are derived: measured in 02177-03b#fig-5-83, which has the original size, and in
 //! #fig-2-8, to about half a unit. What is assumed says so.
 //!
-//! Not here yet: the minimum altitude, and that the setting goes at an unusual attitude.
+//! Not here yet: the minimum altitude.
 
 use avionics_base::readings::{AltimeterSetting, Feet, FeetPerMinute, Reading};
 use avionics_scales::rolling::Counter;
 use glass_instruments::{Outer, plate};
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
-use sim1000_avionics::flight_display::{HeightUnit, Marker};
+use sim1000_avionics::flight_display::{FlightDisplay, HeightUnit, Marker};
 use sim1000_avionics::glideslope::Glideslope;
 use sim1000_avionics::scales::Scale;
 use sim1000_avionics::selected_altitude::SelectedAltitude;
@@ -60,14 +60,31 @@ const SMALL: Text = Text::new(FaceId::Regular, 15.0, FIGURES).in_cells(11.9);
 
 /// What of the display is drawn here.
 pub(super) struct Shown {
-    pub(super) altitude: Reading<Feet>,
-    pub(super) setting: AltimeterSetting,
-    pub(super) unit: HeightUnit,
-    pub(super) has_other_unit: bool,
-    pub(super) selected: SelectedAltitude,
-    pub(super) glideslope: Option<Glideslope>,
-    pub(super) marker: Option<Marker>,
-    pub(super) vertical_speed: Reading<FeetPerMinute>,
+    altitude: Reading<Feet>,
+    unit: HeightUnit,
+    has_other_unit: bool,
+    marker: Option<Marker>,
+    vertical_speed: Reading<FeetPerMinute>,
+    /// These go at an unusual attitude.
+    setting: Option<AltimeterSetting>,
+    selected: Option<SelectedAltitude>,
+    glideslope: Option<Glideslope>,
+}
+
+impl Shown {
+    pub(super) fn of(display: &FlightDisplay) -> Self {
+        let stays = !display.is_unusual;
+        Self {
+            altitude: display.altitude,
+            unit: display.height_unit,
+            has_other_unit: display.has_other_unit,
+            marker: display.marker,
+            vertical_speed: display.vertical_speed,
+            setting: stays.then_some(display.altimeter),
+            selected: stays.then_some(display.selected_altitude),
+            glideslope: display.glideslope.filter(|_| stays),
+        }
+    }
 }
 
 /// How the altimeter counts in one unit.
@@ -108,9 +125,14 @@ pub(super) fn draw(
     shown: &Shown,
 ) -> Result<(), FaceError> {
     canvas.layer(LayerId::Tapes);
-    setting(canvas, shown.setting);
+    if let Some(shown) = shown.setting {
+        setting(canvas, shown);
+    }
     let unit = counting(shown.unit);
-    selected::boxed(canvas, &shown.selected, unit.feet);
+    if let Some(shown) = &shown.selected {
+        selected::boxed(canvas, shown, unit.feet);
+    }
+    let selected = shown.selected.and_then(|selected| selected.feet);
     if let Some(shown) = shown.glideslope {
         glideslope::draw(canvas, shown);
     }
@@ -141,7 +163,7 @@ pub(super) fn draw(
     canvas.frame(FIELD, 1.0, RIM);
     tape.ticks(canvas, scales, altitude as f32, WHITE)?;
     tape.figures(canvas, scales, altitude as f32, label)?;
-    if let Some(feet) = shown.selected.feet {
+    if let Some(feet) = selected {
         let there = (f64::from(feet) / unit.feet) as f32;
         selected::bug(canvas, tape.held(scales, altitude as f32, there));
     }
@@ -159,7 +181,7 @@ pub(super) fn draw(
     });
     if shown.has_other_unit {
         other_unit::present(canvas, shown.unit, altitude * unit.feet);
-        if let Some(feet) = shown.selected.feet {
+        if let Some(feet) = selected {
             other_unit::selected(canvas, shown.unit, f64::from(feet));
         }
     }

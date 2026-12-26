@@ -210,7 +210,7 @@ fn the_name_and_the_box_say_what_the_course_goes_by() {
             let seen = told(heading, course);
             let coloured = texts(&seen, colour);
             let words: Vec<_> = coloured.iter().map(|(text, _)| text.as_str()).collect();
-            assert_eq!(words, [name, "007\u{b0}"]);
+            assert_eq!(words, ["007\u{b0}", name]);
             assert!(texts(&seen, WHITE).iter().any(|(text, _)| text == label));
         }
     }
