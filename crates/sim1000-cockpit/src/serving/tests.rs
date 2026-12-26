@@ -352,9 +352,9 @@ fn way_of_a_key(deck: &mut Loop, screen: &cockpit_screen::Screen) -> Vec<String>
     lines
 }
 
-/// A picture that stands is told once, and after a second nothing comes of the key any more.
+/// A picture that stands is told once.
 #[test]
-fn a_picture_is_told_once_and_a_key_for_a_second() {
+fn a_picture_is_told_once() {
     let mut deck = Loop::new();
     let screen = cockpit(deck.serving.address());
     deck.picture(&screen);
@@ -364,10 +364,25 @@ fn a_picture_is_told_once_and_a_key_for_a_second() {
     let told = pictures.len();
     pictures.dedup();
     assert_eq!(told, pictures.len(), "{lines:?}");
-    std::thread::sleep(Duration::from_secs(1));
-    drop(deck.serving.instants());
-    deck.turn();
-    assert_eq!(deck.serving.instants(), Vec::<String>::new());
+}
+
+/// Whoever asks for the first time after a picture has gone is told of it all the same.
+#[test]
+fn the_sending_is_noted_from_the_beginning() {
+    let mut deck = Loop::new();
+    let screen = cockpit(deck.serving.address());
+    deck.picture(&screen);
+    deck.serving.note_instants();
+    screen.tell(on_the_left(Control::Softkey(2), Movement::Press));
+    deck.picture(&screen);
+    // The server has noted it when the next word has gone.
+    let begun = Instant::now();
+    deck.until("a while", |_| begun.elapsed() > Duration::from_millis(500));
+    let lines = deck.serving.instants();
+    assert!(
+        lines.iter().any(|line| line.contains(" sent for ")),
+        "{lines:?}"
+    );
 }
 
 /// A key can be followed until its picture is sent, by lines with the time of the computer.

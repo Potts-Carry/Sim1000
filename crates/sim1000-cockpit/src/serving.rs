@@ -86,7 +86,7 @@ impl<O: Observation, C: Camera> Serving<O, C> {
             match heard {
                 Heard::Said(_, FromCockpit::Hand(moved)) => {
                     if let Some(hand) = hand(&moved) {
-                        self.instants.hand(hand.on, &moved);
+                        self.instants.hand(hand.on, &moved, Stamp::now());
                         self.beside.take(hand);
                     }
                 }
@@ -126,7 +126,7 @@ impl<O: Observation, C: Camera> Serving<O, C> {
         self.beside.go_on(listen)?;
         for ((which, before), now) in Display::ALL.into_iter().zip(before).zip(self.steps()) {
             if now != before {
-                self.instants.step(which, now);
+                self.instants.step(which, now, Stamp::now());
             }
         }
         Ok(())
@@ -142,12 +142,14 @@ impl<O: Observation, C: Camera> Serving<O, C> {
 
     /// Begins to note when a key is heard, the step after it is taken, and its picture is begun, read back
     /// and sent. It is for measuring how long the deck takes to answer.
-    pub const fn note_instants(&mut self) {
+    pub fn note_instants(&mut self) {
         self.instants.begin();
+        // The server notes what it sends from the first question on. Asked for the first time after a picture,
+        // it would not tell of that one.
+        drop(self.server.sent());
     }
 
-    /// The lines with those instants since the last call, for the log. The sending is noted from the first
-    /// call on.
+    /// The lines with those instants since the last call, for the log.
     pub fn instants(&mut self) -> Vec<String> {
         if self.instants.is_wanted() {
             for sent in self.server.sent() {
@@ -170,13 +172,17 @@ impl<O: Observation, C: Camera> Serving<O, C> {
         self.left.draw(self.beside.left(), left, now, for_left);
         let shown = self.left.picture();
         self.instants
-            .picture(Display::Flight, began, before, &shown);
+            .picture(Display::Flight, [began, Stamp::now()], before, &shown);
         self.server.show(Place::LEFT, self.left.shows(is_paused));
         let (before, began) = (instants::number(&self.right.picture()), Stamp::now());
         self.right.draw(self.beside.right(), right, now, for_right);
         let shown = self.right.picture();
-        self.instants
-            .picture(Display::MultiFunction, began, before, &shown);
+        self.instants.picture(
+            Display::MultiFunction,
+            [began, Stamp::now()],
+            before,
+            &shown,
+        );
         self.server.show(Place::RIGHT, self.right.shows(is_paused));
     }
 
