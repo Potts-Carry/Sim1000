@@ -6,8 +6,8 @@ use core::time::Duration;
 use std::vec::Vec;
 
 use avionics_base::readings::{
-    AirData, Celsius, Failure, FeetPerMinute, Heading, Knots, Mach, Message, Part, Quantity, State,
-    Track, Unit, Variation,
+    AirData, Celsius, Failure, FeetPerMinute, Heading, Knots, Mach, Markers, Message, Part,
+    Quantity, State, Track, Unit, Variation,
 };
 
 use super::*;
@@ -362,4 +362,40 @@ fn an_altitude_is_selected_from_the_one_that_is_shown_and_the_alerter_watches_it
         (selected.feet, selected.stage),
         (Some(next), Stage::Approaching)
     );
+}
+
+/// [2: PFD-185, PFD-186, PFD-187]
+#[test]
+fn the_marker_beacon_that_is_heard_is_shown() {
+    let shown = |[outer, middle, inner]: [Option<bool>; 3]| {
+        let told = |heard: Option<bool>| heard.map_or_else(Reading::no_data, Reading::told);
+        let markers = Markers {
+            outer: told(outer),
+            middle: told(middle),
+            inner: told(inner),
+            ..Markers::default()
+        };
+        let markers = [Message::measured(
+            at(1_000),
+            UnitKind::MarkerReceiver,
+            1,
+            markers,
+        )];
+        let readings = Readings {
+            markers: &markers,
+            ..Readings::NONE
+        };
+        let mut unit = FlightUnit::new(at(980));
+        unit.step(at(1_000), &readings, &mut Scheduler::default(), [])
+            .unwrap();
+        unit.shown().marker
+    };
+    let (yes, no) = (Some(true), Some(false));
+    assert_eq!(shown([yes, no, no]), Some(Marker::Outer));
+    assert_eq!(shown([None, yes, None]), Some(Marker::Middle));
+    assert_eq!(shown([no, no, yes]), Some(Marker::Inner));
+    assert_eq!(shown([yes, yes, no]), Some(Marker::Middle));
+    assert_eq!(shown([yes, yes, yes]), Some(Marker::Inner));
+    assert_eq!(shown([no; 3]), None);
+    assert_eq!(shown([None; 3]), None);
 }

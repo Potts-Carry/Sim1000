@@ -29,6 +29,17 @@ pub enum HeightUnit {
     Meters,
 }
 
+/// A marker beacon on the way in to a runway.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Marker {
+    /// The first one, the farthest from the runway.
+    Outer,
+    /// The one near the runway.
+    Middle,
+    /// The one just before it.
+    Inner,
+}
+
 /// The state of the flight display. The default is a display that has been told nothing yet.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct FlightDisplay {
@@ -66,6 +77,8 @@ pub struct FlightDisplay {
     pub course: Course,
     /// The glideslope, where there is a scale for it.
     pub glideslope: Option<Glideslope>,
+    /// The marker beacon that is heard.
+    pub marker: Option<Marker>,
     /// The altitude that the crew has selected, and what the alerter says of it.
     pub selected_altitude: SelectedAltitude,
     /// The window with the messages of the system, if it is open.
