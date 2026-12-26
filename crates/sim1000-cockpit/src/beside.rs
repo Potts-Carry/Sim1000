@@ -7,6 +7,7 @@ use std::time::Duration;
 use avionics_base::readings::{self, Message, Range, Reading, Readings, UnitKind, Volts};
 use avionics_base::step::{Event, Events, HandedOver, Pacer, Steps};
 use avionics_base::time::Time;
+use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 use cockpit_link::Power;
 use sim1000_avionics::deck::{Deck, DeckError, Hand, Running};
@@ -54,6 +55,8 @@ pub struct Beside<O> {
     hands: Vec<Hand>,
     /// What the deck has asked of the radios in the last turn.
     asks: Vec<Tune>,
+    /// The same of the transponder.
+    squawks: Vec<Squawk>,
     /// What the cockpit says of the supply of the displays, from the left.
     power: [Power; 2],
 }
@@ -82,6 +85,7 @@ impl<O: Observation> Beside<O> {
             last: None,
             hands: Vec::new(),
             asks: Vec::new(),
+            squawks: Vec::new(),
             power: [Power::Unknown; 2],
         }
     }
@@ -126,6 +130,14 @@ impl<O: Observation> Beside<O> {
         &self.asks
     }
 
+    /// What the deck asked of the transponder in the last turn, the first of it first. It is handed on as
+    /// what is asked of the radios, and each only once: an identification that is handed on again begins
+    /// anew.
+    #[must_use]
+    pub fn squawks(&self) -> &[Squawk] {
+        &self.squawks
+    }
+
     /// Hears what the cockpit says of the supply of a display. It counts more than what the sensors say of
     /// the buses, which do not know the switches between.
     pub const fn supply(&mut self, which: Display, power: Power) {
@@ -147,6 +159,7 @@ impl<O: Observation> Beside<O> {
         listen: impl FnOnce(&mut Pacer, &mut Events) -> Turn<O>,
     ) -> Result<(), DeckError> {
         self.asks.clear();
+        self.squawks.clear();
         let turn = listen(&mut self.pacer, &mut self.events);
         if let Some(event) = &turn.clock_set {
             self.last = None;
@@ -207,6 +220,7 @@ impl<O: Observation> Beside<O> {
             // A step that was not taken asks for nothing.
             if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {
                 self.asks.extend(self.deck.asks());
+                self.squawks.extend(self.deck.squawks());
             }
             result = result.and(step);
         }
