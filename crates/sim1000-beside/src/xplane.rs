@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! X-Plane as the simulator beside the deck.
+
+use avionics_base::readings::{Knots, Range, Readings};
+use avionics_base::step::{Events, Pacer};
+use avionics_xplane::{Installation, Ranges, Sensed, Sensors, Simulation};
+use sim1000_cockpit::{Observation, Turn};
+
+/// What the sensors in X-Plane say.
+#[derive(Debug)]
+pub(crate) struct Seen(Sensed);
+
+impl Observation for Seen {
+    fn readings(&self) -> Readings<'_> {
+        self.0.readings()
+    }
+}
+
+/// What is fitted in the light single with two displays. Requirement CNS-058 names what the radios to
+/// talk with can be tuned to. The other ranges are wide enough for any flight of such an aircraft, and
+/// keep out what no sensor can say. Basis: assumed.
+pub(crate) fn fitted() -> Option<Installation> {
+    let ranges = Ranges {
+        pitch: Range::new(-90.0, 90.0)?,
+        bank: Range::new(-180.0, 180.0)?,
+        side_force: Range::new(-4.0, 4.0)?,
+        turn: Range::new(-200.0, 200.0)?,
+        bearing: Range::new(0.0, 360.0)?,
+        airspeed: Range::new(0.0, 400.0)?,
+        pressure_altitude: Range::new(-2_000.0, 50_000.0)?,
+        vertical_speed: Range::new(-20_000.0, 20_000.0)?,
+        ground_speed: Range::new(0.0, 1_000.0)?,
+        variation: Range::new(-180.0, 180.0)?,
+        com: Range::new(118_000.0, 136_990.0)?,
+        nav: Range::new(108_000.0, 117_950.0)?,
+        volts: Range::new(0.0, 60.0)?,
+        load: Range::new(-500.0, 500.0)?,
+    };
+    Some(Installation {
+        ranges,
+        coms: 2,
+        navs: 2,
+        buses: 2,
+        least_speed_for_track: Knots(3.0),
+    })
+}
+
+/// Turns what X-Plane brought into a turn of the deck.
+pub(crate) fn turn(
+    heard: &avionics_xplane::Turn,
+    sensors: &mut Sensors,
+) -> impl FnOnce(&mut Pacer, &mut Events) -> Turn<Seen> {
+    |pacer, events| {
+        let (steps, clock_set) = heard.go_on(pacer, events);
+        let record = heard.record.as_ref();
+        let seen = record.and_then(|record| sensors.sense(record, pacer));
+        Turn {
+            steps,
+            clock_set,
+            seen: seen.map(Seen),
+        }
+    }
+}
+
+/// Whether the simulation stands still because somebody wants it to.
+pub(crate) const fn is_paused(simulation: Simulation) -> bool {
+    matches!(simulation, Simulation::Paused | Simulation::Replays)
+}

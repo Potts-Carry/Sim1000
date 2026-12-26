@@ -128,6 +128,19 @@ boundaries() {
     rejects check-boundaries "sim1000 is drawing and has to name"
     sed -i.tmp 's/\thost\t.*/\thost\t*/' "$tree/scripts/layers.tsv"
     rejects check-boundaries "sim1000-cockpit is host and has to name"
+    # The graphics card and the simulator are for the program alone.
+    for crate in sim1000-avionics sim1000 sim1000-cockpit; do
+        sed -i.tmp 's/^\[dependencies\]$/&\nsim-render = { workspace = true }/' "$tree/crates/$crate/Cargo.toml"
+        relock
+        rejects check-boundaries "$crate stands on sim-render"
+    done
+    (cd "$tree/tools/no-alloc" && cargo add --quiet --path ../../crates/sim1000-beside)
+    relock
+    rejects check-boundaries "no-alloc stands on the program sim1000-beside"
+    sed -i.tmp '/\tprogram\t/s/ sim-geo / /' "$tree/scripts/layers.tsv"
+    rejects check-boundaries "sim1000-beside stands on sim-geo"
+    sed -i.tmp 's/\tprogram\t.*/\tprogram\t*/' "$tree/scripts/layers.tsv"
+    rejects check-boundaries "sim1000-beside is program and has to name"
     (cd "$tree/crates/sim1000" && cargo add --quiet --path ../../../outside)
     relock
     rejects check-boundaries "sim1000 stands on outside"
@@ -191,6 +204,15 @@ licenses() {
     rejects check-licenses "no licence in the manifest: indicate-alerts"
     sed -i.tmp '/^without=/s/ indicate-sha256 / /' "$tree/scripts/check-licenses.sh"
     rejects check-licenses "no licence in the manifest: indicate-sha256"
+    # The simulator's crates go by the licence of their repository, at one revision and by name.
+    sed -i.tmp 's|Simulate?rev=835b|Simulate?rev=935b|' "$tree/scripts/check-licenses.sh"
+    rejects check-licenses "no licence in the manifest: sim-apollo"
+    sed -i.tmp '/^at_the_top=/s/ sim-render / /' "$tree/scripts/check-licenses.sh"
+    rejects check-licenses "no licence in the manifest: sim-render"
+    sed -i.tmp 's|{simulator}world?|{simulator}worlds?|' "$tree/scripts/check-licenses.sh"
+    rejects check-licenses "AGPL, but not ours: world-"
+    sed -i.tmp '/crate = "sim-core"/,/^$/s/hash = 0x[0-9a-f]*/hash = 0x1/' "$tree/deny.toml"
+    rejects check-licenses "no-license-field" "'sim-core = "
     # cargo-deny has a list of its own.
     sed -i.tmp '/crate = "indicate-sha256", allow/d' "$tree/deny.toml"
     rejects check-licenses "LicenseRef-none"

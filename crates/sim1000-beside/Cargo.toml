@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+[package]
+name = "sim1000-beside"
+description = "The program that flies this deck beside a simulator and shows its displays in the cockpit there"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "sim1000"
+path = "src/main.rs"
+
+[dependencies]
+avionics-base = { workspace = true }
+avionics-xplane = { workspace = true }
+pollster = "0.4"
+sim-glass = { workspace = true }
+sim-glass-screen = { workspace = true }
+sim-glass-view = { workspace = true }
+sim-render = { workspace = true }
+sim1000 = { path = "../sim1000" }
+sim1000-avionics = { path = "../sim1000-avionics" }
+sim1000-cockpit = { path = "../sim1000-cockpit" }
+thiserror = "2"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+wgpu = "30.0.1"
+winit = "0.30.13"
+
+[lints]
+workspace = true
