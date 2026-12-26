@@ -98,7 +98,7 @@ fn timers(canvas: &mut Canvas<'_>, shown: &UtilityPage) {
     canvas.text(pt(LABEL_X, generic), WORD, "Generic");
     let counts = match entered(Field::Counts) {
         Some(Entry::Counts(counts)) => counts,
-        _ => shown.counts,
+        _ => shown.generic.counts,
     };
     choice(
         canvas,
@@ -108,7 +108,7 @@ fn timers(canvas: &mut Canvas<'_>, shown: &UtilityPage) {
     );
     canvas.rounded(BUTTON, 8.0, None, Some((1.0, EDGE)));
     let middle = BUTTON.centre().x;
-    let button = shown.button.name();
+    let button = shown.generic.button.name();
     match at(Field::Button) {
         Some(cursor) => choice(canvas, [middle, generic], button, Some(cursor)),
         None => canvas.text(pt(middle, generic), VALUE, button),

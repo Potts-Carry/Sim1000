@@ -18,8 +18,9 @@ use crate::navigation_status::NavigationStatus;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::selected_altitude::SelectedAltitude;
 use crate::softkeys::levels::Row;
-use crate::speed_references::{Field, Reference, SPEEDS};
+use crate::speed_references::{Reference, ReferencesWindow, SPEEDS};
 use crate::transponder::TransponderStatus;
+use crate::utility::GenericTimer;
 
 /// The unit in which altitude and vertical speed are shown. The crew chooses one for both.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -94,8 +95,10 @@ pub struct FlightDisplay {
     pub selected_altitude: SelectedAltitude,
     /// The speeds that the crew refers to, as `speed_references::OF_THE_172S` lists them.
     pub reference_speeds: [Reference; SPEEDS],
-    /// What the cursor stands on in the window of these speeds, if it is open.
-    pub references: Option<Field>,
+    /// The window of these speeds and of the timer, if it is open.
+    pub references: Option<ReferencesWindow>,
+    /// The timer of the crew.
+    pub timer: GenericTimer,
     /// The window with the messages of the system, if it is open.
     pub alerts: Option<AlertsWindow>,
     /// The transponder; nothing when it has failed or nobody has heard of it.

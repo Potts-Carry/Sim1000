@@ -188,9 +188,8 @@ impl Deck {
         let mut went = Ok(());
         if let Some(unit) = self.flight.next(flight, || FlightUnit::new(now)) {
             let acts = hands.iter().filter(for_flight).map(|hand| hand.act);
-            let scheduler = self.counted.utility.scheduler_mut();
             unit.lend(self.transponder);
-            let step = unit.step(now, readings, scheduler, acts);
+            let step = unit.step(now, readings, &mut self.counted.utility, acts);
             unit.follow(&tick, readings);
             self.transponder = unit.transponder();
             self.tuning.go_by(unit.source());

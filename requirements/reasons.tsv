@@ -145,4 +145,5 @@ PFD-253	the figure is of another aircraft of the series and leaves VR out, which
 PFD-254	the guide leaves the speeds to the flight manual; these are those of the simulator's aircraft; that all are on follows the figure of the tape, and what lasts over a loss of power the guide does not say
 PFD-255	the guide holds the bug of the altitude at the edge and says nothing of these; it shows no picture of the list
 PFD-256	the guide names the limits and says nothing of the way back; without a margin an attitude that trembles about one would switch the display to and fro and close the window of the crew each time
+PFD-257	most figures show it at zero, with one figure for the hours, and three of synthetic vision leave its place empty; the guide does not say when it goes, and nothing of ten hours, of the unusual attitude or of an entry that is taken back
 CNS-197	the guide says that the key Back leads to the modes and that an entry ends after ten seconds; it does not say what becomes of the digits when their level is left, and an entry that nobody sees was not wanted
