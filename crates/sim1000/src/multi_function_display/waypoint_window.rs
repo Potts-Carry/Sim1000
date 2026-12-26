@@ -32,7 +32,7 @@ const PLACES: Places = Places {
 pub(super) fn field(window: &PlanWindow) -> Rect {
     match window {
         PlanWindow::Entry { .. } => WINDOW,
-        PlanWindow::Question { .. } | PlanWindow::Fault(_) => ASKED,
+        PlanWindow::Question { .. } | PlanWindow::Fault(_) | PlanWindow::Modified => ASKED,
     }
 }
 

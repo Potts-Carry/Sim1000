@@ -4,10 +4,9 @@
 //! waypoint by its name, and what is asked and said there.
 //!
 //! Not here yet: the lists of waypoints that the knob opens the other way round, the waypoints of a
-//! database and with them the airports where the plan begins and ends, most of what the menu offers, and what
-//! one display says when the other has changed the plan.
+//! database and with them the airports where the plan begins and ends, and most of what the menu offers.
 
-use avionics_base::command::{Decide, carry_out};
+use avionics_base::command::Decide;
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{NavPoint, PointKind};
 use avionics_plan::{Here, LegId, PlanCommand, PlanRefusal};
@@ -107,6 +106,8 @@ pub enum PlanWindow {
     /// The plan was not changed. The key that confirms closes it. Basis: assumed, as is that the key that
     /// takes back does too.
     Fault(PlanFault),
+    /// The other display has changed the plan meanwhile. It closes as a fault does.
+    Modified,
 }
 
 /// What is going on over the list.
@@ -119,6 +120,7 @@ enum Step {
     Remove(LegId, Ident, bool),
     Whole(PlanOption, bool),
     Fault(PlanFault),
+    Modified,
 }
 
 /// What a display remembers of it.
@@ -130,16 +132,16 @@ pub(crate) struct PlanWork {
     step: Step,
     /// The menu of the window of the flight display. The other display has one for all its pages.
     menu: Option<Menu>,
+    /// How often the plan was changed as far as this display knows.
+    known: u32,
 }
 
 impl PlanWork {
     /// The cursor comes: on the active leg, and without one on the first line where it can stand. Basis:
     /// assumed.
     pub(crate) fn open(&mut self) {
-        *self = Self {
-            has_cursor: true,
-            ..Self::default()
-        };
+        self.leave();
+        self.has_cursor = true;
     }
 
     /// Pushes the knob: the cursor comes, or goes with whatever was not confirmed. What the menu asks without a
@@ -154,7 +156,21 @@ impl PlanWork {
 
     /// The cursor goes with whatever was not confirmed.
     pub(crate) fn leave(&mut self) {
-        *self = Self::default();
+        *self = Self {
+            known: self.known,
+            ..Self::default()
+        };
+    }
+
+    /// Looks whether the other display has changed the plan. True: the crew was at work here, and is told so
+    /// now. What was not confirmed is lost then, which is assumed.
+    pub(crate) fn notice(&mut self, plan: &FlightPlan) -> bool {
+        let is_told = self.known != plan.changes() && self.is_working();
+        self.known = plan.changes();
+        if is_told {
+            self.step = Step::Modified;
+        }
+        is_told
     }
 
     /// Whether the knobs belong to the list.
@@ -260,7 +276,7 @@ impl PlanWork {
         }
         let is_yes = match &mut self.step {
             Step::Make(_, is_yes) | Step::Remove(_, _, is_yes) | Step::Whole(_, is_yes) => is_yes,
-            Step::Nothing | Step::Entry(_) | Step::Fault(_) => return false,
+            Step::Nothing | Step::Entry(_) | Step::Fault(_) | Step::Modified => return false,
         };
         match clicks {
             0 => {}
@@ -298,7 +314,7 @@ impl PlanWork {
             Step::Remove(id, _, true) => self.remove(id, plan, here),
             Step::Whole(option, true) => self.carry_out(&option.command(), plan, here),
             Step::Make(..) | Step::Remove(..) | Step::Whole(..) => {}
-            Step::Fault(_) | Step::Nothing => {}
+            Step::Fault(_) | Step::Modified | Step::Nothing => {}
         }
     }
 
@@ -329,11 +345,12 @@ impl PlanWork {
     }
 
     fn carry_out(&mut self, command: &PlanCommand, plan: &mut FlightPlan, here: Here) {
-        if let Err(refusal) = carry_out(plan.navigation_mut(), command, &here) {
-            self.step = Step::Fault(match refusal {
-                PlanRefusal::Full => PlanFault::Full,
-                _ => PlanFault::Invalid,
-            });
+        match plan.carry_out(command, here) {
+            // One more, and not as many as there are: the other display may have changed it in this step too.
+            Ok(true) => self.known = self.known.wrapping_add(1),
+            Ok(false) => {}
+            Err(PlanRefusal::Full) => self.step = Step::Fault(PlanFault::Full),
+            Err(_) => self.step = Step::Fault(PlanFault::Invalid),
         }
     }
 
@@ -368,6 +385,7 @@ impl PlanWork {
                 });
             }
             Step::Fault(fault) => return Some(PlanWindow::Fault(fault)),
+            Step::Modified => return Some(PlanWindow::Modified),
             Step::Make(ident, is_yes) => (PlanQuestion::Make(ident), is_yes),
             Step::Remove(_, ident, is_yes) => (PlanQuestion::Remove(ident), is_yes),
             Step::Whole(option, is_yes) => (PlanQuestion::Whole(option), is_yes),
