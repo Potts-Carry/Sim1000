@@ -1,0 +1,22 @@
+sim1000-avionics	speed_references.rs	None => Some(OF_TIMER),	None => Some(0),
+sim1000-avionics	speed_references.rs	        if !is_button {	        if is_button {
+sim1000-avionics	speed_references.rs	let of_timer = [Field::Time, Field::Counts, Field::Button];	let of_timer = [Field::Counts, Field::Time, Field::Button];
+sim1000-avionics	speed_references.rs	if self.entry.take().is_none() {	if self.entry.is_none() {
+sim1000-avionics	speed_references.rs	        self.at_timer(|cursor| cursor.small(clicks, utility));\n	
+sim1000-avionics	speed_references.rs	if matches!(self.entry, Some(Entry::Time(..))) {	if self.entry.is_some() {
+sim1000-avionics	speed_references.rs	Some(Field::Counts) => utility::Field::Counts,	Some(Field::Counts) => utility::Field::Flight,
+sim1000-avionics	speed_references.rs	        self.entry = cursor.entry;\n	
+sim1000-avionics	unit.rs	self.shown.timer = utility.timer();	
+sim1000-avionics	unit.rs	Act::Clear => self.references.clear(),	Act::Clear => self.references.close(),
+sim1000	flight_display/timer.rs	if a == 0 { String::new() }	if a > 9 { String::new() }
+sim1000	flight_display/timer.rs	{first}{b}:{c}{d}:{e}{f}	{first}{b}:{e}{f}:{c}{d}
+sim1000	flight_display/timer.rs	"TMR"	"TIMER"
+sim1000	flight_display/timer.rs	number == 2 || number == 4	number == 2
+sim1000	flight_display/timer.rs	let is_lit = is_here && place.is_none();	let is_lit = is_here;
+sim1000	flight_display/timer.rs	place.is_none_or(|place| place == number)	place.is_none_or(|place| place > number)
+sim1000	flight_display/timer.rs	Some(Entry::Counts(chosen)) => chosen,	Some(Entry::Counts(_)) => timer.counts,
+sim1000	flight_display/timer.rs	Some(Entry::Time(entered, place)) => (entered, Some(place)),	Some(Entry::Time(_, place)) => (figures(timer.time), Some(place)),
+sim1000	flight_display/timer.rs	window.field == Field::Button	window.field == Field::Time
+sim1000	flight_display/timer.rs	const COUNTS: f32 = corner::FIELD.x + 170.5;	const COUNTS: f32 = corner::FIELD.x + 270.5;
+sim1000	flight_display/timer.rs	const LINE: f32 = corner::FIELD.y + 38.0;	const LINE: f32 = corner::FIELD.y + 60.0;
+sim1000	flight_display.rs	} else if !shown.is_unusual {	} else {
