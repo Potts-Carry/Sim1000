@@ -4,14 +4,13 @@
 //!
 //! Places and sizes are derived: measured in 02177-03b#fig-5-83, which has the original size, to about
 //! half a unit. What is assumed says so.
-//!
-//! Not here yet: the bugs.
 
-use avionics_base::readings::{Knots, Reading};
+use avionics_base::readings::Knots;
 use avionics_scales::rolling::Counter;
 use glass_instruments::{Outer, plate};
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::airspeed_ranges::OF_172S;
+use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::scales::Scale;
 
 use super::Scales;
@@ -19,6 +18,7 @@ use super::tape::{HEIGHT, Pointer, TOP, Tape};
 use crate::FaceError;
 use crate::colours::{self, AMBER, FIGURES, RANGE_RED, RIM, STRIP, WHITE};
 
+mod flags;
 mod ranges;
 mod trend;
 
@@ -53,11 +53,10 @@ const REST: f32 = 50.0;
 pub(super) fn draw(
     canvas: &mut Canvas<'_>,
     scales: &Scales,
-    airspeed: Reading<Knots>,
-    ahead: Option<Knots>,
+    shown: &FlightDisplay,
 ) -> Result<(), FaceError> {
     canvas.layer(LayerId::Tapes);
-    let speed = airspeed.valid().map(|speed| speed.0);
+    let speed = shown.airspeed.valid().map(|speed| speed.0);
     // A speed for which the counter has too few wheels is no speed of this aircraft.
     let counted = speed.and_then(|speed| Some((speed, Counter::<2>::of(speed, 1.0, 10)?)));
     let Some((speed, counter)) = counted else {
@@ -86,15 +85,19 @@ pub(super) fn draw(
         // Assumed: the guide says where the indication begins and not what the pointer holds before.
         let style = Text::new(FaceId::Regular, 22.0, WHITE);
         canvas.text(pt(193.5, super::NOSE.y), style, "---");
+        flags::list(canvas, &shown.reference_speeds);
         return Ok(());
     }
-    if let Some(Knots(faster)) = ahead {
+    if let Some(Knots(faster)) = shown.airspeed_trend {
         // Below its beginning the scale has no place for a speed.
         let there = (speed + faster).max(LEAST) as f32;
         let [from, to] = [now, there].map(|speed| TAPE.held(scales, now, speed));
         trend::draw(canvas, from, to);
     }
-    let soon = ahead.map_or(speed, |Knots(faster)| speed + faster);
+    flags::draw(canvas, scales, now, &shown.reference_speeds);
+    let soon = shown
+        .airspeed_trend
+        .map_or(speed, |Knots(faster)| speed + faster);
     let figures = if speed < never && soon >= never {
         AMBER
     } else {
