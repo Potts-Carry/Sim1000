@@ -52,7 +52,14 @@ fn the_timer_is_set_started_stopped_and_set_back() {
     tried.small(1);
     assert_eq!(tried.cursor.entry, Some(Entry::Time([0, 0, 0, 0, 1, 0], 4)));
     tried.enter();
-    tried.cursor.large(1);
+    // The other way, it counts from the same time.
+    tried.cursor.large(-1);
+    for (click, way) in [(-1, "Up"), (1, "Dn")] {
+        tried.small(click);
+        tried.enter();
+        assert_eq!(tried.timer(), (10, way, "Start?"));
+    }
+    tried.cursor.large(2);
     assert_eq!(tried.cursor.field, Field::Button);
     tried.enter();
     tried.after(4);
@@ -69,6 +76,14 @@ fn the_timer_is_set_started_stopped_and_set_back() {
     tried.enter();
     tried.enter();
     assert_eq!(tried.timer(), (0, "Dn", "Start?"));
+    // A time that is entered while it runs stops it.
+    tried.enter();
+    assert_eq!(tried.timer(), (0, "Dn", "Stop?"));
+    tried.cursor.large(-1);
+    tried.small(1);
+    tried.enter();
+    tried.after(4);
+    assert_eq!(tried.timer(), (36_000, "Dn", "Start?"));
 }
 
 /// [2: SYS-045, SYS-358, SYS-360, SYS-440]
@@ -99,6 +114,21 @@ fn the_large_ring_goes_through_the_fields_and_drops_what_was_not_confirmed() {
     tried.small(-1);
     tried.enter();
     assert_eq!(tried.utility.page(None).departure.0, Begins::PowerOn);
+}
+
+/// [2: SYS-354 limit]
+#[test]
+fn the_tens_of_the_minutes_and_of_the_seconds_go_to_five() {
+    let mut tried = Tried::default();
+    tried.cursor.large(1);
+    tried.small(0);
+    // The ring stays at the last figure when it goes on.
+    for _ in 0..6 {
+        tried.small(-1);
+        tried.cursor.large(1);
+    }
+    let last = [9, 9, 5, 9, 5, 9];
+    assert_eq!(tried.cursor.entry, Some(Entry::Time(last, 5)));
 }
 
 #[test]

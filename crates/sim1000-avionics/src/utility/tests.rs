@@ -36,7 +36,7 @@ impl Tried {
             let from = UnitKind::SatelliteReceiver;
             let speed = self.speed.map(|knots| {
                 let track = Track {
-                    ground_speed: Reading::measured(knots, Range::new(0.0, 500.0).unwrap()),
+                    ground_speed: Reading::measured(knots, Range::new(-500.0, 500.0).unwrap()),
                     ..Track::default()
                 };
                 Message::measured(self.now, from, 1, track)
@@ -98,6 +98,11 @@ fn the_way_the_average_and_the_highest_speed_are_counted() {
     near(page.trip, 1.5);
     near(page.average.unwrap(), 90.0);
     near(page.maximum, 120.0);
+    // A speed below none is no speed: it takes nothing away, and its time does not count.
+    tried.speed = Some(-60.0);
+    tried.after(30);
+    let of = |page: UtilityPage| (page.odometer, page.trip, page.average, page.maximum);
+    assert_eq!(of(tried.page()), of(page));
 }
 
 /// [2: SYS-363, SYS-364, SYS-365]
@@ -118,6 +123,11 @@ fn each_figure_of_the_trip_is_set_back_alone() {
         let there = [page.odometer, page.trip, average, page.maximum].map(|value| value > 0.0);
         assert_eq!(there, left, "{label}");
     }
+    // The time of the old way does not count for the new average.
+    tried.utility.reset(Reset::Trip, tried.now);
+    tried.speed = Some(60.0);
+    tried.after(10);
+    near(tried.page().average.unwrap(), 60.0);
 }
 
 /// [2: SYS-358, SYS-360, SYS-438, SYS-439]
@@ -153,6 +163,18 @@ fn the_flight_and_the_departure_count_from_the_power_or_from_the_lift_off() {
     assert!(tried.page().odometer > 0.0);
 }
 
+/// [2: SYS-360 limit]
+#[test]
+fn a_departure_days_before_the_time_is_known_is_still_a_time_of_day() {
+    let mut tried = Tried::new();
+    tried.after(1);
+    // Two days and ten seconds later the time comes, for the first time.
+    tried.now = tried.now.after(Duration::from_secs(172_809));
+    tried.utc = Some(100.0);
+    tried.after(1);
+    near(tried.page().departure.1.unwrap(), 90.0);
+}
+
 /// [2: SYS-359, SYS-361, SYS-366]
 #[test]
 fn the_flight_and_the_departure_are_set_back() {
@@ -174,5 +196,8 @@ fn the_flight_and_the_departure_are_set_back() {
             page.departure.1.unwrap(),
             if departure { 1_999.0 } else { 1_000.0 },
         );
+        // Set back, the other one has a time as well; without, there was no lift-off.
+        let in_air = tried.in_air().departure.1;
+        assert_eq!(in_air, departure.then_some(1_999.0), "{label}");
     }
 }
