@@ -58,7 +58,7 @@ impl Tried {
     }
 
     fn timer(&self) -> (u64, Counts, Button) {
-        let timer = self.unit.shown().timer;
+        let timer = self.unit.shown().clocks.timer;
         (timer.time.as_secs(), timer.counts, timer.button)
     }
 }

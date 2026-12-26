@@ -42,7 +42,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay, window: &Refe
         return;
     }
     corner::draw(canvas, "References");
-    timer::in_window(canvas, &shown.timer, window);
+    timer::in_window(canvas, &shown.clocks.timer, window);
     let cursor = window.field;
     let mut y = FIRST;
     for (line, (speed, set)) in OF_THE_172S.iter().zip(&shown.reference_speeds).enumerate() {

@@ -14,6 +14,7 @@ mod references;
 mod speeds;
 mod tape;
 mod temperatures;
+mod time_of_day;
 mod timer;
 mod transponder;
 mod vertical_speed;
@@ -120,6 +121,16 @@ impl FlightFace {
                 Ok(())
             },
         )?);
+        scenes.push(instrument(
+            &mut self.buffers,
+            time_of_day::FIELD,
+            |canvas| {
+                if !shown.is_unusual {
+                    time_of_day::draw(canvas, shown.clocks.time_of_day);
+                }
+                Ok(())
+            },
+        )?);
         Ok(frame(scenes))
     }
 }
@@ -131,7 +142,7 @@ fn lower_right(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
     } else if let Some(window) = &shown.references {
         references::draw(canvas, shown, window);
     } else if !shown.is_unusual {
-        timer::at_foot(canvas, shown.timer.time);
+        timer::at_foot(canvas, shown.clocks.timer.time);
     }
 }
 
