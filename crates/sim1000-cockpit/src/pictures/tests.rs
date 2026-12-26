@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-use avionics_base::readings::Readings;
+use avionics_base::readings::{Quantity, Range, Reading, Readings};
 use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::{STEP, Time};
 use sim_glass::UnitFrame;
@@ -115,4 +115,26 @@ fn the_other_display_has_pictures_of_its_own() {
     // A key on the left changes nothing here.
     step(&mut deck, &mut now, &[2]);
     assert_eq!(draw(&deck), Some((1, 2)));
+}
+
+#[test]
+fn each_of_the_values_that_one_flies_by_is_needed() {
+    fn is<Q: Quantity>(value: f64) -> Reading<Q> {
+        Reading::measured(value, Range::new(-1e6, 1e6).unwrap())
+    }
+    let mut all = FlightDisplay::default();
+    all.attitude.pitch = is(1.0);
+    all.attitude.bank = is(1.0);
+    all.airspeed = is(100.0);
+    all.altitude = is(9_000.0);
+    assert!(has_what_one_flies_by(&all));
+    let without = |change: fn(&mut FlightDisplay)| {
+        let mut less = all;
+        change(&mut less);
+        has_what_one_flies_by(&less)
+    };
+    assert!(!without(|less| less.attitude.pitch = Reading::no_data()));
+    assert!(!without(|less| less.attitude.bank = Reading::no_data()));
+    assert!(!without(|less| less.airspeed = Reading::no_data()));
+    assert!(!without(|less| less.altitude = Reading::no_data()));
 }

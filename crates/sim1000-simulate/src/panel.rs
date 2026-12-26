@@ -10,12 +10,10 @@ use sim_avionics_bay::InstalledAvionics;
 use sim_avionics_panel::{
     AvionicsPanel, CockpitScreen, Finger, PanelFrame, ScreenPicture, ScreenPlace, Unit,
 };
-use sim_glass_screen::{Camera, Shown};
+use sim_glass_screen::{Camera, Shown, Turns};
 use sim_render::OverlayQuad;
 use sim1000::{FaceError, FlightFace, MultiFunctionFace};
-use sim1000_avionics::flight_display::FlightDisplay;
-use sim1000_avionics::softkeys::Display;
-use sim1000_cockpit::{Due, Pictures};
+use sim1000_cockpit::Pictures;
 
 use crate::Set;
 use crate::glass::{Glass, GlassPictureError, Kept};
@@ -41,10 +39,7 @@ pub struct Panel {
 struct Screens<E: Error + 'static> {
     flight: Pictures<FlightFace, E>,
     multi_function: Pictures<MultiFunctionFace, E>,
-    /// The one that was drawn last while the other could wait.
-    last: Display,
-    /// Whether the flight display has all that one flies by. Nobody asks of a dark screen.
-    primary: bool,
+    turns: Turns,
 }
 
 impl<E: Error + 'static> Screens<E> {
@@ -52,16 +47,15 @@ impl<E: Error + 'static> Screens<E> {
         Ok(Self {
             flight: Pictures::new()?,
             multi_function: Pictures::new()?,
-            last: Display::MultiFunction,
-            primary: false,
+            turns: Turns::new(),
         })
     }
 
     /// Shows what `set` has on the screens among `places`, at `now`. A display without a screen is dark,
     /// and so is every one without a set.
     ///
-    /// The simulator waits for every picture, and takes one new picture in each of its frames. So when both
-    /// displays have a new one and an old one that can stand, they are drawn in turn, one in each frame.
+    /// The simulator waits for every picture, and takes one new picture in each of its frames. So while
+    /// their old pictures can stand, the displays are drawn in turn, one in each frame.
     fn show<C: Camera<Error = E>>(
         &mut self,
         set: Option<&Set>,
@@ -75,7 +69,6 @@ impl<E: Error + 'static> Screens<E> {
         };
         let deck = set.map(Set::deck);
         let flight = size(FLIGHT).zip(deck.and_then(|deck| deck.flight_display()));
-        let is_primary = flight.is_some_and(|(_, running)| is_flown_by(running.unit.shown()));
         let (size_px, running) = flight.unzip();
         let flight = self.flight.look(running, size_px.unwrap_or_default(), now);
         let multi_function =
@@ -84,25 +77,17 @@ impl<E: Error + 'static> Screens<E> {
         let size_px = size_px.unwrap_or_default();
         let multi_function = self.multi_function.look(running, size_px, now);
 
-        let one_waits = (flight, multi_function) == (Due::Soon, Due::Soon);
-        let waits = one_waits.then_some(self.last);
-        if waits != Some(Display::Flight) {
+        let [flight, multi_function] = self.turns.take([flight, multi_function]);
+        if flight {
             self.flight.draw_waiting(for_flight);
         }
-        if waits != Some(Display::MultiFunction) {
+        if multi_function {
             self.multi_function.draw_waiting(for_multi_function);
         }
-        self.last = match (flight, multi_function, waits) {
-            (_, _, Some(Display::Flight)) | (Due::Nothing, Due::Soon, _) => Display::MultiFunction,
-            (_, _, Some(Display::MultiFunction)) | (Due::Soon, Due::Nothing, _) => Display::Flight,
-            _ => self.last,
-        };
-        // The old picture has not yet what has just come, and may not have what one flies by.
-        self.primary = is_primary && (waits != Some(Display::Flight) || self.primary);
     }
 
     fn cockpit_screens(&self) -> Vec<CockpitScreen<'_>> {
-        let flight = cockpit_screen(FLIGHT, self.primary, self.flight.picture());
+        let flight = cockpit_screen(FLIGHT, self.flight.is_flown_by(), self.flight.picture());
         let multi_function = cockpit_screen(MULTI_FUNCTION, false, self.multi_function.picture());
         flight.into_iter().chain(multi_function).collect()
     }
@@ -131,15 +116,6 @@ fn cockpit_screen<'a>(
             },
         }),
     }
-}
-
-/// Whether a flight display shows the attitude, the speed and the height to fly by. The simulator hides
-/// its own instruments then.
-fn is_flown_by(shown: &FlightDisplay) -> bool {
-    shown.attitude.pitch.valid().is_some()
-        && shown.attitude.bank.valid().is_some()
-        && shown.airspeed.valid().is_some()
-        && shown.altitude.valid().is_some()
 }
 
 impl Panel {
