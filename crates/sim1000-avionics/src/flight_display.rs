@@ -10,6 +10,9 @@ use avionics_base::readings::{
     AltimeterSetting, Attitude, Bearing, Feet, FeetPerMinute, Knots, Reading,
 };
 
+use crate::navigation_status::NavigationStatus;
+use crate::radios::{ComRadio, NavRadio, Radios};
+
 /// The unit in which altitude and vertical speed are shown. The crew chooses one for both.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum HeightUnit {
@@ -41,4 +44,10 @@ pub struct FlightDisplay {
     pub track: Reading<Bearing>,
     /// The unit of altitude and vertical speed on the tape and the scale.
     pub height_unit: HeightUnit,
+    /// The radios for navigation. The one selected is the source of the navigation.
+    pub navigation_radios: Radios<NavRadio>,
+    /// The radios for talking. The one selected is the one that transmits.
+    pub com_radios: Radios<ComRadio>,
+    /// What is flown now, and the way to its end.
+    pub navigation: NavigationStatus,
 }
