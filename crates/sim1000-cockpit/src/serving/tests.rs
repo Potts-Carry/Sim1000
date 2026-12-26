@@ -27,6 +27,9 @@ impl Observation for Talks {
     }
 }
 
+/// What a picture takes at least.
+const DRAWING: Duration = Duration::from_millis(3);
+
 /// Makes pictures that hold how many there were.
 #[derive(Debug, Default)]
 struct Film(u8);
@@ -36,6 +39,7 @@ impl Camera for Film {
 
     fn picture(&mut self, _: &UnitFrame, size: [u32; 2]) -> Result<Vec<u8>, Infallible> {
         self.0 += 1;
+        std::thread::sleep(DRAWING);
         let [across, down] = size;
         Ok(vec![self.0; (across * down * 4) as usize])
     }
@@ -391,6 +395,11 @@ fn whoever_measures_is_told_the_way_of_a_key() {
     ));
     let order = [heard, taken, begun, ready];
     assert!(order.is_sorted(), "{lines:?}");
+    // The lines have milliseconds with three places, which a sum of two may miss by one.
+    assert!(
+        ready - begun > DRAWING.as_secs_f64() * 1e3 - 0.01,
+        "{lines:?}"
+    );
     let (sending, _) = find("begun to send for the left display");
     let (sent, _) = find(" sent for the left display");
     assert!(ready <= sending && sending <= sent, "{lines:?}");
