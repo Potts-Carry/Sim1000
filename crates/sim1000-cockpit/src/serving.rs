@@ -7,14 +7,17 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use avionics_base::memory::List;
+use avionics_base::step::{Events, Pacer};
 use cockpit_link::{DeckGreeting, FromCockpit, Label, Place, Player, Power};
-use cockpit_screen::{Cockpit, CockpitError, Heard, Server};
+use cockpit_screen::{Cockpit, CockpitError, Heard, Server, Stamp};
 use sim_glass_screen::{Camera, Shown};
 use sim1000::{FaceError, FlightFace, MultiFunctionFace};
+use sim1000_avionics::deck::DeckError;
 use sim1000_avionics::softkeys::Display;
 use tracing::{info, warn};
 
-use crate::{Beside, Observation, Pictures, hand};
+use crate::instants::{self, Instants};
+use crate::{Beside, Observation, Pictures, Turn, hand};
 
 /// The pixels of a display when no cockpit asks for others: those of the original.
 pub const OWN_SIZE: [u32; 2] = [1024, 768];
@@ -42,6 +45,7 @@ pub struct Serving<O, C: Camera> {
     /// One for each display, from the left: a camera keeps what it drew of a frame for the next one.
     cameras: [C; 2],
     server: Server,
+    instants: Instants,
 }
 
 impl<O: Observation, C: Camera> Serving<O, C> {
@@ -60,6 +64,7 @@ impl<O: Observation, C: Camera> Serving<O, C> {
             right: Pictures::new()?,
             cameras,
             server: Server::listen(address, greeting, bell)?,
+            instants: Instants::default(),
         })
     }
 
@@ -81,6 +86,7 @@ impl<O: Observation, C: Camera> Serving<O, C> {
             match heard {
                 Heard::Said(_, FromCockpit::Hand(moved)) => {
                     if let Some(hand) = hand(&moved) {
+                        self.instants.hand(hand.on, &moved);
                         self.beside.take(hand);
                     }
                 }
@@ -111,6 +117,46 @@ impl<O: Observation, C: Camera> Serving<O, C> {
         }
     }
 
+    /// Goes on by one turn, as [`Beside::go_on`] does.
+    pub fn go_on(
+        &mut self,
+        listen: impl FnOnce(&mut Pacer, &mut Events) -> Turn<O>,
+    ) -> Result<(), DeckError> {
+        let before = self.steps();
+        self.beside.go_on(listen)?;
+        for ((which, before), now) in Display::ALL.into_iter().zip(before).zip(self.steps()) {
+            if now != before {
+                self.instants.step(which, now);
+            }
+        }
+        Ok(())
+    }
+
+    /// How many steps each display has taken, from the left.
+    fn steps(&self) -> [Option<u64>; 2] {
+        [
+            self.beside.left().map(|running| running.steps),
+            self.beside.right().map(|running| running.steps),
+        ]
+    }
+
+    /// Begins to note when a key is heard, the step after it is taken, and its picture is begun, read back
+    /// and sent. It is for measuring how long the deck takes to answer.
+    pub const fn note_instants(&mut self) {
+        self.instants.begin();
+    }
+
+    /// The lines with those instants since the last call, for the log. The sending is noted from the first
+    /// call on.
+    pub fn instants(&mut self) -> Vec<String> {
+        if self.instants.is_wanted() {
+            for sent in self.server.sent() {
+                self.instants.sent(&sent);
+            }
+        }
+        self.instants.take()
+    }
+
     /// Shows what the displays have to show after the last step. This is to be called at least twice a
     /// second. `now` is any clock that goes on while the flight stands still.
     pub fn show(&mut self, now: Duration) {
@@ -120,9 +166,17 @@ impl<O: Observation, C: Camera> Serving<O, C> {
         });
         let is_paused = self.beside.is_paused();
         let [for_left, for_right] = &mut self.cameras;
+        let (before, began) = (instants::number(&self.left.picture()), Stamp::now());
         self.left.draw(self.beside.left(), left, now, for_left);
+        let shown = self.left.picture();
+        self.instants
+            .picture(Display::Flight, began, before, &shown);
         self.server.show(Place::LEFT, self.left.shows(is_paused));
+        let (before, began) = (instants::number(&self.right.picture()), Stamp::now());
         self.right.draw(self.beside.right(), right, now, for_right);
+        let shown = self.right.picture();
+        self.instants
+            .picture(Display::MultiFunction, began, before, &shown);
         self.server.show(Place::RIGHT, self.right.shows(is_paused));
     }
 
