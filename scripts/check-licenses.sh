@@ -22,7 +22,7 @@ indicate='(https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df5
 without=' indicate-alerts indicate-frames indicate-instrument-analog indicate-instrument-descriptor indicate-instrument-feeder indicate-instrument-glyphs indicate-instrument-hmd indicate-instrument-hud indicate-instrument-panels indicate-instrument-raster indicate-instrument-registry indicate-instrument-scene indicate-instrument-state indicate-instrument-symbology indicate-instrument-volumes indicate-intent indicate-interaction indicate-sha256 '
 # These crates of the simulator name no licence, but its repository has the AGPL at its top. deny.toml
 # holds the hash of that file. This too is for one revision.
-simulate='(https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd):'
+simulate='(https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62):'
 at_the_top=' sim-apollo sim-atmosphere sim-core sim-geo sim-indicate sim-render sim-scenery sim-spacetime '
 # A crate whose manifest names no licence: what its files say is for a person to read.
 silent="$({ grep -E ': *(\(\*\))?$' <<< "$all" || true; } | sort -u |
