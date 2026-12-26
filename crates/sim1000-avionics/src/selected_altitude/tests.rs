@@ -17,7 +17,7 @@ struct Tried {
 impl Tried {
     fn new() -> Self {
         let mut alerter = Alerter::default();
-        alerter.turn(4, LARGE, None);
+        alerter.turn(4, LARGE, None, None);
         Self {
             alerter,
             now: Time::START,
@@ -54,7 +54,7 @@ fn the_rings_select_thousands_and_hundreds() {
     let selected = |altitude, turns: &[(i8, i32)]| {
         let mut alerter = Alerter::default();
         for (clicks, step) in turns {
-            alerter.turn(*clicks, *step, altitude);
+            alerter.turn(*clicks, *step, altitude, None);
         }
         alerter.feet
     };
@@ -114,14 +114,14 @@ fn another_altitude_starts_the_alerter_anew() {
     let mut tried = Tried::new();
     tried.at(4_000.0);
     assert_eq!(tried.at(4_300.0), Stage::Left);
-    tried.alerter.turn(6, SMALL, None);
+    tried.alerter.turn(6, SMALL, None, None);
     assert_eq!(tried.at(4_300.0), Stage::Approaching);
     assert_eq!(tried.flashes(4_300.0), 0);
     // A turn beyond the last altitude changes nothing.
-    tried.alerter.turn(100, LARGE, None);
+    tried.alerter.turn(100, LARGE, None, None);
     tried.at(50_000.0);
     assert_eq!(tried.at(49_000.0), Stage::Left);
-    tried.alerter.turn(1, LARGE, None);
+    tried.alerter.turn(1, LARGE, None, None);
     assert_eq!(tried.at(49_000.0), Stage::Left);
 }
 
@@ -153,4 +153,36 @@ fn a_clock_that_was_set_back_begins_the_time_anew() {
     tried.at(4_900.0);
     let halves = tried.flashes(4_900.0);
     assert!((9..=10).contains(&halves), "{halves}");
+}
+
+/// [2: PFD-040]
+#[test]
+fn a_minimum_altitude_lies_between_the_steps() {
+    let way = |from: i32, step, clicks: &[i8], minimum| {
+        let mut alerter = Alerter {
+            feet: Some(from),
+            ..Alerter::default()
+        };
+        let mut seen = Vec::new();
+        for clicks in clicks {
+            alerter.turn(*clicks, step, None, minimum);
+            seen.push(alerter.feet.unwrap());
+        }
+        seen
+    };
+    let minimum = Some(1_180);
+    let small = |from, clicks: &[i8]| way(from, SMALL, clicks, minimum);
+    let large = |from, clicks: &[i8]| way(from, LARGE, clicks, minimum);
+    assert_eq!(small(1_000, &[1, 1, 1, 1]), [1_100, 1_180, 1_200, 1_300]);
+    assert_eq!(small(1_300, &[-1, -1, -1]), [1_200, 1_180, 1_100]);
+    assert_eq!(small(1_000, &[4, -4]), [1_300, 1_000]);
+    assert_eq!(large(1_000, &[1, 1, 1]), [1_180, 2_100, 3_100]);
+    assert_eq!(large(3_000, &[-1, -1, -1]), [2_000, 1_180, 200]);
+    // One of whole hundreds has a step of its own already.
+    assert_eq!(way(1_000, LARGE, &[1, 1], Some(1_300)), [2_000, 3_000]);
+    // Without it the steps go on from the next hundred.
+    assert_eq!(way(1_180, SMALL, &[1, 1], None), [1_200, 1_300]);
+    assert_eq!(way(1_180, SMALL, &[-1, -1], None), [1_100, 1_000]);
+    assert_eq!(way(-150, SMALL, &[1], None), [-100]);
+    assert_eq!(way(-150, SMALL, &[-1], None), [-200]);
 }
