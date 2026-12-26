@@ -4,6 +4,15 @@
 
 A flight deck on the [shared avionics core](https://github.com/luofang34/avionics-core): two displays, their controls and the autopilot of a light single-engine aircraft.
 
+## Fly it beside X-Plane
+
+```bash
+cargo build --locked --release -p sim1000-beside
+target/release/sim1000 --window
+```
+
+`--release` matters: without it the program draws only about a third of the pictures. It flies beside an X-Plane on the same computer, in any order of starting. `--window` shows the display on the left in a window. In the cockpit of X-Plane it is shown by the plugin of the shared core, `cockpit-xplane-plugin`, once that is installed. `target/release/sim1000 --help` has the rest.
+
 ## Check a change
 
 ```bash

@@ -1,8 +1,11 @@
 # One crate on a line: its name, its layer, and every crate that may stand below it, itself aside.
 # Layers: logic (no std, no allocation, bounded loops), drawing (makes scenes and may allocate; knows no
 # simulator, window or graphics card), host (joins the deck to a simulator or a screen, and nothing but
-# another host stands on it), tool (not part of the product; `*`: anything).
+# another host or a program stands on it), program (what is started: it may know a window and the
+# graphics card, and nothing stands on it; its line names our crates, those of the core and those of the
+# simulator, and the rest is for check-licenses), tool (not part of the product; `*`: anything).
 sim1000-avionics	logic	avionics-base avionics-scales libm proc-macro2 quote serde serde_core serde_derive syn thiserror thiserror-impl unicode-ident
 sim1000	drawing	sim1000-avionics avionics-base avionics-scales glass-instruments sim-glass indicate-alerts indicate-frames indicate-instrument-glyphs indicate-instrument-scene indicate-instrument-state indicate-sha256 libm serde serde_core serde_derive thiserror thiserror-impl proc-macro2 quote syn unicode-ident
 sim1000-cockpit	host	sim1000 sim1000-avionics avionics-base avionics-scales cockpit-link cockpit-screen glass-instruments sim-glass sim-glass-screen indicate-alerts indicate-frames indicate-instrument-glyphs indicate-instrument-scene indicate-instrument-state indicate-sha256 pin-project-lite tracing tracing-attributes tracing-core libm proc-macro2 quote serde serde_core serde_derive syn thiserror thiserror-impl unicode-ident
+sim1000-beside	program	sim1000 sim1000-avionics sim1000-cockpit avionics-base avionics-scales avionics-xplane cockpit-link cockpit-screen glass-instruments sim-apollo sim-atmosphere sim-core sim-geo sim-glass sim-glass-screen sim-glass-view sim-indicate sim-render sim-scenery sim-spacetime
 no-alloc	tool	*
