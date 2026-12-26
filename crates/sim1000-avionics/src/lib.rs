@@ -25,6 +25,7 @@ pub mod scales;
 pub mod selected_altitude;
 pub mod softkeys;
 pub mod totalizer;
+pub mod transponder;
 pub mod tuning;
 pub mod unit;
 pub mod unusual_attitude;

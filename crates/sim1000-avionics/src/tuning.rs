@@ -25,9 +25,9 @@ const EMERGENCY: u32 = 121_500;
 /// The key for the radios to talk with has to be held for so long until it puts that channel in.
 const HELD: Duration = Duration::from_secs(2);
 /// A radio that does not have after this long what it was asked for will not get it. Basis: assumed.
-const PATIENCE: Duration = Duration::from_secs(1);
+pub(crate) const PATIENCE: Duration = Duration::from_secs(1);
 /// What a radio says so soon after it was asked may still be from before. Basis: assumed.
-const ON_ITS_WAY: Duration = Duration::from_millis(200);
+pub(crate) const ON_ITS_WAY: Duration = Duration::from_millis(200);
 
 /// The two kinds of radio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

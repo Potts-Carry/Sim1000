@@ -80,11 +80,11 @@ fn a_key_opens_its_level_and_back_leaves_it() {
 /// [2: SYS-152]
 #[test]
 fn a_level_without_use_goes_back_after_forty_five_seconds() {
-    let mut levels = pressed(&[8, 8]);
+    let mut levels = pressed(&[4, 6]);
     for (seconds, open) in [
-        (44, "Code"),
-        (45, "XPDR"),
-        (89, "XPDR"),
+        (44, "ALT Units"),
+        (45, "PFD Opt"),
+        (89, "PFD Opt"),
         (90, "Top"),
         (500, "Top"),
     ] {
@@ -92,22 +92,34 @@ fn a_level_without_use_goes_back_after_forty_five_seconds() {
         assert_eq!(levels.open(), open, "{seconds}");
     }
     // All at once is the same as step by step.
-    let mut levels = pressed(&[8, 8]);
+    let mut levels = pressed(&[4, 6]);
     levels.advance(at(1_000)).unwrap();
     assert_eq!(levels.open(), "Top");
     // A press begins the time anew.
-    let mut levels = pressed(&[8, 8]);
-    assert_eq!(levels.press(3, at(40), plain).unwrap().unwrap().label, "2");
+    let mut levels = pressed(&[4, 6]);
+    let key = levels.press(3, at(40), plain).unwrap();
+    assert_eq!(key.unwrap().label, "HPA");
     levels.advance(at(84)).unwrap();
-    assert_eq!(levels.open(), "Code");
+    assert_eq!(levels.open(), "ALT Units");
     levels.advance(at(85)).unwrap();
-    assert_eq!(levels.open(), "XPDR");
+    assert_eq!(levels.open(), "PFD Opt");
     // A press that comes too late meets the level that is open then.
-    let mut levels = pressed(&[8, 8]);
-    assert_eq!(
-        levels.press(8, at(45), plain).unwrap().unwrap().label,
-        "Code"
-    );
+    let mut levels = pressed(&[4, 6]);
+    let key = levels.press(6, at(45), plain).unwrap();
+    assert_eq!(key.unwrap().label, "ALT Units");
+}
+
+/// [2: CNS-125]
+#[test]
+fn the_levels_of_the_transponder_go_to_the_first_one_at_once() {
+    for slots in [&[8][..], &[8, 8]] {
+        let mut levels = pressed(slots);
+        let open = levels.open();
+        levels.advance(at(44)).unwrap();
+        assert_eq!(levels.open(), open);
+        levels.advance(at(45)).unwrap();
+        assert_eq!(levels.open(), TOP);
+    }
 }
 
 /// [2: SYS-153]
