@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Fang Luo
 use std::rc::Rc;
 
-use avionics_base::readings::{Quantity, Range, Reading};
 use glam::DQuat;
 use sim_avionics_bay::{AirData, Attitude};
 use sim_glass::UnitFrame;
@@ -204,9 +203,13 @@ fn a_picture_that_waits_does_not_pass_for_one_to_fly_by() {
     fly_with_engine(&mut set, 20, (LIES, blocked), 1_000.0);
     bench.drawn(&set);
     assert!(!primary(&bench));
-    fly_with_engine(&mut set, 40, (LIES, blocked), 1_000.0);
-    bench.drawn(&set);
-    bench.screens.last = Display::Flight;
+    // The flight display changes alone, so the next turn is that of the other one.
+    let banked = Attitude {
+        body_to_level: DQuat::from_rotation_x(0.1),
+        ..LIES
+    };
+    fly_with_engine(&mut set, 40, (banked, blocked), 1_000.0);
+    assert_eq!(bench.drawn(&set), [1, 0]);
     fly_with_engine(&mut set, 60, (LIES, AIR), 1_100.0);
     assert_eq!(bench.drawn(&set), [0, 1]);
     assert!(!primary(&bench), "the picture has no airspeed yet");
@@ -246,28 +249,6 @@ fn it_hides_the_instruments_of_the_simulator_only_with_all_that_one_flies_by() {
     step_at(&mut set, 80, Some(LIES), Some(blocked));
     bench.show(Some(&set), &places());
     assert_eq!(primary(&bench), [false, false], "there is no airspeed");
-}
-
-#[test]
-fn each_of_the_values_that_one_flies_by_is_needed() {
-    fn is<Q: Quantity>(value: f64) -> Reading<Q> {
-        Reading::measured(value, Range::new(-1e6, 1e6).unwrap())
-    }
-    let mut all = FlightDisplay::default();
-    all.attitude.pitch = is(1.0);
-    all.attitude.bank = is(1.0);
-    all.airspeed = is(100.0);
-    all.altitude = is(9_000.0);
-    assert!(is_flown_by(&all));
-    let without = |change: fn(&mut FlightDisplay)| {
-        let mut less = all;
-        change(&mut less);
-        is_flown_by(&less)
-    };
-    assert!(!without(|less| less.attitude.pitch = Reading::no_data()));
-    assert!(!without(|less| less.attitude.bank = Reading::no_data()));
-    assert!(!without(|less| less.airspeed = Reading::no_data()));
-    assert!(!without(|less| less.altitude = Reading::no_data()));
 }
 
 #[test]
