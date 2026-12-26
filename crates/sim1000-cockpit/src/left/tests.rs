@@ -61,15 +61,10 @@ fn shown(left: &Left<Gone>) -> Option<(u64, u8, u64)> {
 fn a_picture_is_drawn_when_the_display_has_something_new_to_show() {
     let (mut deck, mut now) = (Deck::default(), Time::START);
     let (mut left, mut film) = (Left::new().unwrap(), Film::default());
-    left.draw(
-        deck.display(Display::Flight),
-        SIZE,
-        Duration::ZERO,
-        &mut film,
-    );
+    left.draw(deck.flight_display(), SIZE, Duration::ZERO, &mut film);
     assert_eq!(shown(&left), None);
     let mut draw = |deck: &Deck| {
-        let running = deck.display(Display::Flight);
+        let running = deck.flight_display();
         left.draw(running, SIZE, Duration::ZERO, &mut film);
         shown(&left).unwrap()
     };
@@ -90,26 +85,16 @@ fn without_power_and_without_a_card_it_is_dark() {
     let (mut deck, mut now) = (Deck::default(), Time::START);
     let (mut left, mut film) = (Left::new().unwrap(), Film::default());
     step(&mut deck, &mut now, &[]);
-    left.draw(
-        deck.display(Display::Flight),
-        SIZE,
-        Duration::ZERO,
-        &mut film,
-    );
+    left.draw(deck.flight_display(), SIZE, Duration::ZERO, &mut film);
     assert!(shown(&left).is_some());
     left.draw(None, SIZE, Duration::ZERO, &mut film);
     assert_eq!(shown(&left), None);
     film.is_gone = true;
-    left.draw(
-        deck.display(Display::Flight),
-        SIZE,
-        Duration::ZERO,
-        &mut film,
-    );
+    left.draw(deck.flight_display(), SIZE, Duration::ZERO, &mut film);
     assert_eq!(shown(&left), None);
     // It comes back with the card, a while later.
     film.is_gone = false;
     let later = sim_glass_screen::RETRY;
-    left.draw(deck.display(Display::Flight), SIZE, later, &mut film);
+    left.draw(deck.flight_display(), SIZE, later, &mut film);
     assert!(shown(&left).is_some());
 }

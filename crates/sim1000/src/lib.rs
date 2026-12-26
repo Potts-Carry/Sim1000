@@ -6,11 +6,17 @@
 //! gives the same picture, whoever draws it: a face remembers nothing, so that the cockpit, a window and
 //! a tablet show one page. Nothing here knows a simulator, a window, a file or a clock.
 
+mod bar;
 mod colours;
 mod error;
 mod flight_display;
+mod multi_function_display;
+mod radios;
+mod screen;
 #[cfg(test)]
 mod seen;
+mod softkeys;
 
 pub use error::FaceError;
 pub use flight_display::FlightFace;
+pub use multi_function_display::MultiFunctionFace;
