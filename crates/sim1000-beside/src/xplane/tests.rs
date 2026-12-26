@@ -57,3 +57,15 @@ fn a_unit_speaks_while_a_bus_that_feeds_it_is_alive() {
     assert_eq!(speaks([9.9, 28.0]), ([true; 4], without_the_second));
     assert_eq!(speaks([9.9, 9.9]), ([false; 4], vec![false; 4]));
 }
+
+#[test]
+fn the_transponder_speaks_while_the_first_bus_is_alive() {
+    for (volts, speaks) in [([10.0, 0.0], true), ([9.9, 28.0], false)] {
+        let seen = seen(volts);
+        let [transponder] = seen.readings().transponders else {
+            panic!("one is fitted");
+        };
+        let says = transponder.read_at(Message::at(transponder));
+        assert_eq!(says.code.known().is_some(), speaks, "{volts:?}");
+    }
+}
