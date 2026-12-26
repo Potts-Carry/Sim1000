@@ -1,0 +1,7 @@
+sim1000-avionics	messages.rs	self.scheduler.calls() || self.timer == Some(Notice::Waits)	self.scheduler.calls()
+sim1000-avionics	messages.rs	self.timer = self.timer.map(|_| Notice::Read);	
+sim1000-avionics	messages.rs	self.timer = self.timer.filter(|timer| *timer != Notice::Read);	
+sim1000-avionics	messages.rs	self.timer = self.timer.filter(|timer| *timer != Notice::Read);	self.timer = None;
+sim1000-avionics	messages.rs	self.scheduler.came().chain(timer)	timer.into_iter().chain(self.scheduler.came())
+sim1000-avionics	utility.rs	if self.generic.step(tick) {	self.generic.step(tick);\n        if self.generic.shown().has_run_out {
+sim1000	flight_display/alerts.rs	Timer has expired.	Timer has expired
