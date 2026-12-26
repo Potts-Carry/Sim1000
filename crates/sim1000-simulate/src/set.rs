@@ -20,7 +20,8 @@ const MOST_HANDS: usize = 64;
 /// A set of these avionics that has power. A copy goes on from the same moment.
 #[derive(Clone)]
 pub struct Set {
-    deck: Deck,
+    /// It is large, and a set is handed about.
+    deck: Box<Deck>,
     /// The sensors, with what each of them said last. When a flight is taken back, the copy that goes on
     /// has what they had said by then, so the event need not be told to them.
     sensors: Sensors,
@@ -50,7 +51,7 @@ impl Set {
     /// `in_service` for so long.
     pub(crate) fn with(sensors: Sensors, in_service: Rc<Cell<Duration>>) -> Self {
         Self {
-            deck: Deck::with_engine(in_service.get()),
+            deck: Box::new(Deck::with_engine(in_service.get())),
             sensors,
             hands: Vec::new(),
             now: Time::START,

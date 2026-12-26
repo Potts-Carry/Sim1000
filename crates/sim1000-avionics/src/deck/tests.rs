@@ -405,3 +405,36 @@ fn either_display_selects_the_altitude() {
         assert_eq!(shown.selected_altitude.feet, Some(2_800), "{on:?}");
     }
 }
+
+/// [2: FPL-202]
+#[test]
+fn the_plan_is_lost_when_both_displays_are_dark() {
+    let mut deck = Deck::default();
+    let two_points = &crate::flight_plan::tests::two_points;
+    deck.plan.change(two_points).unwrap();
+    let mut now = Time::START;
+    let legs = |deck: &Deck| deck.navigation().plan().legs().len();
+    let mut supply = |deck: &mut Deck, [flight, multi_function]: [f64; 2]| {
+        now = now.after(STEP);
+        let one = |number, value| {
+            let report = Report {
+                supply: volts(value),
+                ..Report::default()
+            };
+            Message::measured(now, UnitKind::Display, number, report)
+        };
+        let displays = [one(1, flight), one(2, multi_function)];
+        let readings = Readings {
+            displays: &displays,
+            ..Readings::NONE
+        };
+        let handed = HandedOver::new(Events::new().last(), &readings);
+        deck.step(now, handed, &[]).unwrap();
+    };
+    for one_is_dark in [[24.0, 24.0], [0.0, 24.0], [24.0, 0.0]] {
+        supply(&mut deck, one_is_dark);
+        assert_eq!(legs(&deck), 4, "{one_is_dark:?}");
+    }
+    supply(&mut deck, [0.0, 0.0]);
+    assert_eq!(legs(&deck), 0);
+}

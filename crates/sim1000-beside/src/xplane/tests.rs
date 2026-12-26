@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use avionics_base::readings::{Dme, Heard, Markers, Message, NavSignal, Told};
 use avionics_xplane::{StandIn, XPlane};
@@ -181,6 +181,20 @@ fn the_true_airspeed_goes_by_the_temperature_outside() {
         let speed = shown.true_airspeed.valid().unwrap().0;
         assert!((speed - knots).abs() < 0.2, "{outside}: {speed}");
     }
+}
+
+/// The stand-in begins at noon.
+#[test]
+fn the_time_of_day_comes_from_the_satellite_receiver() {
+    let clock = |set: &[(String, f32)]| shown_with(set).clocks.time_of_day;
+    let noon = Duration::from_hours(12);
+    let since = clock(&[]).and_then(|time| time.checked_sub(noon));
+    assert!(
+        since.is_some_and(|since| since < Duration::from_mins(1)),
+        "{since:?}"
+    );
+    let failed = "sim/operation/failures/rel_gps".to_owned();
+    assert_eq!(clock(&[(failed, 6.0)]), None);
 }
 
 /// [2: CNS-077]
