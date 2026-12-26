@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The waypoints that the crew has made.
+//!
+//! They last as long as the deck. A host that ends keeps none of them yet.
+
+use avionics_base::earth::LatLon;
+use avionics_base::memory::{Ident, List, Name};
+
+/// How many there can be.
+pub const MOST: usize = 1_000;
+/// The most letters of a name, which is as long as that in the question whether to make it.
+pub const LETTERS: usize = 6;
+/// What the crew writes about one.
+pub type Comment = Name<25>;
+
+/// A waypoint of the crew.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct UserPoint {
+    /// Its name.
+    pub ident: Ident,
+    /// Where it is.
+    pub at: LatLon,
+    /// What is written about it.
+    pub comment: Comment,
+    /// It goes when the displays lose their power.
+    pub is_temporary: bool,
+}
+
+/// Fills the places that have no waypoint. Nothing shows it.
+const SPARE: UserPoint = UserPoint {
+    ident: Ident::EMPTY,
+    at: LatLon::new(0.0, 0.0),
+    comment: Comment::EMPTY,
+    is_temporary: false,
+};
+
+/// All of them, in the order of their names.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UserPoints(List<UserPoint, MOST>);
+
+impl Default for UserPoints {
+    fn default() -> Self {
+        Self(List::with_room(SPARE))
+    }
+}
+
+impl UserPoints {
+    /// All of them.
+    #[must_use]
+    pub fn all(&self) -> &[UserPoint] {
+        self.0.items()
+    }
+
+    /// The one with this name.
+    #[must_use]
+    pub fn get(&self, ident: Ident) -> Option<&UserPoint> {
+        self.all().get(self.place(ident).ok()?)
+    }
+
+    /// Where the one with this name is, or would be.
+    pub(crate) fn place(&self, ident: Ident) -> Result<usize, usize> {
+        let name = ident.as_str();
+        self.all()
+            .binary_search_by(|point| point.ident.as_str().cmp(name))
+    }
+
+    /// Makes one. False: there is no room, it has no name, its name is taken or it is nowhere on the earth.
+    pub(crate) fn make(&mut self, ident: Ident, at: LatLon) -> bool {
+        let point = UserPoint { ident, at, ..SPARE };
+        match self.place(ident) {
+            Err(place) if !ident.is_empty() && at.is_on_earth() => {
+                self.0.insert(place, point).is_ok()
+            }
+            _ => false,
+        }
+    }
+
+    /// Lets it go with the power, or stay.
+    pub(crate) fn turn_temporary(&mut self, ident: Ident) {
+        if let Ok(place) = self.place(ident)
+            && let Some(mut point) = self.0.remove(place)
+        {
+            point.is_temporary = !point.is_temporary;
+            // There is room, as it was there before.
+            let _put_back = self.0.insert(place, point);
+        }
+    }
+
+    /// Deletes one.
+    pub(crate) fn delete(&mut self, ident: Ident) {
+        if let Ok(place) = self.place(ident) {
+            self.0.remove(place);
+        }
+    }
+
+    /// Both displays are dark: the temporary ones go.
+    pub(crate) fn lose_power(&mut self) {
+        self.0.retain(|point| !point.is_temporary);
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -40,8 +40,8 @@ const FOOT_WITHOUT: f32 = 26.0;
 /// The ground of the line that is highlighted.
 const CHOSEN: [f32; 2] = [255.0, 19.5];
 
-const GROUND: Rgba8 = Rgba8::rgb(74, 78, 79);
-const EDGE: Rgba8 = Rgba8::rgb(185, 192, 195);
+pub(super) const GROUND: Rgba8 = Rgba8::rgb(74, 78, 79);
+pub(super) const EDGE: Rgba8 = Rgba8::rgb(185, 192, 195);
 const LIST_GROUND: Rgba8 = Rgba8::rgb(38, 42, 45);
 const LIST_EDGE: Rgba8 = Rgba8::rgb(120, 146, 160);
 

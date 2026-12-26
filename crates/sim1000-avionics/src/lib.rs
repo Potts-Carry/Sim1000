@@ -41,6 +41,8 @@ pub mod transponder;
 pub mod tuning;
 pub mod unit;
 pub mod unusual_attitude;
+pub mod user_page;
+pub mod user_points;
 pub mod utility;
 pub mod voices;
 pub mod wind_box;
