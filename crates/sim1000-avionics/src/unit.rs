@@ -18,6 +18,7 @@ use avionics_base::time::Time;
 use crate::alerts_window::{self, Alerts};
 use crate::engine_strip::is_dark;
 use crate::flight_display::FlightDisplay;
+use crate::glideslope;
 use crate::navigation_source::{Courses, Source};
 use crate::selected_altitude::{Alerter, LARGE, SMALL};
 use crate::softkeys::levels::{KeyState, Levels};
@@ -185,6 +186,8 @@ impl FlightUnit {
         self.selected.step(now, altitude);
         shown.selected_altitude = self.selected.shown(now);
         shown.course = self.courses.shown(now, readings);
+        let signal = self.courses.signal(now, readings);
+        shown.glideslope = glideslope::beside(&shown.course, signal, shown.heading);
         shown.transponder = self.transponder.shown();
     }
 
