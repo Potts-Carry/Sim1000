@@ -4,8 +4,6 @@
 //!
 //! Places and sizes are derived: measured in 02177-03b#fig-5-83, which has the original size, and in
 //! #fig-2-8, to about half a unit. What is assumed says so.
-//!
-//! Not here yet: the minimum altitude.
 
 use avionics_base::readings::{AltimeterSetting, Feet, FeetPerMinute, Reading};
 use avionics_scales::rolling::Counter;
@@ -13,6 +11,7 @@ use glass_instruments::{Outer, plate};
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::flight_display::{FlightDisplay, HeightUnit, Marker};
 use sim1000_avionics::glideslope::Glideslope;
+use sim1000_avionics::minimum_altitude::MinimumAltitude;
 use sim1000_avionics::scales::Scale;
 use sim1000_avionics::selected_altitude::SelectedAltitude;
 
@@ -23,6 +22,7 @@ use crate::colours::{self, BOX, CYAN, FIGURES, NAME, RIM, STRIP, WHITE};
 
 mod glideslope;
 mod marker;
+mod minimum;
 mod other_unit;
 mod selected;
 mod trend;
@@ -69,6 +69,7 @@ pub(super) struct Shown {
     setting: Option<AltimeterSetting>,
     selected: Option<SelectedAltitude>,
     glideslope: Option<Glideslope>,
+    minimum: Option<MinimumAltitude>,
 }
 
 impl Shown {
@@ -83,6 +84,7 @@ impl Shown {
             setting: stays.then_some(display.altimeter),
             selected: stays.then_some(display.selected_altitude),
             glideslope: display.glideslope.filter(|_| stays),
+            minimum: display.minimum.filter(|_| stays),
         }
     }
 }
@@ -136,6 +138,9 @@ pub(super) fn draw(
     if let Some(shown) = shown.glideslope {
         glideslope::draw(canvas, shown);
     }
+    if let Some(minimum) = shown.minimum {
+        minimum::boxed(canvas, minimum);
+    }
     if let Some(marker) = shown.marker {
         marker::draw(canvas, marker);
     }
@@ -183,6 +188,11 @@ pub(super) fn draw(
         minus,
         |figure| format!("{:02}", figure.saturating_mul(unit.step)),
     );
+    if let Some(minimum) = shown.minimum {
+        let there = (f64::from(minimum.feet) / unit.feet) as f32;
+        let y = tape.place(scales, altitude as f32, there);
+        minimum::bug(canvas, y, minimum.stage);
+    }
     if shown.has_other_unit {
         other_unit::present(canvas, shown.unit, altitude * unit.feet);
         if let Some(feet) = selected {
