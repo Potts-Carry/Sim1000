@@ -389,3 +389,19 @@ fn an_event_lets_the_key_go_that_takes_back() {
         assert_eq!(shown.group == Group::Map, !happens);
     }
 }
+
+/// [2: SYS-049]
+#[test]
+fn either_display_selects_the_altitude() {
+    for on in Display::ALL {
+        let mut deck = Deck::default();
+        let acts = [Act::LargeAltitude(3), Act::SmallAltitude(-2)];
+        let events = Events::new();
+        let handed = HandedOver::new(events.last(), &Readings::NONE);
+        let now = Time::START.after(STEP);
+        deck.step(now, handed, &acts.map(|act| Hand { on, act }))
+            .unwrap();
+        let shown = deck.flight_display().unwrap().unit.shown();
+        assert_eq!(shown.selected_altitude.feet, Some(2_800), "{on:?}");
+    }
+}

@@ -22,6 +22,7 @@ pub mod navigation_status;
 pub mod pages;
 pub mod radios;
 pub mod scales;
+pub mod selected_altitude;
 pub mod softkeys;
 pub mod totalizer;
 pub mod tuning;

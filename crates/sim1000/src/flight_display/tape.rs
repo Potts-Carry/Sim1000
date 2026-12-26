@@ -48,6 +48,13 @@ impl Tape {
         NOSE.y - (value - now) * self.field.h / view
     }
 
+    /// Where a mark for `value` stands while `now` is at the pointer. One beyond the field is held at its
+    /// edge.
+    pub(super) fn held(&self, scales: &Scales, now: f32, value: f32) -> f32 {
+        let y = self.height(self.view(scales), now, value);
+        y.clamp(self.field.y, self.field.bottom())
+    }
+
     /// Draws the ticks with `now` at the pointer. Nothing is seen beyond the field.
     pub(super) fn ticks(
         &self,
