@@ -11,13 +11,16 @@ use super::{ENDS, FIGURES, LABEL, around, cross, heading};
 /// The line of the gauge for the tanks, which is lower than on the other page.
 pub(super) const TANKS: f32 = 544.5;
 /// Where a label begins.
-const LEFT: f32 = 14.0;
+pub(super) const LEFT: f32 = 14.0;
 /// The field of the figures.
 const WIDTH: f32 = 44.0;
 const HEIGHT: f32 = 17.0;
 
-/// The height of a row, its label, its value and how the figures are written.
-type Row = (f32, &'static str, Pointer, fn(f32) -> String);
+/// The label of the fuel flow.
+pub(super) const FLOW: &str = "FFLOW GPH";
+
+/// How the figures of a value are written.
+type Written = fn(f32) -> String;
 
 /// Draws what this page has alone.
 pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &EngineStrip) {
@@ -27,29 +30,34 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &EngineStrip) {
         None => [None; 2],
     };
     let still = |at| Pointer { at, is_dark: false };
-    let rows: [Row; 5] = [
-        (255.1, "Oil PSI", shown.oil_pressure, tenths),
+    let rows = [
+        (255.1, "Oil PSI", shown.oil_pressure, tenths as Written),
         (294.7, "Oil °F", shown.oil_temperature, whole),
-        (384.6, "FFLOW GPH", shown.fuel_flow, tenths),
+        (384.6, FLOW, shown.fuel_flow, tenths),
         (430.4, "GAL Used", still(used), tenths),
         (475.1, "GAL REM", still(remaining), full),
     ];
     for (y, label, value, written) in rows {
-        canvas.text(pt(LEFT, y), LABEL.left(), label);
-        let right = ENDS[1];
-        match value.at {
-            Some(_) if value.is_dark => {}
-            Some(value) => canvas.text(pt(right, y), FIGURES.right(), &written(value)),
-            None => cross(canvas, around(pt(right - WIDTH / 2.0, y), WIDTH, HEIGHT)),
-        }
+        row(canvas, y, label, value, written);
     }
 }
 
-fn tenths(value: f32) -> String {
+/// A label and its value in figures, with their middle at this height.
+pub(super) fn row(canvas: &mut Canvas<'_>, y: f32, label: &str, value: Pointer, written: Written) {
+    canvas.text(pt(LEFT, y), LABEL.left(), label);
+    let right = ENDS[1];
+    match value.at {
+        Some(_) if value.is_dark => {}
+        Some(value) => canvas.text(pt(right, y), FIGURES.right(), &written(value)),
+        None => cross(canvas, around(pt(right - WIDTH / 2.0, y), WIDTH, HEIGHT)),
+    }
+}
+
+pub(super) fn tenths(value: f32) -> String {
     format!("{value:.1}")
 }
 
-fn whole(value: f32) -> String {
+pub(super) fn whole(value: f32) -> String {
     format!("{value:.0}")
 }
 

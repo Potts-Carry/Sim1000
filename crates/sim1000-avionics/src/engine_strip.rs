@@ -5,7 +5,7 @@
 //! The aircraft has one engine of four cylinders, two tanks, two buses and two batteries. What is
 //! built in and tells nothing has no value here and is crossed out; it is never left out.
 //!
-//! Not here yet: the page for leaning, the range, and the messages to the crew.
+//! Not here yet: the range, and the messages to the crew.
 
 use core::num::NonZeroU8;
 use core::time::Duration;
@@ -31,7 +31,8 @@ const FIRST: NonZeroU8 = NonZeroU8::MIN;
 /// The left and the right tank, the main and the essential bus, the main and the standby battery.
 /// Basis: assumed for the buses and batteries; the originals do not number them.
 const BOTH: [NonZeroU8; 2] = [FIRST, FIRST.saturating_add(1)];
-const CYLINDERS: u8 = 4;
+/// How many cylinders the engine has.
+pub(crate) const CYLINDERS: usize = 4;
 
 /// A value beside a scale.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -51,12 +52,26 @@ pub struct Hottest {
     pub fahrenheit: f32,
 }
 
+/// Something of each cylinder, from the first to the last.
+pub type OfCylinders<T> = [T; CYLINDERS];
+
+/// How hot a cylinder is, in degrees Fahrenheit.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct CylinderHeat {
+    /// Its exhaust.
+    pub exhaust: Option<f32>,
+    /// Its head.
+    pub head: Option<f32>,
+}
+
 /// Which page the strip has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum StripPage {
     /// That of the engine.
     #[default]
     Engine,
+    /// That for leaning, with every cylinder.
+    Lean,
     /// That of the system, with the fuel that is reckoned.
     System,
 }
@@ -97,6 +112,14 @@ pub struct EngineStrip {
     pub oil_temperature: Pointer,
     /// The exhaust gauge.
     pub exhaust: Option<Hottest>,
+    /// Every cylinder, for the page for leaning.
+    pub cylinders: OfCylinders<CylinderHeat>,
+    /// The cylinder that is selected there. None when none was chosen and no exhaust is known.
+    pub selected: Option<NonZeroU8>,
+    /// While the assistance is on: the peak of each exhaust in degrees Fahrenheit, once it is found.
+    pub peaks: Option<OfCylinders<Option<f32>>>,
+    /// A value lies in a band of caution or warning, whether or not its pointer is dark.
+    pub is_alarming: bool,
     /// Gallons in the left and the right tank.
     pub fuel: [Pointer; 2],
     /// Gallons that were used by the totalizer, and that remain. None while the fuel flow is not known.
@@ -129,13 +152,18 @@ impl EngineStrip {
         };
         let of_oil = engine.oil_temperature.valid();
         let Counted { in_service, fuel } = counted;
+        let cylinders = cylinders(readings, now);
         *self = Self {
             page: self.page,
             speed: pointer(figure(engine.speed)),
             fuel_flow: pointer(flow.map(|flow| gallons(flow.0))),
             oil_pressure: pointer(figure(engine.oil_pressure)),
             oil_temperature: pointer(of_oil.map(fahrenheit)),
-            exhaust: hottest(readings, now),
+            exhaust: hottest(&cylinders),
+            cylinders,
+            selected: self.selected,
+            peaks: self.peaks,
+            is_alarming: false,
             fuel: BOTH.map(tank),
             totalizer: flow.map(|_| [fuel.used(), fuel.remaining()].map(|gallons| gallons as f32)),
             in_service: *in_service,
@@ -149,11 +177,9 @@ impl EngineStrip {
         self.flash(now)
     }
 
-    /// Puts out what flashes, in the dark half of the time.
+    /// Finds what is in a band of caution or warning, and puts it out in the dark half of the time.
     fn flash(&mut self, now: Time) -> Result<(), GaugesError> {
-        if (now.micros() / FLASH_US).is_multiple_of(2) {
-            return Ok(());
-        }
+        let is_dark = !(now.micros() / FLASH_US).is_multiple_of(2);
         let [left, right] = &mut self.fuel;
         for (gauge, pointer) in [
             (Gauge::Rpm, &mut self.speed),
@@ -164,7 +190,9 @@ impl EngineStrip {
             (Gauge::FuelQuantity, right),
         ] {
             if let Some(at) = pointer.at {
-                pointer.is_dark = is_alarming(gauge, at)?;
+                let alarming = is_alarming(gauge, at)?;
+                pointer.is_dark = alarming && is_dark;
+                self.is_alarming |= alarming;
             }
         }
         Ok(())
@@ -210,25 +238,39 @@ fn engine(readings: &Readings<'_>, now: Time) -> Engine {
     its.unwrap_or(Engine::of(FIRST))
 }
 
+/// How hot each cylinder is, as far as its sensors tell.
+fn cylinders(readings: &Readings<'_>, now: Time) -> OfCylinders<CylinderHeat> {
+    let mut all = OfCylinders::default();
+    for (number, heat) in (1..=u8::MAX).filter_map(NonZeroU8::new).zip(&mut all) {
+        let is_it = |told: &Cylinder| told.engine == FIRST && told.cylinder == number;
+        if let Some(told) = heard(readings.cylinders, is_it, now) {
+            *heat = CylinderHeat {
+                exhaust: told.exhaust.valid().map(fahrenheit),
+                head: told.head.valid().map(fahrenheit),
+            };
+        }
+    }
+    all
+}
+
 /// The cylinder with the hottest exhaust of those whose sensors tell something. Basis: derived;
 /// 02177-03b#s3-1-monitoring-the-desired-cylinders-egt-and-cht says that the hottest one is sought
 /// when none is chosen.
-fn hottest(readings: &Readings<'_>, now: Time) -> Option<Hottest> {
-    let its = |number| {
-        let is_it = |told: &Cylinder| told.engine == FIRST && told.cylinder == number;
-        let exhaust = heard(readings.cylinders, is_it, now)?.exhaust.valid()?;
-        Some(Hottest {
-            cylinder: number,
-            fahrenheit: fahrenheit(exhaust),
-        })
-    };
+pub(crate) fn hottest(cylinders: &OfCylinders<CylinderHeat>) -> Option<Hottest> {
     // Of two that are as hot the first one stays.
     let hotter = |best: Option<Hottest>, next: Hottest| match best {
         Some(best) if best.fahrenheit >= next.fahrenheit => Some(best),
         _ => Some(next),
     };
-    let numbers = (1..=CYLINDERS).filter_map(NonZeroU8::new);
-    numbers.filter_map(its).fold(None, hotter)
+    let numbers = (1..=u8::MAX).filter_map(NonZeroU8::new);
+    let known = numbers.zip(cylinders).filter_map(|(cylinder, heat)| {
+        let fahrenheit = heat.exhaust?;
+        Some(Hottest {
+            cylinder,
+            fahrenheit,
+        })
+    });
+    known.fold(None, hotter)
 }
 
 /// The volts of both buses. A bus tells them itself, but here they come through the unit that hears
