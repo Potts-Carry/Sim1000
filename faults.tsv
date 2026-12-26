@@ -1,0 +1,33 @@
+sim1000-avionics	speed_references.rs	first: 68	first: 67
+sim1000-avionics	speed_references.rs	first: 55	first: 54
+sim1000-avionics	speed_references.rs	LEAST: u16 = 20	LEAST: u16 = 21
+sim1000-avionics	speed_references.rs	            is_on: true,	            is_on: false,
+sim1000-avionics	speed_references.rs	Some(_) => None,\n	Some(_) => Some(0),\n
+sim1000-avionics	speed_references.rs	None => Some(0)	None => Some(1)
+sim1000-avionics	speed_references.rs	FIELDS.saturating_sub(1)	FIELDS
+sim1000-avionics	speed_references.rs	OF_172S.never_exceed as u16	200
+sim1000-avionics	speed_references.rs	if clicks != 0 => speed.is_on = clicks > 0	if true => speed.is_on = clicks > 0
+sim1000-avionics	speed_references.rs	speed.is_on = clicks > 0	speed.is_on = clicks < 0
+sim1000-avionics	speed_references.rs	speed.is_on = clicks > 0	speed.is_on = !speed.is_on
+sim1000-avionics	speed_references.rs	place % 2 == 0	place % 2 == 1
+sim1000-avionics	unit.rs	Act::Enter => self.references.go(1),	Act::Enter => {}
+sim1000-avionics	unit.rs	Act::Clear => self.references.close(),	Act::Clear => {}
+sim1000-avionics	unit.rs	            self.references.close();\n            self.levels.close(now);	            self.levels.close(now);
+sim1000-avionics	unit.rs	                self.references.close();\n                self.alerts.press	                self.alerts.press
+sim1000-avionics	unit.rs	                self.alerts.close();\n                self.references.press	                self.references.press
+sim1000-avionics	unit.rs	                    self.references.go(clicks);\n	                    self.references.turn(clicks);\n
+sim1000	flight_display/references.rs	if set.knots != speed.first {	if set.knots > speed.first.saturating_add(1) {
+sim1000	flight_display/references.rs	[(-1.0, is_on), (1.0, !is_on)]	[(-1.0, !is_on), (1.0, is_on)]
+sim1000	flight_display/references.rs	cursor == Field::Knots(line)	false
+sim1000	flight_display/references.rs	cursor == Field::Switch(line)	false
+sim1000	flight_display/references.rs	canvas.fill(ground, CYAN);	
+sim1000	flight_display/references.rs	    BLACK\n}	    CYAN\n}
+sim1000	flight_display/references.rs	PITCH: f32 = 21.0	PITCH: f32 = 20.0
+sim1000	flight_display/airspeed/flags.rs	filter(|(_, set)| set.is_on)	filter(|_| true)
+sim1000	flight_display/airspeed/flags.rs	std::cmp::Reverse(*knots)	*knots
+sim1000	flight_display/airspeed/flags.rs	if (FIELD.y..=FIELD.bottom()).contains(&y) {	if true {
+sim1000	flight_display/airspeed/flags.rs	LAST: f32 = 12.0	LAST: f32 = 32.0
+sim1000	flight_display/airspeed/flags.rs	canvas.polygon(&corners, POINTER);	
+sim1000	flight_display/airspeed/flags.rs	speed.letter)	speed.name)
+sim1000	flight_display/airspeed.rs	        flags::list(canvas, &shown.reference_speeds);\n	
+sim1000	flight_display/airspeed.rs	    flags::draw(canvas, scales, now, &shown.reference_speeds);\n	
