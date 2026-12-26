@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! What the unit of the multi-function display knows and remembers, step by step.
 //!
-//! Not here yet: the page with which it starts, what stands on the pages, the engine strip, the cursor,
+//! Not here yet: the page with which it starts, what stands on the pages, the cursor,
 //! and what is said for the unit of the flight display. A page without contents has its title.
 
 use core::time::Duration;
@@ -51,6 +51,7 @@ impl MultiFunctionUnit {
     }
 
     /// Goes on to what the units say at `now`, after the crew has done `acts`, the first of them first.
+    /// The engine has been `in_service` for so long.
     ///
     /// There is an error only when a table in the build cannot be used. Everything else is up to date
     /// then too.
@@ -58,6 +59,7 @@ impl MultiFunctionUnit {
         &mut self,
         now: Time,
         readings: &Readings<'_>,
+        in_service: Duration,
         acts: impl IntoIterator<Item = Act>,
     ) -> Result<(), DeckError> {
         let mut went = self.begin(now);
@@ -74,6 +76,8 @@ impl MultiFunctionUnit {
             went = went.and(done);
         }
         self.read(now, readings);
+        let gauges = self.shown.engine.read(now, readings, in_service);
+        went = went.and(gauges.map_err(DeckError::from));
         let names = self.turned.map(|_| self.names()).transpose();
         self.shown.window = names.unwrap_or_default();
         let row = self.levels.row(state);

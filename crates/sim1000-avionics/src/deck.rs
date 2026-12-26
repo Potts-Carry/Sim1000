@@ -2,10 +2,14 @@
 // Copyright (C) 2026 Fang Luo
 //! The units of this flight deck, which go on together, a step at a time.
 
+use core::time::Duration;
+
 use avionics_base::readings::{Readings, UnitKind};
 use avionics_base::step::{Clock, Event, Gate, HandedOver, Happening, OtherNumber, StepError};
 use avionics_base::time::Time;
 
+use crate::engine_strip::aged;
+use crate::gauges::GaugesError;
 use crate::multi_function_unit::MultiFunctionUnit;
 use crate::pages::PagesError;
 use crate::softkeys::{Display, SoftkeysError};
@@ -38,6 +42,9 @@ pub enum DeckError {
     /// The step was taken, and the multi-function display may have another page than it should.
     #[error(transparent)]
     Pages(#[from] PagesError),
+    /// The step was taken, and no engine gauge flashes.
+    #[error(transparent)]
+    Gauges(#[from] GaugesError),
 }
 
 /// The units. A copy goes on as the original does, so a host that takes a flight back keeps copies.
@@ -48,6 +55,9 @@ pub struct Deck {
     flight: Place<FlightUnit>,
     multi_function: Place<MultiFunctionUnit>,
     paused: bool,
+    in_service: Duration,
+    /// The last step on this clock.
+    last: Option<Time>,
 }
 
 /// Where a display is built in.
@@ -105,6 +115,21 @@ fn has_power(readings: &Readings<'_>, number: u8, now: Time) -> bool {
 }
 
 impl Deck {
+    /// A deck in an aircraft whose engine has been in service for so long. The default has a new one.
+    #[must_use]
+    pub fn with_engine(in_service: Duration) -> Self {
+        Self {
+            in_service,
+            ..Self::default()
+        }
+    }
+
+    /// How long the engine has been in service. A host keeps it from one flight to the next.
+    #[must_use]
+    pub const fn engine_in_service(&self) -> Duration {
+        self.in_service
+    }
+
     /// Goes on to `now`: with what the units of the aircraft say, handed over since the last event, and
     /// with what the crew has done since the last step, the first of it first.
     ///
@@ -119,6 +144,8 @@ impl Deck {
         let readings = self.gate.take(handed)?;
         self.clock.tick(now)?;
         self.paused = false;
+        let last = self.last.replace(now).unwrap_or(now);
+        self.in_service = aged(self.in_service, last, now, readings);
         let power = Display::ALL.map(|which| has_power(readings, which.number(), now));
         let [flight, multi_function] = power;
         // Either display sets the one altimeter, whose setting the unit of the flight display keeps.
@@ -139,7 +166,7 @@ impl Deck {
             let on_it = hands
                 .iter()
                 .filter(|hand| hand.on == Display::MultiFunction);
-            went = went.and(unit.step(now, readings, on_it.map(|hand| hand.act)));
+            went = went.and(unit.step(now, readings, self.in_service, on_it.map(|hand| hand.act)));
         }
         went
     }
@@ -162,6 +189,7 @@ impl Deck {
         self.gate.hear(event)?;
         if event.what == Happening::ClockSet {
             self.clock = Clock::new();
+            self.last = None;
         }
         Ok(())
     }

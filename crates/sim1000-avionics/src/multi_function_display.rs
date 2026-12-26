@@ -6,6 +6,7 @@
 
 use avionics_base::readings::{Bearing, Knots, Reading};
 
+use crate::engine_strip::EngineStrip;
 use crate::pages::Group;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::softkeys::levels::Row;
@@ -37,6 +38,8 @@ pub struct MultiFunctionDisplay {
     pub navigation_radios: Radios<NavRadio>,
     /// The radios for talking, as on the flight display.
     pub com_radios: Radios<ComRadio>,
+    /// The strip at the left, which every page has.
+    pub engine: EngineStrip,
     /// The fields of the data bar from the left.
     pub data: [Datum; 4],
     /// The group of the page.
@@ -56,6 +59,7 @@ impl Default for MultiFunctionDisplay {
         Self {
             navigation_radios: Radios::default(),
             com_radios: Radios::default(),
+            engine: EngineStrip::default(),
             data: [
                 Datum::GroundSpeed(Reading::default()),
                 Datum::DesiredTrack(Reading::default()),

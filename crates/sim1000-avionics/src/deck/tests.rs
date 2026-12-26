@@ -2,8 +2,10 @@
 // Copyright (C) 2026 Fang Luo
 extern crate std;
 
+use core::num::NonZeroU8;
+
 use avionics_base::readings::{
-    AltimeterSetting, Display as Report, Message, Range, Reading, Volts,
+    AltimeterSetting, Display as Report, Engine, Message, Range, Reading, Volts,
 };
 use avionics_base::step::{Events, Of};
 use avionics_base::time::STEP;
@@ -204,6 +206,41 @@ fn what_was_measured_before_an_event_is_not_taken() {
     let event = events.happen(Time::START, Of::Deck, Happening::ClockSet);
     deck.hear(&event).unwrap();
     go_on(&mut deck, Time::START, 1, &events);
+}
+
+#[test]
+fn the_age_of_the_engine_goes_on_from_what_it_was() {
+    let mut deck = Deck::with_engine(Duration::from_secs(3_600));
+    let mut events = Events::default();
+    let engine = |now| {
+        let turns = Engine {
+            speed: Reading::measured(700.0, Range::new(0.0, 5_000.0).unwrap()),
+            ..Engine::of(NonZeroU8::MIN)
+        };
+        [Message::measured(now, UnitKind::EngineInterface, 1, turns)]
+    };
+    let step = |now, events: &Events, deck: &mut Deck| {
+        let engines = engine(now);
+        let readings = Readings {
+            engines: &engines,
+            ..Readings::NONE
+        };
+        deck.step(now, HandedOver::new(events.last(), &readings), &[])
+            .unwrap();
+        deck.engine_in_service()
+    };
+    let hour = Duration::from_secs(3_600);
+    let first = Time::from_micros(8_000_000);
+    assert_eq!(step(first, &events, &mut deck), hour);
+    let second = first.after(STEP);
+    assert_eq!(step(second, &events, &mut deck), hour + STEP);
+    let shown = deck.multi_function_display().unwrap().unit.shown();
+    assert_eq!(shown.engine.in_service, hour + STEP);
+    // The time by which a clock is set is no time in service.
+    let event = events.happen(Time::START, Of::Deck, Happening::ClockSet);
+    deck.hear(&event).unwrap();
+    let far = Time::from_micros(900_000_000);
+    assert_eq!(step(far, &events, &mut deck), hour + STEP);
 }
 
 #[test]
