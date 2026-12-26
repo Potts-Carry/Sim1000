@@ -94,6 +94,7 @@ EIS-015	the figure prints 0 and 20; the end of the band was measured between the
 EIS-009	the figure draws the bands and prints no number, and no original at hand gives one; chosen to be checked against the flight manual, which has not been obtained
 EIS-010	the figure draws the bands and prints no number, and no original at hand gives one; chosen to be checked against the flight manual, which has not been obtained
 EIS-019	the figure draws the bands and prints no number, and no original at hand gives one; chosen to be checked against the flight manual, which has not been obtained
+EIS-025	the figure of the named revision has a sign and no decimal, and only the revision before it draws one; the volts beside it have one, so one was kept
 PFD-210	the guide names the alerts among the windows that can be displayed and, in the list below it, among those that are removed; that the window closes first and may be opened again is the reading in which both hold; the figure of the whole display in a steep dive shows no window and the softkey Message lit
 PFD-227	the text disables the softkeys of everything on its list, these windows too, and the figure of the whole display in a steep dive shows TMR/REF, Nearest and Message lit; the text is followed, except for the alerts, whose window could not be opened again otherwise (PFD-210)
 EIS-063	the figure prints no number at the ends of this scale; chosen so that the bands stand where it draws them, to be checked against the flight manual, which has not been obtained
