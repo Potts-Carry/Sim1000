@@ -17,7 +17,10 @@ const fn set(knots: u16, is_on: bool) -> Reference {
 fn told(cursor: Field) -> Vec<Seen> {
     let display = FlightDisplay {
         reference_speeds: [set(68, true), set(57, true), set(62, false), set(74, true)],
-        references: Some(cursor),
+        references: Some(ReferencesWindow {
+            field: cursor,
+            entry: None,
+        }),
         ..FlightDisplay::default()
     };
     instrument(&display, SCENE)
@@ -74,7 +77,10 @@ fn a_speed_that_is_not_as_at_first_has_a_star() {
                 set(62, true),
                 set(74, true),
             ],
-            references: Some(Field::Knots(0)),
+            references: Some(ReferencesWindow {
+                field: Field::Knots(0),
+                entry: None,
+            }),
             ..FlightDisplay::default()
         };
         let seen = instrument(&display, SCENE);
