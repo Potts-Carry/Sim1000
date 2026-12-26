@@ -5,7 +5,7 @@ use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::selected_altitude::SelectedAltitude;
 
 use super::*;
-use crate::seen::{Seen, instrument, is, words as words_of};
+use crate::seen::{Seen, areas, instrument, is, words as words_of};
 
 fn told(unit: HeightUnit, altitude: Reading<Feet>, selected: Option<i32>, on: bool) -> Vec<Seen> {
     let display = FlightDisplay {
@@ -48,6 +48,21 @@ fn both_altitudes_stand_in_the_other_unit_too_and_the_scale_stays() {
         assert!(within(&without, SELECTED, CYAN).is_empty());
         assert!(without.iter().all(|one| with.contains(one)));
     }
+}
+
+/// [2: PFD-041]
+#[test]
+fn the_box_of_the_selected_altitude_hangs_under_the_large_one() {
+    let boxes = |on| {
+        let seen = told(HeightUnit::Feet, is(5_000.0), Some(5_000), on);
+        areas(&seen, BOX)
+    };
+    let (with, without) = (boxes(true), boxes(false));
+    let new: Vec<_> = with.iter().filter(|one| !without.contains(one)).collect();
+    assert!(
+        new.iter().any(|corners| corners[0] == [727.2, 115.0]),
+        "{new:?}"
+    );
 }
 
 /// [2: PFD-041 invalid] [2: PFD-248]
