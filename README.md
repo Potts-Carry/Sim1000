@@ -11,7 +11,7 @@ cargo build --locked --release -p sim1000-beside
 target/release/sim1000 --window
 ```
 
-`--release` matters: without it the program draws only about a third of the pictures. It flies beside an X-Plane on the same computer, in any order of starting. `--window` shows the display on the left in a window. In the cockpit of X-Plane it is shown by the plugin of the shared core, `cockpit-xplane-plugin`, once that is installed. `target/release/sim1000 --help` has the rest.
+`--release` matters: without it the program draws only about a third of the pictures. It flies beside an X-Plane on the same computer, in any order of starting. `--window` shows the display on the left in a window, `--window-right` the one on the right. In the cockpit of X-Plane they are shown by the plugin of the shared core, `cockpit-xplane-plugin`, once that is installed and has a line for each of them. `target/release/sim1000 --help` has the rest.
 
 ## Check a change
 

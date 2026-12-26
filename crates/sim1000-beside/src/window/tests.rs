@@ -4,7 +4,7 @@ use super::*;
 
 /// The softkey under a pixel of a window of this size.
 fn softkey(window: [u32; 2], at: [f64; 2]) -> Option<u8> {
-    place(window, at).and_then(FlightFace::softkey_at)
+    place(window, at).and_then(softkey_at)
 }
 
 #[test]
@@ -23,12 +23,16 @@ fn a_softkey_is_pressed_by_its_label_whatever_the_window_is() {
 }
 
 #[test]
-fn the_function_keys_are_the_softkeys_and_the_arrows_the_knob() {
+fn the_function_keys_are_the_softkeys_and_the_arrows_the_knobs() {
     let named = |key| act(&Key::Named(key));
     assert_eq!(named(NamedKey::F1), Some(Act::Softkey(1)));
     assert_eq!(named(NamedKey::F12), Some(Act::Softkey(12)));
     assert_eq!(named(NamedKey::ArrowUp), Some(Act::AltimeterSetting(1)));
     assert_eq!(named(NamedKey::ArrowDown), Some(Act::AltimeterSetting(-1)));
+    assert_eq!(named(NamedKey::ArrowRight), Some(Act::LargeFms(1)));
+    assert_eq!(named(NamedKey::ArrowLeft), Some(Act::LargeFms(-1)));
+    assert_eq!(named(NamedKey::PageDown), Some(Act::SmallFms(1)));
+    assert_eq!(named(NamedKey::PageUp), Some(Act::SmallFms(-1)));
     assert_eq!(named(NamedKey::Enter), None);
     assert_eq!(act(&Key::Character("1".into())), None);
 }

@@ -21,7 +21,7 @@ fn arguments(xplane: &UdpSocket) -> Arguments {
     Arguments {
         xplane: xplane.local_addr().unwrap(),
         cockpit: ([127, 0, 0, 1], 0).into(),
-        window: true,
+        windows: [true; 2],
     }
 }
 
@@ -29,7 +29,7 @@ fn arguments(xplane: &UdpSocket) -> Arguments {
 #[test]
 fn it_waits_for_a_simulator_until_it_is_closed() {
     let silent = UdpSocket::bind("127.0.0.1:0").unwrap();
-    let pane = Pane::new(true);
+    let pane = Pane::new(&Display::ALL);
     let arguments = arguments(&silent);
     std::thread::scope(|scope| {
         let flight = scope.spawn(|| fly_blocking(arguments, [NoCard, NoCard], &pane));
@@ -38,7 +38,9 @@ fn it_waits_for_a_simulator_until_it_is_closed() {
         assert!(asked.0 > 0);
         std::thread::sleep(Duration::from_millis(200));
         assert!(!flight.is_finished());
-        assert_eq!(pane.news(), crate::pane::News::Same);
+        for which in Display::ALL {
+            assert_eq!(pane.news(which), crate::pane::News::Same);
+        }
         pane.close();
         assert!(flight.join().unwrap().is_ok());
     });
@@ -50,7 +52,7 @@ fn it_does_not_listen_to_the_network() {
     let silent = UdpSocket::bind("127.0.0.1:0").unwrap();
     let mut arguments = arguments(&silent);
     arguments.cockpit = SocketAddr::from(([0, 0, 0, 0], 0));
-    let refused = fly_blocking(arguments, [NoCard, NoCard], &Pane::new(false));
+    let refused = fly_blocking(arguments, [NoCard, NoCard], &Pane::new(&[]));
     assert!(
         matches!(refused, Err(FlightError::Serving(_))),
         "{refused:?}"

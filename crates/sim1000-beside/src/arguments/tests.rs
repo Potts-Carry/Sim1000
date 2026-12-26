@@ -13,15 +13,22 @@ fn read(line: &str) -> Result<Arguments, UsageError> {
 fn each_address_can_be_given() {
     assert_eq!(read(""), Ok(Arguments::default()));
     let read = read("--cockpit 127.0.0.1:5 --xplane 127.0.0.1:6").unwrap();
-    assert!(!read.window);
+    assert_eq!(read.in_windows().count(), 0);
     assert_eq!((read.cockpit.port(), read.xplane.port()), (5, 6));
 }
 
 #[test]
 fn a_window_is_shown_when_it_is_asked_for() {
-    let read = read("--window --cockpit 127.0.0.1:5").unwrap();
-    assert!(read.window);
-    assert_eq!(read.cockpit.port(), 5);
+    let both = "--window --window-right";
+    for (line, windows) in [
+        ("--window", vec![Display::Flight]),
+        ("--window-right", vec![Display::MultiFunction]),
+        (both, Display::ALL.to_vec()),
+    ] {
+        let read = read(&format!("{line} --cockpit 127.0.0.1:5")).unwrap();
+        assert!(read.in_windows().eq(windows));
+        assert_eq!(read.cockpit.port(), 5);
+    }
 }
 
 #[test]

@@ -6,6 +6,7 @@ use std::error::Error;
 use std::io::Write as _;
 use std::process::ExitCode;
 
+use sim1000_avionics::softkeys::Display;
 use sim1000_beside::arguments::{self, Arguments, USAGE, Wanted};
 use sim1000_beside::pane::Pane;
 use sim1000_beside::{Card, fly_blocking, window};
@@ -33,10 +34,11 @@ fn main() -> ExitCode {
             "this build is for tests and draws slowly; --help says how to build one to fly with"
         );
     }
-    let ended = if arguments.window {
-        in_a_window_blocking(arguments)
+    let windows: Vec<_> = arguments.in_windows().collect();
+    let ended = if windows.is_empty() {
+        fly_blocking(arguments, Card::both_blocking(), &Pane::new(&[])).map_err(Into::into)
     } else {
-        fly_blocking(arguments, Card::both_blocking(), &Pane::new(false)).map_err(Into::into)
+        in_windows_blocking(arguments, &windows)
     };
     let Err(error) = ended else {
         return ExitCode::SUCCESS;
@@ -55,14 +57,14 @@ impl Drop for Closes<'_> {
 }
 
 /// Flies on a thread of its own, since a window has to be on the first.
-fn in_a_window_blocking(arguments: Arguments) -> Result<(), Box<dyn Error>> {
-    let pane = Pane::new(true);
+fn in_windows_blocking(arguments: Arguments, windows: &[Display]) -> Result<(), Box<dyn Error>> {
+    let pane = Pane::new(windows);
     std::thread::scope(|scope| {
         let flight = scope.spawn(|| {
             let _closes = Closes(&pane);
             fly_blocking(arguments, Card::both_blocking(), &pane)
         });
-        let shown = window::show_blocking(&pane);
+        let shown = window::show_blocking(&pane, windows);
         pane.close();
         flight.join().map_err(|_| "the flight broke off")??;
         Ok(shown?)

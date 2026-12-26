@@ -51,8 +51,11 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, row: &Row) {
     }
 }
 
-/// The key at `at`, counted from the left and from one. The gap to the next key belongs to the key.
-pub(super) fn slot_at(at: Point) -> Option<u8> {
+/// The softkey whose label is at `at`, in units of the original screen; counted from the left and from one.
+/// It is there on either display, whether the key has a label or not. The gap to the next key belongs to the
+/// key.
+#[must_use]
+pub fn softkey_at(at: Point) -> Option<u8> {
     let within = at.y >= FIELD.y && at.y < FIELD.y + FIELD.h && at.x >= FIRST;
     // The first key that ends to the right of it.
     let mut slots = 1..=KEYS;

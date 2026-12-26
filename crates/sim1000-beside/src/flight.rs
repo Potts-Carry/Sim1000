@@ -72,7 +72,9 @@ pub fn fly_blocking<C: Camera>(
         if drawn.is_none_or(|at| at.elapsed() >= PICTURE) {
             drawn = Some(Instant::now());
             serving.show(begun.elapsed());
-            pane.show(serving.picture(Display::Flight));
+            for which in Display::ALL {
+                pane.show(which, serving.picture(which));
+            }
         }
     }
     Ok(())

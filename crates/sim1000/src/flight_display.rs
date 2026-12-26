@@ -14,8 +14,8 @@ use sim_glass::{CanvasBuffers, Faces, Point, UnitFrame, pt};
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::scales::{Scale, scales};
 
+use crate::FaceError;
 use crate::screen::{edges, frame, ground, instrument};
-use crate::{FaceError, softkeys};
 
 /// Where the nose points: the horizon passes here in level flight. The pointers of the tapes stand as
 /// high. Derived: measured in 02177-03b#fig-5-83, to about half a unit.
@@ -39,13 +39,6 @@ impl FlightFace {
             buffers: CanvasBuffers::new(Faces::load()?),
             scales: scales()?.collect::<Result<_, _>>()?,
         })
-    }
-
-    /// The softkey whose label is at `at`, in units of the original screen; counted from the left and from
-    /// one. It is there whether the key has a label or not.
-    #[must_use]
-    pub fn softkey_at(at: Point) -> Option<u8> {
-        softkeys::slot_at(at)
     }
 
     /// The picture of `shown`, in units of the original screen. How many pixels a unit has is the
