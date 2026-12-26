@@ -56,7 +56,7 @@ impl FlightFace {
             attitude::draw(canvas, scales, &shown.attitude)
         })?;
         let airspeed = instrument(&mut self.buffers, airspeed::FIELD, |canvas| {
-            airspeed::draw(canvas, scales, shown.airspeed)
+            airspeed::draw(canvas, scales, shown.airspeed, shown.airspeed_trend)
         })?;
         let speeds = instrument(&mut self.buffers, speeds::FIELD, |canvas| {
             speeds::draw(canvas, shown);

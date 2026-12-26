@@ -6,7 +6,7 @@
 //! half a unit. What is assumed says so.
 //!
 //! Not here yet: the coloured ranges with the red pointer from the never exceed speed on, which belong to
-//! an aircraft; the trend; and the bugs.
+//! an aircraft, with the amber figures of a trend that crosses it; and the bugs.
 
 use avionics_base::readings::{Knots, Reading};
 use avionics_scales::rolling::Counter;
@@ -18,6 +18,8 @@ use super::Scales;
 use super::tape::{HEIGHT, Pointer, TOP, Tape};
 use crate::FaceError;
 use crate::colours::{FIGURES, RIM, STRIP, WHITE};
+
+mod trend;
 
 /// The tape, which is also what is crossed out without an airspeed: 02177-03b#tab-1-1.
 pub(super) const FIELD: Rect = Rect::new(154.5, TOP, 86.0, HEIGHT);
@@ -51,6 +53,7 @@ pub(super) fn draw(
     canvas: &mut Canvas<'_>,
     scales: &Scales,
     airspeed: Reading<Knots>,
+    ahead: Option<Knots>,
 ) -> Result<(), FaceError> {
     canvas.layer(LayerId::Tapes);
     let speed = airspeed.valid().map(|speed| speed.0);
@@ -75,9 +78,15 @@ pub(super) fn draw(
         // Assumed: the guide says where the indication begins and not what the pointer holds before.
         let style = Text::new(FaceId::Regular, 22.0, WHITE);
         canvas.text(pt(193.5, super::NOSE.y), style, "---");
-    } else {
-        POINTER.count(canvas, &counter, false, |figure| figure.to_string());
+        return Ok(());
     }
+    if let Some(Knots(faster)) = ahead {
+        // Below its beginning the scale has no place for a speed.
+        let there = (speed + faster).max(LEAST) as f32;
+        let [from, to] = [now, there].map(|speed| TAPE.held(scales, now, speed));
+        trend::draw(canvas, from, to);
+    }
+    POINTER.count(canvas, &counter, false, |figure| figure.to_string());
     Ok(())
 }
 
