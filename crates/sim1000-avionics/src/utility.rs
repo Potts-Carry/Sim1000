@@ -7,7 +7,7 @@
 
 use core::time::Duration;
 
-use avionics_base::readings::{Knots, Readings, UnitKind, Utc};
+use avionics_base::readings::{Knots, Message, Readings, Unit, UnitKind, Utc};
 use avionics_base::step::{Tick, Timer};
 use avionics_base::time::Time;
 pub use avionics_systems::timers::Counts;
@@ -147,6 +147,7 @@ pub struct Utility {
     trip_time: Duration,
     maximum: f64,
     scheduler: Scheduler,
+    time_of_day: Option<Duration>,
 }
 
 impl Utility {
@@ -172,6 +173,7 @@ impl Utility {
         self.fly(tick, readings, speed);
         let utc = told(readings.utc, UnitKind::SatelliteReceiver, 1, now);
         self.record(&utc, now);
+        self.time_of_day = time_of_day(readings.utc, now);
         let passed = tick.since_last().unwrap_or_default();
         self.scheduler.step(passed, utc.unix_s());
         self.travel(speed, passed);
@@ -237,6 +239,12 @@ impl Utility {
         }
     }
 
+    /// The time since midnight in universal time, while a satellite receiver tells it.
+    #[must_use]
+    pub const fn time_of_day(&self) -> Option<Duration> {
+        self.time_of_day
+    }
+
     /// The messages for a later time.
     #[must_use]
     pub const fn scheduler(&self) -> &Scheduler {
@@ -282,6 +290,18 @@ impl Utility {
             cursor,
         }
     }
+}
+
+/// The time since midnight at `now`: what the first receiver has told, and how long ago that was.
+fn time_of_day(messages: &[Message<Utc>], now: Time) -> Option<Duration> {
+    let first = Unit {
+        kind: UnitKind::SatelliteReceiver,
+        number: 1,
+    };
+    let its = messages.iter().find(|told| told.from().unit() == first)?;
+    let then = its.read_at(now).time.valid()?;
+    let since = now.since(its.at())?.as_secs_f64();
+    Duration::try_from_secs_f64((then.0 + since) % DAY_S).ok()
 }
 
 #[cfg(test)]
