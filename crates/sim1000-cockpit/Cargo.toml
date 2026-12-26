@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+[package]
+name = "sim1000-cockpit"
+description = "This flight deck beside a simulator: its steps and the hands of the crew"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+avionics-base = { workspace = true }
+cockpit-link = { workspace = true }
+sim1000-avionics = { path = "../sim1000-avionics" }
+
+[lints]
+workspace = true

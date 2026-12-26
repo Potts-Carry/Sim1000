@@ -12,12 +12,13 @@ publish = false
 
 # One revision for all of the core. It is also that of scripts/tool.sh.
 [workspace.dependencies]
-avionics-base = { git = "https://github.com/luofang34/avionics-core", rev = "0b6b2f9506b690bfc1fb080134f019e2a16aedd4" }
-avionics-scales = { git = "https://github.com/luofang34/avionics-core", rev = "0b6b2f9506b690bfc1fb080134f019e2a16aedd4" }
-glass-instruments = { git = "https://github.com/luofang34/avionics-core", rev = "0b6b2f9506b690bfc1fb080134f019e2a16aedd4" }
-rows = { git = "https://github.com/luofang34/avionics-core", rev = "0b6b2f9506b690bfc1fb080134f019e2a16aedd4" }
-sim-glass = { git = "https://github.com/luofang34/avionics-core", rev = "0b6b2f9506b690bfc1fb080134f019e2a16aedd4" }
-source-rules = { git = "https://github.com/luofang34/avionics-core", rev = "0b6b2f9506b690bfc1fb080134f019e2a16aedd4" }
+avionics-base = { git = "https://github.com/luofang34/avionics-core", rev = "ca86a543128e76ed2e7a3ab837f23b61a7a75511" }
+avionics-scales = { git = "https://github.com/luofang34/avionics-core", rev = "ca86a543128e76ed2e7a3ab837f23b61a7a75511" }
+cockpit-link = { git = "https://github.com/luofang34/avionics-core", rev = "ca86a543128e76ed2e7a3ab837f23b61a7a75511" }
+glass-instruments = { git = "https://github.com/luofang34/avionics-core", rev = "ca86a543128e76ed2e7a3ab837f23b61a7a75511" }
+rows = { git = "https://github.com/luofang34/avionics-core", rev = "ca86a543128e76ed2e7a3ab837f23b61a7a75511" }
+sim-glass = { git = "https://github.com/luofang34/avionics-core", rev = "ca86a543128e76ed2e7a3ab837f23b61a7a75511" }
+source-rules = { git = "https://github.com/luofang34/avionics-core", rev = "ca86a543128e76ed2e7a3ab837f23b61a7a75511" }
 # The revision that the core has as well.
 indicate-instrument-scene = { git = "https://github.com/SokolySystems/Indicate", rev = "2d16c8e8f56be723b4d5df51b1c5c14d245de57b" }
 
