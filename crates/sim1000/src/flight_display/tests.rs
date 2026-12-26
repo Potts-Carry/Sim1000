@@ -134,7 +134,7 @@ fn full(is_unusual: bool) -> Vec<Seen> {
     seen(&display)
 }
 
-/// [2: PFD-214, PFD-216, PFD-217, PFD-218, PFD-223, PFD-224, PFD-226]
+/// [2: PFD-214, PFD-216, PFD-217, PFD-218, PFD-219, PFD-223, PFD-224, PFD-226]
 #[test]
 fn an_unusual_attitude_clears_away_what_does_not_help_to_get_back() {
     let [usual, unusual] = [false, true].map(full);
@@ -154,6 +154,7 @@ fn an_unusual_attitude_clears_away_what_does_not_help_to_get_back() {
         "TAS",
         "NO",
         "OAT",
+        "UTC",
         "ISA",
     ];
     for text in boxes {

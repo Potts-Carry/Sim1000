@@ -7,9 +7,9 @@ use std::vec::Vec;
 
 use avionics_base::readings::{
     AirData, Celsius, Failure, FeetPerMinute, Heading, Knots, Mach, Markers, Message, Part,
-    Quantity, State, Track, Unit, Variation,
+    Quantity, State, Track, Unit, Utc, Variation,
 };
-
+use avionics_base::step::Clock;
 use avionics_base::time::STEP;
 
 use super::*;
@@ -363,6 +363,24 @@ fn the_temperatures_come_from_the_air_data() {
     let degrees = |reading: Reading<Celsius>| reading.valid().unwrap().0.round();
     assert_eq!(degrees(shown.outside), 5.0);
     assert_eq!(degrees(shown.above_standard), -10.0);
+}
+
+/// [2: SYS-336 normal]
+#[test]
+fn the_time_of_day_comes_from_the_deck() {
+    let from = UnitKind::SatelliteReceiver;
+    let utc = [Message::measured(at(1_000), from, 1, Utc::of(71_274.0))];
+    let readings = Readings {
+        utc: &utc,
+        ..Readings::NONE
+    };
+    let mut utility = Utility::default();
+    let tick = Clock::new().tick(at(1_000)).unwrap();
+    utility.step(&tick, &readings, true);
+    let mut unit = FlightUnit::new(at(980));
+    unit.step(at(1_000), &readings, &mut utility, []).unwrap();
+    let time = unit.shown().clocks.time_of_day;
+    assert_eq!(time, Some(Duration::from_secs(71_274)));
 }
 
 /// [2: PFD-036, PFD-240]

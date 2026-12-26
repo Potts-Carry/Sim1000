@@ -149,4 +149,5 @@ PFD-257	most figures show it at zero, with one figure for the hours, and three o
 PFD-258	the figure shows the menu alone; the guide has the window there after ENT and says nothing of the way back without a choice, nor of the timer
 PFD-259	the guide names the range and not the step, and says nothing of the setting that is switched off, of a lost altitude or of the climb after it was reached
 PFD-260	the revision list of the guide names the difference, and its figures leave the place right of the temperature empty; the guide lets the temperature go at an unusual attitude and does not name the difference, which comes from it
+PFD-261	the guide names the three formats and not the one at first; its figures of the display show universal time; it says nothing of a receiver that is lost, and a time that goes on by itself could be taken for one that is told
 CNS-197	the guide says that the key Back leads to the modes and that an entry ends after ten seconds; it does not say what becomes of the digits when their level is left, and an entry that nobody sees was not wanted
