@@ -1,0 +1,3 @@
+sim1000	flight_display/wind_box.rs	if wind.right.0.abs() >= CALM_KT {	if true {
+sim1000-avionics	unit.rs	true_airspeed: shown.true_airspeed,	true_airspeed: shown.airspeed,
+sim1000	flight_display/temperatures.rs	        LOST.field(canvas, room);	
