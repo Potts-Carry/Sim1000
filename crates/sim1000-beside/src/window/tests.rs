@@ -37,6 +37,7 @@ fn the_function_keys_are_the_softkeys_and_the_arrows_the_knobs() {
     assert_eq!(named(NamedKey::Enter), Some(Act::Enter));
     assert_eq!(named(NamedKey::Backspace), Some(Act::Clear));
     assert_eq!(act(&Key::Character("M".into())), Some(Act::Menu));
+    assert_eq!(act(&Key::Character("p".into())), Some(Act::FlightPlan));
     assert_eq!(named(NamedKey::Escape), None);
     assert_eq!(act(&Key::Character("1".into())), None);
 }

@@ -138,6 +138,7 @@ fn act(key: &Key) -> Option<Act> {
     let key = match key {
         Key::Named(key) => key,
         Key::Character(letter) if letter.eq_ignore_ascii_case("m") => return Some(Act::Menu),
+        Key::Character(letter) if letter.eq_ignore_ascii_case("p") => return Some(Act::FlightPlan),
         _ => return None,
     };
     Some(match key {
