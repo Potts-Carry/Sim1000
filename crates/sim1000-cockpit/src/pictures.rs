@@ -54,12 +54,34 @@ impl Face for MultiFunctionFace {
     }
 }
 
+/// Whether a display has a frame to draw.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Due {
+    /// Its picture is that of the frame, or it has none to show.
+    Nothing,
+    /// A newer frame than that of its picture. The picture may stand until its turn comes.
+    Soon,
+    /// A frame, and no picture of this size that could stand meanwhile.
+    Now,
+}
+
+/// A frame to be drawn, with what the screen has to know of it.
+#[derive(Debug)]
+struct Waiting {
+    frame: UnitFrame,
+    steps: u64,
+    size: [u32; 2],
+    now: Duration,
+}
+
 /// The display that `F` draws, and its screen.
 #[derive(Debug)]
 pub struct Pictures<F, E: Error + 'static> {
     face: F,
     screen: Screen<E>,
     numbers: Numbers,
+    /// What the last look found to draw, until it is drawn.
+    waiting: Option<Waiting>,
     /// The log has been told that there is no frame.
     told: bool,
 }
@@ -71,6 +93,7 @@ impl<F: Face, E: Error + 'static> Pictures<F, E> {
             face: F::ready()?,
             screen: Screen::new(),
             numbers: Numbers::new(),
+            waiting: None,
             told: false,
         })
     }
@@ -86,9 +109,23 @@ impl<F: Face, E: Error + 'static> Pictures<F, E> {
         now: Duration,
         camera: &mut C,
     ) {
+        self.look(running, size, now);
+        self.draw_waiting(camera);
+    }
+
+    /// The first half of [`Self::draw`], for a host with several displays that does not draw them all at
+    /// once. It says whether there is a frame to draw. [`Self::draw_waiting`] does that; left out, the
+    /// picture that is there stands with its old count of steps, and the next look finds what is new then.
+    pub fn look(
+        &mut self,
+        running: Option<Running<'_, F::Unit>>,
+        size: [u32; 2],
+        now: Duration,
+    ) -> Due {
+        self.waiting = None;
         let Some(running) = running else {
             self.screen.go_dark();
-            return;
+            return Due::Nothing;
         };
         let frame = match self.face.frame_of(running.unit) {
             Ok(frame) => frame,
@@ -97,12 +134,39 @@ impl<F: Face, E: Error + 'static> Pictures<F, E> {
                     error!(%error, "{} has no frame", F::NAME);
                 }
                 self.screen.go_dark();
-                return;
+                return Due::Nothing;
             }
         };
         self.told = false;
+        let steps = running.steps;
+        if !self.screen.wants(&frame, steps, size, now) {
+            return Due::Nothing;
+        }
+        self.waiting = Some(Waiting {
+            frame,
+            steps,
+            size,
+            now,
+        });
+        match self.screen.shown() {
+            Shown::Picture { size: old, .. } if old == size => Due::Soon,
+            _ => Due::Now,
+        }
+    }
+
+    /// Has `camera` draw what the last [look](Self::look) found, if it found something.
+    pub fn draw_waiting<C: Camera<Error = E>>(&mut self, camera: &mut C) {
+        let Some(Waiting {
+            frame,
+            steps,
+            size,
+            now,
+        }) = self.waiting.take()
+        else {
+            return;
+        };
         let tools = (camera, &mut self.numbers);
-        let went = self.screen.show(&frame, running.steps, size, now, tools);
+        let went = self.screen.show(&frame, steps, size, now, tools);
         if let (Went::Failed { news: true }, Some(why)) = (went, self.screen.failure()) {
             error!(error = why as &dyn Error, "{} is dark", F::NAME);
         }

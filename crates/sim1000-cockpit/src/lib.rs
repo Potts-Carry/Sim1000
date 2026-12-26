@@ -15,5 +15,5 @@ mod serving;
 
 pub use beside::{Beside, NOMINAL_V, Observation, Turn};
 pub use hands::hand;
-pub use pictures::{Face, Pictures};
+pub use pictures::{Due, Face, Pictures};
 pub use serving::{OWN_SIZE, Serving, ServingError};

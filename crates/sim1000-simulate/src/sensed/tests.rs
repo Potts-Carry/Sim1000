@@ -38,7 +38,28 @@ pub(crate) fn fly(set: &mut Set, millis: u64, lies: Option<Attitude>, air: Optio
 
 /// Steps `set` at `millis` in an aircraft whose engine turns at `rpm`, and whose other units are silent.
 pub(crate) fn run_engine(set: &mut dyn InstalledAvionics, millis: u64, rpm: f64) {
-    let ticks = u128::from(TICKS_PER_SECOND) / 1_000 * u128::from(millis);
+    let now = at(millis);
+    step_with(set, now, None, None, None, &with_engine(rpm));
+}
+
+/// Steps `set` at `millis` with two units that measure then and an engine that turns at `rpm`.
+pub(crate) fn fly_with_engine(
+    set: &mut Set,
+    millis: u64,
+    (lies, air): (Attitude, AirData),
+    rpm: f64,
+) {
+    let now = at(millis);
+    let lies = StampedReading::new(lies, now, SourceValidity::Valid);
+    let air = StampedReading::new(air, now, SourceValidity::Valid);
+    step_with(set, now, Some(lies), Some(air), None, &with_engine(rpm));
+}
+
+fn at(millis: u64) -> SimInstant {
+    SimInstant::from_ticks_u128(u128::from(TICKS_PER_SECOND) / 1_000 * u128::from(millis))
+}
+
+fn with_engine(rpm: f64) -> AirframeArticulation {
     let mut airframe = AirframeArticulation::default();
     airframe.gauges.fuel_tanks_lbs = [Some(120.0), Some(90.0), None, None, None];
     for engine in &mut airframe.gauges.engines {
@@ -48,14 +69,7 @@ pub(crate) fn run_engine(set: &mut dyn InstalledAvionics, millis: u64, rpm: f64)
         engine.oil_temp_deg_f = 185.0;
         engine.oil_pressure_psi = 71.0;
     }
-    step_with(
-        set,
-        SimInstant::from_ticks_u128(ticks),
-        None,
-        None,
-        None,
-        &airframe,
-    );
+    airframe
 }
 
 /// What the flight display shows.
