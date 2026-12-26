@@ -191,6 +191,7 @@ impl Deck {
             let scheduler = self.counted.utility.scheduler_mut();
             unit.lend(self.transponder);
             let step = unit.step(now, readings, scheduler, acts);
+            unit.follow(&tick, readings);
             self.transponder = unit.transponder();
             self.tuning.go_by(unit.source());
             unit.tune(&self.tuning);
