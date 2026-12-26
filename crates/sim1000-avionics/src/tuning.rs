@@ -310,7 +310,7 @@ fn tuned(radio: &Radio) -> Option<Frequencies> {
 }
 
 /// A whole number in kilohertz, which a frequency is but for how the host has reckoned it.
-const fn whole(frequency: Kilohertz) -> u32 {
+pub(crate) const fn whole(frequency: Kilohertz) -> u32 {
     (frequency.0 + 0.5) as u32
 }
 
