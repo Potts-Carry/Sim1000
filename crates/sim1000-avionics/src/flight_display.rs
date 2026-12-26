@@ -10,6 +10,7 @@ use avionics_base::readings::{
     AltimeterSetting, Attitude, Bearing, Feet, FeetPerMinute, Knots, Reading,
 };
 
+use crate::alerts_window::AlertsWindow;
 use crate::navigation_status::NavigationStatus;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::softkeys::levels::Row;
@@ -51,6 +52,8 @@ pub struct FlightDisplay {
     pub com_radios: Radios<ComRadio>,
     /// What is flown now, and the way to its end.
     pub navigation: NavigationStatus,
+    /// The window with the messages of the system, if it is open.
+    pub alerts: Option<AlertsWindow>,
     /// The labels of the softkeys, which `Levels::row` gives.
     pub softkeys: Row,
 }

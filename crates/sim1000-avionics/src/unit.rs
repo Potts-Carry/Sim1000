@@ -16,10 +16,13 @@ use avionics_base::readings::{
 };
 use avionics_base::time::Time;
 
+use crate::alerts_window::{self, Alerts};
+use crate::engine_strip::is_dark;
 use crate::flight_display::FlightDisplay;
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, NORMAL, SoftkeysError};
 use crate::tuning::{self, Tuning};
+use crate::utility::Scheduler;
 
 /// What a hand does on the bezel of a display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -74,6 +77,7 @@ pub struct FlightUnit {
     levels: Levels,
     /// It stays while the setting is that of the standard atmosphere.
     pressure: PressureUnit,
+    alerts: Alerts,
 }
 
 impl FlightUnit {
@@ -89,6 +93,7 @@ impl FlightUnit {
             },
             levels: Levels::new(Display::Flight, NORMAL, now),
             pressure: PressureUnit::Inches,
+            alerts: Alerts::default(),
         }
     }
 
@@ -99,6 +104,7 @@ impl FlightUnit {
     }
 
     /// Goes on to what the units say at `now`, after the crew has done `acts`, the first of them first.
+    /// What has come of the messages of the `scheduler` the crew reads and deletes here.
     ///
     /// There is an error only when the table of the softkeys in the build cannot be used. Everything
     /// else is up to date then too, and there are no softkeys.
@@ -106,23 +112,28 @@ impl FlightUnit {
         &mut self,
         now: Time,
         readings: &Readings<'_>,
+        scheduler: &mut Scheduler,
         acts: impl IntoIterator<Item = Act>,
     ) -> Result<(), SoftkeysError> {
         let mut keys = self.levels.advance(now);
         for act in acts {
             match act {
-                Act::Softkey(slot) => keys = keys.and(self.press(slot, now)),
+                Act::Softkey(slot) => keys = keys.and(self.press(slot, now, scheduler)),
                 Act::AltimeterSetting(clicks) => self.turn_setting(clicks),
-                // There is no window yet in which it would do anything.
-                Act::LargeFms(_) | Act::SmallFms(_) | Act::PushFms => {}
-                Act::Enter | Act::Clear | Act::ClearReleased | Act::Menu => {}
+                Act::LargeFms(clicks) | Act::SmallFms(clicks) => {
+                    self.alerts.turn(clicks, scheduler);
+                }
+                // There is no window yet in which these would do anything.
+                Act::PushFms | Act::Enter | Act::Clear | Act::ClearReleased | Act::Menu => {}
                 // The deck tunes for both displays.
                 Act::Radios(_) => {}
             }
         }
         self.read(now, readings);
-        let row = keys.and_then(|()| self.levels.row(|key| self.state(key)));
+        let row = keys.and_then(|()| self.levels.row(|key| self.state(key, scheduler)));
         self.shown.softkeys = row.unwrap_or_default();
+        Alerts::call(&mut self.shown.softkeys, scheduler, is_dark(now));
+        self.shown.alerts = self.alerts.window(scheduler);
         row.map(|_| ())
     }
 
@@ -143,9 +154,17 @@ impl FlightUnit {
         tuning.show(&mut shown.navigation_radios, &mut shown.com_radios);
     }
 
-    fn press(&mut self, slot: u8, now: Time) -> Result<(), SoftkeysError> {
+    fn press(
+        &mut self,
+        slot: u8,
+        now: Time,
+        scheduler: &mut Scheduler,
+    ) -> Result<(), SoftkeysError> {
         let before = *self;
-        let Some(key) = self.levels.press(slot, now, |key| before.state(key))? else {
+        let Some(key) = self
+            .levels
+            .press(slot, now, |key| before.state(key, scheduler))?
+        else {
             return Ok(());
         };
         match key.label {
@@ -155,13 +174,14 @@ impl FlightUnit {
                 self.shown.altimeter = AltimeterSetting::Standard;
                 self.levels.close(now);
             }
+            alerts_window::KEY => self.alerts.press(scheduler),
             _ => {}
         }
         Ok(())
     }
 
     /// How a key stands.
-    fn state(&self, key: &Key<'_>) -> KeyState {
+    fn state(&self, key: &Key<'_>, scheduler: &Scheduler) -> KeyState {
         let chosen = |unit| {
             if self.pressure == unit {
                 KeyState::On
@@ -175,6 +195,7 @@ impl FlightUnit {
             (INCHES_KEY, _) => chosen(PressureUnit::Inches),
             (HECTOPASCALS_KEY, _) => chosen(PressureUnit::Hectopascals),
             (STANDARD_KEY, _) => KeyState::Ready,
+            (alerts_window::KEY, _) => self.alerts.state(scheduler),
             // It needs more messages than its window holds, and there are none.
             (MESSAGES_KEY, _) => KeyState::Unavailable,
             (_, Kind::Level(_)) => KeyState::Ready,
