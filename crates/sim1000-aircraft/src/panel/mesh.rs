@@ -2,6 +2,14 @@
 // Copyright (C) 2026 Fang Luo
 //! Flat faces, and how the model writes them down.
 
+use std::f64::consts::TAU;
+
+/// The corners around a knob, of which every fourth is a groove. A click goes less than half the way from
+/// groove to groove, so the eye does not take it for one the other way.
+const CORNERS: u32 = 40;
+/// How far a groove is from the middle, as part of the radius.
+const GROOVED: f64 = 0.93;
+
 /// A point or a direction: x to the right, y forward, z up.
 type Point = [f64; 3];
 
@@ -64,6 +72,29 @@ impl Mesh {
             [b, f, g, c],
         ] {
             self.quad(corners);
+        }
+    }
+
+    /// Adds a round knob without its back, around the place `x`, `z`, from `front` to `back`. Its rim has
+    /// grooves, so that one sees it turn.
+    pub(super) fn knob(&mut self, [x, z]: [f64; 2], radius: f64, [front, back]: [f64; 2]) {
+        let corner = |at: u32, y| {
+            let far = radius * if at % 4 == 3 { GROOVED } else { 1.0 };
+            let (up, aside) = (TAU * f64::from(at) / f64::from(CORNERS)).sin_cos();
+            [x + far * aside, y, z + far * up]
+        };
+        for at in 0..CORNERS {
+            let next = at.wrapping_add(1);
+            self.quad([
+                corner(at, front),
+                corner(at, back),
+                corner(next, back),
+                corner(next, front),
+            ]);
+        }
+        for at in (0..CORNERS).step_by(2) {
+            let [a, b, c] = [0, 1, 2].map(|on| corner(at.wrapping_add(on), front));
+            self.quad([[x, front, z], a, b, c]);
         }
     }
 

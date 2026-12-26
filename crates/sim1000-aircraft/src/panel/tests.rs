@@ -60,12 +60,12 @@ fn the_wheel_has_room_for_its_shaft() {
 #[test]
 fn each_screen_with_its_frame_stands_on_the_cover_and_apart_from_the_others() {
     for (at, place) in PLACES.iter().enumerate() {
-        let [left, right, bottom, top] = place.sides(FRAME);
+        let [left, right, bottom, top] = place.outer();
         for (x, z) in [(left, bottom), (left, top), (right, bottom), (right, top)] {
             assert!(hidden(x, z), "{} at {x} {z}", place.screen.name);
         }
         for other in PLACES.iter().skip(at + 1) {
-            let [from, to, low, high] = other.sides(FRAME);
+            let [from, to, low, high] = other.outer();
             let apart = right < from || to < left || top < low || high < bottom;
             assert!(apart, "{} and {}", place.screen.name, other.screen.name);
         }
@@ -73,11 +73,18 @@ fn each_screen_with_its_frame_stands_on_the_cover_and_apart_from_the_others() {
 }
 
 #[test]
+fn the_pilot_sees_the_first_line_of_a_screen_over_its_frame() {
+    // Down by 40 degrees, more than the pilot looks, the frame may hide a third of a millimetre.
+    let hidden = (GLASS - FRAME_FRONT) * 40.0_f64.to_radians().tan();
+    assert!(hidden < 0.00034, "{hidden}");
+}
+
+#[test]
 fn a_screen_has_the_shape_of_its_picture_and_looks_at_the_crew() {
     let order = [FRAME_FRONT, GLASS, FRONT, BACK];
     assert!(order.is_sorted());
     for place in &PLACES {
-        let [left, right, bottom, top] = place.sides(0.0);
+        let [left, right, bottom, top] = place.sides();
         let [across, down] = place.screen.pixels.map(f64::from);
         assert!(((right - left) / (top - bottom) - across / down).abs() < 1e-9);
         let text = screen(place);
