@@ -49,6 +49,9 @@ pub fn fly_blocking<C: Camera>(
     let mut serving = Serving::new(arguments.cockpit, cameras, || {})?;
     let mut xplane = XPlane::open(arguments.xplane, fitted)?;
     info!(cockpit = %serving.address(), xplane = %arguments.xplane, "waits");
+    if arguments.instants {
+        serving.note_instants();
+    }
     let begun = Instant::now();
     let mut drawn: Option<Instant> = None;
     let mut before = Simulation::Silent;
@@ -64,7 +67,7 @@ pub fn fly_blocking<C: Camera>(
             serving.beside().take(hand);
         }
         let turn = xplane::turn(&heard, &mut sensors);
-        serving.beside().go_on(turn)?;
+        serving.go_on(turn)?;
         for tune in serving.beside().asks() {
             if let Err(refused) = xplane.tune(tune, Instant::now()) {
                 warn!(?tune, %refused, "a radio is not tuned");
@@ -81,6 +84,9 @@ pub fn fly_blocking<C: Camera>(
             for which in Display::ALL {
                 pane.show(which, serving.picture(which));
             }
+        }
+        for line in serving.instants() {
+            info!("{line}");
         }
     }
     Ok(())
