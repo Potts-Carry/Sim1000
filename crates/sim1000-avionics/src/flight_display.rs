@@ -11,6 +11,7 @@ use avionics_base::readings::{
 };
 
 use crate::alerts_window::AlertsWindow;
+use crate::navigation_source::Course;
 use crate::navigation_status::NavigationStatus;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::selected_altitude::SelectedAltitude;
@@ -60,6 +61,8 @@ pub struct FlightDisplay {
     pub navigation: NavigationStatus,
     /// The heading that the crew has selected, in whole degrees from 1 to 360 from magnetic north.
     pub selected_heading: u16,
+    /// The course that the compass shows, and how the aircraft lies to it.
+    pub course: Course,
     /// The altitude that the crew has selected, and what the alerter says of it.
     pub selected_altitude: SelectedAltitude,
     /// The window with the messages of the system, if it is open.

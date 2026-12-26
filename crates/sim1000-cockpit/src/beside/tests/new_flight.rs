@@ -7,22 +7,34 @@ use super::*;
 
 /// From the page that comes first to the one with the timers, where something is entered and not
 /// confirmed. Every key and knob does something there.
-const TO_THE_TIMERS: [&[Act]; 2] = [
-    &[Act::LargeFms(3), Act::SmallFms(1)],
-    &[Act::PushFms, Act::SmallFms(1)],
+const TO_THE_TIMERS: [&[Hand]; 2] = [
+    &[right(Act::LargeFms(3)), right(Act::SmallFms(1))],
+    &[right(Act::PushFms), right(Act::SmallFms(1))],
 ];
+
+/// To the first radio as the source of the navigation, whose course the knob turns.
+const TO_THE_RADIO: [&[Hand]; 1] = [&[left(Act::Softkey(6))]];
+
+const fn left(act: Act) -> Hand {
+    let on = Display::Flight;
+    Hand { on, act }
+}
+
+const fn right(act: Act) -> Hand {
+    let on = Display::MultiFunction;
+    Hand { on, act }
+}
 
 /// What the displays show after `hand` waited for a step, and the clock was set before that step or not.
 fn shown(
-    before: &[&[Act]],
+    before: &[&[Hand]],
     hand: Option<Hand>,
     is_set: bool,
 ) -> (FlightDisplay, MultiFunctionDisplay) {
     let (mut beside, _) = flying();
-    for acts in before {
-        for act in *acts {
-            let on = Display::MultiFunction;
-            beside.take(Hand { on, act: *act });
+    for hands in before {
+        for hand in *hands {
+            beside.take(*hand);
         }
         miss(&mut beside, Duration::from_secs(5));
     }
@@ -38,7 +50,7 @@ fn shown(
 }
 
 /// Those of the `hands` that change what is shown.
-fn counting(before: &[&[Act]], hands: &[Hand], is_set: bool) -> Vec<Hand> {
+fn counting(before: &[&[Hand]], hands: &[Hand], is_set: bool) -> Vec<Hand> {
     let without = shown(before, None, is_set);
     let counts = |hand: &Hand| shown(before, Some(*hand), is_set) != without;
     hands.iter().copied().filter(counts).collect()
@@ -65,11 +77,14 @@ fn a_hand_that_waits_does_not_reach_into_another_flight() {
         Act::Clear,
     ];
     let on_both = on_both.map(|(on, act)| Hand { on, act });
-    let on_the_right = on_the_right.map(|act| Hand {
-        on: Display::MultiFunction,
-        act,
-    });
-    let tries: [(&[&[Act]], &[Hand]); 2] = [(&[], &on_both), (&TO_THE_TIMERS, &on_the_right)];
+    let on_the_right = on_the_right.map(right);
+    // A push selects the course to a station, and nothing here says that one is heard.
+    let course = [left(Act::SelectedCourse(1))];
+    let tries: [(&[&[Hand]], &[Hand]); 3] = [
+        (&[], &on_both),
+        (&TO_THE_TIMERS, &on_the_right),
+        (&TO_THE_RADIO, &course),
+    ];
     for (before, hands) in tries {
         assert_eq!(counting(before, hands, false), hands, "each does something");
         assert_eq!(counting(before, hands, true), [], "and nothing afterwards");
