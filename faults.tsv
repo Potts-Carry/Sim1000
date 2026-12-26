@@ -1,0 +1,30 @@
+sim1000-avionics	glideslope.rs	f64 = 107.0	f64 = 100.0
+sim1000-avionics	glideslope.rs	f64 = 107.0	f64 = 115.0
+sim1000-avionics	glideslope.rs	!course.is_localizer || 	
+sim1000-avionics	glideslope.rs	away > TOWARDS	away < TOWARDS
+sim1000-avionics	glideslope.rs	- heading.0).abs()	- heading.0)
+sim1000-avionics	glideslope.rs	let heading = heading.valid()?;	let heading = heading.valid().unwrap_or(Bearing(0.0));
+sim1000-avionics	glideslope.rs	== Some(true)	!= Some(false)
+sim1000-avionics	glideslope.rs	Glideslope::Above(above.0)	Glideslope::Above(-above.0)
+sim1000-avionics	unit.rs	        shown.glideslope = glideslope::beside(&shown.course, signal, shown.heading);\n	
+sim1000-avionics	unit.rs	        shown.marker = marker(readings, now);\n	
+sim1000-avionics	unit.rs	(markers.inner, Marker::Inner),\n        (markers.middle, Marker::Middle),	(markers.middle, Marker::Middle),\n        (markers.inner, Marker::Inner),
+sim1000-avionics	unit.rs	(markers.outer, Marker::Outer)	(markers.outer, Marker::Middle)
+sim1000-avionics	unit.rs	|(is, _)| is.known() == Some(true)	|(is, _)| is.known() != Some(false)
+sim1000	flight_display/altitude/glideslope.rs	MIDDLE.y - (above as f32 * one)	MIDDLE.y + (above as f32 * one)
+sim1000	flight_display/altitude/glideslope.rs	const STOP: f32 = 95.0	const STOP: f32 = 140.0
+sim1000	flight_display/altitude/glideslope.rs	above as f32 * one	above as f32 * one / 2.0
+sim1000	flight_display/altitude/glideslope.rs	canvas.polygon(&corners, GREEN)	canvas.polygon(&corners, WHITE)
+sim1000	flight_display/altitude/glideslope.rs	for side in [-1.0, 1.0] {	for side in [1.0] {
+sim1000	flight_display/altitude/glideslope.rs	("NO", -1.0), ("GS", 1.0)	("NO", 1.0), ("GS", -1.0)
+sim1000	flight_display/altitude/glideslope.rs	letter, "G"	letter, "V"
+sim1000	flight_display/altitude/marker.rs	Marker::Outer => ("O", CYAN)	Marker::Outer => ("O", WHITE)
+sim1000	flight_display/altitude/marker.rs	Marker::Middle => ("M", AMBER)	Marker::Middle => ("O", AMBER)
+sim1000	flight_display/altitude/marker.rs	Marker::Inner => ("I", WHITE)	Marker::Inner => ("I", CYAN)
+sim1000	flight_display/altitude/marker.rs	FIELD.x - 28.6	FIELD.x + 28.6
+sim1000	flight_display/compass/band.rs	const TOP: f32 = 682.5	const TOP: f32 = 680.0
+sim1000	flight_display/compass/band.rs	const FOOT: f32 = 739.0	const FOOT: f32 = 737.0
+sim1000	flight_display/compass/band.rs	const RIGHT: f32 = 1_024.0	const RIGHT: f32 = 1_020.0
+sim1000	flight_display/compass/band.rs	const PIECES: u8 = 24	const PIECES: u8 = 3
+sim1000	flight_display/compass/band.rs	(1.0, RIGHT)	(1.0, 0.0)
+sim1000	flight_display/compass.rs	    band::draw(canvas);\n	
