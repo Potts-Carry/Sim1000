@@ -10,18 +10,18 @@ use crate::minimum_altitude::{MinimumAltitude, Stage};
 use crate::selected_altitude;
 
 /// The window with the cursor on the minimum altitude, which is switched on, and then on its figures.
-const FIGURES: [Act; 4] = [PRESS, Act::LargeFms(9), Act::SmallFms(1), Act::Enter];
+const FIGURES: [Act; 4] = [PRESS, Act::LargeFms(8), Act::SmallFms(1), Act::Enter];
 
 /// [2: PFD-195] [2: PFD-196 normal] [2: PFD-259]
 #[test]
 fn it_is_switched_on_and_its_figures_come_into_the_window() {
-    let shown = |acts: &[Act]| after(acts).minimum.map(|minimum| minimum.feet);
-    let to_it = [PRESS, Act::LargeFms(9)];
+    let shown = |acts: &[Act]| after(acts).settings.minimum.map(|minimum| minimum.feet);
+    let to_it = [PRESS, Act::LargeFms(8)];
     assert_eq!((field(&to_it), shown(&to_it)), (Some(Field::Minimum), None));
-    // There is no field after it while it is off.
+    // Its figures cannot be reached while it is off.
     assert_eq!(
         field(&[&to_it[..], &[Act::Enter]].concat()),
-        Some(Field::Minimum)
+        Some(Field::FlightId)
     );
     assert_eq!(shown(&[&to_it[..], &[Act::SmallFms(0)]].concat()), None);
     assert_eq!(
@@ -77,7 +77,7 @@ fn it_goes_by_the_altitude_and_the_altitude_knob_finds_it() {
     for act in FIGURES {
         at(0.0, true, Some(act));
     }
-    let stage = |shown: &FlightDisplay| shown.minimum.map(|minimum| minimum.stage);
+    let stage = |shown: &FlightDisplay| shown.settings.minimum.map(|minimum| minimum.stage);
     assert_eq!(
         stage(&at(0.0, true, Some(Act::SmallFms(118)))),
         Some(Stage::Set)
@@ -90,7 +90,7 @@ fn it_goes_by_the_altitude_and_the_altitude_knob_finds_it() {
         feet: 1_180,
         stage: Stage::Reached,
     };
-    assert_eq!(at(1_100.0, false, None).minimum, Some(reached));
+    assert_eq!(at(1_100.0, false, None).settings.minimum, Some(reached));
     // The first click counts from the hundred next to the altitude.
     let shown = at(1_100.0, false, Some(Act::SmallAltitude(1)));
     let is = selected_altitude::SelectedAltitude {

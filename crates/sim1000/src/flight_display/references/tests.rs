@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::flight_display::{FlightDisplay, Settings};
 
 use super::*;
 use crate::colours::WHITE;
@@ -16,7 +16,10 @@ const fn set(knots: u16, is_on: bool) -> Reference {
 /// The window with the second speed changed and the third one off.
 fn told(cursor: Field) -> Vec<Seen> {
     let display = FlightDisplay {
-        reference_speeds: [set(68, true), set(57, true), set(62, false), set(74, true)],
+        settings: Settings {
+            speeds: [set(68, true), set(57, true), set(62, false), set(74, true)],
+            ..Settings::default()
+        },
         references: Some(ReferencesWindow {
             field: cursor,
             entry: None,
@@ -72,12 +75,15 @@ fn a_speed_that_is_not_as_at_first_has_a_star() {
     // One knot is enough, up or down.
     for (knots, has_star) in [(54, true), (55, false), (56, true)] {
         let display = FlightDisplay {
-            reference_speeds: [
-                set(68, true),
-                set(knots, true),
-                set(62, true),
-                set(74, true),
-            ],
+            settings: Settings {
+                speeds: [
+                    set(68, true),
+                    set(knots, true),
+                    set(62, true),
+                    set(74, true),
+                ],
+                ..Settings::default()
+            },
             references: Some(ReferencesWindow {
                 field: Field::Knots(0),
                 entry: None,

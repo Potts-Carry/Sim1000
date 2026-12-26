@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::{Feet, Reading};
-use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::flight_display::{FlightDisplay, Settings};
 
 use super::*;
 use crate::seen::{Seen, areas, instrument, is, texts, words};
@@ -11,7 +11,10 @@ fn told(altitude: Reading<Feet>, stage: Stage, is_unusual: bool) -> Vec<Seen> {
     let display = FlightDisplay {
         altitude,
         is_unusual,
-        minimum: Some(MinimumAltitude { feet: 1_180, stage }),
+        settings: Settings {
+            minimum: Some(MinimumAltitude { feet: 1_180, stage }),
+            ..Settings::default()
+        },
         ..FlightDisplay::default()
     };
     instrument(&display, 3)

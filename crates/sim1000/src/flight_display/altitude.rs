@@ -84,7 +84,7 @@ impl Shown {
             setting: stays.then_some(display.altimeter),
             selected: stays.then_some(display.selected_altitude),
             glideslope: display.glideslope.filter(|_| stays),
-            minimum: display.minimum.filter(|_| stays),
+            minimum: display.settings.minimum.filter(|_| stays),
         }
     }
 }
