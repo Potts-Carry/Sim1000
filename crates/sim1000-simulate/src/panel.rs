@@ -14,7 +14,8 @@ use sim_glass_screen::{Camera, Shown};
 use sim_render::OverlayQuad;
 use sim1000::{FaceError, FlightFace, MultiFunctionFace};
 use sim1000_avionics::flight_display::FlightDisplay;
-use sim1000_cockpit::Pictures;
+use sim1000_avionics::softkeys::Display;
+use sim1000_cockpit::{Due, Pictures};
 
 use crate::Set;
 use crate::glass::{Glass, GlassPictureError, Kept};
@@ -40,6 +41,8 @@ pub struct Panel {
 struct Screens<E: Error + 'static> {
     flight: Pictures<FlightFace, E>,
     multi_function: Pictures<MultiFunctionFace, E>,
+    /// The one that was drawn last while the other could wait.
+    last: Display,
     /// Whether the flight display has all that one flies by. Nobody asks of a dark screen.
     primary: bool,
 }
@@ -49,12 +52,16 @@ impl<E: Error + 'static> Screens<E> {
         Ok(Self {
             flight: Pictures::new()?,
             multi_function: Pictures::new()?,
+            last: Display::MultiFunction,
             primary: false,
         })
     }
 
     /// Shows what `set` has on the screens among `places`, at `now`. A display without a screen is dark,
     /// and so is every one without a set.
+    ///
+    /// The simulator waits for every picture, and takes one new picture in each of its frames. So when both
+    /// displays have a new one and an old one that can stand, they are drawn in turn, one in each frame.
     fn show<C: Camera<Error = E>>(
         &mut self,
         set: Option<&Set>,
@@ -68,19 +75,30 @@ impl<E: Error + 'static> Screens<E> {
         };
         let deck = set.map(Set::deck);
         let flight = size(FLIGHT).zip(deck.and_then(|deck| deck.flight_display()));
-        self.primary = flight.is_some_and(|(_, running)| is_flown_by(running.unit.shown()));
+        let is_primary = flight.is_some_and(|(_, running)| is_flown_by(running.unit.shown()));
         let (size_px, running) = flight.unzip();
-        self.flight
-            .draw(running, size_px.unwrap_or_default(), now, for_flight);
+        let flight = self.flight.look(running, size_px.unwrap_or_default(), now);
         let multi_function =
             size(MULTI_FUNCTION).zip(deck.and_then(|deck| deck.multi_function_display()));
         let (size_px, running) = multi_function.unzip();
-        self.multi_function.draw(
-            running,
-            size_px.unwrap_or_default(),
-            now,
-            for_multi_function,
-        );
+        let size_px = size_px.unwrap_or_default();
+        let multi_function = self.multi_function.look(running, size_px, now);
+
+        let one_waits = (flight, multi_function) == (Due::Soon, Due::Soon);
+        let waits = one_waits.then_some(self.last);
+        if waits != Some(Display::Flight) {
+            self.flight.draw_waiting(for_flight);
+        }
+        if waits != Some(Display::MultiFunction) {
+            self.multi_function.draw_waiting(for_multi_function);
+        }
+        self.last = match (flight, multi_function, waits) {
+            (_, _, Some(Display::Flight)) | (Due::Nothing, Due::Soon, _) => Display::MultiFunction,
+            (_, _, Some(Display::MultiFunction)) | (Due::Soon, Due::Nothing, _) => Display::Flight,
+            _ => self.last,
+        };
+        // The old picture has not yet what has just come, and may not have what one flies by.
+        self.primary = is_primary && (waits != Some(Display::Flight) || self.primary);
     }
 
     fn cockpit_screens(&self) -> Vec<CockpitScreen<'_>> {
