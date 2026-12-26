@@ -1,0 +1,5 @@
+sim1000-aircraft	../../sim1000-avionics/src/airspeed_ranges.rs	low_to: 40.0	low_to: 41.0
+sim1000-aircraft	../../sim1000-avionics/src/airspeed_ranges.rs	normal_from: 48.0	normal_from: 47.0
+sim1000-aircraft	../../sim1000-avionics/src/airspeed_ranges.rs	flaps_to: 85.0	flaps_to: 86.0
+sim1000-aircraft	../../sim1000-avionics/src/airspeed_ranges.rs	caution_from: 129.0	caution_from: 128.0
+sim1000-aircraft	../../sim1000-avionics/src/airspeed_ranges.rs	never_exceed: 163.0	never_exceed: 164.0
