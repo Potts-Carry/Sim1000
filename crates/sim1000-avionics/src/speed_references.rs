@@ -7,10 +7,13 @@
 //!
 //! Its menu sets all the switches at once, or everything as it was at first.
 //!
-//! Not here yet: the minimum altitude and the flight identification, which are in the same window.
+//! Below them the crew sets the minimum altitude.
+//!
+//! Not here yet: the flight identification, which is in the same window.
 
 use crate::airspeed_ranges::OF_172S;
 use crate::menu::Menu;
+use crate::minimum_altitude::Minimum;
 use crate::utility::{self, Cursor, Entry, Utility};
 
 /// The softkey that opens the window and closes it.
@@ -24,10 +27,11 @@ const DEFAULTS: &str = "Restore Defaults";
 /// How many speeds there are.
 pub const SPEEDS: usize = 4;
 
-/// What can be set in the window: three things of the timer, and for each speed how high it is and whether it
-/// has its flag.
+/// What can be set in the window: three things of the timer, for each speed how high it is and whether it
+/// has its flag, and the minimum altitude, whose figures are there only while there is one. Basis of that:
+/// assumed.
 const OF_TIMER: usize = 3;
-const FIELDS: usize = OF_TIMER + 2 * SPEEDS;
+const MINIMUM: usize = OF_TIMER + 2 * SPEEDS;
 
 /// A speed that a crew refers to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,6 +94,10 @@ pub enum Field {
     Knots(usize),
     /// Whether it has its flag.
     Switch(usize),
+    /// Whether there is a minimum altitude.
+    Minimum,
+    /// How high that is.
+    MinimumFeet,
 }
 
 /// The window as it is shown.
@@ -112,6 +120,8 @@ pub(crate) struct References {
     /// What is entered there for the timer.
     entry: Option<Entry>,
     menu: Option<Menu>,
+    /// The minimum altitude.
+    pub(crate) minimum: Minimum,
 }
 
 impl Default for References {
@@ -126,6 +136,7 @@ impl Default for References {
             open: None,
             entry: None,
             menu: None,
+            minimum: Minimum::default(),
         }
     }
 }
@@ -231,7 +242,8 @@ impl References {
         self.entry = None;
         if let Some(field) = &mut self.open {
             let to = field.saturating_add_signed(isize::from(clicks));
-            *field = to.min(FIELDS.saturating_sub(1));
+            let last = MINIMUM.saturating_add(usize::from(self.minimum.is_on()));
+            *field = to.min(last);
         }
     }
 
@@ -245,8 +257,11 @@ impl References {
         let Some(field) = self.field() else {
             return;
         };
-        let (Field::Knots(line) | Field::Switch(line)) = field else {
-            return;
+        let line = match field {
+            Field::Knots(line) | Field::Switch(line) => line,
+            Field::Minimum if clicks != 0 => return self.minimum.switch(clicks > 0),
+            Field::MinimumFeet => return self.minimum.turn(clicks),
+            _ => return,
         };
         let Some(speed) = self.speeds.get_mut(line) else {
             return;
@@ -279,6 +294,11 @@ impl References {
         let of_timer = [Field::Time, Field::Counts, Field::Button];
         if let Some(field) = of_timer.get(place) {
             return Some(*field);
+        }
+        match place.checked_sub(MINIMUM) {
+            Some(0) => return Some(Field::Minimum),
+            Some(_) => return Some(Field::MinimumFeet),
+            None => {}
         }
         let place = place.saturating_sub(OF_TIMER);
         let line = place / 2;

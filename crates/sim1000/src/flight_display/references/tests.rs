@@ -128,7 +128,9 @@ fn the_green_arrow_points_to_where_the_switch_can_be_turned() {
     let seen = told(Field::Knots(0));
     let tips = |colour| -> Vec<_> {
         let all = areas(&seen, colour).into_iter();
-        all.map(|corners| corners[1]).collect()
+        let tips = all.map(|corners| corners[1]);
+        // Below the speeds is the line of the minimum altitude.
+        tips.filter(|[_, y]| *y < 630.0).collect()
     };
     let [off, on] = [950.0, 1_010.0];
     assert_eq!(

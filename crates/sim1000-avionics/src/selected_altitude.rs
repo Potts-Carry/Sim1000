@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The altitude that the crew has selected, and the alerter that watches how far away it is.
 //!
-//! Not here yet: the tones of the alerter, steps in meters, and the minimum altitude among the steps.
+//! Not here yet: the tones of the alerter, and steps in meters.
 
 use core::time::Duration;
 
@@ -61,8 +61,14 @@ pub(crate) struct Alerter {
 impl Alerter {
     /// Selects another altitude, so many clicks of so many feet away, which starts the alerter anew. The
     /// first one is counted from the hundred next to `altitude`, or from zero when that is not known.
-    /// Basis of that: assumed.
-    pub(crate) fn turn(&mut self, clicks: i8, step: i32, altitude: Option<f64>) {
+    /// Basis of that: assumed. A `minimum` altitude that is no whole hundred lies between the steps.
+    pub(crate) fn turn(
+        &mut self,
+        clicks: i8,
+        step: i32,
+        altitude: Option<f64>,
+        minimum: Option<i32>,
+    ) {
         if clicks == 0 {
             return;
         }
@@ -72,7 +78,8 @@ impl Alerter {
             ((hundreds + up) as i32).saturating_mul(SMALL)
         });
         let [least, greatest] = SELECTABLE;
-        let to = from.saturating_add(i32::from(clicks).saturating_mul(step));
+        let one = i32::from(clicks.signum()).saturating_mul(step);
+        let to = (0..clicks.unsigned_abs()).fold(from, |from, _| next(from, one, minimum));
         let to = Some(to.clamp(least, greatest));
         if self.feet != to {
             *self = Self {
@@ -118,6 +125,22 @@ impl Alerter {
             is_dark: self.called.is_some() && is_dark(now),
         }
     }
+}
+
+/// One step on from here, up or down. The steps go by whole hundreds, and stop at the `minimum` on their way
+/// when it is none.
+fn next(from: i32, step: i32, minimum: Option<i32>) -> i32 {
+    let beyond = from.rem_euclid(SMALL);
+    let mut whole = from.saturating_sub(beyond);
+    if step < 0 && beyond > 0 {
+        whole = whole.saturating_add(SMALL);
+    }
+    let to = whole.saturating_add(step);
+    let between = |altitude: &i32| from.min(to) < *altitude && *altitude < from.max(to);
+    minimum
+        .filter(|altitude| altitude.rem_euclid(SMALL) != 0)
+        .filter(between)
+        .unwrap_or(to)
 }
 
 #[cfg(test)]

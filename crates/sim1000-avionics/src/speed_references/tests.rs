@@ -13,6 +13,7 @@ use crate::unit::{Act, FlightUnit};
 use crate::utility::Utility;
 
 mod menu;
+mod minimum;
 mod timer;
 
 const PRESS: Act = Act::Softkey(10);
@@ -67,7 +68,8 @@ fn the_large_ring_and_the_enter_key_go_from_field_to_field() {
         Field::Switch(2),
         Field::Knots(3),
         Field::Switch(3),
-        Field::Switch(3),
+        Field::Minimum,
+        Field::Minimum,
     ];
     for step in [Act::LargeFms(1), Act::Enter] {
         let mut acts = std::vec![PRESS];

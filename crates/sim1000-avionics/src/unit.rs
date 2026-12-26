@@ -215,6 +215,11 @@ impl FlightUnit {
         let altitude = shown.altitude.valid().map(|altitude| altitude.0);
         self.selected.step(now, altitude);
         shown.selected_altitude = self.selected.shown(now);
+        let airframe = readings.airframe.map(|told| told.read_at(now));
+        let on_ground = airframe.unwrap_or_default().on_ground.known();
+        let minimum = &mut self.references.minimum;
+        minimum.step(altitude, on_ground == Some(true));
+        shown.minimum = minimum.shown();
         shown.course = self.courses.shown(now, readings);
         shown.bearings = self.bearings.shown(now, readings);
         let signal = self.courses.signal(now, readings);
@@ -341,7 +346,9 @@ impl FlightUnit {
     /// Turns the selected altitude. The first click is counted from the altitude that is shown.
     fn turn_altitude(&mut self, clicks: i8, step: i32) {
         let altitude = self.shown.altitude.valid().map(|altitude| altitude.0);
-        self.selected.turn(clicks, step, altitude);
+        let minimum = self.references.minimum.shown();
+        let minimum = minimum.map(|minimum| i32::from(minimum.feet));
+        self.selected.turn(clicks, step, altitude, minimum);
     }
 }
 
