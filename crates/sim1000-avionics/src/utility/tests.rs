@@ -173,6 +173,40 @@ fn a_departure_days_before_the_time_is_known_is_still_a_time_of_day() {
     near(tried.page().departure.1.unwrap(), 90.0);
 }
 
+/// [2: SYS-336 normal] [2: SYS-336 invalid] [2: PFD-261]
+#[test]
+fn the_time_of_day_is_that_of_the_first_receiver_and_goes_on_between_its_messages() {
+    let then = Time::START.after(Duration::from_secs(50));
+    let of =
+        |number, unix| Message::measured(then, UnitKind::SatelliteReceiver, number, Utc::of(unix));
+    let at = |unix, later: u64| {
+        let now = then.after(Duration::from_millis(later));
+        time_of_day(&[of(2, 5.0), of(1, unix)], now)
+    };
+    // The second day of 1970, at 19:47:54.
+    let day = 86_400.0 + 71_274.0;
+    assert_eq!(at(day, 0), Some(Duration::from_secs(71_274)));
+    assert_eq!(at(day, 900), Some(Duration::from_millis(71_274_900)));
+    // Midnight comes between two messages.
+    assert_eq!(at(86_399.5, 750), Some(Duration::from_millis(250)));
+    // One that has fallen silent, one that has no time, and none.
+    assert_eq!(at(day, 5_000), None);
+    assert_eq!(at(f64::NAN, 0), None);
+    assert_eq!(time_of_day(&[of(2, 5.0)], then), None);
+}
+
+/// [2: SYS-336 normal]
+#[test]
+fn the_time_of_day_is_kept_with_the_rest() {
+    let mut tried = Tried::new();
+    tried.after(1);
+    assert_eq!(tried.utility.time_of_day(), None);
+    tried.utc = Some(1_000.0);
+    tried.after(1);
+    let time = tried.utility.time_of_day();
+    assert_eq!(time, Some(Duration::from_secs(1_000)));
+}
+
 /// [2: SYS-359, SYS-361, SYS-366]
 #[test]
 fn the_flight_and_the_departure_are_set_back() {

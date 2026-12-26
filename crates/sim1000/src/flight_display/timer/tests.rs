@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::flight_display::{Clocks, FlightDisplay};
 use sim1000_avionics::utility::{Button, Counts};
 
 use super::*;
@@ -12,10 +12,13 @@ const SCENE: usize = 12;
 /// The corner with a timer that has counted so many seconds.
 fn told(seconds: u64, references: Option<ReferencesWindow>) -> Vec<Seen> {
     let display = FlightDisplay {
-        timer: GenericTimer {
-            time: Duration::from_secs(seconds),
-            counts: Counts::Down,
-            button: Button::Stop,
+        clocks: Clocks {
+            timer: GenericTimer {
+                time: Duration::from_secs(seconds),
+                counts: Counts::Down,
+                button: Button::Stop,
+            },
+            ..Clocks::default()
         },
         references,
         ..FlightDisplay::default()

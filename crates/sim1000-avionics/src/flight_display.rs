@@ -6,6 +6,8 @@
 //! cursor belongs here. Whoever draws the screen has this alone, so that every place that shows the
 //! display shows the same.
 
+use core::time::Duration;
+
 use avionics_base::readings::{
     AltimeterSetting, Attitude, Bearing, Feet, FeetPerMinute, Knots, Reading,
 };
@@ -43,6 +45,15 @@ pub enum Marker {
     Middle,
     /// The one just before it.
     Inner,
+}
+
+/// The two clocks at the foot of the display.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Clocks {
+    /// The timer of the crew.
+    pub timer: GenericTimer,
+    /// The time since midnight in universal time, while a satellite receiver tells it.
+    pub time_of_day: Option<Duration>,
 }
 
 /// The state of the flight display. The default is a display that has been told nothing yet.
@@ -103,8 +114,8 @@ pub struct FlightDisplay {
     pub minimum: Option<MinimumAltitude>,
     /// The window of these speeds and of the timer, if it is open.
     pub references: Option<ReferencesWindow>,
-    /// The timer of the crew.
-    pub timer: GenericTimer,
+    /// The two clocks at the foot.
+    pub clocks: Clocks,
     /// The window with the messages of the system, if it is open.
     pub alerts: Option<AlertsWindow>,
     /// The transponder; nothing when it has failed or nobody has heard of it.
