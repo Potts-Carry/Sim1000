@@ -129,3 +129,4 @@ PFD-236	the guide does not say what a value outside the counter does; without it
 PFD-237	the guide shows the crossed box and not the card with it; a card with letters would name a direction that is not known
 PFD-238	the figure shows the lines and the guide says nothing of them; the figures of the guide have one place and none shows a distance of 100 nm, for which another place would not fit beside the unit
 PFD-239	the guide has the knob and the bug, and says neither how far a click goes nor where the bug begins; a bug on a card that names no direction would tell nothing
+CNS-197	the guide says that the key Back leads to the modes and that an entry ends after ten seconds; it does not say what becomes of the digits when their level is left, and an entry that nobody sees was not wanted

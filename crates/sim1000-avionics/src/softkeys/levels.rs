@@ -7,6 +7,7 @@ use core::time::Duration;
 use avionics_base::time::Time;
 
 use super::{Display, Key, Kind, SLOTS, SoftkeysError, TOP, keys};
+use crate::transponder::{DIGITS, MODES};
 
 /// How long a level stays open without use.
 pub const LEVEL_TIME: Duration = Duration::from_secs(45);
@@ -94,7 +95,7 @@ impl Levels {
     }
 
     /// Goes back a level when the open one has not been used for [`LEVEL_TIME`]. The level before then
-    /// has the same time.
+    /// has the same time. Those of the transponder go to the first level at once.
     ///
     /// When the clock was set back the time begins anew.
     pub fn advance(&mut self, now: Time) -> Result<(), SoftkeysError> {
@@ -104,7 +105,10 @@ impl Levels {
             if self.open == TOP || unused < LEVEL_TIME {
                 break;
             }
-            self.open = self.before()?;
+            self.open = match self.open {
+                MODES | DIGITS => TOP,
+                _ => self.before()?,
+            };
             self.used = self.used.after(LEVEL_TIME);
         }
         Ok(())

@@ -7,6 +7,7 @@ use core::time::Duration;
 use avionics_base::readings::{Readings, UnitKind};
 use avionics_base::step::{Clock, Event, Gate, HandedOver, Happening, OtherNumber, StepError};
 use avionics_base::time::Time;
+use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 
 use crate::engine_strip::Counted;
@@ -15,6 +16,7 @@ use crate::menu::MenusError;
 use crate::multi_function_unit::MultiFunctionUnit;
 use crate::pages::PagesError;
 use crate::softkeys::{Display, SoftkeysError};
+use crate::transponder;
 use crate::tuning::Tuning;
 use crate::unit::{self, Act, FlightUnit};
 
@@ -61,6 +63,7 @@ pub struct Deck {
     flight: Place<FlightUnit>,
     multi_function: Place<MultiFunctionUnit>,
     tuning: Tuning,
+    transponder: transponder::Shared,
     paused: bool,
     counted: Counted,
     /// The last step on this clock.
@@ -163,6 +166,7 @@ impl Deck {
             .utility
             .step(&tick, readings, flight || multi_function);
         self.tune(now, readings, power, hands);
+        self.transponder.hear(now, readings);
         // Either display sets the one altimeter and the one selected heading, which the unit of the flight
         // display keeps.
         let for_flight = |hand: &&Hand| match hand.on {
@@ -179,7 +183,9 @@ impl Deck {
         if let Some(unit) = self.flight.next(flight, || FlightUnit::new(now)) {
             let acts = hands.iter().filter(for_flight).map(|hand| hand.act);
             let scheduler = self.counted.utility.scheduler_mut();
+            unit.lend(self.transponder);
             let step = unit.step(now, readings, scheduler, acts);
+            self.transponder = unit.transponder();
             unit.tune(&self.tuning);
             went = step.map_err(DeckError::from);
         }
@@ -213,6 +219,13 @@ impl Deck {
         self.tuning.asks()
     }
 
+    /// What the last step asks of the transponder. A host hands it on as it does with what
+    /// [`asks`](Self::asks) gives, once.
+    #[must_use]
+    pub fn squawks(&self) -> Option<Squawk> {
+        self.transponder.squawks()
+    }
+
     /// Hears that the simulation stands still. Nothing changes, and the pictures stay true, until the
     /// next step ends it.
     pub const fn pause(&mut self) {
@@ -233,6 +246,10 @@ impl Deck {
         self.tuning.forget();
         if let Some(unit) = &mut self.multi_function.unit {
             unit.let_go();
+        }
+        self.transponder.forget();
+        if let Some(unit) = &mut self.flight.unit {
+            unit.forget();
         }
         if event.what == Happening::ClockSet {
             self.clock = Clock::new();

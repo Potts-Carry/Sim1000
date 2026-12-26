@@ -14,6 +14,7 @@ use crate::alerts_window::AlertsWindow;
 use crate::navigation_status::NavigationStatus;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::softkeys::levels::Row;
+use crate::transponder::TransponderStatus;
 
 /// The unit in which altitude and vertical speed are shown. The crew chooses one for both.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -60,6 +61,8 @@ pub struct FlightDisplay {
     pub selected_heading: u16,
     /// The window with the messages of the system, if it is open.
     pub alerts: Option<AlertsWindow>,
+    /// The transponder; nothing when it has failed or nobody has heard of it.
+    pub transponder: Option<TransponderStatus>,
     /// The labels of the softkeys, which `Levels::row` gives.
     pub softkeys: Row,
 }

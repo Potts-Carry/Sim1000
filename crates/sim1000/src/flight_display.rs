@@ -10,6 +10,7 @@ mod compass;
 mod navigation_status;
 mod speeds;
 mod tape;
+mod transponder;
 mod vertical_speed;
 
 use sim_glass::{CanvasBuffers, Faces, Point, UnitFrame, pt};
@@ -93,6 +94,10 @@ impl FlightFace {
             &shown.com_radios,
             &shown.softkeys,
         )?;
+        let transponder = instrument(&mut self.buffers, transponder::FIELD, |canvas| {
+            transponder::draw(canvas, shown.transponder.as_ref());
+            Ok(())
+        })?;
         let mut scenes = vec![
             ground,
             attitude,
@@ -105,6 +110,7 @@ impl FlightFace {
             talking,
             softkeys,
             speeds,
+            transponder,
         ];
         if let Some(window) = &shown.alerts {
             scenes.push(instrument(&mut self.buffers, alerts::FIELD, |canvas| {
