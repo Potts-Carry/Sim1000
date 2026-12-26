@@ -14,6 +14,7 @@ publish = false
 [workspace.dependencies]
 avionics-base = { git = "https://github.com/luofang34/avionics-core", rev = "d6ade50b974b376de76f33bd6cf065e45363de2b" }
 avionics-scales = { git = "https://github.com/luofang34/avionics-core", rev = "d6ade50b974b376de76f33bd6cf065e45363de2b" }
+avionics-simulate = { git = "https://github.com/luofang34/avionics-core", rev = "d6ade50b974b376de76f33bd6cf065e45363de2b" }
 avionics-xplane = { git = "https://github.com/luofang34/avionics-core", rev = "d6ade50b974b376de76f33bd6cf065e45363de2b" }
 cockpit-link = { git = "https://github.com/luofang34/avionics-core", rev = "d6ade50b974b376de76f33bd6cf065e45363de2b" }
 cockpit-screen = { git = "https://github.com/luofang34/avionics-core", rev = "d6ade50b974b376de76f33bd6cf065e45363de2b" }
@@ -25,9 +26,17 @@ sim-glass-view = { git = "https://github.com/luofang34/avionics-core", rev = "d6
 source-rules = { git = "https://github.com/luofang34/avionics-core", rev = "d6ade50b974b376de76f33bd6cf065e45363de2b" }
 # The revisions that the core has as well.
 indicate-instrument-scene = { git = "https://github.com/SokolySystems/Indicate", rev = "2d16c8e8f56be723b4d5df51b1c5c14d245de57b" }
+sim-atmosphere = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
+sim-avionics-bay = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
+sim-avionics-panel = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
+# Without the flight model.
+sim-core = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c", default-features = false }
+sim-geo = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
+sim-navaids = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
 # Without the flight model: only what an aircraft package is made of.
 sim-pack = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c", default-features = false }
 sim-render = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
+sim-rf = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
