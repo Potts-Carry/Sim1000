@@ -9,6 +9,7 @@ mod attitude;
 mod compass;
 mod corner;
 mod flight_id;
+mod flight_plan;
 mod missing;
 mod navigation_status;
 mod references;
@@ -139,6 +140,8 @@ fn lower_right(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
         alerts::draw(canvas, window);
     } else if let Some(window) = &shown.references {
         references::draw(canvas, shown, window);
+    } else if let Some(plan) = &shown.plan {
+        flight_plan::draw(canvas, plan);
     } else if !shown.is_unusual {
         timer::at_foot(canvas, shown.clocks.timer.time);
     }

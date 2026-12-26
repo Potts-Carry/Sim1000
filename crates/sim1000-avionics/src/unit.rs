@@ -22,9 +22,11 @@ use crate::alerts_window::{self, Alerts};
 use crate::bearings::{self, Bearings};
 use crate::engine_strip::is_dark;
 use crate::flight_display::{FlightDisplay, Marker};
+use crate::flight_plan::Navigation;
 use crate::glideslope;
 use crate::messages::Messages;
 use crate::navigation_source::{Courses, Source};
+use crate::plan_list::PlanList;
 use crate::selected_altitude::{Alerter, LARGE, SMALL};
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, NORMAL, SoftkeysError};
@@ -70,6 +72,8 @@ pub enum Act {
     ClearReleased,
     /// Presses the key for the menu.
     Menu,
+    /// Presses the key for the flight plan.
+    FlightPlan,
     /// Works the knobs and the transfer keys of the radios.
     Radios(tuning::Hand),
 }
@@ -89,6 +93,8 @@ pub struct FlightUnit {
     /// It stays while the setting is that of the standard atmosphere.
     pressure: PressureUnit,
     alerts: Alerts,
+    /// Whether the window of the flight plan is open.
+    has_plan: bool,
     selected: Alerter,
     heading: SelectedHeading,
     courses: Courses,
@@ -112,6 +118,7 @@ impl FlightUnit {
             levels: Levels::new(Display::Flight, NORMAL, now),
             pressure: PressureUnit::Inches,
             alerts: Alerts::default(),
+            has_plan: false,
             selected: Alerter::default(),
             heading: SelectedHeading::NORTH,
             courses: Courses::default(),
@@ -168,7 +175,17 @@ impl FlightUnit {
                     self.alerts.turn(clicks, utility.messages());
                 }
                 Act::Enter => self.references.enter(utility),
-                Act::Clear => self.references.clear(),
+                // One of the windows is open or none. That it closes the one of the plan is assumed.
+                Act::Clear => {
+                    self.references.clear();
+                    self.has_plan = false;
+                }
+                // Pressed again it closes the window. Basis: assumed, as with the softkeys of the others.
+                Act::FlightPlan => {
+                    let opens = !self.has_plan && !self.shown.is_unusual;
+                    self.close_windows();
+                    self.has_plan = opens;
+                }
                 Act::Menu => self.references.open_menu(),
                 Act::PushFms => self.references.close_menu(),
                 // There is no window yet in which this would do anything.
@@ -181,8 +198,7 @@ impl FlightUnit {
         let was_unusual = self.shown.is_unusual;
         self.read(now, readings);
         if self.shown.is_unusual && !was_unusual {
-            self.alerts.close();
-            self.references.close();
+            self.close_windows();
             self.levels.close(now);
         }
         let row = keys.and_then(|()| self.levels.row(|key| self.state(key, messages)));
@@ -237,6 +253,19 @@ impl FlightUnit {
         self.shown.airspeed_trend = self.trend.step(tick, readings.air);
     }
 
+    /// Closes whichever window of the lower right corner is open.
+    fn close_windows(&mut self) {
+        self.alerts.close();
+        self.references.close();
+        self.has_plan = false;
+    }
+
+    /// Shows the flight plan of the deck, if its window is open.
+    pub(crate) fn plan(&mut self, now: Time, readings: &Readings<'_>, navigation: &Navigation) {
+        let list = || PlanList::now(navigation, readings, now);
+        self.shown.plan = self.has_plan.then(list);
+    }
+
     /// What the navigation goes by.
     pub(crate) const fn source(&self) -> Source {
         self.courses.source()
@@ -287,10 +316,12 @@ impl FlightUnit {
             label if bearings::KEYS.contains(&label) => self.bearings.press(label),
             alerts_window::KEY => {
                 self.references.close();
+                self.has_plan = false;
                 self.alerts.press(messages);
             }
             speed_references::KEY => {
                 self.alerts.close();
+                self.has_plan = false;
                 self.references.press();
             }
             _ => {}
@@ -386,9 +417,14 @@ fn first<T: Told + Default>(messages: &[Message<T>], kind: UnitKind, now: Time) 
 /// The track over the ground from magnetic north, and the speed along it.
 pub(crate) fn track(readings: &Readings<'_>, now: Time) -> (Reading<Bearing>, Reading<Knots>) {
     let track = first(readings.track, UnitKind::SatelliteReceiver, now);
-    let variation = readings.variation.map(|told| told.read_at(now));
-    let east = variation.unwrap_or_default().east;
+    let east = variation(readings, now);
     (magnetic(track.true_track, east), track.ground_speed)
+}
+
+/// How far magnetic north lies to the east of true north where the aircraft is.
+pub(crate) fn variation(readings: &Readings<'_>, now: Time) -> Reading<Degrees> {
+    let told = readings.variation.map(|told| told.read_at(now));
+    told.unwrap_or_default().east
 }
 
 /// The marker beacon that is heard. Of two that are heard it is the one nearer to the runway. Basis: assumed.

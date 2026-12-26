@@ -19,6 +19,7 @@ use crate::glideslope::Glideslope;
 use crate::minimum_altitude::MinimumAltitude;
 use crate::navigation_source::Course;
 use crate::navigation_status::NavigationStatus;
+use crate::plan_list::PlanList;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::selected_altitude::SelectedAltitude;
 use crate::softkeys::levels::Row;
@@ -27,6 +28,9 @@ use crate::temperatures::Temperatures;
 use crate::transponder::TransponderStatus;
 use crate::utility::GenericTimer;
 use crate::wind_box::WindBox;
+
+/// So many lines of the flight plan its window shows.
+pub const PLAN_LINES: usize = 5;
 
 /// The unit in which altitude and vertical speed are shown. The crew chooses one for both.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -138,6 +142,8 @@ pub struct FlightDisplay {
     pub clocks: Clocks,
     /// The window with the messages of the system, if it is open.
     pub alerts: Option<AlertsWindow>,
+    /// The window with the active flight plan, if it is open.
+    pub plan: Option<PlanList<PLAN_LINES>>,
     /// The transponder; nothing when it has failed or nobody has heard of it.
     pub transponder: Option<TransponderStatus>,
     /// The labels of the softkeys, which `Levels::row` gives.
