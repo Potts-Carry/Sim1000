@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! A set of these avionics that has power.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use avionics_base::step::{EventNumber, Events, HandedOver, Happening, Of};
+use avionics_base::time::Time;
+use avionics_simulate::{Sensed, Sensors};
+use sim1000_avionics::deck::{Deck, DeckError, Hand};
+use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::unit::Act;
+use tracing::{error, info};
+
+/// So many hands count in one step, and the rest is lost. Basis: assumed.
+const MOST_HANDS: usize = 64;
+
+/// A set of these avionics that has power. A copy goes on from the same moment.
+#[derive(Clone)]
+pub struct Set {
+    deck: Deck,
+    /// The sensors, with what each of them said last. When a flight is taken back, the copy that goes on
+    /// has what they had said by then, so the event need not be told to them.
+    sensors: Sensors,
+    /// What the crew has done since the last step.
+    hands: Vec<Hand>,
+    /// The instant of its last step.
+    now: Time,
+    /// The last event that the deck has heard of.
+    heard: EventNumber,
+    shared: Rc<Shared>,
+}
+
+/// What a set and all copies of it have in common. A flight that is taken back does not take it back.
+#[derive(Default)]
+struct Shared {
+    /// The instant of the last step that any of them took.
+    last: Cell<Time>,
+    events: Cell<Events>,
+    /// The log has been told that a step went wrong, and none has gone well since.
+    told: Cell<bool>,
+}
+
+impl Set {
+    /// A set that has just got its power, with these `sensors`.
+    pub(crate) fn with(sensors: Sensors) -> Self {
+        Self {
+            deck: Deck::default(),
+            sensors,
+            hands: Vec::new(),
+            now: Time::START,
+            heard: Events::new().last(),
+            shared: Rc::default(),
+        }
+    }
+
+    pub(crate) const fn deck(&self) -> &Deck {
+        &self.deck
+    }
+
+    pub(crate) const fn sensors_mut(&mut self) -> &mut Sensors {
+        &mut self.sensors
+    }
+
+    /// Turns the altimeter setting by so many `clicks` with the next step.
+    pub(crate) fn turn_setting(&mut self, clicks: i8) {
+        if self.hands.len() < MOST_HANDS {
+            self.hands.push(Hand {
+                on: Display::Flight,
+                act: Act::AltimeterSetting(clicks),
+            });
+        }
+    }
+
+    /// Goes on to `now`, by the clock of the flight, with what is `sensed` then. When the last step of
+    /// this set is not the last that it or a copy of it took, the flight has been taken back, and the
+    /// deck hears of it first.
+    ///
+    /// After a step that is refused the count of steps stands still, so the simulator makes the screens
+    /// dark.
+    pub(crate) fn go_on(&mut self, now: Time, sensed: &Sensed) {
+        let went = self.look_back().and_then(|()| {
+            let readings = sensed.readings();
+            let handed = HandedOver::new(self.heard, &readings);
+            let hands = std::mem::take(&mut self.hands);
+            self.deck.step(now, handed, &hands)
+        });
+        self.now = now;
+        self.shared.last.set(now);
+        let had_trouble = self.shared.told.replace(went.is_err());
+        if let (Err(why), false) = (went, had_trouble) {
+            error!(%why, "the avionics missed a step or a part of it");
+        }
+    }
+
+    fn look_back(&mut self) -> Result<(), DeckError> {
+        if self.shared.last.get() == self.now {
+            return Ok(());
+        }
+        let mut events = self.shared.events.take();
+        let event = events.happen(self.now, Of::Deck, Happening::Rewind);
+        self.heard = events.last();
+        self.shared.events.set(events);
+        info!(at_us = self.now.micros(), "the flight was taken back");
+        Ok(self.deck.hear(&event)?)
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests;

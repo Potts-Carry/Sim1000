@@ -135,6 +135,16 @@ version = "0.1.0"
 source = "git+https://github.com/luofang34/avionics-core?rev=d6ade50b974b376de76f33bd6cf065e45363de2b#d6ade50b974b376de76f33bd6cf065e45363de2b"
 
 [[package]]
+name = "avionics-simulate"
+version = "0.1.0"
+source = "git+https://github.com/luofang34/avionics-core?rev=d6ade50b974b376de76f33bd6cf065e45363de2b#d6ade50b974b376de76f33bd6cf065e45363de2b"
+dependencies = [
+ "avionics-base",
+ "sim-avionics-bay",
+ "sim-core",
+]
+
+[[package]]
 name = "avionics-xplane"
 version = "0.1.0"
 source = "git+https://github.com/luofang34/avionics-core?rev=d6ade50b974b376de76f33bd6cf065e45363de2b#d6ade50b974b376de76f33bd6cf065e45363de2b"
@@ -2223,6 +2233,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "sim-avionics-bay"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c"
+dependencies = [
+ "glam",
+ "sim-atmosphere",
+ "sim-core",
+ "sim-geo",
+ "sim-gnss",
+ "sim-navaids",
+ "sim-rf",
+]
+
+[[package]]
+name = "sim-avionics-panel"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c"
+dependencies = [
+ "sim-avionics-bay",
+ "sim-render",
+ "wgpu",
+]
+
+[[package]]
 name = "sim-core"
 version = "0.1.0"
 source = "git+https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c"
@@ -2302,6 +2336,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sim-gnss"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c"
+dependencies = [
+ "glam",
+ "libm",
+ "sim-geo",
+ "sim-rf",
+ "sim-spacetime",
+]
+
+[[package]]
 name = "sim-indicate"
 version = "0.1.0"
 source = "git+https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c"
@@ -2331,6 +2377,20 @@ dependencies = [
  "thiserror 2.0.24",
  "world-core",
  "world-geomag",
+]
+
+[[package]]
+name = "sim-navaids"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c"
+dependencies = [
+ "flate2",
+ "glam",
+ "libm",
+ "sim-geo",
+ "sim-rf",
+ "sim-spacetime",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -2368,6 +2428,20 @@ dependencies = [
  "thiserror 2.0.24",
  "tracing",
  "wgpu",
+]
+
+[[package]]
+name = "sim-rf"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c"
+dependencies = [
+ "glam",
+ "libm",
+ "sim-atmosphere",
+ "sim-geo",
+ "sim-scenery",
+ "thiserror 2.0.24",
+ "world-propagation",
 ]
 
 [[package]]
@@ -2473,6 +2547,34 @@ dependencies = [
  "sim1000-avionics",
  "thiserror 2.0.24",
  "tracing",
+]
+
+[[package]]
+name = "sim1000-simulate"
+version = "0.1.0"
+dependencies = [
+ "avionics-base",
+ "avionics-simulate",
+ "glam",
+ "pollster",
+ "sim-atmosphere",
+ "sim-avionics-bay",
+ "sim-avionics-panel",
+ "sim-core",
+ "sim-geo",
+ "sim-glass",
+ "sim-glass-screen",
+ "sim-glass-view",
+ "sim-navaids",
+ "sim-render",
+ "sim-rf",
+ "sim1000",
+ "sim1000-aircraft",
+ "sim1000-avionics",
+ "sim1000-cockpit",
+ "thiserror 2.0.24",
+ "tracing",
+ "wgpu",
 ]
 
 [[package]]
@@ -3532,6 +3634,15 @@ dependencies = [
 
 [[package]]
 name = "world-geomag"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/world?rev=b7f18d2f09064624efe98d81517c636bdab50427#b7f18d2f09064624efe98d81517c636bdab50427"
+dependencies = [
+ "libm",
+ "world-core",
+]
+
+[[package]]
+name = "world-propagation"
 version = "0.1.0"
 source = "git+https://github.com/SokolySystems/world?rev=b7f18d2f09064624efe98d81517c636bdab50427#b7f18d2f09064624efe98d81517c636bdab50427"
 dependencies = [

@@ -128,14 +128,14 @@ boundaries() {
     rejects check-boundaries "sim1000 is drawing and has to name"
     sed -i.tmp 's/\thost\t.*/\thost\t*/' "$tree/scripts/layers.tsv"
     rejects check-boundaries "sim1000-cockpit is host and has to name"
-    # The graphics card and the simulator are for the program alone.
+    # The graphics card and the simulator are for the adapter and the program alone.
     for crate in sim1000-avionics sim1000 sim1000-cockpit; do
         sed -i.tmp 's/^\[dependencies\]$/&\nsim-render = { workspace = true }/' "$tree/crates/$crate/Cargo.toml"
         relock
         rejects check-boundaries "$crate stands on sim-render"
     done
     # What an aircraft package is made of is for one crate alone, and not with the flight model.
-    for crate in sim1000-avionics sim1000 sim1000-cockpit sim1000-beside; do
+    for crate in sim1000-avionics sim1000 sim1000-cockpit sim1000-simulate sim1000-beside; do
         sed -i.tmp 's/^\[dependencies\]$/&\nsim-pack = { workspace = true }/' "$tree/crates/$crate/Cargo.toml"
         relock
         rejects check-boundaries "$crate stands on sim-pack" "$crate stands on sim-devices"
@@ -144,6 +144,18 @@ boundaries() {
     (cd "$tree/crates/sim1000-aircraft" && cargo add --quiet --optional --path ../../../outside)
     relock
     rejects check-boundaries "sim1000-aircraft stands on jsbsim"
+    local adapter="$tree/crates/sim1000-simulate"
+    (cd "$tree/tools/no-alloc" && cargo add --quiet --path ../../crates/sim1000-simulate)
+    relock
+    rejects check-boundaries "no-alloc stands on the adapter sim1000-simulate"
+    sed -i.tmp '/\tadapter\t/s/ sim-geo / /' "$tree/scripts/layers.tsv"
+    rejects check-boundaries "sim1000-simulate stands on sim-geo"
+    sed -i.tmp 's/\tadapter\t.*/\tadapter\t*/' "$tree/scripts/layers.tsv"
+    rejects check-boundaries "sim1000-simulate is adapter and has to name"
+    printf 'use sim_avionics_bay::Readings;\n' >> "$adapter/src/set.rs"
+    rejects check-boundaries "belong in sensed.rs alone: crates/sim1000-simulate/src/set.rs:"
+    printf 'use sim_avionics_bay::*;\n' > "$adapter/src/new.rs"
+    rejects check-boundaries "belong in sensed.rs alone: crates/sim1000-simulate/src/new.rs:1:"
     (cd "$tree/tools/no-alloc" && cargo add --quiet --path ../../crates/sim1000-beside)
     relock
     rejects check-boundaries "no-alloc stands on the program sim1000-beside"

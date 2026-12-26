@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+use avionics_base::time::STEP;
+use sim_avionics_bay::{AirData, InstalledAvionics, PanelKey};
+
+use super::*;
+use crate::sensed::tests::{AIR, LIES, fly as step_at, shown};
+
+/// Takes `steps` steps of a level flight in which the pressure falls.
+pub(crate) fn fly(set: &mut Set, steps: u32) {
+    for _ in 0..steps {
+        let millis = set.now.after(STEP).micros() / 1_000;
+        let air = AirData {
+            static_pa: Some(90_000.0 - 0.005 * millis as f64),
+            ..AIR
+        };
+        step_at(set, millis, Some(LIES), Some(air));
+    }
+}
+
+fn steps(set: &Set) -> u64 {
+    set.deck().flight_display().unwrap().steps
+}
+
+#[test]
+fn a_set_goes_by_the_clock_of_the_simulator() {
+    let mut set = Set::switched_on();
+    for millis in [3_600_000, 3_600_020] {
+        step_at(&mut set, millis, Some(LIES), Some(AIR));
+        assert_eq!(set.now, Time::from_micros(millis * 1_000));
+    }
+    assert_eq!(steps(&set), 2);
+    assert_eq!(set.heard, Events::new().last());
+}
+
+#[test]
+fn a_copy_goes_on_exactly_as_the_set_does() {
+    let mut set = Set::switched_on();
+    fly(&mut set, 3);
+    set.press(PanelKey::BaroUp);
+    let mut copy = set.clone();
+    fly(&mut set, 2);
+    fly(&mut copy, 2);
+    assert_eq!(shown(&set), shown(&copy));
+    assert_eq!((steps(&set), set.now), (steps(&copy), copy.now));
+}
+
+#[test]
+fn a_flight_that_is_taken_back_goes_on_and_is_heard_of_once() {
+    let mut set = Set::switched_on();
+    fly(&mut set, 3);
+    let kept = set.clone();
+    set.press(PanelKey::BaroUp);
+    fly(&mut set, 1);
+    let first = set.heard;
+    assert_eq!(first, kept.heard, "a copy alone is no rewind");
+    let mut last = first;
+    for _ in 0..2 {
+        let mut back = kept.clone();
+        fly(&mut back, 1);
+        assert!(back.heard > last);
+        last = back.heard;
+        fly(&mut back, 4);
+        assert_eq!(back.heard, last);
+        assert_eq!(steps(&back), 8, "no step is refused");
+        assert!(shown(&back).altitude.valid().is_some());
+        assert_ne!(shown(&back).altimeter, shown(&set).altimeter);
+    }
+}
+
+#[test]
+fn a_step_that_does_not_follow_is_no_step() {
+    let mut set = Set::switched_on();
+    fly(&mut set, 3);
+    let before = shown(&set);
+    step_at(&mut set, 60, None, None);
+    assert_eq!((steps(&set), shown(&set)), (3, before));
+}
+
+#[test]
+fn more_hands_than_there_can_be_are_lost() {
+    let mut set = Set::switched_on();
+    for _ in 0..100 {
+        set.press(PanelKey::BaroUp);
+    }
+    assert_eq!(set.hands.len(), MOST_HANDS);
+}
