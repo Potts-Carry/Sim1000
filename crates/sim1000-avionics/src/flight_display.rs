@@ -51,6 +51,9 @@ pub struct FlightDisplay {
     pub is_unusual: bool,
     /// Indicated airspeed, read as the attitude is.
     pub airspeed: Reading<Knots>,
+    /// How much faster the aircraft will be in six seconds. None while the airspeed stays, and while nobody
+    /// knows.
+    pub airspeed_trend: Option<Knots>,
     /// Altitude at the altimeter setting, which the unit works out from that of the standard atmosphere.
     pub altitude: Reading<Feet>,
     /// What the altimeter is set to.
