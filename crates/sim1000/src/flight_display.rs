@@ -8,6 +8,7 @@ mod altitude;
 mod attitude;
 mod compass;
 mod corner;
+mod missing;
 mod navigation_status;
 mod references;
 mod speeds;

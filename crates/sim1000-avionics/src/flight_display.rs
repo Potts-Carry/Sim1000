@@ -13,6 +13,7 @@ use avionics_base::readings::{
 use crate::alerts_window::AlertsWindow;
 use crate::bearings::Pointer;
 use crate::glideslope::Glideslope;
+use crate::minimum_altitude::MinimumAltitude;
 use crate::navigation_source::Course;
 use crate::navigation_status::NavigationStatus;
 use crate::radios::{ComRadio, NavRadio, Radios};
@@ -95,6 +96,8 @@ pub struct FlightDisplay {
     pub selected_altitude: SelectedAltitude,
     /// The speeds that the crew refers to, as `speed_references::OF_THE_172S` lists them.
     pub reference_speeds: [Reference; SPEEDS],
+    /// The minimum altitude, if one is set.
+    pub minimum: Option<MinimumAltitude>,
     /// The window of these speeds and of the timer, if it is open.
     pub references: Option<ReferencesWindow>,
     /// The timer of the crew.
