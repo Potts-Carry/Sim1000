@@ -3,7 +3,6 @@
 use std::time::Duration;
 
 use avionics_base::readings::{AltimeterSetting, Heading, State};
-use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
 
 use super::*;
@@ -224,7 +223,7 @@ fn a_pause_ends_with_the_next_step() {
 fn the_cockpit_says_whether_the_display_has_power() {
     let (mut beside, mut micros) = flying();
     let mut told = |power| {
-        beside.supply(power);
+        beside.supply(Display::Flight, power);
         micros += 20_000;
         hear(&mut beside, micros, 20_000);
         beside.left().is_some()
@@ -248,4 +247,53 @@ fn the_cockpit_says_whether_the_display_has_power() {
     ] {
         assert!(told(on), "{on:?}");
     }
+}
+
+#[test]
+fn each_display_goes_by_its_own_supply() {
+    let (mut beside, mut micros) = flying();
+    let mut told = |which, power| {
+        beside.supply(which, power);
+        micros += 20_000;
+        hear(&mut beside, micros, 20_000);
+        (beside.left().is_some(), beside.right().is_some())
+    };
+    let (off, on) = (Power::Switched(false), Power::Switched(true));
+    assert_eq!(told(Display::MultiFunction, off), (true, false));
+    assert_eq!(told(Display::Flight, off), (false, false));
+    assert_eq!(told(Display::MultiFunction, on), (false, true));
+}
+
+/// Sensors that take the left display to have no power.
+struct Unpowered([Message<readings::Display>; 1]);
+
+impl Observation for Unpowered {
+    fn readings(&self) -> Readings<'_> {
+        Readings {
+            displays: &self.0,
+            ..Readings::NONE
+        }
+    }
+}
+
+#[test]
+fn the_cockpit_counts_more_than_the_sensors() {
+    let mut beside = Beside::new();
+    let mut is_lit = |power| {
+        beside.supply(Display::Flight, power);
+        let turn = |pacer: &mut Pacer, _: &mut Events| {
+            let steps = pacer.frame(avionics_base::time::STEP);
+            let at = steps.clone().last().unwrap();
+            let seen = supplied(Display::Flight, Power::Switched(false), at);
+            Turn {
+                clock_set: None,
+                steps,
+                seen: seen.map(|seen| Unpowered([seen])),
+            }
+        };
+        beside.go_on(turn).unwrap();
+        beside.left().is_some()
+    };
+    assert!(!is_lit(Power::Unknown));
+    assert!(is_lit(Power::Switched(true)));
 }

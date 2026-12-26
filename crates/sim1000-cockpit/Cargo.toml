@@ -12,14 +12,12 @@ publish.workspace = true
 avionics-base = { workspace = true }
 cockpit-link = { workspace = true }
 cockpit-screen = { workspace = true }
+sim-glass = { workspace = true }
 sim-glass-screen = { workspace = true }
 sim1000 = { path = "../sim1000" }
 sim1000-avionics = { path = "../sim1000-avionics" }
 thiserror = "2"
 tracing = "0.1.44"
-
-[dev-dependencies]
-sim-glass = { workspace = true }
 
 [lints]
 workspace = true

@@ -20,3 +20,4 @@ mod softkeys;
 pub use error::FaceError;
 pub use flight_display::FlightFace;
 pub use multi_function_display::MultiFunctionFace;
+pub use softkeys::softkey_at;

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The display on the left in a window of its own, as for a second screen.
+//! The displays, each in a window of its own, as for a second screen.
 //!
-//! It shows the same picture as the cockpit. A softkey is pressed by its label, with the mouse, with a
-//! finger, or with the keys F1 to F12. The arrows up and down turn the altimeter knob.
+//! A window shows the same picture as the cockpit. A softkey is pressed by its label, with the mouse, with a
+//! finger, or with the keys F1 to F12. The arrows up and down turn the altimeter knob, those to the left and
+//! the right the large ring of the knob for the pages, and page up and down its small ring.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -12,7 +13,7 @@ use sim_glass::{Point, pt};
 use sim_render::{
     ColorTransfer, OverlayQuad, QuadFilter, RenderError, Renderer, RgbaPanelTexture, ViewportRect,
 };
-use sim1000::FlightFace;
+use sim1000::softkey_at;
 use sim1000_avionics::deck::Hand;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
@@ -49,13 +50,13 @@ impl From<RenderError> for WindowError {
     }
 }
 
-/// Shows what comes to `pane` until the window or the pane is closed. It has to be called on the thread
-/// that the program began with.
-pub fn show_blocking(pane: &Pane) -> Result<(), WindowError> {
+/// Shows what comes to `pane` for these displays until all `windows` or the pane are closed. It has to be
+/// called on the thread that the program began with.
+pub fn show_blocking(pane: &Pane, windows: &[Display]) -> Result<(), WindowError> {
     let mut app = App {
         pane,
-        stage: None,
-        cursor: [0.0; 2],
+        windows,
+        stages: Vec::new(),
         failure: None,
     };
     EventLoop::new()?.run_app(&mut app)?;
@@ -65,15 +66,18 @@ pub fn show_blocking(pane: &Pane) -> Result<(), WindowError> {
 
 struct App<'a> {
     pane: &'a Pane,
-    stage: Option<Stage>,
-    /// Where the mouse is, pixels.
-    cursor: [f64; 2],
+    windows: &'a [Display],
+    stages: Vec<Stage>,
     failure: Option<WindowError>,
 }
 
 /// The window and what is drawn in it.
 struct Stage {
+    /// The display that it shows.
+    which: Display,
     window: Arc<Window>,
+    /// Where the mouse is, pixels.
+    cursor: [f64; 2],
     renderer: Renderer,
     /// The picture; none while the display is dark.
     picture: Option<RgbaPanelTexture>,
@@ -85,32 +89,39 @@ impl App<'_> {
         event_loop.exit();
     }
 
-    fn work(&self, act: Act) {
-        let on = Display::Flight;
-        self.pane.work(Hand { on, act });
+    /// Something changed in the window of `stage`.
+    fn turn(&self, stage: &mut Stage, event: &WindowEvent) -> Result<(), WindowError> {
+        match event {
+            WindowEvent::RedrawRequested => stage.draw()?,
+            WindowEvent::Resized(_) => stage.window.request_redraw(),
+            WindowEvent::KeyboardInput { event, .. } => self.work(stage, pressed(event)),
+            WindowEvent::CursorMoved { position, .. } => stage.cursor = (*position).into(),
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button: MouseButton::Left,
+                ..
+            } => self.work(stage, stage.touched(stage.cursor)),
+            WindowEvent::Touch(touch) if touch.phase == TouchPhase::Started => {
+                self.work(stage, stage.touched(touch.location.into()));
+            }
+            _ => {}
+        }
+        Ok(())
     }
 
-    /// Something touches the window at `at`, pixels.
-    fn touch(&self, at: [f64; 2]) {
-        let Some(stage) = &self.stage else {
-            return;
-        };
-        if let Some(slot) = place(stage.size(), at).and_then(FlightFace::softkey_at) {
-            self.work(Act::Softkey(slot));
+    fn work(&self, stage: &Stage, act: Option<Act>) {
+        let on = stage.which;
+        if let Some(act) = act {
+            self.pane.work(Hand { on, act });
         }
     }
+}
 
-    fn key(&self, event: &KeyEvent) {
-        if event.state != ElementState::Pressed {
-            return;
-        }
-        match act(&event.logical_key) {
-            // A softkey that is held is pressed once.
-            Some(Act::Softkey(_)) if event.repeat => {}
-            Some(act) => self.work(act),
-            None => {}
-        }
-    }
+/// What a key does that goes down. A softkey that is held is pressed once.
+fn pressed(event: &KeyEvent) -> Option<Act> {
+    let goes_down = event.state == ElementState::Pressed;
+    let act = act(&event.logical_key).filter(|_| goes_down);
+    act.filter(|act| !(event.repeat && matches!(act, Act::Softkey(_))))
 }
 
 /// What a key of the keyboard does.
@@ -133,6 +144,10 @@ fn act(key: &Key) -> Option<Act> {
         NamedKey::F12 => Act::Softkey(12),
         NamedKey::ArrowUp => Act::AltimeterSetting(1),
         NamedKey::ArrowDown => Act::AltimeterSetting(-1),
+        NamedKey::ArrowRight => Act::LargeFms(1),
+        NamedKey::ArrowLeft => Act::LargeFms(-1),
+        NamedKey::PageDown => Act::SmallFms(1),
+        NamedKey::PageUp => Act::SmallFms(-1),
         _ => return None,
     })
 }
@@ -159,10 +174,14 @@ fn place(window: [u32; 2], at: [f64; 2]) -> Option<Point> {
 }
 
 impl Stage {
-    fn new(event_loop: &ActiveEventLoop) -> Result<Self, WindowError> {
+    fn new(event_loop: &ActiveEventLoop, which: Display) -> Result<Self, WindowError> {
         let [width, height] = OWN_SIZE;
+        let title = match which {
+            Display::Flight => "Sim1000",
+            Display::MultiFunction => "Sim1000, right",
+        };
         let attributes = Window::default_attributes()
-            .with_title("Sim1000")
+            .with_title(title)
             .with_inner_size(LogicalSize::new(width, height));
         let window = Arc::new(event_loop.create_window(attributes)?);
         let size = window.inner_size();
@@ -170,7 +189,9 @@ impl Stage {
         let mut renderer = pollster::block_on(renderer)?;
         renderer.set_backdrop(wgpu::Color::BLACK);
         Ok(Self {
+            which,
             window,
+            cursor: [0.0; 2],
             renderer,
             picture: None,
         })
@@ -180,13 +201,30 @@ impl Stage {
         self.window.inner_size().into()
     }
 
+    /// The softkey at `at`, pixels.
+    fn touched(&self, at: [f64; 2]) -> Option<Act> {
+        let slot = place(self.size(), at).and_then(softkey_at)?;
+        Some(Act::Softkey(slot))
+    }
+
+    /// Fetches what is new.
+    fn look(&mut self, pane: &Pane) -> Result<(), WindowError> {
+        match pane.news(self.which) {
+            News::Same => return Ok(()),
+            News::Dark => self.picture = None,
+            News::Picture(picture) => self.take(&picture)?,
+        }
+        self.window.request_redraw();
+        Ok(())
+    }
+
     /// Takes a new picture.
     fn take(&mut self, picture: &Picture) -> Result<(), WindowError> {
         let [width, height] = picture.size;
         let device = self.renderer.device();
         let texture = match self.picture.take() {
             Some(old) if [old.width(), old.height()] == picture.size => old,
-            _ => RgbaPanelTexture::new(device, "the display on the left", width, height)?,
+            _ => RgbaPanelTexture::new(device, "a display", width, height)?,
         };
         texture.upload(self.renderer.queue(), &picture.rgba)?;
         self.picture = Some(texture);
@@ -223,11 +261,13 @@ impl Stage {
 
 impl ApplicationHandler for App<'_> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.stage.is_none() {
-            match Stage::new(event_loop) {
-                Ok(stage) => self.stage = Some(stage),
-                Err(error) => self.stop(event_loop, error),
-            }
+        if !self.stages.is_empty() {
+            return;
+        }
+        let stages = self.windows.iter();
+        match stages.map(|which| Stage::new(event_loop, *which)).collect() {
+            Ok(stages) => self.stages = stages,
+            Err(error) => self.stop(event_loop, error),
         }
     }
 
@@ -237,48 +277,32 @@ impl ApplicationHandler for App<'_> {
             return;
         }
         event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + LOOK));
-        let Some(stage) = &mut self.stage else {
-            return;
-        };
-        let taken = match self.pane.news() {
-            News::Same => return,
-            News::Dark => {
-                stage.picture = None;
-                Ok(())
-            }
-            News::Picture(picture) => stage.take(&picture),
-        };
-        stage.window.request_redraw();
-        if let Err(error) = taken {
+        let pane = self.pane;
+        let looked = self
+            .stages
+            .iter_mut()
+            .try_for_each(|stage| stage.look(pane));
+        if let Err(error) = looked {
             self.stop(event_loop, error);
         }
     }
 
-    fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
-        match event {
-            WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::RedrawRequested => {
-                let drawn = self.stage.as_mut().map_or(Ok(()), Stage::draw);
-                if let Err(error) = drawn {
-                    self.stop(event_loop, error);
-                }
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        let place = self.stages.iter().position(|stage| stage.window.id() == id);
+        let Some(mut stage) = place.map(|place| self.stages.swap_remove(place)) else {
+            return;
+        };
+        if event == WindowEvent::CloseRequested {
+            // The flight goes on while there is another window.
+            if self.stages.is_empty() {
+                event_loop.exit();
             }
-            WindowEvent::Resized(_) => {
-                if let Some(stage) = &self.stage {
-                    stage.window.request_redraw();
-                }
-            }
-            WindowEvent::KeyboardInput { event, .. } => self.key(&event),
-            WindowEvent::CursorMoved { position, .. } => self.cursor = position.into(),
-            WindowEvent::MouseInput {
-                state: ElementState::Pressed,
-                button: MouseButton::Left,
-                ..
-            } => self.touch(self.cursor),
-            WindowEvent::Touch(touch) if touch.phase == TouchPhase::Started => {
-                self.touch(touch.location.into());
-            }
-            _ => {}
+            return;
+        }
+        let done = self.turn(&mut stage, &event);
+        self.stages.push(stage);
+        if let Err(error) = done {
+            self.stop(event_loop, error);
         }
     }
 }

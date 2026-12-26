@@ -10,12 +10,13 @@ use avionics_base::memory::List;
 use cockpit_link::{DeckGreeting, FromCockpit, Label, Place, Player, Power};
 use cockpit_screen::{Cockpit, CockpitError, Heard, Server};
 use sim_glass_screen::{Camera, Shown};
-use sim1000::FaceError;
+use sim1000::{FaceError, FlightFace, MultiFunctionFace};
+use sim1000_avionics::softkeys::Display;
 use tracing::{info, warn};
 
-use crate::{Beside, Left, Observation, hand};
+use crate::{Beside, Observation, Pictures, hand};
 
-/// The pixels of the display on the left when no cockpit asks for others: those of the original.
+/// The pixels of a display when no cockpit asks for others: those of the original.
 pub const OWN_SIZE: [u32; 2] = [1024, 768];
 
 /// Why the deck cannot serve a cockpit.
@@ -24,36 +25,40 @@ pub enum ServingError {
     /// Nobody can call it.
     #[error("no cockpit can call the deck")]
     Cockpit(#[from] CockpitError),
-    /// Its display cannot be drawn.
-    #[error("the display on the left cannot be drawn")]
+    /// Its displays cannot be drawn.
+    #[error("the displays cannot be drawn")]
     Face(#[from] FaceError),
     /// Its name or its places do not go into the greeting.
     #[error("the deck cannot say what it is")]
     Greeting,
 }
 
-/// The deck, its display on the left, and the way to the cockpit.
+/// The deck, its two displays, and the way to the cockpit.
 #[derive(Debug)]
 pub struct Serving<O, C: Camera> {
     beside: Beside<O>,
-    left: Left<C::Error>,
-    camera: C,
+    left: Pictures<FlightFace, C::Error>,
+    right: Pictures<MultiFunctionFace, C::Error>,
+    /// One for each display, from the left: a camera keeps what it drew of a frame for the next one.
+    cameras: [C; 2],
     server: Server,
 }
 
 impl<O: Observation, C: Camera> Serving<O, C> {
-    /// Waits for a cockpit at `address`, which only this computer can reach. `bell` is called on another
+    /// Waits for a cockpit at `address`, which only this computer can reach. The first of the `cameras` is
+    /// for the display on the left. `bell` is called on another
     /// thread whenever there is something to [attend](Self::attend) to.
     pub fn new(
         address: SocketAddr,
-        camera: C,
+        cameras: [C; 2],
         bell: impl Fn() + Send + Sync + 'static,
     ) -> Result<Self, ServingError> {
         let greeting = greeting().ok_or(ServingError::Greeting)?;
         Ok(Self {
             beside: Beside::new(),
-            left: Left::new()?,
-            camera,
+            left: Pictures::new()?,
+            right: Pictures::new()?,
+            cameras,
             server: Server::listen(address, greeting, bell)?,
         })
     }
@@ -93,41 +98,55 @@ impl<O: Observation, C: Camera> Serving<O, C> {
                 }
             }
         }
-        let cockpit = self.server.cockpit(Place::LEFT);
-        self.beside
-            .supply(cockpit.map_or(Power::Unknown, |cockpit| cockpit.power));
-        if cockpit.is_some_and(|cockpit| cockpit.paused) {
-            self.beside.pause();
+        for (place, which) in PLACES {
+            let cockpit = self.server.cockpit(place);
+            let power = cockpit.map_or(Power::Unknown, |cockpit| cockpit.power);
+            self.beside.supply(which, power);
+            if cockpit.is_some_and(|cockpit| cockpit.paused) {
+                self.beside.pause();
+            }
         }
     }
 
-    /// Shows what the display on the left has to show after the last step. This is to be called at least
-    /// twice a second. `now` is any clock that goes on while the flight stands still.
+    /// Shows what the displays have to show after the last step. This is to be called at least twice a
+    /// second. `now` is any clock that goes on while the flight stands still.
     pub fn show(&mut self, now: Duration) {
-        let wants = self.server.cockpit(Place::LEFT).and_then(wanted);
-        let size = wants.unwrap_or(OWN_SIZE);
-        let left = self.beside.left();
-        self.left.draw(left, size, now, &mut self.camera);
-        let shows = self.left.shows(self.beside.is_paused());
-        self.server.show(Place::LEFT, shows);
+        let [left, right] = [Place::LEFT, Place::RIGHT].map(|place| {
+            let wants = self.server.cockpit(place).and_then(wanted);
+            wants.unwrap_or(OWN_SIZE)
+        });
+        let is_paused = self.beside.is_paused();
+        let [for_left, for_right] = &mut self.cameras;
+        self.left.draw(self.beside.left(), left, now, for_left);
+        self.server.show(Place::LEFT, self.left.shows(is_paused));
+        self.right.draw(self.beside.right(), right, now, for_right);
+        self.server.show(Place::RIGHT, self.right.shows(is_paused));
     }
 
-    /// What the display on the left shows.
+    /// What a display shows.
     #[must_use]
-    pub fn picture(&self) -> Shown<'_> {
-        self.left.picture()
+    pub fn picture(&self, which: Display) -> Shown<'_> {
+        match which {
+            Display::Flight => self.left.picture(),
+            Display::MultiFunction => self.right.picture(),
+        }
     }
 }
+
+/// Where the displays are in the cockpit.
+const PLACES: [(Place, Display); 2] = [
+    (Place::LEFT, Display::Flight),
+    (Place::RIGHT, Display::MultiFunction),
+];
 
 fn wanted(cockpit: Cockpit) -> Option<[u32; 2]> {
     cockpit.wants.map(|size| size.map(u32::from))
 }
 
-/// What the deck says of itself. The display on the right has a place, so that its keys can be heard
-/// before it has a picture.
+/// What the deck says of itself.
 fn greeting() -> Option<DeckGreeting> {
     let mut places = List::new();
-    for place in [Place::LEFT, Place::RIGHT] {
+    for (place, _) in PLACES {
         places.push(place).ok()?;
     }
     Some(DeckGreeting {

@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use avionics_xplane::{LinkError, Sensors, Simulation, XPlane};
 use sim_glass_screen::Camera;
 use sim1000_avionics::deck::DeckError;
+use sim1000_avionics::softkeys::Display;
 use sim1000_cockpit::{Serving, ServingError};
 use tracing::info;
 
@@ -35,15 +36,16 @@ pub enum FlightError {
     Fitted,
 }
 
-/// Flies beside X-Plane until `pane` is closed. `camera` draws the pictures, and `pane` has them too.
+/// Flies beside X-Plane until `pane` is closed. The `cameras` draw the displays, from the left, and `pane`
+/// has the pictures too.
 pub fn fly_blocking<C: Camera>(
     arguments: Arguments,
-    camera: C,
+    cameras: [C; 2],
     pane: &Pane,
 ) -> Result<(), FlightError> {
     let mut sensors = Sensors::new(xplane::fitted().ok_or(FlightError::Fitted)?);
     // The loop comes round with every record, so that nobody has to ring for it.
-    let mut serving = Serving::new(arguments.cockpit, camera, || {})?;
+    let mut serving = Serving::new(arguments.cockpit, cameras, || {})?;
     let mut xplane = XPlane::open(arguments.xplane)?;
     info!(cockpit = %serving.address(), xplane = %arguments.xplane, "waits");
     let begun = Instant::now();
@@ -65,11 +67,14 @@ pub fn fly_blocking<C: Camera>(
         if xplane::is_paused(heard.simulation) {
             serving.beside().pause();
         }
-        journal.note(serving.beside().left());
+        let beside = serving.beside();
+        journal.note(beside.left(), beside.right());
         if drawn.is_none_or(|at| at.elapsed() >= PICTURE) {
             drawn = Some(Instant::now());
             serving.show(begun.elapsed());
-            pane.show(serving.picture());
+            for which in Display::ALL {
+                pane.show(which, serving.picture(which));
+            }
         }
     }
     Ok(())
