@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The course on the compass: its pointer with the bar of the deviation, the mark to or from a station, the
+//! scale, the name of the source and the box with the figures.
+//!
+//! Places and sizes are derived: measured in 02177-03b#fig-4-1 for the double pointer, and in #fig-2-16
+//! and #fig-2-24 for the single one, which have the original size, to about half a unit.
+//!
+//! Not here yet: the phase of the flight, the distance beside the course, and what stands there while the
+//! crew itself selects the course of a waypoint.
+
+use sim_glass::{Canvas, FaceId, Point, Rect, Rgba8, Text, pt};
+use sim1000_avionics::navigation_source::{Course, Leads, Source};
+use sim1000_avionics::radios::Which;
+
+use super::{CENTRE, DEGREES, HDG, SELECTED};
+use crate::colours::{BOX as BOX_GROUND, FIGURES, GREEN, IN_POINTER, MAGENTA};
+
+/// The box with the figures.
+const BOX: Rect = Rect::new(551.8, SELECTED.y, 88.5, SELECTED.h);
+/// The name of the source.
+const NAME: Text = Text::new(FaceId::Regular, 13.8, GREEN);
+const NAME_AT: Point = pt(CENTRE.x - 44.0, CENTRE.y - 35.5);
+
+/// How far the two dots on each side are from the middle; the second one is a deviation of one.
+const DOTS: [f32; 2] = [31.4, 62.8];
+const DOT: f32 = 4.2;
+/// How far the bar goes to a side. Basis: assumed; no figure shows it farther out than here.
+pub(super) const STOP: f32 = 80.0;
+
+/// Along the pointer from the middle: its tip, the foot of its head, the end of the piece behind it, the
+/// half of the bar, and both ends of the piece at the tail.
+const TIP: f32 = 129.0;
+const HEAD: f32 = 113.8;
+const NEAR: f32 = 59.5;
+const BAR: f32 = 54.5;
+const TAIL: [f32; 2] = [60.5, 128.5];
+/// Half the width of the head, and the width of the single line.
+const HALF: f32 = 15.3;
+const LINE: f32 = 5.0;
+/// The double line: half of what is between the middles of its two lines, and how wide each is.
+const DOUBLE: f32 = 4.0;
+const EACH: f32 = 3.2;
+/// The mark to or from a station: its foot and its tip from the middle, and half its foot.
+const MARK: [f32; 2] = [60.0, 71.5];
+const MARK_HALF: f32 = 10.8;
+
+/// Magenta for what comes from the satellites, green for what comes from a station.
+const fn colour(source: Source) -> Rgba8 {
+    match source {
+        Source::Satellites => MAGENTA,
+        Source::Radio(_) => GREEN,
+    }
+}
+
+const fn name(course: &Course) -> &'static str {
+    match (course.source, course.is_localizer) {
+        (Source::Satellites, _) => "GPS",
+        (Source::Radio(Which::First), false) => "VOR1",
+        (Source::Radio(Which::Second), false) => "VOR2",
+        (Source::Radio(Which::First), true) => "LOC1",
+        (Source::Radio(Which::Second), true) => "LOC2",
+    }
+}
+
+/// The name of the source and the box, which say nothing of the heading and stay without one.
+pub(super) fn figures(canvas: &mut Canvas<'_>, course: &Course) {
+    let colour = colour(course.source);
+    canvas.text(NAME_AT, NAME.coloured(colour), name(course));
+    canvas.rounded(BOX, 5.0, Some(BOX_GROUND), None);
+    let y = BOX.centre().y;
+    let label = match course.source {
+        Source::Satellites => "DTK",
+        Source::Radio(_) => "CRS",
+    };
+    canvas.text(pt(BOX.x + 3.0, y), HDG, label);
+    let degrees = format!("{:03}\u{b0}", course.degrees);
+    let right = pt(BOX.right() - 2.0, y - 1.0);
+    canvas.text(right, DEGREES.coloured(colour), &degrees);
+}
+
+/// The pointer and the scale, turned `angle` degrees to the right of the heading.
+pub(super) fn pointer(canvas: &mut Canvas<'_>, course: &Course, angle: f32) {
+    let colour = colour(course.source);
+    let is_double = course.source == Source::Radio(Which::Second);
+    canvas.placed(CENTRE, angle.to_radians(), |canvas| {
+        for dot in DOTS {
+            for side in [-1.0, 1.0] {
+                canvas.ring(pt(side * dot, 0.0), DOT, 1.3, FIGURES);
+            }
+        }
+        if is_double {
+            head_of_two(canvas, colour);
+            two(canvas, 0.0, TAIL, colour);
+        } else {
+            let corners = [pt(0.0, -TIP), pt(HALF, -HEAD), pt(-HALF, -HEAD)];
+            canvas.polygon(&corners, colour);
+            canvas.line(pt(0.0, -HEAD), pt(0.0, -NEAR), LINE, colour);
+            let [from, to] = TAIL;
+            canvas.line(pt(0.0, from), pt(0.0, to), LINE, colour);
+        }
+        if let Some(leads) = course.leads {
+            mark(canvas, leads, colour);
+        }
+        if let Some(deviation) = course.deviation {
+            let [_, one] = DOTS;
+            let x = (deviation as f32 * one).clamp(-STOP, STOP);
+            if is_double {
+                two(canvas, x, [-BAR, BAR], colour);
+            } else {
+                canvas.line(pt(x, -BAR), pt(x, BAR), LINE, colour);
+            }
+        }
+    });
+}
+
+/// The mark, whose tip shows the way to the station along the course.
+fn mark(canvas: &mut Canvas<'_>, leads: Leads, colour: Rgba8) {
+    let way = match leads {
+        Leads::To => -1.0,
+        Leads::From => 1.0,
+    };
+    let [foot, tip] = MARK.map(|along| along * way);
+    let corners = [pt(0.0, tip), pt(MARK_HALF, foot), pt(-MARK_HALF, foot)];
+    canvas.polygon(&corners, colour);
+}
+
+/// Two lines beside `x` with closed ends, from one place along the pointer to another.
+fn two(canvas: &mut Canvas<'_>, x: f32, [from, to]: [f32; 2], colour: Rgba8) {
+    let inset = EACH / 2.0;
+    let (top, foot) = (from + inset, to - inset);
+    let corners = [
+        pt(x - DOUBLE, top),
+        pt(x + DOUBLE, top),
+        pt(x + DOUBLE, foot),
+        pt(x - DOUBLE, foot),
+    ];
+    canvas.edged_polygon(&corners, IN_POINTER, EACH, colour);
+}
+
+/// The head of the double pointer, through which the card is seen, in one with the two lines behind it.
+fn head_of_two(canvas: &mut Canvas<'_>, colour: Rgba8) {
+    let (inside, foot) = (HEAD - EACH / 2.0, -NEAR - EACH / 2.0);
+    let line = Rect::new(-DOUBLE, -inside, 2.0 * DOUBLE, inside + foot);
+    canvas.fill(line, IN_POINTER);
+    let (tip, half) = (TIP - 4.0, HALF - 1.8);
+    let corners = [
+        pt(0.0, -tip),
+        pt(half, -inside),
+        pt(DOUBLE, -inside),
+        pt(DOUBLE, foot),
+        pt(-DOUBLE, foot),
+        pt(-DOUBLE, -inside),
+        pt(-half, -inside),
+    ];
+    canvas.outline(&corners, EACH, colour);
+}
+
+#[cfg(test)]
+mod tests;
