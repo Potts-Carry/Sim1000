@@ -727,7 +727,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | EIS-003 | 02177-03b#s3 | Green band: normal range; amber band: caution; red band: warning; white or no band: outside normal, not yet caution or warning. | std | sourced | medium |
 | EIS-004 | 02177-03b#s3 | A value flashes as long as it is in the caution range or in the warning range. | std | sourced | medium |
 | EIS-005 | 02177-03b#s3 | Invalid or missing sensor data: red X across that gauge. | std | sourced | medium |
-| EIS-006 | 02177-03b#s3-1 | Engine page, order from the top: RPM; FFLOW GPH; Oil PRES; Oil TEMP; EGT; Fuel QTY GAL; ENG HRS; Electrical. No VAC with the electronic standby instrument, which is standard (02177-03a#s3; 'Record of Revisions' of 02177-03b) | std | sourced | medium |
+| EIS-006 | 02177-03b#fig-3-3 | Engine page, order from the top: RPM; FFLOW GPH; Oil PRES; Oil TEMP; EGT; Fuel QTY GAL; ENG HRS; Electrical. No VAC with the electronic standby instrument, which is standard ('Record of Revisions' of 02177-03b) | std | sourced | medium |
 | EIS-007 | 02177-03b#fig-3-3 | Engine page has no page title; group words "Fuel QTY GAL" and "Electrical" in white (Figure 3-3). | std | sourced | medium |
 | EIS-008 | 02177-03b#s3-1 | Tachometer bands as drawn: white to 2100, green 2100 to 2500, white to 2700, red from 2700 to 3000. | std | derived | medium |
 | EIS-009 | 02177-03b#s3-1 | Oil pressure bands as drawn: a red low band, green 50 to 90, a red high band from 115 (Figure 3-3 has no numbers here); the text of the guide names a caution band and the figure has none. | std | assumed | medium |
@@ -745,14 +745,14 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | EIS-022 | 02177-03b#s3-1 | Fuel quantity, label Fuel QTY GAL: one bar for both tanks, figures 0 10 20 F, pointer L above and R below. | std | sourced | medium |
 | EIS-023 | 02177-03b#s3-1 | Engine hours, label ENG HRS with one decimal ("0001.0"): time the engine has been in service. | std | sourced | medium |
 | EIS-024 | 02177-03b#s3-1 | Electrical group: "M Bus E" over "28.0 Volts 28.0" (main bus left, essential bus right). | std | sourced | medium |
-| EIS-025 | 02177-03a#fig-3-2 | Electrical group: "M Battery S" over "+11.0 Amps +3.0" (main battery left, standby battery right), with sign, one decimal (02177-03a#s3-1; 02177-03b#s3-1 shows an older figure without the decimal) | std | sourced | medium |
+| EIS-025 | 02177-03b#fig-3-3 | Electrical group: "M Battery S" over the amperes of both batteries and "Amps" between them, main battery left, standby battery right, with sign and one decimal | std | derived | medium |
 | EIS-026 | 02177-03b#s3-1-engine-display | Softkeys level 2 after Engine: Engine, Lean, System; Back returns to the main level. | std | sourced | medium |
 | EIS-027 | 02177-03b#s3-1-engine-display | Softkey Engine (level 2): shows the normal engine page. | std | sourced | medium |
 | EIS-028 | 02177-03b#tab-3-1 | Softkey Lean: shows the leaning page and its softkeys CYL SLCT and Assist. | std | sourced | medium |
 | EIS-029 | 02177-03b#tab-3-1 | Softkey CYL SLCT: selects the next cylinder. | std | sourced | medium |
 | EIS-030 | 02177-03b#tab-3-1 | Softkey Assist: turns leaning assistance on and off. | std | sourced | medium |
 | EIS-031 | 02177-03b#tab-3-1 | Softkey System: shows the system page and its softkeys RST Fuel and GAL REM. | std | sourced | medium |
-| EIS-032 | 02177-03b#s3-1-engine-display | Softkey RST Fuel: sets fuel remaining to zero and fuel used to zero, every time (02177-03b#s3-1-resetting-the-fuel-totalizer, 02177-03a#s3-1-resetting-the-fuel-totalizer); the pilot then chooses the load | std | sourced | medium |
+| EIS-032 | 02177-03b#s3-1-engine-display | Softkey RST Fuel: sets fuel remaining to zero and fuel used to zero, every time (02177-03b#s3-1-resetting-the-fuel-totalizer); the pilot then chooses the load | std | sourced | medium |
 | EIS-033 | 02177-03b#tab-3-1 | Softkey GAL REM: shows the softkeys of the totalizer. | std | sourced | medium |
 | EIS-034 | 02177-03b#tab-3-1 | Softkey -10 GAL: 10 gallons less remaining. | std | sourced | medium |
 | EIS-035 | 02177-03b#tab-3-1 | Softkey -1 GAL: 1 gallon less remaining. | std | sourced | medium |
@@ -768,7 +768,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | EIS-045 | 02177-03b#s3-1-monitoring-the-desired-cylinders-egt-and-cht | Assist on: the cylinder with the hottest exhaust is selected and its temperature shown under the graph. | std | sourced | medium |
 | EIS-046 | 02177-03b#s3-1-monitoring-the-desired-cylinders-egt-and-cht | Assist: the difference between peak and present temperature (DPEAK) of the selected cylinder stands beside the temperature ("△Peak -35°F"). | std | sourced | medium |
 | EIS-047 | 02177-03b#s3-1-monitoring-the-desired-cylinders-egt-and-cht | Assist: a cyan line over each column marks its peak once found. | std | sourced | medium |
-| EIS-048 | 02177-03b#s3-1-monitoring-the-desired-cylinders-egt-and-cht | Assist ends when its softkey is pressed again, and not when another page is chosen (02177-03a#s3-1-monitoring-the-desired-cylinders-egt-and-cht; 02177-03b#s3-1-monitoring-the-desired-cylinders-egt-and-cht has the older text); peak lines and DPEAK go, the hottest cylinder is sought again. | std | sourced | medium |
+| EIS-048 | 02177-03b#s3-1-monitoring-the-desired-cylinders-egt-and-cht | Assist ends when its softkey is pressed again or another page is chosen; peak lines and DPEAK go, the hottest cylinder is sought again. | std | sourced | medium |
 | EIS-049 | 02177-03b#s3-1-fuel-calculations | Fuel used and range come from the displayed fuel remaining and the fuel flow since the last reset; the tank gauges are not used. | std | sourced | medium |
 | EIS-050 | 02177-03b#s3-1-fuel-calculations | The range takes heading and wind into account. | std | sourced | medium |
 | EIS-051 | 02177-03b#s3-1-resetting-the-fuel-totalizer | Fuel range ring on the map: solid green circle, range until all remaining fuel is used. | std | sourced | medium |
@@ -3908,7 +3908,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 
 | id | source | requirement | gear | basis | level |
 |---|---|---|---|---|---|
-| EIS-019 | 02177-03b#s3-1 | Vacuum, label VAC: pressure of the standby vacuum pump; green band 4.5 to 5.5 inHg (Figure 3-3 has no numbers here). Not shown when the electronic standby instrument is installed (02177-03a#s3) | opt: vacuum-driven standby gyro | assumed | medium |
+| EIS-019 | 02177-03b#s3-1 | Vacuum, label VAC: pressure of the standby vacuum pump; green band 4.5 to 5.5 inHg (Figure 3-3 has no numbers here). Not shown when the electronic standby instrument is installed ('Record of Revisions' of 02177-03b) | opt: vacuum-driven standby gyro | assumed | medium |
 | EIS-066 | 02177-03b#fig-3-3 | Vacuum: the scale runs from 3 to 7 inches of mercury (Figure 3-3 has no numbers here). | opt: vacuum-driven standby gyro | assumed | medium |
 | ANN-035 | 02177-03b#caution-annunciations | Caution 'LOW VACUUM': single chime; only in aircraft without the electronic standby instrument. | opt: vacuum-driven standby gyro | sourced | high |
 
