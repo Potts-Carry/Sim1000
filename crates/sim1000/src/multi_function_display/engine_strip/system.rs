@@ -10,10 +10,10 @@ use super::{ENDS, FIGURES, LABEL, around, cross, heading};
 
 /// The line of the gauge for the tanks, which is lower than on the other page.
 pub(super) const TANKS: f32 = 544.5;
-/// Where a label begins.
-pub(super) const LEFT: f32 = 14.0;
-/// The field of the figures.
-const WIDTH: f32 = 44.0;
+/// Where a label begins: under the end of the line beside "Fuel Calc", as in 02177-03b#fig-3-14.
+pub(super) const LEFT: f32 = 12.0;
+/// The field of the figures, which ends before it reaches the longest label.
+const WIDTH: f32 = 40.0;
 const HEIGHT: f32 = 17.0;
 
 /// The label of the fuel flow.

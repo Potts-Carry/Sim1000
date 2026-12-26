@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use sim_glass::Faces;
 use sim1000_avionics::engine_strip::StripPage;
 
 use super::super::tests::{crosses, figure, place, pointer, seen, tips, words};
@@ -85,4 +86,16 @@ fn what_is_not_known_is_crossed_out_and_what_flashes_is_dark() {
     let seen = seen(dark);
     assert!(!words(&seen).iter().any(|word| word == "72.6"));
     assert_eq!(crosses(&seen), 0);
+}
+
+/// [2: EIS-012]
+#[test]
+fn the_longest_label_stays_clear_of_its_figures_and_of_the_cross() {
+    let faces = Faces::load().unwrap();
+    let width = |style: sim_glass::Text, text| faces.width(style.face, style.size, text).unwrap();
+    let end = LEFT + width(LABEL, FLOW);
+    let figures = ENDS[1] - width(FIGURES, "10.5");
+    let field = ENDS[1] - WIDTH;
+    assert!(figures - end > 3.0, "{end} {figures}");
+    assert!(field - end > 3.0, "{end} {field}");
 }
