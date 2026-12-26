@@ -101,6 +101,26 @@ impl Flight {
 
 /// [2: PFD-210] [2: PFD-249]
 #[test]
+fn the_window_of_the_references_closes_and_cannot_be_opened() {
+    let mut flight = Flight {
+        unit: FlightUnit::new(Time::START),
+        now: Time::START,
+    };
+    flight.at(0.0, "");
+    flight.at(0.0, "TMR/REF");
+    assert!(flight.unit.shown().references.is_some());
+    flight.at(40.0, "");
+    assert!(flight.unit.shown().references.is_none());
+    flight.at(40.0, "TMR/REF");
+    flight.at(40.0, "");
+    assert!(flight.unit.shown().references.is_none());
+    flight.at(0.0, "");
+    flight.at(0.0, "TMR/REF");
+    assert!(flight.unit.shown().references.is_some());
+}
+
+/// [2: PFD-210] [2: PFD-249]
+#[test]
 fn the_window_closes_and_the_keys_of_what_is_gone_do_nothing() {
     let mut flight = Flight {
         unit: FlightUnit::new(Time::START),

@@ -4,6 +4,7 @@ use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::utility::{Came, Words};
 
 use super::*;
+use crate::colours::CYAN;
 use crate::seen::{instrument, texts};
 
 fn came(number: usize, words: &str) -> Option<Came> {

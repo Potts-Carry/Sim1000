@@ -141,4 +141,7 @@ PFD-249	the guide lists what goes and says that the softkeys of it are disabled,
 PFD-250	the guide says that the vector is not shown at a constant speed, and neither from which change on it is one nor how the acceleration is found; unsmoothed the line would jump with every measurement, and where the scale has no speed there is no place to point to
 PFD-251	the figure shows the white end at 85 kt and the green begin at 48; the guide leaves the other speeds to the flight manual, and they are those of the simulator's aircraft; that the solid red begins where the scale does and ends at the white is chosen
 PFD-252	the guide shows red and white stripes and white figures on red, and not how the stripes move; a warning that has come true is not taken back to the colour of a caution
+PFD-253	the figure is of another aircraft of the series and leaves VR out, which the table of the labels has second; it shows the cursor on a switch and not on a speed; the guide names no end of the cursor and none of the values
+PFD-254	the guide leaves the speeds to the flight manual; these are those of the simulator's aircraft; that all are on follows the figure of the tape, and what lasts over a loss of power the guide does not say
+PFD-255	the guide holds the bug of the altitude at the edge and says nothing of these; it shows no picture of the list
 CNS-197	the guide says that the key Back leads to the modes and that an entry ends after ten seconds; it does not say what becomes of the digits when their level is left, and an entry that nobody sees was not wanted

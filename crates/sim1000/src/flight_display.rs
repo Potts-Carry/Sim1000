@@ -7,7 +7,9 @@ mod alerts;
 mod altitude;
 mod attitude;
 mod compass;
+mod corner;
 mod navigation_status;
+mod references;
 mod speeds;
 mod tape;
 mod transponder;
@@ -56,7 +58,7 @@ impl FlightFace {
             attitude::draw(canvas, scales, &shown.attitude)
         })?;
         let airspeed = instrument(&mut self.buffers, airspeed::FIELD, |canvas| {
-            airspeed::draw(canvas, scales, shown.airspeed, shown.airspeed_trend)
+            airspeed::draw(canvas, scales, shown)
         })?;
         let speeds = instrument(&mut self.buffers, speeds::FIELD, |canvas| {
             speeds::draw(canvas, shown);
@@ -104,8 +106,14 @@ impl FlightFace {
             transponder,
         ];
         if let Some(window) = &shown.alerts {
-            scenes.push(instrument(&mut self.buffers, alerts::FIELD, |canvas| {
+            scenes.push(instrument(&mut self.buffers, corner::FIELD, |canvas| {
                 alerts::draw(canvas, window);
+                Ok(())
+            })?);
+        }
+        if let Some(cursor) = shown.references {
+            scenes.push(instrument(&mut self.buffers, corner::FIELD, |canvas| {
+                references::draw(canvas, &shown.reference_speeds, cursor);
                 Ok(())
             })?);
         }
