@@ -131,3 +131,68 @@ fn on_the_other_display_the_knob_is_pushed_first() {
     flown.work(on, &[Act::SmallFms(2)]);
     assert_eq!(flown.right(), [false; 3]);
 }
+
+/// On the page the menu needs no cursor, and what it asks does not either.
+///
+/// [2: FPL-203] [2: FPL-199]
+#[test]
+fn on_the_page_the_menu_works_without_a_cursor() {
+    let mut flown = Flown::new();
+    let on = Display::MultiFunction;
+    flown.work(on, &[Act::FlightPlan, Act::PushFms]);
+    flown.work(on, &ENTER_B);
+    flown.work(on, &[Act::PushFms, Act::Menu, Act::Enter]);
+    assert_eq!((flown.right(), flown.points()), ([true, false, true], 1));
+    // A push of the knob takes it away and brings no cursor.
+    flown.work(on, &[Act::PushFms]);
+    assert_eq!(flown.right(), [true, false, false]);
+    // Either ring goes to the other answer, and not to another page.
+    for ring in [Act::LargeFms(1), Act::SmallFms(1)] {
+        flown.work(on, &[Act::Menu, Act::Enter, ring]);
+        assert_eq!(flown.right(), [true, false, true]);
+        flown.work(on, &[Act::Enter]);
+        assert_eq!((flown.right(), flown.points()), ([true, false, false], 1));
+    }
+    flown.work(on, &[Act::Menu, Act::Enter, Act::Enter]);
+    assert_eq!((flown.right(), flown.points()), ([true, false, false], 0));
+    // Nothing is left to do: the menu stays.
+    flown.work(on, &[Act::Menu, Act::Enter]);
+    let shown = flown.deck.multi_function_display().unwrap().unit.shown();
+    assert!(shown.menu.is_some_and(|menu| menu.chosen().is_none()));
+}
+
+/// [2: FPL-203] [2: FPL-153]
+#[test]
+fn on_the_flight_display_the_window_has_the_menu() {
+    let mut flown = Flown::new();
+    let on = Display::Flight;
+    let menu = |flown: &Flown| {
+        let shown = flown.deck.flight_display().unwrap().unit.shown();
+        (
+            shown.plan.and_then(|plan| plan.menu).is_some(),
+            shown.references.is_some(),
+        )
+    };
+    flown.work(on, &[Act::Menu]);
+    assert_eq!(menu(&flown), (false, false));
+    flown.work(on, &[Act::FlightPlan]);
+    flown.work(on, &ENTER_B);
+    flown.work(on, &[Act::Menu]);
+    assert_eq!(menu(&flown), (true, false));
+    // A push of the knob leads back to the window.
+    flown.work(on, &[Act::PushFms]);
+    assert_eq!(
+        (menu(&flown), flown.left()),
+        ((false, false), [true, true, false])
+    );
+    flown.work(on, &[Act::Menu, Act::Enter]);
+    assert_eq!((menu(&flown), flown.left()), ((false, false), [true; 3]));
+    flown.work(on, &[Act::Enter]);
+    assert_eq!((flown.left(), flown.points()), ([true, true, false], 0));
+    // It goes with the window.
+    flown.work(on, &[Act::Menu, Act::FlightPlan, Act::FlightPlan]);
+    assert_eq!(
+        (menu(&flown), flown.left()),
+        ((false, false), [true, true, false])
+    );
+}

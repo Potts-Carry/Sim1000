@@ -11,9 +11,8 @@ use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::speed_references::{Field, OF_THE_172S, Reference, ReferencesWindow, Speed};
 
 use super::corner::{self, FIELD, WORDS};
-use super::{flight_id, timer};
+use super::{flight_id, menu, timer};
 
-mod menu;
 mod minimum;
 use crate::colours::{BLACK, CYAN, GREEN};
 
@@ -37,8 +36,8 @@ const UNIT: Text = Text::new(FaceId::Regular, 9.0, CYAN).right();
 
 /// Draws the window.
 pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay, window: &ReferencesWindow) {
-    if let Some(menu) = &window.menu {
-        menu::draw(canvas, menu);
+    if let Some(open) = &window.menu {
+        menu::draw(canvas, open);
         return;
     }
     corner::draw(canvas, "References");

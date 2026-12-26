@@ -3,6 +3,7 @@
 extern crate std;
 
 mod displays;
+mod menu;
 
 use std::boxed::Box;
 use std::string::String;

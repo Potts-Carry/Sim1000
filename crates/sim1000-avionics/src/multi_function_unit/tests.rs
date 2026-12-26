@@ -391,7 +391,7 @@ fn the_menu_opens_by_its_key_and_goes_by_the_key_that_takes_back_or_a_push() {
         let mut tried = Tried::new();
         tried.after(STEP, &[Act::SmallFms(1), Act::Menu]);
         let menu = tried.unit.shown().menu.unwrap();
-        let first = menu.options[0].unwrap();
+        let first = menu.options().next().unwrap();
         assert_eq!((first.label, first.is_available), ("Map Settings", false));
         assert_eq!(tried.window(), None, "the knob is the menu's now");
         let page = tried.page();

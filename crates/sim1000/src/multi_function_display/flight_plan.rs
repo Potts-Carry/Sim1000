@@ -15,6 +15,7 @@ use super::named_box::{self, GROUND};
 use super::utility;
 use crate::colours::{CYAN, LABEL, WHITE};
 use crate::plan_list::{self, Places};
+use crate::scroll_bar::Bar;
 
 /// The right part of the page, beside the map.
 pub(super) const FIELD: Rect = Rect::new(
@@ -49,9 +50,11 @@ const PLACES: Places = Places {
     altitude: Some(985.6),
     bracket: [603.5, 5.0, 620.0],
     head: [612.0, 6.5],
-    bar_x: 1011.0,
-    bar: [166.0, 486.0],
-    thumb: [5.0, 13.0],
+    bar: Bar {
+        x: 1011.0,
+        ends: [166.0, 486.0],
+        thumb: [5.0, 13.0],
+    },
     names: Text::new(FaceId::Regular, 15.0, CYAN).left(),
     values: VALUE,
     units: VALUE.sized(11.0),

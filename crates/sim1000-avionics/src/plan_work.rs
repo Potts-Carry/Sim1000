@@ -4,15 +4,17 @@
 //! waypoint by its name, and what is asked and said there.
 //!
 //! Not here yet: the lists of waypoints that the knob opens the other way round, the waypoints of a
-//! database and with them the airports where the plan begins and ends, the menu, and what one display says when
-//! the other has changed the plan.
+//! database and with them the airports where the plan begins and ends, most of what the menu offers, and what
+//! one display says when the other has changed the plan.
 
-use avionics_base::command::carry_out;
+use avionics_base::command::{Decide, carry_out};
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{NavPoint, PointKind};
 use avionics_plan::{Here, LegId, PlanCommand, PlanRefusal};
 
 use crate::flight_plan::{FlightPlan, Navigation};
+use crate::menu::{Menu, MenusError};
+use crate::pages::Group;
 use crate::plan_list::spots;
 use crate::user_page::Entry;
 use crate::user_points::{UserPoint, UserPoints};
@@ -26,6 +28,42 @@ pub(crate) enum Spot {
     Room,
 }
 
+/// The page with the active flight plan, the first of its group.
+pub(crate) const ACTIVE_PLAN: &str = "Active Flight Plan";
+
+/// What the menu does with the whole plan.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlanOption {
+    /// It is flown the other way.
+    Invert,
+    /// Everything goes out of it, and no leg is flown any more.
+    Delete,
+}
+
+impl PlanOption {
+    /// What the option with this label does. None: nothing yet.
+    pub(crate) fn of(label: &str) -> Option<Self> {
+        match label {
+            "Invert Flight Plan" => Some(Self::Invert),
+            "Delete Flight Plan" => Some(Self::Delete),
+            _ => None,
+        }
+    }
+
+    const fn command(self) -> PlanCommand {
+        match self {
+            Self::Invert => PlanCommand::Invert,
+            Self::Delete => PlanCommand::Clear,
+        }
+    }
+
+    /// Whether the plan allows it now.
+    pub(crate) fn is_available(self, navigation: &Navigation) -> bool {
+        let (command, here) = (self.command(), Here::default());
+        navigation.decide(&command, &here).is_ok()
+    }
+}
+
 /// What is asked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlanQuestion {
@@ -33,6 +71,8 @@ pub enum PlanQuestion {
     Make(Ident),
     /// Whether to take the point of this name out of the plan.
     Remove(Ident),
+    /// Whether to do this with the whole plan.
+    Whole(PlanOption),
 }
 
 /// Why the plan stays as it is.
@@ -77,6 +117,7 @@ enum Step {
     Entry(Entry),
     Make(Ident, bool),
     Remove(LegId, Ident, bool),
+    Whole(PlanOption, bool),
     Fault(PlanFault),
 }
 
@@ -87,6 +128,8 @@ pub(crate) struct PlanWork {
     /// Where the crew has put the cursor. None before that, and where the plan has lost that leg.
     spot: Option<Spot>,
     step: Step,
+    /// The menu of the window of the flight display. The other display has one for all its pages.
+    menu: Option<Menu>,
 }
 
 impl PlanWork {
@@ -99,9 +142,10 @@ impl PlanWork {
         };
     }
 
-    /// Pushes the knob: the cursor comes, or goes with whatever was not confirmed.
+    /// Pushes the knob: the cursor comes, or goes with whatever was not confirmed. What the menu asks without a
+    /// cursor goes too, and none comes, which is assumed.
     pub(crate) fn push(&mut self) {
-        if self.has_cursor {
+        if self.is_working() {
             self.leave();
         } else {
             self.open();
@@ -116,6 +160,41 @@ impl PlanWork {
     /// Whether the knobs belong to the list.
     pub(crate) const fn has_cursor(&self) -> bool {
         self.has_cursor
+    }
+
+    /// Whether the knobs and keys belong to it: there is a cursor, or something is asked or said without one.
+    pub(crate) fn is_working(&self) -> bool {
+        self.has_cursor || self.step != Step::Nothing
+    }
+
+    /// Opens the menu of the window. One that is open stays as it is, and what was entered and not confirmed
+    /// is lost. Basis of both: assumed, as with the references. That it offers what that of the page does is
+    /// assumed too.
+    pub(crate) fn open_menu(&mut self, navigation: &Navigation) -> Result<(), MenusError> {
+        if self.has_cursor && self.menu.is_none() {
+            self.step = Step::Nothing;
+            let is_available = |label: &str| {
+                PlanOption::of(label).is_some_and(|option| option.is_available(navigation))
+            };
+            let menu = Menu::of(Group::FlightPlan.name(), ACTIVE_PLAN, is_available)?;
+            self.menu = Some(menu);
+        }
+        Ok(())
+    }
+
+    /// Closes the menu and leaves the window.
+    pub(crate) const fn close_menu(&mut self) {
+        self.menu = None;
+    }
+
+    /// The menu of the window, if it is open.
+    pub(crate) const fn menu(&self) -> Option<Menu> {
+        self.menu
+    }
+
+    /// Asks whether to do what the menu offers.
+    pub(crate) const fn ask(&mut self, option: PlanOption) {
+        self.step = Step::Whole(option, true);
     }
 
     /// Where the cursor stands now.
@@ -135,7 +214,7 @@ impl PlanWork {
     /// Turns the large ring: to another letter of an entry, and otherwise to another line. It stops at the
     /// first and at the last. Basis of that: assumed, as with the pages.
     pub(crate) fn large(&mut self, clicks: i8, navigation: &Navigation) {
-        if self.answer(clicks) {
+        if self.choose(clicks) {
             return;
         }
         match &mut self.step {
@@ -154,7 +233,7 @@ impl PlanWork {
     /// Turns the small ring: it chooses the letter at the cursor of an entry. In the list the first click
     /// opens an empty entry and does nothing else. Basis of that: assumed, as with the window of the page groups.
     pub(crate) fn small(&mut self, clicks: i8) {
-        if clicks == 0 || self.answer(clicks) || !self.has_cursor {
+        if clicks == 0 || self.choose(clicks) || !self.has_cursor {
             return;
         }
         match &mut self.step {
@@ -168,10 +247,15 @@ impl PlanWork {
         }
     }
 
-    /// Highlights the other answer. False: nothing is asked.
-    fn answer(&mut self, clicks: i8) -> bool {
-        let (Step::Make(_, is_yes) | Step::Remove(_, _, is_yes)) = &mut self.step else {
-            return false;
+    /// Highlights another option of the menu, or the other answer. False: there is neither.
+    fn choose(&mut self, clicks: i8) -> bool {
+        if let Some(menu) = &mut self.menu {
+            menu.turn(clicks);
+            return true;
+        }
+        let is_yes = match &mut self.step {
+            Step::Make(_, is_yes) | Step::Remove(_, _, is_yes) | Step::Whole(_, is_yes) => is_yes,
+            Step::Nothing | Step::Entry(_) | Step::Fault(_) => return false,
         };
         match clicks {
             0 => {}
@@ -184,6 +268,14 @@ impl PlanWork {
     /// Confirms what is entered or highlighted, with the aircraft `here`. A waypoint of the crew that is not
     /// there is made first, where the aircraft is; while that is not known none is made, which is assumed.
     pub(crate) fn enter(&mut self, points: &mut UserPoints, plan: &mut FlightPlan, here: Here) {
+        if let Some(menu) = &self.menu {
+            // It stays while nothing in it can be chosen.
+            if let Some(option) = menu.chosen().and_then(PlanOption::of) {
+                self.menu = None;
+                self.ask(option);
+            }
+            return;
+        }
         match core::mem::take(&mut self.step) {
             Step::Entry(entry) => {
                 let ident = entry.ident();
@@ -199,7 +291,9 @@ impl PlanWork {
                 }
             }
             Step::Remove(id, _, true) => self.remove(id, plan, here),
-            Step::Make(..) | Step::Remove(..) | Step::Fault(_) | Step::Nothing => {}
+            Step::Whole(option, true) => self.carry_out(&option.command(), plan, here),
+            Step::Make(..) | Step::Remove(..) | Step::Whole(..) => {}
+            Step::Fault(_) | Step::Nothing => {}
         }
     }
 
@@ -238,10 +332,10 @@ impl PlanWork {
         }
     }
 
-    /// Takes back: a window closes. Otherwise it asks whether to take out the point at the cursor. False: there
+    /// Takes back: a menu or a window closes. Otherwise it asks whether to take out the point at the cursor. False: there
     /// is nothing for it to do.
     pub(crate) fn clear(&mut self, navigation: &Navigation) -> bool {
-        if core::mem::take(&mut self.step) != Step::Nothing {
+        if self.menu.take().is_some() || core::mem::take(&mut self.step) != Step::Nothing {
             return true;
         }
         let Some(Spot::Leg(id)) = self.spot(navigation) else {
@@ -271,6 +365,7 @@ impl PlanWork {
             Step::Fault(fault) => return Some(PlanWindow::Fault(fault)),
             Step::Make(ident, is_yes) => (PlanQuestion::Make(ident), is_yes),
             Step::Remove(_, ident, is_yes) => (PlanQuestion::Remove(ident), is_yes),
+            Step::Whole(option, is_yes) => (PlanQuestion::Whole(option), is_yes),
         };
         Some(PlanWindow::Question { what, is_yes })
     }

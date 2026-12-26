@@ -12,6 +12,7 @@ use sim1000_avionics::plan_list::PlanList;
 use super::corner::{self, EDGE_WIDTH, FIELD};
 use crate::colours::{CYAN, WHITE};
 use crate::plan_list::{self, Places};
+use crate::scroll_bar::Bar;
 
 /// The line below the name of the plan.
 const RULE: f32 = FIELD.y + 50.0;
@@ -34,9 +35,11 @@ const PLACES: Places = Places {
     altitude: None,
     bracket: [FIELD.x + 3.0, 5.0, FIELD.x + 19.0],
     head: [FIELD.x + 12.0, 6.5],
-    bar_x: FIELD.x + 294.5,
-    bar: [FIELD.y + 74.0, FIELD.y + 205.0],
-    thumb: [5.0, 13.0],
+    bar: Bar {
+        x: FIELD.x + 294.5,
+        ends: [FIELD.y + 74.0, FIELD.y + 205.0],
+        thumb: [5.0, 13.0],
+    },
     names: LARGE,
     values: VALUE,
     units: VALUE.sized(9.5),
