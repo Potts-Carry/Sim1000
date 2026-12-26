@@ -11,6 +11,7 @@ mod controls;
 mod mesh;
 #[cfg(test)]
 mod tests;
+mod words;
 
 use crate::aircraft::{AIRFRAME, EQUIPMENT};
 use crate::{FLIGHT_DISPLAY, MULTI_FUNCTION_DISPLAY, STANDBY_INSTRUMENT, Screen};
@@ -236,6 +237,7 @@ pub(crate) fn layer() -> String {
         material("MatTwoDisplaysFrame", 0.03, 0.45),
         material("MatTwoDisplaysGlass", 0.005, 0.1),
         material(controls::MATERIAL, 0.09, 0.5),
+        material(words::MATERIAL, 0.75, 0.6),
     ]
     .concat();
     let cover = fixed("Cover", "MatTwoDisplaysCover", &cover());
