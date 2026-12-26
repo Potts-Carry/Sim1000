@@ -33,7 +33,7 @@ pub(crate) fn fitted() -> Option<Installation> {
         bearing: Range::new(0.0, 360.0)?,
         airspeed: Range::new(0.0, 400.0)?,
         mach: Range::new(0.0, 1.0)?,
-        outside_temperature: None,
+        outside_temperature: Some(Range::new(-90.0, 70.0)?),
         pressure_altitude: Range::new(-2_000.0, 50_000.0)?,
         vertical_speed: Range::new(-20_000.0, 20_000.0)?,
         ground_speed: Range::new(0.0, 1_000.0)?,

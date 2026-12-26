@@ -171,6 +171,18 @@ fn the_receivers_tell_the_stations_with_their_letters() {
     assert_eq!(heard, [Some(false), Some(true), Some(false)]);
 }
 
+/// The stand-in flies at 100 knots indicated, 3,000 feet up. There the standard air has 9 degrees and 0.915
+/// of the density at sea level, and with 29 degrees it is thinner by 7 per cent.
+#[test]
+fn the_true_airspeed_goes_by_the_temperature_outside() {
+    for (outside, knots) in [(9.06, 104.5), (29.06, 108.1)] {
+        let path = "sim/cockpit2/temperature/outside_air_temp_degc";
+        let shown = shown_with(&[(path.to_owned(), outside)]);
+        let speed = shown.true_airspeed.valid().unwrap().0;
+        assert!((speed - knots).abs() < 0.2, "{outside}: {speed}");
+    }
+}
+
 /// [2: CNS-077]
 #[test]
 fn the_letters_of_the_stations_come_to_the_display() {
