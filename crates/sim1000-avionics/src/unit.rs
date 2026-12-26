@@ -197,7 +197,7 @@ impl FlightUnit {
     fn read(&mut self, now: Time, readings: &Readings<'_>) {
         let shown = &mut self.shown;
         shown.attitude = first(readings.attitude, UnitKind::Attitude, now);
-        shown.is_unusual = unusual_attitude::is_unusual(&shown.attitude);
+        shown.is_unusual = unusual_attitude::is_unusual(&shown.attitude, shown.is_unusual);
         shown.heading = first(readings.heading, UnitKind::Attitude, now).magnetic;
         let air = first(readings.air, UnitKind::AirData, now);
         shown.airspeed = air.airspeed;

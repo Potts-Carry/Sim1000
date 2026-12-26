@@ -680,6 +680,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-253 | 02177-03b#s2-1-airspeed-indicator, 02177-03b#fig-2-7 | The references window is in the lower right corner, where one window is open at a time. It lists GLIDE, VR, Vx and Vy with 'KT', and opens with the cursor on the first speed. What the cursor stands on is black on cyan. The cursor stops at the first and the last field, and a speed goes from 20 kt to VNE. | std | assumed | medium |
 | PFD-254 | 02177-03b#s2-1-airspeed-indicator | Defaults of the speed bugs of the 172S: GLIDE 68 kt, VR 55, Vx 62, Vy 74, all on. A display that gets its power has the defaults. | std | assumed | low |
 | PFD-255 | 02177-03b#s2-1-airspeed-indicator | A speed bug out of the view of the tape is not shown, and without an airspeed there are neither bugs nor their list. The list has the bug of each speed beside its value in cyan. | std | assumed | medium |
+| PFD-256 | 02177-03b#s2-5-unusual-attitudes | The usual view comes back when pitch and bank are 2° within the limits of PFD-209: below 28° up, 18° down and 63° of bank. | std | assumed | medium |
 | SVT-001 | 02177-03b#s2-3 | Forward view of terrain, runways and obstacles in perspective behind the instruments, from attitude, heading and GPS position. | std | sourced | medium |
 | SVT-002 | 02177-03b#s2-3 | The view reaches 29° to the left of the nose and 35.5° to its right. | std | sourced | medium |
 | SVT-003 | 02177-03b#s2-3 | Field of view in reversionary mode 21.5° to the left and 35.5° to the right. | std | sourced | medium |
