@@ -114,7 +114,11 @@ fn sentences(book: &Book) -> Vec<(&'static str, String)> {
         assert_eq!(speed(scale, Mark::Minor).to, speed(scale, Mark::Label).to);
         speed(scale, Mark::Minor).every
     };
-    let labels = format!("labels at {} fpm ({} mps)", labels(feet), labels(meters));
+    let labels = format!(
+        "labels at {} fpm, in the other unit at {} mps",
+        labels(feet),
+        labels(meters)
+    );
     let ticks = format!(
         "minor ticks every {} fpm ({} mps)",
         minor(feet),
@@ -139,7 +143,7 @@ fn angles(book: &Book) -> Vec<(&'static str, String)> {
         (marks.every, -marks.from.unwrap(), marks.to.unwrap())
     };
     let (every, below, above) = ends("PFD-006");
-    let wide = format!("every {every}° up to {below}° below and {above}° above the horizon");
+    let wide = format!("every {every}° from {below}° below the horizon to {above}° above it");
     let (every, below, above) = ends("PFD-007");
     let narrow = format!("every {every}° between {below}° below and {above}° above the horizon");
 
