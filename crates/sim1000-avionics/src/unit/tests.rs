@@ -343,6 +343,28 @@ fn the_true_airspeed_needs_the_temperature_of_the_air() {
     assert_eq!(speed(Reading::no_data(), is(15.0)).state(), State::NoData);
 }
 
+/// [2: PFD-167 normal]
+#[test]
+fn the_temperatures_come_from_the_air_data() {
+    let air = AirData {
+        pressure_altitude: is(0.0),
+        outside_temperature: is(5.0),
+        ..AirData::default()
+    };
+    let air = [Message::measured(at(1_000), UnitKind::AirData, 1, air)];
+    let readings = Readings {
+        air: &air,
+        ..Readings::NONE
+    };
+    let mut unit = FlightUnit::new(at(980));
+    unit.step(at(1_000), &readings, &mut Utility::default(), [])
+        .unwrap();
+    let shown = unit.shown().temperatures;
+    let degrees = |reading: Reading<Celsius>| reading.valid().unwrap().0.round();
+    assert_eq!(degrees(shown.outside), 5.0);
+    assert_eq!(degrees(shown.above_standard), -10.0);
+}
+
 /// [2: PFD-036, PFD-240]
 #[test]
 fn an_altitude_is_selected_from_the_one_that_is_shown_and_the_alerter_watches_it() {

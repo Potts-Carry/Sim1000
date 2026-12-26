@@ -31,6 +31,7 @@ pub mod scales;
 pub mod selected_altitude;
 pub mod softkeys;
 pub mod speed_references;
+pub mod temperatures;
 pub mod totalizer;
 pub mod transponder;
 pub mod tuning;

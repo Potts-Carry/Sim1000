@@ -20,6 +20,7 @@ use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::selected_altitude::SelectedAltitude;
 use crate::softkeys::levels::Row;
 use crate::speed_references::{Reference, ReferencesWindow, SPEEDS};
+use crate::temperatures::Temperatures;
 use crate::transponder::TransponderStatus;
 use crate::utility::GenericTimer;
 
@@ -72,6 +73,8 @@ pub struct FlightDisplay {
     pub ground_speed: Reading<Knots>,
     /// The speed through the air around the aircraft.
     pub true_airspeed: Reading<Knots>,
+    /// The temperatures of the air outside.
+    pub temperatures: Temperatures,
     /// The unit of altitude and vertical speed on the tape and the scale.
     pub height_unit: HeightUnit,
     /// Whether the altitude and the selected one are shown in the other unit too.
