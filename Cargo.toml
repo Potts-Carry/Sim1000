@@ -14,6 +14,7 @@ publish = false
 [workspace.dependencies]
 avionics-base = { git = "https://github.com/luofang34/avionics-core", rev = "ca86a543128e76ed2e7a3ab837f23b61a7a75511" }
 avionics-scales = { git = "https://github.com/luofang34/avionics-core", rev = "ca86a543128e76ed2e7a3ab837f23b61a7a75511" }
+cockpit-link = { git = "https://github.com/luofang34/avionics-core", rev = "ca86a543128e76ed2e7a3ab837f23b61a7a75511" }
 glass-instruments = { git = "https://github.com/luofang34/avionics-core", rev = "ca86a543128e76ed2e7a3ab837f23b61a7a75511" }
 rows = { git = "https://github.com/luofang34/avionics-core", rev = "ca86a543128e76ed2e7a3ab837f23b61a7a75511" }
 sim-glass = { git = "https://github.com/luofang34/avionics-core", rev = "ca86a543128e76ed2e7a3ab837f23b61a7a75511" }
