@@ -194,8 +194,10 @@ fn stays_lit(deck: &mut Loop, screen: &cockpit_screen::Screen) -> Option<bool> {
 fn a_long_pause_does_not_make_the_display_dark() {
     let mut deck = Loop::new();
     let screen = cockpit(deck.serving.address());
+    deck.picture(&screen);
     let mut tries = (0..10).filter_map(|_| {
-        deck.picture(&screen);
+        // After a try that says nothing it may be dark. If not, the same picture stands and no new one comes.
+        deck.until("the light", |_| !matches!(screen.look(), Glass::Dark));
         deck.serving.beside().pause();
         stays_lit(&mut deck, &screen)
     });
