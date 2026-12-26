@@ -53,6 +53,8 @@ pub struct Beside<O> {
     last: Option<O>,
     /// What the crew has done since the last step.
     hands: Vec<Hand>,
+    /// A step of the last turn took some of it.
+    has_acted: bool,
     /// What the deck has asked of the radios in the last turn.
     asks: Vec<Tune>,
     /// The same of the transponder.
@@ -84,6 +86,7 @@ impl<O: Observation> Beside<O> {
             is_aboard: false,
             last: None,
             hands: Vec::new(),
+            has_acted: false,
             asks: Vec::new(),
             squawks: Vec::new(),
             power: [Power::Unknown; 2],
@@ -123,6 +126,12 @@ impl<O: Observation> Beside<O> {
         }
     }
 
+    /// Whether the deck took something the crew has done in the last turn. A host shows it at once.
+    #[must_use]
+    pub const fn has_acted(&self) -> bool {
+        self.has_acted
+    }
+
     /// What the deck asked of the radios in the last turn, the first of it first. A host hands it on
     /// before the next turn, or not at all.
     #[must_use]
@@ -160,6 +169,7 @@ impl<O: Observation> Beside<O> {
     ) -> Result<(), DeckError> {
         self.asks.clear();
         self.squawks.clear();
+        self.has_acted = false;
         let turn = listen(&mut self.pacer, &mut self.events);
         if let Some(event) = &turn.clock_set {
             self.last = None;
@@ -216,6 +226,7 @@ impl<O: Observation> Beside<O> {
             let handed = HandedOver::new(self.events.last(), &readings);
             // Each hand counts in one step only.
             let hands = std::mem::take(&mut self.hands);
+            self.has_acted |= !hands.is_empty();
             let step = self.deck.step(now, handed, &hands);
             // A step that was not taken asks for nothing.
             if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {

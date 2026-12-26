@@ -17,6 +17,7 @@ mod flight;
 #[cfg(test)]
 mod folder;
 mod journal;
+mod pace;
 pub mod pane;
 pub mod window;
 mod xplane;
