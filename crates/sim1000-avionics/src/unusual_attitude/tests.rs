@@ -10,7 +10,7 @@ use avionics_base::time::{STEP, Time};
 use super::*;
 use crate::softkeys::levels::{Look, Softkey};
 use crate::unit::{Act, FlightUnit};
-use crate::utility::Scheduler;
+use crate::utility::Utility;
 
 #[test]
 fn a_part_has_one_of_four_fates() {
@@ -109,9 +109,9 @@ impl Flight {
             attitude: &lies,
             ..Readings::NONE
         };
-        let mut scheduler = Scheduler::default();
+        let mut utility = Utility::default();
         self.unit
-            .step(self.now, &readings, &mut scheduler, act)
+            .step(self.now, &readings, &mut utility, act)
             .unwrap();
     }
 

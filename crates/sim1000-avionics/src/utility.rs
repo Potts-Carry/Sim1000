@@ -10,7 +10,8 @@ use core::time::Duration;
 use avionics_base::readings::{Knots, Readings, UnitKind, Utc};
 use avionics_base::step::{Tick, Timer};
 use avionics_base::time::Time;
-use avionics_systems::timers::{Airborne, Counts, CrewTimer, FlightTime, Shown};
+pub use avionics_systems::timers::Counts;
+use avionics_systems::timers::{Airborne, CrewTimer, FlightTime};
 
 use crate::unit::{told, track};
 
@@ -53,15 +54,22 @@ impl Begins {
     }
 }
 
-/// What the page shows.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct UtilityPage {
-    /// The timer that the crew sets.
-    pub generic: Shown,
+/// The timer that the crew sets, as it is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct GenericTimer {
+    /// What it has counted.
+    pub time: Duration,
     /// Which way it counts.
     pub counts: Counts,
     /// The button beside it.
     pub button: Button,
+}
+
+/// What the page shows.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct UtilityPage {
+    /// The timer that the crew sets.
+    pub generic: GenericTimer,
     /// The time of the flight, and from when on it is counted.
     pub flight: (Begins, Duration),
     /// The seconds of the day in universal time at the departure, and what counts as that. None before it
@@ -240,6 +248,16 @@ impl Utility {
         &mut self.scheduler
     }
 
+    /// The timer that the crew sets.
+    #[must_use]
+    pub const fn timer(&self) -> GenericTimer {
+        GenericTimer {
+            time: self.generic.shown().time,
+            counts: self.counts,
+            button: self.button,
+        }
+    }
+
     /// What the page shows, with this cursor.
     #[must_use]
     pub fn page(&self, cursor: Option<Cursor>) -> UtilityPage {
@@ -250,9 +268,7 @@ impl Utility {
             Departure::None | Departure::At(_) => None,
         };
         UtilityPage {
-            generic: self.generic.shown(),
-            counts: self.counts,
-            button: self.button,
+            generic: self.timer(),
             flight: (
                 flight,
                 *flight.of(&[self.powered.elapsed(), self.flown.time()]),
