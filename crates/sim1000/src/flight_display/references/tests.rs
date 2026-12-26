@@ -20,6 +20,7 @@ fn told(cursor: Field) -> Vec<Seen> {
         references: Some(ReferencesWindow {
             field: cursor,
             entry: None,
+            menu: None,
         }),
         ..FlightDisplay::default()
     };
@@ -80,6 +81,7 @@ fn a_speed_that_is_not_as_at_first_has_a_star() {
             references: Some(ReferencesWindow {
                 field: Field::Knots(0),
                 entry: None,
+                menu: None,
             }),
             ..FlightDisplay::default()
         };
