@@ -203,3 +203,16 @@ fn the_ranges_of_the_airspeed_are_those_of_the_simulators_aircraft() {
         assert_eq!(speeds[name].as_f64(), Some(f64::from(ours)), "{name}");
     }
 }
+
+/// [2: PFD-254]
+#[test]
+fn the_speeds_that_a_crew_refers_to_are_those_of_the_simulators_aircraft() {
+    let package = sim_pack::builtin_c172s_package().unwrap();
+    let speeds: Value =
+        serde_json::from_slice(package.asset(AIRSPEED_ENVELOPE_ASSET).unwrap()).unwrap();
+    let ours = sim1000_avionics::speed_references::OF_THE_172S;
+    for (speed, name) in ours.iter().zip(["vg_kt", "vr_kt", "vx_kt", "vy_kt"]) {
+        let theirs = speeds[name].as_f64();
+        assert_eq!(theirs, Some(f64::from(speed.first)), "{name}");
+    }
+}
