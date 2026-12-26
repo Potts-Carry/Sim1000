@@ -32,7 +32,7 @@ fn it_waits_for_a_simulator_until_it_is_closed() {
     let pane = Pane::new(true);
     let arguments = arguments(&silent);
     std::thread::scope(|scope| {
-        let flight = scope.spawn(|| fly_blocking(arguments, NoCard, &pane));
+        let flight = scope.spawn(|| fly_blocking(arguments, [NoCard, NoCard], &pane));
         // It asks for what it needs, so it runs.
         let asked = silent.recv_from(&mut [0; 1024]).unwrap();
         assert!(asked.0 > 0);
@@ -50,7 +50,7 @@ fn it_does_not_listen_to_the_network() {
     let silent = UdpSocket::bind("127.0.0.1:0").unwrap();
     let mut arguments = arguments(&silent);
     arguments.cockpit = SocketAddr::from(([0, 0, 0, 0], 0));
-    let refused = fly_blocking(arguments, NoCard, &Pane::new(false));
+    let refused = fly_blocking(arguments, [NoCard, NoCard], &Pane::new(false));
     assert!(
         matches!(refused, Err(FlightError::Serving(_))),
         "{refused:?}"

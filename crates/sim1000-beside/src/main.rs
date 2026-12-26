@@ -36,7 +36,7 @@ fn main() -> ExitCode {
     let ended = if arguments.window {
         in_a_window_blocking(arguments)
     } else {
-        fly_blocking(arguments, Card::default(), &Pane::new(false)).map_err(Into::into)
+        fly_blocking(arguments, Card::both_blocking(), &Pane::new(false)).map_err(Into::into)
     };
     let Err(error) = ended else {
         return ExitCode::SUCCESS;
@@ -60,7 +60,7 @@ fn in_a_window_blocking(arguments: Arguments) -> Result<(), Box<dyn Error>> {
     std::thread::scope(|scope| {
         let flight = scope.spawn(|| {
             let _closes = Closes(&pane);
-            fly_blocking(arguments, Card::default(), &pane)
+            fly_blocking(arguments, Card::both_blocking(), &pane)
         });
         let shown = window::show_blocking(&pane);
         pane.close();
