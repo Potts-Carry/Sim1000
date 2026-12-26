@@ -41,7 +41,10 @@ fn comes(scheduler: &mut Scheduler, seconds: u64) -> Vec<u64> {
         if scheduler.came().next().is_some() {
             assert_eq!(
                 scheduler.came().collect::<Vec<_>>(),
-                [(2, words("SWITCH TANKS"))]
+                [Came {
+                    number: 2,
+                    words: words("SWITCH TANKS")
+                }]
             );
             came.push(second);
             scheduler.slots[1].came = None;
@@ -123,5 +126,11 @@ fn without_words_nothing_comes_and_a_deleted_message_leaves_nothing() {
     scheduler.say(1, Words::EMPTY);
     assert_eq!(scheduler.shown()[1], Scheduled::default());
     // What has come already stays until the crew has read it.
-    assert_eq!(scheduler.came().collect::<Vec<_>>(), [(2, words("OTHER"))]);
+    assert_eq!(
+        scheduler.came().collect::<Vec<_>>(),
+        [Came {
+            number: 2,
+            words: words("OTHER")
+        }]
+    );
 }

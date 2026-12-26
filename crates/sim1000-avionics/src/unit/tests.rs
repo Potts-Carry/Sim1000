@@ -39,7 +39,13 @@ fn fly(unit: &mut FlightUnit, now: Time, acts: &[Act]) {
         air: &air,
         ..Readings::NONE
     };
-    unit.step(now, &readings, acts.iter().copied()).unwrap();
+    unit.step(
+        now,
+        &readings,
+        &mut Scheduler::default(),
+        acts.iter().copied(),
+    )
+    .unwrap();
 }
 
 /// A unit that has done `acts` in its step at a second.
@@ -147,14 +153,14 @@ fn a_key_opens_its_level_and_one_without_work_does_nothing() {
     assert_eq!(first(&unit), "Layout");
     fly(&mut unit, at(46_000), &[]);
     assert_eq!(first(&unit), "CAS");
-    // CAS, CDI, Ident, Alerts and a blank slot.
-    let unit = after(&keys(&[1, 6, 9, 12, 7]));
+    // CAS, CDI, Ident and a blank slot.
+    let unit = after(&keys(&[1, 6, 9, 7]));
     let idle = after(&[]);
     assert_eq!(unit, idle);
-    let [cas, map, .., alerts] = idle.shown().softkeys;
+    let [cas, map, .., nearest, _] = idle.shown().softkeys;
     assert_eq!(cas.unwrap().look, Look::Subdued);
     assert_eq!(map.unwrap().look, Look::Plain);
-    assert_eq!(alerts.unwrap().look, Look::Subdued);
+    assert_eq!(nearest.unwrap().look, Look::Subdued);
 }
 
 /// The standby instrument measures the same, and the second unit is that of the other display.
@@ -166,14 +172,16 @@ fn only_the_first_unit_of_its_kind_is_shown() {
         air: &others,
         ..Readings::NONE
     };
-    unit.step(at(1_000), &readings, []).unwrap();
+    unit.step(at(1_000), &readings, &mut Scheduler::default(), [])
+        .unwrap();
     assert_eq!(unit.shown().airspeed.state(), State::NoData);
     let all = [others[0], others[1], air(UnitKind::AirData, 1)];
     let readings = Readings {
         air: &all,
         ..Readings::NONE
     };
-    unit.step(at(1_020), &readings, []).unwrap();
+    unit.step(at(1_020), &readings, &mut Scheduler::default(), [])
+        .unwrap();
     assert_eq!(unit.shown().airspeed.valid(), Some(Knots(100.0)));
 }
 
@@ -196,7 +204,8 @@ fn track(from_true: f64, east: Reading<Degrees>) -> Reading<Bearing> {
         ..Readings::NONE
     };
     let mut unit = FlightUnit::new(at(980));
-    unit.step(at(1_000), &readings, []).unwrap();
+    unit.step(at(1_000), &readings, &mut Scheduler::default(), [])
+        .unwrap();
     unit.shown().track
 }
 
@@ -234,7 +243,8 @@ fn what_is_no_number_is_not_shown() {
             ..Readings::NONE
         };
         let mut unit = FlightUnit::new(at(980));
-        unit.step(at(1_000), &readings, []).unwrap();
+        unit.step(at(1_000), &readings, &mut Scheduler::default(), [])
+            .unwrap();
         let shown = unit.shown();
         assert_eq!(shown.airspeed.valid(), None, "{value}");
         assert_eq!(shown.altitude.valid(), None, "{value}");
