@@ -2,14 +2,24 @@
 // Copyright (C) 2026 Fang Luo
 use std::time::Instant;
 
-use avionics_base::readings::Message;
+use avionics_base::readings::{Dme, Heard, Markers, Message, NavSignal, Told};
 use avionics_xplane::{StandIn, XPlane};
+use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_cockpit::Beside;
 
 use super::*;
 
 /// What the units say while the buses have so many volts.
 fn seen(volts: [f64; 2]) -> Sensed {
+    seen_with(volts, &[])
+}
+
+/// The same with these datarefs set in X-Plane.
+fn seen_with(volts: [f64; 2], set: &[(String, f32)]) -> Sensed {
     let mut stand_in = StandIn::start().unwrap();
+    for (path, value) in set {
+        stand_in.set(path, *value);
+    }
     stand_in.volts = volts;
     let mut xplane = XPlane::open(stand_in.address(), fitted().unwrap()).unwrap();
     let mut sensors = Sensors::new(fitted().unwrap());
@@ -28,6 +38,28 @@ fn seen(volts: [f64; 2]) -> Sensed {
         }
     }
     seen.unwrap()
+}
+
+/// What the flight display shows with these datarefs set in X-Plane.
+fn shown_with(set: &[(String, f32)]) -> FlightDisplay {
+    let mut stand_in = StandIn::start().unwrap();
+    for (path, value) in set {
+        stand_in.set(path, *value);
+    }
+    let mut xplane = XPlane::open(stand_in.address(), fitted().unwrap()).unwrap();
+    let mut sensors = Sensors::new(fitted().unwrap());
+    let mut beside = Beside::new();
+    for _ in 0..200 {
+        stand_in.take().unwrap();
+        stand_in.fly(0.02);
+        stand_in.send().unwrap();
+        let heard = xplane.turn_blocking(Instant::now()).unwrap();
+        beside.go_on(turn(&heard, &mut sensors)).unwrap();
+        if let Some(left) = beside.left() {
+            return *left.unit.shown();
+        }
+    }
+    panic!("the display stays dark");
 }
 
 /// Whether the attitude, the air data, the track, the engine and each radio say something.
@@ -67,5 +99,113 @@ fn the_transponder_speaks_while_the_first_bus_is_alive() {
         };
         let says = transponder.read_at(Message::at(transponder));
         assert_eq!(says.code.known().is_some(), speaks, "{volts:?}");
+    }
+}
+
+/// Both radios on ranges, the first with a unit for distances beside it, over a middle marker.
+fn stations() -> Vec<(String, f32)> {
+    let shown = |name: &str| format!("sim/cockpit2/radios/indicators/{name}");
+    let mut set = vec![
+        (shown("nav1_type"), 4.0),
+        (shown("nav1_bearing_deg_mag"), 30.0),
+        (shown("nav2_type"), 4.0),
+        (shown("nav2_bearing_deg_mag"), 100.0),
+        (shown("nav1_has_dme"), 1.0),
+        (shown("nav1_dme_distance_nm"), 12.5),
+        (shown("nav2_has_dme"), 1.0),
+        (shown("nav2_dme_distance_nm"), 40.0),
+        (shown("over_middle_marker"), 1.0),
+    ];
+    let letters = [
+        ("nav1_nav_id", "ENO"),
+        ("nav2_nav_id", "MXE"),
+        ("nav1_dme_id", "ENO"),
+        ("nav2_dme_id", "MXE"),
+    ];
+    for (name, text) in letters {
+        for (place, letter) in text.bytes().enumerate() {
+            set.push((shown(&format!("{name}[{place}]")), f32::from(letter)));
+        }
+    }
+    set
+}
+
+fn say<T: Told>(messages: &[Message<T>]) -> Vec<T> {
+    let say = |message: &Message<T>| message.read_at(Message::at(message));
+    messages.iter().map(say).collect()
+}
+
+/// What the receivers hear of these stations while the buses have so many volts.
+fn hear(volts: [f64; 2]) -> (Vec<NavSignal>, Vec<Dme>, Vec<Markers>) {
+    let seen = seen_with(volts, &stations());
+    let readings = seen.readings();
+    (
+        say(readings.signals),
+        say(readings.dmes),
+        say(readings.markers),
+    )
+}
+
+/// The unit for distances is on the station of the first radio.
+#[test]
+fn the_receivers_tell_the_stations_with_their_letters() {
+    let (signals, dmes, markers) = hear([28.0, 28.0]);
+    let [first, second] = signals.as_slice() else {
+        panic!("two are fitted");
+    };
+    for (signal, letters, radial) in [(first, "ENO", 210.0), (second, "MXE", 280.0)] {
+        assert_eq!(signal.heard.known(), Some(Heard::Vor), "{letters}");
+        assert_eq!(signal.letters.known().as_deref(), Some(letters));
+        assert_eq!(signal.radial.valid().map(|radial| radial.0), Some(radial));
+    }
+    let [dme] = dmes.as_slice() else {
+        panic!("one is fitted");
+    };
+    assert_eq!(dme.khz, first.khz);
+    assert_eq!(dme.letters.known().as_deref(), Some("ENO"));
+    assert_eq!(dme.distance.valid().map(|miles| miles.0), Some(12.5));
+    let [markers] = markers.as_slice() else {
+        panic!("one is fitted");
+    };
+    let heard = [markers.outer, markers.middle, markers.inner].map(|marker| marker.known());
+    assert_eq!(heard, [Some(false), Some(true), Some(false)]);
+}
+
+/// The stand-in flies at 100 knots indicated, 3,000 feet up. There the standard air has 9 degrees and 0.915
+/// of the density at sea level, and with 29 degrees it is thinner by 7 per cent.
+#[test]
+fn the_true_airspeed_goes_by_the_temperature_outside() {
+    for (outside, knots) in [(9.06, 104.5), (29.06, 108.1)] {
+        let path = "sim/cockpit2/temperature/outside_air_temp_degc";
+        let shown = shown_with(&[(path.to_owned(), outside)]);
+        let speed = shown.true_airspeed.valid().unwrap().0;
+        assert!((speed - knots).abs() < 0.2, "{outside}: {speed}");
+    }
+}
+
+/// [2: CNS-077]
+#[test]
+fn the_letters_of_the_stations_come_to_the_display() {
+    let radios = shown_with(&stations()).navigation_radios;
+    let letters = [radios.first, radios.second].map(|radio| radio.station);
+    assert_eq!(letters.each_ref().map(|letters| &**letters), ["ENO", "MXE"]);
+}
+
+/// The first radio has the second bus too.
+#[test]
+fn the_receivers_hear_while_a_bus_that_feeds_them_is_alive() {
+    for (volts, on) in [
+        ([10.0, 0.0], [true; 4]),
+        ([9.9, 28.0], [true, false, false, false]),
+        ([9.9, 9.9], [false; 4]),
+    ] {
+        let (signals, dmes, markers) = hear(volts);
+        let signals = signals.iter().map(|signal| signal.is_on);
+        let dmes = dmes.iter().map(|dme| dme.is_on);
+        let markers = markers.iter().map(|markers| markers.is_on);
+        let is_on: Vec<_> = (signals.chain(dmes).chain(markers))
+            .map(|is_on| is_on.known())
+            .collect();
+        assert_eq!(is_on, on.map(Some), "{volts:?}");
     }
 }
