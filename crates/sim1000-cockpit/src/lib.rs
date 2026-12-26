@@ -9,6 +9,7 @@
 
 mod beside;
 mod hands;
+mod instants;
 mod pictures;
 mod serving;
 

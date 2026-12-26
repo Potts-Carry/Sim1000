@@ -32,6 +32,12 @@ fn a_window_is_shown_when_it_is_asked_for() {
 }
 
 #[test]
+fn instants_are_told_only_when_that_is_asked_for() {
+    assert!(!read("--window").unwrap().instants);
+    assert!(read("--instants --window").unwrap().instants);
+}
+
+#[test]
 fn help_is_given_without_a_flight() {
     let wanted = parse(["--window", "--help"].map(str::to_owned));
     assert_eq!(wanted, Ok(Wanted::Help));

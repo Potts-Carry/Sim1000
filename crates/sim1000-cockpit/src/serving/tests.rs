@@ -27,6 +27,9 @@ impl Observation for Talks {
     }
 }
 
+/// What a picture takes at least.
+const DRAWING: Duration = Duration::from_millis(3);
+
 /// Makes pictures that hold how many there were.
 #[derive(Debug, Default)]
 struct Film(u8);
@@ -36,6 +39,7 @@ impl Camera for Film {
 
     fn picture(&mut self, _: &UnitFrame, size: [u32; 2]) -> Result<Vec<u8>, Infallible> {
         self.0 += 1;
+        std::thread::sleep(DRAWING);
         let [across, down] = size;
         Ok(vec![self.0; (across * down * 4) as usize])
     }
@@ -72,7 +76,7 @@ impl Loop {
                 seen: at.map(|at| Talks([Message::measured(at, UnitKind::Com, 1, radio)])),
             }
         };
-        self.serving.beside().go_on(turn).unwrap();
+        self.serving.go_on(turn).unwrap();
         self.serving.show(self.begun.elapsed());
     }
 
@@ -194,8 +198,10 @@ fn stays_lit(deck: &mut Loop, screen: &cockpit_screen::Screen) -> Option<bool> {
 fn a_long_pause_does_not_make_the_display_dark() {
     let mut deck = Loop::new();
     let screen = cockpit(deck.serving.address());
+    deck.picture(&screen);
     let mut tries = (0..10).filter_map(|_| {
-        deck.picture(&screen);
+        // After a try that says nothing it may be dark. If not, the same picture stands and no new one comes.
+        deck.until("the light", |_| !matches!(screen.look(), Glass::Dark));
         deck.serving.beside().pause();
         stays_lit(&mut deck, &screen)
     });
@@ -291,4 +297,154 @@ fn a_cockpit_that_leaves_holds_no_key() {
         assert_eq!(asks.sum::<usize>(), usize::from(!leaves), "{leaves}");
         drop(screen);
     }
+}
+
+/// What a hand does on the left display.
+const fn on_the_left(control: Control, movement: Movement) -> FromCockpit {
+    FromCockpit::Hand(Hand {
+        place: Place::LEFT,
+        control,
+        movement,
+    })
+}
+
+/// Nobody is told who has not asked, and nothing that does not come of a key.
+#[test]
+fn no_instant_is_told_without_a_wish_or_a_key() {
+    let mut deck = Loop::new();
+    let screen = cockpit(deck.serving.address());
+    deck.picture(&screen);
+    screen.tell(on_the_left(Control::Softkey(2), Movement::Press));
+    let end = Instant::now() + Duration::from_secs(20);
+    while deck.first_label() != "Layout" {
+        assert!(Instant::now() < end, "the key does nothing");
+        deck.turn();
+    }
+    assert_eq!(deck.serving.instants(), Vec::<String>::new());
+    deck.serving.note_instants();
+    for _ in 0..20 {
+        deck.turn();
+    }
+    assert_eq!(deck.serving.instants(), Vec::<String>::new());
+}
+
+/// Presses a softkey of the left display that opens other keys. Gives the lines until its picture is sent, and
+/// those of the turns right after.
+fn way_of_a_key(deck: &mut Loop, screen: &cockpit_screen::Screen) -> Vec<String> {
+    deck.serving.note_instants();
+    screen.tell(on_the_left(Control::Softkey(2), Movement::Press));
+    let end = Instant::now() + Duration::from_secs(20);
+    let mut lines = Vec::new();
+    while !lines
+        .iter()
+        .any(|line: &String| line.contains(" sent for "))
+    {
+        assert!(Instant::now() < end, "no picture is sent: {lines:?}");
+        deck.turn();
+        lines.extend(deck.serving.instants());
+        drop(screen.look());
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    for _ in 0..20 {
+        deck.turn();
+        lines.extend(deck.serving.instants());
+    }
+    lines
+}
+
+/// A picture that stands is told once.
+#[test]
+fn a_picture_is_told_once() {
+    let mut deck = Loop::new();
+    let screen = cockpit(deck.serving.address());
+    deck.picture(&screen);
+    let lines = way_of_a_key(&mut deck, &screen);
+    let ready = lines.iter().filter(|line| line.contains("read back"));
+    let mut pictures: Vec<_> = ready.map(|line| line.split(' ').nth(3)).collect();
+    let told = pictures.len();
+    pictures.dedup();
+    assert_eq!(told, pictures.len(), "{lines:?}");
+}
+
+/// Whoever asks for the first time after a picture has gone is told of it all the same.
+#[test]
+fn the_sending_is_noted_from_the_beginning() {
+    let mut deck = Loop::new();
+    let screen = cockpit(deck.serving.address());
+    deck.picture(&screen);
+    deck.serving.note_instants();
+    screen.tell(on_the_left(Control::Softkey(2), Movement::Press));
+    deck.picture(&screen);
+    // The server has noted it when the next word has gone.
+    let begun = Instant::now();
+    deck.until("a while", |_| begun.elapsed() > Duration::from_millis(500));
+    let lines = deck.serving.instants();
+    assert!(
+        lines.iter().any(|line| line.contains(" sent for ")),
+        "{lines:?}"
+    );
+}
+
+/// A key can be followed until its picture is sent, by lines with the time of the computer.
+#[test]
+fn whoever_measures_is_told_the_way_of_a_key() {
+    let mut deck = Loop::new();
+    let screen = cockpit(deck.serving.address());
+    deck.picture(&screen);
+    let lines = way_of_a_key(&mut deck, &screen);
+    let find = |what: &str| -> (f64, String) {
+        let line = lines.iter().find(|line| line.contains(what));
+        let line = line.unwrap_or_else(|| panic!("{what}: {lines:?}"));
+        let words: Vec<_> = line.splitn(3, ' ').collect();
+        assert_eq!(words[0], "instant");
+        (words[1].parse().unwrap(), words[2].to_owned())
+    };
+    let (heard, key) = find("heard");
+    assert_eq!(key, "key Softkey(2) heard on the left display");
+    let (taken, step) = find("taken");
+    let step = step.split(' ').nth(1).unwrap().to_owned();
+    let (begun, picture) = find(&format!("of step {step} begun for the left display"));
+    let picture = picture.split(' ').nth(1).unwrap().to_owned();
+    let (ready, _) = find(&format!(
+        "picture {picture} of step {step} read back for the left"
+    ));
+    let order = [heard, taken, begun, ready];
+    assert!(order.is_sorted(), "{lines:?}");
+    // The lines have milliseconds with three places, which a sum of two may miss by one.
+    assert!(
+        ready - begun > DRAWING.as_secs_f64() * 1e3 - 0.01,
+        "{lines:?}"
+    );
+    let (sending, _) = find("begun to send for the left display");
+    let (sent, _) = find(" sent for the left display");
+    assert!(ready <= sending && sending <= sent, "{lines:?}");
+    assert!(
+        !lines.iter().any(|line| line.contains("right")),
+        "{lines:?}"
+    );
+}
+
+/// Knobs are told as well, and that a key is let go is not.
+#[test]
+fn whoever_measures_is_told_of_a_knob() {
+    let mut deck = Loop::new();
+    let screen = cockpit(deck.serving.address());
+    deck.picture(&screen);
+    deck.serving.note_instants();
+    let end = Instant::now() + Duration::from_secs(20);
+    screen.tell(on_the_left(
+        Control::Key(Key::NavTransfer),
+        Movement::Release,
+    ));
+    let large = Control::Knob(TwoRings::Pages, Ring::Large);
+    screen.tell(on_the_left(large, Movement::Turn(1)));
+    let mut heard = Vec::new();
+    while heard.is_empty() {
+        assert!(Instant::now() < end, "the knob is not told");
+        deck.turn();
+        let told = deck.serving.instants().into_iter();
+        heard.extend(told.filter(|line| line.contains("heard")));
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert!(heard[0].contains("Knob(Pages, Large)"), "{heard:?}");
 }
