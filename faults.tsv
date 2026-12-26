@@ -1,0 +1,2 @@
+sim1000-cockpit	beside.rs	.with_variation(variation())	
+sim1000-simulate	set.rs	.with_variation(variation())	
