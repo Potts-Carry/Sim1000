@@ -5,6 +5,7 @@
 //! Not here yet: the contents of the pages, where the screen is dark.
 
 mod engine_strip;
+mod menu;
 mod title;
 mod window;
 
@@ -53,8 +54,15 @@ impl MultiFunctionFace {
                 Ok(())
             })
         });
+        let menu = shown.menu.as_ref().map(|open| {
+            instrument(buffers, menu::field(open), |canvas| {
+                menu::draw(canvas, open);
+                Ok(())
+            })
+        });
         let edges = [ground, title, navigation, talking, softkeys, engine];
-        Ok(frame(edges.into_iter().chain(window.transpose()?)))
+        let over = window.transpose()?.into_iter().chain(menu.transpose()?);
+        Ok(frame(edges.into_iter().chain(over)))
     }
 }
 

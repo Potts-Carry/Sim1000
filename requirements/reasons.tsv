@@ -87,6 +87,8 @@ SYS-425	the table names the keys and no original shows the level (looked where S
 SYS-428	the text names the key and no figure of this level shows it; that it takes the slot of NEXRAD follows from the level Map Opt
 SYS-432	the guide says that the engine strip is the same in reversion and that Alerts is visible in all levels; no figure shows these levels in reversion
 SYS-433	the guides draw or name the bar of the others at these places; for PRECIP of the flight display, the keys of Layout, Datalink, DME, Meters, IN, HPA, Assist and WX it follows from what the guide says they turn on and off
+SYS-434	the guide does not say it; two windows of one knob cannot both be open
+SYS-435	the figures show the menus alone; that of a window without options on the flight display has no such line
 WXR-301	the guide says that they cannot be shown together; that switching one on switches the other off is our reading
 EIS-008	the figure prints 0 and 3000; the ends of the bands were measured between them
 EIS-011	the figure prints 0, 10, 20 and F; the ends of the bands were measured at the spacing of the three numbers

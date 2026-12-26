@@ -9,6 +9,8 @@ mod controls;
 #[cfg(test)]
 mod gauges;
 #[cfg(test)]
+mod menus;
+#[cfg(test)]
 mod pages;
 #[cfg(test)]
 mod requirements;

@@ -33,6 +33,37 @@ fn the_function_keys_are_the_softkeys_and_the_arrows_the_knobs() {
     assert_eq!(named(NamedKey::ArrowLeft), Some(Act::LargeFms(-1)));
     assert_eq!(named(NamedKey::PageDown), Some(Act::SmallFms(1)));
     assert_eq!(named(NamedKey::PageUp), Some(Act::SmallFms(-1)));
-    assert_eq!(named(NamedKey::Enter), None);
+    assert_eq!(named(NamedKey::Home), Some(Act::PushFms));
+    assert_eq!(named(NamedKey::Enter), Some(Act::Enter));
+    assert_eq!(named(NamedKey::Backspace), Some(Act::Clear));
+    assert_eq!(act(&Key::Character("M".into())), Some(Act::Menu));
+    assert_eq!(named(NamedKey::Escape), None);
     assert_eq!(act(&Key::Character("1".into())), None);
+}
+
+/// [2: SYS-040]
+#[test]
+fn only_the_knobs_repeat_and_only_the_key_that_takes_back_is_let_go() {
+    use ElementState::{Pressed, Released};
+    for (named, first, again, let_go) in [
+        (NamedKey::F1, Act::Softkey(1), None, None),
+        (NamedKey::Enter, Act::Enter, None, None),
+        (
+            NamedKey::Backspace,
+            Act::Clear,
+            None,
+            Some(Act::ClearReleased),
+        ),
+        (
+            NamedKey::PageDown,
+            Act::SmallFms(1),
+            Some(Act::SmallFms(1)),
+            None,
+        ),
+    ] {
+        let key = Key::Named(named);
+        assert_eq!(moved(&key, Pressed, false), Some(first));
+        assert_eq!(moved(&key, Pressed, true), again);
+        assert_eq!(moved(&key, Released, false), let_go);
+    }
 }

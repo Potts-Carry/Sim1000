@@ -3,6 +3,7 @@
 extern crate std;
 
 use core::num::NonZeroU8;
+use std::vec::Vec;
 
 use avionics_base::readings::{
     AltimeterSetting, Display as Report, Engine, Message, Range, Reading, Volts,
@@ -12,6 +13,7 @@ use avionics_base::time::STEP;
 
 use super::*;
 use crate::flight_display::FlightDisplay;
+use crate::pages::Group;
 
 /// Steps `deck` from the instant after `now`, `count` times, and gives the last instant.
 fn go_on(deck: &mut Deck, mut now: Time, count: u16, events: &Events) -> Time {
@@ -335,4 +337,31 @@ fn the_fuel_that_was_entered_outlives_the_power_of_its_display() {
     assert!(!with(&mut deck, 0.0, &[]));
     assert!(with(&mut deck, 28.0, &[]));
     assert_eq!(deck.counted.fuel.remaining(), 53.0);
+}
+
+/// After an event the time that a key was held is not known.
+#[test]
+fn an_event_lets_the_key_go_that_takes_back() {
+    for happens in [false, true] {
+        let mut events = Events::new();
+        let mut deck = Deck::default();
+        let mut now = go_on(&mut deck, Time::START, 1, &events);
+        let mut work = |deck: &mut Deck, events: &Events, after: Duration, acts: &[Act]| {
+            now = now.after(after);
+            let on = Display::MultiFunction;
+            let hands: Vec<_> = acts.iter().map(|act| Hand { on, act: *act }).collect();
+            let nothing = Readings::NONE;
+            let handed = HandedOver::new(events.last(), &nothing);
+            deck.step(now, handed, &hands).unwrap();
+            now
+        };
+        let at = work(&mut deck, &events, STEP, &[Act::LargeFms(3), Act::Clear]);
+        if happens {
+            deck.hear(&events.happen(at, Of::Deck, Happening::Rewind))
+                .unwrap();
+        }
+        work(&mut deck, &events, crate::multi_function_unit::HELD, &[]);
+        let shown = deck.multi_function_display().unwrap().unit.shown();
+        assert_eq!(shown.group == Group::Map, !happens);
+    }
 }

@@ -29,6 +29,11 @@ pub fn hand(moved: &cockpit_link::Hand) -> Option<Hand> {
             Ring::Large => Act::LargeFms(near(clicks)),
             Ring::Small => Act::SmallFms(near(clicks)),
         },
+        (Control::Knob(TwoRings::Pages, _), Movement::Press) => Act::PushFms,
+        (Control::Key(Key::Enter), Movement::Press) => Act::Enter,
+        (Control::Key(Key::Menu), Movement::Press) => Act::Menu,
+        (Control::Key(Key::Clear), Movement::Press) => Act::Clear,
+        (Control::Key(Key::Clear), Movement::Release) => Act::ClearReleased,
         (control, movement) => Act::Radios(radios(control, movement)?),
     };
     Some(Hand { on, act })
