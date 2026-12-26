@@ -1,0 +1,6 @@
+sim1000-avionics	minimum_altitude.rs	self.is_on && !on_ground	self.is_on
+sim1000-avionics	unit.rs	on_ground == Some(true)	false
+sim1000-avionics	speed_references.rs	Field::Minimum if clicks != 0 =>	Field::Minimum =>
+sim1000	flight_display/temperatures.rs	canvas.fill(Rect::new(field.right(), field.y, 1.0, field.h), RULE);	
+sim1000	flight_display/temperatures.rs	const UNIT_Y: f32 = 726.9;	const UNIT_Y: f32 = 722.9;
+sim1000-avionics	unit.rs	        self.shown.time_of_day = utility.time_of_day();	
