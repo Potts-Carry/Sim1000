@@ -8,11 +8,14 @@
 
 mod bar;
 mod colours;
+mod entry;
 mod error;
 mod flight_display;
 mod multi_function_display;
 mod place;
 mod plan_list;
+mod plan_window;
+mod question;
 mod radios;
 mod screen;
 #[cfg(test)]

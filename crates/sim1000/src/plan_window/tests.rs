@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+use avionics_base::earth::LatLon;
+use avionics_base::memory::Ident;
+use sim_glass::Rgba8;
+use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
+use sim1000_avionics::plan_list::PlanList;
+use sim1000_avionics::user_points::Comment;
+
+use super::*;
+use crate::colours::{BLACK, WHITE};
+use crate::seen::{Seen, instrument, right, texts};
+
+/// The number of the window among the scenes of the flight display.
+const SCENE: usize = 12;
+
+/// An empty list with this window over it.
+fn none<const LINES: usize>(window: PlanWindow) -> PlanList<LINES> {
+    PlanList {
+        ends: [None, None],
+        lines: [None; LINES],
+        above: 0,
+        all: 0,
+        active: None,
+        cursor: None,
+        window: Some(window),
+    }
+}
+
+fn name(name: &str) -> Ident {
+    Ident::new(name).unwrap()
+}
+
+/// What both displays show, each with this window over an empty plan.
+fn both(window: PlanWindow) -> [Vec<Seen>; 2] {
+    let flight = FlightDisplay {
+        plan: Some(none(window)),
+        ..FlightDisplay::default()
+    };
+    let multi_function = MultiFunctionDisplay {
+        plan: Some(none(window)),
+        ..MultiFunctionDisplay::default()
+    };
+    let without = right(&MultiFunctionDisplay::default()).len();
+    let mut scenes = right(&multi_function);
+    assert_eq!(scenes.len(), without + 2);
+    [instrument(&flight, SCENE), scenes.pop().unwrap()]
+}
+
+fn all(seen: &[Seen], colour: Rgba8) -> Vec<String> {
+    let texts = texts(seen, colour).into_iter();
+    texts.map(|(word, _)| word).collect()
+}
+
+fn entered(is_dark: bool, point: Option<UserPoint>) -> [Vec<Seen>; 2] {
+    both(PlanWindow::Entry {
+        entry: Entry {
+            letters: *b"BA N  ",
+            place: 1,
+        },
+        is_dark,
+        point,
+    })
+}
+
+/// The waypoint of the name stands there as soon as the name is that of one.
+///
+/// [2: FPL-094]
+#[test]
+fn a_name_is_entered_letter_by_letter_and_its_waypoint_comes() {
+    let letters = ["B", "A", "_", "N", "_", "_"];
+    let farm = UserPoint {
+        ident: name("BAN"),
+        at: LatLon::new(38.25, -94.1),
+        comment: Comment::new("OLD FARM").unwrap(),
+        is_temporary: false,
+    };
+    let more = ["OLD FARM", "N 38\u{b0}15.00'", "W094\u{b0}06.00'"];
+    for (seen, title) in entered(false, Some(farm)).iter().zip([CYAN, WHITE]) {
+        assert!(all(seen, title).contains(&TITLE.to_owned()));
+        assert_eq!(all(seen, BLACK), ["A"]);
+        let mut cyan = all(seen, CYAN);
+        cyan.retain(|word| word != TITLE);
+        let without_the_lit = [&letters[..1], &letters[2..], &more[..]].concat();
+        assert_eq!(cyan, without_the_lit);
+    }
+    for seen in entered(true, None) {
+        assert!(all(&seen, BLACK).is_empty());
+        let mut cyan = all(&seen, CYAN);
+        cyan.retain(|word| word != TITLE);
+        assert_eq!(cyan, letters);
+    }
+}
+
+/// [2: WPT-094] [2: FPL-098] [2: FPL-087] [2: FPL-096]
+#[test]
+fn what_is_asked_and_said_stands_there_in_the_words_of_the_guide() {
+    let question = |what, is_yes| PlanWindow::Question { what, is_yes };
+    let make = PlanQuestion::Make(name("ABC"));
+    let remove = PlanQuestion::Remove(name("ABC"));
+    let asks = ["ABC does not exist.", "Create User Waypoint?"];
+    let full = ["Flight plan is full.", "Remove unnecessary waypoints."];
+    for (window, words, lit, other) in [
+        (question(make, true), &asks[..], Some("Yes"), Some("No")),
+        (question(make, false), &asks[..], Some("No"), Some("Yes")),
+        (
+            question(remove, true),
+            &["Remove ABC?"][..],
+            Some("OK"),
+            Some("Cancel"),
+        ),
+        (
+            question(remove, false),
+            &["Remove ABC?"][..],
+            Some("Cancel"),
+            Some("OK"),
+        ),
+        (PlanWindow::Fault(PlanFault::Full), &full[..], None, None),
+        (
+            PlanWindow::Fault(PlanFault::Invalid),
+            &["Invalid flight plan modification"][..],
+            None,
+            None,
+        ),
+    ] {
+        for seen in both(window) {
+            let white = all(&seen, WHITE);
+            for word in words {
+                assert!(white.iter().any(|one| one == word), "{word} in {white:?}");
+            }
+            assert_eq!(all(&seen, BLACK), Vec::from_iter(lit));
+            let cyan = all(&seen, CYAN);
+            let answers = ["Yes", "No", "OK", "Cancel"];
+            let answers = cyan.iter().filter(|word| answers.contains(&word.as_str()));
+            assert_eq!(Vec::from_iter(answers), Vec::from_iter(other));
+        }
+    }
+}

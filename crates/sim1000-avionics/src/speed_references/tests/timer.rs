@@ -13,7 +13,7 @@ use crate::utility::{Button, Entry, Words};
 /// The display with the timer, and a clock that moves both.
 struct Tried {
     unit: FlightUnit,
-    utility: Utility,
+    counted: Counted,
     clock: Clock,
     now: Time,
 }
@@ -23,7 +23,7 @@ impl Tried {
     fn new() -> Self {
         let mut tried = Self {
             unit: FlightUnit::new(Time::START),
-            utility: Utility::default(),
+            counted: Counted::default(),
             clock: Clock::default(),
             now: Time::START,
         };
@@ -36,14 +36,14 @@ impl Tried {
     fn after(&mut self, seconds: u64) {
         self.now = self.now.after(Duration::from_secs(seconds));
         let tick = self.clock.tick(self.now).unwrap();
-        self.utility.step(&tick, &Readings::NONE, true);
+        self.counted.utility.step(&tick, &Readings::NONE, true);
         self.at_once(None);
     }
 
     /// What this act does, with no time going by.
     fn at_once(&mut self, act: Option<Act>) {
         self.unit
-            .step(self.now, &Readings::NONE, &mut self.utility, act)
+            .step(self.now, &Readings::NONE, &mut self.counted, act)
             .unwrap();
     }
 
@@ -143,7 +143,7 @@ fn a_timer_that_has_run_out_brings_one_message() {
     assert_eq!(came(&tried), Some([].into()));
     // It stands under those of the crew, and waits for the crew like them.
     let words = Words::new("CALL").unwrap();
-    let messages = tried.utility.messages_mut();
+    let messages = tried.counted.utility.messages_mut();
     messages.scheduler.say(3, words);
     messages
         .scheduler

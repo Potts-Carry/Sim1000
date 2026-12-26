@@ -6,18 +6,19 @@
 
 mod engine_strip;
 mod flight_plan;
-mod menu;
+pub(crate) mod menu;
 mod named_box;
-mod question;
 mod title;
-mod user_page;
+pub(crate) mod user_page;
 mod utility;
+mod waypoint_window;
 mod window;
 
 use sim_glass::{CanvasBuffers, Faces, UnitFrame};
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 
 use crate::FaceError;
+use crate::question;
 use crate::screen::{edges, frame, ground, instrument};
 
 /// Draws the multi-function display. What it holds is the memory it draws in; what it draws comes from
@@ -86,8 +87,17 @@ impl MultiFunctionFace {
         let asked = shown.user.as_ref().and_then(|page| page.question);
         let question = asked.map(|(question, is_yes)| {
             let words = user_page::words(&question);
-            instrument(buffers, question::FIELD, |canvas| {
-                question::draw(canvas, words.each_ref().map(String::as_str), is_yes);
+            instrument(buffers, user_page::ASKED, |canvas| {
+                let answers = Some((["Yes", "No"], is_yes));
+                let words = words.each_ref().map(String::as_str);
+                question::draw(canvas, user_page::ASKED, words, answers);
+                Ok(())
+            })
+        });
+        let entered = shown.plan.as_ref().and_then(|plan| plan.window.as_ref());
+        let entered = entered.map(|window| {
+            instrument(buffers, waypoint_window::field(window), |canvas| {
+                waypoint_window::draw(canvas, window);
                 Ok(())
             })
         });
@@ -97,6 +107,7 @@ impl MultiFunctionFace {
             plan.transpose()?,
             user.transpose()?,
             question.transpose()?,
+            entered.transpose()?,
         ];
         let over = [window.transpose()?, menu.transpose()?];
         let over = page.into_iter().chain(over).flatten();

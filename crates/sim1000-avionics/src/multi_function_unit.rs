@@ -9,15 +9,16 @@ use core::time::Duration;
 
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
+use avionics_plan::Here;
 
 use crate::deck::DeckError;
 use crate::engine_strip::{Counted, StripPage, is_dark};
-use crate::flight_plan::FlightPlan;
 use crate::leaning::Leaning;
 use crate::menu::Menu;
 use crate::multi_function_display::{Datum, MultiFunctionDisplay};
 use crate::pages::{Group, Title};
 use crate::plan_list::PlanList;
+use crate::plan_work::PlanWork;
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, TOP};
 use crate::totalizer::Entry;
@@ -66,6 +67,8 @@ pub struct MultiFunctionUnit {
     cursor: Option<Cursor>,
     /// What the crew does on the page with its waypoints.
     user: Work,
+    /// What it does with the flight plan.
+    plan: PlanWork,
     /// The page from which the crew came to those of the flight plan.
     before_plan: Option<Title<'static>>,
 }
@@ -82,6 +85,7 @@ impl MultiFunctionUnit {
             clear_held: None,
             cursor: None,
             user: Work::default(),
+            plan: PlanWork::default(),
             before_plan: None,
         }
     }
@@ -262,8 +266,8 @@ impl MultiFunctionUnit {
     }
 
     /// Shows the flight plan of the deck, if its page is open.
-    pub(crate) fn plan(&mut self, now: Time, readings: &Readings<'_>, plan: &FlightPlan) {
-        let list = || PlanList::now(plan, readings, now);
+    pub(crate) fn show_plan(&mut self, now: Time, readings: &Readings<'_>, counted: &Counted) {
+        let list = || PlanList::now(counted, readings, now, &self.plan);
         self.shown.plan = (self.shown.page == ACTIVE_PLAN).then(list);
     }
 
@@ -277,6 +281,7 @@ impl MultiFunctionUnit {
             cursor.clear(&counted.utility);
         }
         self.user.clear(&counted.points);
+        self.plan.clear(counted.plan.navigation());
     }
 
     /// Pushes the knob: a menu closes, and otherwise the cursor comes or goes, where there are fields.
@@ -286,6 +291,9 @@ impl MultiFunctionUnit {
         }
         if self.shown.page == USER_POINTS {
             self.user.push();
+        }
+        if self.shown.page == ACTIVE_PLAN {
+            self.plan.push();
         }
         self.cursor = match self.cursor {
             None if self.shown.page == UTILITY => Some(Cursor::default()),
@@ -303,6 +311,12 @@ impl MultiFunctionUnit {
             }
         } else if let Some(cursor) = &mut self.cursor {
             cursor.enter(&mut counted.utility);
+        } else if self.plan.has_cursor() {
+            let here = Here {
+                at: here(readings, now),
+            };
+            self.plan
+                .enter(&mut counted.points, &mut counted.plan, here);
         } else {
             self.user.enter(&mut counted.points, here(readings, now));
         }
@@ -318,6 +332,10 @@ impl MultiFunctionUnit {
                 self.user.large(clicks, &counted.points);
                 Ok(())
             }
+            _ if self.plan.has_cursor() && self.shown.menu.is_none() => {
+                self.plan.large(clicks, counted.plan.navigation());
+                Ok(())
+            }
             _ => self.turn(clicks, now, Self::go_to_group),
         }
     }
@@ -330,6 +348,10 @@ impl MultiFunctionUnit {
             }
             _ if self.user.has_cursor() && self.shown.menu.is_none() => {
                 self.user.small(clicks);
+                Ok(())
+            }
+            _ if self.plan.has_cursor() && self.shown.menu.is_none() => {
+                self.plan.small(clicks);
                 Ok(())
             }
             _ => self.turn(clicks, now, Self::go_to_page),
