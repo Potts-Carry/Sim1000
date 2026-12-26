@@ -26,8 +26,8 @@ done <<< "$manifests"
 
 while IFS=$'\t' read -r crate layer allowed more; do
     case "$layer:$allowed:$more" in
-        'logic:*:' | 'drawing:*:' | 'host:*:') fail "$crate is $layer and has to name what it stands on" ;;
-        logic:?*: | drawing:?*: | host:?*: | tool:?*:) ;;
+        'logic:*:' | 'drawing:*:' | 'host:*:' | 'program:*:') fail "$crate is $layer and has to name what it stands on" ;;
+        logic:?*: | drawing:?*: | host:?*: | program:?*: | tool:?*:) ;;
         *) fail "scripts/layers.tsv does not say in three columns, with a known layer, what $crate is" ;;
     esac
 done <<< "$table"
@@ -47,6 +47,13 @@ while IFS=$'\t' read -r crate start; do
     fail "$crate is logic and starts in $start"
 done <<< "$starts"
 
+# Our own crates, those of the core and those of the simulator, by where they come from.
+ours() {
+    grep -F -e "($here/" -e '(https://github.com/luofang34/avionics-core?rev=' \
+        -e '(https://github.com/SokolySystems/Simulate?rev=' || true
+}
+programs="$(awk -F'\t' '$2 == "program" { print $1 }' <<< "$table")"
+
 while IFS= read -r crate; do
     line="$(awk -F'\t' -v crate="$crate" '$1 == crate' <<< "$table")"
     if [ -z "$line" ]; then
@@ -54,8 +61,12 @@ while IFS= read -r crate; do
         continue
     fi
     allowed="$(cut -f3 <<< "$line")"
+    tree="$(cargo tree --locked -p "$crate" --all-features -e normal,build --target all --prefix none --format '{p}' | slashes)"
+    for program in $programs; do
+        [ "$crate" != "$program" ] && grep -q "^$program v" <<< "$tree" && fail "$crate stands on the program $program"
+    done
     [ "$allowed" = '*' ] && continue
-    tree="$(cargo tree --locked -p "$crate" --all-features -e normal,build --target all --prefix none --format '{p}')"
+    [ "$(cut -f2 <<< "$line")" = program ] && tree="$(ours <<< "$tree")"
     below="$(awk -v crate="$crate" 'NF && $1 != crate { print $1 }' <<< "$tree" | sort -u)"
     for name in $below; do
         grep -qxF -- "$name" <<< "$(tr ' ' '\n' <<< "$allowed")" || fail "$crate stands on $name"

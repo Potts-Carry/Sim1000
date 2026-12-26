@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The loop of the program.
+
+use std::time::{Duration, Instant};
+
+use avionics_xplane::{LinkError, Sensors, Simulation, XPlane};
+use sim_glass_screen::Camera;
+use sim1000_avionics::deck::DeckError;
+use sim1000_cockpit::{Serving, ServingError};
+use tracing::info;
+
+use crate::arguments::Arguments;
+use crate::journal::Journal;
+use crate::pane::Pane;
+use crate::xplane;
+
+/// The least time between two pictures.
+const PICTURE: Duration = Duration::from_millis(33);
+
+/// Why the program ends.
+#[derive(Debug, thiserror::Error)]
+pub enum FlightError {
+    /// X-Plane cannot be heard.
+    #[error("X-Plane cannot be heard")]
+    XPlane(#[from] LinkError),
+    /// No cockpit can be served.
+    #[error("no cockpit can be served")]
+    Serving(#[from] ServingError),
+    /// The deck cannot go on.
+    #[error("the deck cannot go on")]
+    Deck(#[from] DeckError),
+    /// What is fitted in the aircraft makes no sense.
+    #[error("the ranges of the sensors are none")]
+    Fitted,
+}
+
+/// Flies beside X-Plane until `pane` is closed. `camera` draws the pictures, and `pane` has them too.
+pub fn fly_blocking<C: Camera>(
+    arguments: Arguments,
+    camera: C,
+    pane: &Pane,
+) -> Result<(), FlightError> {
+    let mut sensors = Sensors::new(xplane::fitted().ok_or(FlightError::Fitted)?);
+    // The loop comes round with every record, so that nobody has to ring for it.
+    let mut serving = Serving::new(arguments.cockpit, camera, || {})?;
+    let mut xplane = XPlane::open(arguments.xplane)?;
+    info!(cockpit = %serving.address(), xplane = %arguments.xplane, "waits");
+    let begun = Instant::now();
+    let mut drawn: Option<Instant> = None;
+    let mut before = Simulation::Silent;
+    let mut journal = Journal::default();
+    while !pane.is_closed() {
+        let heard = xplane.turn_blocking(Instant::now())?;
+        if heard.simulation != before {
+            info!(simulation = ?heard.simulation, "X-Plane");
+            before = heard.simulation;
+        }
+        serving.attend();
+        for hand in pane.hands() {
+            serving.beside().take(hand);
+        }
+        let turn = xplane::turn(&heard, &mut sensors);
+        serving.beside().go_on(turn)?;
+        if xplane::is_paused(heard.simulation) {
+            serving.beside().pause();
+        }
+        journal.note(serving.beside().left());
+        if drawn.is_none_or(|at| at.elapsed() >= PICTURE) {
+            drawn = Some(Instant::now());
+            serving.show(begun.elapsed());
+            pane.show(serving.picture());
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;
