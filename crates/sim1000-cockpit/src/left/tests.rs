@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+use avionics_base::readings::Readings;
+use avionics_base::step::{Events, HandedOver};
+use avionics_base::time::{STEP, Time};
+use sim_glass::UnitFrame;
+use sim1000_avionics::deck::{Deck, Hand};
+use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::unit::Act;
+
+use super::*;
+
+const SIZE: [u32; 2] = [4, 3];
+
+#[derive(Debug, thiserror::Error)]
+#[error("the card is gone")]
+struct Gone;
+
+/// Makes pictures that hold how many there were, until it fails.
+#[derive(Default)]
+struct Film {
+    taken: u8,
+    is_gone: bool,
+}
+
+impl Camera for Film {
+    type Error = Gone;
+
+    fn picture(&mut self, frame: &UnitFrame, size: [u32; 2]) -> Result<Vec<u8>, Gone> {
+        assert!(!frame.sheets.is_empty());
+        if self.is_gone {
+            return Err(Gone);
+        }
+        self.taken += 1;
+        let [across, down] = size;
+        Ok(vec![self.taken; (across * down * 4) as usize])
+    }
+}
+
+/// Steps the deck once more, with these softkeys pressed.
+fn step(deck: &mut Deck, now: &mut Time, slots: &[u8]) {
+    *now = now.after(STEP);
+    let press = |slot: &u8| Hand {
+        on: Display::Flight,
+        act: Act::Softkey(*slot),
+    };
+    let hands: Vec<Hand> = slots.iter().map(press).collect();
+    let events = Events::new();
+    let handed = HandedOver::new(events.last(), &Readings::NONE);
+    deck.step(*now, handed, &hands).unwrap();
+}
+
+/// The number, the first byte and the steps of what the cockpit is to show.
+fn shown(left: &Left<Gone>) -> Option<(u64, u8, u64)> {
+    let shows = left.shows(false)?;
+    assert_eq!(shows.rgba.len(), 48);
+    Some((shows.number, shows.rgba[0], shows.steps))
+}
+
+#[test]
+fn a_picture_is_drawn_when_the_display_has_something_new_to_show() {
+    let (mut deck, mut now) = (Deck::default(), Time::START);
+    let (mut left, mut film) = (Left::new().unwrap(), Film::default());
+    left.draw(
+        deck.display(Display::Flight),
+        SIZE,
+        Duration::ZERO,
+        &mut film,
+    );
+    assert_eq!(shown(&left), None);
+    let mut draw = |deck: &Deck| {
+        let running = deck.display(Display::Flight);
+        left.draw(running, SIZE, Duration::ZERO, &mut film);
+        shown(&left).unwrap()
+    };
+    step(&mut deck, &mut now, &[]);
+    let (first, one, steps) = draw(&deck);
+    assert_eq!((one, steps), (1, 1));
+    // The same again is vouched for by its steps, and not drawn.
+    step(&mut deck, &mut now, &[]);
+    assert_eq!(draw(&deck), (first, 1, 2));
+    step(&mut deck, &mut now, &[2]);
+    let (second, two, steps) = draw(&deck);
+    assert_eq!((two, steps), (2, 3));
+    assert_ne!(first, second);
+}
+
+#[test]
+fn without_power_and_without_a_card_it_is_dark() {
+    let (mut deck, mut now) = (Deck::default(), Time::START);
+    let (mut left, mut film) = (Left::new().unwrap(), Film::default());
+    step(&mut deck, &mut now, &[]);
+    left.draw(
+        deck.display(Display::Flight),
+        SIZE,
+        Duration::ZERO,
+        &mut film,
+    );
+    assert!(shown(&left).is_some());
+    left.draw(None, SIZE, Duration::ZERO, &mut film);
+    assert_eq!(shown(&left), None);
+    film.is_gone = true;
+    left.draw(
+        deck.display(Display::Flight),
+        SIZE,
+        Duration::ZERO,
+        &mut film,
+    );
+    assert_eq!(shown(&left), None);
+    // It comes back with the card, a while later.
+    film.is_gone = false;
+    let later = sim_glass_screen::RETRY;
+    left.draw(deck.display(Display::Flight), SIZE, later, &mut film);
+    assert!(shown(&left).is_some());
+}

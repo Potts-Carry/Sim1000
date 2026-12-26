@@ -7,7 +7,7 @@
 //!
 //! Not here yet: the word after a label that says which choice is taken.
 
-use sim_glass::{Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
+use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Rgba8, Text, pt};
 use sim1000_avionics::softkeys::levels::{Look, Row, Softkey};
 
 use super::SCREEN;
@@ -17,6 +17,7 @@ use crate::colours::{BLACK, GREEN, IDLE, WHITE};
 pub(super) const FIELD: Rect = Rect::new(0.0, 737.5, SCREEN.w, SCREEN.h - 737.5);
 /// The left edge of the first key, and from one key to the next.
 const FIRST: f32 = 2.0;
+const KEYS: u8 = 12;
 const PITCH: f32 = 85.1;
 /// The gap between two keys, the radius of the upper corners, and how far down a key is shaded.
 const BETWEEN: f32 = 1.6;
@@ -48,6 +49,14 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, row: &Row) {
         }
         left += PITCH;
     }
+}
+
+/// The key at `at`, counted from the left and from one. The gap to the next key belongs to the key.
+pub(super) fn slot_at(at: Point) -> Option<u8> {
+    let within = at.y >= FIELD.y && at.y < FIELD.y + FIELD.h && at.x >= FIRST;
+    // The first key that ends to the right of it.
+    let mut slots = 1..=KEYS;
+    slots.find(|slot| within && at.x < FIRST + PITCH * f32::from(*slot))
 }
 
 fn ground(canvas: &mut Canvas<'_>, place: Rect, look: Look) {
