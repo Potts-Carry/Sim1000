@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+use avionics_base::readings::{Airframe, Message, Range, Reading, Track, Utc};
+use avionics_base::step::Clock;
+
+use super::*;
+
+/// What the units say, and the clock.
+struct Tried {
+    utility: Utility,
+    clock: Clock,
+    now: Time,
+    has_power: bool,
+    speed: Option<f64>,
+    on_ground: bool,
+    utc: Option<f64>,
+}
+
+impl Tried {
+    fn new() -> Self {
+        Self {
+            utility: Utility::default(),
+            clock: Clock::new(),
+            now: Time::START,
+            has_power: true,
+            speed: Some(0.0),
+            on_ground: true,
+            utc: None,
+        }
+    }
+
+    /// Goes on by so many steps of a second.
+    fn after(&mut self, seconds: u32) {
+        for _ in 0..seconds {
+            self.now = self.now.after(Duration::from_secs(1));
+            let from = UnitKind::SatelliteReceiver;
+            let speed = self.speed.map(|knots| {
+                let track = Track {
+                    ground_speed: Reading::measured(knots, Range::new(0.0, 500.0).unwrap()),
+                    ..Track::default()
+                };
+                Message::measured(self.now, from, 1, track)
+            });
+            let utc = self
+                .utc
+                .map(|unix| Message::measured(self.now, from, 1, Utc::of(unix)));
+            let airframe = Airframe {
+                on_ground: Reading::told(self.on_ground),
+                ..Airframe::default()
+            };
+            let readings = Readings {
+                track: speed.as_slice(),
+                utc: utc.as_slice(),
+                airframe: Some(Message::measured(
+                    self.now,
+                    UnitKind::EngineInterface,
+                    1,
+                    airframe,
+                )),
+                ..Readings::NONE
+            };
+            let tick = self.clock.tick(self.now).unwrap();
+            self.utility.step(&tick, &readings, self.has_power);
+        }
+    }
+
+    fn page(&self) -> UtilityPage {
+        self.utility.page(None)
+    }
+
+    /// With both counts from the lift-off on.
+    fn in_air(&self) -> UtilityPage {
+        let mut utility = self.utility.clone();
+        utility.begins = [Begins::InAir; 2];
+        utility.page(None)
+    }
+}
+
+fn near(is: f64, wanted: f64) {
+    assert!((is - wanted).abs() < 1e-6, "{is} is not {wanted}");
+}
+
+/// [2: SYS-362] [2: SYS-437 invalid]
+#[test]
+fn the_way_the_average_and_the_highest_speed_are_counted() {
+    let mut tried = Tried::new();
+    tried.speed = None;
+    tried.after(10);
+    assert_eq!(tried.page().average, None);
+    tried.speed = Some(120.0);
+    tried.after(30);
+    tried.speed = Some(60.0);
+    tried.after(30);
+    tried.speed = None;
+    tried.after(30);
+    let page = tried.page();
+    near(page.odometer, 1.5);
+    near(page.trip, 1.5);
+    near(page.average.unwrap(), 90.0);
+    near(page.maximum, 120.0);
+}
+
+/// [2: SYS-363, SYS-364, SYS-365]
+#[test]
+fn each_figure_of_the_trip_is_set_back_alone() {
+    let mut tried = Tried::new();
+    tried.speed = Some(120.0);
+    tried.after(31);
+    for (label, left) in [
+        ("Reset Trip ODOM/AVG GS", [true, false, false, true]),
+        ("Reset Odometer", [false, true, true, true]),
+        ("Reset Maximum Speed", [true, true, true, false]),
+    ] {
+        let mut utility = tried.utility.clone();
+        utility.reset(Reset::of(label).unwrap(), tried.now);
+        let page = utility.page(None);
+        let average = page.average.unwrap_or_default();
+        let there = [page.odometer, page.trip, average, page.maximum].map(|value| value > 0.0);
+        assert_eq!(there, left, "{label}");
+    }
+}
+
+/// [2: SYS-358, SYS-360, SYS-438, SYS-439]
+#[test]
+fn the_flight_and_the_departure_count_from_the_power_or_from_the_lift_off() {
+    let mut tried = Tried::new();
+    tried.after(11);
+    assert_eq!(tried.page().flight.1, Duration::from_secs(10));
+    assert_eq!(tried.page().departure.1, None, "nobody knows the time");
+    // Ten seconds after midnight, eleven after the power came.
+    tried.utc = Some(10.0);
+    tried.after(1);
+    near(tried.page().departure.1.unwrap(), DAY_S - 1.0);
+    assert_eq!(tried.in_air().departure.1, None);
+    tried.speed = Some(80.0);
+    tried.on_ground = false;
+    tried.utc = Some(100.0);
+    tried.after(1);
+    tried.utc = Some(200.0);
+    tried.after(5);
+    near(tried.in_air().departure.1.unwrap(), 100.0);
+    let flown = tried.in_air().flight.1;
+    assert!(flown >= Duration::from_secs(5) && flown <= Duration::from_secs(6));
+    // Both displays dark, and light again.
+    tried.has_power = false;
+    tried.after(1);
+    tried.has_power = true;
+    tried.after(1);
+    assert_eq!(tried.page().flight.1, Duration::ZERO);
+    near(tried.page().departure.1.unwrap(), 200.0);
+    assert!(tried.page().odometer > 0.0);
+}
+
+/// [2: SYS-359, SYS-361, SYS-366]
+#[test]
+fn the_flight_and_the_departure_are_set_back() {
+    for (label, flight, departure) in [
+        ("Reset Flight Timer", true, false),
+        ("Reset Departure Time", false, true),
+        ("Reset All", true, true),
+    ] {
+        let mut tried = Tried::new();
+        tried.utc = Some(1_000.0);
+        tried.after(20);
+        tried.utc = Some(2_000.0);
+        tried.after(1);
+        tried.utility.reset(Reset::of(label).unwrap(), tried.now);
+        tried.after(1);
+        let page = tried.page();
+        assert_eq!(page.flight.1 == Duration::from_secs(1), flight, "{label}");
+        near(
+            page.departure.1.unwrap(),
+            if departure { 1_999.0 } else { 1_000.0 },
+        );
+    }
+}

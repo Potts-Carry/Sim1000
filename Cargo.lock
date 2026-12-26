@@ -147,6 +147,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "avionics-systems"
+version = "0.1.0"
+source = "git+https://github.com/luofang34/avionics-core?rev=d77e0d2e467968810005d1c8afb6d100e8484f90#d77e0d2e467968810005d1c8afb6d100e8484f90"
+dependencies = [
+ "avionics-base",
+ "serde",
+]
+
+[[package]]
 name = "avionics-xplane"
 version = "0.1.0"
 source = "git+https://github.com/luofang34/avionics-core?rev=d77e0d2e467968810005d1c8afb6d100e8484f90#d77e0d2e467968810005d1c8afb6d100e8484f90"
@@ -2510,6 +2519,7 @@ version = "0.1.0"
 dependencies = [
  "avionics-base",
  "avionics-scales",
+ "avionics-systems",
  "rows",
  "source-rules",
  "thiserror 2.0.24",
