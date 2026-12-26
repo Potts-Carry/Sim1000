@@ -4,7 +4,9 @@
 
 use avionics_base::readings::{Knots, Range, Readings};
 use avionics_base::step::{Events, Pacer};
-use avionics_xplane::{Installation, Ranges, Sensed, Sensors, Simulation};
+use avionics_xplane::{
+    EngineSensors, Installation, Powerplant, Ranges, Sensed, Sensors, Simulation,
+};
 use sim1000_cockpit::{Observation, Turn};
 
 /// What the sensors in X-Plane say.
@@ -31,6 +33,9 @@ pub(crate) fn fitted() -> Option<Installation> {
         pressure_altitude: Range::new(-2_000.0, 50_000.0)?,
         vertical_speed: Range::new(-20_000.0, 20_000.0)?,
         ground_speed: Range::new(0.0, 1_000.0)?,
+        latitude: Range::new(-90.0, 90.0)?,
+        longitude: Range::new(-180.0, 180.0)?,
+        height_above_sea: Range::new(-1_500.0, 60_000.0)?,
         variation: Range::new(-180.0, 180.0)?,
         com: Range::new(118_000.0, 136_990.0)?,
         nav: Range::new(108_000.0, 117_950.0)?,
@@ -42,7 +47,31 @@ pub(crate) fn fitted() -> Option<Installation> {
         coms: 2,
         navs: 2,
         buses: 2,
+        powerplant: powerplant()?,
+        pitch_trim: false,
         least_speed_for_track: Knots(3.0),
+    })
+}
+
+/// The engine with its four cylinders, the two tanks and the two batteries, and the sensors that the
+/// engine strip shows. The ranges are wider than the gauges. Basis: assumed.
+fn powerplant() -> Option<Powerplant> {
+    let hot = Range::new(-60.0, 1_200.0);
+    Some(Powerplant {
+        engines: 1,
+        each: EngineSensors {
+            speed: Range::new(0.0, 5_000.0),
+            oil_pressure: Range::new(0.0, 200.0),
+            oil_temperature: hot,
+            fuel_flow: Range::new(0.0, 400.0),
+            cylinders: 4,
+            exhaust: hot,
+            ..EngineSensors::NONE
+        },
+        tanks: 2,
+        fuel: Range::new(0.0, 400.0),
+        batteries: 2,
+        ..Powerplant::NONE
     })
 }
 

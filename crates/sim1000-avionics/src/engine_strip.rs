@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What the strip at the left of the multi-function display shows of engine, fuel and electricity.
+//!
+//! The aircraft has one engine of four cylinders, two tanks, two buses and two batteries. What is
+//! built in and tells nothing has no value here and is crossed out; it is never left out.
+//!
+//! Not here yet: the pages for leaning and for the system, the fuel that was used, and the messages
+//! to the crew.
+
+use core::num::NonZeroU8;
+use core::time::Duration;
+
+use avionics_base::cause::FaultKind;
+use avionics_base::readings::{
+    Battery, Celsius, Cylinder, Engine, Failure, Message, Quantity, Reading, Readings, State, Tank,
+    Told, UnitKind,
+};
+use avionics_base::time::Time;
+
+use crate::gauges::{Gauge, GaugesError, OF_172S, Part, read};
+use crate::unit::told;
+
+/// What a gallon of the fuel weighs. Basis: assumed; the usual figure for aviation gasoline.
+const POUNDS_IN_A_GALLON: f64 = 6.0;
+/// A value that is to be heeded is there for so long, and away for as long. Basis: assumed; the
+/// original says that it flashes, and not how fast.
+const FLASH_US: u64 = 500_000;
+/// The number of the unit that hears the sensors, and of the engine.
+const FIRST: NonZeroU8 = NonZeroU8::MIN;
+/// The left and the right tank, the main and the essential bus, the main and the standby battery.
+/// Basis: assumed for the buses and batteries; the originals do not number them.
+const BOTH: [NonZeroU8; 2] = [FIRST, FIRST.saturating_add(1)];
+const CYLINDERS: u8 = 4;
+
+/// A value beside a scale.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Pointer {
+    /// Where it points, in the unit of the gauge. None when it is not known.
+    pub at: Option<f32>,
+    /// It is in a band of caution or warning, and in the dark half of its flashing.
+    pub is_dark: bool,
+}
+
+/// The cylinder with the hottest exhaust.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Hottest {
+    /// Its number, from one.
+    pub cylinder: NonZeroU8,
+    /// The temperature of its exhaust in degrees Fahrenheit.
+    pub fahrenheit: f32,
+}
+
+/// What the strip shows. The default knows nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct EngineStrip {
+    /// Turns of the propeller in a minute.
+    pub speed: Pointer,
+    /// Gallons in an hour.
+    pub fuel_flow: Pointer,
+    /// Pounds on a square inch.
+    pub oil_pressure: Pointer,
+    /// Degrees Fahrenheit.
+    pub oil_temperature: Pointer,
+    /// The exhaust gauge.
+    pub exhaust: Option<Hottest>,
+    /// Gallons in the left and the right tank.
+    pub fuel: [Pointer; 2],
+    /// How long the engine has been in service.
+    pub in_service: Duration,
+    /// The volts of the main and the essential bus.
+    pub volts: [Option<f32>; 2],
+    /// The amperes into the main and the standby battery.
+    pub amperes: [Option<f32>; 2],
+}
+
+impl EngineStrip {
+    /// What the units say at `now`, of an engine that has been `in_service` for so long.
+    ///
+    /// There is an error only when the table of the gauges cannot be used. Then nothing flashes.
+    pub(crate) fn read(
+        &mut self,
+        now: Time,
+        readings: &Readings<'_>,
+        in_service: Duration,
+    ) -> Result<(), GaugesError> {
+        let engine = engine(readings, now);
+        let flow = engine.fuel_flow.valid();
+        let tank = |number: NonZeroU8| {
+            let its = heard(readings.tanks, |tank: &Tank| tank.tank == number, now);
+            let fuel = its.and_then(|tank| tank.fuel.valid());
+            pointer(fuel.map(|fuel| gallons(fuel.0)))
+        };
+        let of_oil = engine.oil_temperature.valid();
+        *self = Self {
+            speed: pointer(figure(engine.speed)),
+            fuel_flow: pointer(flow.map(|flow| gallons(flow.0))),
+            oil_pressure: pointer(figure(engine.oil_pressure)),
+            oil_temperature: pointer(of_oil.map(fahrenheit)),
+            exhaust: hottest(readings, now),
+            fuel: BOTH.map(tank),
+            in_service,
+            volts: volts(readings, now),
+            amperes: BOTH.map(|number| {
+                let is_it = |battery: &Battery| battery.battery == number;
+                let battery = heard(readings.batteries, is_it, now)?;
+                battery.current.valid().map(|amperes| amperes.0 as f32)
+            }),
+        };
+        self.flash(now)
+    }
+
+    /// Puts out what flashes, in the dark half of the time.
+    fn flash(&mut self, now: Time) -> Result<(), GaugesError> {
+        if (now.micros() / FLASH_US).is_multiple_of(2) {
+            return Ok(());
+        }
+        let [left, right] = &mut self.fuel;
+        for (gauge, pointer) in [
+            (Gauge::Rpm, &mut self.speed),
+            (Gauge::FuelFlow, &mut self.fuel_flow),
+            (Gauge::OilPressure, &mut self.oil_pressure),
+            (Gauge::OilTemperature, &mut self.oil_temperature),
+            (Gauge::FuelQuantity, left),
+            (Gauge::FuelQuantity, right),
+        ] {
+            if let Some(at) = pointer.at {
+                pointer.is_dark = is_alarming(gauge, at)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// How long an engine has been in service at `now`, when it was `before` at the instant `last`. It
+/// ages while it turns. Basis: assumed; the original does not say when the hours are counted.
+pub(crate) fn aged(before: Duration, last: Time, now: Time, readings: &Readings<'_>) -> Duration {
+    let turns = engine(readings, now).speed.valid();
+    let turns = turns.is_some_and(|speed| speed.0 >= 1.0);
+    let passed = now.since(last).filter(|_| turns).unwrap_or_default();
+    before.saturating_add(passed)
+}
+
+const fn pointer(at: Option<f32>) -> Pointer {
+    Pointer { at, is_dark: false }
+}
+
+fn figure<Q: Quantity>(reading: Reading<Q>) -> Option<f32> {
+    reading.valid().map(|value| value.value() as f32)
+}
+
+fn fahrenheit(of: Celsius) -> f32 {
+    (of.0 * 1.8 + 32.0) as f32
+}
+
+fn gallons(pounds: f64) -> f32 {
+    (pounds / POUNDS_IN_A_GALLON) as f32
+}
+
+/// What the unit that hears the sensors says at `now` of the thing that `is_it`.
+fn heard<T: Told>(messages: &[Message<T>], is_it: impl Fn(&T) -> bool, now: Time) -> Option<T> {
+    let of_unit = messages.iter().filter(|message| {
+        let unit = message.from().unit();
+        unit.kind == UnitKind::EngineInterface && unit.number == FIRST.get()
+    });
+    of_unit.map(|told| told.read_at(now)).find(is_it)
+}
+
+fn engine(readings: &Readings<'_>, now: Time) -> Engine {
+    let its = heard(readings.engines, |engine| engine.engine == FIRST, now);
+    its.unwrap_or(Engine::of(FIRST))
+}
+
+/// The cylinder with the hottest exhaust of those whose sensors tell something. Basis: derived;
+/// 02177-03b#s3-1-monitoring-the-desired-cylinders-egt-and-cht says that the hottest one is sought
+/// when none is chosen.
+fn hottest(readings: &Readings<'_>, now: Time) -> Option<Hottest> {
+    let its = |number| {
+        let is_it = |told: &Cylinder| told.engine == FIRST && told.cylinder == number;
+        let exhaust = heard(readings.cylinders, is_it, now)?.exhaust.valid()?;
+        Some(Hottest {
+            cylinder: number,
+            fahrenheit: fahrenheit(exhaust),
+        })
+    };
+    // Of two that are as hot the first one stays.
+    let hotter = |best: Option<Hottest>, next: Hottest| match best {
+        Some(best) if best.fahrenheit >= next.fahrenheit => Some(best),
+        _ => Some(next),
+    };
+    let numbers = (1..=CYLINDERS).filter_map(NonZeroU8::new);
+    numbers.filter_map(its).fold(None, hotter)
+}
+
+/// The volts of both buses. A bus tells them itself, but here they come through the unit that hears
+/// the sensors: when that has failed or is silent, they are not known here.
+fn volts(readings: &Readings<'_>, now: Time) -> [Option<f32>; 2] {
+    let fault = told(readings.faults, UnitKind::EngineInterface, FIRST.get(), now).fault;
+    let silent = State::Failed(Failure::Silent);
+    let hears = heard(readings.engines, |engine| engine.engine == FIRST, now)
+        .is_some_and(|engine| engine.speed.state() != silent);
+    if !hears || fault.known() == Some(FaultKind::Hardware) {
+        return [None; 2];
+    }
+    BOTH.map(|number| figure(told(readings.buses, UnitKind::Bus, number.get(), now).volts))
+}
+
+/// Whether a value lies in a band of caution or warning, both ends of the band among it. Beyond the
+/// scale it is what it is at its end, where the pointer stands.
+fn is_alarming(gauge: Gauge, at: f32) -> Result<bool, GaugesError> {
+    let mut at = at;
+    for span in read(OF_172S)? {
+        let span = span?;
+        if span.gauge != gauge {
+            continue;
+        }
+        match span.part {
+            Part::Scale => at = at.clamp(span.from, span.to),
+            Part::Amber | Part::Red if (span.from..=span.to).contains(&at) => return Ok(true),
+            _ => {}
+        }
+    }
+    Ok(false)
+}
+
+#[cfg(test)]
+mod tests;

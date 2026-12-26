@@ -43,10 +43,11 @@ pub fn fly_blocking<C: Camera>(
     cameras: [C; 2],
     pane: &Pane,
 ) -> Result<(), FlightError> {
-    let mut sensors = Sensors::new(xplane::fitted().ok_or(FlightError::Fitted)?);
+    let fitted = xplane::fitted().ok_or(FlightError::Fitted)?;
+    let mut sensors = Sensors::new(fitted);
     // The loop comes round with every record, so that nobody has to ring for it.
     let mut serving = Serving::new(arguments.cockpit, cameras, || {})?;
-    let mut xplane = XPlane::open(arguments.xplane)?;
+    let mut xplane = XPlane::open(arguments.xplane, fitted)?;
     info!(cockpit = %serving.address(), xplane = %arguments.xplane, "waits");
     let begun = Instant::now();
     let mut drawn: Option<Instant> = None;

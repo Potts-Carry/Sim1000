@@ -33,7 +33,9 @@ impl Tried {
     fn after(&mut self, time: Duration, acts: &[Act]) {
         self.now = self.now.after(time);
         let acts = acts.iter().copied();
-        self.unit.step(self.now, &Readings::NONE, acts).unwrap();
+        self.unit
+            .step(self.now, &Readings::NONE, Duration::ZERO, acts)
+            .unwrap();
     }
 
     fn page(&self) -> (Group, &'static str) {
@@ -190,7 +192,7 @@ fn the_data_bar_has_ground_speed_and_track_from_magnetic_north() {
         ..Readings::NONE
     };
     let mut unit = MultiFunctionUnit::new(now);
-    unit.step(now, &readings, []).unwrap();
+    unit.step(now, &readings, Duration::ZERO, []).unwrap();
     let [speed, desired, track, time] = unit.shown().data;
     let Datum::GroundSpeed(speed) = speed else {
         panic!("{speed:?}");
@@ -203,7 +205,8 @@ fn the_data_bar_has_ground_speed_and_track_from_magnetic_north() {
     assert_eq!(track.valid(), Some(Bearing(353.0)));
     assert_eq!(time, Datum::TimeEnroute);
     // What is not told any more is not shown any more.
-    unit.step(now.after(STEP), &Readings::NONE, []).unwrap();
+    unit.step(now.after(STEP), &Readings::NONE, Duration::ZERO, [])
+        .unwrap();
     let [Datum::GroundSpeed(speed), ..] = unit.shown().data else {
         panic!();
     };

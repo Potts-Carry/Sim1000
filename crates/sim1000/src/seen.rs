@@ -121,7 +121,8 @@ pub(crate) fn instrument(display: &FlightDisplay, number: usize) -> Vec<Seen> {
 }
 
 /// Everything in the scenes of the other display, the lowest first: the dark screen, the title, the radios
-/// for navigation, those for talking, the softkeys, and the window of the pages if it is open.
+/// for navigation, those for talking, the softkeys, the engine strip, and the window of the pages if it is
+/// open.
 pub(crate) fn right(display: &MultiFunctionDisplay) -> Vec<Vec<Seen>> {
     let frame = MultiFunctionFace::new().unwrap().frame(display).unwrap();
     let [scenes, _] = &frame.sheets;

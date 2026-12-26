@@ -19,8 +19,8 @@ fn shown(group: Group, page: &'static str, listed: &[&'static str]) -> MultiFunc
 /// What the window shows. It is the uppermost.
 fn told(shown: &MultiFunctionDisplay) -> Vec<Seen> {
     let scenes = right(shown);
-    assert_eq!(scenes.len(), 6);
-    scenes[5].clone()
+    assert_eq!(scenes.len(), 7);
+    scenes[6].clone()
 }
 
 const MAPS: [&str; 6] = ["Navigation Map", "B", "C", "D", "E", "F"];
@@ -106,5 +106,5 @@ fn the_open_tab_has_its_sides() {
 
 #[test]
 fn without_a_click_there_is_no_window() {
-    assert_eq!(right(&MultiFunctionDisplay::default()).len(), 5);
+    assert_eq!(right(&MultiFunctionDisplay::default()).len(), 6);
 }
