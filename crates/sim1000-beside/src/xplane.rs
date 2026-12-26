@@ -31,6 +31,8 @@ pub(crate) fn fitted() -> Option<Installation> {
         turn: Range::new(-200.0, 200.0)?,
         bearing: Range::new(0.0, 360.0)?,
         airspeed: Range::new(0.0, 400.0)?,
+        mach: Range::new(0.0, 1.0)?,
+        outside_temperature: None,
         pressure_altitude: Range::new(-2_000.0, 50_000.0)?,
         vertical_speed: Range::new(-20_000.0, 20_000.0)?,
         ground_speed: Range::new(0.0, 1_000.0)?,
@@ -48,6 +50,9 @@ pub(crate) fn fitted() -> Option<Installation> {
         coms: 2,
         navs: 2,
         transponder: true,
+        dme: None,
+        markers: false,
+        letters: false,
         buses: 2,
         powerplant: powerplant()?,
         supplies: SUPPLIES,
@@ -67,6 +72,8 @@ const SUPPLIES: Supplies = Supplies {
     coms: [EITHER, FIRST],
     navs: [EITHER, FIRST],
     transponder: FIRST,
+    dme: None,
+    markers: None,
 };
 const LEAST: Volts = Volts(10.0);
 const EITHER: Option<Supply> = Some(Supply {
