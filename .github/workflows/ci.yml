@@ -4,7 +4,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [try-attitude-margin]
   pull_request:
 
 permissions:
@@ -63,6 +63,11 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Write the lock
+        run: |
+          cargo metadata --format-version 1 > /dev/null
+          git diff Cargo.lock
 
       - name: Every check of the repository
         run: scripts/ci.sh
