@@ -53,7 +53,7 @@ fn normal() -> Told {
 impl Told {
     fn at(&self, now: Time) -> EngineStrip {
         let mut strip = EngineStrip::default();
-        self.with(|readings| strip.read(now, readings, Duration::ZERO))
+        self.with(|readings| strip.read(now, readings, &Counted::default()))
             .unwrap();
         strip
     }
@@ -198,7 +198,7 @@ fn a_value_in_a_band_of_caution_or_warning_flashes() {
 fn what_is_not_told_is_not_known() {
     let mut nothing = EngineStrip::default();
     nothing
-        .read(BRIGHT, &Readings::NONE, Duration::ZERO)
+        .read(BRIGHT, &Readings::NONE, &Counted::default())
         .unwrap();
     assert_eq!(nothing, EngineStrip::default());
     let mut told = normal();
@@ -250,4 +250,30 @@ fn an_engine_ages_while_it_turns() {
     assert_eq!(aged(is(700.0)), hour + Duration::from_millis(20));
     assert_eq!(aged(is(0.0)), hour);
     assert_eq!(aged(Reading::no_data()), hour);
+}
+
+/// [2: EIS-020, EIS-021, EIS-049] [2: EIS-070 invalid]
+#[test]
+fn the_totalizer_counts_the_flow_and_is_not_known_without_it() {
+    let mut told = normal();
+    let mut counted = Counted::default();
+    counted.fuel.enter(crate::totalizer::Entry::Set(35.0));
+    // 60 pounds an hour are ten gallons; readings last less than that, so the clock goes on by a little.
+    let last = BRIGHT.after(Duration::from_millis(36));
+    let shown = |told: &Told, counted: &mut Counted| {
+        told.with(|readings| {
+            counted.count(BRIGHT, last, readings);
+            let mut strip = EngineStrip::default();
+            strip.read(last, readings, counted).unwrap();
+            strip.totalizer
+        })
+    };
+    let went = 10.0 * 0.036 / 3_600.0;
+    let [used, left] = shown(&told, &mut counted).unwrap();
+    assert!((used - went as f32).abs() < 1e-7 && (left - 35.0).abs() < 1e-3);
+    assert!((counted.fuel.remaining() - (35.0 - went)).abs() < 1e-12);
+    told.engine.fuel_flow = Reading::no_data();
+    let before = counted.fuel;
+    assert_eq!(shown(&told, &mut counted), None);
+    assert_eq!(counted.fuel, before);
 }

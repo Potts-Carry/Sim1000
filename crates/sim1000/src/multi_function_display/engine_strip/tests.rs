@@ -11,7 +11,7 @@ use crate::seen::{Seen, Shape, areas, lines, near, right, texts};
 
 const RED: sim_glass::Rgba8 = sim_glass::Rgba8::rgb(255, 0, 0);
 
-fn pointer(value: f32) -> Pointer {
+pub(super) fn pointer(value: f32) -> Pointer {
     Pointer {
         at: Some(value),
         is_dark: false,
@@ -19,8 +19,9 @@ fn pointer(value: f32) -> Pointer {
 }
 
 /// The values of 02177-03b#fig-3-3.
-fn figure() -> EngineStrip {
+pub(super) fn figure() -> EngineStrip {
     EngineStrip {
+        page: StripPage::Engine,
         speed: pointer(2_200.0),
         fuel_flow: pointer(10.5),
         oil_pressure: pointer(73.0),
@@ -30,13 +31,14 @@ fn figure() -> EngineStrip {
             fahrenheit: 1_350.0,
         }),
         fuel: [pointer(14.75); 2],
+        totalizer: Some([11.0, 17.0]),
         in_service: Duration::from_secs(3_600),
         volts: [Some(28.0); 2],
         amperes: [Some(11.0), Some(3.0)],
     }
 }
 
-fn seen(engine: EngineStrip) -> Vec<Seen> {
+pub(super) fn seen(engine: EngineStrip) -> Vec<Seen> {
     let shown = MultiFunctionDisplay {
         engine,
         ..MultiFunctionDisplay::default()
@@ -44,7 +46,7 @@ fn seen(engine: EngineStrip) -> Vec<Seen> {
     right(&shown).swap_remove(5)
 }
 
-fn words(seen: &[Seen]) -> Vec<String> {
+pub(super) fn words(seen: &[Seen]) -> Vec<String> {
     texts(seen, WHITE)
         .into_iter()
         .map(|(word, _)| word)
@@ -52,13 +54,13 @@ fn words(seen: &[Seen]) -> Vec<String> {
 }
 
 /// The place of a word, across and down.
-fn place(seen: &[Seen], word: &str) -> [f32; 2] {
+pub(super) fn place(seen: &[Seen], word: &str) -> [f32; 2] {
     let texts = texts(seen, WHITE);
     texts.iter().find(|(text, _)| text == word).unwrap().1
 }
 
 /// How many fields are crossed out. A cross has two lines.
-fn crosses(seen: &[Seen]) -> usize {
+pub(super) fn crosses(seen: &[Seen]) -> usize {
     lines(seen, RED, 1.5).len() / 2
 }
 
@@ -148,7 +150,7 @@ fn the_scales_have_so_many_parts() {
 }
 
 /// The lowest or highest corner of every pointer, from the top.
-fn tips(seen: &[Seen]) -> Vec<[f32; 2]> {
+pub(super) fn tips(seen: &[Seen]) -> Vec<[f32; 2]> {
     let pointers = areas(seen, WHITE);
     let tip = |corners: &Vec<[f32; 2]>| match corners[..] {
         [_, _, _, tip, _] | [tip, _, _] => Some(tip),

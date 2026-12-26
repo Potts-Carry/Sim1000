@@ -301,3 +301,38 @@ fn either_display_sets_the_altimeter_while_it_has_power() {
         assert_eq!(hundredths(&deck), after);
     }
 }
+
+/// [2: EIS-071]
+#[test]
+fn the_fuel_that_was_entered_outlives_the_power_of_its_display() {
+    let mut deck = Deck::default();
+    let events = Events::new();
+    let mut now = Time::START;
+    let mut with = |deck: &mut Deck, supply: f64, slots: &[u8]| {
+        now = now.after(STEP);
+        let report = Report {
+            supply: volts(supply),
+            ..Report::default()
+        };
+        let displays = [Message::measured(now, UnitKind::Display, 2, report)];
+        let readings = Readings {
+            displays: &displays,
+            ..Readings::NONE
+        };
+        let hands: std::vec::Vec<_> = slots
+            .iter()
+            .map(|slot| Hand {
+                on: Display::MultiFunction,
+                act: Act::Softkey(*slot),
+            })
+            .collect();
+        deck.step(now, HandedOver::new(events.last(), &readings), &hands)
+            .unwrap();
+        deck.multi_function_display().is_some()
+    };
+    // Engine, System, GAL REM, 53 GAL.
+    assert!(with(&mut deck, 28.0, &[1, 3, 8, 6]));
+    assert!(!with(&mut deck, 0.0, &[]));
+    assert!(with(&mut deck, 28.0, &[]));
+    assert_eq!(deck.counted.fuel.remaining(), 53.0);
+}
