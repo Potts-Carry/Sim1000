@@ -16,7 +16,11 @@ fail() {
 git="$(grep -oE 'git\+[^"]+' Cargo.lock | sort -u || true)"
 while IFS= read -r source; do
     [ -n "$source" ] || continue
-    grep -qE '\?rev=[0-9a-f]{40}#' <<< "$source" || fail "$source has no full revision"
+    if ! grep -qE '\?rev=[0-9a-f]{40}#' <<< "$source"; then
+        fail "$source has no full revision"
+    elif ! grep -qE '\?rev=([0-9a-f]{40})#\1$' <<< "$source"; then
+        fail "$source is locked to another commit than its revision"
+    fi
 done <<< "$git"
 while IFS= read -r repository; do
     [ -n "$repository" ] && fail "$repository is pinned to more than one revision"
