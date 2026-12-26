@@ -2567,6 +2567,7 @@ dependencies = [
  "sim-glass",
  "sim-glass-screen",
  "sim-glass-view",
+ "sim-gnss",
  "sim-navaids",
  "sim-render",
  "sim-rf",

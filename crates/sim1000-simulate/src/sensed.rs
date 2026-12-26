@@ -124,19 +124,23 @@ impl InstalledAvionics for Set {
 }
 
 /// Steps `set` at `now` in an aircraft whose units have `attitude` and `air`, and whose receiver has
-/// found nothing. Its engine and the rest of the airframe are as in `airframe`.
+/// `fix`. Its engine and the rest of the airframe are as in `airframe`.
 #[cfg(test)]
 pub(crate) fn step_with(
     set: &mut dyn InstalledAvionics,
     now: sim_core::SimInstant,
     attitude: Option<sim_core::StampedReading<sim_avionics_bay::Attitude>>,
     air: Option<sim_core::StampedReading<sim_avionics_bay::AirData>>,
+    fix: Option<sim_avionics_bay::SatelliteFix>,
     airframe: &sim_core::AirframeArticulation,
 ) {
     let calm = sim_atmosphere::StandardAtmosphere;
     let _: ServoDemand = set.step(&Readings {
         now,
-        receivers: &[],
+        receivers: &[sim_avionics_bay::SatelliteReceiver {
+            fix,
+            satellites: &[],
+        }],
         attitudes: &[attitude],
         air: &[air],
         standby: &[],
