@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The boxes under the tape of the airspeed: the speed over the ground, and the true airspeed.
+//!
+//! Places and sizes are derived: measured in 02177-03b#fig-5-83, to about half a unit.
+//!
+//! Not here yet: that the ground speed is amber while the place is reckoned without satellites, and that the
+//! true airspeed goes at an unusual attitude.
+
+use avionics_base::readings::{Knots, Reading};
+use glass_instruments::{Outer, plate};
+use sim_glass::{Canvas, FaceId, LayerId, Rect, Text, pt};
+
+use super::airspeed;
+use crate::colours::{LOST, POINTER, WHITE};
+
+/// The box under the tape, and the one beside it.
+const TRUE: Rect = Rect::new(
+    airspeed::FIELD.x,
+    airspeed::FIELD.y + airspeed::FIELD.h,
+    airspeed::FIELD.w,
+    26.5,
+);
+const GROUND: Rect = Rect::new(63.8, 454.0, 86.0, 26.2);
+/// Both of them.
+pub(super) const FIELD: Rect = Rect::new(GROUND.x, GROUND.y, TRUE.x + TRUE.w - GROUND.x, 27.5);
+/// Radius of the round corners.
+const ROUND: f32 = 5.0;
+/// The middle of the letters and of the figures below the upper edge of the ground speed's box, and that of
+/// the unit, which stands on the line of the figures.
+const LINE: f32 = GROUND.y + 13.0;
+const UNIT_LINE: f32 = LINE + 2.0;
+/// The most that has room.
+const MOST: f64 = 999.0;
+
+const NAME: Text = Text::new(FaceId::Regular, 9.0, WHITE).left();
+const FIGURES: Text = Text::new(FaceId::Regular, 15.7, WHITE).right();
+const UNIT: Text = Text::new(FaceId::Regular, 11.8, WHITE).right();
+
+/// Draws both boxes.
+pub(super) fn draw(canvas: &mut Canvas<'_>, ground: Reading<Knots>, through_air: Reading<Knots>) {
+    canvas.layer(LayerId::Tapes);
+    canvas.rounded(GROUND, ROUND, Some(POINTER), None);
+    let strip = plate(TRUE, Outer::Left, ROUND, [false, true]);
+    canvas.polygon(&strip, POINTER);
+    for (field, name, speed) in [(GROUND, "GS", ground), (TRUE, "TAS", through_air)] {
+        let known = speed.valid().filter(|speed| speed.0 <= MOST);
+        let Some(Knots(speed)) = known else {
+            LOST.field(canvas, field);
+            LOST.cross(canvas, field);
+            continue;
+        };
+        canvas.text(pt(field.x + 2.0, LINE), NAME, name);
+        let right = field.right() - 1.5;
+        canvas.text(pt(right, UNIT_LINE), UNIT, "KT");
+        let figures = pt(right - canvas.width(UNIT, "KT") - 1.0, LINE);
+        canvas.text(figures, FIGURES, &format!("{speed:.0}"));
+    }
+}
+
+#[cfg(test)]
+mod tests;

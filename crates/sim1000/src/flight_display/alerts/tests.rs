@@ -12,7 +12,7 @@ fn came(number: usize, words: &str) -> Option<Came> {
 }
 
 /// The number of the window among the scenes of the display: over all the others.
-const SCENE: usize = 10;
+const SCENE: usize = 11;
 
 /// [2: ANN-026, SYS-372]
 #[test]
