@@ -11,12 +11,19 @@ use std::num::NonZeroU8;
 use std::rc::Rc;
 use std::time::Duration;
 
-use avionics_base::readings::{Celsius, Quantity, Range};
+use avionics_base::readings::{Celsius, Kilohertz, Quantity, Range, Unit, UnitKind};
 use avionics_base::time::STEP;
 use avionics_base::transponder::{Code, Mode};
-use avionics_simulate::{EngineSensors, Powerplant, Ranges, Sensors, instant};
+use avionics_base::tuning::Tune;
+use avionics_simulate::{
+    EngineSensors, MarkerSensitivity, Powerplant, Ranges, Receivers, Sensors, instant,
+};
 use sim_avionics_bay::{InstalledAvionics, PanelKey, Readings, ServoDemand, Units};
 use sim_core::{TICKS_PER_SECOND, TickSpan};
+use tracing::error;
+
+#[cfg(test)]
+use sim_geo::Geodetic;
 
 use crate::Set;
 
@@ -65,6 +72,19 @@ const POWERPLANT: Powerplant = Powerplant {
     fuel: Some(range(0.0, 400.0)),
 };
 
+/// The receivers to navigate by, the same as beside the other simulator. That for the markers hears them only
+/// from near by, as when nobody has pressed the key for more. Basis: assumed.
+const RECEIVERS: Receivers = Receivers {
+    navs: 2,
+    dmes: 1,
+    markers: Some(MarkerSensitivity::Low),
+};
+
+/// What each of these radios is tuned to at first, active and standby: their first channel. A radio of which
+/// the deck knows no frequency cannot be tuned from there. A real one comes on with the last that it had,
+/// which the simulator does not keep. Basis: assumed.
+const AT_FIRST: Kilohertz = Kilohertz(108_000.0);
+
 /// From one end to the other, in whatever order they come. Ends that are no numbers do not compile in a
 /// constant, since turning them round never ends.
 const fn range<Q: Quantity>(one: f64, other: f64) -> Range<Q> {
@@ -79,12 +99,48 @@ impl Set {
     /// set writes there how it ages.
     ///
     /// Its transponder has the code for visual rules and answers with the altitude: the simulator tells
-    /// nothing of either. Basis: assumed.
+    /// nothing of either. Basis: assumed. Its radios to navigate by are on their first channel.
     pub(crate) fn switched_on(in_service: Rc<Cell<Duration>>) -> Self {
         let sensors = Sensors::new(UNITS, RANGES)
             .with_powerplant(POWERPLANT)
-            .with_transponder(Code::VISUAL, Mode::Altitude);
-        Self::with(sensors, in_service)
+            .with_transponder(Code::VISUAL, Mode::Altitude)
+            .with_receivers(RECEIVERS);
+        let mut set = Self::with(sensors, in_service);
+        for number in 1..=RECEIVERS.navs {
+            let kind = UnitKind::Nav;
+            tune(
+                set.sensors_mut(),
+                &Tune {
+                    radio: Unit { kind, number },
+                    active: Some(AT_FIRST),
+                    standby: Some(AT_FIRST),
+                },
+            );
+        }
+        set
+    }
+}
+
+/// Tunes a radio as the deck asks. The unit for distances has a frequency of its own and goes by the first
+/// radio, as beside the other simulator: the deck cannot choose another yet. Basis: assumed.
+pub(crate) fn tune(sensors: &mut Sensors, tune: &Tune) {
+    let first = Unit {
+        kind: UnitKind::Nav,
+        number: 1,
+    };
+    let distances = Tune {
+        radio: Unit {
+            kind: UnitKind::Dme,
+            number: 1,
+        },
+        active: tune.active,
+        standby: None,
+    };
+    let follows = (tune.radio == first && tune.active.is_some()).then_some(distances);
+    for tune in [Some(*tune), follows].into_iter().flatten() {
+        if let Err(why) = sensors.tune(&tune) {
+            error!(?tune, %why, "a receiver is not tuned");
+        }
     }
 }
 
@@ -138,13 +194,15 @@ pub(crate) fn step_with(
     fix: Option<sim_avionics_bay::SatelliteFix>,
     airframe: &sim_core::AirframeArticulation,
 ) {
-    let _: ServoDemand = read_with(now, (attitude, air, fix), airframe, |seen| set.step(seen));
+    let place = Geodetic::from_degrees(60.0, -30.0, 1_000.0);
+    let units = (attitude, air, fix);
+    let _: ServoDemand = read_with((now, place), units, airframe, |seen| set.step(seen));
 }
 
-/// What `reads` makes of the readings at `now` of such an aircraft.
+/// What `reads` makes of the readings at `now` of such an aircraft, whose antenna is at `place`.
 #[cfg(test)]
 pub(crate) fn read_with<T>(
-    now: sim_core::SimInstant,
+    (now, place): (sim_core::SimInstant, Geodetic),
     (attitude, air, fix): (
         Option<sim_core::StampedReading<sim_avionics_bay::Attitude>>,
         Option<sim_core::StampedReading<sim_avionics_bay::AirData>>,
@@ -167,7 +225,7 @@ pub(crate) fn read_with<T>(
         airframe_at: now,
         antenna: sim_navaids::Listener {
             at: now,
-            position: sim_geo::Geodetic::from_degrees(60.0, -30.0, 1_000.0),
+            position: place,
             velocity_ecef_m_s: glam::DVec3::ZERO,
             geoid_m: 60.0,
             heading_rad: 0.0,
