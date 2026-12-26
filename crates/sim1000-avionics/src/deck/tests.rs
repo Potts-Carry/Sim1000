@@ -273,21 +273,20 @@ fn a_hand_on_the_other_display_does_nothing_here() {
     assert_eq!(first_label(&deck), "CAS");
 }
 
-/// [2: SYS-027]
+/// [2: SYS-023, SYS-027]
 #[test]
-fn either_display_sets_the_altimeter_while_it_has_power() {
+fn either_display_sets_the_altimeter_and_the_heading_while_it_has_power() {
     let hundredths = |deck: &Deck| match deck.flight_display().unwrap().unit.shown().altimeter {
         AltimeterSetting::InchesOfMercury { hundredths } => hundredths,
         other => panic!("{other:?}"),
     };
-    let hands = Display::ALL.map(|on| Hand {
-        on,
-        act: Act::AltimeterSetting(1),
-    });
+    let acts = [Act::AltimeterSetting(1), Act::SelectedHeading(1)];
+    let hands = Display::ALL.map(|on| acts.map(|act| Hand { on, act }));
+    let hands = hands.concat();
     let mut deck = Deck::default();
     let events = Events::new();
     let mut now = Time::START;
-    for (right, after) in [(28.0, 2_994), (0.0, 2_995)] {
+    for (right, after, heading) in [(28.0, 2_994, 2), (0.0, 2_995, 3)] {
         now = now.after(STEP);
         let report = Report {
             supply: volts(right),
@@ -301,6 +300,8 @@ fn either_display_sets_the_altimeter_while_it_has_power() {
         deck.step(now, HandedOver::new(events.last(), &readings), &hands)
             .unwrap();
         assert_eq!(hundredths(&deck), after);
+        let shown = deck.flight_display().unwrap().unit.shown();
+        assert_eq!(shown.selected_heading, heading);
     }
 }
 

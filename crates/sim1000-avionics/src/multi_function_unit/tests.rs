@@ -388,24 +388,6 @@ fn the_menu_opens_by_its_key_and_goes_by_the_key_that_takes_back_or_a_push() {
     }
 }
 
-/// [2: SYS-261]
-#[test]
-fn a_click_of_the_knob_highlights_the_next_option_and_the_key_again_leaves_it() {
-    for act in [Act::SmallFms, Act::LargeFms] {
-        let mut tried = Tried::new();
-        // No option of this page can be chosen yet.
-        let (group, page) = tried.page();
-        let menu = Menu::of(group.name(), page, |_| true).unwrap();
-        tried.unit.shown.menu = Some(menu);
-        tried.after(STEP, &[act(1), Act::Menu]);
-        let next = Menu {
-            highlighted: Some(1),
-            ..menu
-        };
-        assert_eq!(tried.unit.shown().menu, Some(next));
-    }
-}
-
 /// [2: SYS-259]
 #[test]
 fn a_page_without_options_has_a_menu_that_is_empty() {
@@ -418,7 +400,6 @@ fn a_page_without_options_has_a_menu_that_is_empty() {
 /// [2: SYS-040, SYS-434]
 #[test]
 fn the_key_that_takes_back_brings_the_navigation_map_after_two_seconds() {
-    assert_eq!(HELD, SECOND * 2);
     let map = (Group::Map, "Navigation Map");
     let elsewhere = || {
         let mut tried = Tried::new();

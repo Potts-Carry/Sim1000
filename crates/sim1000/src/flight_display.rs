@@ -3,10 +3,12 @@
 //! The flight display.
 
 mod airspeed;
+mod alerts;
 mod altitude;
 mod attitude;
 mod compass;
 mod navigation_status;
+mod speeds;
 mod tape;
 mod vertical_speed;
 
@@ -55,6 +57,10 @@ impl FlightFace {
         let airspeed = instrument(&mut self.buffers, airspeed::FIELD, |canvas| {
             airspeed::draw(canvas, scales, shown.airspeed)
         })?;
+        let speeds = instrument(&mut self.buffers, speeds::FIELD, |canvas| {
+            speeds::draw(canvas, shown.ground_speed, shown.true_airspeed);
+            Ok(())
+        })?;
         let altitude = instrument(&mut self.buffers, altitude::FIELD, |canvas| {
             let shown = altitude::Shown {
                 altitude: shown.altitude,
@@ -71,6 +77,7 @@ impl FlightFace {
         let compass = instrument(&mut self.buffers, compass::FIELD, |canvas| {
             let shown = compass::Shown {
                 heading: shown.heading,
+                selected: shown.selected_heading,
                 track: shown.track,
                 turn: shown.attitude.turn,
             };
@@ -86,7 +93,7 @@ impl FlightFace {
             &shown.com_radios,
             &shown.softkeys,
         )?;
-        Ok(frame([
+        let mut scenes = vec![
             ground,
             attitude,
             airspeed,
@@ -97,7 +104,15 @@ impl FlightFace {
             status,
             talking,
             softkeys,
-        ]))
+            speeds,
+        ];
+        if let Some(window) = &shown.alerts {
+            scenes.push(instrument(&mut self.buffers, alerts::FIELD, |canvas| {
+                alerts::draw(canvas, window);
+                Ok(())
+            })?);
+        }
+        Ok(frame(scenes))
     }
 }
 

@@ -11,15 +11,18 @@
 
 use avionics_base::laws;
 use avionics_base::readings::{
-    AltimeterSetting, Bearing, Degrees, Feet, Knots, Message, Range, Reading, Readings, Told,
-    UnitKind,
+    AirData, AltimeterSetting, Bearing, Degrees, Feet, Knots, Message, Range, Reading, Readings,
+    Told, UnitKind,
 };
 use avionics_base::time::Time;
 
+use crate::alerts_window::{self, Alerts};
+use crate::engine_strip::is_dark;
 use crate::flight_display::FlightDisplay;
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, NORMAL, SoftkeysError};
 use crate::tuning::{self, Tuning};
+use crate::utility::Scheduler;
 
 /// What a hand does on the bezel of a display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -28,6 +31,10 @@ pub enum Act {
     Softkey(u8),
     /// Turns the large ring of the knob for course and altimeter by so many clicks, to the right positive.
     AltimeterSetting(i8),
+    /// Turns the knob of the selected heading by so many clicks of a degree, to the right positive.
+    SelectedHeading(i8),
+    /// Pushes this knob.
+    PushHeading,
     /// Turns the large ring of the knob that chooses among groups and pages, to the right positive.
     LargeFms(i8),
     /// Turns its small ring.
@@ -57,8 +64,13 @@ const HECTOPASCALS_IN_ONE: f64 = 0.338_639;
 
 /// What the altitude can be when the altimeter is set. It is no limit of the aircraft. Basis: assumed.
 const ALTITUDE_FT: Option<Range<Feet>> = Range::new(-4_000.0, 62_000.0);
+/// What fits into the three figures of its box.
+const TRUE_AIRSPEED_KT: Option<Range<Knots>> = Range::new(0.0, 999.0);
 /// Every direction there is.
 const ROUND: Option<Range<Bearing>> = Range::new(0.0, 360.0);
+
+/// The selected heading of a display that has just got its power. Basis: assumed.
+const FIRST_HEADING: u16 = 360;
 
 /// The unit in which the altimeter is set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -74,6 +86,7 @@ pub struct FlightUnit {
     levels: Levels,
     /// It stays while the setting is that of the standard atmosphere.
     pressure: PressureUnit,
+    alerts: Alerts,
 }
 
 impl FlightUnit {
@@ -85,10 +98,12 @@ impl FlightUnit {
                 altimeter: AltimeterSetting::InchesOfMercury {
                     hundredths: STANDARD_INCHES,
                 },
+                selected_heading: FIRST_HEADING,
                 ..FlightDisplay::default()
             },
             levels: Levels::new(Display::Flight, NORMAL, now),
             pressure: PressureUnit::Inches,
+            alerts: Alerts::default(),
         }
     }
 
@@ -99,6 +114,7 @@ impl FlightUnit {
     }
 
     /// Goes on to what the units say at `now`, after the crew has done `acts`, the first of them first.
+    /// What has come of the messages of the `scheduler` the crew reads and deletes here.
     ///
     /// There is an error only when the table of the softkeys in the build cannot be used. Everything
     /// else is up to date then too, and there are no softkeys.
@@ -106,23 +122,30 @@ impl FlightUnit {
         &mut self,
         now: Time,
         readings: &Readings<'_>,
+        scheduler: &mut Scheduler,
         acts: impl IntoIterator<Item = Act>,
     ) -> Result<(), SoftkeysError> {
         let mut keys = self.levels.advance(now);
         for act in acts {
             match act {
-                Act::Softkey(slot) => keys = keys.and(self.press(slot, now)),
+                Act::Softkey(slot) => keys = keys.and(self.press(slot, now, scheduler)),
                 Act::AltimeterSetting(clicks) => self.turn_setting(clicks),
-                // There is no window yet in which it would do anything.
-                Act::LargeFms(_) | Act::SmallFms(_) | Act::PushFms => {}
-                Act::Enter | Act::Clear | Act::ClearReleased | Act::Menu => {}
+                Act::SelectedHeading(clicks) => self.turn_heading(clicks),
+                Act::PushHeading => self.take_heading(now, readings),
+                Act::LargeFms(clicks) | Act::SmallFms(clicks) => {
+                    self.alerts.turn(clicks, scheduler);
+                }
+                // There is no window yet in which these would do anything.
+                Act::PushFms | Act::Enter | Act::Clear | Act::ClearReleased | Act::Menu => {}
                 // The deck tunes for both displays.
                 Act::Radios(_) => {}
             }
         }
         self.read(now, readings);
-        let row = keys.and_then(|()| self.levels.row(|key| self.state(key)));
+        let row = keys.and_then(|()| self.levels.row(|key| self.state(key, scheduler)));
         self.shown.softkeys = row.unwrap_or_default();
+        Alerts::call(&mut self.shown.softkeys, scheduler, is_dark(now));
+        self.shown.alerts = self.alerts.window(scheduler);
         row.map(|_| ())
     }
 
@@ -134,7 +157,8 @@ impl FlightUnit {
         shown.airspeed = air.airspeed;
         shown.vertical_speed = air.vertical_speed;
         shown.altitude = altitude(air.pressure_altitude, shown.altimeter);
-        shown.track = track(readings, now).0;
+        (shown.track, shown.ground_speed) = track(readings, now);
+        shown.true_airspeed = true_airspeed(&air);
     }
 
     /// Shows what the radios are tuned to.
@@ -143,9 +167,17 @@ impl FlightUnit {
         tuning.show(&mut shown.navigation_radios, &mut shown.com_radios);
     }
 
-    fn press(&mut self, slot: u8, now: Time) -> Result<(), SoftkeysError> {
+    fn press(
+        &mut self,
+        slot: u8,
+        now: Time,
+        scheduler: &mut Scheduler,
+    ) -> Result<(), SoftkeysError> {
         let before = *self;
-        let Some(key) = self.levels.press(slot, now, |key| before.state(key))? else {
+        let Some(key) = self
+            .levels
+            .press(slot, now, |key| before.state(key, scheduler))?
+        else {
             return Ok(());
         };
         match key.label {
@@ -155,13 +187,14 @@ impl FlightUnit {
                 self.shown.altimeter = AltimeterSetting::Standard;
                 self.levels.close(now);
             }
+            alerts_window::KEY => self.alerts.press(scheduler),
             _ => {}
         }
         Ok(())
     }
 
     /// How a key stands.
-    fn state(&self, key: &Key<'_>) -> KeyState {
+    fn state(&self, key: &Key<'_>, scheduler: &Scheduler) -> KeyState {
         let chosen = |unit| {
             if self.pressure == unit {
                 KeyState::On
@@ -175,10 +208,25 @@ impl FlightUnit {
             (INCHES_KEY, _) => chosen(PressureUnit::Inches),
             (HECTOPASCALS_KEY, _) => chosen(PressureUnit::Hectopascals),
             (STANDARD_KEY, _) => KeyState::Ready,
+            (alerts_window::KEY, _) => self.alerts.state(scheduler),
             // It needs more messages than its window holds, and there are none.
             (MESSAGES_KEY, _) => KeyState::Unavailable,
             (_, Kind::Level(_)) => KeyState::Ready,
             _ => KeyState::Unavailable,
+        }
+    }
+
+    /// Turns the selected heading, round and round.
+    fn turn_heading(&mut self, clicks: i8) {
+        let from = i32::from(self.shown.selected_heading);
+        self.shown.selected_heading = once_round(from.saturating_add(i32::from(clicks)));
+    }
+
+    /// Makes the present heading the selected one. Without a heading that stays as it is.
+    fn take_heading(&mut self, now: Time, readings: &Readings<'_>) {
+        let heading = first(readings.heading, UnitKind::Attitude, now).magnetic;
+        if let Some(heading) = heading.valid() {
+            self.shown.selected_heading = once_round((heading.0 + 0.5) as i32);
         }
     }
 
@@ -265,6 +313,20 @@ pub(crate) fn track(readings: &Readings<'_>, now: Time) -> (Reading<Bearing>, Re
     (magnetic(track.true_track, east), track.ground_speed)
 }
 
+/// The true airspeed, which needs the Mach number and the temperature of the air outside.
+fn true_airspeed(air: &AirData) -> Reading<Knots> {
+    let Some(range) = TRUE_AIRSPEED_KT else {
+        return Reading::no_data();
+    };
+    let Some(outside) = air.outside_temperature.valid() else {
+        // It is missing for the reason for which the temperature is.
+        return air.outside_temperature.map(range, |_| f64::NAN);
+    };
+    air.mach.map(range, |mach| {
+        laws::true_airspeed(mach, outside).map_or(f64::NAN, |speed| speed.0)
+    })
+}
+
 /// The altitude at the pressure altitude `pressure`, when the altimeter is set to `setting`.
 fn altitude(pressure: Reading<Feet>, setting: AltimeterSetting) -> Reading<Feet> {
     let Some(range) = ALTITUDE_FT else {
@@ -273,6 +335,13 @@ fn altitude(pressure: Reading<Feet>, setting: AltimeterSetting) -> Reading<Feet>
     pressure.map(range, |pressure| {
         laws::altitude(pressure, setting).map_or(f64::NAN, |altitude| altitude.0)
     })
+}
+
+/// The same direction from 1 to 360 degrees.
+fn once_round(degrees: i32) -> u16 {
+    let into = degrees.saturating_sub(1).checked_rem_euclid(360);
+    let into = u16::try_from(into.unwrap_or_default()).unwrap_or_default();
+    into.saturating_add(1)
 }
 
 /// A direction from magnetic north, which lies `variation` to the east of true north.

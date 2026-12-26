@@ -163,17 +163,23 @@ impl Deck {
             .utility
             .step(&tick, readings, flight || multi_function);
         self.tune(now, readings, power, hands);
-        // Either display sets the one altimeter, whose setting the unit of the flight display keeps.
+        // Either display sets the one altimeter and the one selected heading, which the unit of the flight
+        // display keeps.
         let for_flight = |hand: &&Hand| match hand.on {
             Display::Flight => true,
             Display::MultiFunction => {
-                multi_function && matches!(hand.act, Act::AltimeterSetting(_))
+                let is_shared = matches!(
+                    hand.act,
+                    Act::AltimeterSetting(_) | Act::SelectedHeading(_) | Act::PushHeading
+                );
+                multi_function && is_shared
             }
         };
         let mut went = Ok(());
         if let Some(unit) = self.flight.next(flight, || FlightUnit::new(now)) {
             let acts = hands.iter().filter(for_flight).map(|hand| hand.act);
-            let step = unit.step(now, readings, acts);
+            let scheduler = self.counted.utility.scheduler_mut();
+            let step = unit.step(now, readings, scheduler, acts);
             unit.tune(&self.tuning);
             went = step.map_err(DeckError::from);
         }

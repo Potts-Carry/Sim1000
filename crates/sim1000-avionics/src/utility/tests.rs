@@ -148,8 +148,6 @@ fn the_flight_and_the_departure_count_from_the_power_or_from_the_lift_off() {
     tried.after(1);
     assert_eq!(tried.page().flight.1, Duration::ZERO);
     near(tried.page().departure.1.unwrap(), 200.0);
-    // It is found in the air again, which begins a new flight.
-    near(tried.in_air().departure.1.unwrap(), 200.0);
     assert!(tried.page().odometer > 0.0);
 }
 

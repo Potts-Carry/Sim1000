@@ -10,6 +10,7 @@ use avionics_base::readings::{
     AltimeterSetting, Attitude, Bearing, Feet, FeetPerMinute, Knots, Reading,
 };
 
+use crate::alerts_window::AlertsWindow;
 use crate::navigation_status::NavigationStatus;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::softkeys::levels::Row;
@@ -43,6 +44,10 @@ pub struct FlightDisplay {
     /// Track over the ground from the same north as the heading, which the unit works out from that of
     /// true north.
     pub track: Reading<Bearing>,
+    /// The speed over the ground.
+    pub ground_speed: Reading<Knots>,
+    /// The speed through the air around the aircraft.
+    pub true_airspeed: Reading<Knots>,
     /// The unit of altitude and vertical speed on the tape and the scale.
     pub height_unit: HeightUnit,
     /// The radios for navigation. The one selected is the source of the navigation.
@@ -51,6 +56,10 @@ pub struct FlightDisplay {
     pub com_radios: Radios<ComRadio>,
     /// What is flown now, and the way to its end.
     pub navigation: NavigationStatus,
+    /// The heading that the crew has selected, in whole degrees from 1 to 360 from magnetic north.
+    pub selected_heading: u16,
+    /// The window with the messages of the system, if it is open.
+    pub alerts: Option<AlertsWindow>,
     /// The labels of the softkeys, which `Levels::row` gives.
     pub softkeys: Row,
 }

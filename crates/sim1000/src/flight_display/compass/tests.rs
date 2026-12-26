@@ -200,7 +200,9 @@ fn without_a_heading_the_box_is_crossed_out_and_the_card_says_no_direction() {
             [left, FIELD.y],
             [right, FIELD.bottom()]
         ));
-        assert!(texts(&seen, WHITE).is_empty());
+        // Only the box of the selected heading keeps its name.
+        let white = texts(&seen, WHITE).into_iter().map(|(text, _)| text);
+        assert_eq!(white.collect::<Vec<_>>(), ["HDG"]);
         assert!(areas(&seen, MAGENTA).is_empty());
         // The ticks stay, all white, with one at the top.
         assert_eq!(ticks(&seen, 135.2, 142.5, 1.6).len(), 36);
@@ -246,4 +248,41 @@ fn the_aircraft_and_the_marks_beside_the_card_stand_still() {
     assert_eq!(still(&at(217.0)), (parts.clone(), marks.clone()));
     let lost = told(Reading::no_data(), Reading::no_data(), 0.0);
     assert_eq!(still(&lost), (parts, marks));
+}
+
+/// [2: PFD-094, PFD-098, AFC-131] [2: PFD-239 invalid]
+#[test]
+fn the_bug_stands_on_the_card_at_the_selected_heading_and_its_box_is_always_there() {
+    let seen = |heading: Reading<Bearing>| {
+        let display = FlightDisplay {
+            heading,
+            selected_heading: 174,
+            ..FlightDisplay::default()
+        };
+        instrument(&display, 5)
+    };
+    for (heading, angle) in [(144.0, 30.0), (354.0, 180.0), (174.0, 0.0), (264.0, -90.0)] {
+        let seen = seen(is(heading));
+        let halves = areas(&seen, CYAN);
+        assert_eq!(halves.len(), 2);
+        for corner in halves.concat() {
+            let (at, far) = place(corner);
+            assert!(
+                apart(at, angle) < 5.5 && (127.9..141.0).contains(&far),
+                "{at} {far}"
+            );
+        }
+        assert!(
+            texts(&seen, CYAN)
+                .iter()
+                .any(|(text, _)| text == "174\u{b0}")
+        );
+    }
+    let seen = seen(Reading::no_data());
+    assert_eq!(areas(&seen, CYAN).len(), 0);
+    assert!(
+        texts(&seen, CYAN)
+            .iter()
+            .any(|(text, _)| text == "174\u{b0}")
+    );
 }
