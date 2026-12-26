@@ -2,10 +2,10 @@
 // Copyright (C) 2026 Fang Luo
 //! X-Plane as the simulator beside the deck.
 
-use avionics_base::readings::{Knots, Range, Readings};
+use avionics_base::readings::{Knots, Range, Readings, Volts};
 use avionics_base::step::{Events, Pacer};
 use avionics_xplane::{
-    EngineSensors, Installation, Powerplant, Ranges, Sensed, Sensors, Simulation,
+    EngineSensors, Installation, Powerplant, Ranges, Sensed, Sensors, Simulation, Supplies, Supply,
 };
 use sim1000_cockpit::{Observation, Turn};
 
@@ -27,6 +27,7 @@ pub(crate) fn fitted() -> Option<Installation> {
         pitch: Range::new(-90.0, 90.0)?,
         bank: Range::new(-180.0, 180.0)?,
         side_force: Range::new(-4.0, 4.0)?,
+        load_factor: Range::new(-10.0, 10.0)?,
         turn: Range::new(-200.0, 200.0)?,
         bearing: Range::new(0.0, 360.0)?,
         airspeed: Range::new(0.0, 400.0)?,
@@ -48,10 +49,32 @@ pub(crate) fn fitted() -> Option<Installation> {
         navs: 2,
         buses: 2,
         powerplant: powerplant()?,
+        supplies: SUPPLIES,
         pitch_trim: false,
         least_speed_for_track: Knots(3.0),
     })
 }
+
+/// What feeds the units: either bus, but the second radio hangs on the first bus alone. A unit gives up
+/// below ten volts, which tells a dead bus from a weak battery. Basis: assumed, from the electrical system
+/// that X-Plane gives this aircraft. No flight has shown it yet.
+const SUPPLIES: Supplies = Supplies {
+    attitude: EITHER,
+    air_data: EITHER,
+    receiver: EITHER,
+    engine_interface: EITHER,
+    coms: [EITHER, FIRST],
+    navs: [EITHER, FIRST],
+};
+const LEAST: Volts = Volts(10.0);
+const EITHER: Option<Supply> = Some(Supply {
+    buses: &[1, 2],
+    least: LEAST,
+});
+const FIRST: Option<Supply> = Some(Supply {
+    buses: &[1],
+    least: LEAST,
+});
 
 /// The engine with its four cylinders, the two tanks and the two batteries, and the sensors that the
 /// engine strip shows. The ranges are wider than the gauges. Basis: assumed.
@@ -96,3 +119,6 @@ pub(crate) fn turn(
 pub(crate) const fn is_paused(simulation: Simulation) -> bool {
     matches!(simulation, Simulation::Paused | Simulation::Replays)
 }
+
+#[cfg(test)]
+mod tests;
