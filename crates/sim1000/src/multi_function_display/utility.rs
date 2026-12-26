@@ -3,7 +3,7 @@
 //! The page with the timers and the statistics of the trip.
 //!
 //! Places and sizes are derived: measured in 02177-03b#fig-1-18, scaled so that its title and its softkeys
-//! lie where they do here, to about a unit. Not here yet: the messages for a later time, on the right.
+//! lie where they do here, to about a unit.
 
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::utility::{Cursor, Entry, Field, UtilityPage, direction, figures};
@@ -15,6 +15,8 @@ use crate::softkeys;
 
 const TOP: f32 = title::FIELD.y + title::FIELD.h;
 const LEFT: f32 = engine_strip::FIELD.x + engine_strip::FIELD.w;
+mod scheduler;
+
 /// The page.
 pub(super) const FIELD: Rect = Rect::new(LEFT, TOP, SCREEN.w - LEFT, softkeys::FIELD.y - TOP);
 
@@ -51,9 +53,9 @@ const UNIT: Text = VALUE.sized(9.0);
 pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UtilityPage) {
     canvas.layer(LayerId::Annunciation);
     canvas.fill(FIELD, GROUND);
-    named_box(canvas, "Timers", TIMERS);
+    named_box(canvas, "Timers", BOX_X, TIMERS);
     timers(canvas, shown);
-    named_box(canvas, "Trip Statistics", TRIP);
+    named_box(canvas, "Trip Statistics", BOX_X, TRIP);
     let rows = [
         ("Odometer", Some(shown.odometer), "NM"),
         ("Trip Odometer", Some(shown.trip), "NM"),
@@ -67,19 +69,18 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UtilityPage) {
         with_unit(canvas, y, &value, unit);
         y += PITCH;
     }
+    scheduler::draw(canvas, shown);
 }
 
 /// A box with its name in its upper edge.
-fn named_box(canvas: &mut Canvas<'_>, name: &str, [top, foot]: [f32; 2]) {
-    let whole = Rect::new(BOX_X, top, BOX_WIDTH, foot - top);
+fn named_box(canvas: &mut Canvas<'_>, name: &str, left: f32, [top, foot]: [f32; 2]) {
+    let x = left + NAME_X - BOX_X;
+    let whole = Rect::new(left, top, BOX_WIDTH, foot - top);
     canvas.rounded(whole, 6.0, Some(BOX_GROUND), Some((1.5, EDGE)));
     let wide = canvas.width(NAME, name);
-    canvas.fill(Rect::new(NAME_X - 3.0, top - 7.0, wide + 6.0, 8.0), GROUND);
-    canvas.fill(
-        Rect::new(NAME_X - 3.0, top + 1.0, wide + 6.0, 6.0),
-        BOX_GROUND,
-    );
-    canvas.text(pt(NAME_X, top), NAME, name);
+    canvas.fill(Rect::new(x - 3.0, top - 7.0, wide + 6.0, 8.0), GROUND);
+    canvas.fill(Rect::new(x - 3.0, top + 1.0, wide + 6.0, 6.0), BOX_GROUND);
+    canvas.text(pt(x, top), NAME, name);
 }
 
 /// A value at the right edge with its unit behind it.
