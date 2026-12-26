@@ -109,8 +109,11 @@ impl Set {
         }
     }
 
-    /// Hands on what the deck asks of its transponder, once.
+    /// Hands on what the deck asks of its radios and its transponder, once.
     fn hand_on(&mut self) {
+        for tune in self.deck.asks() {
+            crate::sensed::tune(&mut self.sensors, &tune);
+        }
         let Some(squawk) = self.deck.squawks() else {
             return;
         };
