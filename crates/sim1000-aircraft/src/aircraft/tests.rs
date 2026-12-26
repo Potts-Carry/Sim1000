@@ -185,3 +185,21 @@ fn a_folder_left_half_written_is_no_package_and_is_made_whole() {
     aircraft.write_into(&folder.0).unwrap();
     assert_eq!(load().unwrap(), first);
 }
+
+/// [2: PFD-251]
+#[test]
+fn the_ranges_of_the_airspeed_are_those_of_the_simulators_aircraft() {
+    let package = sim_pack::builtin_c172s_package().unwrap();
+    let speeds: Value =
+        serde_json::from_slice(package.asset(AIRSPEED_ENVELOPE_ASSET).unwrap()).unwrap();
+    let ranges = sim1000_avionics::airspeed_ranges::OF_172S;
+    for (name, ours) in [
+        ("vs0_kt", ranges.low_to),
+        ("vs1_kt", ranges.normal_from),
+        ("vfe_kt", ranges.flaps_to),
+        ("vno_kt", ranges.caution_from),
+        ("vne_kt", ranges.never_exceed),
+    ] {
+        assert_eq!(speeds[name].as_f64(), Some(f64::from(ours)), "{name}");
+    }
+}
