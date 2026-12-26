@@ -1,0 +1,21 @@
+sim1000-avionics	utility.rs	self.airborne = Airborne::new();	
+sim1000-avionics	utility.rs	self.powered.step(tick, has_power);	
+sim1000-avionics	utility.rs	if flies && !flew {	if flies {
+sim1000-avionics	utility.rs	UnitKind::SatelliteReceiver, 1, now)	UnitKind::SatelliteReceiver, 2, now)
+sim1000-avionics	utility.rs	let then = time.0 - since;	let then = time.0;
+sim1000-avionics	utility.rs	if then < 0.0 { then + DAY_S } else { then }	then
+sim1000-avionics	utility.rs	.as_secs_f64() % DAY_S	.as_secs_f64()
+sim1000-avionics	utility.rs	self.trip_time = self.trip_time.saturating_add(passed);	self.trip_time = self.trip_time.saturating_add(passed); self.trip_time += passed;
+sim1000-avionics	utility.rs	self.maximum.max(knots)	knots
+sim1000-avionics	utility.rs	is_finite() && speed.0 >= 0.0	is_finite()
+sim1000-avionics	utility.rs	what == one || what == Reset::All	what == one
+sim1000-avionics	utility.rs	self.departures = [Departure::At(now); 2];	self.departures = [Departure::At(now), Departure::None];
+sim1000-avionics	utility.rs	self.trip_time = Duration::ZERO;	
+sim1000-avionics	utility.rs	(hours > 0.0).then_some(self.trip / hours)	Some(self.trip / hours)
+sim1000-avionics	utility/fields.rs	[9, 9, 5, 9, 5, 9]	[9, 9, 9, 9, 5, 9]
+sim1000-avionics	utility/fields.rs	.saturating_add_signed(clicks).min(last)	.saturating_add_signed(clicks)
+sim1000-avionics	utility/fields.rs	self.entry = None;	
+sim1000-avionics	utility/fields.rs	utility.set(from, counts);	utility.set(Duration::ZERO, counts);
+sim1000-avionics	utility/fields.rs	self.button = Button::Start;	
+sim1000-avionics	utility/fields.rs	(TimerCommand::Stop, Button::Reset)	(TimerCommand::Stop, Button::Start)
+sim1000-avionics	utility/fields.rs	(Field::Departure, Some(Entry::Begins(begins))) => *departure = begins	(Field::Departure, Some(Entry::Begins(begins))) => *flight = begins
