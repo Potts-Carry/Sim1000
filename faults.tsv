@@ -1,0 +1,9 @@
+sim1000-avionics	flight_plan.rs	if outcome.plan_changed {	if outcome.active_changed {
+sim1000-avionics	plan_work.rs	self.known != plan.changes() && self.is_working()	self.known != plan.changes() && self.has_cursor
+sim1000-avionics	plan_work.rs	self.known != plan.changes() && self.is_working()	self.known != plan.changes()
+sim1000-avionics	plan_work.rs	        self.known = plan.changes();\n	
+sim1000-avionics	plan_work.rs	Ok(true) => self.known = self.known.wrapping_add(1),	Ok(true) => self.known = plan.changes(),
+sim1000-avionics	plan_work.rs	Ok(true) => self.known = self.known.wrapping_add(1),	Ok(true) => {}
+sim1000-avionics	plan_work.rs	            known: self.known,\n	
+sim1000-avionics	multi_function_unit.rs	if self.plan.notice(&counted.plan) {\n            self.shown.menu = None;	if self.plan.notice(&counted.plan) {
+sim1000	plan_window.rs	Flight Plan Modified By Other User	Invalid flight plan modification
