@@ -1,0 +1,22 @@
+sim1000-avionics	flight_id.rs	self.letters = entry.letters.joined();	self.letters = entry.letters;
+sim1000-avionics	flight_id.rs	place: 0,	place: 1,
+sim1000-avionics	flight_id.rs	letters: self.letters,	letters: Letters::default(),
+sim1000-avionics	flight_id.rs	to.rem_euclid(count) as usize	to as usize
+sim1000-avionics	flight_id.rs	to.min(LETTERS.saturating_sub(1))	to.min(LETTERS)
+sim1000-avionics	flight_id.rs	        if clicks == 0 {\n            return;\n        }\n	
+sim1000-avionics	flight_id.rs	filter(|letter| **letter != BLANK)	filter(|_| true)
+sim1000-avionics	speed_references.rs	        self.flight_id.enter();\n	
+sim1000-avionics	speed_references.rs	self.flight_id.entry.take().is_some() || of_timer	of_timer
+sim1000-avionics	speed_references.rs	!self.forget()	self.entry.take().is_none()
+sim1000-avionics	speed_references.rs	Some(1) if self.minimum.is_on()	Some(1) if true
+sim1000-avionics	speed_references.rs	MINIMUM + 2	MINIMUM + 1
+sim1000-avionics	speed_references.rs	        if self.flight_id.go(clicks) {\n            return;\n        }\n	
+sim1000-avionics	speed_references.rs	            self.forget();\n            self.menu = Some(	            self.menu = Some(
+sim1000-avionics	unit.rs	self.shown.settings.flight_id = self.references.flight_id;	
+sim1000	flight_display/flight_id.rs	if place == entry.place {	if true {
+sim1000	flight_display/flight_id.rs	filter(|_| is_here)	filter(|_| false)
+sim1000	flight_display/flight_id.rs	"" => (NONE, WHITE),	"" => (NONE, CYAN),
+sim1000	flight_display/flight_id.rs	if letter == ' ' { '_' } else { letter }	letter
+sim1000	flight_display/flight_id.rs	canvas.fill(FIELD, BLACK);	
+sim1000	flight_display/flight_id.rs	canvas.fill(Rect::new(left, RULE, inside, 1.0), WHITE);	
+sim1000	flight_display/flight_id.rs	letters.rev()	letters
