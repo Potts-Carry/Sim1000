@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::{Airframe, Message, Range, Reading, Track, Utc};
 use avionics_base::step::Clock;
+use avionics_base::time::STEP;
 
 use super::*;
 
@@ -189,6 +190,13 @@ fn the_time_of_day_is_that_of_the_first_receiver_and_goes_on_between_its_message
     assert_eq!(at(day, 900), Some(Duration::from_millis(71_274_900)));
     // Midnight comes between two messages.
     assert_eq!(at(86_399.5, 750), Some(Duration::from_millis(250)));
+    // The clock of a simulator is a little ahead of the last step. Further ahead it has failed.
+    let ahead = |by: Duration| {
+        let told = Message::measured(then.after(by), UnitKind::SatelliteReceiver, 1, Utc::of(day));
+        time_of_day(&[told], then)
+    };
+    assert_eq!(ahead(STEP), Some(Duration::from_secs(71_274)));
+    assert_eq!(ahead(STEP * 2), None);
     // One that has fallen silent, one that has no time, and none.
     assert_eq!(at(day, 5_000), None);
     assert_eq!(at(f64::NAN, 0), None);
