@@ -149,12 +149,22 @@ expression = "AGPL-3.0-or-later"
 license-files = [{ path = "../../LICENSE", hash = 0xbbfebdf8 }]
 
 [[licenses.clarify]]
+crate = "sim-devices"
+expression = "AGPL-3.0-or-later"
+license-files = [{ path = "../../LICENSE", hash = 0xbbfebdf8 }]
+
+[[licenses.clarify]]
 crate = "sim-geo"
 expression = "AGPL-3.0-or-later"
 license-files = [{ path = "../../LICENSE", hash = 0xbbfebdf8 }]
 
 [[licenses.clarify]]
 crate = "sim-indicate"
+expression = "AGPL-3.0-or-later"
+license-files = [{ path = "../../LICENSE", hash = 0xbbfebdf8 }]
+
+[[licenses.clarify]]
+crate = "sim-pack"
 expression = "AGPL-3.0-or-later"
 license-files = [{ path = "../../LICENSE", hash = 0xbbfebdf8 }]
 

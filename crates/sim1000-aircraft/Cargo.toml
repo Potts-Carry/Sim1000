@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+[package]
+name = "sim1000-aircraft"
+description = "An aircraft for Simulate with the screens of this flight deck, made from the light single that the simulator brings"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json = "1"
+sha2 = "0.11"
+sim-pack = { workspace = true }
+thiserror = "2"
+
+[lints]
+workspace = true

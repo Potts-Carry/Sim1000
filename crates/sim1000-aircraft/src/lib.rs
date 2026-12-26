@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! An aircraft for the simulator with the screens of this flight deck.
+//!
+//! The simulator brings a light single with mechanical dials. [`Aircraft::of_the_simulator`] takes
+//! that one out of the simulator's own library, puts a panel with three [screens](Screen) in front of
+//! the dials, and [writes](Aircraft::write_into) the result into a folder that the simulator reads at
+//! start. So this repository holds nothing of the simulator's aircraft but the licence notice of its
+//! airframe, and the aircraft always fits the simulator that it is built with.
+
+mod aircraft;
+mod error;
+mod livery;
+mod panel;
+mod screen;
+
+pub use aircraft::{Aircraft, ID};
+pub use error::AircraftError;
+pub use screen::{FLIGHT_DISPLAY, MULTI_FUNCTION_DISPLAY, STANDBY_INSTRUMENT, Screen};
