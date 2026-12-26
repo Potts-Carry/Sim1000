@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-use core::time::Duration;
-
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
-use sim1000_avionics::engine_strip::Pointer;
+use sim1000_avionics::engine_strip::{Counted, Pointer};
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
 use sim1000_avionics::unit::{Act, FlightUnit};
 
@@ -22,7 +20,7 @@ fn right(unit: &MultiFunctionUnit) -> Option<Running<'_, MultiFunctionUnit>> {
 fn only_what_changes_is_told() {
     let now = Time::from_micros(0);
     let nothing = Readings::NONE;
-    let new = Duration::ZERO;
+    let mut new = Counted::default();
     let mut unit = FlightUnit::new(now);
     let mut other = MultiFunctionUnit::new(now);
     let mut journal = Journal::default();
@@ -33,7 +31,9 @@ fn only_what_changes_is_told() {
     unit.step(now, &nothing, [Act::AltimeterSetting(1)])
         .unwrap();
     assert_eq!(journal.note(running(&unit), right(&other)), [true, false]);
-    other.step(now, &nothing, new, [Act::SmallFms(2)]).unwrap();
+    other
+        .step(now, &nothing, &mut new, [Act::SmallFms(2)])
+        .unwrap();
     assert_eq!(journal.note(running(&unit), right(&other)), [false, true]);
     assert_eq!(journal.note(None, None), [true, true]);
 }

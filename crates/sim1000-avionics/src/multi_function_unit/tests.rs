@@ -9,12 +9,14 @@ use avionics_base::readings::{Quantity, Variation};
 use avionics_base::time::STEP;
 
 use super::*;
+use crate::softkeys::levels::LEVEL_TIME;
 
 const SECOND: Duration = Duration::from_secs(1);
 
 /// A unit, and the instant of its last step.
 struct Tried {
     unit: MultiFunctionUnit,
+    counted: Counted,
     now: Time,
 }
 
@@ -23,6 +25,7 @@ impl Tried {
         let now = Time::START.after(STEP);
         let mut tried = Self {
             unit: MultiFunctionUnit::new(now),
+            counted: Counted::default(),
             now,
         };
         tried.after(STEP, &[]);
@@ -34,7 +37,7 @@ impl Tried {
         self.now = self.now.after(time);
         let acts = acts.iter().copied();
         self.unit
-            .step(self.now, &Readings::NONE, Duration::ZERO, acts)
+            .step(self.now, &Readings::NONE, &mut self.counted, acts)
             .unwrap();
     }
 
@@ -157,6 +160,72 @@ fn a_page_begins_with_its_first_title_and_the_first_level_of_its_softkeys() {
     assert_eq!(tried.labels().first(), Some(&"Engine"));
 }
 
+/// [2: EIS-026, EIS-027, EIS-031, EIS-033]
+#[test]
+fn the_strip_has_the_page_of_the_softkeys_that_are_open() {
+    let mut tried = Tried::new();
+    let page = |tried: &Tried| tried.unit.shown().engine.page;
+    assert_eq!(page(&tried), StripPage::Engine);
+    // Engine, System, the keys of the totalizer, back, and Engine again.
+    for (slot, wanted, first) in [
+        (1, StripPage::Engine, "Engine"),
+        (3, StripPage::System, "Engine"),
+        (8, StripPage::System, "-10 GAL"),
+        (11, StripPage::System, "Engine"),
+        (1, StripPage::Engine, "Engine"),
+    ] {
+        tried.after(STEP, &[Act::Softkey(slot)]);
+        assert_eq!(page(&tried), wanted, "{slot}");
+        assert_eq!(tried.labels().first(), Some(&first), "{slot}");
+    }
+}
+
+/// [2: EIS-072]
+#[test]
+fn only_a_press_changes_the_page_of_the_strip() {
+    let mut tried = Tried::new();
+    let page = |tried: &Tried| tried.unit.shown().engine.page;
+    tried.after(STEP, &[Act::Softkey(1), Act::Softkey(3)]);
+    // The keys of the system go back to those of the engine, and these to the first ones.
+    for is_first_level in [false, true] {
+        tried.after(LEVEL_TIME, &[]);
+        assert_eq!(tried.labels().contains(&"Map Opt"), is_first_level);
+        assert_eq!(page(&tried), StripPage::System);
+    }
+    // Keys that have nothing to do with the strip leave it, on another page too.
+    let others = [
+        (Act::Softkey(3), Some("Traffic")),
+        (Act::Softkey(12), Some("Engine")),
+        (Act::SmallFms(2), None),
+    ];
+    for (act, first) in others {
+        tried.after(STEP, &[act]);
+        assert_eq!(tried.labels().first().copied(), first, "{act:?}");
+        assert_eq!(page(&tried), StripPage::System, "{act:?}");
+    }
+    tried.after(STEP, &[Act::SmallFms(-1), Act::Softkey(1)]);
+    assert_eq!(page(&tried), StripPage::Engine);
+    // Back from the level of the engine, which the time has opened.
+    tried.after(STEP, &[Act::Softkey(3)]);
+    tried.after(LEVEL_TIME, &[Act::Softkey(11)]);
+    assert_eq!(page(&tried), StripPage::Engine);
+}
+
+/// [2: EIS-032, EIS-034, EIS-037, EIS-039]
+#[test]
+fn the_keys_of_the_totalizer_can_be_pressed_and_change_it() {
+    let mut tried = Tried::new();
+    let acts = [1, 3, 8, 6, 1].map(Act::Softkey);
+    tried.after(STEP, &acts);
+    assert_eq!(tried.counted.fuel.remaining(), 43.0);
+    let subdued = crate::softkeys::levels::Look::Subdued;
+    let keys = tried.unit.shown().softkeys.into_iter().flatten();
+    assert!(keys.clone().count() == 7 && keys.clone().all(|key| key.look != subdued));
+    // Back to the page of the system, and the reset there.
+    tried.after(STEP, &[Act::Softkey(11), Act::Softkey(7)]);
+    assert_eq!(tried.counted.fuel.remaining(), 0.0);
+}
+
 #[test]
 fn the_window_takes_every_page_of_every_group() {
     for group in Group::ALL {
@@ -192,7 +261,8 @@ fn the_data_bar_has_ground_speed_and_track_from_magnetic_north() {
         ..Readings::NONE
     };
     let mut unit = MultiFunctionUnit::new(now);
-    unit.step(now, &readings, Duration::ZERO, []).unwrap();
+    unit.step(now, &readings, &mut Counted::default(), [])
+        .unwrap();
     let [speed, desired, track, time] = unit.shown().data;
     let Datum::GroundSpeed(speed) = speed else {
         panic!("{speed:?}");
@@ -205,8 +275,13 @@ fn the_data_bar_has_ground_speed_and_track_from_magnetic_north() {
     assert_eq!(track.valid(), Some(Bearing(353.0)));
     assert_eq!(time, Datum::TimeEnroute);
     // What is not told any more is not shown any more.
-    unit.step(now.after(STEP), &Readings::NONE, Duration::ZERO, [])
-        .unwrap();
+    unit.step(
+        now.after(STEP),
+        &Readings::NONE,
+        &mut Counted::default(),
+        [],
+    )
+    .unwrap();
     let [Datum::GroundSpeed(speed), ..] = unit.shown().data else {
         panic!();
     };

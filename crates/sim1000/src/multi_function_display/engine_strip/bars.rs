@@ -67,7 +67,16 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &EngineStrip) -> Result<(), F
         }
         line += PITCH;
     }
-    fuel(canvas, &scale(Gauge::FuelQuantity)?, shown.fuel);
+    tanks(canvas, shown, FUEL)
+}
+
+/// Draws the gauge for both tanks with its line at `line`.
+pub(super) fn tanks(
+    canvas: &mut Canvas<'_>,
+    shown: &EngineStrip,
+    line: f32,
+) -> Result<(), FaceError> {
+    fuel(canvas, &scale(Gauge::FuelQuantity)?, shown.fuel, line);
     Ok(())
 }
 
@@ -121,29 +130,29 @@ fn point(canvas: &mut Canvas<'_>, foot: Point, inside: Option<&str>) {
 
 /// The gauge for both tanks: the pointer of the left one stands above the line, that of the right one
 /// below it.
-fn fuel(canvas: &mut Canvas<'_>, scale: &Scale, tanks: [Pointer; 2]) {
+fn fuel(canvas: &mut Canvas<'_>, scale: &Scale, tanks: [Pointer; 2], line: f32) {
     let [left, right] = ENDS;
-    canvas.text(pt(MIDDLE - 2.5, FUEL - 26.2), LABEL, "Fuel QTY GAL");
-    canvas.line(pt(left, FUEL), pt(right, FUEL), LINE, WHITE);
-    bands(canvas, scale, [FUEL - FUEL_BAND, FUEL + FUEL_BAND]);
+    canvas.text(pt(MIDDLE - 2.5, line - 26.2), LABEL, "Fuel QTY GAL");
+    canvas.line(pt(left, line), pt(right, line), LINE, WHITE);
+    bands(canvas, scale, [line - FUEL_BAND, line + FUEL_BAND]);
     // The end of the scale has a letter in the place of its number: 02177-03b#fig-3-3.
     for (value, figures) in [(0.0, "0"), (10.0, "10"), (20.0, "20"), (scale.ends[1], "F")] {
         let x = along(scale, value);
         canvas.line(
-            pt(x, FUEL - FUEL_TICK),
-            pt(x, FUEL + FUEL_TICK),
+            pt(x, line - FUEL_TICK),
+            pt(x, line + FUEL_TICK),
             LINE,
             WHITE,
         );
-        canvas.text(pt(x, FUEL + 26.4), SMALL, figures);
+        canvas.text(pt(x, line + 26.4), SMALL, figures);
     }
     for ((tank, name), down) in tanks.into_iter().zip(["L", "R"]).zip([-1.0, 1.0]) {
-        let [near, far] = FUEL_POINTER.map(|away| FUEL + down * away);
+        let [near, far] = FUEL_POINTER.map(|away| line + down * away);
         if let Some(at) = tank.at.filter(|_| !tank.is_dark) {
             let x = along(scale, at);
             let corners = [pt(x, near), pt(x + FUEL_HALF, far), pt(x - FUEL_HALF, far)];
             canvas.polygon(&corners, WHITE);
-            canvas.text(pt(x, FUEL + down * 12.4), IN_POINTER, name);
+            canvas.text(pt(x, line + down * 12.4), IN_POINTER, name);
         }
         if tank.at.is_none() {
             let top = near.min(far);

@@ -9,9 +9,10 @@
 
 mod bars;
 mod dial;
+mod system;
 
 use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Text, pt};
-use sim1000_avionics::engine_strip::EngineStrip;
+use sim1000_avionics::engine_strip::{EngineStrip, StripPage};
 use sim1000_avionics::gauges::{Gauge, GaugesError, OF_172S, Part, Span, read};
 
 use crate::FaceError;
@@ -26,6 +27,8 @@ const ENDS: [f32; 2] = [13.0, 139.5];
 
 const LABEL: Text = Text::new(FaceId::Regular, 11.2, WHITE);
 const FIGURES: Text = Text::new(FaceId::Regular, 13.2, WHITE);
+/// The middle of what stands between two sides.
+const MIDDLE: f32 = 78.8;
 const WORD: Text = LABEL.sized(10.2);
 
 /// Draws the strip.
@@ -35,8 +38,16 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &EngineStrip) -> Result<(), F
     let [top, foot] = [FIELD.y, FIELD.bottom()].map(|y| pt(FIELD.right(), y));
     canvas.line(top, foot, 1.0, BAR_SPLIT);
     dial::draw(canvas, &scale(Gauge::Rpm)?, shown.speed);
-    bars::draw(canvas, shown)?;
-    hours(canvas, shown);
+    match shown.page {
+        StripPage::Engine => {
+            bars::draw(canvas, shown)?;
+            hours(canvas, shown);
+        }
+        StripPage::System => {
+            system::draw(canvas, shown);
+            bars::tanks(canvas, shown, system::TANKS)?;
+        }
+    }
     electricity(canvas, shown);
     Ok(())
 }
@@ -89,16 +100,20 @@ fn hours(canvas: &mut Canvas<'_>, shown: &EngineStrip) {
     canvas.text(pt(147.7, Y), FIGURES.sized(13.6).right(), &figures);
 }
 
+/// The name of a group, with a line on either side of it: up to `left`, and from `right` on.
+fn heading(canvas: &mut Canvas<'_>, y: f32, name: &str, [left, right]: [f32; 2]) {
+    canvas.text(pt(MIDDLE, y), LABEL, name);
+    for [from, to] in [[ENDS[0], left], [right, ENDS[1]]] {
+        canvas.line(pt(from, y), pt(to, y), 1.0, WHITE);
+    }
+}
+
 /// The buses and batteries, in figures only.
 fn electricity(canvas: &mut Canvas<'_>, shown: &EngineStrip) {
     const TITLE_Y: f32 = 625.9;
     const SIDES: [f32; 2] = [30.0, 126.5];
     const NAMES: [f32; 2] = [27.5, 128.4];
-    const MIDDLE: f32 = 78.8;
-    canvas.text(pt(MIDDLE, TITLE_Y), LABEL, "Electrical");
-    for [from, to] in [[ENDS[0], 41.5], [115.5, ENDS[1]]] {
-        canvas.line(pt(from, TITLE_Y), pt(to, TITLE_Y), 1.0, WHITE);
-    }
+    heading(canvas, TITLE_Y, "Electrical", [41.5, 115.5]);
     let volts = shown
         .volts
         .map(|volts| volts.map(|volts| format!("{volts:.1}")));
