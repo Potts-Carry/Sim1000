@@ -17,6 +17,7 @@ use avionics_base::transponder::{Code, Mode};
 use avionics_simulate::{EngineSensors, Powerplant, Ranges, Sensors, instant};
 use sim_avionics_bay::{InstalledAvionics, PanelKey, Readings, ServoDemand, Units};
 use sim_core::{TICKS_PER_SECOND, TickSpan};
+use sim1000_avionics::unit::Act;
 
 use crate::Set;
 
@@ -115,15 +116,15 @@ impl InstalledAvionics for Set {
 
     /// The pressure of the field below is not looked up: the crew hears it by radio.
     fn press(&mut self, key: PanelKey) {
-        match key {
-            PanelKey::BaroDown => self.turn_setting(-1),
-            PanelKey::BaroUp => self.turn_setting(1),
-            PanelKey::Autopilot
-            | PanelKey::HeadingLeft
-            | PanelKey::HeadingRight
-            | PanelKey::HeadingSync
-            | PanelKey::BaroLocal => {}
-        }
+        let act = match key {
+            PanelKey::HeadingLeft => Act::SelectedHeading(-1),
+            PanelKey::HeadingRight => Act::SelectedHeading(1),
+            PanelKey::HeadingSync => Act::PushHeading,
+            PanelKey::BaroDown => Act::AltimeterSetting(-1),
+            PanelKey::BaroUp => Act::AltimeterSetting(1),
+            PanelKey::Autopilot | PanelKey::BaroLocal => return,
+        };
+        self.work(act);
     }
 }
 
