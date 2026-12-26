@@ -1,0 +1,4 @@
+sim1000-avionics	unit.rs	self.references.close();\n        self.plan.leave();\n    }	self.references.close();\n    }
+sim1000-avionics	unit.rs	self.plan.leave();\n                self.alerts.press(messages);	self.alerts.press(messages);
+sim1000-avionics	unit.rs	self.plan.leave();\n                self.references.press();	self.references.press();
+sim1000-avionics	plan_work.rs	|here| points.make(ident, here)	|_| points.make(ident, avionics_base::earth::LatLon::new(0.0, 0.0))
