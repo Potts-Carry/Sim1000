@@ -134,7 +134,7 @@ impl Flight {
     }
 }
 
-/// [2: SYS-200, PFD-120, PFD-121] [2: CNS-074, CNS-079]
+/// [2: SYS-200, PFD-120, PFD-121] [2: CNS-074, CNS-079, CNS-080]
 #[test]
 fn the_softkey_goes_from_source_to_source_and_takes_the_box_along() {
     let (first, second) = (Which::First, Which::Second);
@@ -282,6 +282,40 @@ fn what_was_heard_on_another_frequency_is_not_shown() {
     flight.tuned = [VOR; 2];
     let shown = flight.work(&[Act::Softkey(6)]);
     assert_eq!((shown.deviation, shown.leads), (None, None));
+}
+
+/// [2: CNS-077]
+#[test]
+fn the_letters_of_the_station_stand_at_its_frequency_and_nowhere_else() {
+    let letters = |flight: &Flight| {
+        let left = flight.deck.flight_display().unwrap().unit.shown();
+        let right = flight.deck.multi_function_display().unwrap().unit.shown();
+        assert_eq!(left.navigation_radios, right.navigation_radios);
+        let radios = left.navigation_radios;
+        [radios.first.station, radios.second.station]
+    };
+    let ident = |letters| Ident::new(letters).unwrap();
+    let mut flight = Flight::new();
+    let mut first = on_radial(VOR, 10.0);
+    flight.signals.push((1, first));
+    flight.work(&[]);
+    assert_eq!(letters(&flight), [Ident::default(); 2]);
+    // They are decoded some time later.
+    first.letters = yes(ident("ABC"));
+    let second = NavSignal {
+        letters: yes(ident("IXYZ")),
+        ..on_localizer(LOCALIZER, 90.0, 0.0)
+    };
+    flight.signals = std::vec![(1, first), (2, second)];
+    flight.work(&[]);
+    assert_eq!(letters(&flight), [ident("ABC"), Ident::default()]);
+    flight.tuned = [VOR, LOCALIZER];
+    flight.work(&[]);
+    assert_eq!(letters(&flight), [ident("ABC"), ident("IXYZ")]);
+    // The radio is still on the old frequency when the display already shows the new one.
+    let transfer = crate::tuning::Hand::Press(crate::tuning::Kind::Nav);
+    flight.work(&[Act::Radios(transfer)]);
+    assert_eq!(letters(&flight), [Ident::default(), ident("IXYZ")]);
 }
 
 #[test]
