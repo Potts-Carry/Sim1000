@@ -9,6 +9,8 @@ use sim_avionics_bay::{AirData, InstalledAvionics, PanelKey};
 use super::*;
 use crate::sensed::tests::{AIR, LIES, fly as step_at, run_engine, shown, transponder};
 
+mod receivers;
+
 /// Takes `steps` steps of a level flight in which the pressure falls.
 pub(crate) fn fly(set: &mut Set, steps: u32) {
     for _ in 0..steps {

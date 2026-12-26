@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::laws::static_pressure;
-use avionics_base::readings::{AltimeterSetting, Bearing, Feet, Reading, State, Transponder};
+use avionics_base::readings::{
+    AltimeterSetting, Bearing, Feet, Message, Reading, State, Transponder,
+};
+use avionics_simulate::Sensed;
 use glam::{DQuat, DVec3};
 use sim_avionics_bay::{AirData, Attitude, SatelliteFix};
 use sim_core::{AirframeArticulation, SimInstant, SourceValidity, StampedReading};
-use sim_geo::{Geodetic, UtcTime};
+use sim_geo::UtcTime;
 use sim_gnss::Bounds;
 use sim1000_avionics::engine_strip::Pointer;
 use sim1000_avionics::flight_display::FlightDisplay;
@@ -60,19 +63,22 @@ pub(crate) fn run_engine(set: &mut dyn InstalledAvionics, millis: u64, rpm: f64)
 
 /// What the transponder of `set` says at `millis`, in the air. The set does not hear of it.
 pub(crate) fn transponder(set: &Set, millis: u64) -> Transponder {
+    let sensed = senses(set, millis, Geodetic::from_degrees(60.0, -30.0, 1_000.0));
+    let [one] = sensed.readings().transponders else {
+        panic!("one is fitted");
+    };
+    one.read_at(Message::at(one))
+}
+
+/// What the units of `set` say at `millis` in the air over `place`. The set does not hear of it.
+pub(crate) fn senses(set: &Set, millis: u64, place: Geodetic) -> Sensed {
     let ticks = u128::from(TICKS_PER_SECOND) / 1_000 * u128::from(millis);
     let mut set = set.clone();
     read_with(
-        SimInstant::from_ticks_u128(ticks),
+        (SimInstant::from_ticks_u128(ticks), place),
         (None, None, None),
         &AirframeArticulation::default(),
-        |readings| {
-            let sensed = set.sensors_mut().sense(readings).readings();
-            let [one] = sensed.transponders else {
-                panic!("one is fitted");
-            };
-            one.read_at(instant(readings.now))
-        },
+        |readings| set.sensors_mut().sense(readings).clone(),
     )
 }
 
