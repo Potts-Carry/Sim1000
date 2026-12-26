@@ -11,6 +11,7 @@ use avionics_base::readings::{
 };
 
 use super::*;
+use crate::selected_altitude::{SelectedAltitude, Stage};
 use crate::softkeys::levels::Look;
 
 fn at(millis: u64) -> Time {
@@ -343,4 +344,22 @@ fn the_true_airspeed_needs_the_temperature_of_the_air() {
     let failed = State::Failed(Failure::Told);
     assert_eq!(speed(fifth, Reading::failed(Failure::Told)).state(), failed);
     assert_eq!(speed(Reading::no_data(), is(15.0)).state(), State::NoData);
+}
+
+/// [2: PFD-036, PFD-240]
+#[test]
+fn an_altitude_is_selected_from_the_one_that_is_shown_and_the_alerter_watches_it() {
+    let mut unit = FlightUnit::new(at(0));
+    fly(&mut unit, at(1_000), &[]);
+    assert_eq!(unit.shown().selected_altitude, SelectedAltitude::default());
+    let shown = altitude_of(&unit);
+    let next = ((shown / 100.0 + 0.5) as i32)
+        .saturating_add(3)
+        .saturating_mul(100);
+    fly(&mut unit, at(1_020), &[Act::SmallAltitude(3)]);
+    let selected = unit.shown().selected_altitude;
+    assert_eq!(
+        (selected.feet, selected.stage),
+        (Some(next), Stage::Approaching)
+    );
 }
