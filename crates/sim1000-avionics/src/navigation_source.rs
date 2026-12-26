@@ -132,14 +132,22 @@ impl Courses {
         }
     }
 
+    /// What the radio that is the source hears.
+    pub(crate) fn signal(&self, now: Time, readings: &Readings<'_>) -> Option<NavSignal> {
+        match self.source {
+            Source::Satellites => None,
+            Source::Radio(which) => heard(readings, which, now),
+        }
+    }
+
     /// The course as it is shown at `now`.
     pub(crate) fn shown(mut self, now: Time, readings: &Readings<'_>) -> Course {
         let source = self.source;
+        let signal = self.signal(now, readings).unwrap_or_default();
         let Some((which, degrees)) = self.chosen() else {
             return Course::default();
         };
         let degrees = *degrees;
-        let signal = heard(readings, which, now).unwrap_or_default();
         let along = course::along(&signal, Degrees(f64::from(degrees)), RADIAL);
         Course {
             source,
