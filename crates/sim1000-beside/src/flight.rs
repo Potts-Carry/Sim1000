@@ -14,10 +14,11 @@ use tracing::{info, warn};
 use crate::arguments::Arguments;
 use crate::engine_hours::{EngineHours, EngineHoursError};
 use crate::journal::Journal;
+use crate::pace::Pace;
 use crate::pane::Pane;
 use crate::xplane::{self, Seen};
 
-/// The least time between two pictures.
+/// The least time between two pictures, but for what the crew has done.
 const PICTURE: Duration = Duration::from_millis(33);
 
 /// Why the program ends.
@@ -47,6 +48,16 @@ pub fn fly_blocking<C: Camera>(
     cameras: [C; 2],
     pane: &Pane,
 ) -> Result<(), FlightError> {
+    fly_at_blocking(arguments, cameras, pane, Pace::new(PICTURE))
+}
+
+/// The same, drawing at that `pace`.
+fn fly_at_blocking<C: Camera>(
+    arguments: Arguments,
+    cameras: [C; 2],
+    pane: &Pane,
+    pace: Pace,
+) -> Result<(), FlightError> {
     let mut hours = EngineHours::read_blocking(arguments.engine_hours.as_deref())?;
     let fitted = xplane::fitted().ok_or(FlightError::Fitted)?;
     let mut sensors = Sensors::new(fitted);
@@ -58,7 +69,7 @@ pub fn fly_blocking<C: Camera>(
     if arguments.instants {
         serving.note_instants();
     }
-    let ended = go_on_blocking(xplane, &mut sensors, &mut serving, &mut hours, pane);
+    let ended = go_on_blocking(xplane, &mut sensors, &mut serving, &mut hours, pane, pace);
     hours.keep_blocking(serving.beside().engine_in_service());
     ended
 }
@@ -70,9 +81,9 @@ fn go_on_blocking<C: Camera>(
     serving: &mut Serving<Seen, C>,
     hours: &mut EngineHours,
     pane: &Pane,
+    mut pace: Pace,
 ) -> Result<(), FlightError> {
     let begun = Instant::now();
-    let mut drawn: Option<Instant> = None;
     let mut before = Simulation::Silent;
     let mut journal = Journal::default();
     while !pane.is_closed() {
@@ -103,8 +114,7 @@ fn go_on_blocking<C: Camera>(
         }
         let beside = serving.beside();
         journal.note(beside.left(), beside.right());
-        if drawn.is_none_or(|at| at.elapsed() >= PICTURE) {
-            drawn = Some(Instant::now());
+        if pace.is_due(Instant::now(), serving.beside().has_acted()) {
             serving.show(begun.elapsed());
             for which in Display::ALL {
                 pane.show(which, serving.picture(which));
