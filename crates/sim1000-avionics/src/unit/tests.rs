@@ -6,14 +6,14 @@ use core::time::Duration;
 use std::vec::Vec;
 
 use avionics_base::readings::{
-    AirData, Celsius, Failure, FeetPerMinute, Heading, Knots, Mach, Markers, Message, Part,
-    Quantity, State, Track, Unit, Utc, Variation,
+    AirData, Bearing, Celsius, Degrees, Failure, Feet, FeetPerMinute, Heading, Knots, Mach,
+    Markers, Message, Part, Quantity, Range, Reading, State, Track, Unit, Utc, Variation,
 };
 use avionics_base::step::Clock;
 use avionics_base::time::STEP;
 
 use super::*;
-use crate::flight_display::HeightUnit;
+use crate::flight_display::{HeightUnit, Marker};
 use crate::selected_altitude::{SelectedAltitude, Stage};
 use crate::softkeys::levels::Look;
 
