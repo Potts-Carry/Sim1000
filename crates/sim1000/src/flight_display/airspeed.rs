@@ -85,7 +85,7 @@ pub(super) fn draw(
         // Assumed: the guide says where the indication begins and not what the pointer holds before.
         let style = Text::new(FaceId::Regular, 22.0, WHITE);
         canvas.text(pt(193.5, super::NOSE.y), style, "---");
-        flags::list(canvas, &shown.reference_speeds);
+        flags::list(canvas, &shown.settings.speeds);
         return Ok(());
     }
     if let Some(Knots(faster)) = shown.airspeed_trend {
@@ -94,7 +94,7 @@ pub(super) fn draw(
         let [from, to] = [now, there].map(|speed| TAPE.held(scales, now, speed));
         trend::draw(canvas, from, to);
     }
-    flags::draw(canvas, scales, now, &shown.reference_speeds);
+    flags::draw(canvas, scales, now, &shown.settings.speeds);
     let soon = shown
         .airspeed_trend
         .map_or(speed, |Knots(faster)| speed + faster);

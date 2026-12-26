@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::{Knots, Reading};
-use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::flight_display::{FlightDisplay, Settings};
 
 use super::*;
 use crate::seen::{Seen, areas, instrument, is, words};
@@ -12,10 +12,13 @@ const fn set(knots: u16, is_on: bool) -> Reference {
 
 const ALL: [Reference; SPEEDS] = [set(68, true), set(55, true), set(62, true), set(74, true)];
 
-fn told(airspeed: Reading<Knots>, reference_speeds: [Reference; SPEEDS]) -> Vec<Seen> {
+fn told(airspeed: Reading<Knots>, speeds: [Reference; SPEEDS]) -> Vec<Seen> {
     let display = FlightDisplay {
         airspeed,
-        reference_speeds,
+        settings: Settings {
+            speeds,
+            ..Settings::default()
+        },
         ..FlightDisplay::default()
     };
     instrument(&display, 2)

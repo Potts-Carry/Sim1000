@@ -4,6 +4,7 @@ extern crate std;
 
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
+use std::string::String;
 use std::vec::Vec;
 
 use super::*;
@@ -12,6 +13,7 @@ use crate::softkeys::levels::Look;
 use crate::unit::{Act, FlightUnit};
 use crate::utility::Utility;
 
+mod flight_id;
 mod menu;
 mod minimum;
 mod timer;
@@ -36,7 +38,7 @@ fn field(acts: &[Act]) -> Option<Field> {
 
 /// The speeds in knots and whether each has its flag.
 fn speeds(acts: &[Act]) -> Vec<(u16, bool)> {
-    let shown = after(acts).reference_speeds;
+    let shown = after(acts).settings.speeds;
     shown.iter().map(|one| (one.knots, one.is_on)).collect()
 }
 
@@ -69,7 +71,8 @@ fn the_large_ring_and_the_enter_key_go_from_field_to_field() {
         Field::Knots(3),
         Field::Switch(3),
         Field::Minimum,
-        Field::Minimum,
+        Field::FlightId,
+        Field::FlightId,
     ];
     for step in [Act::LargeFms(1), Act::Enter] {
         let mut acts = std::vec![PRESS];
