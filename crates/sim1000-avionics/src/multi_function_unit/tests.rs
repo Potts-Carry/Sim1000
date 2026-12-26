@@ -149,7 +149,7 @@ fn of_several_clicks_at_once_the_first_opens_the_window() {
     assert_eq!(tried.page().0, Group::Waypoint);
 }
 
-/// [2: SYS-267]
+/// [2: SYS-267, SYS-443, SYS-444]
 #[test]
 fn a_page_begins_with_its_first_title_and_the_first_level_of_its_softkeys() {
     let mut tried = Tried::new();
@@ -158,9 +158,28 @@ fn a_page_begins_with_its_first_title_and_the_first_level_of_its_softkeys() {
     tried.after(STEP, &[Act::SmallFms(4)]);
     assert_eq!(tried.page(), (Group::Map, "Weather Data Link"));
     assert_eq!(tried.unit.shown().title, "Weather Data Link (FIS-B)");
-    assert!(tried.labels().is_empty());
+    assert_eq!(tried.labels(), ["Engine", "Checklist"]);
+    let [first, .., last] = tried.unit.shown().softkeys;
+    let looks = [first, last].map(|key| key.map(|key| key.look));
+    assert_eq!(looks, [Some(Look::Plain), Some(Look::Subdued)]);
     tried.after(STEP, &[Act::SmallFms(-3)]);
-    assert_eq!(tried.labels().first(), Some(&"Engine"));
+    assert_eq!(tried.labels().get(1), Some(&"Map Opt"));
+}
+
+/// [2: SYS-444]
+#[test]
+fn the_keys_for_the_engine_work_on_every_page() {
+    let mut tried = Tried::new();
+    tried.after(STEP, &[Act::SmallFms(2)]);
+    let page = tried.page();
+    assert_ne!(page.1, "Navigation Map");
+    tried.after(STEP, &[1, 2].map(Act::Softkey));
+    assert_eq!(tried.unit.shown().engine.page, StripPage::Lean);
+    assert!(tried.labels().contains(&"CYL SLCT"));
+    tried.after(STEP, &[11, 11].map(Act::Softkey));
+    assert_eq!(tried.unit.shown().engine.page, StripPage::Engine);
+    assert_eq!(tried.labels(), ["Engine", "Checklist"]);
+    assert_eq!(tried.page(), page);
 }
 
 /// [2: EIS-026, EIS-027, EIS-031, EIS-033]
@@ -199,7 +218,7 @@ fn only_a_press_changes_the_page_of_the_strip() {
     let others = [
         (Act::Softkey(3), Some("Traffic")),
         (Act::Softkey(12), Some("Engine")),
-        (Act::SmallFms(2), None),
+        (Act::SmallFms(2), Some("Engine")),
     ];
     for (act, first) in others {
         tried.after(STEP, &[act]);
