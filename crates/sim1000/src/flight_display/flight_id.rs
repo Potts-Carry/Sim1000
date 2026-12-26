@@ -31,8 +31,8 @@ const RULE: f32 = corner::FIELD.y + 192.0;
 const LINE: f32 = corner::FIELD.y + 207.5;
 const NAME: f32 = corner::FIELD.x + 8.5;
 const END: f32 = corner::FIELD.x + 292.0;
-/// The room of a letter that is being entered. Basis: assumed.
-const CELL: f32 = 13.0;
+/// The room of a letter that is being entered. All but M and W fit into it. Basis: assumed.
+const CELL: f32 = 15.0;
 const VALUE: Text = Text::new(FaceId::Regular, 14.0, CYAN);
 
 /// Draws the box.
@@ -58,7 +58,7 @@ pub(super) fn in_window(canvas: &mut Canvas<'_>, id: &FlightId, is_here: bool) {
         let letters = entry.letters.all().char_indices();
         for (place, letter) in letters.rev() {
             let left = right - CELL;
-            let mut style = VALUE;
+            let mut style = fitting(canvas, letter);
             if place == entry.place {
                 under(canvas, LINE, [left, right]);
                 style = style.coloured(BLACK);
@@ -86,6 +86,17 @@ pub(super) fn in_window(canvas: &mut Canvas<'_>, id: &FlightId, is_here: bool) {
     match written {
         "" => missing::draw(canvas, end, 7, colour),
         _ => canvas.text(end, VALUE.coloured(colour).right(), written),
+    }
+}
+
+/// The lettering of one letter in its room: smaller for one that is too wide. Its width has the space
+/// between letters in it, so no two of them touch.
+fn fitting(canvas: &mut Canvas<'_>, letter: char) -> Text {
+    let wide = canvas.width(VALUE, letter.encode_utf8(&mut [0; 4]));
+    if wide > CELL {
+        VALUE.sized(VALUE.size * CELL / wide)
+    } else {
+        VALUE
     }
 }
 
