@@ -1,0 +1,215 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The package: which files of the simulator's aircraft it keeps, and which are its own.
+
+use std::collections::BTreeMap;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use sim_pack::{
+    AIRSPEED_ENVELOPE_ASSET, AssetDigest, CALIBRATION_SUITE_ASSET, CAMERA_VIEWS_ASSET,
+    LIVERY_CATALOG_ASSET, LoadedSyspack, MANIFEST_FILE, MemoryPackageSource,
+    PITOT_STATIC_CALIBRATION_ASSET, PackageSource, STRUCTURAL_LANDMARKS_ASSET,
+};
+
+use crate::{AircraftError, livery, panel};
+
+#[cfg(test)]
+mod tests;
+
+/// The name by which the simulator knows the aircraft, and that of its folder.
+pub const ID: &str = "sim1000-light-single";
+/// Its name for people.
+pub(crate) const NAME: &str = "Light single with two displays";
+/// The file that names the aircraft and its livery.
+pub(crate) const SET_FILE: &str = "sim1000-light-single-set.xml";
+/// The layer of the model with the panel. It stands on the two below.
+pub(crate) const MODEL_ROOT: &str = "usd/two_displays.usda";
+/// The simulator's layer with the equipment and, below it, the cabin.
+pub(crate) const EQUIPMENT: &str = "usd/c172s_airframe.usda";
+/// The simulator's airframe.
+pub(crate) const AIRFRAME: &str = "usd/c172.usdc";
+/// The simulator's cabin, with the dials.
+const CABIN: &str = "usd/c172s_detail.usdc";
+
+/// The model that the panel was made for: each file with its SHA-256. In another one the dials may
+/// stand elsewhere or have other names, and the panel would not cover them.
+const MODEL: [(&str, &str); 3] = [
+    (
+        AIRFRAME,
+        "f5904a4344cc7db3154861c291656384f277644c807c91535f703ea485a32b68",
+    ),
+    (
+        EQUIPMENT,
+        "14635c91743150112bc56b401a49e999bdeb31d091204ca6f425b42fb2a63d38",
+    ),
+    (
+        CABIN,
+        "ef182e3ec0687a603aede0ffbcb73932b5f81bcb099e4174c2a307d791d0349d",
+    ),
+];
+
+/// What else is kept: how the aircraft flies, its speeds and measures, and where cameras stand.
+const KEPT: [&str; 6] = [
+    "fdm/c172s.xml",
+    STRUCTURAL_LANDMARKS_ASSET,
+    AIRSPEED_ENVELOPE_ASSET,
+    PITOT_STATIC_CALIBRATION_ASSET,
+    CALIBRATION_SUITE_ASSET,
+    CAMERA_VIEWS_ASSET,
+];
+
+/// Where the notice of the airframe's licence stands in the package.
+const AIRFRAME_NOTICE_FILE: &str = "notices/airframe.txt";
+/// The notice itself, which has to go along with the airframe.
+const AIRFRAME_NOTICE: &str = include_str!("../notices/airframe.txt");
+/// Where it is said what the package was made from.
+const ORIGIN_FILE: &str = "notices/origin.txt";
+/// The revision of the simulator that this crate is built with.
+const SIMULATOR_REVISION: &str = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c";
+
+/// An aircraft package that the simulator can load.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Aircraft {
+    manifest: Vec<u8>,
+    files: BTreeMap<String, Vec<u8>>,
+}
+
+impl Aircraft {
+    /// Makes the aircraft from the light single in the simulator's library.
+    pub fn of_the_simulator() -> Result<Self, AircraftError> {
+        Self::made_from(&sim_pack::builtin_c172s_source())
+    }
+
+    /// Makes the aircraft from the light single in `base`. Whatever is not as this crate knows it is
+    /// an error, never an aircraft with half a panel.
+    fn made_from(base: &dyn PackageSource) -> Result<Self, AircraftError> {
+        let base =
+            LoadedSyspack::load(base).map_err(|cause| AircraftError::Simulator(Box::new(cause)))?;
+        let liveries = base.asset(LIVERY_CATALOG_ASSET);
+        let liveries: Value = serde_json::from_slice(liveries.ok_or(AircraftError::NoLiveries)?)?;
+        let own_liveries = livery::catalog(&liveries).ok_or(AircraftError::NoLiveries)?;
+
+        let mut files = kept_files(&base, &livery::texts(&liveries))?;
+        for (path, bytes) in [
+            (MODEL_ROOT, panel::layer().into_bytes()),
+            (
+                LIVERY_CATALOG_ASSET,
+                serde_json::to_vec_pretty(&own_liveries)?,
+            ),
+            (livery::LIVERY_FILE, livery::description().into_bytes()),
+            (SET_FILE, livery::set_file().into_bytes()),
+            (AIRFRAME_NOTICE_FILE, AIRFRAME_NOTICE.as_bytes().to_vec()),
+            (ORIGIN_FILE, origin().into_bytes()),
+        ] {
+            files.insert(path.to_owned(), bytes);
+        }
+
+        let mut manifest = base.manifest().clone();
+        ID.clone_into(&mut manifest.id);
+        NAME.clone_into(&mut manifest.name);
+        env!("CARGO_PKG_VERSION").clone_into(&mut manifest.version);
+        // With an instrument pack the simulator refuses live screens.
+        manifest.instrument_pack = None;
+        manifest.assets = files
+            .iter()
+            .map(|(path, bytes)| (path.clone(), digest(bytes)))
+            .collect();
+        let made = Self {
+            manifest: serde_json::to_vec_pretty(&manifest)?,
+            files,
+        };
+        LoadedSyspack::load(&made.source())
+            .map_err(|cause| AircraftError::Refused(Box::new(cause)))?;
+        Ok(made)
+    }
+
+    /// The package in memory, as the simulator reads it.
+    #[must_use]
+    pub fn source(&self) -> MemoryPackageSource {
+        MemoryPackageSource::new(self.manifest.clone(), self.files.clone())
+    }
+
+    /// Writes the package into a folder of its own, named [`ID`], within `folder`, and says where
+    /// that is. An older one there is replaced. The manifest goes first and comes last, so a folder
+    /// that was left half written is no package.
+    pub fn write_into(&self, folder: &Path) -> Result<PathBuf, AircraftError> {
+        let own = folder.join(ID);
+        let manifest = own.join(MANIFEST_FILE);
+        match std::fs::remove_file(&manifest) {
+            Err(cause) if cause.kind() != ErrorKind::NotFound => {
+                return Err(unwritten(&manifest)(cause));
+            }
+            _ => {}
+        }
+        for (path, bytes) in &self.files {
+            let path = own.join(path);
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).map_err(unwritten(parent))?;
+            }
+            std::fs::write(&path, bytes).map_err(unwritten(&path))?;
+        }
+        std::fs::write(&manifest, &self.manifest).map_err(unwritten(&manifest))?;
+        Ok(own)
+    }
+}
+
+/// The files of `base` that the aircraft keeps. Those that its list of liveries names among its
+/// `texts` are left out, and anything beyond that is an error.
+fn kept_files(
+    base: &LoadedSyspack,
+    texts: &[&str],
+) -> Result<BTreeMap<String, Vec<u8>>, AircraftError> {
+    let mut files = BTreeMap::new();
+    for path in MODEL.map(|(path, _)| path).into_iter().chain(KEPT) {
+        let bytes = base.asset(path).ok_or_else(|| AircraftError::Missing {
+            path: path.to_owned(),
+        })?;
+        files.insert(path.to_owned(), bytes.to_vec());
+    }
+    for (path, stated) in &base.manifest().assets {
+        let livery = path == LIVERY_CATALOG_ASSET || texts.contains(&path.as_str());
+        if !livery && !files.contains_key(path) {
+            return Err(AircraftError::Unknown { path: path.clone() });
+        }
+        let known = MODEL.iter().find(|(name, _)| name == path);
+        if known.is_some_and(|(_, hash)| *hash != stated.sha256) {
+            return Err(AircraftError::ModelChanged {
+                path: path.clone(),
+                found: stated.sha256.clone(),
+            });
+        }
+    }
+    Ok(files)
+}
+
+/// What the manifest says of a file.
+fn digest(bytes: &[u8]) -> AssetDigest {
+    let hash = Sha256::digest(bytes);
+    AssetDigest {
+        sha256: hash.iter().map(|byte| format!("{byte:02x}")).collect(),
+        size_bytes: bytes.len() as u64,
+    }
+}
+
+/// What the package was made from and under which licence it stands.
+fn origin() -> String {
+    format!(
+        "Made by sim1000-aircraft {} from the light single of the simulator Simulate,\n\
+         https://github.com/SokolySystems/Simulate at revision\n\
+         {SIMULATOR_REVISION}.\n\n\
+         Changed: a panel with three screens stands in front of the dials, which are switched off;\n\
+         the liveries are replaced by a plain one; the name and the list of files are new.\n\n\
+         Licence: AGPL-3.0-or-later, as that of the simulator, https://www.gnu.org/licenses/agpl-3.0.\n\
+         {AIRFRAME} has a licence of its own, see {AIRFRAME_NOTICE_FILE}.\n",
+        env!("CARGO_PKG_VERSION"),
+    )
+}
+
+/// The error for a file or folder that could not be written.
+fn unwritten(path: &Path) -> impl FnOnce(std::io::Error) -> AircraftError + use<> {
+    let path = path.to_owned();
+    move |source| AircraftError::Write { path, source }
+}
