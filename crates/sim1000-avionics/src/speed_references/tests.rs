@@ -10,7 +10,9 @@ use super::*;
 use crate::flight_display::FlightDisplay;
 use crate::softkeys::levels::Look;
 use crate::unit::{Act, FlightUnit};
-use crate::utility::Scheduler;
+use crate::utility::Utility;
+
+mod timer;
 
 const PRESS: Act = Act::Softkey(10);
 
@@ -19,15 +21,15 @@ fn after(acts: &[Act]) -> FlightDisplay {
     let mut unit = FlightUnit::new(Time::START);
     // Before its first step a display shows nothing.
     for act in std::iter::once(None).chain(acts.iter().copied().map(Some)) {
-        let mut scheduler = Scheduler::default();
-        unit.step(Time::START, &Readings::NONE, &mut scheduler, act)
+        let mut utility = Utility::default();
+        unit.step(Time::START, &Readings::NONE, &mut utility, act)
             .unwrap();
     }
     *unit.shown()
 }
 
 fn field(acts: &[Act]) -> Option<Field> {
-    after(acts).references
+    after(acts).references.map(|window| window.field)
 }
 
 /// The speeds in knots and whether each has its flag.
@@ -76,8 +78,15 @@ fn the_large_ring_and_the_enter_key_go_from_field_to_field() {
     assert_eq!(field(&[PRESS, Act::LargeFms(3)]), Some(Field::Switch(1)));
     let back = [PRESS, Act::LargeFms(3), Act::LargeFms(-2)];
     assert_eq!(field(&back), Some(Field::Switch(0)));
-    let beyond = [PRESS, Act::LargeFms(3), Act::LargeFms(-9)];
-    assert_eq!(field(&beyond), Some(Field::Knots(0)));
+    // Before the speeds come the three fields of the timer.
+    for (clicks, to) in [
+        (-1, Field::Button),
+        (-2, Field::Counts),
+        (-3, Field::Time),
+        (-9, Field::Time),
+    ] {
+        assert_eq!(field(&[PRESS, Act::LargeFms(clicks)]), Some(to));
+    }
 }
 
 /// [2: PFD-027 normal] [2: PFD-027 limit] [2: PFD-253] [2: PFD-254]

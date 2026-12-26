@@ -46,7 +46,7 @@ fn fly(unit: &mut FlightUnit, now: Time, acts: &[Act]) {
     unit.step(
         now,
         &readings,
-        &mut Scheduler::default(),
+        &mut Utility::default(),
         acts.iter().copied(),
     )
     .unwrap();
@@ -176,7 +176,7 @@ fn only_the_first_unit_of_its_kind_is_shown() {
         air: &others,
         ..Readings::NONE
     };
-    unit.step(at(1_000), &readings, &mut Scheduler::default(), [])
+    unit.step(at(1_000), &readings, &mut Utility::default(), [])
         .unwrap();
     assert_eq!(unit.shown().airspeed.state(), State::NoData);
     let all = [others[0], others[1], air(UnitKind::AirData, 1)];
@@ -184,7 +184,7 @@ fn only_the_first_unit_of_its_kind_is_shown() {
         air: &all,
         ..Readings::NONE
     };
-    unit.step(at(1_020), &readings, &mut Scheduler::default(), [])
+    unit.step(at(1_020), &readings, &mut Utility::default(), [])
         .unwrap();
     assert_eq!(unit.shown().airspeed.valid(), Some(Knots(100.0)));
 }
@@ -208,7 +208,7 @@ fn track(from_true: f64, east: Reading<Degrees>) -> Reading<Bearing> {
         ..Readings::NONE
     };
     let mut unit = FlightUnit::new(at(980));
-    unit.step(at(1_000), &readings, &mut Scheduler::default(), [])
+    unit.step(at(1_000), &readings, &mut Utility::default(), [])
         .unwrap();
     unit.shown().track
 }
@@ -247,7 +247,7 @@ fn what_is_no_number_is_not_shown() {
             ..Readings::NONE
         };
         let mut unit = FlightUnit::new(at(980));
-        unit.step(at(1_000), &readings, &mut Scheduler::default(), [])
+        unit.step(at(1_000), &readings, &mut Utility::default(), [])
             .unwrap();
         let shown = unit.shown();
         assert_eq!(shown.airspeed.valid(), None, "{value}");
@@ -277,17 +277,12 @@ fn the_selected_heading_goes_round_and_a_push_takes_the_present_one() {
             ..Readings::NONE
         };
         let mut unit = after(&[Act::SelectedHeading(77)]);
-        let mut scheduler = Scheduler::default();
+        let mut utility = Utility::default();
         // Nobody knows the heading yet.
-        unit.step(
-            at(1_010),
-            &Readings::NONE,
-            &mut scheduler,
-            [Act::PushHeading],
-        )
-        .unwrap();
+        unit.step(at(1_010), &Readings::NONE, &mut utility, [Act::PushHeading])
+            .unwrap();
         assert_eq!(unit.shown().selected_heading, 77);
-        unit.step(at(1_020), &readings, &mut scheduler, [Act::PushHeading])
+        unit.step(at(1_020), &readings, &mut utility, [Act::PushHeading])
             .unwrap();
         assert_eq!(unit.shown().selected_heading, selected);
     }
@@ -310,7 +305,7 @@ fn the_ground_speed_is_that_of_the_receiver() {
         ..Readings::NONE
     };
     let mut unit = FlightUnit::new(at(980));
-    unit.step(at(1_000), &readings, &mut Scheduler::default(), [])
+    unit.step(at(1_000), &readings, &mut Utility::default(), [])
         .unwrap();
     assert_eq!(unit.shown().ground_speed, is(121.0));
 }
@@ -330,8 +325,8 @@ fn the_true_airspeed_needs_the_temperature_of_the_air() {
             ..Readings::NONE
         };
         let mut unit = FlightUnit::new(at(980));
-        let mut scheduler = Scheduler::default();
-        unit.step(at(1_000), &readings, &mut scheduler, []).unwrap();
+        let mut utility = Utility::default();
+        unit.step(at(1_000), &readings, &mut utility, []).unwrap();
         unit.shown().true_airspeed
     };
     let fifth = is::<Mach>(0.2);
@@ -388,7 +383,7 @@ fn the_marker_beacon_that_is_heard_is_shown() {
             ..Readings::NONE
         };
         let mut unit = FlightUnit::new(at(980));
-        unit.step(at(1_000), &readings, &mut Scheduler::default(), [])
+        unit.step(at(1_000), &readings, &mut Utility::default(), [])
             .unwrap();
         unit.shown().marker
     };
@@ -416,7 +411,7 @@ fn the_key_for_meters_shows_the_other_unit_and_takes_it_away() {
                 .map(|(key, slot)| (key.bar, slot))
         };
         let act = find(&unit).map(|(_, slot)| Act::Softkey(slot));
-        unit.step(now, &Readings::NONE, &mut Scheduler::default(), act)
+        unit.step(now, &Readings::NONE, &mut Utility::default(), act)
             .unwrap();
         (
             unit.shown().has_other_unit,
