@@ -15,7 +15,8 @@ use crate::multi_function_display::{Datum, MultiFunctionDisplay, PageNames};
 use crate::pages::{Group, PagesError, Title, pages};
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, page_with_keys};
-use crate::unit::{Act, track, tune};
+use crate::tuning::Tuning;
+use crate::unit::{Act, track};
 
 /// How long the window of the page groups stays after the last click. The crew will choose from two to
 /// ten seconds; 02177-03b#fig-1-14 shows this one.
@@ -70,8 +71,8 @@ impl MultiFunctionUnit {
                 Act::Softkey(slot) => self.press(slot, now),
                 Act::LargeFms(clicks) => self.turn(clicks, now, Self::go_to_group),
                 Act::SmallFms(clicks) => self.turn(clicks, now, Self::go_to_page),
-                // The unit of the flight display takes it.
-                Act::AltimeterSetting(_) => Ok(()),
+                // The unit of the flight display takes the one, and the deck the other.
+                Act::AltimeterSetting(_) | Act::Radios(_) => Ok(()),
             };
             went = went.and(done);
         }
@@ -96,12 +97,6 @@ impl MultiFunctionUnit {
 
     fn read(&mut self, now: Time, readings: &Readings<'_>) {
         let shown = &mut self.shown;
-        tune(
-            &mut shown.navigation_radios,
-            &mut shown.com_radios,
-            readings,
-            now,
-        );
         let (track, ground_speed) = track(readings, now);
         for datum in &mut shown.data {
             match datum {
@@ -110,6 +105,12 @@ impl MultiFunctionUnit {
                 Datum::DesiredTrack(_) | Datum::TimeEnroute => {}
             }
         }
+    }
+
+    /// Shows what the radios are tuned to.
+    pub(crate) fn tune(&mut self, tuning: &Tuning) {
+        let shown = &mut self.shown;
+        tuning.show(&mut shown.navigation_radios, &mut shown.com_radios);
     }
 
     fn press(&mut self, slot: u8, now: Time) -> Result<(), DeckError> {

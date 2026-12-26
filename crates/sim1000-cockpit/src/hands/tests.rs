@@ -61,6 +61,37 @@ fn both_rings_of_the_knob_for_the_pages_are_heard() {
     assert_eq!(turned(Ring::Small), Some((on, Act::SmallFms(-2))));
 }
 
+/// [2: SYS-020] [2: SYS-021] [2: SYS-022] [2: SYS-030] [2: SYS-031] [2: SYS-033]
+#[test]
+fn the_knobs_and_keys_of_the_radios_are_heard_on_both_displays() {
+    for (place, on) in [
+        (Place::LEFT, Display::Flight),
+        (Place::RIGHT, Display::MultiFunction),
+    ] {
+        for (knob, key, kind) in [
+            (TwoRings::Com, Key::ComTransfer, Kind::Com),
+            (TwoRings::Nav, Key::NavTransfer, Kind::Nav),
+        ] {
+            let large = Control::Knob(knob, Ring::Large);
+            let small = Control::Knob(knob, Ring::Small);
+            let key = Control::Key(key);
+            for (control, movement, does) in [
+                (large, Movement::Turn(-2), tuning::Hand::Large(kind, -2)),
+                (small, Movement::Turn(300), tuning::Hand::Small(kind, 127)),
+                (small, Movement::Press, tuning::Hand::Push(kind)),
+                (key, Movement::Press, tuning::Hand::Press(kind)),
+                (key, Movement::Release, tuning::Hand::Release(kind)),
+            ] {
+                let act = Act::Radios(does);
+                assert_eq!(moved(place, control, movement), Some(Hand { on, act }));
+            }
+            // The deck has a clock of its own for that.
+            assert_eq!(moved(place, key, Movement::Held), None);
+            assert_eq!(moved(place, small, Movement::Release), None);
+        }
+    }
+}
+
 #[test]
 fn a_control_without_work_does_nothing() {
     for control in [

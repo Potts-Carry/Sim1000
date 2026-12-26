@@ -5,10 +5,13 @@
 use avionics_base::readings::{self, Message, Range, Reading, Readings, UnitKind, Volts};
 use avionics_base::step::{Event, Events, HandedOver, Pacer, Steps};
 use avionics_base::time::Time;
+use avionics_base::tuning::Tune;
 use cockpit_link::Power;
 use sim1000_avionics::deck::{Deck, DeckError, Hand, Running};
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
 use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::tuning;
+use sim1000_avionics::unit::Act;
 
 /// What the bus of this aircraft should have, for a cockpit that tells only a share of it. Basis: assumed.
 pub const NOMINAL_V: f64 = 28.0;
@@ -47,6 +50,8 @@ pub struct Beside<O> {
     last: Option<O>,
     /// What the crew has done since the last step.
     hands: Vec<Hand>,
+    /// What the deck has asked of the radios in the last turn.
+    asks: Vec<Tune>,
     /// What the cockpit says of the supply of the displays, from the left.
     power: [Power; 2],
 }
@@ -68,6 +73,7 @@ impl<O: Observation> Beside<O> {
             is_aboard: false,
             last: None,
             hands: Vec::new(),
+            asks: Vec::new(),
             power: [Power::Unknown; 2],
         }
     }
@@ -75,9 +81,34 @@ impl<O: Observation> Beside<O> {
     /// Takes what the crew has done, for the next step. Before there is an aircraft to be in it is lost, as
     /// on a display without power.
     pub fn take(&mut self, hand: Hand) {
-        if self.is_aboard && self.hands.len() < MOST_HANDS {
+        // A key whose release is lost would be held for ever, so there is room left for that.
+        let let_go = matches!(
+            hand.act,
+            Act::Radios(tuning::Hand::Release(_) | tuning::Hand::Gone)
+        );
+        let most = if let_go {
+            MOST_HANDS.saturating_mul(2)
+        } else {
+            MOST_HANDS
+        };
+        if self.is_aboard && self.hands.len() < most {
             self.hands.push(hand);
         }
+    }
+
+    /// Hears that a cockpit has ended, and with it the hands on its keys.
+    pub fn leave(&mut self) {
+        for on in Display::ALL {
+            let act = Act::Radios(tuning::Hand::Gone);
+            self.take(Hand { on, act });
+        }
+    }
+
+    /// What the deck asked of the radios in the last turn, the first of it first. A host hands it on
+    /// before the next turn, or not at all.
+    #[must_use]
+    pub fn asks(&self) -> &[Tune] {
+        &self.asks
     }
 
     /// Hears what the cockpit says of the supply of a display. It counts more than what the sensors say of
@@ -94,14 +125,19 @@ impl<O: Observation> Beside<O> {
     /// the sensors at the moment that the clock then shows.
     ///
     /// Before the sensors have said anything there is no aircraft to be in, and the deck stays dark. What
-    /// they said before the clock was set is forgotten: it may be of another flight.
+    /// they said before the clock was set is forgotten: it may be of another flight. So is what the crew has
+    /// done to the radios and the deck has not taken yet.
     pub fn go_on(
         &mut self,
         listen: impl FnOnce(&mut Pacer, &mut Events) -> Turn<O>,
     ) -> Result<(), DeckError> {
+        self.asks.clear();
         let turn = listen(&mut self.pacer, &mut self.events);
         if let Some(event) = &turn.clock_set {
             self.last = None;
+            // A frequency for the flight before is not for this one.
+            self.hands
+                .retain(|hand| !matches!(hand.act, Act::Radios(_)));
             self.deck.hear(event)?;
         }
         self.is_aboard |= turn.seen.is_some();
@@ -152,7 +188,12 @@ impl<O: Observation> Beside<O> {
             let handed = HandedOver::new(self.events.last(), &readings);
             // Each hand counts in one step only.
             let hands = std::mem::take(&mut self.hands);
-            result = result.and(self.deck.step(now, handed, &hands));
+            let step = self.deck.step(now, handed, &hands);
+            // A step that was not taken asks for nothing.
+            if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {
+                self.asks.extend(self.deck.asks());
+            }
+            result = result.and(step);
         }
         if seen.is_some() {
             // There was no step, so it is for the first one of the next turn.

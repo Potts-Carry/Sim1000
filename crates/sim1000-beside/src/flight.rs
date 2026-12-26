@@ -9,7 +9,7 @@ use sim_glass_screen::Camera;
 use sim1000_avionics::deck::DeckError;
 use sim1000_avionics::softkeys::Display;
 use sim1000_cockpit::{Serving, ServingError};
-use tracing::info;
+use tracing::{info, warn};
 
 use crate::arguments::Arguments;
 use crate::journal::Journal;
@@ -65,6 +65,11 @@ pub fn fly_blocking<C: Camera>(
         }
         let turn = xplane::turn(&heard, &mut sensors);
         serving.beside().go_on(turn)?;
+        for tune in serving.beside().asks() {
+            if let Err(refused) = xplane.tune(tune, Instant::now()) {
+                warn!(?tune, %refused, "a radio is not tuned");
+            }
+        }
         if xplane::is_paused(heard.simulation) {
             serving.beside().pause();
         }

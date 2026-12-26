@@ -7,12 +7,14 @@ use core::time::Duration;
 use avionics_base::readings::{Readings, UnitKind};
 use avionics_base::step::{Clock, Event, Gate, HandedOver, Happening, OtherNumber, StepError};
 use avionics_base::time::Time;
+use avionics_base::tuning::Tune;
 
 use crate::engine_strip::aged;
 use crate::gauges::GaugesError;
 use crate::multi_function_unit::MultiFunctionUnit;
 use crate::pages::PagesError;
 use crate::softkeys::{Display, SoftkeysError};
+use crate::tuning::Tuning;
 use crate::unit::{self, Act, FlightUnit};
 
 /// From this voltage on a display works. Basis: assumed; no original that may be named here says it.
@@ -54,6 +56,7 @@ pub struct Deck {
     gate: Gate,
     flight: Place<FlightUnit>,
     multi_function: Place<MultiFunctionUnit>,
+    tuning: Tuning,
     paused: bool,
     in_service: Duration,
     /// The last step on this clock.
@@ -148,6 +151,7 @@ impl Deck {
         self.in_service = aged(self.in_service, last, now, readings);
         let power = Display::ALL.map(|which| has_power(readings, which.number(), now));
         let [flight, multi_function] = power;
+        self.tune(now, readings, power, hands);
         // Either display sets the one altimeter, whose setting the unit of the flight display keeps.
         let for_flight = |hand: &&Hand| match hand.on {
             Display::Flight => true,
@@ -159,6 +163,7 @@ impl Deck {
         if let Some(unit) = self.flight.next(flight, || FlightUnit::new(now)) {
             let acts = hands.iter().filter(for_flight).map(|hand| hand.act);
             let step = unit.step(now, readings, acts);
+            unit.tune(&self.tuning);
             went = step.map_err(DeckError::from);
         }
         let place = &mut self.multi_function;
@@ -167,8 +172,27 @@ impl Deck {
                 .iter()
                 .filter(|hand| hand.on == Display::MultiFunction);
             went = went.and(unit.step(now, readings, self.in_service, on_it.map(|hand| hand.act)));
+            unit.tune(&self.tuning);
         }
         went
+    }
+
+    /// Tunes the radios by those `hands` whose display has `power`.
+    fn tune(&mut self, now: Time, readings: &Readings<'_>, power: [bool; 2], hands: &[Hand]) {
+        self.tuning.hear(now, readings, power);
+        for hand in hands {
+            let mut displays = Display::ALL.into_iter().zip(power);
+            let works = displays.any(|(which, power)| power && which == hand.on);
+            if let (Act::Radios(does), true) = (hand.act, works) {
+                self.tuning.work(hand.on, does, now);
+            }
+        }
+    }
+
+    /// What the last step asks of the radios. Only a hand on a knob or a transfer key makes it ask. A
+    /// host hands this on after each step, once: what is lost is not asked for again.
+    pub fn asks(&self) -> impl Iterator<Item = Tune> + use<> {
+        self.tuning.asks()
     }
 
     /// Hears that the simulation stands still. Nothing changes, and the pictures stay true, until the
@@ -187,6 +211,8 @@ impl Deck {
     /// Hears of an event. What was measured before it is no longer taken.
     pub fn hear(&mut self, event: &Event) -> Result<(), OtherNumber> {
         self.gate.hear(event)?;
+        // What was asked for before it is not to come after it.
+        self.tuning.forget();
         if event.what == Happening::ClockSet {
             self.clock = Clock::new();
             self.last = None;

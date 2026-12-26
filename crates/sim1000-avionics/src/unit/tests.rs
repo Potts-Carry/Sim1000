@@ -6,8 +6,7 @@ use core::time::Duration;
 use std::vec::Vec;
 
 use avionics_base::readings::{
-    AirData, Failure, FeetPerMinute, Kilohertz, Knots, Message, Part, Quantity, State, Track, Unit,
-    Variation,
+    AirData, Failure, FeetPerMinute, Knots, Message, Part, Quantity, State, Track, Unit, Variation,
 };
 
 use super::*;
@@ -214,39 +213,6 @@ fn the_track_is_shown_from_magnetic_north() {
         assert!((there - shown).abs() < 1e-9, "{from_true} {east}: {there}");
     }
     assert_eq!(track(90.0, Reading::no_data()).state(), State::NoData);
-}
-
-#[test]
-fn the_radios_are_as_they_were_told_last() {
-    let radio = |kind, number, active, standby| {
-        let radio = Radio {
-            active: is::<Kilohertz>(active),
-            standby,
-        };
-        Message::measured(at(0), kind, number, radio)
-    };
-    let radios = [
-        radio(UnitKind::Com, 2, 118_004.999_9, is(121_500.0)),
-        radio(UnitKind::Nav, 1, 110_800.0, is(117_000.000_1)),
-        // One that does not know what it changes to next.
-        radio(UnitKind::Com, 1, 119_800.0, Reading::no_data()),
-    ];
-    let readings = Readings {
-        radios: &radios,
-        ..Readings::NONE
-    };
-    let mut unit = FlightUnit::new(at(0));
-    unit.step(at(20), &readings, []).unwrap();
-    let shown = unit.shown();
-    let on = |active, standby| Some(Frequencies { active, standby });
-    let nav = shown.navigation_radios;
-    assert_eq!(nav.first.frequencies, on(110_800, 117_000));
-    assert_eq!(nav.second.frequencies, None);
-    assert_eq!(shown.com_radios.first.frequencies, None);
-    assert_eq!(shown.com_radios.second.frequencies, on(118_005, 121_500));
-    // One that has not been heard for long is crossed out.
-    unit.step(at(2_100), &readings, []).unwrap();
-    assert_eq!(unit.shown().com_radios.second.frequencies, None);
 }
 
 /// Numbers that are none do not get past the unit.
