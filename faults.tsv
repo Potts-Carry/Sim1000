@@ -1,0 +1,15 @@
+sim1000-avionics	speed_references.rs	Some(ALL_ON) => self.switch_all(true)	Some(ALL_ON) => self.switch_all(false)
+sim1000-avionics	speed_references.rs	Some(ALL_OFF) => self.switch_all(false)	Some(ALL_OFF) => self.switch_all(true)
+sim1000-avionics	speed_references.rs	Some(DEFAULTS) => self.speeds = Self::default().speeds	Some(DEFAULTS) => self.switch_all(true)
+sim1000-avionics	speed_references.rs	if self.open.is_some() && self.menu.is_none() {	if self.menu.is_none() {
+sim1000-avionics	speed_references.rs	if self.open.is_some() && self.menu.is_none() {	if self.open.is_some() {
+sim1000-avionics	speed_references.rs	            self.entry = None;\n            self.menu = Some	            self.menu = Some
+sim1000-avionics	speed_references.rs	&[ALL_ON, ALL_OFF, DEFAULTS]	&[ALL_OFF, ALL_ON, DEFAULTS]
+sim1000-avionics	speed_references.rs	if self.menu.take().is_none() && self.entry	if self.entry
+sim1000-avionics	speed_references.rs	        self.entry = None;\n        self.menu = None;\n        self.open = match	        self.entry = None;\n        self.open = match
+sim1000-avionics	unit.rs	Act::PushFms => self.references.close_menu(),	Act::PushFms => self.references.close(),
+sim1000-avionics	menu.rs	        let first = menu.available().next();\n        menu.highlighted = first;\n        menu\n	        menu\n
+sim1000	flight_display/references/menu.rs	if menu.highlighted == Some(line)	if menu.highlighted != Some(line)
+sim1000	flight_display/references/menu.rs	const PITCH: f32 = 30.5;	const PITCH: f32 = 25.0;
+sim1000	flight_display/references/menu.rs	"Page Menu"	"Menu"
+sim1000	flight_display/references.rs	        menu::draw(canvas, menu);\n        return;	        menu::draw(canvas, menu);
