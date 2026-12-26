@@ -14,6 +14,7 @@ use avionics_systems::selected::SelectedHeading;
 
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_plan::{FlightPlan, Navigation, Variation};
+use crate::menu::Menu;
 use crate::plan_work::{PlanWindow, PlanWork, Spot};
 use crate::user_page::here;
 
@@ -88,6 +89,8 @@ pub struct PlanList<const LINES: usize> {
     pub cursor: Option<ListCursor>,
     /// What the crew enters or is asked over the list.
     pub window: Option<PlanWindow>,
+    /// The menu, on the flight display. It stands in the place of the list.
+    pub menu: Option<Menu>,
 }
 
 /// The cursor of the list.
@@ -175,6 +178,7 @@ impl<const LINES: usize> PlanList<LINES> {
         let (cursor, is_dark) = (work.spot(counted.plan.navigation()), is_dark(now));
         Self {
             window: work.window(&counted.points, is_dark),
+            menu: work.menu(),
             ..Self::of(&counted.plan, here, cursor, is_dark)
         }
     }
@@ -223,6 +227,7 @@ impl<const LINES: usize> PlanList<LINES> {
             active,
             cursor,
             window: None,
+            menu: None,
         }
     }
 }

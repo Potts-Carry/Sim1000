@@ -11,7 +11,7 @@ use sim1000_avionics::plan_list::PlanList;
 use sim1000_avionics::plan_work::PlanWindow;
 
 use super::corner::{self, EDGE_WIDTH, FIELD};
-use super::flight_plan;
+use super::{flight_plan, menu};
 use crate::colours::WHITE;
 use crate::plan_window::{self, Places, TITLE};
 use crate::question;
@@ -36,6 +36,10 @@ const ASKED: Rect = Rect::new(
 
 /// Draws the plan, with what is asked or said over it. The entry of a waypoint takes its place.
 pub(super) fn draw(canvas: &mut Canvas<'_>, plan: &PlanList<PLAN_LINES>) {
+    if let Some(open) = &plan.menu {
+        menu::draw(canvas, open);
+        return;
+    }
     let Some(PlanWindow::Entry {
         entry,
         is_dark,

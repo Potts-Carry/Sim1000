@@ -18,7 +18,7 @@ use crate::menu::Menu;
 use crate::multi_function_display::{Datum, MultiFunctionDisplay};
 use crate::pages::{Group, Title};
 use crate::plan_list::PlanList;
-use crate::plan_work::PlanWork;
+use crate::plan_work::{ACTIVE_PLAN, PlanOption, PlanWork};
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, TOP};
 use crate::totalizer::Entry;
@@ -42,9 +42,6 @@ const UTILITY: &str = "Utility";
 
 /// The page with the waypoints of the crew.
 const USER_POINTS: &str = "User Waypoint Information";
-
-/// The page with the active flight plan, the first of its group.
-const ACTIVE_PLAN: &str = "Active Flight Plan";
 
 /// The key that is there and dead without charts.
 const CHARTS_KEY: &str = "Charts";
@@ -117,7 +114,7 @@ impl MultiFunctionUnit {
                 Act::Softkey(slot) => self.press(slot, now, counted),
                 Act::LargeFms(clicks) => self.turn_large(clicks, now, counted),
                 Act::SmallFms(clicks) => self.turn_small(clicks, now, counted),
-                Act::Menu => self.open_menu(),
+                Act::Menu => self.open_menu(counted),
                 Act::Clear => {
                     self.clear(now, counted);
                     Ok(())
@@ -305,13 +302,18 @@ impl MultiFunctionUnit {
     /// Confirms: the option that is highlighted, whose menu closes, or what is entered at the cursor.
     fn enter(&mut self, now: Time, readings: &Readings<'_>, counted: &mut Counted) {
         if let Some(menu) = &self.shown.menu {
-            if let Some(reset) = menu.chosen().and_then(Reset::of) {
+            let chosen = menu.chosen();
+            if let Some(reset) = chosen.and_then(Reset::of) {
                 counted.utility.reset(reset, now);
+                self.shown.menu = None;
+            }
+            if let Some(option) = chosen.and_then(PlanOption::of) {
+                self.plan.ask(option);
                 self.shown.menu = None;
             }
         } else if let Some(cursor) = &mut self.cursor {
             cursor.enter(&mut counted.utility);
-        } else if self.plan.has_cursor() {
+        } else if self.plan.is_working() {
             let here = Here {
                 at: here(readings, now),
             };
@@ -332,7 +334,7 @@ impl MultiFunctionUnit {
                 self.user.large(clicks, &counted.points);
                 Ok(())
             }
-            _ if self.plan.has_cursor() && self.shown.menu.is_none() => {
+            _ if self.plan.is_working() && self.shown.menu.is_none() => {
                 self.plan.large(clicks, counted.plan.navigation());
                 Ok(())
             }
@@ -350,7 +352,7 @@ impl MultiFunctionUnit {
                 self.user.small(clicks);
                 Ok(())
             }
-            _ if self.plan.has_cursor() && self.shown.menu.is_none() => {
+            _ if self.plan.is_working() && self.shown.menu.is_none() => {
                 self.plan.small(clicks);
                 Ok(())
             }
@@ -366,10 +368,17 @@ impl MultiFunctionUnit {
     }
 
     /// Opens the menu of the page. One that is open stays as it is.
-    fn open_menu(&mut self) -> Result<(), DeckError> {
+    fn open_menu(&mut self, counted: &Counted) -> Result<(), DeckError> {
         if self.shown.menu.is_none() {
             let (group, page) = (self.shown.group.name(), self.shown.page);
-            self.shown.menu = Some(Menu::of(group, page, |label| Reset::of(label).is_some())?);
+            let navigation = counted.plan.navigation();
+            let is_available = |label: &str| {
+                let option = PlanOption::of(label);
+                Reset::of(label).is_some()
+                    || option.is_some_and(|option| option.is_available(navigation))
+            };
+            self.shown.menu = Some(Menu::of(group, page, is_available)?);
+            self.plan.drop_unconfirmed();
             self.turned = None;
         }
         Ok(())

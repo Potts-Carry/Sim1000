@@ -7,7 +7,7 @@ use sim1000_avionics::plan_list::{ActiveLines, Line, ListCursor, Point, Stands};
 
 use super::*;
 use crate::colours::{BLACK, MAGENTA};
-use crate::plan_list::BAR_COLOUR;
+use crate::scroll_bar::COLOUR as BAR_COLOUR;
 use crate::seen::{Seen, Shape, areas, instrument, texts, words};
 
 /// The number of the window among the scenes of the display: over all the others.
@@ -62,6 +62,7 @@ fn like_the_figure() -> PlanList<PLAN_LINES> {
         }),
         cursor: None,
         window: None,
+        menu: None,
     }
 }
 
@@ -128,6 +129,7 @@ fn a_heading_has_the_airport_and_the_runway_and_the_first_point_no_figures() {
         active: None,
         cursor: None,
         window: None,
+        menu: None,
     };
     let seen = told(plan);
     let cyan = [
@@ -160,8 +162,8 @@ fn the_longest_heading_ends_before_the_scroll_bar() {
     let (text, size) = written("Destination");
     let faces = Faces::load().unwrap();
     let right = PLACES.heading[0] + faces.width(LARGE.face, size, text).unwrap();
-    let [wide, _] = PLACES.thumb;
-    assert!(right < PLACES.bar_x - wide / 2.0, "ends at {right}");
+    let [wide, _] = PLACES.bar.thumb;
+    assert!(right < PLACES.bar.x - wide / 2.0, "ends at {right}");
     // Short names keep their size.
     assert!(size < written("TIFTO").1);
 }
@@ -204,12 +206,12 @@ fn the_thumb_goes_from_the_upper_to_the_lower_end_of_the_bar() {
             above,
             ..like_the_figure()
         };
-        let [wide, _] = PLACES.thumb;
+        let [wide, _] = PLACES.bar.thumb;
         let seen = told(plan);
         let mut areas = areas(&seen, BAR_COLOUR).into_iter();
         let is_thumb = |corners: &Vec<[f32; 2]>| {
             let xs = corners.iter().map(|[x, _]| *x);
-            corners.len() == 4 && xs.fold(f32::MIN, f32::max) == PLACES.bar_x + wide / 2.0
+            corners.len() == 4 && xs.fold(f32::MIN, f32::max) == PLACES.bar.x + wide / 2.0
         };
         let corners = areas.find(is_thumb).unwrap();
         let ys = corners.iter().map(|[_, y]| *y);
@@ -218,7 +220,7 @@ fn the_thumb_goes_from_the_upper_to_the_lower_end_of_the_bar() {
             ys.fold(f32::MIN, f32::max),
         ]
     };
-    let [top, foot] = PLACES.bar;
+    let [top, foot] = PLACES.bar.ends;
     let near = |a: f32, b: f32| (a - b).abs() < 0.01;
     assert!(near(thumb(0)[0], top), "{:?}", thumb(0));
     assert!(near(thumb(15)[1], foot), "{:?}", thumb(15));

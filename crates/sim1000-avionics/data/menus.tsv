@@ -1,7 +1,9 @@
 # What the page menu of the multi-function display offers, in its order.
 # rows: the requirements that say it. group, page: whose menu it is, by the names of the table of the pages;
 # a page without a line has no options. option: its label.
-# Not here: what needs equipment that no aircraft of ours has.
+# Not here: what needs equipment that no aircraft of ours has, and two options of the active flight plan that
+# the figure does not show, so that their place is not known: FPL-134 and FPL-147.
+# The sign of the direct-to that belongs to `VNV` is drawn.
 rows	group	page	option
 MAP-074 MAP-075	Map	Navigation Map	Map Settings
 MAP-075 MAP-195	Map	Navigation Map	Declutter (Current Detail All)
@@ -14,3 +16,21 @@ SYS-363	Aux	Utility	Reset Trip ODOM/AVG GS
 SYS-364	Aux	Utility	Reset Odometer
 SYS-365	Aux	Utility	Reset Maximum Speed
 SYS-366	Aux	Utility	Reset All
+FPL-153 FPL-124	FPL	Active Flight Plan	Activate Leg
+FPL-153	FPL	Active Flight Plan	Show Flight Plan Map
+FPL-153 FPL-111	FPL	Active Flight Plan	Load Airway
+FPL-153	FPL	Active Flight Plan	Collapse Airways
+FPL-153 FPL-158	FPL	Active Flight Plan	Hold At Waypoint
+FPL-153 FPL-159	FPL	Active Flight Plan	Hold At Present Position
+FPL-153 FPL-131	FPL	Active Flight Plan	Create ATK Offset Waypoint
+FPL-153	FPL	Active Flight Plan	VNV
+FPL-153	FPL	Active Flight Plan	Select VNV Profile Window
+FPL-153	FPL	Active Flight Plan	Cancel VNV
+FPL-153 FPL-203	FPL	Active Flight Plan	Delete Flight Plan
+FPL-153 FPL-213	FPL	Active Flight Plan	Store Flight Plan
+FPL-153 FPL-199	FPL	Active Flight Plan	Invert Flight Plan
+FPL-153	FPL	Active Flight Plan	Temperature Compensation
+FPL-153	FPL	Active Flight Plan	Create New User Waypoint
+FPL-153	FPL	Active Flight Plan	Remove Departure
+FPL-153	FPL	Active Flight Plan	Remove Arrival
+FPL-153	FPL	Active Flight Plan	Remove Approach
