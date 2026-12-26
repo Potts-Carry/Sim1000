@@ -93,7 +93,12 @@ impl Set {
             let readings = sensed.readings();
             let handed = HandedOver::new(self.heard, &readings);
             let hands = std::mem::take(&mut self.hands);
-            self.deck.step(now, handed, &hands)
+            let step = self.deck.step(now, handed, &hands);
+            // A step that was not taken asks for nothing.
+            if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {
+                self.hand_on();
+            }
+            step
         });
         self.now = now;
         self.shared.last.set(now);
@@ -101,6 +106,16 @@ impl Set {
         let had_trouble = self.shared.told.replace(went.is_err());
         if let (Err(why), false) = (went, had_trouble) {
             error!(%why, "the avionics missed a step or a part of it");
+        }
+    }
+
+    /// Hands on what the deck asks of its transponder, once.
+    fn hand_on(&mut self) {
+        let Some(squawk) = self.deck.squawks() else {
+            return;
+        };
+        if let Err(why) = self.sensors.squawk(&squawk) {
+            error!(%why, "the transponder is not set");
         }
     }
 
