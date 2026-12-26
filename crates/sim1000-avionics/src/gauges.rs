@@ -21,6 +21,8 @@ pub enum Gauge {
     OilPressure,
     /// Degrees Fahrenheit.
     OilTemperature,
+    /// Degrees Fahrenheit of the hottest cylinder.
+    Exhaust,
     /// Gallons in one tank.
     FuelQuantity,
     /// Inches of mercury.
@@ -34,6 +36,7 @@ impl Gauge {
             ("fuel flow", "gal/h") => Some(Self::FuelFlow),
             ("oil pressure", "psi") => Some(Self::OilPressure),
             ("oil temperature", "degF") => Some(Self::OilTemperature),
+            ("exhaust temperature", "degF") => Some(Self::Exhaust),
             ("fuel quantity", "gal") => Some(Self::FuelQuantity),
             ("vacuum", "inHg") => Some(Self::Vacuum),
             _ => None,

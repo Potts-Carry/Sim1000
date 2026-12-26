@@ -14,11 +14,12 @@ fn spans() -> Vec<Span<'static>> {
     read(OF_172S).unwrap().map(Result::unwrap).collect()
 }
 
-const GAUGES: [Gauge; 6] = [
+const GAUGES: [Gauge; 7] = [
     Gauge::Rpm,
     Gauge::FuelFlow,
     Gauge::OilPressure,
     Gauge::OilTemperature,
+    Gauge::Exhaust,
     Gauge::FuelQuantity,
     Gauge::Vacuum,
 ];
@@ -29,7 +30,7 @@ fn unit(gauge: Gauge) -> &'static str {
         Gauge::Rpm => "revolutions per minute",
         Gauge::FuelFlow => "gallons per hour",
         Gauge::OilPressure => "pounds per square inch",
-        Gauge::OilTemperature => "degrees fahrenheit",
+        Gauge::OilTemperature | Gauge::Exhaust => "degrees fahrenheit",
         Gauge::FuelQuantity => "gallons",
         Gauge::Vacuum => "inches of mercury",
     }
@@ -42,6 +43,7 @@ fn title(gauge: Gauge) -> &'static str {
         Gauge::FuelFlow => "fuel flow",
         Gauge::OilPressure => "oil pressure",
         Gauge::OilTemperature => "oil temperature",
+        Gauge::Exhaust => "exhaust temperature",
         Gauge::FuelQuantity => "fuel quantity",
         Gauge::Vacuum => "vacuum",
     }
@@ -162,6 +164,7 @@ fn what_no_requirement_colours_is_left_without_a_band() {
         (Gauge::OilPressure, 20.0, 50.0),
         (Gauge::OilPressure, 90.0, 115.0),
         (Gauge::OilTemperature, 75.0, 100.0),
+        (Gauge::Exhaust, 1250.0, 1650.0),
         (Gauge::FuelQuantity, 24.0, 29.5),
         (Gauge::Vacuum, 3.0, 4.5),
         (Gauge::Vacuum, 5.5, 7.0),
