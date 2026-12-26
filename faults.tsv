@@ -1,0 +1,3 @@
+sim1000-avionics	bearings.rs	signal.heard.known() == Some(Heard::Vor)	signal.heard.known() != Some(Heard::Localizer)
+sim1000	flight_display/compass/bearings.rs	const RING: f32 = 81.0	const RING: f32 = 60.0
+sim1000	flight_display/altitude/other_unit.rs	Rect::new(727.2, 115.0,	Rect::new(727.2, 215.0,
