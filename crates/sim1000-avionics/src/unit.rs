@@ -32,6 +32,16 @@ pub enum Act {
     LargeFms(i8),
     /// Turns its small ring.
     SmallFms(i8),
+    /// Pushes this knob.
+    PushFms,
+    /// Presses the key that confirms.
+    Enter,
+    /// Presses the key that takes back.
+    Clear,
+    /// Lets that key go. How long it was held the unit finds out by its own clock.
+    ClearReleased,
+    /// Presses the key for the menu.
+    Menu,
     /// Works the knobs and the transfer keys of the radios.
     Radios(tuning::Hand),
 }
@@ -104,7 +114,8 @@ impl FlightUnit {
                 Act::Softkey(slot) => keys = keys.and(self.press(slot, now)),
                 Act::AltimeterSetting(clicks) => self.turn_setting(clicks),
                 // There is no window yet in which it would do anything.
-                Act::LargeFms(_) | Act::SmallFms(_) => {}
+                Act::LargeFms(_) | Act::SmallFms(_) | Act::PushFms => {}
+                Act::Enter | Act::Clear | Act::ClearReleased | Act::Menu => {}
                 // The deck tunes for both displays.
                 Act::Radios(_) => {}
             }

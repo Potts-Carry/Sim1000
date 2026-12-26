@@ -11,6 +11,7 @@ use avionics_base::tuning::Tune;
 
 use crate::engine_strip::Counted;
 use crate::gauges::GaugesError;
+use crate::menu::MenusError;
 use crate::multi_function_unit::MultiFunctionUnit;
 use crate::pages::PagesError;
 use crate::softkeys::{Display, SoftkeysError};
@@ -47,6 +48,9 @@ pub enum DeckError {
     /// The step was taken, and no engine gauge flashes.
     #[error(transparent)]
     Gauges(#[from] GaugesError),
+    /// The step was taken, and there is no page menu.
+    #[error(transparent)]
+    Menus(#[from] MenusError),
 }
 
 /// The units. A copy goes on as the original does, so a host that takes a flight back keeps copies.
@@ -218,6 +222,9 @@ impl Deck {
         self.gate.hear(event)?;
         // What was asked for before it is not to come after it.
         self.tuning.forget();
+        if let Some(unit) = &mut self.multi_function.unit {
+            unit.let_go();
+        }
         if event.what == Happening::ClockSet {
             self.clock = Clock::new();
             self.last = None;

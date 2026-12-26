@@ -92,6 +92,35 @@ fn the_knobs_and_keys_of_the_radios_are_heard_on_both_displays() {
     }
 }
 
+/// [2: SYS-039] [2: SYS-041] [2: SYS-043] [2: SYS-044]
+#[test]
+fn the_keys_beside_the_knob_for_the_pages_and_its_push_are_heard_on_both_displays() {
+    for (place, on) in [
+        (Place::LEFT, Display::Flight),
+        (Place::RIGHT, Display::MultiFunction),
+    ] {
+        for (control, press, release) in [
+            (Control::Key(Key::Enter), Act::Enter, None),
+            (Control::Key(Key::Menu), Act::Menu, None),
+            (
+                Control::Key(Key::Clear),
+                Act::Clear,
+                Some(Act::ClearReleased),
+            ),
+            (
+                Control::Knob(TwoRings::Pages, Ring::Small),
+                Act::PushFms,
+                None,
+            ),
+        ] {
+            let does = |movement| moved(place, control, movement);
+            assert_eq!(does(Movement::Press), Some(Hand { on, act: press }));
+            assert_eq!(does(Movement::Release), release.map(|act| Hand { on, act }));
+            assert_eq!(does(Movement::Held), None);
+        }
+    }
+}
+
 #[test]
 fn a_control_without_work_does_nothing() {
     for control in [

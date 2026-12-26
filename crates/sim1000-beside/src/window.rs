@@ -4,7 +4,8 @@
 //!
 //! A window shows the same picture as the cockpit. A softkey is pressed by its label, with the mouse, with a
 //! finger, or with the keys F1 to F12. The arrows up and down turn the altimeter knob, those to the left and
-//! the right the large ring of the knob for the pages, and page up and down its small ring.
+//! the right the large ring of the knob for the pages, and page up and down its small ring. Home pushes this
+//! knob. Enter, Backspace and M are the keys ENT, CLR and MENU.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -20,7 +21,7 @@ use sim1000_avionics::unit::Act;
 use sim1000_cockpit::OWN_SIZE;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
-use winit::event::{ElementState, KeyEvent, MouseButton, TouchPhase, WindowEvent};
+use winit::event::{ElementState, MouseButton, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, NamedKey};
 use winit::window::{Window, WindowId};
@@ -94,7 +95,9 @@ impl App<'_> {
         match event {
             WindowEvent::RedrawRequested => stage.draw()?,
             WindowEvent::Resized(_) => stage.window.request_redraw(),
-            WindowEvent::KeyboardInput { event, .. } => self.work(stage, pressed(event)),
+            WindowEvent::KeyboardInput { event, .. } => {
+                self.work(stage, moved(&event.logical_key, event.state, event.repeat));
+            }
             WindowEvent::CursorMoved { position, .. } => stage.cursor = (*position).into(),
             WindowEvent::MouseInput {
                 state: ElementState::Pressed,
@@ -117,17 +120,25 @@ impl App<'_> {
     }
 }
 
-/// What a key does that goes down. A softkey that is held is pressed once.
-fn pressed(event: &KeyEvent) -> Option<Act> {
-    let goes_down = event.state == ElementState::Pressed;
-    let act = act(&event.logical_key).filter(|_| goes_down);
-    act.filter(|act| !(event.repeat && matches!(act, Act::Softkey(_))))
+/// What a key does that goes down or up. Only a knob turns on while its key is held.
+fn moved(key: &Key, state: ElementState, is_repeated: bool) -> Option<Act> {
+    let act = act(key)?;
+    let turns = matches!(
+        act,
+        Act::AltimeterSetting(_) | Act::LargeFms(_) | Act::SmallFms(_)
+    );
+    match state {
+        ElementState::Pressed => (turns || !is_repeated).then_some(act),
+        ElementState::Released => (act == Act::Clear).then_some(Act::ClearReleased),
+    }
 }
 
 /// What a key of the keyboard does.
 fn act(key: &Key) -> Option<Act> {
-    let Key::Named(key) = key else {
-        return None;
+    let key = match key {
+        Key::Named(key) => key,
+        Key::Character(letter) if letter.eq_ignore_ascii_case("m") => return Some(Act::Menu),
+        _ => return None,
     };
     Some(match key {
         NamedKey::F1 => Act::Softkey(1),
@@ -148,6 +159,9 @@ fn act(key: &Key) -> Option<Act> {
         NamedKey::ArrowLeft => Act::LargeFms(-1),
         NamedKey::PageDown => Act::SmallFms(1),
         NamedKey::PageUp => Act::SmallFms(-1),
+        NamedKey::Home => Act::PushFms,
+        NamedKey::Enter => Act::Enter,
+        NamedKey::Backspace => Act::Clear,
         _ => return None,
     })
 }
