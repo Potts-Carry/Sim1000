@@ -12,6 +12,8 @@ use sim1000_avionics::speed_references::{Field, OF_THE_172S, Reference, Referenc
 
 use super::corner::{self, FIELD, WORDS};
 use super::timer;
+
+mod menu;
 use crate::colours::{BLACK, CYAN, GREEN};
 
 /// The middle of the first speed, and from one to the next.
@@ -34,6 +36,10 @@ const UNIT: Text = Text::new(FaceId::Regular, 9.0, CYAN).right();
 
 /// Draws the window.
 pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay, window: &ReferencesWindow) {
+    if let Some(menu) = &window.menu {
+        menu::draw(canvas, menu);
+        return;
+    }
     corner::draw(canvas, "References");
     timer::in_window(canvas, &shown.timer, window);
     let cursor = window.field;

@@ -58,6 +58,20 @@ impl Menu {
         Ok(menu)
     }
 
+    /// A menu with these options, of which each can be chosen and the first is highlighted.
+    pub(crate) fn with(labels: &[&'static str]) -> Self {
+        let mut menu = Self::default();
+        for (place, label) in menu.options.iter_mut().zip(labels) {
+            *place = Some(MenuOption {
+                label,
+                is_available: true,
+            });
+        }
+        let first = menu.available().next();
+        menu.highlighted = first;
+        menu
+    }
+
     /// The label that is highlighted.
     #[must_use]
     pub fn chosen(&self) -> Option<&'static str> {

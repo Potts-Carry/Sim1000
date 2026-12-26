@@ -5,14 +5,21 @@
 //!
 //! The same window has the timer of the crew, which is that of the utility page.
 //!
-//! Not here yet: the minimum altitude and the flight identification, which are in the same window, and its
-//! menu.
+//! Its menu sets all the switches at once, or everything as it was at first.
+//!
+//! Not here yet: the minimum altitude and the flight identification, which are in the same window.
 
 use crate::airspeed_ranges::OF_172S;
+use crate::menu::Menu;
 use crate::utility::{self, Cursor, Entry, Utility};
 
 /// The softkey that opens the window and closes it.
 pub(crate) const KEY: &str = "TMR/REF";
+
+/// What the menu of the window offers.
+const ALL_ON: &str = "All References On";
+const ALL_OFF: &str = "All References Off";
+const DEFAULTS: &str = "Restore Defaults";
 
 /// How many speeds there are.
 pub const SPEEDS: usize = 4;
@@ -92,6 +99,8 @@ pub struct ReferencesWindow {
     pub field: Field,
     /// What the crew enters for the timer and has not confirmed yet.
     pub entry: Option<Entry>,
+    /// Its menu, if that is open. It stands in the place of the window.
+    pub menu: Option<Menu>,
 }
 
 /// The speeds, and the window, open or not.
@@ -102,6 +111,7 @@ pub(crate) struct References {
     open: Option<usize>,
     /// What is entered there for the timer.
     entry: Option<Entry>,
+    menu: Option<Menu>,
 }
 
 impl Default for References {
@@ -115,6 +125,7 @@ impl Default for References {
             speeds,
             open: None,
             entry: None,
+            menu: None,
         }
     }
 }
@@ -123,6 +134,7 @@ impl References {
     /// Presses the softkey. The cursor of the open window stands on the first speed. Basis: assumed.
     pub(crate) const fn press(&mut self) {
         self.entry = None;
+        self.menu = None;
         self.open = match self.open {
             Some(_) => None,
             None => Some(OF_TIMER),
@@ -133,18 +145,53 @@ impl References {
     pub(crate) const fn close(&mut self) {
         self.open = None;
         self.entry = None;
+        self.menu = None;
     }
 
-    /// Presses the key that takes back: first what is being entered, and then the window. Basis of the
-    /// first: assumed, as on the page.
+    /// Presses the key for the menu, which the open window has. One that is open stays as it is, and what
+    /// was entered and not confirmed is lost. Basis of both: assumed, as with the pages.
+    pub(crate) fn open_menu(&mut self) {
+        if self.open.is_some() && self.menu.is_none() {
+            self.entry = None;
+            self.menu = Some(Menu::with(&[ALL_ON, ALL_OFF, DEFAULTS]));
+        }
+    }
+
+    /// Closes the menu and leaves the window.
+    pub(crate) const fn close_menu(&mut self) {
+        self.menu = None;
+    }
+
+    /// Does what is highlighted in the menu.
+    fn choose(&mut self, menu: &Menu) {
+        match menu.chosen() {
+            Some(ALL_ON) => self.switch_all(true),
+            Some(ALL_OFF) => self.switch_all(false),
+            Some(DEFAULTS) => self.speeds = Self::default().speeds,
+            _ => {}
+        }
+    }
+
+    fn switch_all(&mut self, is_on: bool) {
+        for speed in &mut self.speeds {
+            speed.is_on = is_on;
+        }
+    }
+
+    /// Presses the key that takes back: first the menu or what is being entered, and then the window. Basis
+    /// of the first: assumed, as with the pages.
     pub(crate) const fn clear(&mut self) {
-        if self.entry.take().is_none() {
+        if self.menu.take().is_none() && self.entry.take().is_none() {
             self.open = None;
         }
     }
 
-    /// Presses the key that confirms. It goes on to the next field, but stays on the button of the timer.
+    /// Presses the key that confirms. In the menu it does what is highlighted and closes it. It goes on to the next field, but stays on the button of the timer.
     pub(crate) fn enter(&mut self, utility: &mut Utility) {
+        if let Some(menu) = self.menu.take() {
+            self.choose(&menu);
+            return;
+        }
         let is_button = self.field() == Some(Field::Button);
         self.at_timer(|cursor| cursor.enter(utility));
         if !is_button {
@@ -173,6 +220,10 @@ impl References {
     /// that is being entered. Basis of that it does not go beyond the first and the last field: assumed, as
     /// with the pages.
     pub(crate) fn go(&mut self, clicks: i8, utility: &Utility) {
+        if let Some(menu) = &mut self.menu {
+            menu.turn(clicks);
+            return;
+        }
         if matches!(self.entry, Some(Entry::Time(..))) {
             self.at_timer(|cursor| cursor.large(clicks, utility));
             return;
@@ -186,6 +237,10 @@ impl References {
 
     /// Turns the small ring, which sets what the cursor stands on.
     pub(crate) fn turn(&mut self, clicks: i8, utility: &Utility) {
+        if let Some(menu) = &mut self.menu {
+            menu.turn(clicks);
+            return;
+        }
         self.at_timer(|cursor| cursor.small(clicks, utility));
         let Some(field) = self.field() else {
             return;
@@ -209,8 +264,8 @@ impl References {
     /// The window, if it is open.
     pub(crate) fn window(&self) -> Option<ReferencesWindow> {
         let field = self.field()?;
-        let entry = self.entry;
-        Some(ReferencesWindow { field, entry })
+        let (entry, menu) = (self.entry, self.menu);
+        Some(ReferencesWindow { field, entry, menu })
     }
 
     /// The speeds as the crew has set them.

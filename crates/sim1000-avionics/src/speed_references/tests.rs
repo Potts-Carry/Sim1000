@@ -12,6 +12,7 @@ use crate::softkeys::levels::Look;
 use crate::unit::{Act, FlightUnit};
 use crate::utility::Utility;
 
+mod menu;
 mod timer;
 
 const PRESS: Act = Act::Softkey(10);
