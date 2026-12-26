@@ -17,8 +17,9 @@ mod time_of_day;
 mod timer;
 mod transponder;
 mod vertical_speed;
+mod wind_box;
 
-use sim_glass::{Canvas, CanvasBuffers, Faces, Point, UnitFrame, pt};
+use sim_glass::{Canvas, CanvasBuffers, Faces, Point, Rect, UnitFrame, pt};
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::scales::{Scale, scales};
 
@@ -108,31 +109,26 @@ impl FlightFace {
             speeds,
             transponder,
         ];
-        scenes.push(instrument(&mut self.buffers, corner::FIELD, |canvas| {
-            lower_right(canvas, shown);
-            Ok(())
-        })?);
-        scenes.push(instrument(
-            &mut self.buffers,
-            temperatures::FIELD,
-            |canvas| {
-                temperatures::draw(canvas, shown);
+        for (field, draw) in SMALL {
+            scenes.push(instrument(&mut self.buffers, field, |canvas| {
+                draw(canvas, shown);
                 Ok(())
-            },
-        )?);
-        scenes.push(instrument(
-            &mut self.buffers,
-            time_of_day::FIELD,
-            |canvas| {
-                if !shown.is_unusual {
-                    time_of_day::draw(canvas, shown.clocks.time_of_day);
-                }
-                Ok(())
-            },
-        )?);
+            })?);
+        }
         Ok(frame(scenes))
     }
 }
+
+/// What draws a thing that cannot fail to be drawn.
+type Draw = fn(&mut Canvas<'_>, &FlightDisplay);
+
+/// What stands beside the instruments: its field, and what draws it there.
+const SMALL: [(Rect, Draw); 4] = [
+    (corner::FIELD, lower_right),
+    (temperatures::FIELD, temperatures::draw),
+    (time_of_day::FIELD, time_of_day::draw),
+    (wind_box::FIELD, wind_box::draw),
+];
 
 /// The window of the lower right corner, or what stands there while none is open.
 fn lower_right(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-use sim1000_avionics::flight_display::{Clocks, FlightDisplay};
+use core::time::Duration;
+
+use sim1000_avionics::flight_display::Clocks;
 use sim1000_avionics::speed_references::{Field, ReferencesWindow};
 
 use super::*;

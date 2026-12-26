@@ -43,9 +43,9 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
     for field in [OUTSIDE, STANDARD] {
         canvas.fill(Rect::new(field.right(), field.y, 1.0, field.h), RULE);
     }
-    let outside = figures(shown.temperatures.outside, false);
+    let outside = figures(shown.outside.temperatures.outside, false);
     one(canvas, OUTSIDE, "OAT", outside);
-    let above = figures(shown.temperatures.above_standard, true);
+    let above = figures(shown.outside.temperatures.above_standard, true);
     one(canvas, STANDARD, "ISA", above);
 }
 

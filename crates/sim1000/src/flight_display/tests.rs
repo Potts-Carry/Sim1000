@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::AltimeterSetting;
 use sim_glass::{Rect, Rgba8, SceneSlot, Sheet};
+use sim1000_avionics::flight_display::Outside;
 use sim1000_avionics::glideslope::Glideslope;
 use sim1000_avionics::navigation_source::{Course, Source};
 use sim1000_avionics::radios::Which;
@@ -11,6 +12,18 @@ use sim1000_avionics::temperatures::Temperatures;
 use super::*;
 use crate::colours::CYAN;
 use crate::seen::{Seen, Shape, answering, attitude, is, lines, near, seen, tuned, words};
+
+/// Air of which both temperatures are known.
+fn air_outside() -> Outside {
+    let temperatures = Temperatures {
+        outside: is(5.0),
+        above_standard: is(0.0),
+    };
+    Outside {
+        temperatures,
+        ..Outside::default()
+    }
+}
 
 #[test]
 fn the_picture_has_the_size_of_the_original_screen_and_covers_it() {
@@ -47,10 +60,7 @@ fn what_is_lost_is_crossed_out_alone() {
         com_radios: tuned([121_900, 133_300]),
         ground_speed: is(110.0),
         true_airspeed: is(124.0),
-        temperatures: Temperatures {
-            outside: is(5.0),
-            above_standard: is(0.0),
-        },
+        outside: air_outside(),
         transponder: Some(answering()),
         ..attitude(5.0, 10.0, 0.0)
     };
@@ -73,8 +83,8 @@ fn what_is_lost_is_crossed_out_alone() {
     one[9].ground_speed = Default::default();
     one[10].true_airspeed = Default::default();
     one[11].transponder = None;
-    one[12].temperatures.outside = Default::default();
-    one[13].temperatures.above_standard = Default::default();
+    one[12].outside.temperatures.outside = Default::default();
+    one[13].outside.temperatures.above_standard = Default::default();
     let corners = [
         [266.0, 67.0],
         [154.5, 115.0],
@@ -124,10 +134,7 @@ fn full(is_unusual: bool) -> Vec<Seen> {
         glideslope: Some(Glideslope::Missing),
         ground_speed: is(110.0),
         true_airspeed: is(124.0),
-        temperatures: Temperatures {
-            outside: is(5.0),
-            above_standard: is(0.0),
-        },
+        outside: air_outside(),
         transponder: Some(answering()),
         ..attitude(35.0, 0.0, 0.0)
     };

@@ -6,9 +6,8 @@
 //!
 //! Not here yet: the two formats of the local time, which the setup page chooses.
 
-use core::time::Duration;
-
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Text, pt};
+use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::utility::figures;
 
 use crate::colours::WHITE;
@@ -20,15 +19,21 @@ const TIME_AT: [f32; 2] = [1_018.7, 726.2];
 const NAME: Text = Text::new(FaceId::Regular, 11.0, WHITE).left();
 const TIME: Text = Text::new(FaceId::Regular, 14.0, WHITE).right();
 
-/// Draws the time. A line stands for each figure while it is not known.
-pub(super) fn draw(canvas: &mut Canvas<'_>, time: Option<Duration>) {
+/// Draws the time. A line stands for each figure while it is not known. At an unusual attitude it goes.
+pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
+    if shown.is_unusual {
+        return;
+    }
     canvas.layer(LayerId::Annunciation);
     let [x, y] = NAME_AT;
     canvas.text(pt(x, y), NAME, "UTC");
-    let written = time.map_or("__:__:__".to_owned(), |time| {
-        let [a, b, c, d, e, f] = figures(time);
-        format!("{a}{b}:{c}{d}:{e}{f}")
-    });
+    let written = shown
+        .clocks
+        .time_of_day
+        .map_or("__:__:__".to_owned(), |time| {
+            let [a, b, c, d, e, f] = figures(time);
+            format!("{a}{b}:{c}{d}:{e}{f}")
+        });
     let [x, y] = TIME_AT;
     canvas.text(pt(x, y), TIME, &written);
 }

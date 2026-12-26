@@ -32,6 +32,7 @@ use crate::transponder::{self, Panel};
 use crate::tuning::{self, Tuning};
 use crate::unusual_attitude;
 use crate::utility::{Scheduler, Utility};
+use crate::wind_box::{self, Flown};
 
 mod altimeter;
 
@@ -106,6 +107,7 @@ pub struct FlightUnit {
     trend: AirspeedTrend,
     references: References,
     transponder: Panel,
+    wind: wind_box::Choice,
 }
 
 impl FlightUnit {
@@ -129,6 +131,7 @@ impl FlightUnit {
             trend: AirspeedTrend::default(),
             references: References::default(),
             transponder: Panel::default(),
+            wind: wind_box::Choice::default(),
         }
     }
 
@@ -214,7 +217,13 @@ impl FlightUnit {
         shown.altitude = altitude(air.pressure_altitude, shown.altimeter);
         (shown.track, shown.ground_speed) = track(readings, now);
         shown.true_airspeed = true_airspeed(&air);
-        shown.temperatures = Temperatures::of(&air);
+        shown.outside.temperatures = Temperatures::of(&air);
+        shown.outside.wind = self.wind.shown(&Flown {
+            heading: shown.heading,
+            true_airspeed: shown.true_airspeed,
+            track: shown.track,
+            ground_speed: shown.ground_speed,
+        });
         let altitude = shown.altitude.valid().map(|altitude| altitude.0);
         self.selected.step(now, altitude);
         shown.selected_altitude = self.selected.shown(now);
@@ -278,6 +287,7 @@ impl FlightUnit {
         if self.transponder.press(&key, self.levels.open(), now) {
             self.levels.close(now);
         }
+        self.wind.press(self.levels.open(), key.label);
         match key.label {
             INCHES_KEY => self.choose(PressureUnit::Inches),
             HECTOPASCALS_KEY => self.choose(PressureUnit::Hectopascals),
@@ -314,6 +324,9 @@ impl FlightUnit {
             return KeyState::Unavailable;
         }
         if let Some(state) = self.transponder.state(key) {
+            return state;
+        }
+        if let Some(state) = self.wind.state(self.levels.open(), key.label) {
             return state;
         }
         match (key.label, key.kind) {
