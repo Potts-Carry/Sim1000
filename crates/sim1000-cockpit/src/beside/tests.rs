@@ -123,16 +123,19 @@ fn a_hand_counts_once_and_waits_for_a_step() {
     // Too short for a step.
     hear(&mut beside, micros + 1_000, 1_000);
     assert_eq!(first_label(&beside), "CAS");
+    assert!(!beside.has_acted());
     hear(&mut beside, micros + 100_000, 99_000);
     assert_eq!(first_label(&beside), "Layout");
+    assert!(beside.has_acted());
     // Several steps at once, and more after them, turn the setting by one click.
     let before = hundredths(&beside);
     beside.take(Hand {
         on: Display::Flight,
         act: Act::AltimeterSetting(1),
     });
-    for later in [200_000, 300_000] {
+    for (later, has_acted) in [(200_000, true), (300_000, false)] {
         hear(&mut beside, micros + later, 100_000);
+        assert_eq!(beside.has_acted(), has_acted);
     }
     assert_eq!(hundredths(&beside), before + 1);
 }
