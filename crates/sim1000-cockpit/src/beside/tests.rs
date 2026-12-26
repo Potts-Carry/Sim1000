@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+mod transponder;
+
 use std::num::NonZeroU8;
 use std::time::Duration;
 

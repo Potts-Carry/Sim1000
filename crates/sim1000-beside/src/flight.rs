@@ -93,6 +93,11 @@ fn go_on_blocking<C: Camera>(
                 warn!(?tune, %refused, "a radio is not tuned");
             }
         }
+        for squawk in serving.beside().squawks() {
+            if let Err(refused) = xplane.squawk(squawk, Instant::now()) {
+                warn!(?squawk, %refused, "the transponder is not set");
+            }
+        }
         if xplane::is_paused(heard.simulation) {
             serving.beside().pause();
         }
