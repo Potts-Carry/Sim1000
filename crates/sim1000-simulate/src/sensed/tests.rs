@@ -236,6 +236,30 @@ fn the_keys_for_the_altimeter_turn_its_setting_with_the_next_step() {
 }
 
 #[test]
+fn the_keys_for_the_heading_turn_and_push_its_knob_with_the_next_step() {
+    let mut set = Set::switched_on(Rc::default());
+    fly(&mut set, 20, Some(LIES), Some(AIR));
+    assert_eq!(shown(&set).selected_heading, 360);
+    let mut after = |millis, keys: &[PanelKey]| {
+        for key in keys {
+            set.press(*key);
+        }
+        fly(&mut set, millis, Some(LIES), Some(AIR));
+        shown(&set).selected_heading
+    };
+    let [left, right, sync] = [
+        PanelKey::HeadingLeft,
+        PanelKey::HeadingRight,
+        PanelKey::HeadingSync,
+    ];
+    assert_eq!(after(40, &[left, left, left]), 357);
+    assert_eq!(after(60, &[right]), 358);
+    assert_eq!(after(80, &[PanelKey::Autopilot]), 358, "each key once");
+    // The aircraft flies to the north.
+    assert_eq!(after(100, &[sync]), 360);
+}
+
+#[test]
 fn the_engine_and_the_tanks_are_on_the_strip() {
     let mut set = Set::switched_on(Rc::default());
     run_engine(&mut set, 20, 2_300.0);

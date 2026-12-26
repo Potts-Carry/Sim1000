@@ -72,12 +72,12 @@ impl Set {
         &mut self.sensors
     }
 
-    /// Turns the altimeter setting by so many `clicks` with the next step.
-    pub(crate) fn turn_setting(&mut self, clicks: i8) {
+    /// Works a knob of the flight display with the next step.
+    pub(crate) fn work(&mut self, act: Act) {
         if self.hands.len() < MOST_HANDS {
             self.hands.push(Hand {
                 on: Display::Flight,
-                act: Act::AltimeterSetting(clicks),
+                act,
             });
         }
     }
