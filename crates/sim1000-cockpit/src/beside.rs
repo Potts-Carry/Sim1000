@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The steps of the deck beside a simulator.
+
+use avionics_base::readings::{self, Message, Range, Reading, Readings, UnitKind, Volts};
+use avionics_base::step::{Event, Events, HandedOver, Pacer, Steps};
+use avionics_base::time::Time;
+use cockpit_link::Power;
+use sim1000_avionics::deck::{Deck, DeckError, Hand, Running};
+use sim1000_avionics::softkeys::Display;
+
+/// What the bus of this aircraft should have, for a cockpit that tells only a share of it. Basis: assumed.
+pub const NOMINAL_V: f64 = 28.0;
+/// What a bus can have at all. Basis: assumed.
+const SUPPLY_V: [f64; 2] = [0.0, 60.0];
+
+/// So many hands count in one step. A wheel may send more, and the rest is lost. Basis: assumed.
+const MOST_HANDS: usize = 64;
+
+/// What the sensors of a simulated aircraft have said at one moment.
+pub trait Observation {
+    /// It as the deck takes it.
+    fn readings(&self) -> Readings<'_>;
+}
+
+/// What a turn of the simulator brought.
+#[derive(Debug, Clone)]
+pub struct Turn<O> {
+    /// The steps to take, by the clock of the simulator.
+    pub steps: Steps,
+    /// The clock was set.
+    pub clock_set: Option<Event>,
+    /// What the sensors say now, or none if they have said nothing since the turn before.
+    pub seen: Option<O>,
+}
+
+/// The deck beside a simulator, stepped by the simulator's clock.
+#[derive(Debug)]
+pub struct Beside<O> {
+    deck: Deck,
+    events: Events,
+    pacer: Pacer,
+    /// The sensors have been heard, so there is an aircraft to be in.
+    is_aboard: bool,
+    /// What the sensors said last since the clock was set. It gets older with every step.
+    last: Option<O>,
+    /// What the crew has done since the last step.
+    hands: Vec<Hand>,
+    /// What the cockpit says of the supply of the left display.
+    power: Power,
+}
+
+impl<O: Observation> Default for Beside<O> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<O: Observation> Beside<O> {
+    /// A deck that has not heard of any simulator. Its displays are dark until the first step.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            deck: Deck::default(),
+            events: Events::new(),
+            pacer: Pacer::new(0),
+            is_aboard: false,
+            last: None,
+            hands: Vec::new(),
+            power: Power::Unknown,
+        }
+    }
+
+    /// Takes what the crew has done, for the next step. Before there is an aircraft to be in it is lost, as
+    /// on a display without power.
+    pub fn take(&mut self, hand: Hand) {
+        if self.is_aboard && self.hands.len() < MOST_HANDS {
+            self.hands.push(hand);
+        }
+    }
+
+    /// Hears what the cockpit says of the supply of the left display. It counts more than what the sensors
+    /// say of the buses, which do not know the switches between.
+    pub const fn supply(&mut self, power: Power) {
+        self.power = power;
+    }
+
+    /// Goes on by one turn. `listen` moves the clock of the deck on by what the simulator says, and reads
+    /// the sensors at the moment that the clock then shows.
+    ///
+    /// Before the sensors have said anything there is no aircraft to be in, and the deck stays dark. What
+    /// they said before the clock was set is forgotten: it may be of another flight.
+    pub fn go_on(
+        &mut self,
+        listen: impl FnOnce(&mut Pacer, &mut Events) -> Turn<O>,
+    ) -> Result<(), DeckError> {
+        let turn = listen(&mut self.pacer, &mut self.events);
+        if let Some(event) = &turn.clock_set {
+            self.last = None;
+            self.deck.hear(event)?;
+        }
+        if turn.seen.is_some() {
+            self.is_aboard = true;
+            self.last = turn.seen;
+        }
+        self.step(turn.steps)
+    }
+
+    /// The simulator says that it is paused.
+    pub const fn pause(&mut self) {
+        self.deck.pause();
+    }
+
+    /// Whether the simulator is paused.
+    #[must_use]
+    pub const fn is_paused(&self) -> bool {
+        self.deck.is_paused()
+    }
+
+    /// The display on the left, if it has power.
+    #[must_use]
+    pub fn left(&self) -> Option<Running<'_>> {
+        self.deck.display(Display::Flight)
+    }
+
+    fn step(&mut self, steps: Steps) -> Result<(), DeckError> {
+        if !self.is_aboard {
+            return Ok(());
+        }
+        let mut result = Ok(());
+        for now in steps {
+            let supply = supplied(self.power, now);
+            let mut readings = self.last.as_ref().map_or(Readings::NONE, O::readings);
+            if let Some(supply) = &supply {
+                readings.displays = std::slice::from_ref(supply);
+            }
+            let handed = HandedOver::new(self.events.last(), &readings);
+            // Each hand counts in one step only.
+            let hands = std::mem::take(&mut self.hands);
+            result = result.and(self.deck.step(now, handed, &hands));
+        }
+        result
+    }
+}
+
+/// What `power` says of the left display at `now`, if it says anything.
+fn supplied(power: Power, now: Time) -> Option<Message<readings::Display>> {
+    let volts = match power {
+        Power::Unknown => return None,
+        Power::Switched(on) => {
+            if on {
+                NOMINAL_V
+            } else {
+                0.0
+            }
+        }
+        Power::Volts(volts) => f64::from(volts),
+        Power::Share(share) => f64::from(share) * NOMINAL_V,
+    };
+    let [least, greatest] = SUPPLY_V;
+    let range: Range<Volts> = Range::new(least, greatest)?;
+    let display = readings::Display {
+        supply: Reading::measured(volts, range),
+        ..readings::Display::default()
+    };
+    Some(Message::measured(now, UnitKind::Display, 1, display))
+}
+
+#[cfg(test)]
+mod tests;
