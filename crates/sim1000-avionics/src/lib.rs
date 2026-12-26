@@ -9,6 +9,7 @@
 
 pub mod alerts;
 pub mod alerts_window;
+pub mod bearings;
 pub mod controls;
 pub mod deck;
 pub mod engine_strip;

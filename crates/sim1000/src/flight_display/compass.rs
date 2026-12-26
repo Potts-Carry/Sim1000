@@ -8,14 +8,16 @@
 //!
 //! The bug of the selected heading and its box are measured in #fig-5-83.
 //!
-//! Not here yet: the card with a map; the bearing pointers and their ring; and headings from true north.
+//! Not here yet: the card with a map, and headings from true north.
 
 mod band;
+mod bearings;
 mod course;
 
 use avionics_base::readings::{Bearing, DegreesPerSecond, Reading};
 use glass_instruments::{Arrowhead, Card, Letters, Tick, Trend, TurnScale, whole_degrees};
 use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Text, pt};
+use sim1000_avionics::bearings::Pointer;
 use sim1000_avionics::navigation_source::Course;
 use sim1000_avionics::scales::Scale;
 
@@ -100,6 +102,7 @@ pub(super) struct Shown {
     pub(super) selected: u16,
     pub(super) track: Reading<Bearing>,
     pub(super) course: Course,
+    pub(super) bearings: [Option<Pointer>; 2],
     pub(super) turn: Reading<DegreesPerSecond>,
 }
 
@@ -122,6 +125,7 @@ pub(super) fn draw(
     // says a direction.
     ROSE.draw_ticks(canvas, scales, heading.unwrap_or_default())?;
     course::figures(canvas, &shown.course);
+    bearings::windows(canvas, &shown.bearings);
     let Some(heading) = heading else {
         aircraft(canvas);
         frame(canvas);
@@ -130,6 +134,7 @@ pub(super) fn draw(
         return Ok(());
     };
     ROSE.draw_letters(canvas, scales, heading)?;
+    bearings::pointers(canvas, &shown.bearings, heading);
     course::pointer(
         canvas,
         &shown.course,

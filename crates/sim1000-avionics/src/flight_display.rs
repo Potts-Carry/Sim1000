@@ -11,6 +11,7 @@ use avionics_base::readings::{
 };
 
 use crate::alerts_window::AlertsWindow;
+use crate::bearings::Pointer;
 use crate::glideslope::Glideslope;
 use crate::navigation_source::Course;
 use crate::navigation_status::NavigationStatus;
@@ -75,6 +76,8 @@ pub struct FlightDisplay {
     pub selected_heading: u16,
     /// The course that the compass shows, and how the aircraft lies to it.
     pub course: Course,
+    /// The two bearing pointers with their windows.
+    pub bearings: [Option<Pointer>; 2],
     /// The glideslope, where there is a scale for it.
     pub glideslope: Option<Glideslope>,
     /// The marker beacon that is heard.
