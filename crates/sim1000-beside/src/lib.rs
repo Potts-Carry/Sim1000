@@ -17,6 +17,7 @@ mod flight;
 #[cfg(test)]
 mod folder;
 mod journal;
+mod pace;
 pub mod pane;
 mod user_waypoints;
 mod whole_file;
