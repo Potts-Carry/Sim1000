@@ -1,0 +1,19 @@
+sim1000-avionics	unusual_attitude.rs	const UP: f64 = 30.0	const UP: f64 = 25.0
+sim1000-avionics	unusual_attitude.rs	const UP: f64 = 30.0	const UP: f64 = 35.0
+sim1000-avionics	unusual_attitude.rs	const DOWN: f64 = -20.0	const DOWN: f64 = -30.0
+sim1000-avionics	unusual_attitude.rs	const BANK: f64 = 65.0	const BANK: f64 = 60.0
+sim1000-avionics	unusual_attitude.rs	bank.abs() > BANK	bank > BANK
+sim1000-avionics	unusual_attitude.rs	pitch > UP ||	pitch >= UP ||
+sim1000-avionics	unusual_attitude.rs	"PFD Opt", "XPDR"	"-", "XPDR"
+sim1000-avionics	unit.rs	            self.alerts.close();\n	
+sim1000-avionics	unit.rs	self.alerts.close();\n            self.levels.close(now);\n	self.alerts.close();\n
+sim1000-avionics	unit.rs	self.shown.is_unusual && !was_unusual	self.shown.is_unusual
+sim1000-avionics	unit.rs	if self.shown.is_unusual && unusual_attitude::DISABLED	if false && unusual_attitude::DISABLED
+sim1000	flight_display/altitude.rs	setting: stays.then_some(display.altimeter)	setting: Some(display.altimeter)
+sim1000	flight_display/altitude.rs	selected: stays.then_some(display.selected_altitude)	selected: Some(display.selected_altitude)
+sim1000	flight_display/altitude.rs	.filter(|_| stays)	
+sim1000	flight_display/compass.rs	has_boxes: !display.is_unusual	has_boxes: true
+sim1000	flight_display/compass.rs	        course::boxed(canvas, &shown.course);\n	
+sim1000	flight_display.rs	if !shown.is_unusual {	if true {
+sim1000	flight_display/speeds.rs	if shown.is_unusual { 1 }	if shown.is_unusual { 2 }
+sim1000	flight_display/speeds.rs	if shown.is_unusual { 1 }	if shown.is_unusual { 0 }
