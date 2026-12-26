@@ -4,13 +4,14 @@
 //!
 //! Places and sizes are derived: measured in 02177-03b#fig-2-7, to about half a unit. That a speed on which
 //! the cursor stands looks as the switch there does is assumed.
-//!
-//! Not here yet: the timer, for which the first line has its room.
+//! Above them stands the timer.
 
 use sim_glass::{Canvas, FaceId, Rect, Rgba8, Text, pt};
-use sim1000_avionics::speed_references::{Field, OF_THE_172S, Reference, SPEEDS, Speed};
+use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::speed_references::{Field, OF_THE_172S, Reference, ReferencesWindow, Speed};
 
 use super::corner::{self, FIELD, WORDS};
+use super::timer;
 use crate::colours::{BLACK, CYAN, GREEN};
 
 /// The middle of the first speed, and from one to the next.
@@ -31,11 +32,13 @@ const DARK: Rgba8 = Rgba8::rgb(90, 92, 90);
 const FIGURES: Text = Text::new(FaceId::Regular, 14.0, CYAN).right();
 const UNIT: Text = Text::new(FaceId::Regular, 9.0, CYAN).right();
 
-/// Draws the window with the cursor on this field.
-pub(super) fn draw(canvas: &mut Canvas<'_>, speeds: &[Reference; SPEEDS], cursor: Field) {
+/// Draws the window.
+pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay, window: &ReferencesWindow) {
     corner::draw(canvas, "References");
+    timer::in_window(canvas, &shown.timer, window);
+    let cursor = window.field;
     let mut y = FIRST;
-    for (line, (speed, set)) in OF_THE_172S.iter().zip(speeds).enumerate() {
+    for (line, (speed, set)) in OF_THE_172S.iter().zip(&shown.reference_speeds).enumerate() {
         canvas.text(pt(NAME, y), WORDS.left(), speed.name);
         knots(canvas, y, speed, set, cursor == Field::Knots(line));
         switch(canvas, y, set.is_on, cursor == Field::Switch(line));
@@ -43,11 +46,8 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, speeds: &[Reference; SPEEDS], cursor
     }
 }
 
-/// The colour of the letters from `left` to `right`, with the ground of the cursor under them if it `is_here`.
-fn under(canvas: &mut Canvas<'_>, y: f32, [left, right]: [f32; 2], is_here: bool) -> Rgba8 {
-    if !is_here {
-        return CYAN;
-    }
+/// The ground of the cursor under letters from `left` to `right`.
+pub(super) fn under(canvas: &mut Canvas<'_>, y: f32, [left, right]: [f32; 2]) {
     let [high, beyond] = CURSOR;
     let ground = Rect::new(
         left - beyond,
@@ -56,6 +56,14 @@ fn under(canvas: &mut Canvas<'_>, y: f32, [left, right]: [f32; 2], is_here: bool
         high,
     );
     canvas.fill(ground, CYAN);
+}
+
+/// The colour of these letters, with the ground of the cursor under them if it `is_here`.
+fn coloured(canvas: &mut Canvas<'_>, y: f32, ends: [f32; 2], is_here: bool) -> Rgba8 {
+    if !is_here {
+        return CYAN;
+    }
+    under(canvas, y, ends);
     BLACK
 }
 
@@ -64,7 +72,7 @@ fn knots(canvas: &mut Canvas<'_>, y: f32, speed: &Speed, set: &Reference, is_her
     let figures = set.knots.to_string();
     let end = UNIT_END - canvas.width(UNIT, "KT") - 1.0;
     let left = end - canvas.width(FIGURES, &figures);
-    let colour = under(canvas, y, [left, UNIT_END], is_here);
+    let colour = coloured(canvas, y, [left, UNIT_END], is_here);
     canvas.text(pt(end, y), FIGURES.coloured(colour), &figures);
     // It stands on the line of the figures.
     let low = y + (FIGURES.size - UNIT.size) / 2.0;
@@ -80,7 +88,7 @@ fn switch(canvas: &mut Canvas<'_>, y: f32, is_on: bool, is_here: bool) {
     let word = if is_on { "On" } else { "Off" };
     let style = Text::new(FaceId::Regular, 13.0, CYAN);
     let half = canvas.width(style, word) / 2.0;
-    let colour = under(canvas, y, [SWITCH - half, SWITCH + half], is_here);
+    let colour = coloured(canvas, y, [SWITCH - half, SWITCH + half], is_here);
     canvas.text(pt(SWITCH, y), style.coloured(colour), word);
     let [from, long, half] = ARROW;
     for (side, is_way) in [(-1.0, is_on), (1.0, !is_on)] {

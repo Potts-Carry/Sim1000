@@ -36,7 +36,11 @@ impl Tried {
     fn timer(&self) -> (u64, &'static str, &'static str) {
         let page = self.utility.page(None);
         let seconds = page.generic.time.as_secs();
-        (seconds, direction(page.counts), page.button.name())
+        (
+            seconds,
+            direction(page.generic.counts),
+            page.generic.button.name(),
+        )
     }
 }
 

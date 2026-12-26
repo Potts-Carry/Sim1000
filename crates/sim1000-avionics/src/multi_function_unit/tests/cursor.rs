@@ -66,7 +66,7 @@ fn enter_does_what_is_highlighted_in_the_menu_and_closes_it() {
     let mut tried = on_utility();
     tried.after(STEP, &[Act::PushFms, Act::SmallFms(1), Act::Enter]);
     let page = |tried: &Tried| tried.unit.shown().utility.unwrap();
-    assert_eq!(page(&tried).counts, Counts::Down);
+    assert_eq!(page(&tried).generic.counts, Counts::Down);
     // The menu takes the knob from the cursor.
     tried.after(STEP, &[Act::Menu, Act::SmallFms(5)]);
     let menu = tried.unit.shown().menu.unwrap();
@@ -76,7 +76,7 @@ fn enter_does_what_is_highlighted_in_the_menu_and_closes_it() {
     tried.after(STEP, &[Act::Enter]);
     assert_eq!(tried.unit.shown().menu, None);
     assert_eq!(
-        page(&tried).counts,
+        page(&tried).generic.counts,
         Counts::Down,
         "its own button sets it back"
     );
