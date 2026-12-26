@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use sim_glass::Rgba8;
-use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::flight_display::{FlightDisplay, Settings};
 use sim1000_avionics::minimum_altitude::Stage;
 use sim1000_avionics::speed_references::ReferencesWindow;
 
@@ -14,7 +14,10 @@ use crate::seen::{Seen, areas, instrument, texts, words};
 fn told(field: Field, feet: Option<u16>) -> Vec<Seen> {
     let stage = Stage::Set;
     let display = FlightDisplay {
-        minimum: feet.map(|feet| MinimumAltitude { feet, stage }),
+        settings: Settings {
+            minimum: feet.map(|feet| MinimumAltitude { feet, stage }),
+            ..Settings::default()
+        },
         references: Some(ReferencesWindow {
             field,
             entry: None,
