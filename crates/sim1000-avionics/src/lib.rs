@@ -20,6 +20,7 @@ pub mod pages;
 pub mod radios;
 pub mod scales;
 pub mod softkeys;
+pub mod tuning;
 pub mod unit;
 pub mod unusual_attitude;
 pub mod voices;

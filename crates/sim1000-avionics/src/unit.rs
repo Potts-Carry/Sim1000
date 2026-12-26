@@ -5,21 +5,21 @@
 //! It changes in a step and nowhere else, so a picture of it can be drawn twice, late or not at all,
 //! and a flight that is taken back repeats itself.
 //!
-//! Not here yet: the choice of another sensor, the radios' knobs, what the audio panel says of who
+//! Not here yet: the choice of another sensor, what the audio panel says of who
 //! transmits, the station that a radio hears, and most of what the softkeys do. Such a key is there and
 //! subdued, as one that does nothing now.
 
 use avionics_base::laws;
 use avionics_base::readings::{
-    AltimeterSetting, Bearing, Degrees, Feet, Knots, Message, Radio, Range, Reading, Readings,
-    Told, UnitKind,
+    AltimeterSetting, Bearing, Degrees, Feet, Knots, Message, Range, Reading, Readings, Told,
+    UnitKind,
 };
 use avionics_base::time::Time;
 
 use crate::flight_display::FlightDisplay;
-use crate::radios::{ComRadio, Frequencies, NavRadio, Radios};
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, NORMAL, SoftkeysError};
+use crate::tuning::{self, Tuning};
 
 /// What a hand does on the bezel of a display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -32,6 +32,8 @@ pub enum Act {
     LargeFms(i8),
     /// Turns its small ring.
     SmallFms(i8),
+    /// Works the knobs and the transfer keys of the radios.
+    Radios(tuning::Hand),
 }
 
 /// What a crew can choose for the altimeter setting, both ends among it, and what it begins with.
@@ -103,6 +105,8 @@ impl FlightUnit {
                 Act::AltimeterSetting(clicks) => self.turn_setting(clicks),
                 // There is no window yet in which it would do anything.
                 Act::LargeFms(_) | Act::SmallFms(_) => {}
+                // The deck tunes for both displays.
+                Act::Radios(_) => {}
             }
         }
         self.read(now, readings);
@@ -120,12 +124,12 @@ impl FlightUnit {
         shown.vertical_speed = air.vertical_speed;
         shown.altitude = altitude(air.pressure_altitude, shown.altimeter);
         shown.track = track(readings, now).0;
-        tune(
-            &mut shown.navigation_radios,
-            &mut shown.com_radios,
-            readings,
-            now,
-        );
+    }
+
+    /// Shows what the radios are tuned to.
+    pub(crate) fn tune(&mut self, tuning: &Tuning) {
+        let shown = &mut self.shown;
+        tuning.show(&mut shown.navigation_radios, &mut shown.com_radios);
     }
 
     fn press(&mut self, slot: u8, now: Time) -> Result<(), SoftkeysError> {
@@ -240,28 +244,6 @@ pub(crate) fn told<T: Told + Default>(
 /// measures the same and is none of them.
 fn first<T: Told + Default>(messages: &[Message<T>], kind: UnitKind, now: Time) -> T {
     told(messages, kind, 1, now)
-}
-
-/// Reads what the four radios are tuned to, which both displays show.
-pub(crate) fn tune(
-    navigation: &mut Radios<NavRadio>,
-    talking: &mut Radios<ComRadio>,
-    readings: &Readings<'_>,
-    now: Time,
-) {
-    let tuned = |kind, number| tuned(&told(readings.radios, kind, number, now));
-    navigation.first.frequencies = tuned(UnitKind::Nav, 1);
-    navigation.second.frequencies = tuned(UnitKind::Nav, 2);
-    talking.first.frequencies = tuned(UnitKind::Com, 1);
-    talking.second.frequencies = tuned(UnitKind::Com, 2);
-}
-
-/// What a radio is tuned to, when both of its frequencies are known.
-fn tuned(radio: &Radio) -> Option<Frequencies> {
-    let (active, standby) = (radio.active.valid()?, radio.standby.valid()?);
-    // A whole number in kilohertz, but for how the host has reckoned it.
-    let [active, standby] = [active, standby].map(|frequency| (frequency.0 + 0.5) as u32);
-    Some(Frequencies { active, standby })
 }
 
 /// The track over the ground from magnetic north, and the speed along it.
