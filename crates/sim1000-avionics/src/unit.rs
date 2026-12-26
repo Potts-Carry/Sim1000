@@ -31,6 +31,10 @@ pub enum Act {
     Softkey(u8),
     /// Turns the large ring of the knob for course and altimeter by so many clicks, to the right positive.
     AltimeterSetting(i8),
+    /// Turns the knob of the selected heading by so many clicks of a degree, to the right positive.
+    SelectedHeading(i8),
+    /// Pushes this knob.
+    PushHeading,
     /// Turns the large ring of the knob that chooses among groups and pages, to the right positive.
     LargeFms(i8),
     /// Turns its small ring.
@@ -63,6 +67,9 @@ const ALTITUDE_FT: Option<Range<Feet>> = Range::new(-4_000.0, 62_000.0);
 /// Every direction there is.
 const ROUND: Option<Range<Bearing>> = Range::new(0.0, 360.0);
 
+/// The selected heading of a display that has just got its power. Basis: assumed.
+const FIRST_HEADING: u16 = 360;
+
 /// The unit in which the altimeter is set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum PressureUnit {
@@ -89,6 +96,7 @@ impl FlightUnit {
                 altimeter: AltimeterSetting::InchesOfMercury {
                     hundredths: STANDARD_INCHES,
                 },
+                selected_heading: FIRST_HEADING,
                 ..FlightDisplay::default()
             },
             levels: Levels::new(Display::Flight, NORMAL, now),
@@ -120,6 +128,8 @@ impl FlightUnit {
             match act {
                 Act::Softkey(slot) => keys = keys.and(self.press(slot, now, scheduler)),
                 Act::AltimeterSetting(clicks) => self.turn_setting(clicks),
+                Act::SelectedHeading(clicks) => self.turn_heading(clicks),
+                Act::PushHeading => self.take_heading(now, readings),
                 Act::LargeFms(clicks) | Act::SmallFms(clicks) => {
                     self.alerts.turn(clicks, scheduler);
                 }
@@ -200,6 +210,20 @@ impl FlightUnit {
             (MESSAGES_KEY, _) => KeyState::Unavailable,
             (_, Kind::Level(_)) => KeyState::Ready,
             _ => KeyState::Unavailable,
+        }
+    }
+
+    /// Turns the selected heading, round and round.
+    fn turn_heading(&mut self, clicks: i8) {
+        let from = i32::from(self.shown.selected_heading);
+        self.shown.selected_heading = once_round(from.saturating_add(i32::from(clicks)));
+    }
+
+    /// Makes the present heading the selected one. Without a heading that stays as it is.
+    fn take_heading(&mut self, now: Time, readings: &Readings<'_>) {
+        let heading = first(readings.heading, UnitKind::Attitude, now).magnetic;
+        if let Some(heading) = heading.valid() {
+            self.shown.selected_heading = once_round((heading.0 + 0.5) as i32);
         }
     }
 
@@ -294,6 +318,13 @@ fn altitude(pressure: Reading<Feet>, setting: AltimeterSetting) -> Reading<Feet>
     pressure.map(range, |pressure| {
         laws::altitude(pressure, setting).map_or(f64::NAN, |altitude| altitude.0)
     })
+}
+
+/// The same direction from 1 to 360 degrees.
+fn once_round(degrees: i32) -> u16 {
+    let into = degrees.saturating_sub(1).checked_rem_euclid(360);
+    let into = u16::try_from(into.unwrap_or_default()).unwrap_or_default();
+    into.saturating_add(1)
 }
 
 /// A direction from magnetic north, which lies `variation` to the east of true north.

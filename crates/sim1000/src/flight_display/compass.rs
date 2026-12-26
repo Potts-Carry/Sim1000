@@ -6,8 +6,10 @@
 //! size, those of the turn in #fig-2-20 and those of the track in #fig-2-18, to about half a unit. What is
 //! assumed says so.
 //!
-//! Not here yet: the card with a map; the selected heading and the selected course with their boxes; the
-//! course pointer with its deviation; the bearing pointers and their ring; and headings from true north.
+//! The bug of the selected heading and its box are measured in #fig-5-83.
+//!
+//! Not here yet: the card with a map; the selected course with its box; the course
+//! pointer with its deviation; the bearing pointers and their ring; and headings from true north.
 
 use avionics_base::readings::{Bearing, DegreesPerSecond, Reading};
 use glass_instruments::{Arrowhead, Card, Letters, Tick, Trend, TurnScale, whole_degrees};
@@ -16,7 +18,7 @@ use sim1000_avionics::scales::Scale;
 
 use super::{NOSE, Scales};
 use crate::FaceError;
-use crate::colours::{BLACK, CARD, LOST, MAGENTA, POINTER, WHITE};
+use crate::colours::{BLACK, BOX as BOX_GROUND, CARD, CYAN, LOST, MAGENTA, POINTER, WHITE};
 
 /// The middle of the card, under the nose.
 const CENTRE: Point = pt(NOSE.x, 581.0);
@@ -30,6 +32,15 @@ pub(super) const FIELD: Rect = Rect::new(BOX.x + 8.0, BOX.y, BOX.w - 16.0, BOX.h
 const LUBBER: (f32, f32) = (7.0, 446.5);
 /// Half the length and half the width of the diamond of the track.
 const DIAMOND: [f32; 2] = [10.7, 4.8];
+
+/// The bug: how far its outer and its inner edge and the tip of its notch are from the middle; half its
+/// width, and half that of the notch.
+const BUG: [f32; 3] = [140.0, 128.0, 132.5];
+const BUG_HALF: [f32; 2] = [11.4, 5.3];
+/// The box of the selected heading.
+const SELECTED: Rect = Rect::new(275.5, 424.0, 92.0, 26.5);
+const HDG: Text = Text::new(FaceId::Regular, 12.0, WHITE).left();
+const DEGREES: Text = Text::new(FaceId::Regular, 15.5, CYAN).right();
 
 const fn white(from: f32, to: f32, width: f32) -> Tick {
     Tick {
@@ -82,6 +93,8 @@ const TREND: Trend = Trend {
 /// What the compass shows.
 pub(super) struct Shown {
     pub(super) heading: Reading<Bearing>,
+    /// Whole degrees, as the crew has selected it.
+    pub(super) selected: u16,
     pub(super) track: Reading<Bearing>,
     pub(super) turn: Reading<DegreesPerSecond>,
 }
@@ -94,6 +107,7 @@ pub(super) fn draw(
 ) -> Result<(), FaceError> {
     let heading = shown.heading.valid().map(|heading| heading.0 as f32);
     canvas.layer(LayerId::Tapes);
+    selected(canvas, shown.selected);
     canvas.disc(CENTRE, RADIUS, CARD);
     for angle in FIXED_AT {
         FIXED.draw(canvas, CENTRE, angle);
@@ -119,6 +133,7 @@ pub(super) fn draw(
     if let Some(turn) = shown.turn.valid() {
         TREND.draw(canvas, turn.0 as f32);
     }
+    bug(canvas, f32::from(shown.selected) - heading);
     lubber_line(canvas);
     frame(canvas);
     if let Some(degrees) = whole_degrees(heading) {
@@ -152,6 +167,34 @@ fn diamond(canvas: &mut Canvas<'_>, angle: f32) {
         ];
         canvas.polygon(&corners, MAGENTA);
     });
+}
+
+/// The bug of the selected heading, `angle` degrees to the right of the heading. Its notch takes the tip of
+/// the lubber line.
+fn bug(canvas: &mut Canvas<'_>, angle: f32) {
+    let [outer, inner, tip] = BUG;
+    let [half, notch] = BUG_HALF;
+    canvas.placed(CENTRE, angle.to_radians(), |canvas| {
+        for side in [-1.0, 1.0] {
+            let corners = [
+                pt(0.0, -tip),
+                pt(side * notch, -outer),
+                pt(side * half, -outer),
+                pt(side * half, -inner),
+                pt(0.0, -inner),
+            ];
+            canvas.polygon(&corners, CYAN);
+        }
+    });
+}
+
+/// The box with the selected heading, which is there also without a heading.
+fn selected(canvas: &mut Canvas<'_>, degrees: u16) {
+    canvas.rounded(SELECTED, 5.0, Some(BOX_GROUND), None);
+    let y = SELECTED.centre().y;
+    canvas.text(pt(SELECTED.x + 2.0, y), HDG, "HDG");
+    let right = pt(SELECTED.right() - 2.0, y - 1.0);
+    canvas.text(right, DEGREES, &format!("{degrees:03}\u{b0}"));
 }
 
 /// The triangle under the box of the heading, whose tip stands at it.
