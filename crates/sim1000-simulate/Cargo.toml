@@ -30,6 +30,7 @@ wgpu = "30.0.1"
 glam = "0.33"
 sim-atmosphere = { workspace = true }
 sim-geo = { workspace = true }
+sim-gnss = { workspace = true }
 sim-navaids = { workspace = true }
 sim-rf = { workspace = true }
 sim1000-aircraft = { path = "../sim1000-aircraft" }

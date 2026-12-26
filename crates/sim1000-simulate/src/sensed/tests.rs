@@ -3,10 +3,13 @@
 use avionics_base::laws::static_pressure;
 use avionics_base::readings::{AltimeterSetting, Bearing, Feet, Reading, State};
 use glam::{DQuat, DVec3};
-use sim_avionics_bay::{AirData, Attitude};
+use sim_avionics_bay::{AirData, Attitude, SatelliteFix};
 use sim_core::{AirframeArticulation, SimInstant, SourceValidity, StampedReading};
+use sim_geo::{Geodetic, UtcTime};
+use sim_gnss::Bounds;
 use sim1000_avionics::engine_strip::Pointer;
 use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::multi_function_display::Datum;
 
 use super::*;
 
@@ -30,7 +33,7 @@ pub(crate) fn fly(set: &mut Set, millis: u64, lies: Option<Attitude>, air: Optio
     let now = SimInstant::from_ticks_u128(ticks);
     let lies = lies.map(|value| StampedReading::new(value, now, SourceValidity::Valid));
     let air = air.map(|value| StampedReading::new(value, now, SourceValidity::Valid));
-    step_with(set, now, lies, air, &AirframeArticulation::default());
+    step_with(set, now, lies, air, None, &AirframeArticulation::default());
 }
 
 /// Steps `set` at `millis` in an aircraft whose engine turns at `rpm`, and whose other units are silent.
@@ -48,6 +51,7 @@ pub(crate) fn run_engine(set: &mut dyn InstalledAvionics, millis: u64, rpm: f64)
     step_with(
         set,
         SimInstant::from_ticks_u128(ticks),
+        None,
         None,
         None,
         &airframe,
@@ -84,6 +88,60 @@ fn what_the_sensors_measure_is_on_the_flight_display() {
     let track: Reading<Bearing> = seen.track;
     assert_eq!(track.state(), State::NoData);
     assert!(set.deck().multi_function_display().is_some());
+}
+
+/// Steps `set` at `millis` with a receiver that finds the aircraft at this place, on its way to true north
+/// at 100 knots.
+fn fly_over(set: &mut Set, millis: u64, [lat_deg, lon_deg]: [f64; 2]) {
+    let ticks = u128::from(TICKS_PER_SECOND) / 1_000 * u128::from(millis);
+    let now = SimInstant::from_ticks_u128(ticks);
+    let fix = SatelliteFix {
+        at: now,
+        utc: UtcTime::from_unix_seconds(0.0),
+        position: Geodetic::from_degrees(lat_deg, lon_deg, 500.0),
+        velocity_ned_m_s: DVec3::new(51.444, 0.0, 0.0),
+        accuracy: Bounds {
+            horizontal_m: 3.0,
+            vertical_m: 5.0,
+        },
+        protection: None,
+        corrected: false,
+        height_held: false,
+    };
+    step_with(
+        set,
+        now,
+        None,
+        None,
+        Some(fix),
+        &AirframeArticulation::default(),
+    );
+}
+
+#[test]
+fn the_track_is_shown_from_magnetic_north() {
+    // Magnetic north lies 12 degrees to the west of true north in Delaware, and 13 to the east in Alaska.
+    for (place, wanted) in [([39.1, -75.5], 12.0), ([61.2, -150.0], 346.0)] {
+        let mut set = Set::switched_on(Rc::default());
+        fly_over(&mut set, 20, place);
+        near(shown(&set).track.valid().map(|it| it.0), wanted, 1.5);
+        let right = set.deck().multi_function_display().unwrap();
+        let mut data = right.unit.shown().data.into_iter();
+        let track = data.find_map(|datum| match datum {
+            Datum::Track(track) => Some(track),
+            _ => None,
+        });
+        near(track.unwrap().valid().map(|it| it.0), wanted, 1.5);
+    }
+}
+
+#[test]
+fn a_receiver_that_finds_nothing_any_more_has_no_track_for_long() {
+    let mut set = Set::switched_on(Rc::default());
+    fly_over(&mut set, 20, [39.1, -75.5]);
+    assert_eq!(shown(&set).track.state(), State::Valid);
+    fly(&mut set, 10_000, Some(LIES), Some(AIR));
+    assert_ne!(shown(&set).track.state(), State::Valid);
 }
 
 #[test]
