@@ -6,7 +6,8 @@ use core::time::Duration;
 use std::vec::Vec;
 
 use avionics_base::readings::{
-    AirData, Failure, FeetPerMinute, Knots, Message, Part, Quantity, State, Track, Unit, Variation,
+    AirData, Failure, FeetPerMinute, Heading, Knots, Message, Part, Quantity, State, Track, Unit,
+    Variation,
 };
 
 use super::*;
@@ -250,5 +251,41 @@ fn what_is_no_number_is_not_shown() {
         assert_eq!(shown.altitude.valid(), None, "{value}");
         assert_eq!(shown.vertical_speed.valid(), None, "{value}");
         assert_eq!(track(90.0, wrong(value)).valid(), None, "{value}");
+    }
+}
+
+/// [2: SYS-023, SYS-024, AFC-132, PFD-239]
+#[test]
+fn the_selected_heading_goes_round_and_a_push_takes_the_present_one() {
+    let turned = |clicks: &[i8]| {
+        let acts: Vec<_> = clicks.iter().copied().map(Act::SelectedHeading).collect();
+        after(&acts).shown().selected_heading
+    };
+    assert_eq!([turned(&[]), turned(&[1]), turned(&[-1])], [360, 1, 359]);
+    assert_eq!([turned(&[120; 4]), turned(&[-120; 7])], [120, 240]);
+    for (heading, selected) in [(143.6, 144), (359.7, 360), (0.4, 360), (0.6, 1)] {
+        let heading = Heading {
+            magnetic: Reading::measured(heading, Range::new(0.0, 360.0).unwrap()),
+            ..Heading::default()
+        };
+        let heading = [Message::measured(at(1_000), UnitKind::Attitude, 1, heading)];
+        let readings = Readings {
+            heading: &heading,
+            ..Readings::NONE
+        };
+        let mut unit = after(&[Act::SelectedHeading(77)]);
+        let mut scheduler = Scheduler::default();
+        // Nobody knows the heading yet.
+        unit.step(
+            at(1_010),
+            &Readings::NONE,
+            &mut scheduler,
+            [Act::PushHeading],
+        )
+        .unwrap();
+        assert_eq!(unit.shown().selected_heading, 77);
+        unit.step(at(1_020), &readings, &mut scheduler, [Act::PushHeading])
+            .unwrap();
+        assert_eq!(unit.shown().selected_heading, selected);
     }
 }
