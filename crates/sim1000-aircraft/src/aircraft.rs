@@ -68,7 +68,7 @@ const AIRFRAME_NOTICE: &str = include_str!("../notices/airframe.txt");
 /// Where it is said what the package was made from.
 const ORIGIN_FILE: &str = "notices/origin.txt";
 /// The revision of the simulator that this crate is built with.
-const SIMULATOR_REVISION: &str = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c";
+const SIMULATOR_REVISION: &str = "91af5c11db8f4d617055cb523efdb87e4aa754fc";
 
 /// An aircraft package that the simulator can load.
 #[derive(Debug, Clone, PartialEq, Eq)]
