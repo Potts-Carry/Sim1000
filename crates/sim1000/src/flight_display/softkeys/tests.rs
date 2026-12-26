@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+use sim1000_avionics::flight_display::FlightDisplay;
+
+use super::*;
+use crate::seen::{At, Seen, areas, instrument, texts};
+
+fn told(softkeys: Row) -> Vec<Seen> {
+    let display = FlightDisplay {
+        softkeys,
+        ..FlightDisplay::default()
+    };
+    instrument(&display, 9)
+}
+
+fn key(label: &'static str, look: Look, bar: Option<bool>) -> Option<Softkey> {
+    Some(Softkey { label, look, bar })
+}
+
+/// The corners of every key of this colour. The shade over it is a plain rectangle.
+fn rounded(seen: &[Seen], colour: Rgba8) -> Vec<Vec<At>> {
+    let mut all = areas(seen, colour);
+    all.retain(|corners| corners.len() > 4);
+    all
+}
+
+/// The middle of a slot, counted from 1.
+fn middle(slot: u8) -> f32 {
+    1.2 + 85.1 * (f32::from(slot) - 0.5)
+}
+
+/// [2: SYS-148]
+#[test]
+fn twelve_labels_stand_over_their_keys() {
+    let names = [
+        "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12",
+    ];
+    let seen = told(names.map(|name| key(name, Look::Plain, None)));
+    let shown = texts(&seen, WHITE);
+    assert_eq!(shown.len(), 12);
+    for ((name, [x, y]), (slot, wanted)) in shown.iter().zip((1..).zip(names)) {
+        assert_eq!(name, wanted);
+        assert!((x - middle(slot)).abs() < 0.1, "{name} {x}");
+        assert!((y - 751.8).abs() < 0.1);
+    }
+}
+
+/// [2: SYS-153, SYS-156]
+#[test]
+fn a_label_looks_as_its_key_stands() {
+    let mut row = Row::default();
+    row[1] = key("Map/HSI", Look::Subdued, None);
+    row[11] = key("Alerts", Look::Marked, None);
+    let seen = told(row);
+    let words = |colour| texts(&seen, colour).into_iter().map(|(word, _)| word);
+    assert!(words(WHITE).next().is_none());
+    assert!(words(IDLE).eq(["Map/HSI"]));
+    assert!(words(BLACK).eq(["Alerts"]));
+    // Its ground is light, and that of no other key.
+    let [_, light] = MARKED;
+    let grounds = rounded(&seen, light);
+    let [ground] = &grounds[..] else {
+        panic!("{grounds:?}");
+    };
+    assert!(ground.iter().all(|[x, _]| (x - middle(12)).abs() < 42.0));
+}
+
+/// Dark letters on a light ground look thinner than light ones, so they are heavier.
+#[test]
+fn a_marked_label_has_heavier_letters() {
+    let mut row = Row::default();
+    row[0] = key("CAS", Look::Plain, None);
+    row[11] = key("Alerts", Look::Marked, None);
+    let seen = told(row);
+    let face = |colour| {
+        let mut letters = seen.iter().filter(|one| {
+            one.colour == colour && matches!(&one.shape, crate::seen::Shape::Text(..))
+        });
+        letters.next().and_then(|one| one.face)
+    };
+    assert_eq!(face(WHITE), Some(FaceId::Regular.slot()));
+    assert_eq!(face(BLACK), Some(FaceId::Bold.slot()));
+}
+
+/// [2: SYS-149]
+#[test]
+fn the_bar_is_green_when_on_and_gray_when_off() {
+    let mut row = Row::default();
+    row[2] = key("TFC Map", Look::Plain, Some(true));
+    row[4] = key("OBS", Look::Plain, Some(false));
+    row[5] = key("CDI", Look::Plain, None);
+    let seen = told(row);
+    for (colour, slot) in [(GREEN, 3), (OFF, 5)] {
+        let bars = areas(&seen, colour);
+        let [bar] = &bars[..] else {
+            panic!("{colour:?}: {bars:?}");
+        };
+        let middle = middle(slot);
+        assert!(bar.iter().all(|[x, y]| {
+            ((x - middle).abs() - 16.0).abs() < 0.1 && (763.7..=768.0).contains(y)
+        }));
+    }
+}
+
+#[test]
+fn a_slot_without_a_key_is_blank() {
+    let seen = told(Row::default());
+    for colour in [WHITE, IDLE, BLACK] {
+        assert!(texts(&seen, colour).is_empty());
+    }
+    let [_, low] = KEY;
+    assert_eq!(rounded(&seen, low).len(), 12);
+}

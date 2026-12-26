@@ -9,6 +9,7 @@ mod bar;
 mod compass;
 mod navigation_status;
 mod radios;
+mod softkeys;
 mod tape;
 mod vertical_speed;
 
@@ -88,7 +89,7 @@ impl FlightFace {
             };
             compass::draw(canvas, scales, &shown)
         })?;
-        let [navigation, status, talking] = self.bars(shown)?;
+        let [navigation, status, talking, softkeys] = self.bars(shown)?;
         let slot = |scene| SceneSlot {
             rect: SCREEN,
             scene,
@@ -106,6 +107,7 @@ impl FlightFace {
                 navigation,
                 status,
                 talking,
+                softkeys,
             ]
             .map(slot)
             .into(),
@@ -117,8 +119,8 @@ impl FlightFace {
         })
     }
 
-    /// The scenes of the bars at the top, from the left.
-    fn bars(&mut self, shown: &FlightDisplay) -> Result<[Vec<u8>; 3], FaceError> {
+    /// The scenes of the bars at the top, from the left, and that of the softkeys.
+    fn bars(&mut self, shown: &FlightDisplay) -> Result<[Vec<u8>; 4], FaceError> {
         let buffers = &mut self.buffers;
         Ok([
             instrument(buffers, radios::NAV_FIELD, |canvas| {
@@ -131,6 +133,10 @@ impl FlightFace {
             })?,
             instrument(buffers, radios::COM_FIELD, |canvas| {
                 radios::talking(canvas, &shown.com_radios);
+                Ok(())
+            })?,
+            instrument(buffers, softkeys::FIELD, |canvas| {
+                softkeys::draw(canvas, &shown.softkeys);
                 Ok(())
             })?,
         ])

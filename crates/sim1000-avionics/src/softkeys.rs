@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 //! The softkeys of both displays: levels, the keys of a level, what a press does.
 
+pub mod levels;
+
 use core::ops::RangeInclusive;
 
 use avionics_scales::table::{TableError, entries};
