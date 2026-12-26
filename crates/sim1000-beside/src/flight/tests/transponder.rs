@@ -56,3 +56,37 @@ fn a_softkey_reaches_the_transponder_of_x_plane() {
         assert!(flight.join().unwrap().is_ok());
     });
 }
+
+/// A code that is entered by its digits reaches X-Plane once, five seconds after the last of them and not
+/// before. X-Plane has it as a number, which says nothing of the zero in front.
+///
+/// [2: CNS-120] [2: CNS-121]
+#[test]
+fn a_code_by_digits_reaches_x_plane_when_it_takes_effect() {
+    let mut stand_in = StandIn::start().unwrap();
+    let arguments = arguments(stand_in.address());
+    let pane = Pane::new(&Display::ALL);
+    std::thread::scope(|scope| {
+        let closes = Closes(&pane);
+        let flight = scope.spawn(|| fly_blocking(arguments, [Black, Black], &pane));
+        let is_there = |stand_in: &mut StandIn| {
+            assert_eq!(frames(stand_in, 1), []);
+            matches!(pane.news(Display::Flight), News::Picture(_))
+        };
+        assert!((0..6_000).any(|_| is_there(&mut stand_in)));
+        // The levels of the transponder and of its code, 0, 7, a 3 that is taken back, 7 and 6.
+        for slot in [8, 8, 1, 8, 4, 10, 8, 7] {
+            pane.work(Hand {
+                on: Display::Flight,
+                act: Act::Softkey(slot),
+            });
+        }
+        assert_eq!(frames(&mut stand_in, 200), [], "four seconds");
+        let code = (CODE.to_owned(), 776.0);
+        assert_eq!(until(&mut stand_in, &code), [code]);
+        assert_eq!(frames(&mut stand_in, 300), []);
+        assert!(stand_in.commands.is_empty());
+        drop(closes);
+        assert!(flight.join().unwrap().is_ok());
+    });
+}
