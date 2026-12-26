@@ -298,3 +298,42 @@ fn a_change_in_the_same_step_is_told_too() {
     flown.deck.step(flown.now, handed, &hands).unwrap();
     assert_eq!((flown.points(), is_told(&flown)), (1, true));
 }
+
+/// The page has to have its cursor on a leg. The other display flies the same one then, and is told of no
+/// change of the plan.
+///
+/// [2: FPL-124] [2: FPL-041]
+#[test]
+fn a_leg_is_activated_on_either_display() {
+    let (left, right) = (Display::Flight, Display::MultiFunction);
+    let clear = [
+        Act::LargeFms(-9),
+        Act::Clear,
+        Act::ClearReleased,
+        Act::Enter,
+    ];
+    let mut flown = Flown::new();
+    let is_active = |flown: &Flown| flown.deck.navigation().active_place() == Some(0);
+    flown.work(left, &[Act::FlightPlan]);
+    flown.work(right, &[Act::FlightPlan]);
+    flown.work(left, &ENTER_B);
+    // Without a cursor the first that can be chosen is another one.
+    flown.work(right, &[Act::Menu, Act::Enter]);
+    let shown = flown.deck.multi_function_display().unwrap().unit.shown();
+    let asked = shown.plan.and_then(|plan| plan.window);
+    let what = PlanQuestion::Chosen(PlanOption::Delete);
+    assert_eq!(asked, Some(PlanWindow::Question { what, is_yes: true }));
+    flown.work(right, &[Act::PushFms, Act::PushFms]);
+
+    flown.work(left, &[Act::LargeFms(-9), Act::Menu, Act::Enter]);
+    assert!(!is_active(&flown));
+    flown.work(left, &[Act::Enter]);
+    assert_eq!((is_active(&flown), is_told(&flown)), (true, false));
+    flown.work(left, &clear);
+    flown.work(left, &ENTER_B);
+    flown.work(right, &[Act::Enter]);
+    assert!(!is_active(&flown));
+    let all = [Act::LargeFms(-9), Act::Menu, Act::Enter, Act::Enter];
+    flown.work(right, &all);
+    assert!(is_active(&flown));
+}
