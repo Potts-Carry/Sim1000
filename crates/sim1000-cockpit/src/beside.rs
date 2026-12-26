@@ -44,7 +44,8 @@ pub struct Turn<O> {
 /// The deck beside a simulator, stepped by the simulator's clock.
 #[derive(Debug)]
 pub struct Beside<O> {
-    deck: Deck,
+    /// It is large, and this is handed about.
+    deck: Box<Deck>,
     events: Events,
     pacer: Pacer,
     /// The sensors have been heard, so there is an aircraft to be in.
@@ -78,7 +79,7 @@ impl<O: Observation> Beside<O> {
     #[must_use]
     pub fn with_engine(in_service: Duration) -> Self {
         Self {
-            deck: Deck::with_engine(in_service),
+            deck: Box::new(Deck::with_engine(in_service)),
             events: Events::new(),
             pacer: Pacer::new(0),
             is_aboard: false,

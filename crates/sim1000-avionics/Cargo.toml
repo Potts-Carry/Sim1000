@@ -10,6 +10,7 @@ publish.workspace = true
 
 [dependencies]
 avionics-base = { workspace = true }
+avionics-plan = { workspace = true }
 avionics-scales = { workspace = true }
 avionics-systems = { workspace = true }
 thiserror = { version = "2", default-features = false }
