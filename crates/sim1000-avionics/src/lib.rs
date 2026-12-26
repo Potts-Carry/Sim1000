@@ -14,6 +14,7 @@ pub mod deck;
 pub mod engine_strip;
 pub mod flight_display;
 pub mod gauges;
+pub mod glideslope;
 mod leaning;
 pub mod menu;
 pub mod multi_function_display;
