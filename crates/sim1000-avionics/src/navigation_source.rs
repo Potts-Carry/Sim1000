@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What the course pointer of the compass goes by, and the courses that the crew has selected.
+//!
+//! Not here yet: a flight plan. Until there is one, the satellites as the source give what the display
+//! has without one, which is a course and nothing beside it.
+
+use avionics_base::course::{self, Rule, Way};
+use avionics_base::readings::{Degrees, Heard, Kilohertz, NavSignal, Radio, Readings, UnitKind};
+use avionics_base::time::Time;
+
+use crate::radios::Which;
+use crate::unit::{once_round, told};
+
+/// How the needle moves along a radial, as in an indicator with a needle: ten degrees are the end of the
+/// scale. Basis: assumed.
+const RADIAL: Rule = Rule {
+    full: Degrees(10.0),
+    across: Degrees(1.0),
+};
+/// Every course of a display that has just got its power. Basis: assumed.
+const FIRST_COURSE: u16 = 360;
+
+/// What the navigation goes by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Source {
+    /// The flight plan and the satellites.
+    #[default]
+    Satellites,
+    /// What a radio for navigation hears.
+    Radio(Which),
+}
+
+/// Where a course leads that goes through a station.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Leads {
+    /// To the station.
+    To,
+    /// Away from it.
+    From,
+}
+
+/// The course as the compass shows it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Course {
+    /// What it goes by.
+    pub source: Source,
+    /// Whether the radio that it goes by is tuned to a localizer.
+    pub is_localizer: bool,
+    /// The course in whole degrees from 1 to 360 from magnetic north.
+    pub degrees: u16,
+    /// How far the bar stands to the right of the pointer, for one that looks along the pointer. One is
+    /// the second dot. There is none while that is not known.
+    ///
+    /// The course lies on that side of the aircraft, but for a localizer against whose course the
+    /// pointer is set: the beam moves the bar whatever course is selected.
+    pub deviation: Option<f64>,
+    /// Where it leads, for a course through a station that is received.
+    pub leads: Option<Leads>,
+}
+
+impl Default for Course {
+    fn default() -> Self {
+        Self {
+            source: Source::default(),
+            is_localizer: false,
+            degrees: FIRST_COURSE,
+            deviation: None,
+            leads: None,
+        }
+    }
+}
+
+/// The source that the crew has chosen, and the course for each radio.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Courses {
+    source: Source,
+    first: u16,
+    second: u16,
+}
+
+impl Default for Courses {
+    fn default() -> Self {
+        Self {
+            source: Source::default(),
+            first: FIRST_COURSE,
+            second: FIRST_COURSE,
+        }
+    }
+}
+
+impl Courses {
+    pub(crate) const fn source(&self) -> Source {
+        self.source
+    }
+
+    /// Goes on to the next source.
+    pub(crate) const fn choose(&mut self) {
+        self.source = match self.source {
+            Source::Satellites => Source::Radio(Which::First),
+            Source::Radio(Which::First) => Source::Radio(Which::Second),
+            Source::Radio(Which::Second) => Source::Satellites,
+        };
+    }
+
+    /// Turns the course of the radio that is the source. The course of a flight plan the crew cannot turn.
+    pub(crate) fn turn(&mut self, clicks: i8) {
+        if let Some((_, course)) = self.chosen() {
+            *course = once_round(i32::from(*course).saturating_add(i32::from(clicks)));
+        }
+    }
+
+    /// Selects the course straight to the station that is the source. Without a radial nothing changes.
+    pub(crate) fn centre(&mut self, now: Time, readings: &Readings<'_>) {
+        let Some((which, course)) = self.chosen() else {
+            return;
+        };
+        let signal = heard(readings, which, now).unwrap_or_default();
+        if signal.heard.known() != Some(Heard::Vor) {
+            return;
+        }
+        if let Some(radial) = signal.radial.valid() {
+            *course = once_round((radial.0 + 180.5) as i32);
+        }
+    }
+
+    const fn chosen(&mut self) -> Option<(Which, &mut u16)> {
+        match self.source {
+            Source::Satellites => None,
+            Source::Radio(which) => Some(match which {
+                Which::First => (which, &mut self.first),
+                Which::Second => (which, &mut self.second),
+            }),
+        }
+    }
+
+    /// The course as it is shown at `now`.
+    pub(crate) fn shown(mut self, now: Time, readings: &Readings<'_>) -> Course {
+        let source = self.source;
+        let Some((which, degrees)) = self.chosen() else {
+            return Course::default();
+        };
+        let degrees = *degrees;
+        let signal = heard(readings, which, now).unwrap_or_default();
+        let along = course::along(&signal, Degrees(f64::from(degrees)), RADIAL);
+        // As in a mechanical indicator the beam alone moves the bar, whatever course is selected. So the
+        // front course is to be selected on the back course too: 02177-03b#s7-4-backcourse-mode-bc.
+        let deflection = match signal.heard.known() {
+            Some(Heard::Localizer) => signal.beam,
+            _ => along.deflection,
+        };
+        Course {
+            source,
+            is_localizer: is_localizer(radio(readings, which, now).active.valid()),
+            degrees,
+            deviation: deflection.by.valid().map(|by| by.0),
+            leads: match along.way {
+                Some(Way::To) => Some(Leads::To),
+                Some(Way::From) => Some(Leads::From),
+                Some(Way::Inbound | Way::Against | Way::Neither) | None => None,
+            },
+        }
+    }
+}
+
+const fn number(which: Which) -> u8 {
+    match which {
+        Which::First => 1,
+        Which::Second => 2,
+    }
+}
+
+fn radio(readings: &Readings<'_>, which: Which, now: Time) -> Radio {
+    told(readings.radios, UnitKind::Nav, number(which), now)
+}
+
+/// What this radio hears on the frequency that it is tuned to. What it has heard on the one before says
+/// nothing.
+fn heard(readings: &Readings<'_>, which: Which, now: Time) -> Option<NavSignal> {
+    let tuned = radio(readings, which, now).active;
+    let its = readings.signals.iter().filter(|told| {
+        let unit = told.from().unit();
+        unit.kind == UnitKind::Nav && unit.number == number(which)
+    });
+    // One that listens on two frequencies says something of each.
+    let mut its = its.map(|told| told.read_at(now));
+    its.find(|signal| signal.is_of(tuned))
+}
+
+/// Whether a frequency is that of a localizer: from 108.10 to 111.95 MHz those with an odd tenth.
+fn is_localizer(frequency: Option<Kilohertz>) -> bool {
+    let Some(Kilohertz(khz)) = frequency else {
+        return false;
+    };
+    // A whole number in kilohertz, but for how the host has reckoned it.
+    let tenths = (khz + 0.5) as u32 / 100;
+    (1_081..1_120).contains(&tenths) && tenths & 1 == 1
+}
+
+#[cfg(test)]
+mod tests;
