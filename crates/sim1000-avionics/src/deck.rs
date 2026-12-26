@@ -57,7 +57,7 @@ pub enum DeckError {
 }
 
 /// The units. A copy goes on as the original does, so a host that takes a flight back keeps copies. The
-/// flight plan makes it large, some 50 kilobytes: keep it behind a pointer.
+/// flight plan and the waypoints of the crew make it large, some 140 kilobytes: keep it behind a pointer.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Deck {
     clock: Clock,
@@ -167,6 +167,7 @@ impl Deck {
         let [flight, multi_function] = power;
         if power == [false; 2] {
             self.plan.clear();
+            self.counted.points.lose_power();
         }
         self.counted
             .utility

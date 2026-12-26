@@ -20,6 +20,7 @@ use avionics_base::time::Time;
 use crate::gauges::{Gauge, GaugesError, OF_172S, Part, read};
 use crate::totalizer::Totalizer;
 use crate::unit::told;
+use crate::user_points::UserPoints;
 use crate::utility::Utility;
 
 /// What a gallon of the fuel weighs. Basis: assumed; the usual figure for aviation gasoline.
@@ -77,7 +78,7 @@ pub enum StripPage {
     System,
 }
 
-/// What the deck counts of the engine and its fuel, whether or not a display has power. The default is a
+/// What the deck counts of the engine and its fuel and keeps for the crew, whether or not a display has power. The default is a
 /// new engine and a totalizer that was reset.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Counted {
@@ -87,6 +88,8 @@ pub struct Counted {
     pub fuel: Totalizer,
     /// The timers and the trip.
     pub utility: Utility,
+    /// The waypoints of the crew.
+    pub points: UserPoints,
 }
 
 impl Counted {

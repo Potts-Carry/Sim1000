@@ -12,6 +12,7 @@ use crate::pages::Group;
 use crate::plan_list::PlanList;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::softkeys::levels::Row;
+use crate::user_page::UserPage;
 use crate::utility::UtilityPage;
 
 /// More pages than any group has, with every option.
@@ -60,6 +61,8 @@ pub struct MultiFunctionDisplay {
     pub utility: Option<UtilityPage>,
     /// The active flight plan, while its page is open.
     pub plan: Option<PlanList<PLAN_LINES>>,
+    /// What stands on the page with the waypoints of the crew, while that is open.
+    pub user: Option<UserPage>,
     /// The page menu, for as long as it is open.
     pub menu: Option<Menu>,
     /// The labels of the softkeys.
@@ -84,6 +87,7 @@ impl Default for MultiFunctionDisplay {
             window: None,
             utility: None,
             plan: None,
+            user: None,
             menu: None,
             softkeys: Row::default(),
         }
