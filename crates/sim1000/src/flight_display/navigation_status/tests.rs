@@ -6,7 +6,7 @@ use sim_glass::Rgba8;
 use sim1000_avionics::flight_display::FlightDisplay;
 
 use super::*;
-use crate::seen::{Seen, areas, instrument, texts};
+use crate::seen::{Seen, Shape, areas, instrument, texts};
 
 /// What the box shows.
 fn told(navigation: NavigationStatus) -> Vec<Seen> {
@@ -127,4 +127,33 @@ fn long_names_stay_in_their_field() {
         assert!(first.1[0] > FIELD.x, "{leg:?} {first:?}");
         assert!(first.1[0] < LEG_X);
     }
+}
+
+#[test]
+fn long_names_are_as_much_smaller_as_they_are_too_long() {
+    /// The size of the letters of both names and the room that the first takes.
+    fn measured(name_of_both: &str) -> [f32; 2] {
+        let both = name(name_of_both);
+        let seen = told(NavigationStatus {
+            leg: Some(Leg::Between(both, both)),
+            ..NavigationStatus::default()
+        });
+        let all = seen.iter().filter(|one| one.colour == MAGENTA);
+        let letters = all.filter_map(|one| match &one.shape {
+            Shape::Text(word, at, size, _) if word == name_of_both => Some((at[0], *size)),
+            _ => None,
+        });
+        let letters: Vec<_> = letters.collect();
+        let [(left, size), (right, other)] = letters[..] else {
+            panic!("{letters:?}");
+        };
+        assert_eq!(size, other);
+        [size, right - left - ARROW - 2.0 * GAP]
+    }
+    let [size, two] = measured("WW");
+    assert_eq!(size, WAYPOINT.size);
+    let [small, sixteen] = measured("WWWWWWWWWWWWWWWW");
+    assert!(small < size);
+    assert!((2.0 * sixteen + ARROW + 2.0 * GAP - LEG).abs() < 0.1);
+    assert!((sixteen - 8.0 * two * small / size).abs() < 0.1);
 }

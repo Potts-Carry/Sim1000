@@ -330,3 +330,18 @@ fn without_pitch_or_bank_a_red_cross_lies_over_the_attitude() {
         assert!(texts(&seen, WHITE).is_empty());
     }
 }
+
+#[test]
+fn in_a_steep_bank_the_pitch_scale_ends_at_the_arc_of_the_roll_scale() {
+    // The mark for 30 degrees would be 222 units from the nose, and in the corners there is room for it.
+    for (pitch, bank) in [(0.0, 45.0), (0.0, -60.0), (0.0, 135.0), (10.0, 60.0)] {
+        let seen = at(pitch, bank, 0.0);
+        let marks = lines(&seen, WHITE, MARK);
+        assert!(marks.len() > 8, "{pitch} {bank}");
+        for ends in marks {
+            let [a, b] = ends.map(|end| from_nose(end, 0.0));
+            let out = f32::midpoint(a[0], b[0]).hypot(f32::midpoint(a[1], b[1]));
+            assert!(out < ROLL, "{pitch} {bank}: {out}");
+        }
+    }
+}
