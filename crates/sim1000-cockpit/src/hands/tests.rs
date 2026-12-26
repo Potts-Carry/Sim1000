@@ -34,9 +34,9 @@ fn a_softkey_works_on_its_own_display_when_it_is_pressed() {
     }
 }
 
-/// [2: SYS-027]
+/// [2: SYS-027] [2: SYS-028] [2: SYS-029]
 #[test]
-fn the_large_ring_of_the_setting_knob_turns_the_setting() {
+fn the_rings_of_the_setting_knob_turn_the_setting_and_the_course() {
     let turned = |ring, clicks| {
         let knob = Control::Knob(TwoRings::SettingAndCourse, ring);
         moved(Place::LEFT, knob, Movement::Turn(clicks)).map(|hand| hand.act)
@@ -45,8 +45,15 @@ fn the_large_ring_of_the_setting_knob_turns_the_setting() {
         let act = Act::AltimeterSetting(act);
         assert_eq!(turned(Ring::Large, clicks), Some(act));
     }
-    // The small ring is for the course, which the deck does not have yet.
-    assert_eq!(turned(Ring::Small, 1), None);
+    let course = Act::SelectedCourse(-3);
+    assert_eq!(turned(Ring::Small, -3), Some(course));
+    for ring in [Ring::Large, Ring::Small] {
+        let knob = Control::Knob(TwoRings::SettingAndCourse, ring);
+        let pushed = moved(Place::RIGHT, knob, Movement::Press);
+        let on = Display::MultiFunction;
+        let act = Act::PushCourse;
+        assert_eq!(pushed, Some(Hand { on, act }));
+    }
 }
 
 /// [2: SYS-023, SYS-024]

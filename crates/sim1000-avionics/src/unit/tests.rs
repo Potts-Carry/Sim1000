@@ -155,8 +155,8 @@ fn a_key_opens_its_level_and_one_without_work_does_nothing() {
     assert_eq!(first(&unit), "Layout");
     fly(&mut unit, at(46_000), &[]);
     assert_eq!(first(&unit), "CAS");
-    // CAS, CDI, Ident and a blank slot.
-    let unit = after(&keys(&[1, 6, 9, 7]));
+    // CAS, OBS, Ident and a blank slot.
+    let unit = after(&keys(&[1, 5, 9, 7]));
     let idle = after(&[]);
     assert_eq!(unit, idle);
     let [cas, map, .., nearest, _] = idle.shown().softkeys;

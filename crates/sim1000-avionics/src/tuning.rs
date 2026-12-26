@@ -7,8 +7,7 @@
 //!
 //! Both displays tune the same radios, so that this works when either of them has no power.
 //!
-//! Not here yet: the volume, the channels of 8.33 kHz between those of 25, and the box that the source of
-//! the navigation moves.
+//! Not here yet: the volume, and the channels of 8.33 kHz between those of 25.
 
 use core::time::Duration;
 
@@ -16,6 +15,7 @@ use avionics_base::readings::{Kilohertz, Radio, Readings, Unit, UnitKind};
 use avionics_base::time::Time;
 use avionics_base::tuning::{Channels, Tune};
 
+use crate::navigation_source::Source;
 use crate::radios::{ComRadio, Frequencies, NavRadio, Radios, Which};
 use crate::softkeys::Display;
 use crate::unit::told;
@@ -156,6 +156,8 @@ pub(crate) struct Tuning {
     nav: Pair,
     /// Since when the transfer key to talk is held, on the left and on the right.
     held: [Option<Time>; 2],
+    /// What the navigation goes by.
+    source: Source,
 }
 
 impl Tuning {
@@ -220,6 +222,17 @@ impl Tuning {
         }
     }
 
+    /// Hears what the navigation goes by. A radio that this goes over to gets the box.
+    pub(crate) fn go_by(&mut self, source: Source) {
+        if self.source == source {
+            return;
+        }
+        self.source = source;
+        if let Source::Radio(which) = source {
+            self.nav.boxed = which;
+        }
+    }
+
     const fn pair(&mut self, kind: Kind) -> (&mut Pair, Channels) {
         match kind {
             Kind::Com => (&mut self.com, Channels::COM_25),
@@ -258,6 +271,10 @@ impl Tuning {
         nav.first.frequencies = self.nav.first.frequencies();
         nav.second.frequencies = self.nav.second.frequencies();
         nav.tuned = self.nav.boxed;
+        nav.selected = match self.source {
+            Source::Radio(which) => Some(which),
+            Source::Satellites => None,
+        };
         com.first.frequencies = self.com.first.frequencies();
         com.second.frequencies = self.com.second.frequencies();
         com.tuned = self.com.boxed;

@@ -2,9 +2,23 @@
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::{Attitude, Failure};
 use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::navigation_source::Source;
+use sim1000_avionics::radios::Which;
 
 use super::*;
 use crate::seen::{At, Seen, areas, crossed, instrument, is, lines, texts};
+
+/// A display whose navigation goes by a radio, so that nothing of the course is magenta.
+fn by_radio() -> FlightDisplay {
+    let course = Course {
+        source: Source::Radio(Which::First),
+        ..Course::default()
+    };
+    FlightDisplay {
+        course,
+        ..FlightDisplay::default()
+    }
+}
 
 fn told(heading: Reading<Bearing>, track: Reading<Bearing>, turn: f64) -> Vec<Seen> {
     let display = FlightDisplay {
@@ -14,7 +28,7 @@ fn told(heading: Reading<Bearing>, track: Reading<Bearing>, turn: f64) -> Vec<Se
             turn: is(turn),
             ..Attitude::default()
         },
-        ..FlightDisplay::default()
+        ..by_radio()
     };
     instrument(&display, 5)
 }
@@ -184,7 +198,7 @@ fn above_four_degrees_a_second_the_arc_has_a_head_and_grows_no_more() {
 fn without_a_rate_there_is_no_arc() {
     let display = FlightDisplay {
         heading: is(40.0),
-        ..FlightDisplay::default()
+        ..by_radio()
     };
     assert!(areas(&instrument(&display, 5), MAGENTA).is_empty());
 }
@@ -200,9 +214,13 @@ fn without_a_heading_the_box_is_crossed_out_and_the_card_says_no_direction() {
             [left, FIELD.y],
             [right, FIELD.bottom()]
         ));
-        // Only the box of the selected heading keeps its name.
-        let white = texts(&seen, WHITE).into_iter().map(|(text, _)| text);
-        assert_eq!(white.collect::<Vec<_>>(), ["HDG"]);
+        // Only the boxes of what is selected keep their names.
+        let mut white: Vec<_> = texts(&seen, WHITE)
+            .into_iter()
+            .map(|(text, _)| text)
+            .collect();
+        white.sort();
+        assert_eq!(white, ["CRS", "HDG"]);
         assert!(areas(&seen, MAGENTA).is_empty());
         // The ticks stay, all white, with one at the top.
         assert_eq!(ticks(&seen, 135.2, 142.5, 1.6).len(), 36);
@@ -257,7 +275,7 @@ fn the_bug_stands_on_the_card_at_the_selected_heading_and_its_box_is_always_ther
         let display = FlightDisplay {
             heading,
             selected_heading: 174,
-            ..FlightDisplay::default()
+            ..by_radio()
         };
         instrument(&display, 5)
     };
