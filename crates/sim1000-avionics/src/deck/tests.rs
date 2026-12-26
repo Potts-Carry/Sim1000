@@ -6,7 +6,7 @@ use core::num::NonZeroU8;
 use std::vec::Vec;
 
 use avionics_base::readings::{
-    AltimeterSetting, Display as Report, Engine, Message, Range, Reading, Volts,
+    AltimeterSetting, Display as Report, Engine, Heading, Message, Range, Reading, Volts,
 };
 use avionics_base::step::{Events, Of};
 use avionics_base::time::STEP;
@@ -273,21 +273,20 @@ fn a_hand_on_the_other_display_does_nothing_here() {
     assert_eq!(first_label(&deck), "CAS");
 }
 
-/// [2: SYS-027]
+/// [2: SYS-023, SYS-027]
 #[test]
-fn either_display_sets_the_altimeter_while_it_has_power() {
+fn either_display_sets_the_altimeter_and_the_heading_while_it_has_power() {
     let hundredths = |deck: &Deck| match deck.flight_display().unwrap().unit.shown().altimeter {
         AltimeterSetting::InchesOfMercury { hundredths } => hundredths,
         other => panic!("{other:?}"),
     };
-    let hands = Display::ALL.map(|on| Hand {
-        on,
-        act: Act::AltimeterSetting(1),
-    });
+    let acts = [Act::AltimeterSetting(1), Act::SelectedHeading(1)];
+    let hands = Display::ALL.map(|on| acts.map(|act| Hand { on, act }));
+    let hands = hands.concat();
     let mut deck = Deck::default();
     let events = Events::new();
     let mut now = Time::START;
-    for (right, after) in [(28.0, 2_994), (0.0, 2_995)] {
+    for (right, after, heading) in [(28.0, 2_994, 2), (0.0, 2_995, 3)] {
         now = now.after(STEP);
         let report = Report {
             supply: volts(right),
@@ -301,6 +300,31 @@ fn either_display_sets_the_altimeter_while_it_has_power() {
         deck.step(now, HandedOver::new(events.last(), &readings), &hands)
             .unwrap();
         assert_eq!(hundredths(&deck), after);
+        let shown = deck.flight_display().unwrap().unit.shown();
+        assert_eq!(shown.selected_heading, heading);
+    }
+}
+
+/// [2: SYS-024]
+#[test]
+fn a_push_on_either_display_takes_the_present_heading() {
+    let now = Time::START.after(STEP);
+    let heading = Heading {
+        magnetic: Reading::measured(143.0, Range::new(0.0, 360.0).unwrap()),
+        ..Heading::default()
+    };
+    let heading = [Message::measured(now, UnitKind::Attitude, 1, heading)];
+    let readings = Readings {
+        heading: &heading,
+        ..Readings::NONE
+    };
+    for on in Display::ALL {
+        let mut deck = Deck::default();
+        let act = Act::PushHeading;
+        let handed = HandedOver::new(Events::new().last(), &readings);
+        deck.step(now, handed, &[Hand { on, act }]).unwrap();
+        let shown = deck.flight_display().unwrap().unit.shown();
+        assert_eq!(shown.selected_heading, 143, "{on:?}");
     }
 }
 

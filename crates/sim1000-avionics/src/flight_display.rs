@@ -52,6 +52,8 @@ pub struct FlightDisplay {
     pub com_radios: Radios<ComRadio>,
     /// What is flown now, and the way to its end.
     pub navigation: NavigationStatus,
+    /// The heading that the crew has selected, in whole degrees from 1 to 360 from magnetic north.
+    pub selected_heading: u16,
     /// The window with the messages of the system, if it is open.
     pub alerts: Option<AlertsWindow>,
     /// The labels of the softkeys, which `Levels::row` gives.

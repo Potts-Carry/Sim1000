@@ -49,6 +49,25 @@ fn the_large_ring_of_the_setting_knob_turns_the_setting() {
     assert_eq!(turned(Ring::Small, 1), None);
 }
 
+/// [2: SYS-023, SYS-024]
+#[test]
+fn the_knob_of_the_heading_turns_and_can_be_pushed_on_either_display() {
+    for (place, on) in [
+        (Place::LEFT, Display::Flight),
+        (Place::RIGHT, Display::MultiFunction),
+    ] {
+        let does = |movement| {
+            moved(place, Control::Key(Key::Heading), movement).map(|hand| (hand.on, hand.act))
+        };
+        assert_eq!(
+            does(Movement::Turn(-3)),
+            Some((on, Act::SelectedHeading(-3)))
+        );
+        assert_eq!(does(Movement::Press), Some((on, Act::PushHeading)));
+        assert_eq!(does(Movement::Release), None);
+    }
+}
+
 /// [2: SYS-048]
 #[test]
 fn both_rings_of_the_knob_for_the_pages_are_heard() {

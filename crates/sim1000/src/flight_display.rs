@@ -72,6 +72,7 @@ impl FlightFace {
         let compass = instrument(&mut self.buffers, compass::FIELD, |canvas| {
             let shown = compass::Shown {
                 heading: shown.heading,
+                selected: shown.selected_heading,
                 track: shown.track,
                 turn: shown.attitude.turn,
             };
