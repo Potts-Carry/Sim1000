@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 //! The units of this flight deck, which go on together, a step at a time.
-//!
-//! So far the flight display has one. The other display is dark.
 
 use avionics_base::readings::{Readings, UnitKind};
 use avionics_base::step::{Clock, Event, Gate, HandedOver, Happening, OtherNumber, StepError};
 use avionics_base::time::Time;
 
+use crate::multi_function_unit::MultiFunctionUnit;
+use crate::pages::PagesError;
 use crate::softkeys::{Display, SoftkeysError};
 use crate::unit::{self, Act, FlightUnit};
 
@@ -35,6 +35,9 @@ pub enum DeckError {
     /// The step was taken, and there are no softkeys.
     #[error(transparent)]
     Softkeys(#[from] SoftkeysError),
+    /// The step was taken, and the multi-function display may have another page than it should.
+    #[error(transparent)]
+    Pages(#[from] PagesError),
 }
 
 /// The units. A copy goes on as the original does, so a host that takes a flight back keeps copies.
@@ -42,32 +45,68 @@ pub enum DeckError {
 pub struct Deck {
     clock: Clock,
     gate: Gate,
-    flight: Place,
+    flight: Place<FlightUnit>,
+    multi_function: Place<MultiFunctionUnit>,
     paused: bool,
 }
 
 /// Where a display is built in.
-#[derive(Debug, Clone, PartialEq, Default)]
-struct Place {
+#[derive(Debug, Clone, PartialEq)]
+struct Place<U> {
     /// None without power.
-    unit: Option<FlightUnit>,
+    unit: Option<U>,
     steps: u64,
+}
+
+impl<U> Default for Place<U> {
+    fn default() -> Self {
+        let (unit, steps) = (None, 0);
+        Self { unit, steps }
+    }
 }
 
 /// A display that has power.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Running<'a> {
+pub struct Running<'a, U = FlightUnit> {
     /// What it knows and shows.
-    pub unit: &'a FlightUnit,
+    pub unit: &'a U,
     /// How many steps the units in its place have taken. It goes on when one gets its power back. When
     /// it stands still and the deck is not [paused](Deck::is_paused), nothing works there and the picture
     /// is not to be believed.
     pub steps: u64,
 }
 
+impl<U> Place<U> {
+    /// The unit that takes the next step: the one that is there, or a `new` one. There is none without
+    /// `power`.
+    fn next(&mut self, power: bool, new: impl FnOnce() -> U) -> Option<&mut U> {
+        if !power {
+            self.unit = None;
+            return None;
+        }
+        self.steps = self.steps.wrapping_add(1);
+        Some(self.unit.get_or_insert_with(new))
+    }
+
+    fn running(&self) -> Option<Running<'_, U>> {
+        let steps = self.steps;
+        self.unit.as_ref().map(|unit| Running { unit, steps })
+    }
+}
+
+/// Whether the display of this number has power at `now`. Of one whose supply nobody knows it is not
+/// known that it has none.
+fn has_power(readings: &Readings<'_>, number: u8, now: Time) -> bool {
+    let display = unit::told(readings.displays, UnitKind::Display, number, now);
+    display
+        .supply
+        .valid()
+        .is_none_or(|supply| supply.0 >= LEAST_V)
+}
+
 impl Deck {
-    /// Goes on to `now`: with what the units of the aircraft say, handed over since the last event, and with what the crew has done since the last
-    /// step, the first of it first.
+    /// Goes on to `now`: with what the units of the aircraft say, handed over since the last event, and
+    /// with what the crew has done since the last step, the first of it first.
     ///
     /// A display without power forgets everything and begins anew when the power is back. What a hand
     /// does on it is lost.
@@ -80,22 +119,22 @@ impl Deck {
         let readings = self.gate.take(handed)?;
         self.clock.tick(now)?;
         self.paused = false;
-        let display = unit::told(readings.displays, UnitKind::Display, 1, now);
-        // Of a display whose supply nobody knows it is not known that it has none.
-        if display
-            .supply
-            .valid()
-            .is_some_and(|supply| supply.0 < LEAST_V)
-        {
-            self.flight.unit = None;
-            return Ok(());
+        let power = Display::ALL.map(|which| has_power(readings, which.number(), now));
+        let [flight, multi_function] = power;
+        let on = |which| {
+            let its = hands.iter().filter(move |hand| hand.on == which);
+            its.map(|hand| hand.act)
+        };
+        let mut went = Ok(());
+        if let Some(unit) = self.flight.next(flight, || FlightUnit::new(now)) {
+            let step = unit.step(now, readings, on(Display::Flight));
+            went = step.map_err(DeckError::from);
         }
-        let place = &mut self.flight;
-        let unit = place.unit.get_or_insert_with(|| FlightUnit::new(now));
-        place.steps = place.steps.wrapping_add(1);
-        let on_it = hands.iter().filter(|hand| hand.on == Display::Flight);
-        unit.step(now, readings, on_it.map(|hand| hand.act))?;
-        Ok(())
+        let place = &mut self.multi_function;
+        if let Some(unit) = place.next(multi_function, || MultiFunctionUnit::new(now)) {
+            went = went.and(unit.step(now, readings, on(Display::MultiFunction)));
+        }
+        went
     }
 
     /// Hears that the simulation stands still. Nothing changes, and the pictures stay true, until the
@@ -120,15 +159,16 @@ impl Deck {
         Ok(())
     }
 
-    /// The display `which`, if it is there and has power.
+    /// The flight display, if it has power.
     #[must_use]
-    pub fn display(&self, which: Display) -> Option<Running<'_>> {
-        let place = match which {
-            Display::Flight => &self.flight,
-            Display::MultiFunction => return None,
-        };
-        let steps = place.steps;
-        place.unit.as_ref().map(|unit| Running { unit, steps })
+    pub fn flight_display(&self) -> Option<Running<'_>> {
+        self.flight.running()
+    }
+
+    /// The multi-function display, if it has power.
+    #[must_use]
+    pub fn multi_function_display(&self) -> Option<Running<'_, MultiFunctionUnit>> {
+        self.multi_function.running()
     }
 }
 

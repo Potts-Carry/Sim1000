@@ -40,6 +40,14 @@ impl Display {
             Self::MultiFunction => "MFD",
         }
     }
+
+    /// Its number among the units of its kind, from the left.
+    pub const fn number(self) -> u8 {
+        match self {
+            Self::Flight => 1,
+            Self::MultiFunction => 2,
+        }
+    }
 }
 
 /// What a press does.
@@ -123,6 +131,19 @@ pub enum SoftkeysError {
 /// Every softkey, level by level from the left.
 pub fn keys() -> Result<impl Iterator<Item = Result<Key<'static>, SoftkeysError>>, SoftkeysError> {
     read(include_str!("../data/softkeys.tsv"))
+}
+
+/// The page of the multi-function display with this group and name, as [`Key::page`] has it. A page
+/// without softkeys of its own is its name alone, which no key has.
+pub fn page_with_keys(group: &str, name: &'static str) -> Result<&'static str, SoftkeysError> {
+    for key in keys()? {
+        if let Some(page) = key?.page
+            && page.split_once(" - ") == Some((group, name))
+        {
+            return Ok(page);
+        }
+    }
+    Ok(name)
 }
 
 fn read(text: &str) -> Result<impl Iterator<Item = Result<Key<'_>, SoftkeysError>>, SoftkeysError> {

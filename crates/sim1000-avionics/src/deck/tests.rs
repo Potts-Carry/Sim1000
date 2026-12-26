@@ -28,13 +28,13 @@ fn softkey(slot: u8) -> Hand {
 }
 
 fn first_label(deck: &Deck) -> &'static str {
-    let unit = deck.display(Display::Flight).unwrap().unit;
+    let unit = deck.flight_display().unwrap().unit;
     let [first, ..] = unit.shown().softkeys;
     first.unwrap().label
 }
 
 fn steps(deck: &Deck) -> u64 {
-    deck.display(Display::Flight).unwrap().steps
+    deck.flight_display().unwrap().steps
 }
 
 /// What the flight display says of its supply at `now`.
@@ -60,7 +60,7 @@ fn with(deck: &mut Deck, now: &mut Time, supply: Reading<Volts>) -> Option<(&'st
     };
     let handed = HandedOver::new(Events::new().last(), &readings);
     deck.step(*now, handed, &[softkey(2)]).unwrap();
-    let running = deck.display(Display::Flight);
+    let running = deck.flight_display();
     running.map(|_| (first_label(deck), steps(deck)))
 }
 
@@ -98,7 +98,54 @@ fn the_supply_of_another_display_is_not_that_of_this_one() {
     };
     deck.step(now, HandedOver::new(Events::new().last(), &readings), &[])
         .unwrap();
-    assert!(deck.display(Display::Flight).is_some());
+    assert!(deck.flight_display().is_some());
+}
+
+/// [2: SYS-001]
+#[test]
+fn each_display_has_its_own_supply_and_its_own_hands() {
+    let mut deck = Deck::default();
+    let now = Time::START.after(STEP);
+    let supplies = |[left, right]: [f64; 2]| {
+        [(1, left), (2, right)].map(|(number, value)| {
+            let report = Report {
+                supply: volts(value),
+                ..Report::default()
+            };
+            Message::measured(now, UnitKind::Display, number, report)
+        })
+    };
+    let hand = Hand {
+        on: Display::MultiFunction,
+        act: Act::Softkey(3),
+    };
+    let events = Events::new();
+    for (step, supplied) in [[0.0, 28.0], [28.0, 28.0], [28.0, 0.0]]
+        .into_iter()
+        .enumerate()
+    {
+        let displays = supplies(supplied);
+        let readings = Readings {
+            displays: &displays,
+            ..Readings::NONE
+        };
+        let later = now.after(STEP * u32::try_from(step).unwrap());
+        // The key is pressed in the first step alone.
+        let hands: &[Hand] = if step == 0 { &[hand] } else { &[] };
+        deck.step(later, HandedOver::new(events.last(), &readings), hands)
+            .unwrap();
+        let [left, right] = supplied.map(|volts| volts > 0.0);
+        assert_eq!(deck.flight_display().is_some(), left);
+        let running = deck.multi_function_display();
+        assert_eq!(running.is_some(), right);
+        if let Some(running) = running {
+            // The third key opens a level there.
+            let [first, ..] = running.unit.shown().softkeys;
+            assert_eq!(first.unwrap().label, "Traffic");
+            assert_eq!(running.steps, step as u64 + 1);
+        }
+    }
+    assert_eq!(first_label(&deck), "CAS");
 }
 
 #[test]
@@ -163,8 +210,7 @@ fn a_pause_holds_until_the_next_step() {
     let mut deck = Deck::default();
     let now = go_on(&mut deck, Time::START, 2, &events);
     assert!(!deck.is_paused());
-    let shown =
-        |deck: &Deck| -> FlightDisplay { *deck.display(Display::Flight).unwrap().unit.shown() };
+    let shown = |deck: &Deck| -> FlightDisplay { *deck.flight_display().unwrap().unit.shown() };
     let before = shown(&deck);
     deck.pause();
     assert!(deck.is_paused());
@@ -184,5 +230,4 @@ fn a_hand_on_the_other_display_does_nothing_here() {
     let handed = HandedOver::new(Events::new().last(), &nothing);
     deck.step(Time::START.after(STEP), handed, &[hand]).unwrap();
     assert_eq!(first_label(&deck), "CAS");
-    assert_eq!(deck.display(Display::MultiFunction), None);
 }

@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What the unit of the multi-function display knows and remembers, step by step.
+//!
+//! Not here yet: the page with which it starts, what stands on the pages, the engine strip, the cursor,
+//! and what is said for the unit of the flight display. A page without contents has its title.
+
+use core::time::Duration;
+
+use avionics_base::readings::Readings;
+use avionics_base::time::Time;
+
+use crate::deck::DeckError;
+use crate::multi_function_display::{Datum, MultiFunctionDisplay, PageNames};
+use crate::pages::{Group, PagesError, Title, pages};
+use crate::softkeys::levels::{KeyState, Levels};
+use crate::softkeys::{Display, Key, Kind, page_with_keys};
+use crate::unit::{Act, track, tune};
+
+/// How long the window of the page groups stays after the last click. The crew will choose from two to
+/// ten seconds; 02177-03b#fig-1-14 shows this one.
+pub const WINDOW_TIME: Duration = Duration::from_secs(3);
+
+/// The key that is there and dead without charts.
+const CHARTS_KEY: &str = "Charts";
+
+/// The unit of the multi-function display.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MultiFunctionUnit {
+    shown: MultiFunctionDisplay,
+    levels: Levels,
+    /// The last click of the knob, for as long as the window is open.
+    turned: Option<Time>,
+}
+
+impl MultiFunctionUnit {
+    /// A unit that gets its power `now`. It has no page before its first step.
+    #[must_use]
+    pub fn new(now: Time) -> Self {
+        Self {
+            shown: MultiFunctionDisplay::default(),
+            levels: Levels::new(Display::MultiFunction, "", now),
+            turned: None,
+        }
+    }
+
+    /// What its screen shows.
+    #[must_use]
+    pub const fn shown(&self) -> &MultiFunctionDisplay {
+        &self.shown
+    }
+
+    /// Goes on to what the units say at `now`, after the crew has done `acts`, the first of them first.
+    ///
+    /// There is an error only when a table in the build cannot be used. Everything else is up to date
+    /// then too.
+    pub fn step(
+        &mut self,
+        now: Time,
+        readings: &Readings<'_>,
+        acts: impl IntoIterator<Item = Act>,
+    ) -> Result<(), DeckError> {
+        let mut went = self.begin(now);
+        went = went.and(self.levels.advance(now).map_err(DeckError::from));
+        self.close_window(now);
+        for act in acts {
+            let done = match act {
+                Act::Softkey(slot) => self.press(slot, now),
+                Act::LargeFms(clicks) => self.turn(clicks, now, Self::go_to_group),
+                Act::SmallFms(clicks) => self.turn(clicks, now, Self::go_to_page),
+                Act::AltimeterSetting(_) => Ok(()),
+            };
+            went = went.and(done);
+        }
+        self.read(now, readings);
+        let names = self.turned.map(|_| self.names()).transpose();
+        self.shown.window = names.unwrap_or_default();
+        let row = self.levels.row(state);
+        self.shown.softkeys = row.unwrap_or_default();
+        went.and(names.map(|_| ()).map_err(DeckError::from))
+            .and(row.map(|_| ()).map_err(DeckError::from))
+    }
+
+    /// Goes to the first page of all when there is none yet.
+    fn begin(&mut self, now: Time) -> Result<(), DeckError> {
+        if self.shown.page.is_empty() {
+            self.open(self.first(Group::Map)?, now)?;
+        }
+        Ok(())
+    }
+
+    fn read(&mut self, now: Time, readings: &Readings<'_>) {
+        let shown = &mut self.shown;
+        tune(
+            &mut shown.navigation_radios,
+            &mut shown.com_radios,
+            readings,
+            now,
+        );
+        let (track, ground_speed) = track(readings, now);
+        for datum in &mut shown.data {
+            match datum {
+                Datum::GroundSpeed(speed) => *speed = ground_speed,
+                Datum::Track(shown) => *shown = track,
+                Datum::DesiredTrack(_) | Datum::TimeEnroute => {}
+            }
+        }
+    }
+
+    fn press(&mut self, slot: u8, now: Time) -> Result<(), DeckError> {
+        self.levels.press(slot, now, state)?;
+        Ok(())
+    }
+
+    /// Closes the window when its time is over. When the clock was set back the time begins anew.
+    fn close_window(&mut self, now: Time) {
+        self.turned = self
+            .turned
+            .map(|turned| turned.min(now))
+            .filter(|turned| now.since(*turned).unwrap_or_default() < WINDOW_TIME);
+    }
+
+    /// Turns the knob. The first click opens the window and does nothing else.
+    fn turn(
+        &mut self,
+        clicks: i8,
+        now: Time,
+        go: impl FnOnce(&mut Self, i8, Time) -> Result<(), DeckError>,
+    ) -> Result<(), DeckError> {
+        if clicks == 0 {
+            return Ok(());
+        }
+        let opens = self.turned.replace(now).is_none();
+        let left = if opens {
+            clicks.saturating_sub(clicks.signum())
+        } else {
+            clicks
+        };
+        if left == 0 {
+            return Ok(());
+        }
+        go(self, left, now)
+    }
+
+    /// Goes so many groups to the right, to the first page there. After the last group there is none.
+    /// Basis: assumed; the original does not say what lies beyond the last one, nor which page of a group comes.
+    fn go_to_group(&mut self, clicks: i8, now: Time) -> Result<(), DeckError> {
+        let mut groups = Group::ALL.iter();
+        let place = groups.position(|group| *group == self.shown.group);
+        let last = Group::ALL.len().saturating_sub(1);
+        let to = moved(place.unwrap_or_default(), clicks, last);
+        match Group::ALL.get(to) {
+            Some(group) if *group != self.shown.group => self.open(self.first(*group)?, now),
+            _ => Ok(()),
+        }
+    }
+
+    /// Goes so many pages down the list. After the last page there is none. Basis: assumed, as that of
+    /// the groups.
+    fn go_to_page(&mut self, clicks: i8, now: Time) -> Result<(), DeckError> {
+        let mut place = 0;
+        let mut last = 0;
+        for (number, page) in pages(self.shown.group, is_installed)?.enumerate() {
+            if page?.page == self.shown.page {
+                place = number;
+            }
+            last = number;
+        }
+        let to = moved(place, clicks, last);
+        match pages(self.shown.group, is_installed)?.nth(to) {
+            Some(page) => self.open(Some(page?), now),
+            None => Ok(()),
+        }
+    }
+
+    /// The first page of a group.
+    fn first(&self, group: Group) -> Result<Option<Title<'static>>, PagesError> {
+        pages(group, is_installed)?.next().transpose()
+    }
+
+    /// Opens a page with the first level of its softkeys. The page that is open stays as it is.
+    fn open(&mut self, page: Option<Title<'static>>, now: Time) -> Result<(), DeckError> {
+        let Some(to) = page else {
+            return Ok(());
+        };
+        self.shown.group = to.group;
+        self.shown.page = to.page;
+        self.shown.title = to.title;
+        self.levels
+            .turn_to(page_with_keys(to.group.name(), to.page)?, now);
+        Ok(())
+    }
+
+    /// The names of the pages of the group.
+    fn names(&self) -> Result<PageNames, PagesError> {
+        let mut names = PageNames::default();
+        for (page, name) in pages(self.shown.group, is_installed)?.zip(&mut names) {
+            *name = Some(page?.page);
+        }
+        Ok(names)
+    }
+}
+
+/// `clicks` from `place`, but not beyond the first and the `last`.
+fn moved(place: usize, clicks: i8, last: usize) -> usize {
+    place.saturating_add_signed(isize::from(clicks)).min(last)
+}
+
+/// Nothing that is an option is installed yet.
+const fn is_installed(_option: &str) -> bool {
+    false
+}
+
+/// How a key stands.
+fn state(key: &Key<'_>) -> KeyState {
+    match (key.label, key.kind) {
+        _ if key.needs.is_some_and(|option| !is_installed(option)) => KeyState::Missing,
+        (CHARTS_KEY, _) => KeyState::Unavailable,
+        (_, Kind::Level(_)) => KeyState::Ready,
+        _ => KeyState::Unavailable,
+    }
+}
+
+#[cfg(test)]
+mod tests;

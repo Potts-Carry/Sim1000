@@ -7,7 +7,6 @@ use avionics_base::step::{Event, Events, HandedOver, Pacer, Steps};
 use avionics_base::time::Time;
 use cockpit_link::Power;
 use sim1000_avionics::deck::{Deck, DeckError, Hand, Running};
-use sim1000_avionics::softkeys::Display;
 
 /// What the bus of this aircraft should have, for a cockpit that tells only a share of it. Basis: assumed.
 pub const NOMINAL_V: f64 = 28.0;
@@ -120,7 +119,7 @@ impl<O: Observation> Beside<O> {
     /// The display on the left, if it has power.
     #[must_use]
     pub fn left(&self) -> Option<Running<'_>> {
-        self.deck.display(Display::Flight)
+        self.deck.flight_display()
     }
 
     fn step(&mut self, steps: Steps) -> Result<(), DeckError> {
