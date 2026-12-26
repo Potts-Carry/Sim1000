@@ -6,9 +6,14 @@
 //! errors of their own, and the world around it. Neither is taken: the shared adapter makes messages of
 //! what the sensors measure, and nothing else goes on from here.
 
-use avionics_base::readings::{Quantity, Range};
+use std::cell::Cell;
+use std::num::NonZeroU8;
+use std::rc::Rc;
+use std::time::Duration;
+
+use avionics_base::readings::{Celsius, Quantity, Range};
 use avionics_base::time::STEP;
-use avionics_simulate::{Ranges, Sensors, instant};
+use avionics_simulate::{EngineSensors, Powerplant, Ranges, Sensors, instant};
 use sim_avionics_bay::{InstalledAvionics, PanelKey, Readings, ServoDemand, Units};
 use sim_core::{TICKS_PER_SECOND, TickSpan};
 
@@ -37,6 +42,27 @@ const RANGES: Ranges = Ranges {
     ground_speed: range(0.0, 1_000.0),
 };
 
+/// What an exhaust or oil can be measured at.
+const HOT: Range<Celsius> = range(-60.0, 1_200.0);
+
+/// The engine and the two tanks, with the sensors that the engine strip shows, and with the ranges that they
+/// have beside the other simulator. The simulator has one temperature of the exhaust and does not say of
+/// which cylinder; here it is that of the first. Basis: assumed.
+const POWERPLANT: Powerplant = Powerplant {
+    engines: 1,
+    each: EngineSensors {
+        speed: Some(range(0.0, 5_000.0)),
+        oil_pressure: Some(range(0.0, 200.0)),
+        oil_temperature: Some(HOT),
+        fuel_flow: Some(range(0.0, 400.0)),
+        cylinder: Some(NonZeroU8::MIN),
+        exhaust: Some(HOT),
+        ..EngineSensors::NONE
+    },
+    tanks: 2,
+    fuel: Some(range(0.0, 400.0)),
+};
+
 /// From one end to the other, in whatever order they come. Ends that are no numbers do not compile in a
 /// constant, since turning them round never ends.
 const fn range<Q: Quantity>(one: f64, other: f64) -> Range<Q> {
@@ -47,9 +73,13 @@ const fn range<Q: Quantity>(one: f64, other: f64) -> Range<Q> {
 }
 
 impl Set {
-    /// A set that has just got its power.
-    pub(crate) fn switched_on() -> Self {
-        Self::with(Sensors::new(UNITS, RANGES))
+    /// A set that has just got its power, in an aircraft whose engine has been `in_service` for so long. The
+    /// set writes there how it ages.
+    pub(crate) fn switched_on(in_service: Rc<Cell<Duration>>) -> Self {
+        Self::with(
+            Sensors::new(UNITS, RANGES).with_powerplant(POWERPLANT),
+            in_service,
+        )
     }
 }
 
@@ -93,13 +123,14 @@ impl InstalledAvionics for Set {
 }
 
 /// Steps `set` at `now` in an aircraft whose units have `attitude` and `air`, and whose receiver has
-/// found nothing.
+/// found nothing. Its engine and the rest of the airframe are as in `airframe`.
 #[cfg(test)]
 pub(crate) fn step_with(
-    set: &mut Set,
+    set: &mut dyn InstalledAvionics,
     now: sim_core::SimInstant,
     attitude: Option<sim_core::StampedReading<sim_avionics_bay::Attitude>>,
     air: Option<sim_core::StampedReading<sim_avionics_bay::AirData>>,
+    airframe: &sim_core::AirframeArticulation,
 ) {
     let calm = sim_atmosphere::StandardAtmosphere;
     let _: ServoDemand = set.step(&Readings {
@@ -108,7 +139,7 @@ pub(crate) fn step_with(
         attitudes: &[attitude],
         air: &[air],
         standby: &[],
-        airframe: &sim_core::AirframeArticulation::default(),
+        airframe,
         airframe_at: now,
         antenna: sim_navaids::Listener {
             at: now,

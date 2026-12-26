@@ -4,6 +4,7 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::time::Duration;
 
 use avionics_base::step::{EventNumber, Events, HandedOver, Happening, Of};
 use avionics_base::time::Time;
@@ -33,25 +34,33 @@ pub struct Set {
 }
 
 /// What a set and all copies of it have in common. A flight that is taken back does not take it back.
-#[derive(Default)]
 struct Shared {
     /// The instant of the last step that any of them took.
     last: Cell<Time>,
     events: Cell<Events>,
     /// The log has been told that a step went wrong, and none has gone well since.
     told: Cell<bool>,
+    /// How long the engine has been in service, by the last step that any of them took. The next set of the
+    /// same maker goes on from here.
+    in_service: Rc<Cell<Duration>>,
 }
 
 impl Set {
-    /// A set that has just got its power, with these `sensors`.
-    pub(crate) fn with(sensors: Sensors) -> Self {
+    /// A set that has just got its power, with these `sensors`, in an aircraft whose engine has been
+    /// `in_service` for so long.
+    pub(crate) fn with(sensors: Sensors, in_service: Rc<Cell<Duration>>) -> Self {
         Self {
-            deck: Deck::default(),
+            deck: Deck::with_engine(in_service.get()),
             sensors,
             hands: Vec::new(),
             now: Time::START,
             heard: Events::new().last(),
-            shared: Rc::default(),
+            shared: Rc::new(Shared {
+                last: Cell::default(),
+                events: Cell::default(),
+                told: Cell::default(),
+                in_service,
+            }),
         }
     }
 
@@ -88,6 +97,7 @@ impl Set {
         });
         self.now = now;
         self.shared.last.set(now);
+        self.shared.in_service.set(self.deck.engine_in_service());
         let had_trouble = self.shared.told.replace(went.is_err());
         if let (Err(why), false) = (went, had_trouble) {
             error!(%why, "the avionics missed a step or a part of it");

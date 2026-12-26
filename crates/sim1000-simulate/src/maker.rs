@@ -2,6 +2,10 @@
 // Copyright (C) 2026 Fang Luo
 //! Which aircraft this deck is for.
 
+use std::cell::Cell;
+use std::rc::Rc;
+use std::time::Duration;
+
 use sim_avionics_bay::{AvionicsMaker, InstalledAvionics, PowerOn, Tail};
 
 use crate::Set;
@@ -12,8 +16,13 @@ const AIRCRAFT: &str = "sim1000-light-single";
 
 /// Installs this deck. That aircraft tells nothing of its electric system, so the displays have power
 /// for as long as the set is switched on.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct Maker;
+///
+/// The engine starts new with the maker and ages from one set to the next: its hours belong to the aircraft,
+/// and are not lost when the avionics are switched off.
+#[derive(Debug, Clone, Default)]
+pub struct Maker {
+    in_service: Rc<Cell<Duration>>,
+}
 
 impl AvionicsMaker for Maker {
     fn fits(&self, tail: &Tail<'_>) -> bool {
@@ -21,18 +30,24 @@ impl AvionicsMaker for Maker {
     }
 
     fn switch_on(&self, _tail: &Tail<'_>, _power: PowerOn) -> Box<dyn InstalledAvionics> {
-        Box::new(Set::switched_on())
+        Box::new(Set::switched_on(Rc::clone(&self.in_service)))
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::any::Any;
+    use std::sync::Arc;
+
+    use sim_avionics_bay::Ground;
+
     use super::*;
+    use crate::sensed::tests::run_engine;
 
     #[test]
     fn it_fits_the_aircraft_with_the_screens_and_no_other() {
         let fits = |aircraft| {
-            Maker.fits(&Tail {
+            Maker::default().fits(&Tail {
                 aircraft,
                 livery: "plain",
                 registration: "",
@@ -41,5 +56,33 @@ mod tests {
         assert!(fits(sim1000_aircraft::ID));
         // The one with the dials.
         assert!(!fits("c172s"));
+    }
+
+    #[test]
+    fn the_hours_of_the_engine_outlast_the_set() {
+        let maker = Maker::default();
+        let tail = Tail {
+            aircraft: sim1000_aircraft::ID,
+            livery: "plain",
+            registration: "",
+        };
+        let hours = |from: u64| {
+            let power = PowerOn {
+                on_for_s: 0.0,
+                ground: Ground::new(|_| None),
+                signals: Arc::default(),
+                takes: Arc::default(),
+            };
+            let mut set = maker.switch_on(&tail, power);
+            for step in from..from + 3 {
+                run_engine(set.as_mut(), step * 20, 2_300.0);
+            }
+            let set: &dyn Any = set.as_ref();
+            let set: &Set = set.downcast_ref().unwrap();
+            set.deck().engine_in_service()
+        };
+        // The first step of a set has none before it.
+        assert_eq!(hours(1), Duration::from_millis(40));
+        assert_eq!(hours(11), Duration::from_millis(80));
     }
 }

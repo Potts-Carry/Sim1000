@@ -4,7 +4,7 @@ use avionics_base::time::STEP;
 use sim_avionics_bay::{AirData, InstalledAvionics, PanelKey};
 
 use super::*;
-use crate::sensed::tests::{AIR, LIES, fly as step_at, shown};
+use crate::sensed::tests::{AIR, LIES, fly as step_at, run_engine, shown};
 
 /// Takes `steps` steps of a level flight in which the pressure falls.
 pub(crate) fn fly(set: &mut Set, steps: u32) {
@@ -24,7 +24,7 @@ fn steps(set: &Set) -> u64 {
 
 #[test]
 fn a_set_goes_by_the_clock_of_the_simulator() {
-    let mut set = Set::switched_on();
+    let mut set = Set::switched_on(Rc::default());
     for millis in [3_600_000, 3_600_020] {
         step_at(&mut set, millis, Some(LIES), Some(AIR));
         assert_eq!(set.now, Time::from_micros(millis * 1_000));
@@ -35,7 +35,7 @@ fn a_set_goes_by_the_clock_of_the_simulator() {
 
 #[test]
 fn a_copy_goes_on_exactly_as_the_set_does() {
-    let mut set = Set::switched_on();
+    let mut set = Set::switched_on(Rc::default());
     fly(&mut set, 3);
     set.press(PanelKey::BaroUp);
     let mut copy = set.clone();
@@ -47,7 +47,7 @@ fn a_copy_goes_on_exactly_as_the_set_does() {
 
 #[test]
 fn a_flight_that_is_taken_back_goes_on_and_is_heard_of_once() {
-    let mut set = Set::switched_on();
+    let mut set = Set::switched_on(Rc::default());
     fly(&mut set, 3);
     let kept = set.clone();
     set.press(PanelKey::BaroUp);
@@ -70,7 +70,7 @@ fn a_flight_that_is_taken_back_goes_on_and_is_heard_of_once() {
 
 #[test]
 fn a_step_that_does_not_follow_is_no_step() {
-    let mut set = Set::switched_on();
+    let mut set = Set::switched_on(Rc::default());
     fly(&mut set, 3);
     let before = shown(&set);
     step_at(&mut set, 60, None, None);
@@ -79,9 +79,26 @@ fn a_step_that_does_not_follow_is_no_step() {
 
 #[test]
 fn more_hands_than_there_can_be_are_lost() {
-    let mut set = Set::switched_on();
+    let mut set = Set::switched_on(Rc::default());
     for _ in 0..100 {
         set.press(PanelKey::BaroUp);
     }
     assert_eq!(set.hands.len(), MOST_HANDS);
+}
+
+/// Time that is taken back has not aged the engine.
+#[test]
+fn the_engine_ages_with_the_flight_that_goes_on() {
+    let hours = Rc::new(Cell::new(Duration::from_secs(3_600)));
+    let mut set = Set::switched_on(Rc::clone(&hours));
+    let run = |set: &mut Set, steps: std::ops::Range<u64>| {
+        for step in steps {
+            run_engine(set, step * 20, 2_300.0);
+        }
+        hours.get().checked_sub(Duration::from_secs(3_600)).unwrap()
+    };
+    assert_eq!(run(&mut set, 1..4), Duration::from_millis(40));
+    let mut kept = set.clone();
+    assert_eq!(run(&mut set, 4..9), Duration::from_millis(140));
+    assert_eq!(run(&mut kept, 4..6), Duration::from_millis(80));
 }
