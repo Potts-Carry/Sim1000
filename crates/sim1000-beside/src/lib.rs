@@ -11,11 +11,15 @@
 
 pub mod arguments;
 mod card;
+mod engine_hours;
 mod flight;
+#[cfg(test)]
+mod folder;
 mod journal;
 pub mod pane;
 pub mod window;
 mod xplane;
 
 pub use card::{Card, CardError};
+pub use engine_hours::EngineHoursError;
 pub use flight::{FlightError, fly_blocking};
