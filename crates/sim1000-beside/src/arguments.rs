@@ -11,7 +11,7 @@ use sim1000_avionics::softkeys::Display;
 pub const USAGE: &str = "\
 sim1000 [--xplane 127.0.0.1:49000] [--cockpit 127.0.0.1:48100] [--window] [--window-right]
         [--instants]
-        [--engine-hours FILE]
+        [--engine-hours FILE] [--user-waypoints FILE]
 
   --xplane        where X-Plane listens
   --cockpit       where the plugin in the cockpit calls this program
@@ -20,6 +20,8 @@ sim1000 [--xplane 127.0.0.1:49000] [--cockpit 127.0.0.1:48100] [--window] [--win
   --instants      for measuring: the log says when a key was heard and when its picture was sent
   --engine-hours  keeps how long the engine has been in service, as whole seconds, in this file. Without it
                   the engine is new at every start
+  --user-waypoints  keeps the waypoints that the crew makes in this file, but for the temporary ones: a line
+                  for each with its name, latitude, longitude and comment. Without it they end with the program
 
 In a window the mouse presses the softkeys, and so do F1 to F12. The arrows up and down turn the altimeter
 knob. The arrows left and right turn the large ring of the knob for the pages, page up and down the small one;
@@ -46,6 +48,8 @@ pub struct Arguments {
     pub instants: bool,
     /// The file with the time that the engine has been in service.
     pub engine_hours: Option<PathBuf>,
+    /// The file with the waypoints of the crew.
+    pub user_waypoints: Option<PathBuf>,
 }
 
 impl Arguments {
@@ -64,6 +68,7 @@ impl Default for Arguments {
             windows: [false; 2],
             instants: false,
             engine_hours: None,
+            user_waypoints: None,
         }
     }
 }
@@ -112,10 +117,15 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageErr
                 arguments.instants = true;
                 continue;
             }
-            "--engine-hours" => {
+            "--engine-hours" | "--user-waypoints" => {
                 // Another option is no name of a file.
                 let file = words.next().filter(|word| !word.starts_with("--"));
-                arguments.engine_hours = Some(file.ok_or(UsageError::File(option))?.into());
+                let place = if option == "--engine-hours" {
+                    &mut arguments.engine_hours
+                } else {
+                    &mut arguments.user_waypoints
+                };
+                *place = Some(file.ok_or(UsageError::File(option))?.into());
                 continue;
             }
             "--help" | "-h" => return Ok(Wanted::Help),

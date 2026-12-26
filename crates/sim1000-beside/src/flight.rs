@@ -15,6 +15,7 @@ use crate::arguments::Arguments;
 use crate::engine_hours::{EngineHours, EngineHoursError};
 use crate::journal::Journal;
 use crate::pane::Pane;
+use crate::user_waypoints::{UserWaypoints, UserWaypointsError};
 use crate::xplane::{self, Seen};
 
 /// The least time between two pictures.
@@ -35,9 +36,18 @@ pub enum FlightError {
     /// The file with the time of the engine in service cannot be used.
     #[error("the time of the engine in service is not known")]
     EngineHours(#[from] EngineHoursError),
+    /// The file with the waypoints of the crew cannot be used.
+    #[error("the waypoints of the crew are not known")]
+    UserWaypoints(#[from] UserWaypointsError),
     /// What is fitted in the aircraft makes no sense.
     #[error("the ranges of the sensors are none")]
     Fitted,
+}
+
+/// What outlasts the program, each in a file if one is named.
+struct Kept {
+    hours: EngineHours,
+    waypoints: UserWaypoints,
 }
 
 /// Flies beside X-Plane until `pane` is closed. The `cameras` draw the displays, from the left, and `pane`
@@ -47,19 +57,25 @@ pub fn fly_blocking<C: Camera>(
     cameras: [C; 2],
     pane: &Pane,
 ) -> Result<(), FlightError> {
-    let mut hours = EngineHours::read_blocking(arguments.engine_hours.as_deref())?;
+    let mut kept = Kept {
+        hours: EngineHours::read_blocking(arguments.engine_hours.as_deref())?,
+        waypoints: UserWaypoints::read_blocking(arguments.user_waypoints.as_deref())?,
+    };
     let fitted = xplane::fitted().ok_or(FlightError::Fitted)?;
     let mut sensors = Sensors::new(fitted);
     // The loop comes round with every record, so that nobody has to ring for it.
     let mut serving = Serving::new(arguments.cockpit, cameras, || {})?;
-    *serving.beside() = Beside::with_engine(hours.kept());
+    *serving.beside() =
+        Beside::with_engine(kept.hours.kept()).with_user_points(kept.waypoints.kept().clone());
     let xplane = XPlane::open(arguments.xplane, fitted)?;
     info!(cockpit = %serving.address(), xplane = %arguments.xplane, "waits");
     if arguments.instants {
         serving.note_instants();
     }
-    let ended = go_on_blocking(xplane, &mut sensors, &mut serving, &mut hours, pane);
-    hours.keep_blocking(serving.beside().engine_in_service());
+    let ended = go_on_blocking(xplane, &mut sensors, &mut serving, &mut kept, pane);
+    kept.hours
+        .keep_blocking(serving.beside().engine_in_service());
+    kept.waypoints.keep_blocking();
     ended
 }
 
@@ -68,7 +84,7 @@ fn go_on_blocking<C: Camera>(
     mut xplane: XPlane,
     sensors: &mut Sensors,
     serving: &mut Serving<Seen, C>,
-    hours: &mut EngineHours,
+    kept: &mut Kept,
     pane: &Pane,
 ) -> Result<(), FlightError> {
     let begun = Instant::now();
@@ -87,7 +103,9 @@ fn go_on_blocking<C: Camera>(
         }
         let turn = xplane::turn(&heard, sensors);
         serving.go_on(turn)?;
-        hours.go_on_blocking(serving.beside().engine_in_service());
+        let beside = serving.beside();
+        kept.hours.go_on_blocking(beside.engine_in_service());
+        kept.waypoints.go_on_blocking(beside.user_points());
         for tune in serving.beside().asks() {
             if let Err(refused) = xplane.tune(tune, Instant::now()) {
                 warn!(?tune, %refused, "a radio is not tuned");

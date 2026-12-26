@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::earth::LatLon;
+use avionics_base::memory::Ident;
 use avionics_base::readings::{AltimeterSetting, Unit, UnitKind};
 use avionics_base::time::STEP;
 use avionics_base::transponder::{Code, Mode, Squawk};
 use avionics_simulate::NoTransponder;
 use sim_avionics_bay::{AirData, InstalledAvionics, PanelKey};
+use sim1000_avionics::user_points::{Comment, UserPoint};
 
 use super::*;
 use crate::sensed::tests::{AIR, LIES, fly as step_at, run_engine, shown, transponder};
@@ -115,18 +117,57 @@ fn more_hands_than_there_can_be_are_lost() {
 /// Time that is taken back has not aged the engine.
 #[test]
 fn the_engine_ages_with_the_flight_that_goes_on() {
-    let hours = Rc::new(Cell::new(Duration::from_secs(3_600)));
-    let mut set = Set::switched_on(Rc::clone(&hours));
+    let hour = Duration::from_secs(3_600);
+    let shared = Rc::new(Lasting::default());
+    shared.in_service.set(hour);
+    let mut set = Set::switched_on(Rc::clone(&shared));
     let run = |set: &mut Set, steps: std::ops::Range<u64>| {
         for step in steps {
             run_engine(set, step * 20, 2_300.0);
         }
-        hours.get().checked_sub(Duration::from_secs(3_600)).unwrap()
+        shared.in_service.get().checked_sub(hour).unwrap()
     };
     assert_eq!(run(&mut set, 1..4), Duration::from_millis(40));
     let mut kept = set.clone();
     assert_eq!(run(&mut set, 4..9), Duration::from_millis(140));
     assert_eq!(run(&mut kept, 4..6), Duration::from_millis(80));
+}
+
+/// The names of the waypoints that a new set would have.
+fn next_names(kept: &Rc<Lasting>) -> Vec<String> {
+    let set = Set::switched_on(Rc::clone(kept));
+    let all = set.deck.user_points().all().iter();
+    all.map(|point| point.ident.to_string()).collect()
+}
+
+/// The next set has the waypoints of the flight that goes on, and no temporary ones.
+///
+/// [2: WPT-059] [2: WPT-063]
+#[test]
+fn the_waypoints_of_the_crew_outlast_the_set() {
+    let kept = Rc::new(Lasting::default());
+    let mut set = Set::switched_on(Rc::clone(&kept));
+    let add = |set: &mut Set, name: &str, is_temporary| {
+        let mut points = set.deck.user_points().clone();
+        assert!(points.add(UserPoint {
+            ident: Ident::new(name).unwrap(),
+            at: LatLon::new(1.0, 2.0),
+            comment: Comment::EMPTY,
+            is_temporary,
+        }));
+        *set.deck = Deck::default().with_user_points(points);
+    };
+    add(&mut set, "A", false);
+    run_engine(&mut set, 20, 2_300.0);
+    let mut before = set.clone();
+    add(&mut set, "B", false);
+    run_engine(&mut set, 40, 2_300.0);
+    assert_eq!(next_names(&kept), ["A", "B"]);
+    // To look does not take them away.
+    assert_eq!(next_names(&kept), ["A", "B"]);
+    // The flight is taken back to where there was only one.
+    run_engine(&mut before, 40, 2_300.0);
+    assert_eq!(next_names(&kept), ["A"]);
 }
 
 #[test]

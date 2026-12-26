@@ -3,6 +3,7 @@
 //! A set of these avionics that has power.
 
 use std::cell::Cell;
+use std::fmt;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -12,6 +13,7 @@ use avionics_simulate::{Sensed, Sensors};
 use sim1000_avionics::deck::{Deck, DeckError, Hand};
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
+use sim1000_avionics::user_points::UserPoints;
 use sim1000_cockpit::variation;
 use tracing::{error, info};
 
@@ -42,17 +44,54 @@ struct Shared {
     events: Cell<Events>,
     /// The log has been told that a step went wrong, and none has gone well since.
     told: Cell<bool>,
-    /// How long the engine has been in service, by the last step that any of them took. The next set of the
-    /// same maker goes on from here.
-    in_service: Rc<Cell<Duration>>,
+    kept: Rc<Lasting>,
+}
+
+/// What the next set of the same maker goes on with, by the last step that any set took.
+#[derive(Default)]
+pub(crate) struct Lasting {
+    /// How long the engine has been in service.
+    in_service: Cell<Duration>,
+    /// The waypoints of the crew. None before the first step.
+    points: Cell<Option<Box<UserPoints>>>,
+}
+
+impl fmt::Debug for Lasting {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Lasting")
+            .field("in_service", &self.in_service)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Lasting {
+    /// A new deck that goes on with it.
+    fn deck(&self) -> Box<Deck> {
+        let deck = Deck::with_engine(self.in_service.get()).with_variation(variation());
+        let points = self.points.take();
+        self.points.set(points.clone());
+        Box::new(match points {
+            Some(points) => deck.with_user_points(*points),
+            None => deck,
+        })
+    }
+
+    /// Notes what `deck` has. The waypoints are copied only when they have changed.
+    fn note(&self, deck: &Deck) {
+        self.in_service.set(deck.engine_in_service());
+        let points = self.points.take();
+        let same = points.filter(|points| **points == *deck.user_points());
+        self.points
+            .set(same.or_else(|| Some(Box::new(deck.user_points().clone()))));
+    }
 }
 
 impl Set {
-    /// A set that has just got its power, with these `sensors`, in an aircraft whose engine has been
-    /// `in_service` for so long.
-    pub(crate) fn with(sensors: Sensors, in_service: Rc<Cell<Duration>>) -> Self {
+    /// A set that has just got its power, with these `sensors`, which goes on with what was
+    /// `kept` of the set before it.
+    pub(crate) fn with(sensors: Sensors, kept: Rc<Lasting>) -> Self {
         Self {
-            deck: Box::new(Deck::with_engine(in_service.get()).with_variation(variation())),
+            deck: kept.deck(),
             sensors,
             hands: Vec::new(),
             now: Time::START,
@@ -61,7 +100,7 @@ impl Set {
                 last: Cell::default(),
                 events: Cell::default(),
                 told: Cell::default(),
-                in_service,
+                kept,
             }),
         }
     }
@@ -104,7 +143,7 @@ impl Set {
         });
         self.now = now;
         self.shared.last.set(now);
-        self.shared.in_service.set(self.deck.engine_in_service());
+        self.shared.kept.note(&self.deck);
         let had_trouble = self.shared.told.replace(went.is_err());
         if let (Err(why), false) = (went, had_trouble) {
             error!(%why, "the avionics missed a step or a part of it");

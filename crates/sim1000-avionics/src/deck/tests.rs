@@ -5,6 +5,8 @@ extern crate std;
 use core::num::NonZeroU8;
 use std::vec::Vec;
 
+use avionics_base::earth::LatLon;
+use avionics_base::memory::Ident;
 use avionics_base::readings::{
     AltimeterSetting, Display as Report, Engine, Heading, Message, Range, Reading, Volts,
 };
@@ -14,6 +16,7 @@ use avionics_base::time::STEP;
 use super::*;
 use crate::flight_display::FlightDisplay;
 use crate::pages::Group;
+use crate::user_points::{Comment, UserPoint};
 
 /// Steps `deck` from the instant after `now`, `count` times, and gives the last instant.
 fn go_on(deck: &mut Deck, mut now: Time, count: u16, events: &Events) -> Time {
@@ -404,6 +407,25 @@ fn either_display_selects_the_altitude() {
         let shown = deck.flight_display().unwrap().unit.shown();
         assert_eq!(shown.selected_altitude.feet, Some(2_800), "{on:?}");
     }
+}
+
+/// [2: WPT-063]
+#[test]
+fn a_new_deck_gets_the_waypoints_that_are_not_temporary() {
+    let mut points = UserPoints::default();
+    for (name, is_temporary) in [("A", false), ("B", true)] {
+        assert!(points.add(UserPoint {
+            ident: Ident::new(name).unwrap(),
+            at: LatLon::new(1.0, 2.0),
+            comment: Comment::new("HOME").unwrap(),
+            is_temporary,
+        }));
+    }
+    let first = points.all()[0];
+    // Its name is taken.
+    assert!(!points.add(first));
+    let deck = Deck::default().with_user_points(points);
+    assert_eq!(deck.user_points().all(), [first]);
 }
 
 /// [2: FPL-202]
