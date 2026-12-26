@@ -8,6 +8,7 @@ mod altitude;
 mod attitude;
 mod compass;
 mod corner;
+mod flight_id;
 mod missing;
 mod navigation_status;
 mod references;
@@ -124,11 +125,12 @@ impl FlightFace {
 type Draw = fn(&mut Canvas<'_>, &FlightDisplay);
 
 /// What stands beside the instruments: its field, and what draws it there.
-const SMALL: [(Rect, Draw); 4] = [
+const SMALL: [(Rect, Draw); 5] = [
     (corner::FIELD, lower_right),
     (temperatures::FIELD, temperatures::draw),
     (time_of_day::FIELD, time_of_day::draw),
     (wind_box::FIELD, wind_box::draw),
+    (flight_id::FIELD, flight_id::draw),
 ];
 
 /// The window of the lower right corner, or what stands there while none is open.

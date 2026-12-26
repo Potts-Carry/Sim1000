@@ -202,7 +202,8 @@ impl FlightUnit {
         self.shown.references = self.references.window();
         self.shown.clocks.timer = utility.timer();
         self.shown.clocks.time_of_day = utility.time_of_day();
-        self.shown.reference_speeds = self.references.speeds();
+        self.shown.settings.speeds = self.references.speeds();
+        self.shown.settings.flight_id = self.references.flight_id;
         row.map(|_| ())
     }
 
@@ -231,7 +232,7 @@ impl FlightUnit {
         let on_ground = airframe.unwrap_or_default().on_ground.known();
         let minimum = &mut self.references.minimum;
         minimum.step(altitude, on_ground == Some(true));
-        shown.minimum = minimum.shown();
+        shown.settings.minimum = minimum.shown();
         shown.course = self.courses.shown(now, readings);
         shown.bearings = self.bearings.shown(now, readings);
         let signal = self.courses.signal(now, readings);

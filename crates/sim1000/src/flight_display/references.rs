@@ -11,7 +11,7 @@ use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::speed_references::{Field, OF_THE_172S, Reference, ReferencesWindow, Speed};
 
 use super::corner::{self, FIELD, WORDS};
-use super::timer;
+use super::{flight_id, timer};
 
 mod menu;
 mod minimum;
@@ -45,13 +45,15 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay, window: &Refe
     timer::in_window(canvas, &shown.clocks.timer, window);
     let cursor = window.field;
     let mut y = FIRST;
-    for (line, (speed, set)) in OF_THE_172S.iter().zip(&shown.reference_speeds).enumerate() {
+    for (line, (speed, set)) in OF_THE_172S.iter().zip(&shown.settings.speeds).enumerate() {
         canvas.text(pt(NAME, y), WORDS.left(), speed.name);
         knots(canvas, y, speed, set, cursor == Field::Knots(line));
         switch(canvas, y, set.is_on, cursor == Field::Switch(line));
         y += PITCH;
     }
-    minimum::draw(canvas, shown.minimum, cursor);
+    minimum::draw(canvas, shown.settings.minimum, cursor);
+    let is_here = cursor == Field::FlightId;
+    flight_id::in_window(canvas, &shown.settings.flight_id, is_here);
 }
 
 /// The ground of the cursor under letters from `left` to `right`.
