@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-use avionics_base::readings::{Unit, UnitKind};
+use avionics_base::readings::{AltimeterSetting, Unit, UnitKind};
 use avionics_base::time::STEP;
 use avionics_base::transponder::{Code, Mode, Squawk};
 use avionics_simulate::NoTransponder;
@@ -70,6 +70,26 @@ fn a_flight_that_is_taken_back_goes_on_and_is_heard_of_once() {
         assert_eq!(steps(&back), 8, "no step is refused");
         assert!(shown(&back).altitude.valid().is_some());
         assert_ne!(shown(&back).altimeter, shown(&set).altimeter);
+    }
+}
+
+/// The simulator asks of a copy that it goes on exactly as the set did, so a key that was pressed before the
+/// copy was made counts in it too, once.
+#[test]
+fn a_key_that_waits_counts_once_in_each_flight_from_there() {
+    let mut set = Set::switched_on(Rc::default());
+    fly(&mut set, 3);
+    set.press(PanelKey::BaroUp);
+    let kept = set.clone();
+    fly(&mut set, 5);
+    let hundredths = 2_993;
+    let once = AltimeterSetting::InchesOfMercury { hundredths };
+    assert_eq!(shown(&set).altimeter, once);
+    for _ in 0..2 {
+        let mut back = kept.clone();
+        fly(&mut back, 5);
+        assert!(back.heard > kept.heard, "it was taken back");
+        assert_eq!(shown(&back).altimeter, once);
     }
 }
 
