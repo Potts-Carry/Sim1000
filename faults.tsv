@@ -1,0 +1,15 @@
+sim1000-avionics	temperatures.rs	outside: air.outside_temperature,	outside: above_standard(air),
+sim1000-avionics	temperatures.rs	above_standard: above_standard(air),	above_standard: air.outside_temperature,
+sim1000-avionics	temperatures.rs	return air.pressure_altitude.map(range, |_| f64::NAN);	return Reading::no_data();
+sim1000-avionics	temperatures.rs	laws::above_standard(pressure, outside)	laws::above_standard(avionics_base::readings::Feet(0.0 * pressure.0), outside)
+sim1000-avionics	unit.rs	        shown.temperatures = Temperatures::of(&air);	
+sim1000	flight_display/temperatures.rs	if shown.is_unusual {	if false {
+sim1000	flight_display/temperatures.rs	.0.round() as i32	.0 as i32
+sim1000	flight_display/temperatures.rs	figures(shown.temperatures.outside, false)	figures(shown.temperatures.outside, true)
+sim1000	flight_display/temperatures.rs	figures(shown.temperatures.above_standard, true)	figures(shown.temperatures.above_standard, false)
+sim1000	flight_display/temperatures.rs	figures(shown.temperatures.above_standard, true)	figures(shown.temperatures.outside, true)
+sim1000	flight_display/temperatures.rs	one(canvas, STANDARD, "ISA", above);	one(canvas, OUTSIDE, "ISA", above);
+sim1000	flight_display/temperatures.rs	        LOST.cross(canvas, room);	
+sim1000	flight_display/temperatures.rs	        LOST.field(canvas, room);	
+sim1000	flight_display/temperatures.rs	canvas.fill(Rect::new(field.right(), field.y, 1.0, field.h), RULE);	
+sim1000	flight_display/temperatures.rs	const UNIT_Y: f32 = 726.9;	const UNIT_Y: f32 = 722.9;
