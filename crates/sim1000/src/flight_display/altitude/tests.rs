@@ -173,3 +173,24 @@ fn the_standard_setting_is_named_and_has_no_figure() {
         ["STD BARO"]
     );
 }
+
+/// [2: PFD-032 limit]
+#[test]
+fn the_sign_comes_when_the_nearest_figure_is_no_longer_the_zero() {
+    let signs = |altitude: f64| {
+        let words = words(&at(altitude, HeightUnit::Feet), WHITE).into_iter();
+        words.filter(|(word, _)| word == "-").count()
+    };
+    for (altitude, count) in [(10.0, 0), (-10.0, 0), (-10.1, 1), (-20.0, 1), (-39.0, 1)] {
+        assert_eq!(signs(altitude), count, "{altitude}");
+    }
+}
+
+#[test]
+fn the_figures_of_the_tape_have_a_sign_below_zero_and_not_at_it() {
+    let all = words(&at(0.0, HeightUnit::Feet), FIGURES).into_iter();
+    let signs = all.filter(|(word, _)| word.starts_with('-'));
+    let mut below: Vec<String> = signs.map(|(word, _)| word).collect();
+    below.sort();
+    assert_eq!(below, ["-1", "-2", "-3"]);
+}
