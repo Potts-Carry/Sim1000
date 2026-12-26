@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The tape of the altitude with the altimeter setting below.
+//! The tape of the altitude with the selected altitude above and the altimeter setting below.
 //!
 //! Places and sizes are derived: measured in 02177-03b#fig-5-83, which has the original size, and in
 //! #fig-2-8, to about half a unit. What is assumed says so.
 //!
-//! Not here yet: the selected altitude with its bug, the trend, the minimum altitude, the altitude in the
-//! other unit, and that the setting goes at an unusual attitude.
+//! Not here yet: the trend, the minimum altitude, the altitude in the other unit, and that the setting
+//! goes at an unusual attitude.
 
 use avionics_base::readings::{AltimeterSetting, Feet, Reading};
 use avionics_scales::rolling::Counter;
@@ -14,11 +14,14 @@ use glass_instruments::{Outer, plate};
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::scales::Scale;
+use sim1000_avionics::selected_altitude::SelectedAltitude;
 
 use super::Scales;
 use super::tape::{HEIGHT, Pointer, TOP, Tape, room_for_a_sign};
 use crate::FaceError;
 use crate::colours::{BOX, CYAN, FIGURES, NAME, RIM, STRIP, WHITE};
+
+mod selected;
 
 /// The tape, which is also what is crossed out without an altitude.
 pub(super) const FIELD: Rect = Rect::new(703.5, TOP, 105.0, HEIGHT);
@@ -47,12 +50,16 @@ const POINTER: Pointer = Pointer {
 const RIGHT: f32 = 800.5;
 const LIFT: f32 = 1.5;
 const FEET_PER_METER: f64 = 1.0 / 0.3048;
+/// The figures of an altitude, and its last two places, which are smaller.
+const TALL: Text = Text::new(FaceId::Regular, 17.7, FIGURES).in_cells(14.2);
+const SMALL: Text = Text::new(FaceId::Regular, 15.0, FIGURES).in_cells(11.9);
 
 /// What of the display is drawn here.
 pub(super) struct Shown {
     pub(super) altitude: Reading<Feet>,
     pub(super) setting: AltimeterSetting,
     pub(super) unit: HeightUnit,
+    pub(super) selected: SelectedAltitude,
 }
 
 /// How the altimeter counts in one unit.
@@ -85,8 +92,8 @@ const fn counting(unit: HeightUnit) -> Counting {
     }
 }
 
-/// Draws the altitude, or what stands in its place, and the setting. The crew chooses that, and it does
-/// not fail with the altitude.
+/// Draws the altitude, or what stands in its place, the setting and the selected altitude. The crew
+/// chooses these, and they do not fail with the altitude.
 pub(super) fn draw(
     canvas: &mut Canvas<'_>,
     scales: &Scales,
@@ -95,6 +102,7 @@ pub(super) fn draw(
     canvas.layer(LayerId::Tapes);
     setting(canvas, shown.setting);
     let unit = counting(shown.unit);
+    selected::boxed(canvas, &shown.selected, unit.feet);
     let tape = Tape {
         scale: unit.scale,
         field: FIELD,
@@ -119,6 +127,10 @@ pub(super) fn draw(
     canvas.frame(FIELD, 1.0, RIM);
     tape.ticks(canvas, scales, altitude as f32, WHITE)?;
     tape.figures(canvas, scales, altitude as f32, label)?;
+    if let Some(feet) = shown.selected.feet {
+        let there = (f64::from(feet) / unit.feet) as f32;
+        selected::bug(canvas, tape.held(scales, altitude as f32, there));
+    }
     canvas.fill(UNIT, NAME);
     let [x, y] = UNIT_AT;
     canvas.text(pt(x, y), Text::new(FaceId::Regular, 12.0, CYAN), unit.name);
@@ -129,21 +141,24 @@ pub(super) fn draw(
     Ok(())
 }
 
-/// A figure of the tape. Its last two places are smaller.
+/// A figure of the tape.
 fn label(canvas: &mut Canvas<'_>, y: f32, value: f32) {
+    let (tall, low) = parts(value);
+    let at = pt(RIGHT, y - LIFT);
+    canvas.runs(at, Align::Right, &[(TALL, &tall), (SMALL, &low)]);
+}
+
+/// An altitude in figures: the hundreds, and the last two places.
+fn parts(value: f32) -> (String, String) {
     let whole = value.abs() as u32;
     let sign = if value < 0.0 { "-" } else { "" };
     let (hundreds, rest) = (whole / 100, whole % 100);
     // Assumed for below a hundred, which the figures do not show: no zero before the first place.
-    let (tall, low) = if hundreds == 0 {
+    if hundreds == 0 {
         (sign.to_owned(), rest.to_string())
     } else {
         (format!("{sign}{hundreds}"), format!("{rest:02}"))
-    };
-    let style = Text::new(FaceId::Regular, 17.7, FIGURES).in_cells(14.2);
-    let small = style.sized(15.0).in_cells(11.9);
-    let at = pt(RIGHT, y - LIFT);
-    canvas.runs(at, Align::Right, &[(style, &tall), (small, &low)]);
+    }
 }
 
 /// The altimeter setting in its box, in the unit in which it was chosen.

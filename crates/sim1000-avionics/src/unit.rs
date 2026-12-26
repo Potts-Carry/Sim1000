@@ -19,6 +19,7 @@ use avionics_base::time::Time;
 use crate::alerts_window::{self, Alerts};
 use crate::engine_strip::is_dark;
 use crate::flight_display::FlightDisplay;
+use crate::selected_altitude::{Alerter, LARGE, SMALL};
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, NORMAL, SoftkeysError};
 use crate::tuning::{self, Tuning};
@@ -35,6 +36,10 @@ pub enum Act {
     SelectedHeading(i8),
     /// Pushes this knob.
     PushHeading,
+    /// Turns the large ring of the knob for the selected altitude by so many clicks, to the right positive.
+    LargeAltitude(i8),
+    /// Turns its small ring.
+    SmallAltitude(i8),
     /// Turns the large ring of the knob that chooses among groups and pages, to the right positive.
     LargeFms(i8),
     /// Turns its small ring.
@@ -87,6 +92,7 @@ pub struct FlightUnit {
     /// It stays while the setting is that of the standard atmosphere.
     pressure: PressureUnit,
     alerts: Alerts,
+    selected: Alerter,
 }
 
 impl FlightUnit {
@@ -104,6 +110,7 @@ impl FlightUnit {
             levels: Levels::new(Display::Flight, NORMAL, now),
             pressure: PressureUnit::Inches,
             alerts: Alerts::default(),
+            selected: Alerter::default(),
         }
     }
 
@@ -132,6 +139,8 @@ impl FlightUnit {
                 Act::AltimeterSetting(clicks) => self.turn_setting(clicks),
                 Act::SelectedHeading(clicks) => self.turn_heading(clicks),
                 Act::PushHeading => self.take_heading(now, readings),
+                Act::LargeAltitude(clicks) => self.turn_altitude(clicks, LARGE),
+                Act::SmallAltitude(clicks) => self.turn_altitude(clicks, SMALL),
                 Act::LargeFms(clicks) | Act::SmallFms(clicks) => {
                     self.alerts.turn(clicks, scheduler);
                 }
@@ -159,6 +168,9 @@ impl FlightUnit {
         shown.altitude = altitude(air.pressure_altitude, shown.altimeter);
         (shown.track, shown.ground_speed) = track(readings, now);
         shown.true_airspeed = true_airspeed(&air);
+        let altitude = shown.altitude.valid().map(|altitude| altitude.0);
+        self.selected.step(now, altitude);
+        shown.selected_altitude = self.selected.shown(now);
     }
 
     /// Shows what the radios are tuned to.
@@ -228,6 +240,12 @@ impl FlightUnit {
         if let Some(heading) = heading.valid() {
             self.shown.selected_heading = once_round((heading.0 + 0.5) as i32);
         }
+    }
+
+    /// Turns the selected altitude. The first click is counted from the altitude that is shown.
+    fn turn_altitude(&mut self, clicks: i8, step: i32) {
+        let altitude = self.shown.altitude.valid().map(|altitude| altitude.0);
+        self.selected.turn(clicks, step, altitude);
     }
 
     /// Goes over to another unit, with the setting as near to what it was as that unit has it.

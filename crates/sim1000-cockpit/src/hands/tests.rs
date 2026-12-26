@@ -152,3 +152,21 @@ fn a_control_without_work_does_nothing() {
         }
     }
 }
+
+/// [2: SYS-049]
+#[test]
+fn both_rings_of_the_altitude_knob_turn_on_either_display() {
+    for (place, on) in [
+        (Place::LEFT, Display::Flight),
+        (Place::RIGHT, Display::MultiFunction),
+    ] {
+        let does = |ring, movement| {
+            let knob = Control::Knob(TwoRings::Altitude, ring);
+            moved(place, knob, movement).map(|hand| (hand.on, hand.act))
+        };
+        let turned = [Ring::Large, Ring::Small].map(|ring| does(ring, Movement::Turn(-3)));
+        let acts = [Act::LargeAltitude(-3), Act::SmallAltitude(-3)];
+        assert_eq!(turned, acts.map(|act| Some((on, act))));
+        assert_eq!(does(Ring::Small, Movement::Press), None);
+    }
+}
