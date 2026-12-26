@@ -6,7 +6,7 @@
 //! half a unit. What is assumed says so.
 //!
 //! Not here yet: the coloured ranges with the red pointer from the never exceed speed on, which belong to
-//! an aircraft; the trend; the bugs; and the boxes of true airspeed and ground speed below.
+//! an aircraft; the trend; and the bugs.
 
 use avionics_base::readings::{Knots, Reading};
 use avionics_scales::rolling::Counter;

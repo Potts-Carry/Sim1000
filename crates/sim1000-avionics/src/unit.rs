@@ -11,8 +11,8 @@
 
 use avionics_base::laws;
 use avionics_base::readings::{
-    AltimeterSetting, Bearing, Degrees, Feet, Knots, Message, Range, Reading, Readings, Told,
-    UnitKind,
+    AirData, AltimeterSetting, Bearing, Degrees, Feet, Knots, Message, Range, Reading, Readings,
+    Told, UnitKind,
 };
 use avionics_base::time::Time;
 
@@ -64,6 +64,8 @@ const HECTOPASCALS_IN_ONE: f64 = 0.338_639;
 
 /// What the altitude can be when the altimeter is set. It is no limit of the aircraft. Basis: assumed.
 const ALTITUDE_FT: Option<Range<Feet>> = Range::new(-4_000.0, 62_000.0);
+/// What fits into the three figures of its box.
+const TRUE_AIRSPEED_KT: Option<Range<Knots>> = Range::new(0.0, 999.0);
 /// Every direction there is.
 const ROUND: Option<Range<Bearing>> = Range::new(0.0, 360.0);
 
@@ -155,7 +157,8 @@ impl FlightUnit {
         shown.airspeed = air.airspeed;
         shown.vertical_speed = air.vertical_speed;
         shown.altitude = altitude(air.pressure_altitude, shown.altimeter);
-        shown.track = track(readings, now).0;
+        (shown.track, shown.ground_speed) = track(readings, now);
+        shown.true_airspeed = true_airspeed(&air);
     }
 
     /// Shows what the radios are tuned to.
@@ -308,6 +311,20 @@ pub(crate) fn track(readings: &Readings<'_>, now: Time) -> (Reading<Bearing>, Re
     let variation = readings.variation.map(|told| told.read_at(now));
     let east = variation.unwrap_or_default().east;
     (magnetic(track.true_track, east), track.ground_speed)
+}
+
+/// The true airspeed, which needs the Mach number and the temperature of the air outside.
+fn true_airspeed(air: &AirData) -> Reading<Knots> {
+    let Some(range) = TRUE_AIRSPEED_KT else {
+        return Reading::no_data();
+    };
+    let Some(outside) = air.outside_temperature.valid() else {
+        // It is missing for the reason for which the temperature is.
+        return air.outside_temperature.map(range, |_| f64::NAN);
+    };
+    air.mach.map(range, |mach| {
+        laws::true_airspeed(mach, outside).map_or(f64::NAN, |speed| speed.0)
+    })
 }
 
 /// The altitude at the pressure altitude `pressure`, when the altimeter is set to `setting`.

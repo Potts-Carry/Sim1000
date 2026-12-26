@@ -28,7 +28,7 @@ fn the_same_state_gives_the_same_picture_whatever_was_drawn_before() {
     }
 }
 
-/// [2: SYS-080, SYS-084, SYS-087, SYS-088, SYS-089, SYS-090 failure]
+/// [2: SYS-080, SYS-084, SYS-087, SYS-088, SYS-089, SYS-090, SYS-093 failure]
 #[test]
 fn what_is_lost_is_crossed_out_alone() {
     let whole = FlightDisplay {
@@ -38,6 +38,8 @@ fn what_is_lost_is_crossed_out_alone() {
         heading: is(78.0),
         navigation_radios: tuned([113_000, 117_800]),
         com_radios: tuned([121_900, 133_300]),
+        ground_speed: is(110.0),
+        true_airspeed: is(124.0),
         ..attitude(5.0, 10.0, 0.0)
     };
     let crosses = |display: &FlightDisplay| {
@@ -46,7 +48,7 @@ fn what_is_lost_is_crossed_out_alone() {
         all.step_by(2).map(|[from, _]| from).collect::<Vec<_>>()
     };
     assert!(crosses(&whole).is_empty());
-    let mut one = [whole; 9];
+    let mut one = [whole; 11];
     one[0].attitude = Default::default();
     one[1].airspeed = Default::default();
     one[2].altitude = Default::default();
@@ -56,6 +58,8 @@ fn what_is_lost_is_crossed_out_alone() {
     one[6].navigation_radios.second = Default::default();
     one[7].com_radios.first = Default::default();
     one[8].com_radios.second = Default::default();
+    one[9].ground_speed = Default::default();
+    one[10].true_airspeed = Default::default();
     let corners = [
         [266.0, 67.0],
         [154.5, 115.0],
@@ -66,6 +70,8 @@ fn what_is_lost_is_crossed_out_alone() {
         [27.0, 27.4],
         [775.0, 3.0],
         [775.0, 27.4],
+        [63.8, 454.0],
+        [154.5, 455.0],
     ];
     for (display, corner) in one.iter().zip(corners) {
         let [one] = crosses(display)[..] else {

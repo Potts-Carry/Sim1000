@@ -44,6 +44,10 @@ pub struct FlightDisplay {
     /// Track over the ground from the same north as the heading, which the unit works out from that of
     /// true north.
     pub track: Reading<Bearing>,
+    /// The speed over the ground.
+    pub ground_speed: Reading<Knots>,
+    /// The speed through the air around the aircraft.
+    pub true_airspeed: Reading<Knots>,
     /// The unit of altitude and vertical speed on the tape and the scale.
     pub height_unit: HeightUnit,
     /// The radios for navigation. The one selected is the source of the navigation.
