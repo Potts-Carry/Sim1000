@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_base::earth::LatLon;
 use avionics_base::readings::{AltimeterSetting, Unit, UnitKind};
 use avionics_base::time::STEP;
 use avionics_base::transponder::{Code, Mode, Squawk};
@@ -228,4 +229,12 @@ fn a_step_that_is_refused_does_not_repeat_what_was_asked() {
     assert_eq!(steps(&refused), steps(&set));
     let (without, with) = (identifies(&mut set), identifies(&mut refused));
     assert!(with > 0 && with < without, "{with} and {without}");
+}
+
+/// Without it no leg of a flight plan would have a course.
+#[test]
+fn the_deck_knows_the_magnetic_variation() {
+    let seattle = LatLon::new(47.6, -122.3);
+    let east = (Set::switched_on(Rc::default()).deck.variation().0)(seattle).unwrap();
+    assert!((14.0..17.0).contains(&east), "{east}");
 }

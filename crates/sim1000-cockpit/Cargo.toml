@@ -10,6 +10,7 @@ publish.workspace = true
 
 [dependencies]
 avionics-base = { workspace = true }
+avionics-variation = { workspace = true }
 cockpit-link = { workspace = true }
 cockpit-screen = { workspace = true }
 sim-glass = { workspace = true }

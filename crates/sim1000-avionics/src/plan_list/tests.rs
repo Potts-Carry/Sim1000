@@ -20,8 +20,10 @@ use crate::softkeys::Display;
 use crate::unit::Act;
 
 /// The plan from AAAA over ONE and TWO to BBBB, whose legs are 60, 60 and 120 miles long to the north.
+/// Magnetic north lies 10 degrees to the east at the equator, and one more for each to the north.
 fn flying(place: Option<usize>) -> FlightPlan {
     let mut plan = FlightPlan::default();
+    plan.variation = Variation(|at| Some(10.0 + at.lat_deg));
     plan.change(&crate::flight_plan::tests::two_points).unwrap();
     if let Some(place) = place {
         let id = plan.navigation().plan().legs()[place].id();
@@ -39,7 +41,7 @@ const HERE: Here = Here {
 };
 
 fn list<const LINES: usize>(plan: &FlightPlan) -> PlanList<LINES> {
-    PlanList::of(plan.navigation(), HERE, Some(10.0))
+    PlanList::of(plan, HERE)
 }
 
 /// The lines as somebody would read them.
@@ -88,11 +90,11 @@ fn the_points_stand_below_the_headings_of_their_parts() {
         "Origin AAAA",
         "AAAA First None 0",
         "Enroute",
-        "ONE Ahead None 60",
-        "TWO Ahead None 60",
+        "ONE Ahead Some(350) 60",
+        "TWO Ahead Some(349) 60",
         "room",
         "Destination BBBB",
-        "BBBB Ahead None 120",
+        "BBBB Ahead Some(348) 120",
     ];
     assert_eq!(read(&list), expected);
     let ends = list.ends.map(|end| end.unwrap());
@@ -109,12 +111,12 @@ fn a_runway_stands_in_the_heading_and_is_the_point_below_it() {
     assert_eq!(read[..2], ["Origin AAAA RW01", "RW01 First None 0"]);
 }
 
-/// Magnetic north lies 10 degrees to the east, and the leg leads to true north. What is flown already has no
-/// figures, and of the active leg the way that is left counts.
+/// The legs lead to true north, and each has the course from magnetic north where it begins, wherever the
+/// aircraft is. What is flown already has no figures, and of the active leg the way that is left counts.
 ///
 /// [2: FPL-047]
 #[test]
-fn the_active_leg_has_its_course_and_the_way_that_is_left() {
+fn the_legs_have_their_courses_and_the_active_one_the_way_that_is_left() {
     let list = list::<10>(&flying(Some(1)));
     assert_eq!(read(&list)[3], "ONE Active Some(350) 30");
     let active = ActiveLines {
@@ -126,10 +128,10 @@ fn the_active_leg_has_its_course_and_the_way_that_is_left() {
     let list = self::list::<10>(&flying(Some(2)));
     let expected = [
         "ONE Behind None 0",
-        "TWO Active Some(350) 90",
+        "TWO Active Some(349) 90",
         "room",
         "Destination BBBB",
-        "BBBB Ahead None 120",
+        "BBBB Ahead Some(348) 120",
     ];
     assert_eq!(read(&list)[3..], expected);
     // From the point before it, over the heading between them.
@@ -139,13 +141,21 @@ fn the_active_leg_has_its_course_and_the_way_that_is_left() {
 
 #[test]
 fn without_a_place_or_a_variation_there_is_no_value_in_its_place() {
-    let plan = flying(Some(1));
-    let list = PlanList::<10>::of(plan.navigation(), Here::default(), None);
-    let Some(Line::Point(point)) = list.lines[3] else {
-        panic!("{list:?}");
+    let mut plan = flying(Some(1));
+    let active = |plan: &FlightPlan| {
+        let list = PlanList::<10>::of(plan, Here::default());
+        let Some(Line::Point(point)) = list.lines[3] else {
+            panic!("{list:?}");
+        };
+        assert_eq!(point.stands, Stands::Active);
+        (point.course, point.distance_nm)
     };
-    assert_eq!((point.course, point.distance_nm), (None, None));
-    assert_eq!(point.stands, Stands::Active);
+    // The leg lies in the plan, so its course needs no place of the aircraft.
+    assert_eq!(active(&plan), (Some(350), None));
+    plan.variation = Variation::default();
+    assert_eq!(active(&plan), (None, None));
+    let ahead = read(&PlanList::<10>::of(&plan, HERE));
+    assert_eq!(ahead[4], "TWO Ahead None 60");
 }
 
 /// Flown direct, the leg does not begin at the point before it.
