@@ -19,9 +19,9 @@ use crate::Set;
 use crate::glass::{Glass, GlassPictureError, Kept};
 
 /// What the model of the cockpit calls the display in front of the pilot.
-const FLIGHT: &str = "flight_display";
+pub(crate) const FLIGHT: &str = "flight_display";
 /// What it calls the one in the middle.
-const MULTI_FUNCTION: &str = "multi_function_display";
+pub(crate) const MULTI_FUNCTION: &str = "multi_function_display";
 
 /// Draws a [`Set`] on the screens of the cockpit. It keeps nothing of the flight.
 pub struct Panel {
