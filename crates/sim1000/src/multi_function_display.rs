@@ -2,11 +2,12 @@
 // Copyright (C) 2026 Fang Luo
 //! The multi-function display.
 //!
-//! Not here yet: the contents of the pages, where the screen is dark.
+//! Not here yet: the contents of most pages, where the screen is dark.
 
 mod engine_strip;
 mod menu;
 mod title;
+mod utility;
 mod window;
 
 use sim_glass::{CanvasBuffers, Faces, UnitFrame};
@@ -60,9 +61,15 @@ impl MultiFunctionFace {
                 Ok(())
             })
         });
+        let utility = shown.utility.as_ref().map(|page| {
+            instrument(buffers, utility::FIELD, |canvas| {
+                utility::draw(canvas, page);
+                Ok(())
+            })
+        });
         let edges = [ground, title, navigation, talking, softkeys, engine];
-        let over = window.transpose()?.into_iter().chain(menu.transpose()?);
-        Ok(frame(edges.into_iter().chain(over)))
+        let over = [utility.transpose()?, window.transpose()?, menu.transpose()?];
+        Ok(frame(edges.into_iter().chain(over.into_iter().flatten())))
     }
 }
 

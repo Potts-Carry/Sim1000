@@ -20,6 +20,7 @@ use avionics_base::time::Time;
 use crate::gauges::{Gauge, GaugesError, OF_172S, Part, read};
 use crate::totalizer::Totalizer;
 use crate::unit::told;
+use crate::utility::Utility;
 
 /// What a gallon of the fuel weighs. Basis: assumed; the usual figure for aviation gasoline.
 const POUNDS_IN_A_GALLON: f64 = 6.0;
@@ -78,12 +79,14 @@ pub enum StripPage {
 
 /// What the deck counts of the engine and its fuel, whether or not a display has power. The default is a
 /// new engine and a totalizer that was reset.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Counted {
     /// How long the engine has been in service.
     pub in_service: Duration,
     /// The fuel.
     pub fuel: Totalizer,
+    /// The timers and the trip.
+    pub utility: Utility,
 }
 
 impl Counted {
@@ -95,6 +98,11 @@ impl Counted {
             self.fuel.flow(flow.0 / POUNDS_IN_A_GALLON, passed);
         }
     }
+}
+
+/// Whether what flashes is in the dark half of it.
+pub(crate) fn is_dark(now: Time) -> bool {
+    !(now.micros() / FLASH_US).is_multiple_of(2)
 }
 
 /// What the strip shows. The default knows nothing.
@@ -151,7 +159,9 @@ impl EngineStrip {
             pointer(fuel.map(|fuel| gallons(fuel.0)))
         };
         let of_oil = engine.oil_temperature.valid();
-        let Counted { in_service, fuel } = counted;
+        let Counted {
+            in_service, fuel, ..
+        } = counted;
         let cylinders = cylinders(readings, now);
         *self = Self {
             page: self.page,
@@ -179,7 +189,7 @@ impl EngineStrip {
 
     /// Finds what is in a band of caution or warning, and puts it out in the dark half of the time.
     fn flash(&mut self, now: Time) -> Result<(), GaugesError> {
-        let is_dark = !(now.micros() / FLASH_US).is_multiple_of(2);
+        let is_dark = is_dark(now);
         let [left, right] = &mut self.fuel;
         for (gauge, pointer) in [
             (Gauge::Rpm, &mut self.speed),

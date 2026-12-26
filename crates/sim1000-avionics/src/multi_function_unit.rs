@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 //! What the unit of the multi-function display knows and remembers, step by step.
 //!
-//! Not here yet: the page with which it starts, what stands on the pages, the cursor, what the options of
-//! the page menu do, and what is said for the unit of the flight display. A page without contents has its title.
+//! Not here yet: the page with which it starts, what stands on the other pages, the options of the menu of
+//! the map, and what is said for the unit of the flight display. A page without contents has its title.
 
 use core::time::Duration;
 
@@ -11,7 +11,7 @@ use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 
 use crate::deck::DeckError;
-use crate::engine_strip::{Counted, StripPage};
+use crate::engine_strip::{Counted, StripPage, is_dark};
 use crate::leaning::Leaning;
 use crate::menu::Menu;
 use crate::multi_function_display::{Datum, MultiFunctionDisplay, PageNames};
@@ -21,6 +21,7 @@ use crate::softkeys::{Display, Key, Kind, TOP, page_with_keys};
 use crate::totalizer::Entry;
 use crate::tuning::Tuning;
 use crate::unit::{Act, track};
+use crate::utility::{Cursor, Reset, Utility, UtilityPage};
 
 /// How long the window of the page groups stays after the last click. The crew will choose from two to
 /// ten seconds; 02177-03b#fig-1-14 shows this one.
@@ -31,6 +32,9 @@ pub const HELD: Duration = Duration::from_secs(2);
 
 /// The level of the softkeys for the engine.
 const ENGINE_KEYS: &str = "Engine";
+
+/// The page with the timers.
+const UTILITY: &str = "Utility";
 
 /// The key that is there and dead without charts.
 const CHARTS_KEY: &str = "Charts";
@@ -49,6 +53,8 @@ pub struct MultiFunctionUnit {
     turned: Option<Time>,
     /// Since when the key that takes back is held.
     clear_held: Option<Time>,
+    /// The cursor, on a page that has fields.
+    cursor: Option<Cursor>,
 }
 
 impl MultiFunctionUnit {
@@ -61,6 +67,7 @@ impl MultiFunctionUnit {
             leaning: Leaning::default(),
             turned: None,
             clear_held: None,
+            cursor: None,
         }
     }
 
@@ -89,12 +96,11 @@ impl MultiFunctionUnit {
         for act in acts {
             let done = match act {
                 Act::Softkey(slot) => self.press(slot, now, counted),
-                Act::LargeFms(clicks) => self.turn(clicks, now, Self::go_to_group),
-                Act::SmallFms(clicks) => self.turn(clicks, now, Self::go_to_page),
+                Act::LargeFms(clicks) => self.turn_large(clicks, now),
+                Act::SmallFms(clicks) => self.turn_small(clicks, now, &counted.utility),
                 Act::Menu => self.open_menu(),
                 Act::Clear => {
-                    self.clear_held = Some(now);
-                    self.shown.menu = None;
+                    self.clear(now);
                     Ok(())
                 }
                 Act::ClearReleased => {
@@ -102,11 +108,13 @@ impl MultiFunctionUnit {
                     Ok(())
                 }
                 Act::PushFms => {
-                    self.shown.menu = None;
+                    self.push();
                     Ok(())
                 }
-                // No option can be chosen yet.
-                Act::Enter => Ok(()),
+                Act::Enter => {
+                    self.enter(now, &mut counted.utility);
+                    Ok(())
+                }
                 // The unit of the flight display takes the one, and the deck the other.
                 Act::AltimeterSetting(_) | Act::Radios(_) => Ok(()),
             };
@@ -116,6 +124,7 @@ impl MultiFunctionUnit {
         let gauges = self.shown.engine.read(now, readings, counted);
         self.leaning.follow(&mut self.shown.engine);
         went = went.and(gauges.map_err(DeckError::from));
+        self.shown.utility = self.utility(now, &counted.utility);
         let names = self.turned.map(|_| self.names()).transpose();
         self.shown.window = names.unwrap_or_default();
         let row = self.levels.row(|key| self.state(key));
@@ -216,11 +225,72 @@ impl MultiFunctionUnit {
         self.open(self.first(Group::Map)?, now)
     }
 
+    /// Presses the key that takes back: a menu closes, and otherwise what is entered at the cursor goes.
+    fn clear(&mut self, now: Time) {
+        self.clear_held = Some(now);
+        if self.shown.menu.take().is_none()
+            && let Some(cursor) = &mut self.cursor
+        {
+            cursor.entry = None;
+        }
+    }
+
+    /// Pushes the knob: a menu closes, and otherwise the cursor comes or goes, where there are fields.
+    fn push(&mut self) {
+        if self.shown.menu.take().is_some() {
+            return;
+        }
+        self.cursor = match self.cursor {
+            None if self.shown.page == UTILITY => Some(Cursor::default()),
+            _ => None,
+        };
+        self.turned = None;
+    }
+
+    /// Confirms: the option that is highlighted, whose menu closes, or what is entered at the cursor.
+    fn enter(&mut self, now: Time, utility: &mut Utility) {
+        if let Some(menu) = &self.shown.menu {
+            if let Some(reset) = menu.chosen().and_then(Reset::of) {
+                utility.reset(reset, now);
+                self.shown.menu = None;
+            }
+        } else if let Some(cursor) = &mut self.cursor {
+            cursor.enter(utility);
+        }
+    }
+
+    fn turn_large(&mut self, clicks: i8, now: Time) -> Result<(), DeckError> {
+        match &mut self.cursor {
+            Some(cursor) if self.shown.menu.is_none() => {
+                cursor.large(clicks);
+                Ok(())
+            }
+            _ => self.turn(clicks, now, Self::go_to_group),
+        }
+    }
+
+    fn turn_small(&mut self, clicks: i8, now: Time, utility: &Utility) -> Result<(), DeckError> {
+        match &mut self.cursor {
+            Some(cursor) if self.shown.menu.is_none() => {
+                cursor.small(clicks, utility);
+                Ok(())
+            }
+            _ => self.turn(clicks, now, Self::go_to_page),
+        }
+    }
+
+    /// What stands on the page with the timers, if it is open.
+    fn utility(&self, now: Time, utility: &Utility) -> Option<UtilityPage> {
+        let is_dark = is_dark(now);
+        let cursor = self.cursor.map(|cursor| Cursor { is_dark, ..cursor });
+        (self.shown.page == UTILITY).then(|| utility.page(cursor))
+    }
+
     /// Opens the menu of the page. One that is open stays as it is.
     fn open_menu(&mut self) -> Result<(), DeckError> {
         if self.shown.menu.is_none() {
             let (group, page) = (self.shown.group.name(), self.shown.page);
-            self.shown.menu = Some(Menu::of(group, page, |_| false)?);
+            self.shown.menu = Some(Menu::of(group, page, |label| Reset::of(label).is_some())?);
             self.turned = None;
         }
         Ok(())
@@ -294,6 +364,9 @@ impl MultiFunctionUnit {
         let Some(to) = page else {
             return Ok(());
         };
+        if self.shown.page != to.page {
+            self.cursor = None;
+        }
         self.shown.group = to.group;
         self.shown.page = to.page;
         self.shown.title = to.title;

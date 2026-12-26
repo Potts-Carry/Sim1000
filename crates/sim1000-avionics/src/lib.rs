@@ -26,4 +26,5 @@ pub mod totalizer;
 pub mod tuning;
 pub mod unit;
 pub mod unusual_attitude;
+pub mod utility;
 pub mod voices;

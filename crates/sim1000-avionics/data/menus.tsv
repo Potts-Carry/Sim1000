@@ -8,3 +8,9 @@ MAP-075 MAP-195	Map	Navigation Map	Declutter (Current Detail All)
 MAP-075 MAP-108	Map	Navigation Map	Measure Bearing/Distance
 MAP-075 SYS-308	Map	Navigation Map	Chart Mode On
 MAP-075	Map	Navigation Map	Show VSD
+SYS-359	Aux	Utility	Reset Flight Timer
+SYS-361	Aux	Utility	Reset Departure Time
+SYS-363	Aux	Utility	Reset Trip ODOM/AVG GS
+SYS-364	Aux	Utility	Reset Odometer
+SYS-365	Aux	Utility	Reset Maximum Speed
+SYS-366	Aux	Utility	Reset All
