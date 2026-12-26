@@ -13,8 +13,10 @@ use avionics_base::readings::{
     AirData, AltimeterSetting, Bearing, Degrees, Feet, Knots, Message, Range, Reading, Readings,
     Told, UnitKind,
 };
+use avionics_base::step::Tick;
 use avionics_base::time::Time;
 
+use crate::airspeed_trend::AirspeedTrend;
 use crate::alerts_window::{self, Alerts};
 use crate::bearings::{self, Bearings};
 use crate::engine_strip::is_dark;
@@ -104,6 +106,7 @@ pub struct FlightUnit {
     selected: Alerter,
     courses: Courses,
     bearings: Bearings,
+    trend: AirspeedTrend,
     transponder: Panel,
 }
 
@@ -125,6 +128,7 @@ impl FlightUnit {
             selected: Alerter::default(),
             courses: Courses::default(),
             bearings: Bearings::default(),
+            trend: AirspeedTrend::default(),
             transponder: Panel::default(),
         }
     }
@@ -201,6 +205,11 @@ impl FlightUnit {
         shown.glideslope = glideslope::beside(&shown.course, signal, shown.heading);
         shown.marker = marker(readings, now);
         shown.transponder = self.transponder.shown();
+    }
+
+    /// Goes on with what needs to see every step of the deck.
+    pub(crate) fn follow(&mut self, tick: &Tick, readings: &Readings<'_>) {
+        self.shown.airspeed_trend = self.trend.step(tick, readings.air);
     }
 
     /// What the navigation goes by.
