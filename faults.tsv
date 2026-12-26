@@ -1,0 +1,32 @@
+sim1000-avionics	alerts_window.rs	self.open.is_some() && !scheduler.calls()	self.open.is_some()
+sim1000-avionics	alerts_window.rs	            scheduler.delete_read();	
+sim1000-avionics	alerts_window.rs	self.open.or(Some(0))	Some(1)
+sim1000-avionics	alerts_window.rs	            scheduler.acknowledge();	
+sim1000-avionics	alerts_window.rs	.min(last)	
+sim1000-avionics	alerts_window.rs	self.open.is_some() || scheduler	scheduler
+sim1000-avionics	alerts_window.rs	 || scheduler.came().next().is_some()	
+sim1000-avionics	alerts_window.rs	if is_dark { Look::Plain } else { Look::Marked }	Look::Marked
+sim1000-avionics	utility/scheduler.rs	            self.is_read = false;	
+sim1000-avionics	utility/scheduler.rs	.filter(|slot| slot.is_read)	
+sim1000-avionics	utility/scheduler.rs	slot.came.is_some() && !slot.is_read	!slot.is_read
+sim1000-avionics	unit.rs	Act::LargeFms(clicks) | Act::SmallFms(clicks) => {	Act::LargeFms(_) => {} Act::SmallFms(clicks) => {
+sim1000	flight_display/alerts.rs	line == shown.selected	line == 0
+sim1000	flight_display/alerts.rs	if is_selected { BLACK } else { WHITE }	WHITE
+sim1000	flight_display/alerts.rs	        y += PITCH;	
+sim1000-avionics	unit.rs	degrees.saturating_sub(1).checked_rem_euclid(360)	degrees.checked_rem_euclid(360)
+sim1000-avionics	unit.rs	from.saturating_add(i32::from(clicks))	from.saturating_sub(i32::from(clicks))
+sim1000-avionics	unit.rs	once_round((heading.0 + 0.5) as i32)	once_round(heading.0 as i32)
+sim1000-avionics	unit.rs	const FIRST_HEADING: u16 = 360;	const FIRST_HEADING: u16 = 1;
+sim1000-avionics	deck.rs	Act::AltimeterSetting(_) | Act::SelectedHeading(_) | Act::PushHeading	Act::AltimeterSetting(_) | Act::PushHeading
+sim1000-avionics	deck.rs	Act::AltimeterSetting(_) | Act::SelectedHeading(_) | Act::PushHeading	Act::AltimeterSetting(_) | Act::SelectedHeading(_)
+sim1000-cockpit	hands.rs	(Control::Key(Key::Heading), Movement::Press) => Act::PushHeading	(Control::Key(Key::Heading), _) => Act::PushHeading
+sim1000	flight_display/compass.rs	bug(canvas, f32::from(shown.selected) - heading);	bug(canvas, heading - f32::from(shown.selected));
+sim1000	flight_display/compass.rs	bug(canvas, f32::from(shown.selected) - heading);	let _ = bug;
+sim1000	flight_display/compass.rs	    selected(canvas, shown.selected);	    let _ = selected;
+sim1000-avionics	unit.rs	(shown.track, shown.ground_speed) = track(readings, now);	shown.track = track(readings, now).0;
+sim1000-avionics	unit.rs	shown.true_airspeed = true_airspeed(&air);	let _ = true_airspeed(&air);
+sim1000-avionics	unit.rs	return air.outside_temperature.map(range, |_| f64::NAN);	return Reading::no_data();
+sim1000	flight_display/speeds.rs	.filter(|speed| speed.0 <= MOST)	
+sim1000	flight_display/speeds.rs	(GROUND, "GS", ground), (TRUE, "TAS", through_air)	(GROUND, "GS", through_air), (TRUE, "TAS", ground)
+sim1000	flight_display/speeds.rs	LOST.cross(canvas, field);	
+sim1000	flight_display/speeds.rs	{speed:.0}	{speed:.1}
