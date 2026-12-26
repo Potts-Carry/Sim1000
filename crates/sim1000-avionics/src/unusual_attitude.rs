@@ -63,6 +63,9 @@ pub enum PartsError {
 const UP: f64 = 30.0;
 const DOWN: f64 = -20.0;
 const BANK: f64 = 65.0;
+/// So many degrees within each limit it is usual again. Basis: assumed. Without it an attitude that
+/// trembles about a limit would switch the display to and fro.
+const MARGIN: f64 = 2.0;
 
 /// The softkeys of the first level that do nothing at an unusual attitude. They belong to what goes, or lead
 /// to it.
@@ -70,12 +73,13 @@ pub(crate) const DISABLED: [&str; 6] = [
     "Map/HSI", "TFC Map", "PFD Opt", "XPDR", "TMR/REF", "Nearest",
 ];
 
-/// Whether an attitude is unusual. One that nobody knows is not.
-pub(crate) fn is_unusual(attitude: &Attitude) -> bool {
+/// Whether an attitude is unusual, after it was so or not. One that nobody knows is not.
+pub(crate) fn is_unusual(attitude: &Attitude, was: bool) -> bool {
+    let within = if was { MARGIN } else { 0.0 };
     let pitch = attitude.pitch.valid().map(|pitch| pitch.0);
     let bank = attitude.bank.valid().map(|bank| bank.0);
-    pitch.is_some_and(|pitch| pitch > UP || pitch < DOWN)
-        || bank.is_some_and(|bank| bank.abs() > BANK)
+    pitch.is_some_and(|pitch| pitch > UP - within || pitch < DOWN + within)
+        || bank.is_some_and(|bank| bank.abs() > BANK - within)
 }
 
 /// Every part that the originals name. One that is not here has no rule.

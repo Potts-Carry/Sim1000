@@ -49,15 +49,39 @@ fn an_attitude_is_unusual_beyond_its_limits() {
         (0.0, -65.1, true),
         (0.0, 180.0, true),
     ] {
-        assert_eq!(is_unusual(&lying(pitch, bank)), unusual, "{pitch} {bank}");
+        assert_eq!(
+            is_unusual(&lying(pitch, bank), false),
+            unusual,
+            "{pitch} {bank}"
+        );
     }
     // Nobody knows the one, and the other alone says enough.
-    assert!(!is_unusual(&Attitude::default()));
+    assert!(!is_unusual(&Attitude::default(), false));
     let bank_alone = Attitude {
         pitch: Reading::no_data(),
         ..lying(0.0, 70.0)
     };
-    assert!(is_unusual(&bank_alone));
+    assert!(is_unusual(&bank_alone, false));
+}
+
+/// [2: PFD-256]
+#[test]
+fn it_is_usual_again_two_degrees_within_the_limits() {
+    for (pitch, bank, unusual) in [
+        (28.1, 0.0, true),
+        (28.0, 0.0, false),
+        (-18.1, 0.0, true),
+        (-18.0, 0.0, false),
+        (0.0, 63.1, true),
+        (0.0, -63.1, true),
+        (0.0, 63.0, false),
+        (0.0, -63.0, false),
+    ] {
+        let lying = lying(pitch, bank);
+        assert_eq!(is_unusual(&lying, true), unusual, "{pitch} {bank}");
+        assert!(!is_unusual(&lying, false));
+    }
+    assert!(!is_unusual(&Attitude::default(), true));
 }
 
 /// The flight display and its clock.
@@ -97,6 +121,24 @@ impl Flight {
         let live = keys.filter(|key| key.look != Look::Subdued);
         live.map(|key| key.label).collect()
     }
+}
+
+/// [2: PFD-256]
+#[test]
+fn an_attitude_that_trembles_about_a_limit_leaves_the_window_open() {
+    let mut flight = Flight {
+        unit: FlightUnit::new(Time::START),
+        now: Time::START,
+    };
+    flight.at(30.5, "");
+    flight.at(30.5, "Alerts");
+    for pitch in [29.5, 30.5, 28.5, 30.5] {
+        flight.at(pitch, "");
+        let shown = flight.unit.shown();
+        assert!(shown.is_unusual && shown.alerts.is_some(), "{pitch}");
+    }
+    flight.at(27.9, "");
+    assert!(!flight.unit.shown().is_unusual);
 }
 
 /// [2: PFD-210] [2: PFD-249]
