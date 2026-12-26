@@ -6,9 +6,10 @@ use avionics_base::readings::{Attitude, Quantity, Range, Reading};
 use indicate_instrument_scene::{Cmd, FaceSlot, HAlign, PaintMode, SceneCmds};
 use sim_glass::{Rgba8, UnitFrame};
 use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::radios::{ComRadio, Frequencies, NavRadio, Radios};
 
-use crate::FlightFace;
+use crate::{FlightFace, MultiFunctionFace};
 
 /// A place on the screen.
 pub(crate) type At = [f32; 2];
@@ -117,6 +118,18 @@ pub(crate) fn instrument(display: &FlightDisplay, number: usize) -> Vec<Seen> {
     let frame = FlightFace::new().unwrap().frame(display).unwrap();
     let [instruments, _] = &frame.sheets;
     scene(&instruments.scenes[number].scene)
+}
+
+/// Everything in the scenes of the other display, the lowest first: the dark screen, the title, the radios
+/// for navigation, those for talking, the softkeys, and the window of the pages if it is open.
+pub(crate) fn right(display: &MultiFunctionDisplay) -> Vec<Vec<Seen>> {
+    let frame = MultiFunctionFace::new().unwrap().frame(display).unwrap();
+    let [scenes, _] = &frame.sheets;
+    scenes
+        .scenes
+        .iter()
+        .map(|slot| scene(&slot.scene))
+        .collect()
 }
 
 /// Everything in `frame`, the lowest first.

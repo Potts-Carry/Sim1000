@@ -10,6 +10,7 @@ mod bar;
 mod colours;
 mod error;
 mod flight_display;
+mod multi_function_display;
 mod radios;
 mod screen;
 #[cfg(test)]
@@ -18,3 +19,4 @@ mod softkeys;
 
 pub use error::FaceError;
 pub use flight_display::FlightFace;
+pub use multi_function_display::MultiFunctionFace;

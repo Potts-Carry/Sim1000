@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The multi-function display.
+//!
+//! Not here yet: the engine strip and the contents of the pages, where the screen is dark.
+
+mod title;
+mod window;
+
+use sim_glass::{CanvasBuffers, Faces, UnitFrame};
+use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
+
+use crate::FaceError;
+use crate::screen::{edges, frame, ground, instrument};
+
+/// Draws the multi-function display. What it holds is the memory it draws in; what it draws comes from
+/// the state alone.
+#[derive(Debug, Clone)]
+pub struct MultiFunctionFace {
+    buffers: CanvasBuffers,
+}
+
+impl MultiFunctionFace {
+    /// A face that is ready to draw. It fails when the letters in the build cannot be read.
+    pub fn new() -> Result<Self, FaceError> {
+        Ok(Self {
+            buffers: CanvasBuffers::new(Faces::load()?),
+        })
+    }
+
+    /// The picture of `shown`, as [`FlightFace::frame`](crate::FlightFace::frame) gives that of the
+    /// flight display.
+    pub fn frame(&mut self, shown: &MultiFunctionDisplay) -> Result<UnitFrame, FaceError> {
+        let buffers = &mut self.buffers;
+        let ground = ground(buffers)?;
+        let title = instrument(buffers, title::FIELD, |canvas| {
+            title::draw(canvas, shown);
+            Ok(())
+        })?;
+        let [navigation, talking, softkeys] = edges(
+            buffers,
+            &shown.navigation_radios,
+            &shown.com_radios,
+            &shown.softkeys,
+        )?;
+        let window = shown.window.as_ref().map(|names| {
+            instrument(buffers, window::field(names), |canvas| {
+                window::draw(canvas, names, shown);
+                Ok(())
+            })
+        });
+        let edges = [ground, title, navigation, talking, softkeys];
+        Ok(frame(edges.into_iter().chain(window.transpose()?)))
+    }
+}
+
+#[cfg(test)]
+mod tests;
