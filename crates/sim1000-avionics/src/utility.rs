@@ -302,7 +302,8 @@ fn time_of_day(messages: &[Message<Utc>], now: Time) -> Option<Duration> {
     };
     let its = messages.iter().find(|told| told.from().unit() == first)?;
     let then = its.read_at(now).time.valid()?;
-    let since = now.since(its.at())?.as_secs_f64();
+    // A message can be a little ahead of the step. One that is further ahead was refused above.
+    let since = now.since(its.at()).unwrap_or_default().as_secs_f64();
     Duration::try_from_secs_f64((then.0 + since) % DAY_S).ok()
 }
 
