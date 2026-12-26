@@ -2,11 +2,13 @@
 // Copyright (C) 2026 Fang Luo
 extern crate std;
 
+use core::time::Duration;
 use std::vec::Vec;
 
 use super::*;
 
 const HALF: Duration = Duration::from_millis(500);
+const LONG: Duration = Duration::from_secs(50);
 
 /// An alerter with 4000 feet selected.
 struct Tried {
@@ -27,7 +29,7 @@ impl Tried {
     /// Goes on by half a second to this altitude.
     fn at(&mut self, altitude: f64) -> Stage {
         self.now = self.now.after(HALF);
-        self.alerter.step(self.now, Some(altitude));
+        self.alerter.step(self.now, Some(Feet(altitude)));
         self.alerter.shown(self.now).stage
     }
 
@@ -51,12 +53,12 @@ impl Tried {
 /// [2: PFD-038]
 #[test]
 fn the_rings_select_thousands_and_hundreds() {
-    let selected = |altitude, turns: &[(i8, i32)]| {
+    let selected = |altitude: Option<f64>, turns: &[(i8, i32)]| {
         let mut alerter = Alerter::default();
         for (clicks, step) in turns {
-            alerter.turn(*clicks, *step, altitude, None);
+            alerter.turn(*clicks, *step, altitude.map(Feet), None);
         }
-        alerter.feet
+        alerter.0.feet()
     };
     assert_eq!(selected(None, &[(3, LARGE), (-2, SMALL)]), Some(2_800));
     assert_eq!(selected(None, &[(0, LARGE)]), None);
@@ -146,7 +148,7 @@ fn without_an_altitude_it_starts_anew_too() {
 #[test]
 fn a_clock_that_was_set_back_begins_the_time_anew() {
     let mut tried = Tried::new();
-    tried.now = Time::START.after(FLASHING * 10);
+    tried.now = Time::START.after(LONG);
     tried.at(6_000.0);
     tried.at(4_900.0);
     tried.now = Time::START;
@@ -159,14 +161,12 @@ fn a_clock_that_was_set_back_begins_the_time_anew() {
 #[test]
 fn a_minimum_altitude_lies_between_the_steps() {
     let way = |from: i32, step, clicks: &[i8], minimum| {
-        let mut alerter = Alerter {
-            feet: Some(from),
-            ..Alerter::default()
-        };
+        let mut alerter = Alerter::default();
+        alerter.0.turn(by(from), SELECTABLE, None);
         let mut seen = Vec::new();
         for clicks in clicks {
             alerter.turn(*clicks, step, None, minimum);
-            seen.push(alerter.feet.unwrap());
+            seen.push(alerter.0.feet().unwrap());
         }
         seen
     };
