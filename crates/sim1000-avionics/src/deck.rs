@@ -163,14 +163,18 @@ impl Deck {
             .utility
             .step(&tick, readings, flight || multi_function);
         self.tune(now, readings, power, hands);
-        // Either display sets the one altimeter and the one selected heading, which the unit of the flight
-        // display keeps.
+        // Either display sets the one altimeter, the one selected heading and the one selected altitude,
+        // which the unit of the flight display keeps.
         let for_flight = |hand: &&Hand| match hand.on {
             Display::Flight => true,
             Display::MultiFunction => {
                 let is_shared = matches!(
                     hand.act,
-                    Act::AltimeterSetting(_) | Act::SelectedHeading(_) | Act::PushHeading
+                    Act::AltimeterSetting(_)
+                        | Act::SelectedHeading(_)
+                        | Act::PushHeading
+                        | Act::LargeAltitude(_)
+                        | Act::SmallAltitude(_)
                 );
                 multi_function && is_shared
             }
