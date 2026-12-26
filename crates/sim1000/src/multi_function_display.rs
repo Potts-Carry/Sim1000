@@ -2,8 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! The multi-function display.
 //!
-//! Not here yet: the engine strip and the contents of the pages, where the screen is dark.
+//! Not here yet: the contents of the pages, where the screen is dark.
 
+mod engine_strip;
 mod title;
 mod window;
 
@@ -37,6 +38,9 @@ impl MultiFunctionFace {
             title::draw(canvas, shown);
             Ok(())
         })?;
+        let engine = instrument(buffers, engine_strip::FIELD, |canvas| {
+            engine_strip::draw(canvas, &shown.engine)
+        })?;
         let [navigation, talking, softkeys] = edges(
             buffers,
             &shown.navigation_radios,
@@ -49,7 +53,7 @@ impl MultiFunctionFace {
                 Ok(())
             })
         });
-        let edges = [ground, title, navigation, talking, softkeys];
+        let edges = [ground, title, navigation, talking, softkeys, engine];
         Ok(frame(edges.into_iter().chain(window.transpose()?)))
     }
 }

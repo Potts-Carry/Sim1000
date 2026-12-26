@@ -13,7 +13,7 @@ fn the_picture_has_the_size_of_the_other_display_and_nothing_over_it() {
     let frame = face.frame(&MultiFunctionDisplay::default()).unwrap();
     assert_eq!(frame.size, [1024, 768]);
     let [scenes, over] = &frame.sheets;
-    assert_eq!(scenes.scenes.len(), 5);
+    assert_eq!(scenes.scenes.len(), 6);
     assert!(over.scenes.is_empty());
 }
 
@@ -30,7 +30,7 @@ fn it_has_the_radios_and_the_softkeys_of_the_flight_display() {
         look: Look::Plain,
         bar: None,
     });
-    let [_, _, navigation, talking, softkeys] = &right(&shown)[..] else {
+    let [_, _, navigation, talking, softkeys, _] = &right(&shown)[..] else {
         panic!();
     };
     let red = Rgba8::rgb(255, 0, 0);

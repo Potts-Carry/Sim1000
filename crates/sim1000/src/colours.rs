@@ -46,6 +46,12 @@ pub const MAGENTA: Rgba8 = Rgba8::rgb(156, 110, 176);
 pub const CYAN: Rgba8 = Rgba8::rgb(155, 214, 212);
 /// The radio in use.
 pub const GREEN: Rgba8 = Rgba8::rgb(128, 196, 88);
+/// The bands of the engine gauges, as those of 02177-03b#fig-3-3: normal.
+pub const GAUGE_GREEN: Rgba8 = Rgba8::rgb(63, 183, 73);
+/// Caution.
+pub const GAUGE_AMBER: Rgba8 = Rgba8::rgb(243, 236, 40);
+/// Warning.
+pub const GAUGE_RED: Rgba8 = Rgba8::rgb(232, 28, 37);
 /// What is not certain.
 pub const AMBER: Rgba8 = Rgba8::rgb(250, 224, 74);
 /// A frequency that no knob changes now.

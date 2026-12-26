@@ -4,6 +4,7 @@
 
 use avionics_base::readings::{AltimeterSetting, Reading, State};
 use sim1000_avionics::deck::Running;
+use sim1000_avionics::engine_strip::EngineStrip;
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
 use sim1000_avionics::softkeys::levels::Row;
@@ -38,8 +39,31 @@ impl Seen {
     }
 }
 
-/// What a line about the other display is about: the group, the title of the page, and the softkeys.
-type Page = (&'static str, &'static str, String);
+/// What a line about the other display is about: the group, the title of the page, the softkeys, and
+/// what the engine strip has crossed out.
+type Page = (&'static str, &'static str, String, String);
+
+/// The names of what the engine strip does not know.
+fn lost(strip: &EngineStrip) -> String {
+    let [left, right] = strip.fuel;
+    let [main, essential] = strip.volts;
+    let [battery, standby] = strip.amperes;
+    let all = [
+        ("speed", strip.speed.at.is_some()),
+        ("fuel flow", strip.fuel_flow.at.is_some()),
+        ("oil pressure", strip.oil_pressure.at.is_some()),
+        ("oil temperature", strip.oil_temperature.at.is_some()),
+        ("exhaust", strip.exhaust.is_some()),
+        ("left tank", left.at.is_some()),
+        ("right tank", right.at.is_some()),
+        ("main bus", main.is_some()),
+        ("essential bus", essential.is_some()),
+        ("main battery", battery.is_some()),
+        ("standby battery", standby.is_some()),
+    ];
+    let lost = all.into_iter().filter(|(_, is_known)| !is_known);
+    lost.map(|(name, _)| name).collect::<Vec<_>>().join(", ")
+}
 
 fn labels(row: &Row) -> String {
     let labels = row.iter().flatten().map(|key| key.label);
@@ -94,15 +118,17 @@ impl Journal {
     fn note_right(&mut self, running: Option<Running<'_, MultiFunctionUnit>>) -> bool {
         let page = running.map(|running| {
             let shown = running.unit.shown();
-            (shown.group.name(), shown.title, labels(&shown.softkeys))
+            let softkeys = labels(&shown.softkeys);
+            let lost = lost(&shown.engine);
+            (shown.group.name(), shown.title, softkeys, lost)
         });
         if self.right.as_ref() == Some(&page) {
             return false;
         }
         match &page {
             None => debug!("the display on the right has no power"),
-            Some((group, title, softkeys)) => {
-                debug!(group, title, softkeys, "the display on the right");
+            Some((group, title, softkeys, lost)) => {
+                debug!(group, title, softkeys, lost, "the display on the right");
             }
         }
         self.right = Some(page);
