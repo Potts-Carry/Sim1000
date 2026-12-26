@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_base::readings::{Unit, UnitKind};
 use avionics_base::time::STEP;
+use avionics_base::transponder::{Code, Mode, Squawk};
+use avionics_simulate::NoTransponder;
 use sim_avionics_bay::{AirData, InstalledAvionics, PanelKey};
 
 use super::*;
-use crate::sensed::tests::{AIR, LIES, fly as step_at, run_engine, shown};
+use crate::sensed::tests::{AIR, LIES, fly as step_at, run_engine, shown, transponder};
 
 /// Takes `steps` steps of a level flight in which the pressure falls.
 pub(crate) fn fly(set: &mut Set, steps: u32) {
@@ -101,4 +104,106 @@ fn the_engine_ages_with_the_flight_that_goes_on() {
     let mut kept = set.clone();
     assert_eq!(run(&mut set, 4..9), Duration::from_millis(140));
     assert_eq!(run(&mut kept, 4..6), Duration::from_millis(80));
+}
+
+#[test]
+fn a_set_has_one_transponder() {
+    let mut set = Set::switched_on(Rc::default());
+    let mut asks = |number| {
+        let kind = UnitKind::Transponder;
+        set.sensors.squawk(&Squawk::nothing(Unit { kind, number }))
+    };
+    assert_eq!(asks(1), Ok(()));
+    assert_eq!(asks(2), Err(NoTransponder));
+    let says = transponder(&set, 20);
+    assert_eq!(says.code.known(), Some(Code::VISUAL));
+    assert_eq!(says.mode.known(), Some(Mode::Altitude));
+}
+
+/// Presses these softkeys of the flight display, all for the next step.
+fn press(set: &mut Set, slots: &[u8]) {
+    set.hands.extend(slots.iter().map(|slot| Hand {
+        on: Display::Flight,
+        act: Act::Softkey(*slot),
+    }));
+}
+
+/// Code and mode that the transponder has, and whether it identifies itself.
+fn has(set: &Set) -> (Option<Code>, Option<Mode>, Option<bool>) {
+    let says = transponder(set, set.now.after(STEP).micros() / 1_000);
+    (
+        says.code.known(),
+        says.mode.known(),
+        says.identifying.known(),
+    )
+}
+
+#[test]
+fn the_softkeys_set_the_transponder() {
+    let mut set = Set::switched_on(Rc::default());
+    fly(&mut set, 1);
+    // The level of the transponder, and in it standby.
+    press(&mut set, &[8, 3]);
+    fly(&mut set, 1);
+    let visual = Some(Code::VISUAL);
+    assert_eq!(has(&set), (visual, Some(Mode::Standby), Some(false)));
+    // The digits 4, 5, 2 and 1, which take effect after five seconds.
+    press(&mut set, &[8, 5, 6, 3, 2]);
+    fly(&mut set, 200);
+    assert_eq!(has(&set).0, visual);
+    fly(&mut set, 60);
+    let entered = Code::new(0o4521);
+    assert_eq!(has(&set), (entered, Some(Mode::Standby), Some(false)));
+    // Back to the modes, on, altitude, and the identification.
+    press(&mut set, &[11, 4]);
+    fly(&mut set, 1);
+    assert_eq!(has(&set), (entered, Some(Mode::On), Some(false)));
+    press(&mut set, &[5]);
+    fly(&mut set, 1);
+    assert_eq!(has(&set), (entered, Some(Mode::Altitude), Some(false)));
+    press(&mut set, &[9]);
+    fly(&mut set, 1);
+    assert_eq!(has(&set), (entered, Some(Mode::Altitude), Some(true)));
+}
+
+/// How many steps `set` identifies itself from here on.
+fn identifies(set: &mut Set) -> usize {
+    let is_over = |_: &usize| {
+        let (_, _, identifies) = has(set);
+        fly(set, 1);
+        identifies == Some(false)
+    };
+    (0..5_000).find(is_over).unwrap()
+}
+
+/// The key identifies the aircraft for as long as one single wish does.
+#[test]
+fn an_identification_is_asked_for_once() {
+    let mut set = Set::switched_on(Rc::default());
+    let mut once = set.clone();
+    fly(&mut set, 1);
+    press(&mut set, &[8, 9]);
+    fly(&mut set, 1);
+    fly(&mut once, 2);
+    let kind = UnitKind::Transponder;
+    let wish = Squawk {
+        ident: true,
+        ..Squawk::nothing(Unit { kind, number: 1 })
+    };
+    once.sensors.squawk(&wish).unwrap();
+    assert_eq!(identifies(&mut set), identifies(&mut once));
+}
+
+/// The transponder hears the key at the step that is refused, and not once more at the next.
+#[test]
+fn a_step_that_is_refused_does_not_repeat_what_was_asked() {
+    let mut set = Set::switched_on(Rc::default());
+    fly(&mut set, 1);
+    press(&mut set, &[8, 9]);
+    fly(&mut set, 1);
+    let mut refused = set.clone();
+    step_at(&mut refused, set.now.micros() / 1_000, None, None);
+    assert_eq!(steps(&refused), steps(&set));
+    let (without, with) = (identifies(&mut set), identifies(&mut refused));
+    assert!(with > 0 && with < without, "{with} and {without}");
 }

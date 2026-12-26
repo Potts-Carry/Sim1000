@@ -132,3 +132,4 @@ PFD-239	the guide has the knob and the bug, and says neither how far a click goe
 PFD-240	the figure has lines for no altitude and the guide does not say how the first one comes, nor how far the knob goes; counted from the present altitude the first one takes few clicks
 PFD-241	the guide says what happens when each mark is passed, and not what counts as reached, how an alert ends, nor what an altitude does that is near when it is selected; a call at every click of the knob would mean nothing
 PFD-242	the guide says that the vector is not shown at a constant altitude, and not from which rate on the altitude changes; a line for less would come and go while the rate reads zero
+CNS-197	the guide says that the key Back leads to the modes and that an entry ends after ten seconds; it does not say what becomes of the digits when their level is left, and an entry that nobody sees was not wanted

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+mod transponder;
+
 use std::num::NonZeroU8;
 use std::time::Duration;
 
@@ -9,6 +11,7 @@ use sim1000_avionics::unit::Act;
 use super::*;
 
 mod held;
+mod new_flight;
 
 /// One heading, measured at one moment.
 struct Seen([Message<Heading>; 1]);
@@ -154,9 +157,10 @@ fn what_the_sensors_said_last_grows_old_when_they_are_silent() {
 
 #[test]
 fn a_new_flight_begins_with_a_clock_that_goes_back() {
-    let (mut beside, _) = flying();
-    let before = steps(&beside);
+    let (mut beside, micros) = flying();
     beside.take(softkey(2));
+    hear(&mut beside, micros + 20_000, 20_000);
+    let before = steps(&beside);
     set(&mut beside, 0);
     for micros in [20_000, 40_000] {
         hear(&mut beside, micros, 20_000);

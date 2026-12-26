@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use avionics_base::readings::{Celsius, Quantity, Range};
 use avionics_base::time::STEP;
+use avionics_base::transponder::{Code, Mode};
 use avionics_simulate::{EngineSensors, Powerplant, Ranges, Sensors, instant};
 use sim_avionics_bay::{InstalledAvionics, PanelKey, Readings, ServoDemand, Units};
 use sim_core::{TICKS_PER_SECOND, TickSpan};
@@ -76,11 +77,14 @@ const fn range<Q: Quantity>(one: f64, other: f64) -> Range<Q> {
 impl Set {
     /// A set that has just got its power, in an aircraft whose engine has been `in_service` for so long. The
     /// set writes there how it ages.
+    ///
+    /// Its transponder has the code for visual rules and answers with the altitude: the simulator tells
+    /// nothing of either. Basis: assumed.
     pub(crate) fn switched_on(in_service: Rc<Cell<Duration>>) -> Self {
-        Self::with(
-            Sensors::new(UNITS, RANGES).with_powerplant(POWERPLANT),
-            in_service,
-        )
+        let sensors = Sensors::new(UNITS, RANGES)
+            .with_powerplant(POWERPLANT)
+            .with_transponder(Code::VISUAL, Mode::Altitude);
+        Self::with(sensors, in_service)
     }
 }
 
@@ -134,8 +138,23 @@ pub(crate) fn step_with(
     fix: Option<sim_avionics_bay::SatelliteFix>,
     airframe: &sim_core::AirframeArticulation,
 ) {
+    let _: ServoDemand = read_with(now, (attitude, air, fix), airframe, |seen| set.step(seen));
+}
+
+/// What `reads` makes of the readings at `now` of such an aircraft.
+#[cfg(test)]
+pub(crate) fn read_with<T>(
+    now: sim_core::SimInstant,
+    (attitude, air, fix): (
+        Option<sim_core::StampedReading<sim_avionics_bay::Attitude>>,
+        Option<sim_core::StampedReading<sim_avionics_bay::AirData>>,
+        Option<sim_avionics_bay::SatelliteFix>,
+    ),
+    airframe: &sim_core::AirframeArticulation,
+    reads: impl FnOnce(&Readings<'_>) -> T,
+) -> T {
     let calm = sim_atmosphere::StandardAtmosphere;
-    let _: ServoDemand = set.step(&Readings {
+    reads(&Readings {
         now,
         receivers: &[sim_avionics_bay::SatelliteReceiver {
             fix,
@@ -167,7 +186,7 @@ pub(crate) fn step_with(
         servos: sim_avionics_bay::ServoReport::default(),
         signals: &[],
         signals_at: None,
-    });
+    })
 }
 
 #[cfg(test)]
