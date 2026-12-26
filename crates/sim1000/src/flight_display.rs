@@ -85,6 +85,7 @@ impl FlightFace {
                 selected: shown.selected_heading,
                 track: shown.track,
                 course: shown.course,
+                bearings: shown.bearings,
                 turn: shown.attitude.turn,
             };
             compass::draw(canvas, scales, &shown)

@@ -16,6 +16,7 @@ use avionics_base::readings::{
 use avionics_base::time::Time;
 
 use crate::alerts_window::{self, Alerts};
+use crate::bearings::{self, Bearings};
 use crate::engine_strip::is_dark;
 use crate::flight_display::{FlightDisplay, Marker};
 use crate::glideslope;
@@ -101,6 +102,7 @@ pub struct FlightUnit {
     alerts: Alerts,
     selected: Alerter,
     courses: Courses,
+    bearings: Bearings,
     transponder: Panel,
 }
 
@@ -121,6 +123,7 @@ impl FlightUnit {
             alerts: Alerts::default(),
             selected: Alerter::default(),
             courses: Courses::default(),
+            bearings: Bearings::default(),
             transponder: Panel::default(),
         }
     }
@@ -186,6 +189,7 @@ impl FlightUnit {
         self.selected.step(now, altitude);
         shown.selected_altitude = self.selected.shown(now);
         shown.course = self.courses.shown(now, readings);
+        shown.bearings = self.bearings.shown(now, readings);
         let signal = self.courses.signal(now, readings);
         shown.glideslope = glideslope::beside(&shown.course, signal, shown.heading);
         shown.marker = marker(readings, now);
@@ -242,6 +246,7 @@ impl FlightUnit {
                 self.levels.close(now);
             }
             SOURCE_KEY => self.courses.choose(),
+            label if bearings::KEYS.contains(&label) => self.bearings.press(label),
             alerts_window::KEY => self.alerts.press(scheduler),
             _ => {}
         }
@@ -266,6 +271,7 @@ impl FlightUnit {
             (INCHES_KEY, _) => chosen(PressureUnit::Inches),
             (HECTOPASCALS_KEY, _) => chosen(PressureUnit::Hectopascals),
             (STANDARD_KEY | SOURCE_KEY, _) => KeyState::Ready,
+            (label, _) if bearings::KEYS.contains(&label) => KeyState::Ready,
             (alerts_window::KEY, _) => self.alerts.state(scheduler),
             // It needs more messages than its window holds, and there are none.
             (MESSAGES_KEY, _) => KeyState::Unavailable,

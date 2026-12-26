@@ -179,13 +179,13 @@ const fn number(which: Which) -> u8 {
     }
 }
 
-fn radio(readings: &Readings<'_>, which: Which, now: Time) -> Radio {
+pub(crate) fn radio(readings: &Readings<'_>, which: Which, now: Time) -> Radio {
     told(readings.radios, UnitKind::Nav, number(which), now)
 }
 
 /// What this radio hears on the frequency that it is tuned to. What it has heard on the one before says
 /// nothing.
-fn heard(readings: &Readings<'_>, which: Which, now: Time) -> Option<NavSignal> {
+pub(crate) fn heard(readings: &Readings<'_>, which: Which, now: Time) -> Option<NavSignal> {
     let tuned = radio(readings, which, now).active;
     let its = readings.signals.iter().filter(|told| {
         let unit = told.from().unit();
@@ -207,7 +207,7 @@ pub(crate) fn station(
 }
 
 /// Whether a frequency is that of a localizer: from 108.10 to 111.95 MHz those with an odd tenth.
-fn is_localizer(frequency: Option<Kilohertz>) -> bool {
+pub(crate) fn is_localizer(frequency: Option<Kilohertz>) -> bool {
     let Some(Kilohertz(khz)) = frequency else {
         return false;
     };
