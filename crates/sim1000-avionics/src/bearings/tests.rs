@@ -107,7 +107,12 @@ fn without_a_station_or_a_waypoint_there_is_a_window_and_no_pointer() {
         khz: is(115_000.0),
         ..on_radial(74.0)
     };
-    for signal in [nothing, elsewhere, NavSignal::default()] {
+    // A radial from nobody knows what is no way to a station.
+    let unknown = NavSignal {
+        heard: Reading::no_data(),
+        ..on_radial(74.0)
+    };
+    for signal in [nothing, elsewhere, unknown, NavSignal::default()] {
         let of = |source, khz| {
             Some(Pointer {
                 source,
