@@ -10,7 +10,7 @@ use avionics_base::time::Time;
 
 use crate::softkeys::levels::{Look, Softkey};
 use crate::unit::{Act, FlightUnit};
-use crate::utility::{Kind, Scheduler, Words};
+use crate::utility::{Kind, Utility, Words};
 
 const SECOND: Duration = Duration::from_secs(1);
 const HALF: Duration = Duration::from_millis(500);
@@ -19,13 +19,14 @@ const ALERTS: Act = Act::Softkey(12);
 /// The unit of the flight display, and messages of which each comes a second after the one before.
 struct Tried {
     unit: FlightUnit,
-    scheduler: Scheduler,
+    utility: Utility,
     now: Time,
 }
 
 impl Tried {
     fn with(messages: &[&str]) -> Self {
-        let mut scheduler = Scheduler::default();
+        let mut utility = Utility::default();
+        let scheduler = utility.scheduler_mut();
         for (number, words) in messages.iter().enumerate() {
             scheduler.say(number, Words::new(words).unwrap());
             scheduler.set(number, |set| {
@@ -35,7 +36,7 @@ impl Tried {
         }
         Self {
             unit: FlightUnit::new(Time::START),
-            scheduler,
+            utility,
             now: Time::START,
         }
     }
@@ -43,12 +44,10 @@ impl Tried {
     /// Goes on by half a second, with these hands on the display.
     fn after(&mut self, acts: &[Act]) {
         self.now = self.now.after(HALF);
-        self.scheduler.step(HALF, None);
+        self.utility.scheduler_mut().step(HALF, None);
         let acts = acts.iter().copied();
         let nothing = Readings::NONE;
-        let went = self
-            .unit
-            .step(self.now, &nothing, &mut self.scheduler, acts);
+        let went = self.unit.step(self.now, &nothing, &mut self.utility, acts);
         went.unwrap();
     }
 
@@ -96,7 +95,7 @@ fn a_message_calls_is_acknowledged_and_goes_with_the_window() {
     tried.after(&[ALERTS]);
     assert_eq!(tried.window(), Some(([].into(), 0)));
     assert_eq!(tried.key(), ("Alerts", Look::Marked));
-    assert_eq!(tried.scheduler.shown()[0].words, "CALL");
+    assert_eq!(tried.utility.scheduler_mut().shown()[0].words, "CALL");
 }
 
 /// [2: SYS-372]
@@ -115,7 +114,7 @@ fn a_message_that_comes_while_the_window_is_open_is_not_deleted_unread() {
     assert_eq!(tried.key().0, "Alerts");
     tried.after(&[ALERTS]);
     assert_eq!(tried.window(), None);
-    assert_eq!(tried.scheduler.came().count(), 0);
+    assert_eq!(tried.utility.scheduler_mut().came().count(), 0);
 }
 
 /// [2: ANN-006]

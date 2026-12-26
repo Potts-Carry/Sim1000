@@ -30,7 +30,7 @@ use crate::speed_references::{self, References};
 use crate::transponder::{self, Panel};
 use crate::tuning::{self, Tuning};
 use crate::unusual_attitude;
-use crate::utility::Scheduler;
+use crate::utility::{Scheduler, Utility};
 
 mod altimeter;
 
@@ -138,7 +138,8 @@ impl FlightUnit {
     }
 
     /// Goes on to what the units say at `now`, after the crew has done `acts`, the first of them first.
-    /// What has come of the messages of the `scheduler` the crew reads and deletes here.
+    /// What has come of the messages for a later time the crew reads and deletes here, and it sets the timer:
+    /// both are in `utility`.
     ///
     /// There is an error only when the table of the softkeys in the build cannot be used. Everything
     /// else is up to date then too, and there are no softkeys.
@@ -146,14 +147,16 @@ impl FlightUnit {
         &mut self,
         now: Time,
         readings: &Readings<'_>,
-        scheduler: &mut Scheduler,
+        utility: &mut Utility,
         acts: impl IntoIterator<Item = Act>,
     ) -> Result<(), SoftkeysError> {
         let mut keys = self.levels.advance(now);
         self.transponder.advance(now, self.levels.open());
         for act in acts {
             match act {
-                Act::Softkey(slot) => keys = keys.and(self.press(slot, now, scheduler)),
+                Act::Softkey(slot) => {
+                    keys = keys.and(self.press(slot, now, utility.scheduler_mut()))
+                }
                 Act::AltimeterSetting(clicks) => self.turn_setting(clicks),
                 Act::SelectedCourse(clicks) => self.courses.turn(clicks),
                 Act::PushCourse => self.courses.centre(now, readings),
@@ -163,21 +166,22 @@ impl FlightUnit {
                 Act::SmallAltitude(clicks) => self.turn_altitude(clicks, SMALL),
                 // One of the two windows is open or none, and the other does nothing.
                 Act::LargeFms(clicks) => {
-                    self.references.go(clicks);
-                    self.alerts.turn(clicks, scheduler);
+                    self.references.go(clicks, utility);
+                    self.alerts.turn(clicks, utility.scheduler());
                 }
                 Act::SmallFms(clicks) => {
-                    self.references.turn(clicks);
-                    self.alerts.turn(clicks, scheduler);
+                    self.references.turn(clicks, utility);
+                    self.alerts.turn(clicks, utility.scheduler());
                 }
-                Act::Enter => self.references.go(1),
-                Act::Clear => self.references.close(),
+                Act::Enter => self.references.enter(utility),
+                Act::Clear => self.references.clear(),
                 // There is no window yet in which these would do anything.
                 Act::PushFms | Act::ClearReleased | Act::Menu => {}
                 // The deck tunes for both displays.
                 Act::Radios(_) => {}
             }
         }
+        let scheduler = utility.scheduler();
         let was_unusual = self.shown.is_unusual;
         self.read(now, readings);
         if self.shown.is_unusual && !was_unusual {
@@ -189,7 +193,8 @@ impl FlightUnit {
         self.shown.softkeys = row.unwrap_or_default();
         Alerts::call(&mut self.shown.softkeys, scheduler, is_dark(now));
         self.shown.alerts = self.alerts.window(scheduler);
-        self.shown.references = self.references.field();
+        self.shown.references = self.references.window();
+        self.shown.timer = utility.timer();
         self.shown.reference_speeds = self.references.speeds();
         row.map(|_| ())
     }

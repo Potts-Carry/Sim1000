@@ -136,6 +136,7 @@ fn an_unusual_attitude_clears_away_what_does_not_help_to_get_back() {
         "CRS",
         "234\u{b0}",
         "XPDR",
+        "TMR",
         "987",
         "TAS",
         "NO",

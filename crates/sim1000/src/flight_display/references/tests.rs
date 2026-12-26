@@ -17,7 +17,10 @@ const fn set(knots: u16, is_on: bool) -> Reference {
 fn told(cursor: Field) -> Vec<Seen> {
     let display = FlightDisplay {
         reference_speeds: [set(68, true), set(57, true), set(62, false), set(74, true)],
-        references: Some(cursor),
+        references: Some(ReferencesWindow {
+            field: cursor,
+            entry: None,
+        }),
         ..FlightDisplay::default()
     };
     instrument(&display, SCENE)

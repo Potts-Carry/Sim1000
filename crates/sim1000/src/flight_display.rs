@@ -12,10 +12,11 @@ mod navigation_status;
 mod references;
 mod speeds;
 mod tape;
+mod timer;
 mod transponder;
 mod vertical_speed;
 
-use sim_glass::{CanvasBuffers, Faces, Point, UnitFrame, pt};
+use sim_glass::{Canvas, CanvasBuffers, Faces, Point, UnitFrame, pt};
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::scales::{Scale, scales};
 
@@ -105,19 +106,22 @@ impl FlightFace {
             speeds,
             transponder,
         ];
-        if let Some(window) = &shown.alerts {
-            scenes.push(instrument(&mut self.buffers, corner::FIELD, |canvas| {
-                alerts::draw(canvas, window);
-                Ok(())
-            })?);
-        }
-        if let Some(cursor) = shown.references {
-            scenes.push(instrument(&mut self.buffers, corner::FIELD, |canvas| {
-                references::draw(canvas, &shown.reference_speeds, cursor);
-                Ok(())
-            })?);
-        }
+        scenes.push(instrument(&mut self.buffers, corner::FIELD, |canvas| {
+            lower_right(canvas, shown);
+            Ok(())
+        })?);
         Ok(frame(scenes))
+    }
+}
+
+/// The window of the lower right corner, or what stands there while none is open.
+fn lower_right(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
+    if let Some(window) = &shown.alerts {
+        alerts::draw(canvas, window);
+    } else if let Some(window) = &shown.references {
+        references::draw(canvas, shown, window);
+    } else if !shown.is_unusual {
+        timer::at_foot(canvas, shown.timer.time);
     }
 }
 
