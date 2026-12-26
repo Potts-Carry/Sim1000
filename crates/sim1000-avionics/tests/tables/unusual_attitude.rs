@@ -69,8 +69,8 @@ fn each_requirement_of_the_decluttered_view_has_its_parts() {
         .map(|(id, _)| id.to_string())
         .filter(|id| !cited.contains(id))
         .collect();
-    // It says from which attitude on.
-    assert_eq!(view, ["2: PFD-209"]);
+    // The one says from which attitude on, the other what the guide leaves open.
+    assert_eq!(view, ["2: PFD-209", "2: PFD-249"]);
 }
 
 #[test]

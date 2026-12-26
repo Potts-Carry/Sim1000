@@ -41,6 +41,11 @@ impl Alerts {
         }
     }
 
+    /// Closes the window. The messages stay as they are.
+    pub(crate) const fn close(&mut self) {
+        self.open = None;
+    }
+
     /// Turns the knob: it selects another message in the open window. Basis of that it does not go beyond
     /// the first and the last: assumed, as with the pages.
     pub(crate) fn turn(&mut self, clicks: i8, scheduler: &Scheduler) {

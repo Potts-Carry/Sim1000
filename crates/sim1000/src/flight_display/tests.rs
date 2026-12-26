@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_base::readings::AltimeterSetting;
 use sim_glass::{Rect, Rgba8, SceneSlot, Sheet};
+use sim1000_avionics::glideslope::Glideslope;
+use sim1000_avionics::navigation_source::{Course, Source};
+use sim1000_avionics::radios::Which;
+use sim1000_avionics::selected_altitude::SelectedAltitude;
 
 use super::*;
-use crate::seen::{answering, attitude, is, lines, near, seen, tuned};
+use crate::colours::CYAN;
+use crate::seen::{Seen, Shape, answering, attitude, is, lines, near, seen, tuned, words};
 
 #[test]
 fn the_picture_has_the_size_of_the_original_screen_and_covers_it() {
@@ -85,4 +91,79 @@ fn what_is_lost_is_crossed_out_alone() {
     let all = crosses(&FlightDisplay::default());
     assert_eq!(all.len(), corners.len());
     assert!(all.iter().zip(corners).all(|(a, b)| near(*a, b)));
+}
+
+/// What the display shows at a usual attitude and at an unusual one, with everything there that it has.
+fn full(is_unusual: bool) -> Vec<Seen> {
+    let display = FlightDisplay {
+        is_unusual,
+        altitude: is(5_000.0),
+        airspeed: is(120.0),
+        heading: is(78.0),
+        selected_heading: 123,
+        course: Course {
+            source: Source::Radio(Which::First),
+            is_localizer: true,
+            degrees: 234,
+            ..Course::default()
+        },
+        selected_altitude: SelectedAltitude {
+            feet: Some(9_900),
+            ..SelectedAltitude::default()
+        },
+        altimeter: AltimeterSetting::Hectopascals { whole: 987 },
+        glideslope: Some(Glideslope::Missing),
+        ground_speed: is(110.0),
+        true_airspeed: is(124.0),
+        transponder: Some(answering()),
+        ..attitude(35.0, 0.0, 0.0)
+    };
+    seen(&display)
+}
+
+/// [2: PFD-216, PFD-217, PFD-218, PFD-223, PFD-224, PFD-226]
+#[test]
+fn an_unusual_attitude_clears_away_what_does_not_help_to_get_back() {
+    let [usual, unusual] = [false, true].map(full);
+    let has = |all: &[Seen], text: &str| {
+        let is_it = |one: &Seen| matches!(&one.shape, Shape::Text(its, ..) if its == text);
+        all.iter().any(is_it)
+    };
+    // The glideslope is one of three deviations that go: PFD-222.
+    let boxes = [
+        "HDG",
+        "123\u{b0}",
+        "CRS",
+        "234\u{b0}",
+        "XPDR",
+        "987",
+        "TAS",
+        "NO",
+    ];
+    for text in boxes {
+        assert!(has(&usual, text) && !has(&unusual, text), "{text}");
+    }
+    for text in ["078\u{b0}", "LOC1", "FEET", "GS", "110"] {
+        assert!(has(&usual, text) && has(&unusual, text), "{text}");
+    }
+    // The selected altitude, whose figures stand in cells of their own.
+    let is_selected = |all: &[Seen]| {
+        let words = words(all, CYAN);
+        words.iter().any(|(word, _)| word.starts_with("99"))
+    };
+    assert!(is_selected(&usual) && !is_selected(&unusual));
+}
+
+/// [2: PFD-226 failure]
+#[test]
+fn what_is_cleared_away_is_not_crossed_out_either() {
+    let crosses = |is_unusual| {
+        let display = FlightDisplay {
+            is_unusual,
+            ..FlightDisplay::default()
+        };
+        lines(&seen(&display), Rgba8::rgb(255, 0, 0), 1.5).len()
+    };
+    // The true airspeed and the transponder, with two lines each.
+    assert_eq!(crosses(false) - crosses(true), 4);
 }

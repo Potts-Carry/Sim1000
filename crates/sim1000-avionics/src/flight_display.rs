@@ -47,6 +47,8 @@ pub struct FlightDisplay {
     /// How the aircraft lies, as `Message::read_at` gives it at the instant of this state: what is too
     /// old then is not in it. After a gap it is read anew and never carried on.
     pub attitude: Attitude,
+    /// Whether that is unusual. The display then clears away what the crew does not need to get back.
+    pub is_unusual: bool,
     /// Indicated airspeed, read as the attitude is.
     pub airspeed: Reading<Knots>,
     /// Altitude at the altimeter setting, which the unit works out from that of the standard atmosphere.

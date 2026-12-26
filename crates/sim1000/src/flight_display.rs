@@ -59,21 +59,11 @@ impl FlightFace {
             airspeed::draw(canvas, scales, shown.airspeed)
         })?;
         let speeds = instrument(&mut self.buffers, speeds::FIELD, |canvas| {
-            speeds::draw(canvas, shown.ground_speed, shown.true_airspeed);
+            speeds::draw(canvas, shown);
             Ok(())
         })?;
         let altitude = instrument(&mut self.buffers, altitude::FIELD, |canvas| {
-            let shown = altitude::Shown {
-                altitude: shown.altitude,
-                setting: shown.altimeter,
-                unit: shown.height_unit,
-                has_other_unit: shown.has_other_unit,
-                selected: shown.selected_altitude,
-                glideslope: shown.glideslope,
-                marker: shown.marker,
-                vertical_speed: shown.vertical_speed,
-            };
-            altitude::draw(canvas, scales, &shown)
+            altitude::draw(canvas, scales, &altitude::Shown::of(shown))
         })?;
         let unit = shown.height_unit;
         let field = vertical_speed::field(unit);
@@ -81,15 +71,7 @@ impl FlightFace {
             vertical_speed::draw(canvas, scales, unit, shown.vertical_speed)
         })?;
         let compass = instrument(&mut self.buffers, compass::FIELD, |canvas| {
-            let shown = compass::Shown {
-                heading: shown.heading,
-                selected: shown.selected_heading,
-                track: shown.track,
-                course: shown.course,
-                bearings: shown.bearings,
-                turn: shown.attitude.turn,
-            };
-            compass::draw(canvas, scales, &shown)
+            compass::draw(canvas, scales, &compass::Shown::of(shown))
         })?;
         let status = instrument(&mut self.buffers, navigation_status::FIELD, |canvas| {
             navigation_status::draw(canvas, &shown.navigation);
@@ -102,7 +84,9 @@ impl FlightFace {
             &shown.softkeys,
         )?;
         let transponder = instrument(&mut self.buffers, transponder::FIELD, |canvas| {
-            transponder::draw(canvas, shown.transponder.as_ref());
+            if !shown.is_unusual {
+                transponder::draw(canvas, shown.transponder.as_ref());
+            }
             Ok(())
         })?;
         let mut scenes = vec![
