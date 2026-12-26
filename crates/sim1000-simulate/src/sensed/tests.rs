@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::laws::static_pressure;
-use avionics_base::readings::{AltimeterSetting, Bearing, Feet, Reading, State};
+use avionics_base::readings::{AltimeterSetting, Bearing, Feet, Reading, State, Transponder};
 use glam::{DQuat, DVec3};
 use sim_avionics_bay::{AirData, Attitude, SatelliteFix};
 use sim_core::{AirframeArticulation, SimInstant, SourceValidity, StampedReading};
@@ -56,6 +56,24 @@ pub(crate) fn run_engine(set: &mut dyn InstalledAvionics, millis: u64, rpm: f64)
         None,
         &airframe,
     );
+}
+
+/// What the transponder of `set` says at `millis`, in the air. The set does not hear of it.
+pub(crate) fn transponder(set: &Set, millis: u64) -> Transponder {
+    let ticks = u128::from(TICKS_PER_SECOND) / 1_000 * u128::from(millis);
+    let mut set = set.clone();
+    read_with(
+        SimInstant::from_ticks_u128(ticks),
+        (None, None, None),
+        &AirframeArticulation::default(),
+        |readings| {
+            let sensed = set.sensors_mut().sense(readings).readings();
+            let [one] = sensed.transponders else {
+                panic!("one is fitted");
+            };
+            one.read_at(instant(readings.now))
+        },
+    )
 }
 
 /// What the flight display shows.

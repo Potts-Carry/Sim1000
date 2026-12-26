@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_base::readings::{Unit, UnitKind};
 use avionics_base::time::STEP;
+use avionics_base::transponder::{Code, Mode, Squawk};
+use avionics_simulate::NoTransponder;
 use sim_avionics_bay::{AirData, InstalledAvionics, PanelKey};
 
 use super::*;
-use crate::sensed::tests::{AIR, LIES, fly as step_at, run_engine, shown};
+use crate::sensed::tests::{AIR, LIES, fly as step_at, run_engine, shown, transponder};
 
 /// Takes `steps` steps of a level flight in which the pressure falls.
 pub(crate) fn fly(set: &mut Set, steps: u32) {
@@ -101,4 +104,18 @@ fn the_engine_ages_with_the_flight_that_goes_on() {
     let mut kept = set.clone();
     assert_eq!(run(&mut set, 4..9), Duration::from_millis(140));
     assert_eq!(run(&mut kept, 4..6), Duration::from_millis(80));
+}
+
+#[test]
+fn a_set_has_one_transponder() {
+    let mut set = Set::switched_on(Rc::default());
+    let mut asks = |number| {
+        let kind = UnitKind::Transponder;
+        set.sensors.squawk(&Squawk::nothing(Unit { kind, number }))
+    };
+    assert_eq!(asks(1), Ok(()));
+    assert_eq!(asks(2), Err(NoTransponder));
+    let says = transponder(&set, 20);
+    assert_eq!(says.code.known(), Some(Code::VISUAL));
+    assert_eq!(says.mode.known(), Some(Mode::Altitude));
 }
