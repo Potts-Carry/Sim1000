@@ -197,6 +197,7 @@ impl Deck {
             unit.lend(self.transponder);
             let step = unit.step(now, readings, &mut self.counted.utility, acts);
             unit.follow(&tick, readings);
+            unit.plan(now, readings, self.plan.navigation());
             self.transponder = unit.transponder();
             self.tuning.go_by(unit.source());
             unit.tune(&self.tuning);

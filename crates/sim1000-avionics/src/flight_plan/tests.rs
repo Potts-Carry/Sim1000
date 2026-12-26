@@ -10,7 +10,7 @@ use avionics_base::memory::{Ident, Name};
 use avionics_base::navdata::{
     ApproachGuidance, FixRole, NavPoint, PointKind, ProcedureKind, ProcedureLeg,
 };
-use avionics_plan::{LoadedProcedure, Numbers, Plan, PlanEnd, PlanRefusal};
+use avionics_plan::{EndRunway, LoadedProcedure, Numbers, Plan, PlanEnd, PlanRefusal};
 
 use super::*;
 
@@ -22,8 +22,12 @@ impl FlightPlan {
         self.0.change(Here::default(), change)
     }
 
-    fn command(&mut self, command: &PlanCommand) {
-        let _outcome = carry_out(&mut self.0, command, &Here::default()).unwrap();
+    pub(crate) fn command(&mut self, command: &PlanCommand) {
+        self.command_at(command, Here::default());
+    }
+
+    pub(crate) fn command_at(&mut self, command: &PlanCommand, here: Here) {
+        let _outcome = carry_out(&mut self.0, command, &here).unwrap();
     }
 }
 
@@ -50,6 +54,24 @@ pub(crate) fn two_points(plan: &mut Plan<LEGS>, numbers: &mut Numbers) -> Result
     plan.set_destination(airport("BBBB", 4.0), numbers)?;
     plan.add(fix("ONE", 1.0), numbers)?;
     plan.add(fix("TWO", 2.0), numbers)
+}
+
+/// From the runway of AAAA.
+pub(crate) fn with_a_runway(
+    plan: &mut Plan<LEGS>,
+    numbers: &mut Numbers,
+) -> Result<(), PlanRefusal> {
+    let runway = EndRunway {
+        ident: Ident::new("RW01").unwrap(),
+        threshold: LatLon::new(0.01, 0.0),
+        course_deg: 10.0,
+        elevation_ft: 750.0,
+    };
+    let origin = airport("AAAA", 0.0).map(|origin| PlanEnd {
+        runway: Some(runway),
+        ..origin
+    });
+    plan.set_origin(origin, numbers)
 }
 
 fn load(

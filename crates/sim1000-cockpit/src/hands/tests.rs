@@ -118,7 +118,7 @@ fn the_knobs_and_keys_of_the_radios_are_heard_on_both_displays() {
     }
 }
 
-/// [2: SYS-039] [2: SYS-041] [2: SYS-043] [2: SYS-044]
+/// [2: SYS-038] [2: SYS-039] [2: SYS-041] [2: SYS-043] [2: SYS-044]
 #[test]
 fn the_keys_beside_the_knob_for_the_pages_and_its_push_are_heard_on_both_displays() {
     for (place, on) in [
@@ -128,6 +128,7 @@ fn the_keys_beside_the_knob_for_the_pages_and_its_push_are_heard_on_both_display
         for (control, press, release) in [
             (Control::Key(Key::Enter), Act::Enter, None),
             (Control::Key(Key::Menu), Act::Menu, None),
+            (Control::Key(Key::FlightPlan), Act::FlightPlan, None),
             (
                 Control::Key(Key::Clear),
                 Act::Clear,

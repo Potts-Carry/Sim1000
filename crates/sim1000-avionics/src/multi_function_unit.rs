@@ -115,6 +115,8 @@ impl MultiFunctionUnit {
                     self.enter(now, &mut counted.utility);
                     Ok(())
                 }
+                // Its page has nothing on it yet.
+                Act::FlightPlan => Ok(()),
                 // The unit of the flight display takes the one, and the deck the other.
                 Act::AltimeterSetting(_) | Act::Radios(_) => Ok(()),
                 Act::SelectedHeading(_) | Act::PushHeading => Ok(()),
