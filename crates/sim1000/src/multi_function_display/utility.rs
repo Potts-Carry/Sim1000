@@ -8,6 +8,7 @@
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::utility::{Cursor, Entry, Field, UtilityPage, direction, figures};
 
+use super::named_box::{self, EDGE, GROUND};
 use super::{engine_strip, title};
 use crate::colours::{BLACK, CYAN, LABEL, WHITE};
 use crate::screen::SCREEN;
@@ -40,11 +41,6 @@ const BEGINS_X: f32 = 383.0;
 /// The room of each character of a time.
 const CELL: f32 = 10.0;
 
-const GROUND: Rgba8 = Rgba8::rgb(54, 58, 60);
-const BOX_GROUND: Rgba8 = Rgba8::rgb(38, 42, 45);
-const EDGE: Rgba8 = Rgba8::rgb(110, 124, 132);
-
-const NAME: Text = Text::new(FaceId::Regular, 11.0, WHITE).left();
 const WORD: Text = Text::new(FaceId::Regular, 11.0, LABEL).left();
 const VALUE: Text = Text::new(FaceId::Regular, 12.0, WHITE);
 const UNIT: Text = VALUE.sized(9.0);
@@ -53,9 +49,9 @@ const UNIT: Text = VALUE.sized(9.0);
 pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UtilityPage) {
     canvas.layer(LayerId::Annunciation);
     canvas.fill(FIELD, GROUND);
-    named_box(canvas, "Timers", BOX_X, TIMERS);
+    named_box::draw(canvas, "Timers", NAME_X, field(BOX_X, TIMERS));
     timers(canvas, shown);
-    named_box(canvas, "Trip Statistics", BOX_X, TRIP);
+    named_box::draw(canvas, "Trip Statistics", NAME_X, field(BOX_X, TRIP));
     let rows = [
         ("Odometer", Some(shown.odometer), "NM"),
         ("Trip Odometer", Some(shown.trip), "NM"),
@@ -72,15 +68,9 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UtilityPage) {
     scheduler::draw(canvas, shown);
 }
 
-/// A box with its name in its upper edge.
-fn named_box(canvas: &mut Canvas<'_>, name: &str, left: f32, [top, foot]: [f32; 2]) {
-    let x = left + NAME_X - BOX_X;
-    let whole = Rect::new(left, top, BOX_WIDTH, foot - top);
-    canvas.rounded(whole, 6.0, Some(BOX_GROUND), Some((1.5, EDGE)));
-    let wide = canvas.width(NAME, name);
-    canvas.fill(Rect::new(x - 3.0, top - 7.0, wide + 6.0, 8.0), GROUND);
-    canvas.fill(Rect::new(x - 3.0, top + 1.0, wide + 6.0, 6.0), BOX_GROUND);
-    canvas.text(pt(x, top), NAME, name);
+/// A box of this page.
+const fn field(left: f32, [top, foot]: [f32; 2]) -> Rect {
+    Rect::new(left, top, BOX_WIDTH, foot - top)
 }
 
 /// A value at the right edge with its unit behind it.

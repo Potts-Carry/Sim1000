@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::memory::Ident;
-use sim_glass::Faces;
+use sim_glass::{Faces, Rgba8};
 use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::plan_list::{ActiveLines, Line, Point, Stands};
 
 use super::*;
+use crate::colours::MAGENTA;
+use crate::plan_list::BAR_COLOUR;
 use crate::seen::{Seen, Shape, areas, instrument, texts, words};
 
 /// The number of the window among the scenes of the display: over all the others.
 const SCENE: usize = 12;
 
-fn ident(name: &str) -> Option<Ident> {
+pub(crate) fn ident(name: &str) -> Option<Ident> {
     Some(Ident::new(name).unwrap())
 }
 
-fn point(
+pub(crate) fn point(
     name: &str,
     stands: Stands,
     course: Option<u16>,
@@ -28,7 +31,11 @@ fn point(
     }))
 }
 
-fn heading(name: &'static str, airport: Option<Ident>, runway: Option<Ident>) -> Option<Line> {
+pub(crate) fn heading(
+    name: &'static str,
+    airport: Option<Ident>,
+    runway: Option<Ident>,
+) -> Option<Line> {
     Some(Line::Heading {
         name,
         airport,
@@ -79,30 +86,27 @@ fn what_is_active_is_magenta_and_what_is_flown_has_dashes() {
         "TIFTO",
         "Enroute",
         "ULNAZ",
-        ROOM,
+        "______",
     ];
     assert_eq!(all(&seen, CYAN), cyan);
     assert_eq!(all(&seen, MAGENTA), ["TOP", "061", "°", "2.9", "NM"]);
     let white = [
-        "DTK",
-        "DIS",
-        NO_COURSE,
-        "°",
-        NO_DISTANCE,
-        "NM",
-        "261",
-        "°",
-        "12.4",
-        "NM",
+        "DTK", "DIS", "___", "°", "____", "NM", "261", "°", "12.4", "NM",
     ];
     assert_eq!(all(&seen, WHITE), white);
     let down = |word: &str| {
         let mut all = words(&seen, CYAN).into_iter().chain(words(&seen, MAGENTA));
         all.find(|(one, _)| one == word).unwrap().1
     };
-    assert_eq!(down("TIFTO"), [POINT_X, FIRST]);
-    assert_eq!(down("Enroute"), [HEADING_X, FIRST + PITCH]);
-    assert_eq!(down("TOP"), [POINT_X, FIRST + 2.0 * PITCH]);
+    assert_eq!(down("TIFTO"), [PLACES.point, PLACES.first]);
+    assert_eq!(
+        down("Enroute"),
+        [PLACES.heading[0], PLACES.first + PLACES.pitch]
+    );
+    assert_eq!(
+        down("TOP"),
+        [PLACES.point, PLACES.first + 2.0 * PLACES.pitch]
+    );
 }
 
 /// [2: FPL-049] [2: FPL-052]
@@ -151,23 +155,11 @@ fn the_longest_heading_ends_before_the_scroll_bar() {
     };
     let (text, size) = written("Destination");
     let faces = Faces::load().unwrap();
-    let right = HEADING_X + faces.width(LARGE.face, size, text).unwrap();
-    let [wide, _] = THUMB;
-    assert!(right < BAR_X - wide / 2.0, "ends at {right}");
+    let right = PLACES.heading[0] + faces.width(LARGE.face, size, text).unwrap();
+    let [wide, _] = PLACES.thumb;
+    assert!(right < PLACES.bar_x - wide / 2.0, "ends at {right}");
     // Short names keep their size.
     assert!(size < written("TIFTO").1);
-}
-
-#[test]
-fn a_distance_has_tenths_below_a_hundred() {
-    for (nm, shown) in [
-        (0.0, "0.0"),
-        (99.94, "99.9"),
-        (99.96, "100"),
-        (242.4, "242"),
-    ] {
-        assert_eq!(distance(nm), shown);
-    }
 }
 
 /// The upper and the lower edge of all areas of a colour.
@@ -185,15 +177,18 @@ fn reach(seen: &[Seen], colour: Rgba8) -> [f32; 2] {
 /// [2: FPL-047]
 #[test]
 fn the_bracket_goes_from_the_point_before_to_the_active_one() {
-    let [_, width, _] = BRACKET;
-    let [_, half] = HEAD;
+    let [_, width, _] = PLACES.bracket;
+    let [_, half] = PLACES.head;
     let plan = like_the_figure();
-    let foot = FIRST + 2.0 * PITCH + half;
-    assert_eq!(reach(&told(plan), MAGENTA), [FIRST - width / 2.0, foot]);
+    let foot = PLACES.first + 2.0 * PLACES.pitch + half;
+    assert_eq!(
+        reach(&told(plan), MAGENTA),
+        [PLACES.first - width / 2.0, foot]
+    );
     // Flown direct there is the arrow alone.
     let active = Some(ActiveLines { from: None, to: 5 });
     let direct = told(PlanList { active, ..plan });
-    let top = FIRST + 2.0 * PITCH - half;
+    let top = PLACES.first + 2.0 * PLACES.pitch - half;
     assert_eq!(reach(&direct, MAGENTA), [top, foot]);
 }
 
@@ -205,12 +200,12 @@ fn the_thumb_goes_from_the_upper_to_the_lower_end_of_the_bar() {
             above,
             ..like_the_figure()
         };
-        let [wide, _] = THUMB;
+        let [wide, _] = PLACES.thumb;
         let seen = told(plan);
         let mut areas = areas(&seen, BAR_COLOUR).into_iter();
         let is_thumb = |corners: &Vec<[f32; 2]>| {
             let xs = corners.iter().map(|[x, _]| *x);
-            corners.len() == 4 && xs.fold(f32::MIN, f32::max) == BAR_X + wide / 2.0
+            corners.len() == 4 && xs.fold(f32::MIN, f32::max) == PLACES.bar_x + wide / 2.0
         };
         let corners = areas.find(is_thumb).unwrap();
         let ys = corners.iter().map(|[_, y]| *y);
@@ -219,7 +214,7 @@ fn the_thumb_goes_from_the_upper_to_the_lower_end_of_the_bar() {
             ys.fold(f32::MIN, f32::max),
         ]
     };
-    let [top, foot] = BAR;
+    let [top, foot] = PLACES.bar;
     let near = |a: f32, b: f32| (a - b).abs() < 0.01;
     assert!(near(thumb(0)[0], top), "{:?}", thumb(0));
     assert!(near(thumb(15)[1], foot), "{:?}", thumb(15));

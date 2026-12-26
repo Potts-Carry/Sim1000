@@ -11,6 +11,7 @@ mod colours;
 mod error;
 mod flight_display;
 mod multi_function_display;
+mod plan_list;
 mod radios;
 mod screen;
 #[cfg(test)]

@@ -12,10 +12,12 @@ use avionics_base::time::Time;
 
 use crate::deck::DeckError;
 use crate::engine_strip::{Counted, StripPage, is_dark};
+use crate::flight_plan::Navigation;
 use crate::leaning::Leaning;
 use crate::menu::Menu;
 use crate::multi_function_display::{Datum, MultiFunctionDisplay, PageNames};
 use crate::pages::{Group, PagesError, Title, pages};
+use crate::plan_list::PlanList;
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, TOP, page_with_keys};
 use crate::totalizer::Entry;
@@ -36,6 +38,9 @@ const ENGINE_KEYS: &str = "Engine";
 /// The page with the timers.
 const UTILITY: &str = "Utility";
 
+/// The page with the active flight plan, the first of its group.
+const ACTIVE_PLAN: &str = "Active Flight Plan";
+
 /// The key that is there and dead without charts.
 const CHARTS_KEY: &str = "Charts";
 
@@ -55,6 +60,8 @@ pub struct MultiFunctionUnit {
     clear_held: Option<Time>,
     /// The cursor, on a page that has fields.
     cursor: Option<Cursor>,
+    /// The page from which the crew came to those of the flight plan.
+    before_plan: Option<Title<'static>>,
 }
 
 impl MultiFunctionUnit {
@@ -68,6 +75,7 @@ impl MultiFunctionUnit {
             turned: None,
             clear_held: None,
             cursor: None,
+            before_plan: None,
         }
     }
 
@@ -115,8 +123,7 @@ impl MultiFunctionUnit {
                     self.enter(now, &mut counted.utility);
                     Ok(())
                 }
-                // Its page has nothing on it yet.
-                Act::FlightPlan => Ok(()),
+                Act::FlightPlan => self.turn_plan(now),
                 // The unit of the flight display takes the one, and the deck the other.
                 Act::AltimeterSetting(_) | Act::Radios(_) => Ok(()),
                 Act::SelectedHeading(_) | Act::PushHeading => Ok(()),
@@ -225,9 +232,30 @@ impl MultiFunctionUnit {
             return Ok(());
         }
         self.let_go();
+        self.go_to_first(Group::Map, now)
+    }
+
+    /// Shows the first page of a group, over which no menu and no window stays open.
+    fn go_to_first(&mut self, group: Group, now: Time) -> Result<(), DeckError> {
         self.shown.menu = None;
         self.turned = None;
-        self.open(self.first(Group::Map)?, now)
+        self.open(self.first(group)?, now)
+    }
+
+    /// Presses the key of the flight plan: its first page comes, and on a page of its group the one from
+    /// which the crew came. The navigation map stands in for one that is not known, which is assumed.
+    fn turn_plan(&mut self, now: Time) -> Result<(), DeckError> {
+        if self.shown.group != Group::FlightPlan {
+            return self.go_to_first(Group::FlightPlan, now);
+        }
+        self.go_to_first(Group::Map, now)?;
+        self.open(self.before_plan, now)
+    }
+
+    /// Shows the flight plan of the deck, if its page is open.
+    pub(crate) fn plan(&mut self, now: Time, readings: &Readings<'_>, navigation: &Navigation) {
+        let list = || PlanList::now(navigation, readings, now);
+        self.shown.plan = (self.shown.page == ACTIVE_PLAN).then(list);
     }
 
     /// Presses the key that takes back: a menu closes, and otherwise what is entered at the cursor goes.
@@ -372,12 +400,22 @@ impl MultiFunctionUnit {
         if self.shown.page != to.page {
             self.cursor = None;
         }
+        if self.shown.group != Group::FlightPlan && to.group == Group::FlightPlan {
+            self.before_plan = self.first_title(self.shown.group, self.shown.page)?;
+        }
         self.shown.group = to.group;
         self.shown.page = to.page;
         self.shown.title = to.title;
         self.levels
             .turn_to(page_with_keys(to.group.name(), to.page)?, now);
         Ok(())
+    }
+
+    /// The first title of a page.
+    fn first_title(&self, group: Group, page: &str) -> Result<Option<Title<'static>>, PagesError> {
+        let is_it =
+            |title: &Result<Title<'_>, _>| title.as_ref().map_or(true, |title| title.page == page);
+        pages(group, is_installed)?.find(is_it).transpose()
     }
 
     /// The names of the pages of the group.
