@@ -4,7 +4,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [try-tools-race]
   pull_request:
 
 permissions:
@@ -64,5 +64,19 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
+      - name: Begin without the shared programs
+        run: rm -rf target/tools
+
       - name: Every check of the repository
         run: scripts/ci.sh
+
+      - name: Force the race
+        run: |
+          bin="target/tools/$(sed -n 's/^revision=//p' scripts/tool.sh)/bin"
+          ( while [ ! -e "$RUNNER_TEMP/stop" ]; do d="$bin/cargo-install$RANDOM"; mkdir "$d"; touch "$d"/{1..200}; rm -rf "$d"; done ) &
+          scripts/check-gates.test.sh
+          git fetch -q --depth 1 https://github.com/SokolySystems/Sim1000 b9c04e0cb79e6eda6b3239cb22eca24d655cc1af
+          git show FETCH_HEAD:scripts/check-gates.test.sh > scripts/check-gates.test.sh
+          if scripts/check-gates.test.sh > "$RUNNER_TEMP/old" 2>&1; then echo "the old one passed"; touch "$RUNNER_TEMP/stop"; exit 1; fi
+          touch "$RUNNER_TEMP/stop"
+          grep -m3 "^cp:" "$RUNNER_TEMP/old"
