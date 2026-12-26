@@ -38,8 +38,9 @@ fn places(seen: &[Seen]) -> Vec<(f32, f32)> {
     .collect()
 }
 
+/// How many rings there are of the size that the figure shows.
 fn rings(seen: &[Seen]) -> usize {
-    let is_ring = |seen: &&Seen| matches!(seen.shape, Shape::Arc(_, radius, _) if (radius - RING).abs() < 0.01);
+    let is_ring = |seen: &&Seen| matches!(seen.shape, Shape::Arc(_, radius, _) if (radius - 81.0).abs() < 0.01);
     seen.iter().filter(is_ring).count()
 }
 
