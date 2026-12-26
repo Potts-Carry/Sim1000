@@ -197,7 +197,8 @@ impl FlightUnit {
         Alerts::call(&mut self.shown.softkeys, scheduler, is_dark(now));
         self.shown.alerts = self.alerts.window(scheduler);
         self.shown.references = self.references.window();
-        self.shown.timer = utility.timer();
+        self.shown.clocks.timer = utility.timer();
+        self.shown.clocks.time_of_day = utility.time_of_day();
         self.shown.reference_speeds = self.references.speeds();
         row.map(|_| ())
     }
