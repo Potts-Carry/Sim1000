@@ -38,6 +38,8 @@ impl Camera for Black {
     }
 }
 
+const COM: &str = "sim/cockpit2/radios/actuators/com1_";
+
 fn arguments(xplane: SocketAddr) -> Arguments {
     Arguments {
         xplane,
@@ -120,7 +122,6 @@ fn until(stand_in: &mut StandIn, last: &(String, f32)) -> Vec<(String, f32)> {
 /// [2: SYS-020] [2: SYS-030] [2: SYS-073]
 #[test]
 fn a_hand_on_the_radios_reaches_x_plane_and_nothing_else_does() {
-    const COM: &str = "sim/cockpit2/radios/actuators/com1_";
     let mut stand_in = StandIn::start().unwrap();
     let arguments = arguments(stand_in.address());
     let pane = Pane::new(&Display::ALL);
@@ -196,7 +197,14 @@ fn the_age_of_the_engine_outlives_the_program() {
                 matches!(pane.news(Display::Flight), News::Picture(_))
             };
             assert!((0..6_000).any(|_| is_there(&mut stand_in)));
-            frames(&mut stand_in, 150);
+            // Whatever the computer is busy with, the emergency channel comes after two seconds of the deck.
+            let act = Act::Radios(tuning::Hand::Press(Kind::Com));
+            let on = Display::Flight;
+            pane.work(Hand { on, act });
+            until(
+                &mut stand_in,
+                &(format!("{COM}frequency_hz_833"), 121_500.0),
+            );
             if least == 7_204 {
                 // It is kept in the flight too, for a program that is killed.
                 let before = age();
