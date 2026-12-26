@@ -69,6 +69,7 @@ impl FlightFace {
                 unit: shown.height_unit,
                 selected: shown.selected_altitude,
                 glideslope: shown.glideslope,
+                marker: shown.marker,
                 vertical_speed: shown.vertical_speed,
             };
             altitude::draw(canvas, scales, &shown)
