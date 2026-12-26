@@ -100,3 +100,23 @@ fn a_step_that_is_refused_asks_for_nothing_again() {
     assert!(beside.go_on(turn).is_err());
     assert_eq!(beside.squawks(), []);
 }
+
+/// What was pressed in the flight before sets nothing in this one.
+#[test]
+fn a_hand_that_waits_sets_no_transponder_in_another_flight() {
+    let mut beside = Beside::new();
+    frame(&mut beside, 20);
+    for slot in [XPDR, STANDBY, IDENTIFY] {
+        press(&mut beside, slot);
+    }
+    let turn = |pacer: &mut Pacer, events: &mut Events| Turn {
+        clock_set: Some(pacer.set_clock(0, events)),
+        steps: pacer.frame(Duration::ZERO),
+        seen: None,
+    };
+    beside.go_on(turn).unwrap();
+    assert_eq!(beside.squawks(), []);
+    for _ in 0..60 {
+        assert_eq!(frame(&mut beside, 20), []);
+    }
+}
