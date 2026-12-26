@@ -6,8 +6,8 @@ use core::time::Duration;
 use std::vec::Vec;
 
 use avionics_base::readings::{
-    AirData, Failure, FeetPerMinute, Heading, Knots, Message, Part, Quantity, State, Track, Unit,
-    Variation,
+    AirData, Celsius, Failure, FeetPerMinute, Heading, Knots, Mach, Message, Part, Quantity, State,
+    Track, Unit, Variation,
 };
 
 use super::*;
@@ -288,4 +288,59 @@ fn the_selected_heading_goes_round_and_a_push_takes_the_present_one() {
             .unwrap();
         assert_eq!(unit.shown().selected_heading, selected);
     }
+}
+
+#[test]
+fn the_ground_speed_is_that_of_the_receiver() {
+    let track = Track {
+        ground_speed: is(121.0),
+        ..Track::default()
+    };
+    let track = [Message::measured(
+        at(1_000),
+        UnitKind::SatelliteReceiver,
+        1,
+        track,
+    )];
+    let readings = Readings {
+        track: &track,
+        ..Readings::NONE
+    };
+    let mut unit = FlightUnit::new(at(980));
+    unit.step(at(1_000), &readings, &mut Scheduler::default(), [])
+        .unwrap();
+    assert_eq!(unit.shown().ground_speed, is(121.0));
+}
+
+/// [2: PFD-016, SYS-411]
+#[test]
+fn the_true_airspeed_needs_the_temperature_of_the_air() {
+    let speed = |mach, outside_temperature: Reading<Celsius>| {
+        let air = AirData {
+            mach,
+            outside_temperature,
+            ..AirData::default()
+        };
+        let air = [Message::measured(at(1_000), UnitKind::AirData, 1, air)];
+        let readings = Readings {
+            air: &air,
+            ..Readings::NONE
+        };
+        let mut unit = FlightUnit::new(at(980));
+        let mut scheduler = Scheduler::default();
+        unit.step(at(1_000), &readings, &mut scheduler, []).unwrap();
+        unit.shown().true_airspeed
+    };
+    let fifth = is::<Mach>(0.2);
+    // A fifth of the speed of sound at sea level, 661.5 kt, and in air of a colder day.
+    let warm = speed(fifth, is(15.0)).valid().unwrap().0;
+    let cold = speed(fifth, is(-25.0)).valid().unwrap().0;
+    assert!(
+        (warm - 132.3).abs() < 0.1 && (cold - 122.8).abs() < 0.1,
+        "{warm} {cold}"
+    );
+    assert_eq!(speed(fifth, Reading::no_data()).state(), State::NoData);
+    let failed = State::Failed(Failure::Told);
+    assert_eq!(speed(fifth, Reading::failed(Failure::Told)).state(), failed);
+    assert_eq!(speed(Reading::no_data(), is(15.0)).state(), State::NoData);
 }

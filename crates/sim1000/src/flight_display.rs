@@ -8,6 +8,7 @@ mod altitude;
 mod attitude;
 mod compass;
 mod navigation_status;
+mod speeds;
 mod tape;
 mod vertical_speed;
 
@@ -56,6 +57,10 @@ impl FlightFace {
         let airspeed = instrument(&mut self.buffers, airspeed::FIELD, |canvas| {
             airspeed::draw(canvas, scales, shown.airspeed)
         })?;
+        let speeds = instrument(&mut self.buffers, speeds::FIELD, |canvas| {
+            speeds::draw(canvas, shown.ground_speed, shown.true_airspeed);
+            Ok(())
+        })?;
         let altitude = instrument(&mut self.buffers, altitude::FIELD, |canvas| {
             let shown = altitude::Shown {
                 altitude: shown.altitude,
@@ -99,6 +104,7 @@ impl FlightFace {
             status,
             talking,
             softkeys,
+            speeds,
         ];
         if let Some(window) = &shown.alerts {
             scenes.push(instrument(&mut self.buffers, alerts::FIELD, |canvas| {
