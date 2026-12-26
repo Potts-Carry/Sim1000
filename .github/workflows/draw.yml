@@ -1,0 +1,28 @@
+name: Draw
+on:
+  push:
+    branches: [try-draw-window-timer]
+permissions:
+  contents: read
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          components: rustfmt, clippy
+          targets: thumbv7em-none-eabihf
+      - run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers pkg-config protobuf-compiler vulkan-tools
+      - run: vulkaninfo --summary
+      - name: Frames
+        run: mkdir out && cargo run --manifest-path draws/Cargo.toml --features timer -- out
+      - name: The program that draws
+        run: cargo install --locked --git https://github.com/luofang34/avionics-core --rev 5df8c3de747469b828d686cd1fc43e5deccea162 --root tool frame-picture
+      - name: Pictures
+        run: for f in out/*.frame; do tool/bin/frame-picture --size 1024x768 --out "${f%.frame}.png" "$f"; done; ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: out/*.png
