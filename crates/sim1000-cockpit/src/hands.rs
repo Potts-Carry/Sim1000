@@ -22,9 +22,11 @@ pub fn hand(moved: &cockpit_link::Hand) -> Option<Hand> {
     };
     let act = match (moved.control, moved.movement) {
         (Control::Softkey(slot), Movement::Press) => Act::Softkey(slot),
-        (Control::Knob(TwoRings::SettingAndCourse, Ring::Large), Movement::Turn(clicks)) => {
-            Act::AltimeterSetting(near(clicks))
-        }
+        (Control::Knob(TwoRings::SettingAndCourse, ring), Movement::Turn(clicks)) => match ring {
+            Ring::Large => Act::AltimeterSetting(near(clicks)),
+            Ring::Small => Act::SelectedCourse(near(clicks)),
+        },
+        (Control::Knob(TwoRings::SettingAndCourse, _), Movement::Press) => Act::PushCourse,
         (Control::Key(Key::Heading), Movement::Turn(clicks)) => Act::SelectedHeading(near(clicks)),
         (Control::Key(Key::Heading), Movement::Press) => Act::PushHeading,
         (Control::Knob(TwoRings::Altitude, ring), Movement::Turn(clicks)) => match ring {

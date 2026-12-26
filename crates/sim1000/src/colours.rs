@@ -34,6 +34,8 @@ pub const RIM: Rgba8 = Rgba8::rgba(255, 255, 255, 70);
 pub const FIGURES: Rgba8 = Rgba8::rgba(255, 255, 255, 215);
 /// The pointers.
 pub const POINTER: Rgba8 = Rgba8::rgb(38, 42, 45);
+/// Between the two lines of the pointer for the second radio.
+pub const IN_POINTER: Rgba8 = Rgba8::rgb(38, 72, 32);
 /// The box with the name of the unit, which stands on the tape and hides its figures.
 pub const NAME: Rgba8 = Rgba8::rgb(46, 46, 46);
 /// The box below a tape.

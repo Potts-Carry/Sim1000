@@ -18,6 +18,7 @@ mod leaning;
 pub mod menu;
 pub mod multi_function_display;
 pub mod multi_function_unit;
+pub mod navigation_source;
 pub mod navigation_status;
 pub mod pages;
 pub mod radios;

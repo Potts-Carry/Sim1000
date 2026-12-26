@@ -8,12 +8,14 @@
 //!
 //! The bug of the selected heading and its box are measured in #fig-5-83.
 //!
-//! Not here yet: the card with a map; the selected course with its box; the course
-//! pointer with its deviation; the bearing pointers and their ring; and headings from true north.
+//! Not here yet: the card with a map; the bearing pointers and their ring; and headings from true north.
+
+mod course;
 
 use avionics_base::readings::{Bearing, DegreesPerSecond, Reading};
 use glass_instruments::{Arrowhead, Card, Letters, Tick, Trend, TurnScale, whole_degrees};
 use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Text, pt};
+use sim1000_avionics::navigation_source::Course;
 use sim1000_avionics::scales::Scale;
 
 use super::{NOSE, Scales};
@@ -96,6 +98,7 @@ pub(super) struct Shown {
     /// Whole degrees, as the crew has selected it.
     pub(super) selected: u16,
     pub(super) track: Reading<Bearing>,
+    pub(super) course: Course,
     pub(super) turn: Reading<DegreesPerSecond>,
 }
 
@@ -116,6 +119,7 @@ pub(super) fn draw(
     // Assumed: without a heading the ticks stand as they do at north and have no letters. Nothing then
     // says a direction.
     ROSE.draw_ticks(canvas, scales, heading.unwrap_or_default())?;
+    course::figures(canvas, &shown.course);
     let Some(heading) = heading else {
         aircraft(canvas);
         frame(canvas);
@@ -124,6 +128,11 @@ pub(super) fn draw(
         return Ok(());
     };
     ROSE.draw_letters(canvas, scales, heading)?;
+    course::pointer(
+        canvas,
+        &shown.course,
+        f32::from(shown.course.degrees) - heading,
+    );
     aircraft(canvas);
     canvas.layer(LayerId::Guidance);
     if let Some(track) = shown.track.valid() {
