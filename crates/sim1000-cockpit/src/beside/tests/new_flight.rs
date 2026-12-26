@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_base::earth::LatLon;
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 
@@ -89,4 +90,12 @@ fn a_hand_that_waits_does_not_reach_into_another_flight() {
         assert_eq!(counting(before, hands, false), hands, "each does something");
         assert_eq!(counting(before, hands, true), [], "and nothing afterwards");
     }
+}
+
+/// Without it no leg of a flight plan would have a course.
+#[test]
+fn the_deck_knows_the_magnetic_variation() {
+    let seattle = LatLon::new(47.6, -122.3);
+    let east = (Beside::<Seen>::new().deck.variation().0)(seattle).unwrap();
+    assert!((14.0..17.0).contains(&east), "{east}");
 }

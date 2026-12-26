@@ -16,6 +16,8 @@ use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::tuning;
 use sim1000_avionics::unit::Act;
 
+use crate::variation::variation;
+
 /// What the bus of this aircraft should have, for a cockpit that tells only a share of it. Basis: assumed.
 pub const NOMINAL_V: f64 = 28.0;
 /// What a bus can have at all. Basis: assumed.
@@ -79,7 +81,7 @@ impl<O: Observation> Beside<O> {
     #[must_use]
     pub fn with_engine(in_service: Duration) -> Self {
         Self {
-            deck: Box::new(Deck::with_engine(in_service)),
+            deck: Box::new(Deck::with_engine(in_service).with_variation(variation())),
             events: Events::new(),
             pacer: Pacer::new(0),
             is_aboard: false,
