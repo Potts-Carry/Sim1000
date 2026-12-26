@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use sim1000_avionics::flight_display::Outside;
 use sim1000_avionics::temperatures::Temperatures;
 
 use super::*;
@@ -13,9 +14,12 @@ fn told(
     is_unusual: bool,
 ) -> Vec<Seen> {
     let display = FlightDisplay {
-        temperatures: Temperatures {
-            outside,
-            above_standard,
+        outside: Outside {
+            temperatures: Temperatures {
+                outside,
+                above_standard,
+            },
+            ..Outside::default()
         },
         is_unusual,
         ..FlightDisplay::default()
