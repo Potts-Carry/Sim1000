@@ -7,6 +7,7 @@
 
 use sim_glass::{Canvas, Rect, Rgba8, pt};
 use sim1000_avionics::alerts_window::AlertsWindow;
+use sim1000_avionics::messages::Came;
 
 use super::corner::{self, EDGE_WIDTH, FIELD, WORDS};
 use crate::colours::{BLACK, WHITE};
@@ -22,6 +23,9 @@ const LINE: [f32; 3] = [14.5, 728.0, 282.0];
 
 const BETWEEN: Rgba8 = Rgba8::rgb(127, 128, 123);
 
+/// What the message of the timer says, and its head.
+const TIMER: [&str; 2] = ["TIMER EXPIRD", "Timer has expired."];
+
 /// Draws the window over the display.
 pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &AlertsWindow) {
     corner::draw(canvas, "Alerts");
@@ -31,7 +35,15 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &AlertsWindow) {
             let [above, left, long] = LINE;
             canvas.fill(Rect::new(left, y - above, long, 1.0), BETWEEN);
         }
-        let head = format!("SCHEDULER {}", came.number);
+        let (head, words) = match came {
+            Came::Scheduled { number, words } => {
+                (format!("SCHEDULER {number}"), format!("  - {words}"))
+            }
+            Came::TimerExpired => {
+                let [head, words] = TIMER;
+                (head.to_owned(), format!("  - {words}"))
+            }
+        };
         let wide = canvas.width(WORDS, &head);
         let is_selected = line == shown.selected;
         if is_selected {
@@ -40,7 +52,6 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &AlertsWindow) {
         }
         let colour = if is_selected { BLACK } else { WHITE };
         canvas.text(pt(LEFT, y), WORDS.left().coloured(colour), &head);
-        let words = format!("  - {}", came.words);
         let at = LEFT + wide;
         let room = FIELD.x + FIELD.w - EDGE_WIDTH - at;
         canvas.text_within(pt(at, y), WORDS.left(), room, &words);

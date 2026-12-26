@@ -7,7 +7,8 @@ use avionics_systems::timers::Counts;
 use core::time::Duration;
 
 use super::*;
-use crate::utility::{Button, Entry};
+use crate::messages::Came;
+use crate::utility::{Button, Entry, Words};
 
 /// The display with the timer, and a clock that moves both.
 struct Tried {
@@ -104,6 +105,55 @@ fn counting_down_it_goes_on_upward_after_zero() {
     assert_eq!(tried.timer().0, 0);
     tried.after(3);
     assert_eq!(tried.timer().0, 3);
+}
+
+/// [2: ANN-279 normal] [2: ANN-279 limit]
+#[test]
+fn a_timer_that_has_run_out_brings_one_message() {
+    const ALERTS: Act = Act::Softkey(12);
+    let mut tried = Tried::new();
+    let came = |tried: &Tried| {
+        let window = tried.unit.shown().alerts;
+        window.map(|window| window.messages.into_iter().flatten().collect::<Vec<_>>())
+    };
+    let label = |tried: &Tried| {
+        let [.., last] = tried.unit.shown().softkeys;
+        last.unwrap().label
+    };
+    // It counts up first, which has no end.
+    tried.does(&[Act::LargeFms(2), Act::Enter]);
+    tried.after(75);
+    assert_eq!(label(&tried), "Alerts");
+    tried.does(&[Act::Enter, Act::Enter, Act::LargeFms(-9)]);
+    let ten = [Act::SmallFms(0), Act::LargeFms(4), Act::SmallFms(1)];
+    tried.does(&ten);
+    tried.does(&[Act::Enter, Act::SmallFms(1), Act::Enter, Act::Enter]);
+    tried.after(9);
+    assert_eq!(label(&tried), "Alerts");
+    tried.after(1);
+    assert_eq!(label(&tried), "Message");
+    tried.does(&[ALERTS]);
+    assert_eq!(label(&tried), "Alerts");
+    assert_eq!(came(&tried), Some([Came::TimerExpired].into()));
+    // Closing the window deletes it, and it does not come again while the timer runs on.
+    tried.does(&[ALERTS]);
+    tried.after(5);
+    assert_eq!(label(&tried), "Alerts");
+    tried.does(&[ALERTS]);
+    assert_eq!(came(&tried), Some([].into()));
+    // It stands under those of the crew, and waits for the crew like them.
+    let words = Words::new("CALL").unwrap();
+    let messages = tried.utility.messages_mut();
+    messages.scheduler.say(3, words);
+    messages
+        .scheduler
+        .set(3, |set| set.timer = Some(Duration::from_secs(1)));
+    messages.timer_expires();
+    messages.delete_read();
+    tried.after(1);
+    let number = 4;
+    let both = [Came::Scheduled { number, words }, Came::TimerExpired];
+    assert_eq!(came(&tried), Some(both.into()));
 }
 
 /// [2: PFD-166 normal]

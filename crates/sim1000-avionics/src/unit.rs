@@ -23,6 +23,7 @@ use crate::bearings::{self, Bearings};
 use crate::engine_strip::is_dark;
 use crate::flight_display::{FlightDisplay, Marker};
 use crate::glideslope;
+use crate::messages::Messages;
 use crate::navigation_source::{Courses, Source};
 use crate::selected_altitude::{Alerter, LARGE, SMALL};
 use crate::softkeys::levels::{KeyState, Levels};
@@ -32,7 +33,7 @@ use crate::temperatures::Temperatures;
 use crate::transponder::{self, Panel};
 use crate::tuning::{self, Tuning};
 use crate::unusual_attitude;
-use crate::utility::{Scheduler, Utility};
+use crate::utility::Utility;
 use crate::wind_box::{self, Flown};
 
 /// What a hand does on the bezel of a display.
@@ -146,7 +147,7 @@ impl FlightUnit {
         for act in acts {
             match act {
                 Act::Softkey(slot) => {
-                    keys = keys.and(self.press(slot, now, utility.scheduler_mut()))
+                    keys = keys.and(self.press(slot, now, utility.messages_mut()))
                 }
                 Act::AltimeterSetting(clicks) => {
                     self.shown.altimeter = self.shown.altimeter.turned(clicks, self.pressure);
@@ -160,11 +161,11 @@ impl FlightUnit {
                 // One of the two windows is open or none, and the other does nothing.
                 Act::LargeFms(clicks) => {
                     self.references.go(clicks, utility);
-                    self.alerts.turn(clicks, utility.scheduler());
+                    self.alerts.turn(clicks, utility.messages());
                 }
                 Act::SmallFms(clicks) => {
                     self.references.turn(clicks, utility);
-                    self.alerts.turn(clicks, utility.scheduler());
+                    self.alerts.turn(clicks, utility.messages());
                 }
                 Act::Enter => self.references.enter(utility),
                 Act::Clear => self.references.clear(),
@@ -176,7 +177,7 @@ impl FlightUnit {
                 Act::Radios(_) => {}
             }
         }
-        let scheduler = utility.scheduler();
+        let messages = utility.messages();
         let was_unusual = self.shown.is_unusual;
         self.read(now, readings);
         if self.shown.is_unusual && !was_unusual {
@@ -184,10 +185,10 @@ impl FlightUnit {
             self.references.close();
             self.levels.close(now);
         }
-        let row = keys.and_then(|()| self.levels.row(|key| self.state(key, scheduler)));
+        let row = keys.and_then(|()| self.levels.row(|key| self.state(key, messages)));
         self.shown.softkeys = row.unwrap_or_default();
-        Alerts::call(&mut self.shown.softkeys, scheduler, is_dark(now));
-        self.shown.alerts = self.alerts.window(scheduler);
+        Alerts::call(&mut self.shown.softkeys, messages, is_dark(now));
+        self.shown.alerts = self.alerts.window(messages);
         self.shown.references = self.references.window();
         self.shown.clocks.timer = utility.timer();
         self.shown.clocks.time_of_day = utility.time_of_day();
@@ -262,16 +263,11 @@ impl FlightUnit {
         self.transponder.forget();
     }
 
-    fn press(
-        &mut self,
-        slot: u8,
-        now: Time,
-        scheduler: &mut Scheduler,
-    ) -> Result<(), SoftkeysError> {
+    fn press(&mut self, slot: u8, now: Time, messages: &mut Messages) -> Result<(), SoftkeysError> {
         let before = *self;
         let Some(key) = self
             .levels
-            .press(slot, now, |key| before.state(key, scheduler))?
+            .press(slot, now, |key| before.state(key, messages))?
         else {
             return Ok(());
         };
@@ -291,7 +287,7 @@ impl FlightUnit {
             label if bearings::KEYS.contains(&label) => self.bearings.press(label),
             alerts_window::KEY => {
                 self.references.close();
-                self.alerts.press(scheduler);
+                self.alerts.press(messages);
             }
             speed_references::KEY => {
                 self.alerts.close();
@@ -303,7 +299,7 @@ impl FlightUnit {
     }
 
     /// How a key stands.
-    fn state(&self, key: &Key<'_>, scheduler: &Scheduler) -> KeyState {
+    fn state(&self, key: &Key<'_>, messages: &Messages) -> KeyState {
         let chosen = |unit| {
             if self.pressure == unit {
                 KeyState::On
@@ -328,7 +324,7 @@ impl FlightUnit {
             (METERS_KEY, _) if self.shown.has_other_unit => KeyState::On,
             (STANDARD_KEY | SOURCE_KEY | METERS_KEY | speed_references::KEY, _) => KeyState::Ready,
             (label, _) if bearings::KEYS.contains(&label) => KeyState::Ready,
-            (alerts_window::KEY, _) => self.alerts.state(scheduler),
+            (alerts_window::KEY, _) => self.alerts.state(messages),
             // It needs more messages than its window holds, and there are none.
             (MESSAGES_KEY, _) => KeyState::Unavailable,
             (_, Kind::Level(_)) => KeyState::Ready,

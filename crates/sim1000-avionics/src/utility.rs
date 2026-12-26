@@ -13,6 +13,7 @@ use avionics_base::time::Time;
 pub use avionics_systems::timers::Counts;
 use avionics_systems::timers::{Airborne, CrewTimer, FlightTime};
 
+use crate::messages::Messages;
 use crate::unit::{told, track};
 
 mod fields;
@@ -21,7 +22,7 @@ mod scheduler;
 
 pub use fields::{Button, Cursor, Entry, Field, direction, figures};
 pub use plans::{Letters, Part, long_figures};
-pub use scheduler::{Came, Kind, LETTERS, MESSAGES, Scheduled, Scheduler, Words};
+pub use scheduler::{Kind, LETTERS, MESSAGES, Scheduled, Scheduler, Words};
 
 /// The seconds of a day.
 const DAY_S: f64 = 86_400.0;
@@ -146,7 +147,7 @@ pub struct Utility {
     trip: f64,
     trip_time: Duration,
     maximum: f64,
-    scheduler: Scheduler,
+    messages: Messages,
     time_of_day: Option<Duration>,
 }
 
@@ -159,7 +160,7 @@ impl Utility {
             self.flown.reset();
             self.airborne = Airborne::new();
             self.departures = [Departure::At(now), Departure::None];
-            self.scheduler.begin();
+            self.messages.scheduler.begin();
         } else {
             self.powered.step(tick, has_power);
         }
@@ -167,7 +168,9 @@ impl Utility {
         if !has_power {
             return;
         }
-        self.generic.step(tick);
+        if self.generic.step(tick) {
+            self.messages.timer_expires();
+        }
         let (_, speed) = track(readings, now);
         let speed = speed.valid();
         self.fly(tick, readings, speed);
@@ -175,7 +178,7 @@ impl Utility {
         self.record(&utc, now);
         self.time_of_day = time_of_day(readings.utc, now);
         let passed = tick.since_last().unwrap_or_default();
-        self.scheduler.step(passed, utc.unix_s());
+        self.messages.scheduler.step(passed, utc.unix_s());
         self.travel(speed, passed);
     }
 
@@ -245,15 +248,14 @@ impl Utility {
         self.time_of_day
     }
 
-    /// The messages for a later time.
-    #[must_use]
-    pub const fn scheduler(&self) -> &Scheduler {
-        &self.scheduler
+    /// The messages that have come, and those for a later time.
+    pub(crate) const fn messages(&self) -> &Messages {
+        &self.messages
     }
 
     /// The same, for the display on which they come.
-    pub(crate) const fn scheduler_mut(&mut self) -> &mut Scheduler {
-        &mut self.scheduler
+    pub(crate) const fn messages_mut(&mut self) -> &mut Messages {
+        &mut self.messages
     }
 
     /// The timer that the crew sets.
@@ -286,7 +288,7 @@ impl Utility {
             trip: self.trip,
             average: (hours > 0.0).then_some(self.trip / hours),
             maximum: self.maximum,
-            scheduled: self.scheduler.shown(),
+            scheduled: self.messages.scheduler.shown(),
             cursor,
         }
     }
