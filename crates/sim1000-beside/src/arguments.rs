@@ -3,6 +3,7 @@
 //! The command line.
 
 use std::net::SocketAddr;
+use std::path::PathBuf;
 
 use sim1000_avionics::softkeys::Display;
 
@@ -10,12 +11,15 @@ use sim1000_avionics::softkeys::Display;
 pub const USAGE: &str = "\
 sim1000 [--xplane 127.0.0.1:49000] [--cockpit 127.0.0.1:48100] [--window] [--window-right]
         [--instants]
+        [--engine-hours FILE]
 
   --xplane        where X-Plane listens
   --cockpit       where the plugin in the cockpit calls this program
   --window        shows the display on the left in a window too
   --window-right  shows the display on the right in a window too
   --instants      for measuring: the log says when a key was heard and when its picture was sent
+  --engine-hours  keeps how long the engine has been in service, as whole seconds, in this file. Without it
+                  the engine is new at every start
 
 In a window the mouse presses the softkeys, and so do F1 to F12. The arrows up and down turn the altimeter
 knob. The arrows left and right turn the large ring of the knob for the pages, page up and down the small one.
@@ -27,8 +31,8 @@ To fly with it, build it with `cargo build --release -p sim1000-beside`. Without
 only about a third of the pictures.
 With RUST_LOG=info,wgpu_hal=error,sim1000_beside=debug the log says what the display shows.";
 
-/// Where the program finds X-Plane, and where the cockpit finds the program.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Where the program finds X-Plane, where the cockpit finds the program, and what it shows and keeps.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Arguments {
     /// Where X-Plane listens.
     pub xplane: SocketAddr,
@@ -39,6 +43,8 @@ pub struct Arguments {
     pub windows: [bool; 2],
     /// Whether the log says when a key was heard, and when the picture after it was made and sent.
     pub instants: bool,
+    /// The file with the time that the engine has been in service.
+    pub engine_hours: Option<PathBuf>,
 }
 
 impl Arguments {
@@ -56,12 +62,13 @@ impl Default for Arguments {
             cockpit: ([127, 0, 0, 1], 48_100).into(),
             windows: [false; 2],
             instants: false,
+            engine_hours: None,
         }
     }
 }
 
 /// What the command line asks for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Wanted {
     /// To fly.
     Flight(Arguments),
@@ -78,6 +85,9 @@ pub enum UsageError {
     /// This option has no address behind it.
     #[error("{0} needs an address, such as 127.0.0.1:48100")]
     Address(String),
+    /// This option has no file behind it.
+    #[error("{0} needs the name of a file")]
+    File(String),
 }
 
 /// Reads what stands behind the name of the program.
@@ -99,6 +109,12 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageErr
             }
             "--instants" => {
                 arguments.instants = true;
+                continue;
+            }
+            "--engine-hours" => {
+                // Another option is no name of a file.
+                let file = words.next().filter(|word| !word.starts_with("--"));
+                arguments.engine_hours = Some(file.ok_or(UsageError::File(option))?.into());
                 continue;
             }
             "--help" | "-h" => return Ok(Wanted::Help),

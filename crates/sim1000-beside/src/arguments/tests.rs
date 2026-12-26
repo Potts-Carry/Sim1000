@@ -38,6 +38,14 @@ fn instants_are_told_only_when_that_is_asked_for() {
 }
 
 #[test]
+fn the_file_of_the_engine_can_be_named() {
+    assert_eq!(read("--window").unwrap().engine_hours, None);
+    let read = read("--engine-hours engine.txt --window").unwrap();
+    assert_eq!(read.engine_hours, Some("engine.txt".into()));
+    assert_eq!(read.in_windows().count(), 1);
+}
+
+#[test]
 fn help_is_given_without_a_flight() {
     let wanted = parse(["--window", "--help"].map(str::to_owned));
     assert_eq!(wanted, Ok(Wanted::Help));
@@ -49,6 +57,10 @@ fn what_is_not_understood_is_refused() {
     let address = |option: &str| Err(UsageError::Address(option.to_owned()));
     assert_eq!(read("--xplane"), address("--xplane"));
     assert_eq!(read("--cockpit here"), address("--cockpit"));
+    for line in ["--engine-hours", "--engine-hours --window"] {
+        let file = Err(UsageError::File("--engine-hours".to_owned()));
+        assert_eq!(read(line), file);
+    }
     assert_eq!(
         read("--msfs"),
         Err(UsageError::Unknown("--msfs".to_owned()))

@@ -8,13 +8,14 @@ use avionics_xplane::{LinkError, Sensors, Simulation, XPlane};
 use sim_glass_screen::Camera;
 use sim1000_avionics::deck::DeckError;
 use sim1000_avionics::softkeys::Display;
-use sim1000_cockpit::{Serving, ServingError};
+use sim1000_cockpit::{Beside, Serving, ServingError};
 use tracing::{info, warn};
 
 use crate::arguments::Arguments;
+use crate::engine_hours::{EngineHours, EngineHoursError};
 use crate::journal::Journal;
 use crate::pane::Pane;
-use crate::xplane;
+use crate::xplane::{self, Seen};
 
 /// The least time between two pictures.
 const PICTURE: Duration = Duration::from_millis(33);
@@ -31,6 +32,9 @@ pub enum FlightError {
     /// The deck cannot go on.
     #[error("the deck cannot go on")]
     Deck(#[from] DeckError),
+    /// The file with the time of the engine in service cannot be used.
+    #[error("the time of the engine in service is not known")]
+    EngineHours(#[from] EngineHoursError),
     /// What is fitted in the aircraft makes no sense.
     #[error("the ranges of the sensors are none")]
     Fitted,
@@ -43,15 +47,30 @@ pub fn fly_blocking<C: Camera>(
     cameras: [C; 2],
     pane: &Pane,
 ) -> Result<(), FlightError> {
+    let mut hours = EngineHours::read_blocking(arguments.engine_hours.as_deref())?;
     let fitted = xplane::fitted().ok_or(FlightError::Fitted)?;
     let mut sensors = Sensors::new(fitted);
     // The loop comes round with every record, so that nobody has to ring for it.
     let mut serving = Serving::new(arguments.cockpit, cameras, || {})?;
-    let mut xplane = XPlane::open(arguments.xplane, fitted)?;
+    *serving.beside() = Beside::with_engine(hours.kept());
+    let xplane = XPlane::open(arguments.xplane, fitted)?;
     info!(cockpit = %serving.address(), xplane = %arguments.xplane, "waits");
     if arguments.instants {
         serving.note_instants();
     }
+    let ended = go_on_blocking(xplane, &mut sensors, &mut serving, &mut hours, pane);
+    hours.keep_blocking(serving.beside().engine_in_service());
+    ended
+}
+
+/// The loop itself, until `pane` is closed or something cannot go on.
+fn go_on_blocking<C: Camera>(
+    mut xplane: XPlane,
+    sensors: &mut Sensors,
+    serving: &mut Serving<Seen, C>,
+    hours: &mut EngineHours,
+    pane: &Pane,
+) -> Result<(), FlightError> {
     let begun = Instant::now();
     let mut drawn: Option<Instant> = None;
     let mut before = Simulation::Silent;
@@ -66,8 +85,9 @@ pub fn fly_blocking<C: Camera>(
         for hand in pane.hands() {
             serving.beside().take(hand);
         }
-        let turn = xplane::turn(&heard, &mut sensors);
+        let turn = xplane::turn(&heard, sensors);
         serving.go_on(turn)?;
+        hours.go_on_blocking(serving.beside().engine_in_service());
         for tune in serving.beside().asks() {
             if let Err(refused) = xplane.tune(tune, Instant::now()) {
                 warn!(?tune, %refused, "a radio is not tuned");
