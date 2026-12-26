@@ -150,4 +150,5 @@ PFD-258	the figure shows the menu alone; the guide has the window there after EN
 PFD-259	the guide names the range and not the step, and says nothing of the setting that is switched off, of a lost altitude or of the climb after it was reached
 PFD-260	the revision list of the guide names the difference, and its figures leave the place right of the temperature empty; the guide lets the temperature go at an unusual attitude and does not name the difference, which comes from it
 PFD-261	the guide names the three formats and not the one at first; its figures of the display show universal time; it says nothing of a receiver that is lost, and a time that goes on by itself could be taken for one that is told
+PFD-262	the guide shows the three forms and names neither where the wind comes from, nor its north, nor what is there at first or in a calm; no unit measures it, and an arrow without a wind would point somewhere
 CNS-197	the guide says that the key Back leads to the modes and that an entry ends after ten seconds; it does not say what becomes of the digits when their level is left, and an entry that nobody sees was not wanted
