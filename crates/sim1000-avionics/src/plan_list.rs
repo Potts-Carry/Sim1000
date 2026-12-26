@@ -2,18 +2,17 @@
 // Copyright (C) 2026 Fang Luo
 //! The list of the active flight plan, of which a display shows so many lines at a time.
 //!
-//! Not here yet: procedures and airways, altitudes, the cursor, and the course of any leg but the active
-//! one, which needs the magnetic variation at that leg.
+//! Not here yet: procedures and airways, altitudes and the cursor.
 
-use avionics_base::earth::wrap_360;
+use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::memory::Ident;
 use avionics_base::readings::{Bearing, Readings, UnitKind};
 use avionics_base::time::Time;
 use avionics_plan::{Here, Part, Progress};
 use avionics_systems::selected::SelectedHeading;
 
-use crate::flight_plan::Navigation;
-use crate::unit::{told, variation};
+use crate::flight_plan::{FlightPlan, Navigation, Variation};
+use crate::unit::told;
 
 /// How the leg to a point is flown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -35,7 +34,8 @@ pub struct Point {
     pub ident: Option<Ident>,
     /// How the leg stands.
     pub stands: Stands,
-    /// Its course from magnetic north, in whole degrees from 1 to 360.
+    /// Its course where it begins, from magnetic north there, in whole degrees from 1 to 360. That it is
+    /// not the north where the aircraft is, is assumed.
     pub course: Option<u16>,
     /// Its length in nautical miles; of the active one what is left of it.
     pub distance_nm: Option<f64>,
@@ -130,19 +130,18 @@ fn magnetic(true_deg: f64, east_deg: f64) -> Option<u16> {
 
 impl<const LINES: usize> PlanList<LINES> {
     /// The list at `now`, by what the sensors say.
-    pub(crate) fn now(navigation: &Navigation, readings: &Readings<'_>, now: Time) -> Self {
+    pub(crate) fn now(plan: &FlightPlan, readings: &Readings<'_>, now: Time) -> Self {
         let position = told(readings.position, UnitKind::SatelliteReceiver, 1, now);
         let here = Here {
             at: position.place(),
         };
-        let east = variation(readings, now).valid();
-        Self::of(navigation, here, east.map(|east| east.0))
+        Self::of(plan, here)
     }
 
-    /// The list as it stands with the aircraft `here`, where magnetic north lies so many degrees to the
-    /// east. As far as the list goes on above and below, the active leg stands in the middle: so it does in
+    /// The list as it stands with the aircraft `here`. As far as the list goes on above and below, the active leg stands in the middle: so it does in
     /// two figures, and that it always does is assumed.
-    fn of(navigation: &Navigation, here: Here, east_deg: Option<f64>) -> Self {
+    fn of(plan: &FlightPlan, here: Here) -> Self {
+        let (navigation, variation) = (plan.navigation(), plan.variation);
         let plan = navigation.plan();
         let line_of = |place: usize| kinds(navigation).position(|kind| kind == Kind::Leg(place));
         let active = navigation.active_place().and_then(|place| {
@@ -163,7 +162,7 @@ impl<const LINES: usize> PlanList<LINES> {
             *line = Some(match kind {
                 Kind::Heading(part) => heading(navigation, part),
                 Kind::Room => Line::Room,
-                Kind::Leg(place) => Line::Point(point(navigation, place, here, east_deg)),
+                Kind::Leg(place) => Line::Point(point(navigation, place, here, variation)),
             });
         }
         let ends = [plan.origin(), plan.destination()];
@@ -178,7 +177,7 @@ impl<const LINES: usize> PlanList<LINES> {
 }
 
 /// The point at `place` of the plan.
-fn point(navigation: &Navigation, place: usize, here: Here, east_deg: Option<f64>) -> Point {
+fn point(navigation: &Navigation, place: usize, here: Here, variation: Variation) -> Point {
     let plan = navigation.plan();
     let leg = plan.legs().get(place);
     let stands = match navigation.progress(place) {
@@ -188,18 +187,28 @@ fn point(navigation: &Navigation, place: usize, here: Here, east_deg: Option<f64
         Some(Progress::Next | Progress::Ahead) | None => Stands::Ahead,
     };
     let figures = plan.figures().nth(place).unwrap_or_default();
+    // One that begins nowhere known has none. Only those of procedures can have a course by themselves.
+    let magnetic_from = |from: Option<LatLon>, course: Option<f64>| {
+        let true_deg = course?;
+        magnetic(true_deg, (variation.0)(from?)?)
+    };
     let (course, distance_nm) = match stands {
         Stands::First | Stands::Behind => (None, None),
         Stands::Active => {
             // As it is flown, which need not be from the point before.
-            let flown = navigation.active().map(|active| active.figures());
-            let course = flown.and_then(|flown| flown.course_deg).zip(east_deg);
+            let flown = navigation.active();
+            let course =
+                flown.and_then(|flown| magnetic_from(flown.from(), flown.figures().course_deg));
             let left = navigation.to_active(here).and_then(|left| left.nm);
-            let course = course.and_then(|(course, east)| magnetic(course, east));
             (course, left)
         }
-        // The variation there is not known, and that here must not stand in for it.
-        Stands::Ahead => (None, figures.nm),
+        Stands::Ahead => {
+            let before = place
+                .checked_sub(1)
+                .and_then(|place| plan.legs().get(place));
+            let from = before.and_then(|leg| leg.known_end());
+            (magnetic_from(from, figures.course_deg), figures.nm)
+        }
     };
     Point {
         ident: leg.and_then(|leg| leg.ends_at()).map(|point| point.ident),

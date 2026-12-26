@@ -19,7 +19,7 @@ type Change<'a> = &'a dyn Fn(&mut Plan<LEGS>, &mut Numbers) -> Result<(), PlanRe
 impl FlightPlan {
     /// Changes the plan as nobody can yet.
     pub(crate) fn change(&mut self, change: Change<'_>) -> Result<(), PlanRefusal> {
-        self.0.change(Here::default(), change)
+        self.navigation.change(Here::default(), change)
     }
 
     pub(crate) fn command(&mut self, command: &PlanCommand) {
@@ -27,7 +27,7 @@ impl FlightPlan {
     }
 
     pub(crate) fn command_at(&mut self, command: &PlanCommand, here: Here) {
-        let _outcome = carry_out(&mut self.0, command, &here).unwrap();
+        let _outcome = carry_out(&mut self.navigation, command, &here).unwrap();
     }
 }
 

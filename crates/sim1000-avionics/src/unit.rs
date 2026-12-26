@@ -22,7 +22,7 @@ use crate::alerts_window::{self, Alerts};
 use crate::bearings::{self, Bearings};
 use crate::engine_strip::is_dark;
 use crate::flight_display::{FlightDisplay, Marker};
-use crate::flight_plan::Navigation;
+use crate::flight_plan::FlightPlan;
 use crate::glideslope;
 use crate::messages::Messages;
 use crate::navigation_source::{Courses, Source};
@@ -261,8 +261,8 @@ impl FlightUnit {
     }
 
     /// Shows the flight plan of the deck, if its window is open.
-    pub(crate) fn plan(&mut self, now: Time, readings: &Readings<'_>, navigation: &Navigation) {
-        let list = || PlanList::now(navigation, readings, now);
+    pub(crate) fn plan(&mut self, now: Time, readings: &Readings<'_>, plan: &FlightPlan) {
+        let list = || PlanList::now(plan, readings, now);
         self.shown.plan = self.has_plan.then(list);
     }
 
