@@ -6,6 +6,7 @@ use sim1000_avionics::glideslope::Glideslope;
 use sim1000_avionics::navigation_source::{Course, Source};
 use sim1000_avionics::radios::Which;
 use sim1000_avionics::selected_altitude::SelectedAltitude;
+use sim1000_avionics::temperatures::Temperatures;
 
 use super::*;
 use crate::colours::CYAN;
@@ -34,7 +35,7 @@ fn the_same_state_gives_the_same_picture_whatever_was_drawn_before() {
     }
 }
 
-/// [2: SYS-080, SYS-084, SYS-087, SYS-088, SYS-089, SYS-090, SYS-092, SYS-093 failure]
+/// [2: SYS-080, SYS-084, SYS-087, SYS-088, SYS-089, SYS-090, SYS-091, SYS-092, SYS-093 failure]
 #[test]
 fn what_is_lost_is_crossed_out_alone() {
     let whole = FlightDisplay {
@@ -46,6 +47,10 @@ fn what_is_lost_is_crossed_out_alone() {
         com_radios: tuned([121_900, 133_300]),
         ground_speed: is(110.0),
         true_airspeed: is(124.0),
+        temperatures: Temperatures {
+            outside: is(5.0),
+            above_standard: is(0.0),
+        },
         transponder: Some(answering()),
         ..attitude(5.0, 10.0, 0.0)
     };
@@ -55,7 +60,7 @@ fn what_is_lost_is_crossed_out_alone() {
         all.step_by(2).map(|[from, _]| from).collect::<Vec<_>>()
     };
     assert!(crosses(&whole).is_empty());
-    let mut one = [whole; 12];
+    let mut one = [whole; 14];
     one[0].attitude = Default::default();
     one[1].airspeed = Default::default();
     one[2].altitude = Default::default();
@@ -68,6 +73,8 @@ fn what_is_lost_is_crossed_out_alone() {
     one[9].ground_speed = Default::default();
     one[10].true_airspeed = Default::default();
     one[11].transponder = None;
+    one[12].temperatures.outside = Default::default();
+    one[13].temperatures.above_standard = Default::default();
     let corners = [
         [266.0, 67.0],
         [154.5, 115.0],
@@ -81,6 +88,8 @@ fn what_is_lost_is_crossed_out_alone() {
         [63.8, 454.0],
         [154.5, 455.0],
         [719.0, 715.0],
+        [0.0, 713.5],
+        [100.0, 713.5],
     ];
     for (display, corner) in one.iter().zip(corners) {
         let [one] = crosses(display)[..] else {
@@ -115,13 +124,17 @@ fn full(is_unusual: bool) -> Vec<Seen> {
         glideslope: Some(Glideslope::Missing),
         ground_speed: is(110.0),
         true_airspeed: is(124.0),
+        temperatures: Temperatures {
+            outside: is(5.0),
+            above_standard: is(0.0),
+        },
         transponder: Some(answering()),
         ..attitude(35.0, 0.0, 0.0)
     };
     seen(&display)
 }
 
-/// [2: PFD-216, PFD-217, PFD-218, PFD-223, PFD-224, PFD-226]
+/// [2: PFD-214, PFD-216, PFD-217, PFD-218, PFD-223, PFD-224, PFD-226]
 #[test]
 fn an_unusual_attitude_clears_away_what_does_not_help_to_get_back() {
     let [usual, unusual] = [false, true].map(full);
@@ -140,6 +153,8 @@ fn an_unusual_attitude_clears_away_what_does_not_help_to_get_back() {
         "987",
         "TAS",
         "NO",
+        "OAT",
+        "ISA",
     ];
     for text in boxes {
         assert!(has(&usual, text) && !has(&unusual, text), "{text}");
@@ -165,6 +180,6 @@ fn what_is_cleared_away_is_not_crossed_out_either() {
         };
         lines(&seen(&display), Rgba8::rgb(255, 0, 0), 1.5).len()
     };
-    // The true airspeed and the transponder, with two lines each.
-    assert_eq!(crosses(false) - crosses(true), 4);
+    // The true airspeed, the transponder and two temperatures, with two lines each.
+    assert_eq!(crosses(false) - crosses(true), 8);
 }

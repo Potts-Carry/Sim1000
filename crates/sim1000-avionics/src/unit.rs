@@ -27,6 +27,7 @@ use crate::selected_altitude::{Alerter, LARGE, SMALL};
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, NORMAL, SoftkeysError};
 use crate::speed_references::{self, References};
+use crate::temperatures::Temperatures;
 use crate::transponder::{self, Panel};
 use crate::tuning::{self, Tuning};
 use crate::unusual_attitude;
@@ -212,6 +213,7 @@ impl FlightUnit {
         shown.altitude = altitude(air.pressure_altitude, shown.altimeter);
         (shown.track, shown.ground_speed) = track(readings, now);
         shown.true_airspeed = true_airspeed(&air);
+        shown.temperatures = Temperatures::of(&air);
         let altitude = shown.altitude.valid().map(|altitude| altitude.0);
         self.selected.step(now, altitude);
         shown.selected_altitude = self.selected.shown(now);
