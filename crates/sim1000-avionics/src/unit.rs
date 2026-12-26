@@ -22,6 +22,7 @@ use crate::flight_display::FlightDisplay;
 use crate::selected_altitude::{Alerter, LARGE, SMALL};
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, NORMAL, SoftkeysError};
+use crate::transponder::{self, Panel};
 use crate::tuning::{self, Tuning};
 use crate::utility::Scheduler;
 
@@ -93,6 +94,7 @@ pub struct FlightUnit {
     pressure: PressureUnit,
     alerts: Alerts,
     selected: Alerter,
+    transponder: Panel,
 }
 
 impl FlightUnit {
@@ -111,6 +113,7 @@ impl FlightUnit {
             pressure: PressureUnit::Inches,
             alerts: Alerts::default(),
             selected: Alerter::default(),
+            transponder: Panel::default(),
         }
     }
 
@@ -133,6 +136,7 @@ impl FlightUnit {
         acts: impl IntoIterator<Item = Act>,
     ) -> Result<(), SoftkeysError> {
         let mut keys = self.levels.advance(now);
+        self.transponder.advance(now, self.levels.open());
         for act in acts {
             match act {
                 Act::Softkey(slot) => keys = keys.and(self.press(slot, now, scheduler)),
@@ -171,12 +175,28 @@ impl FlightUnit {
         let altitude = shown.altitude.valid().map(|altitude| altitude.0);
         self.selected.step(now, altitude);
         shown.selected_altitude = self.selected.shown(now);
+        shown.transponder = self.transponder.shown();
     }
 
     /// Shows what the radios are tuned to.
     pub(crate) fn tune(&mut self, tuning: &Tuning) {
         let shown = &mut self.shown;
         tuning.show(&mut shown.navigation_radios, &mut shown.com_radios);
+    }
+
+    /// Takes over what the deck knows of the transponder.
+    pub(crate) const fn lend(&mut self, transponder: transponder::Shared) {
+        self.transponder.shared = transponder;
+    }
+
+    /// Gives it back, with what the crew has done here.
+    pub(crate) const fn transponder(&self) -> transponder::Shared {
+        self.transponder.shared
+    }
+
+    /// Forgets what the crew has begun and not finished.
+    pub(crate) const fn forget(&mut self) {
+        self.transponder.forget();
     }
 
     fn press(
@@ -192,6 +212,9 @@ impl FlightUnit {
         else {
             return Ok(());
         };
+        if self.transponder.press(&key, self.levels.open(), now) {
+            self.levels.close(now);
+        }
         match key.label {
             INCHES_KEY => self.choose(PressureUnit::Inches),
             HECTOPASCALS_KEY => self.choose(PressureUnit::Hectopascals),
@@ -214,6 +237,9 @@ impl FlightUnit {
                 KeyState::Ready
             }
         };
+        if let Some(state) = self.transponder.state(key) {
+            return state;
+        }
         match (key.label, key.kind) {
             // Nothing that is an option is installed yet.
             _ if key.needs.is_some() => KeyState::Missing,

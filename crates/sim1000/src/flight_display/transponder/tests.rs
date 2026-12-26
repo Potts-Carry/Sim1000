@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+use sim_glass::Rgba8;
+use sim1000_avionics::flight_display::FlightDisplay;
+
+use super::*;
+use crate::seen::{Seen, Shape, answering, instrument, lines, texts};
+
+/// What the box shows.
+fn told(transponder: Option<TransponderStatus>) -> Vec<Seen> {
+    let display = FlightDisplay {
+        transponder,
+        ..FlightDisplay::default()
+    };
+    instrument(&display, 11)
+}
+
+/// The words of this colour from the left.
+fn shown(status: TransponderStatus, colour: Rgba8) -> Vec<String> {
+    let mut words = texts(&told(Some(status)), colour);
+    words.sort_by(|(_, a), (_, b)| a[0].total_cmp(&b[0]));
+    words.into_iter().map(|(word, _)| word).collect()
+}
+
+fn set(mode: Mode, on_ground: bool) -> TransponderStatus {
+    TransponderStatus {
+        mode,
+        on_ground,
+        ..answering()
+    }
+}
+
+/// [2: CNS-004] [2: CNS-016]
+#[test]
+fn code_mode_and_reply_stand_beside_the_name() {
+    let status = answering();
+    assert_eq!(shown(status, WHITE), ["XPDR", "R"]);
+    assert_eq!(shown(status, GREEN), ["6645", "ALT"]);
+    let quiet = TransponderStatus {
+        replies: false,
+        ..status
+    };
+    assert_eq!(shown(quiet, WHITE), ["XPDR"]);
+}
+
+/// [2: CNS-126] [2: CNS-128] [2: CNS-130]
+#[test]
+fn the_colour_tells_the_air_from_the_ground() {
+    for (mode, word) in [(Mode::On, "On"), (Mode::Altitude, "ALT")] {
+        let air = set(mode, false);
+        assert_eq!(shown(air, GREEN), ["6645", word]);
+        let ground = set(mode, true);
+        assert_eq!(shown(ground, WHITE)[..3], ["XPDR", "6645", word]);
+        assert!(shown(ground, GREEN).is_empty());
+    }
+    for on_ground in [false, true] {
+        let standby = set(Mode::Standby, on_ground);
+        assert_eq!(shown(standby, WHITE)[..3], ["XPDR", "6645", "STBY"]);
+        assert!(shown(standby, GREEN).is_empty());
+    }
+}
+
+/// [2: CNS-138]
+#[test]
+fn the_identification_is_green_in_the_place_of_the_mode() {
+    let identifies = |on_ground| TransponderStatus {
+        identifies: true,
+        ..set(Mode::Altitude, on_ground)
+    };
+    assert_eq!(shown(identifies(false), GREEN), ["6645", "Ident"]);
+    assert_eq!(shown(identifies(true), GREEN), ["Ident"]);
+}
+
+#[test]
+fn a_line_stands_for_a_digit_that_is_missing() {
+    let entered = TransponderStatus {
+        code: [Some(4), Some(0), None, None],
+        ..answering()
+    };
+    assert_eq!(shown(entered, GREEN)[0], "40__");
+}
+
+/// [2: SYS-092] [2: CNS-195]
+#[test]
+fn a_transponder_that_has_failed_is_crossed_out_and_says_so() {
+    let seen = told(None);
+    let words: Vec<_> = texts(&seen, AMBER);
+    let [(word, at)] = &words[..] else {
+        panic!("{words:?}");
+    };
+    assert_eq!(word, "XPDR FAIL");
+    assert!((at[0] - FIELD.centre().x).abs() < 0.1);
+    assert_eq!(lines(&seen, LOST.cross, LOST.width).len(), 2);
+    // The words lie over the cross, or nobody could read them.
+    let top = seen.last().map(|top| &top.shape);
+    assert!(matches!(top, Some(Shape::Text(word, ..)) if word == "XPDR FAIL"));
+    assert!(texts(&seen, WHITE).is_empty() && texts(&seen, GREEN).is_empty());
+}
