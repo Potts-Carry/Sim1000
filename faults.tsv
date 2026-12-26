@@ -1,0 +1,29 @@
+sim1000-avionics	airspeed_ranges.rs	low_to: 40.0	low_to: 41.0
+sim1000-avionics	airspeed_ranges.rs	normal_from: 48.0	normal_from: 47.0
+sim1000-avionics	airspeed_ranges.rs	flaps_to: 85.0	flaps_to: 86.0
+sim1000-avionics	airspeed_ranges.rs	caution_from: 129.0	caution_from: 128.0
+sim1000-avionics	airspeed_ranges.rs	never_exceed: 163.0	never_exceed: 164.0
+sim1000	flight_display/airspeed/ranges.rs	WIDTH: f32 = 9.0	WIDTH: f32 = 8.0
+sim1000	flight_display/airspeed/ranges.rs	BESIDE: f32 = 4.0	BESIDE: f32 = 5.0
+sim1000	flight_display/airspeed/ranges.rs	STRIPES: f32 = 18.0	STRIPES: f32 = 16.0
+sim1000	flight_display/airspeed/ranges.rs	band(LEAST as f32, ranges.low_to, left, RANGE_RED)	band(LEAST as f32, ranges.low_to, left, WHITE)
+sim1000	flight_display/airspeed/ranges.rs	left + BESIDE,	left,
+sim1000	flight_display/airspeed/ranges.rs	ranges.never_exceed, left, RANGE_AMBER	ranges.never_exceed, left, RANGE_GREEN
+sim1000	flight_display/airspeed/ranges.rs	TAPE.place(scales, now, ranges.never_exceed)	TAPE.held(scales, now, ranges.never_exceed)
+sim1000	flight_display/airspeed/ranges.rs	if low <= FIELD.y {	if low < FIELD.y - 100.0 {
+sim1000	flight_display/airspeed/ranges.rs	if high < low {	if true {
+sim1000	flight_display/airspeed/ranges.rs	(foot - low).rem_euclid(STRIPES)	0.0
+sim1000	flight_display/airspeed/ranges.rs	canvas.fill(part, WHITE);	
+sim1000	flight_display/airspeed/ranges.rs	while y > FIELD.y {	while y > FIELD.y + STRIPES {
+sim1000	flight_display/airspeed/ranges.rs	pt(part.x, y - STRIPES / 2.0)	pt(part.x, y - STRIPES / 3.0)
+sim1000	flight_display/airspeed/ranges.rs	pt(part.right(), y - WIDTH)	pt(part.right(), y)
+sim1000	flight_display/airspeed.rs	    ranges::draw(canvas, scales, now);\n	
+sim1000	flight_display/airspeed.rs	if speed < never {	if speed <= never {
+sim1000	flight_display/airspeed.rs	speed < never && soon >= never	speed < never && soon > never
+sim1000	flight_display/airspeed.rs	speed < never && soon >= never	soon >= never
+sim1000	flight_display/airspeed.rs	|Knots(faster)| speed + faster	|Knots(faster)| faster
+sim1000	flight_display/airspeed.rs	    ranges::draw(canvas, scales, now);\n    TAPE.ticks(canvas, scales, now, WHITE)?;	    TAPE.ticks(canvas, scales, now, WHITE)?;\n    ranges::draw(canvas, scales, now);
+sim1000	flight_display/tape.rs	canvas.polygon(&notch, ground)	canvas.polygon(&notch, WHITE)
+sim1000	flight_display/tape.rs	Text::new(FaceId::Regular, TALL, figures)	Text::new(FaceId::Regular, TALL, WHITE)
+sim1000	flight_display/tape.rs	style: style.coloured(figures)	style
+sim1000	flight_display/tape.rs	canvas.shade(dark(part.y), ground, clear);	canvas.shade(dark(part.y), WHITE, clear);
