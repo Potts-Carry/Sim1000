@@ -26,10 +26,15 @@ use crate::navigation_source::{Courses, Source};
 use crate::selected_altitude::{Alerter, LARGE, SMALL};
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, NORMAL, SoftkeysError};
+use crate::speed_references::{self, References};
 use crate::transponder::{self, Panel};
 use crate::tuning::{self, Tuning};
 use crate::unusual_attitude;
 use crate::utility::Scheduler;
+
+mod altimeter;
+
+use altimeter::STANDARD_INCHES;
 
 /// What a hand does on the bezel of a display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -69,15 +74,6 @@ pub enum Act {
     Radios(tuning::Hand),
 }
 
-/// What a crew can choose for the altimeter setting, both ends among it, and what it begins with.
-/// Basis: assumed; no original says how far the knob goes.
-const INCHES: [u16; 2] = [2_600, 3_200];
-const HECTOPASCALS: [u16; 2] = [880, 1_084];
-const STANDARD_INCHES: u16 = 2_992;
-const STANDARD_HECTOPASCALS: u16 = 1_013;
-/// Hectopascals in a hundredth of an inch of mercury.
-const HECTOPASCALS_IN_ONE: f64 = 0.338_639;
-
 /// What the altitude can be when the altimeter is set. It is no limit of the aircraft. Basis: assumed.
 const ALTITUDE_FT: Option<Range<Feet>> = Range::new(-4_000.0, 62_000.0);
 /// What fits into the three figures of its box.
@@ -107,6 +103,7 @@ pub struct FlightUnit {
     courses: Courses,
     bearings: Bearings,
     trend: AirspeedTrend,
+    references: References,
     transponder: Panel,
 }
 
@@ -129,6 +126,7 @@ impl FlightUnit {
             courses: Courses::default(),
             bearings: Bearings::default(),
             trend: AirspeedTrend::default(),
+            references: References::default(),
             transponder: Panel::default(),
         }
     }
@@ -163,11 +161,19 @@ impl FlightUnit {
                 Act::PushHeading => self.take_heading(now, readings),
                 Act::LargeAltitude(clicks) => self.turn_altitude(clicks, LARGE),
                 Act::SmallAltitude(clicks) => self.turn_altitude(clicks, SMALL),
-                Act::LargeFms(clicks) | Act::SmallFms(clicks) => {
+                // One of the two windows is open or none, and the other does nothing.
+                Act::LargeFms(clicks) => {
+                    self.references.go(clicks);
                     self.alerts.turn(clicks, scheduler);
                 }
+                Act::SmallFms(clicks) => {
+                    self.references.turn(clicks);
+                    self.alerts.turn(clicks, scheduler);
+                }
+                Act::Enter => self.references.go(1),
+                Act::Clear => self.references.close(),
                 // There is no window yet in which these would do anything.
-                Act::PushFms | Act::Enter | Act::Clear | Act::ClearReleased | Act::Menu => {}
+                Act::PushFms | Act::ClearReleased | Act::Menu => {}
                 // The deck tunes for both displays.
                 Act::Radios(_) => {}
             }
@@ -176,12 +182,15 @@ impl FlightUnit {
         self.read(now, readings);
         if self.shown.is_unusual && !was_unusual {
             self.alerts.close();
+            self.references.close();
             self.levels.close(now);
         }
         let row = keys.and_then(|()| self.levels.row(|key| self.state(key, scheduler)));
         self.shown.softkeys = row.unwrap_or_default();
         Alerts::call(&mut self.shown.softkeys, scheduler, is_dark(now));
         self.shown.alerts = self.alerts.window(scheduler);
+        self.shown.references = self.references.field();
+        self.shown.reference_speeds = self.references.speeds();
         row.map(|_| ())
     }
 
@@ -264,7 +273,14 @@ impl FlightUnit {
             METERS_KEY => self.shown.has_other_unit = !self.shown.has_other_unit,
             SOURCE_KEY => self.courses.choose(),
             label if bearings::KEYS.contains(&label) => self.bearings.press(label),
-            alerts_window::KEY => self.alerts.press(scheduler),
+            alerts_window::KEY => {
+                self.references.close();
+                self.alerts.press(scheduler);
+            }
+            speed_references::KEY => {
+                self.alerts.close();
+                self.references.press();
+            }
             _ => {}
         }
         Ok(())
@@ -291,7 +307,7 @@ impl FlightUnit {
             (INCHES_KEY, _) => chosen(PressureUnit::Inches),
             (HECTOPASCALS_KEY, _) => chosen(PressureUnit::Hectopascals),
             (METERS_KEY, _) if self.shown.has_other_unit => KeyState::On,
-            (STANDARD_KEY | SOURCE_KEY | METERS_KEY, _) => KeyState::Ready,
+            (STANDARD_KEY | SOURCE_KEY | METERS_KEY | speed_references::KEY, _) => KeyState::Ready,
             (label, _) if bearings::KEYS.contains(&label) => KeyState::Ready,
             (alerts_window::KEY, _) => self.alerts.state(scheduler),
             // It needs more messages than its window holds, and there are none.
@@ -319,54 +335,6 @@ impl FlightUnit {
     fn turn_altitude(&mut self, clicks: i8, step: i32) {
         let altitude = self.shown.altitude.valid().map(|altitude| altitude.0);
         self.selected.turn(clicks, step, altitude);
-    }
-
-    /// Goes over to another unit, with the setting as near to what it was as that unit has it.
-    fn choose(&mut self, unit: PressureUnit) {
-        self.pressure = unit;
-        self.shown.altimeter = match (self.shown.altimeter, unit) {
-            (AltimeterSetting::InchesOfMercury { hundredths }, PressureUnit::Hectopascals) => {
-                let whole = f64::from(hundredths) * HECTOPASCALS_IN_ONE + 0.5;
-                AltimeterSetting::Hectopascals {
-                    whole: whole as u16,
-                }
-            }
-            (AltimeterSetting::Hectopascals { whole }, PressureUnit::Inches) => {
-                let hundredths = f64::from(whole) / HECTOPASCALS_IN_ONE + 0.5;
-                AltimeterSetting::InchesOfMercury {
-                    hundredths: hundredths as u16,
-                }
-            }
-            (as_it_was, _) => as_it_was,
-        };
-    }
-
-    /// Turns the setting. From that of the standard atmosphere it goes on from there. Basis: assumed.
-    fn turn_setting(&mut self, clicks: i8) {
-        let turned = |from: u16, [least, greatest]: [u16; 2]| {
-            from.saturating_add_signed(i16::from(clicks))
-                .clamp(least, greatest)
-        };
-        self.shown.altimeter = match (self.shown.altimeter, self.pressure) {
-            (AltimeterSetting::InchesOfMercury { hundredths }, _) => {
-                AltimeterSetting::InchesOfMercury {
-                    hundredths: turned(hundredths, INCHES),
-                }
-            }
-            (AltimeterSetting::Hectopascals { whole }, _) => AltimeterSetting::Hectopascals {
-                whole: turned(whole, HECTOPASCALS),
-            },
-            (AltimeterSetting::Standard, PressureUnit::Inches) => {
-                AltimeterSetting::InchesOfMercury {
-                    hundredths: turned(STANDARD_INCHES, INCHES),
-                }
-            }
-            (AltimeterSetting::Standard, PressureUnit::Hectopascals) => {
-                AltimeterSetting::Hectopascals {
-                    whole: turned(STANDARD_HECTOPASCALS, HECTOPASCALS),
-                }
-            }
-        };
     }
 }
 
