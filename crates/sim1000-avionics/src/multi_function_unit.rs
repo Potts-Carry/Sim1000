@@ -117,6 +117,7 @@ impl MultiFunctionUnit {
                 }
                 // The unit of the flight display takes the one, and the deck the other.
                 Act::AltimeterSetting(_) | Act::Radios(_) => Ok(()),
+                Act::SelectedHeading(_) | Act::PushHeading => Ok(()),
             };
             went = went.and(done);
         }
