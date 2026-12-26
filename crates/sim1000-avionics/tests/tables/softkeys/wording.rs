@@ -111,7 +111,12 @@ fn says_level(text: &str, key: &Key<'_>) -> bool {
     let reversion = text.contains(" in reversion");
     match (level, key.display) {
         (TOP, Some(Display::MultiFunction)) => {
-            key.page == Some(NAVIGATION_MAP) && says(text, "Top level of the navigation map page")
+            let level = match key.page {
+                None => "Top level of every page of the multi-function display",
+                Some(NAVIGATION_MAP) => "Top level of the navigation map page",
+                Some(_) => return false,
+            };
+            says(text, level)
         }
         (TOP, _) => {
             let top = says(text, "Top level") || says(text, "top level");
