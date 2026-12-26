@@ -5,10 +5,10 @@
 //! Places and sizes are derived: measured in 02177-03b#fig-5-83, which has the original size, and in
 //! #fig-2-8, to about half a unit. What is assumed says so.
 //!
-//! Not here yet: the trend, the minimum altitude, the altitude in the other unit, and that the setting
+//! Not here yet: the minimum altitude, the altitude in the other unit, and that the setting
 //! goes at an unusual attitude.
 
-use avionics_base::readings::{AltimeterSetting, Feet, Reading};
+use avionics_base::readings::{AltimeterSetting, Feet, FeetPerMinute, Reading};
 use avionics_scales::rolling::Counter;
 use glass_instruments::{Outer, plate};
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
@@ -22,6 +22,7 @@ use crate::FaceError;
 use crate::colours::{BOX, CYAN, FIGURES, NAME, RIM, STRIP, WHITE};
 
 mod selected;
+mod trend;
 
 /// The tape, which is also what is crossed out without an altitude.
 pub(super) const FIELD: Rect = Rect::new(703.5, TOP, 105.0, HEIGHT);
@@ -60,6 +61,7 @@ pub(super) struct Shown {
     pub(super) setting: AltimeterSetting,
     pub(super) unit: HeightUnit,
     pub(super) selected: SelectedAltitude,
+    pub(super) vertical_speed: Reading<FeetPerMinute>,
 }
 
 /// How the altimeter counts in one unit.
@@ -130,6 +132,11 @@ pub(super) fn draw(
     if let Some(feet) = shown.selected.feet {
         let there = (f64::from(feet) / unit.feet) as f32;
         selected::bug(canvas, tape.held(scales, altitude as f32, there));
+    }
+    if let Some(feet) = trend::climb(shown.vertical_speed) {
+        let there = (altitude + feet / unit.feet) as f32;
+        let [from, to] = [altitude as f32, there].map(|at| tape.held(scales, altitude as f32, at));
+        trend::draw(canvas, from, to);
     }
     canvas.fill(UNIT, NAME);
     let [x, y] = UNIT_AT;
