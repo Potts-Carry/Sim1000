@@ -9,12 +9,16 @@ use avionics_base::readings::{Bearing, Knots, Reading};
 use crate::engine_strip::EngineStrip;
 use crate::menu::Menu;
 use crate::pages::Group;
+use crate::plan_list::PlanList;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::softkeys::levels::Row;
 use crate::utility::UtilityPage;
 
 /// More pages than any group has, with every option.
 pub const MOST_PAGES: usize = 12;
+
+/// How many lines of the active flight plan its page shows.
+pub const PLAN_LINES: usize = 10;
 
 /// A field of the data bar at the top.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -54,6 +58,8 @@ pub struct MultiFunctionDisplay {
     pub window: Option<PageNames>,
     /// What stands on the page with the timers, while that is open.
     pub utility: Option<UtilityPage>,
+    /// The active flight plan, while its page is open.
+    pub plan: Option<PlanList<PLAN_LINES>>,
     /// The page menu, for as long as it is open.
     pub menu: Option<Menu>,
     /// The labels of the softkeys.
@@ -77,6 +83,7 @@ impl Default for MultiFunctionDisplay {
             title: "",
             window: None,
             utility: None,
+            plan: None,
             menu: None,
             softkeys: Row::default(),
         }

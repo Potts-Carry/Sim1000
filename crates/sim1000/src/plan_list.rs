@@ -1,0 +1,204 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The lines of a flight plan, which both displays draw alike and each in its own places.
+
+use avionics_base::memory::Ident;
+use sim_glass::{Align, Canvas, Rect, Rgba8, Text, pt};
+use sim1000_avionics::plan_list::{ActiveLines, Line, PlanList, Point, Stands};
+
+use crate::colours::{CYAN, MAGENTA, WHITE};
+
+/// Where a point can be entered, and what stands for a value that nobody knows or needs.
+const ROOM: &str = "______";
+const NO_COURSE: &str = "___";
+const NO_DISTANCE: &str = "____";
+const NO_ALTITUDE: &str = "_____";
+
+/// The colour of the scroll bar.
+pub(crate) const BAR_COLOUR: Rgba8 = Rgba8::rgb(180, 186, 188);
+
+/// Where a display has what belongs to its list, and how large.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Places {
+    /// The left end of the name of the plan, and its middle.
+    pub(crate) name: [f32; 2],
+    /// The middle of the first line, and from one to the next.
+    pub(crate) first: f32,
+    pub(crate) pitch: f32,
+    /// Where a heading begins, how far it goes at most, and where a point begins.
+    pub(crate) heading: [f32; 2],
+    pub(crate) point: f32,
+    /// The right edges of the course and of the distance, and of the altitude where there is one.
+    pub(crate) course: f32,
+    pub(crate) distance: f32,
+    pub(crate) altitude: Option<f32>,
+    /// The bracket of the active leg: its left edge, how wide it is, and where it ends at the right.
+    pub(crate) bracket: [f32; 3],
+    /// The head of its arrow: where it begins, and half its height.
+    pub(crate) head: [f32; 2],
+    /// The scroll bar: its middle, its upper and its lower end, how wide its thumb is and how high at least.
+    pub(crate) bar_x: f32,
+    pub(crate) bar: [f32; 2],
+    pub(crate) thumb: [f32; 2],
+    /// The letters of the names, of the values and of their units.
+    pub(crate) names: Text,
+    pub(crate) values: Text,
+    pub(crate) units: Text,
+}
+
+/// Draws the name of the plan, its lines, the bracket of the active leg and the scroll bar.
+pub(crate) fn draw<const LINES: usize>(
+    canvas: &mut Canvas<'_>,
+    places: &Places,
+    shown: &PlanList<LINES>,
+) {
+    let [x, y] = places.name;
+    canvas.text(pt(x, y), places.names, &name(shown.ends.each_ref()));
+    let mut y = places.first;
+    for line in shown.lines.iter().flatten() {
+        match line {
+            Line::Heading {
+                name,
+                airport,
+                runway,
+            } => {
+                // The original has a longer dash, which the letters here do not have.
+                let more = [airport, runway].into_iter().flatten();
+                let heading = more.fold((*name).to_owned(), |all, one| {
+                    format!("{all} - {}", one.as_str())
+                });
+                let [x, width] = places.heading;
+                canvas.text_within(pt(x, y), places.names, width, &heading);
+            }
+            Line::Room => canvas.text(pt(places.point, y), places.names, ROOM),
+            Line::Point(point) => leg(canvas, places, y, point),
+        }
+        y += places.pitch;
+    }
+    if let Some(active) = shown.active {
+        bracket(canvas, places, [shown.above, LINES], active);
+    }
+    scroll_bar(canvas, places, [shown.above, LINES, shown.all]);
+}
+
+/// What the plan is called.
+fn name(ends: [&Option<Ident>; 2]) -> String {
+    let [from, to] = ends.map(|end| end.as_ref().map_or(ROOM, |end| end.as_str()));
+    format!("{from} / {to}")
+}
+
+/// A point with the course and the length of its leg.
+fn leg(canvas: &mut Canvas<'_>, places: &Places, y: f32, point: &Point) {
+    let is_active = point.stands == Stands::Active;
+    let [name, value] = if is_active {
+        [MAGENTA; 2]
+    } else {
+        [CYAN, WHITE]
+    };
+    if let Some(ident) = &point.ident {
+        canvas.text(
+            pt(places.point, y),
+            places.names.coloured(name),
+            ident.as_str(),
+        );
+    }
+    if point.stands == Stands::First {
+        return;
+    }
+    let course = point
+        .course
+        .map_or_else(|| NO_COURSE.to_owned(), |course| format!("{course:03}"));
+    let style = places.values.coloured(value);
+    canvas.runs(
+        pt(places.course, y),
+        Align::Right,
+        &[(style, &course), (style, "°")],
+    );
+    let distance = point
+        .distance_nm
+        .map_or_else(|| NO_DISTANCE.to_owned(), distance);
+    let unit = places.units.coloured(value);
+    canvas.runs(
+        pt(places.distance, y),
+        Align::Right,
+        &[(style, &distance), (unit, "NM")],
+    );
+    // The active leg is no exception here. Cyan is where the crew can enter one.
+    if let Some(right) = places.altitude {
+        let is_behind = point.stands == Stands::Behind;
+        let colour = if is_behind { WHITE } else { CYAN };
+        let [style, unit] = [places.values, places.units].map(|text| text.coloured(colour));
+        let runs = [(style, NO_ALTITUDE), (unit, "FT")];
+        canvas.runs(pt(right, y), Align::Right, &runs);
+    }
+}
+
+/// A distance in nautical miles: with tenths below a hundred.
+fn distance(nm: f64) -> String {
+    // What would be rounded to a hundred has no tenths either.
+    if nm < 99.95 {
+        format!("{nm:.1}")
+    } else {
+        format!("{nm:.0}")
+    }
+}
+
+/// The bracket from the point where the active leg begins to an arrow at the one to which it leads. What of
+/// it is above or below the lines shown is cut off.
+fn bracket(
+    canvas: &mut Canvas<'_>,
+    places: &Places,
+    [above, lines]: [usize; 2],
+    active: ActiveLines,
+) {
+    let (first, pitch) = (places.first, places.pitch);
+    let middle = |line: usize| first + pitch * (line as f32 - above as f32);
+    let [left, width, right] = places.bracket;
+    let [head, half] = places.head;
+    let lines = Rect::new(
+        left,
+        first - pitch / 2.0,
+        right - left,
+        pitch * lines as f32,
+    );
+    canvas.clipped(lines, |canvas| {
+        let to = middle(active.to);
+        if let Some(from) = active.from.map(middle) {
+            canvas.fill(
+                Rect::new(left, from - width / 2.0, right - left, width),
+                MAGENTA,
+            );
+            canvas.fill(Rect::new(left, from, width, to - from), MAGENTA);
+        }
+        canvas.fill(
+            Rect::new(left, to - width / 2.0, head - left, width),
+            MAGENTA,
+        );
+        let corners = [pt(head, to - half), pt(right, to), pt(head, to + half)];
+        canvas.polygon(&corners, MAGENTA);
+    });
+}
+
+/// The bar at the right, whose thumb says which part of the list is shown. It is there while there is more.
+fn scroll_bar(canvas: &mut Canvas<'_>, places: &Places, [above, lines, all]: [usize; 3]) {
+    if all <= lines {
+        return;
+    }
+    let x = places.bar_x;
+    let [top, foot] = places.bar;
+    let [wide, least] = places.thumb;
+    canvas.fill(Rect::new(x - 0.5, top, 1.0, foot - top), BAR_COLOUR);
+    let [above, lines, all] = [above, lines, all].map(|count| count as f32);
+    let high = ((foot - top) * lines / all).max(least);
+    // From the upper to the lower end, as the list goes from its first line to its last.
+    let part = above / (all - lines);
+    let thumb = Rect::new(x - wide / 2.0, top + (foot - top - high) * part, wide, high);
+    canvas.fill(thumb, BAR_COLOUR);
+    for (end, tip) in [(top - 2.0, -3.0), (foot + 2.0, 3.0)] {
+        let corners = [pt(x - 2.5, end), pt(x + 2.5, end), pt(x, end + tip)];
+        canvas.polygon(&corners, BAR_COLOUR);
+    }
+}
+
+#[cfg(test)]
+mod tests;
