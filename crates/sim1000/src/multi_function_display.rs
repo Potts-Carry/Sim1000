@@ -8,7 +8,9 @@ mod engine_strip;
 mod flight_plan;
 mod menu;
 mod named_box;
+mod question;
 mod title;
+mod user_page;
 mod utility;
 mod window;
 
@@ -75,8 +77,27 @@ impl MultiFunctionFace {
                 Ok(())
             })
         });
+        let user = shown.user.as_ref().map(|page| {
+            instrument(buffers, flight_plan::FIELD, |canvas| {
+                user_page::draw(canvas, page);
+                Ok(())
+            })
+        });
+        let asked = shown.user.as_ref().and_then(|page| page.question);
+        let question = asked.map(|(question, is_yes)| {
+            let words = user_page::words(&question);
+            instrument(buffers, question::FIELD, |canvas| {
+                question::draw(canvas, words.each_ref().map(String::as_str), is_yes);
+                Ok(())
+            })
+        });
         let edges = [ground, title, navigation, talking, softkeys, engine];
-        let page = [utility.transpose()?, plan.transpose()?];
+        let page = [
+            utility.transpose()?,
+            plan.transpose()?,
+            user.transpose()?,
+            question.transpose()?,
+        ];
         let over = [window.transpose()?, menu.transpose()?];
         let over = page.into_iter().chain(over).flatten();
         Ok(frame(edges.into_iter().chain(over)))

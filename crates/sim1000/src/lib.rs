@@ -11,6 +11,7 @@ mod colours;
 mod error;
 mod flight_display;
 mod multi_function_display;
+mod place;
 mod plan_list;
 mod radios;
 mod screen;
