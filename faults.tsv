@@ -1,0 +1,18 @@
+sim1000-avionics	selected_altitude.rs	from.turn(by(0), ANY, altitude);	from.turn(by(0), ANY, None);
+sim1000-avionics	selected_altitude.rs	self.0.flashes() && is_dark(now)	is_dark(now)
+sim1000-avionics	selected_altitude.rs	self.0.flashes() && is_dark(now)	false
+sim1000-avionics	selected_altitude.rs	stage: self.0.stage(),	stage: Stage::Far,
+sim1000-avionics	selected_altitude.rs	self.0.step(now, altitude);	
+sim1000-avionics	selected_altitude.rs	[-1_000, 50_000]	[-1_100, 50_100]
+sim1000-avionics	unit.rs	self.heading = self.heading.turned(clicks)	self.heading = self.heading.turned(1)
+sim1000-avionics	unit.rs	present.unwrap_or(self.heading)	present.unwrap_or_default()
+sim1000-avionics	unit.rs	self.shown.altimeter = self.shown.altimeter.in_unit(unit);	
+sim1000-avionics	unit.rs	.turned(clicks, self.pressure)	.turned(clicks, PressureUnit::Inches)
+sim1000-avionics	unit.rs	.turned(0, PressureUnit::Inches)	
+sim1000-cockpit	pictures.rs	has_what_one_flies_by(unit.shown())	true
+sim1000-cockpit	pictures.rs	shown.attitude.pitch.valid().is_some()	true
+sim1000-cockpit	pictures.rs	&& shown.altitude.valid().is_some()	
+sim1000-simulate	panel.rs	if flight {	if true {
+sim1000-simulate	panel.rs	if multi_function {	if true {
+sim1000-simulate	panel.rs	self.flight.is_flown_by()	true
+sim1000-simulate	panel.rs	turns.take([flight, multi_function])	turns.take([multi_function, flight])
