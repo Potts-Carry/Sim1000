@@ -5,8 +5,7 @@
 //! The aircraft has one engine of four cylinders, two tanks, two buses and two batteries. What is
 //! built in and tells nothing has no value here and is crossed out; it is never left out.
 //!
-//! Not here yet: the pages for leaning and for the system, the fuel that was used, and the messages
-//! to the crew.
+//! Not here yet: the page for leaning, the range, and the messages to the crew.
 
 use core::num::NonZeroU8;
 use core::time::Duration;
@@ -19,6 +18,7 @@ use avionics_base::readings::{
 use avionics_base::time::Time;
 
 use crate::gauges::{Gauge, GaugesError, OF_172S, Part, read};
+use crate::totalizer::Totalizer;
 use crate::unit::told;
 
 /// What a gallon of the fuel weighs. Basis: assumed; the usual figure for aviation gasoline.
@@ -51,9 +51,42 @@ pub struct Hottest {
     pub fahrenheit: f32,
 }
 
+/// Which page the strip has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StripPage {
+    /// That of the engine.
+    #[default]
+    Engine,
+    /// That of the system, with the fuel that is reckoned.
+    System,
+}
+
+/// What the deck counts of the engine and its fuel, whether or not a display has power. The default is a
+/// new engine and a totalizer that was reset.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Counted {
+    /// How long the engine has been in service.
+    pub in_service: Duration,
+    /// The fuel.
+    pub fuel: Totalizer,
+}
+
+impl Counted {
+    /// Counts from the instant `last` to `now`.
+    pub(crate) fn count(&mut self, last: Time, now: Time, readings: &Readings<'_>) {
+        self.in_service = aged(self.in_service, last, now, readings);
+        let flow = engine(readings, now).fuel_flow.valid();
+        if let (Some(flow), Some(passed)) = (flow, now.since(last)) {
+            self.fuel.flow(flow.0 / POUNDS_IN_A_GALLON, passed);
+        }
+    }
+}
+
 /// What the strip shows. The default knows nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct EngineStrip {
+    /// The page that is open.
+    pub page: StripPage,
     /// Turns of the propeller in a minute.
     pub speed: Pointer,
     /// Gallons in an hour.
@@ -66,6 +99,9 @@ pub struct EngineStrip {
     pub exhaust: Option<Hottest>,
     /// Gallons in the left and the right tank.
     pub fuel: [Pointer; 2],
+    /// Gallons that were used by the totalizer, and that remain. None while the fuel flow is not known.
+    /// Basis: assumed; the original does not say what they show then.
+    pub totalizer: Option<[f32; 2]>,
     /// How long the engine has been in service.
     pub in_service: Duration,
     /// The volts of the main and the essential bus.
@@ -75,14 +111,14 @@ pub struct EngineStrip {
 }
 
 impl EngineStrip {
-    /// What the units say at `now`, of an engine that has been `in_service` for so long.
+    /// What the units say at `now`, and what was `counted`.
     ///
     /// There is an error only when the table of the gauges cannot be used. Then nothing flashes.
     pub(crate) fn read(
         &mut self,
         now: Time,
         readings: &Readings<'_>,
-        in_service: Duration,
+        counted: &Counted,
     ) -> Result<(), GaugesError> {
         let engine = engine(readings, now);
         let flow = engine.fuel_flow.valid();
@@ -92,14 +128,17 @@ impl EngineStrip {
             pointer(fuel.map(|fuel| gallons(fuel.0)))
         };
         let of_oil = engine.oil_temperature.valid();
+        let Counted { in_service, fuel } = counted;
         *self = Self {
+            page: self.page,
             speed: pointer(figure(engine.speed)),
             fuel_flow: pointer(flow.map(|flow| gallons(flow.0))),
             oil_pressure: pointer(figure(engine.oil_pressure)),
             oil_temperature: pointer(of_oil.map(fahrenheit)),
             exhaust: hottest(readings, now),
             fuel: BOTH.map(tank),
-            in_service,
+            totalizer: flow.map(|_| [fuel.used(), fuel.remaining()].map(|gallons| gallons as f32)),
+            in_service: *in_service,
             volts: volts(readings, now),
             amperes: BOTH.map(|number| {
                 let is_it = |battery: &Battery| battery.battery == number;
@@ -134,7 +173,7 @@ impl EngineStrip {
 
 /// How long an engine has been in service at `now`, when it was `before` at the instant `last`. It
 /// ages while it turns. Basis: assumed; the original does not say when the hours are counted.
-pub(crate) fn aged(before: Duration, last: Time, now: Time, readings: &Readings<'_>) -> Duration {
+fn aged(before: Duration, last: Time, now: Time, readings: &Readings<'_>) -> Duration {
     let turns = engine(readings, now).speed.valid();
     let turns = turns.is_some_and(|speed| speed.0 >= 1.0);
     let passed = now.since(last).filter(|_| turns).unwrap_or_default();

@@ -102,6 +102,11 @@ EIS-064	the figure prints no number at the ends of this scale; chosen so that th
 EIS-065	the figure prints 0, 10, 20 and F; the end of the scale and that of the red band were measured at the spacing of the three numbers
 EIS-066	the figure prints no number at the ends of this scale; chosen so that the bands stand where it draws them, to be checked against the flight manual, which has not been obtained
 EIS-067	the figure draws eight parts and prints no number; chosen so that each part is 50 degrees and an engine at cruise stands on the scale, to be checked against the flight manual, which has not been obtained
+EIS-068	the figure prints whole gallons and the guide does not say how they are rounded; rounded down, no more is shown than there is
+EIS-069	the guide does not say what the keys do beyond an empty or a full load; 53 gallons is the highest load that a key enters
+EIS-070	the guide does not say it; both are counted from the flow, and figures that stand still would look sound. When the flow is known again they go on from where they stood: what was burnt in between is missing, so that GAL Used is too low and GAL REM too high until the crew enters the load anew
+EIS-071	the guide does not say where the count is kept; it is taken to be in the unit that hears the sensors
+EIS-072	the guide says that the softkeys go back by themselves, and that the key Back brings the page of the engine; it does not say what the page does without a press. Monitoring of a cylinder goes on until another page is chosen, which it could not if 45 seconds closed its page
 PFD-231	the guide does not say what becomes of the bar without its input; one that stayed under the pointer would say that there is no slip
 PFD-232	the figure shows the band without synthetic vision and the text speaks of it only with it; that the horizon is held from where the band has this height, and not from where it leaves the screen, is ours
 PFD-233	no figure shows the lower edge at a high nose or a band in a bank; both follow the rule of the upper edge

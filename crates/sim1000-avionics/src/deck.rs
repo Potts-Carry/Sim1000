@@ -9,7 +9,7 @@ use avionics_base::step::{Clock, Event, Gate, HandedOver, Happening, OtherNumber
 use avionics_base::time::Time;
 use avionics_base::tuning::Tune;
 
-use crate::engine_strip::aged;
+use crate::engine_strip::Counted;
 use crate::gauges::GaugesError;
 use crate::multi_function_unit::MultiFunctionUnit;
 use crate::pages::PagesError;
@@ -58,7 +58,7 @@ pub struct Deck {
     multi_function: Place<MultiFunctionUnit>,
     tuning: Tuning,
     paused: bool,
-    in_service: Duration,
+    counted: Counted,
     /// The last step on this clock.
     last: Option<Time>,
 }
@@ -121,8 +121,12 @@ impl Deck {
     /// A deck in an aircraft whose engine has been in service for so long. The default has a new one.
     #[must_use]
     pub fn with_engine(in_service: Duration) -> Self {
-        Self {
+        let counted = Counted {
             in_service,
+            ..Counted::default()
+        };
+        Self {
+            counted,
             ..Self::default()
         }
     }
@@ -130,7 +134,7 @@ impl Deck {
     /// How long the engine has been in service. A host keeps it from one flight to the next.
     #[must_use]
     pub const fn engine_in_service(&self) -> Duration {
-        self.in_service
+        self.counted.in_service
     }
 
     /// Goes on to `now`: with what the units of the aircraft say, handed over since the last event, and
@@ -148,7 +152,7 @@ impl Deck {
         self.clock.tick(now)?;
         self.paused = false;
         let last = self.last.replace(now).unwrap_or(now);
-        self.in_service = aged(self.in_service, last, now, readings);
+        self.counted.count(last, now, readings);
         let power = Display::ALL.map(|which| has_power(readings, which.number(), now));
         let [flight, multi_function] = power;
         self.tune(now, readings, power, hands);
@@ -171,7 +175,8 @@ impl Deck {
             let on_it = hands
                 .iter()
                 .filter(|hand| hand.on == Display::MultiFunction);
-            went = went.and(unit.step(now, readings, self.in_service, on_it.map(|hand| hand.act)));
+            went =
+                went.and(unit.step(now, readings, &mut self.counted, on_it.map(|hand| hand.act)));
             unit.tune(&self.tuning);
         }
         went

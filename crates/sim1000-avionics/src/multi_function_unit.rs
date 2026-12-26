@@ -11,16 +11,21 @@ use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 
 use crate::deck::DeckError;
+use crate::engine_strip::{Counted, StripPage};
 use crate::multi_function_display::{Datum, MultiFunctionDisplay, PageNames};
 use crate::pages::{Group, PagesError, Title, pages};
 use crate::softkeys::levels::{KeyState, Levels};
-use crate::softkeys::{Display, Key, Kind, page_with_keys};
+use crate::softkeys::{Display, Key, Kind, TOP, page_with_keys};
+use crate::totalizer::Entry;
 use crate::tuning::Tuning;
 use crate::unit::{Act, track};
 
 /// How long the window of the page groups stays after the last click. The crew will choose from two to
 /// ten seconds; 02177-03b#fig-1-14 shows this one.
 pub const WINDOW_TIME: Duration = Duration::from_secs(3);
+
+/// The level of the softkeys for the engine.
+const ENGINE_KEYS: &str = "Engine";
 
 /// The key that is there and dead without charts.
 const CHARTS_KEY: &str = "Charts";
@@ -52,7 +57,7 @@ impl MultiFunctionUnit {
     }
 
     /// Goes on to what the units say at `now`, after the crew has done `acts`, the first of them first.
-    /// The engine has been `in_service` for so long.
+    /// Softkeys change what is `counted`.
     ///
     /// There is an error only when a table in the build cannot be used. Everything else is up to date
     /// then too.
@@ -60,7 +65,7 @@ impl MultiFunctionUnit {
         &mut self,
         now: Time,
         readings: &Readings<'_>,
-        in_service: Duration,
+        counted: &mut Counted,
         acts: impl IntoIterator<Item = Act>,
     ) -> Result<(), DeckError> {
         let mut went = self.begin(now);
@@ -68,7 +73,7 @@ impl MultiFunctionUnit {
         self.close_window(now);
         for act in acts {
             let done = match act {
-                Act::Softkey(slot) => self.press(slot, now),
+                Act::Softkey(slot) => self.press(slot, now, counted),
                 Act::LargeFms(clicks) => self.turn(clicks, now, Self::go_to_group),
                 Act::SmallFms(clicks) => self.turn(clicks, now, Self::go_to_page),
                 // The unit of the flight display takes the one, and the deck the other.
@@ -77,7 +82,7 @@ impl MultiFunctionUnit {
             went = went.and(done);
         }
         self.read(now, readings);
-        let gauges = self.shown.engine.read(now, readings, in_service);
+        let gauges = self.shown.engine.read(now, readings, counted);
         went = went.and(gauges.map_err(DeckError::from));
         let names = self.turned.map(|_| self.names()).transpose();
         self.shown.window = names.unwrap_or_default();
@@ -113,8 +118,20 @@ impl MultiFunctionUnit {
         tuning.show(&mut shown.navigation_radios, &mut shown.com_radios);
     }
 
-    fn press(&mut self, slot: u8, now: Time) -> Result<(), DeckError> {
-        self.levels.press(slot, now, state)?;
+    fn press(&mut self, slot: u8, now: Time, counted: &mut Counted) -> Result<(), DeckError> {
+        self.levels.advance(now)?;
+        let before = self.levels.open();
+        let Some(key) = self.levels.press(slot, now, state)? else {
+            return Ok(());
+        };
+        if let Some(entry) = Entry::of(key.label) {
+            counted.fuel.enter(entry);
+        }
+        if let Kind::Level(to) = key.kind
+            && let Some(page) = page_after(before, to)
+        {
+            self.shown.engine.page = page;
+        }
         Ok(())
     }
 
@@ -207,6 +224,17 @@ impl MultiFunctionUnit {
     }
 }
 
+/// The page of the strip after a key that opens the level `to`, and `before` which level was open. None
+/// when the key has nothing to do with the strip.
+fn page_after(before: &str, to: &str) -> Option<StripPage> {
+    match (before, to) {
+        (_, "System" | "GAL REM") => Some(StripPage::System),
+        // Back from the level of the engine, too.
+        (_, ENGINE_KEYS) | (ENGINE_KEYS, TOP) => Some(StripPage::Engine),
+        _ => None,
+    }
+}
+
 /// `clicks` from `place`, but not beyond the first and the `last`.
 fn moved(place: usize, clicks: i8, last: usize) -> usize {
     place.saturating_add_signed(isize::from(clicks)).min(last)
@@ -223,6 +251,7 @@ fn state(key: &Key<'_>) -> KeyState {
         _ if key.needs.is_some_and(|option| !is_installed(option)) => KeyState::Missing,
         (CHARTS_KEY, _) => KeyState::Unavailable,
         (_, Kind::Level(_)) => KeyState::Ready,
+        (label, _) if Entry::of(label).is_some() => KeyState::Ready,
         _ => KeyState::Unavailable,
     }
 }

@@ -787,6 +787,11 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | EIS-064 | 02177-03b#fig-3-3 | Oil temperature: the scale runs from 75 to 250 degrees Fahrenheit (Figure 3-3 has no numbers here). | std | assumed | medium |
 | EIS-065 | 02177-03b#fig-3-3 | Fuel quantity: the scale runs from 0 to 29.5 gallons, where the figure has 'F' and no number; the red low band ends at 1. | std | derived | medium |
 | EIS-067 | 02177-03b#fig-3-3 | Exhaust temperature: the scale runs from 1250 to 1650 degrees Fahrenheit, in eight parts (Figure 3-3 has the eight parts and no numbers). | std | assumed | medium |
+| EIS-068 | 02177-03b#s3-1-fuel-calculations | GAL REM is in whole gallons; a part of one is left out. | std | assumed | medium |
+| EIS-069 | 02177-03b#s3-1-fuel-calculations | What remains by the totalizer is never less than 0 and never more than 53 gallons. | std | assumed | medium |
+| EIS-070 | 02177-03b#s3-1-fuel-calculations | While the fuel flow is not known, GAL Used and GAL REM are crossed out. | std | assumed | medium |
+| EIS-071 | 02177-03b#s3-1-fuel-calculations | The totalizer goes on when its display has no power. With every start of the program both figures begin at 0. | std | assumed | medium |
+| EIS-072 | 02177-03b#s1-4-softkey-function | When the softkeys go back by themselves the strip keeps its page. Only a press changes the page: Engine, Lean, System, or Back to the level of Engine and from it. | std | assumed | medium |
 | CNS-001 | 02177-03b#s4-1 | Radios and transponder are worked with the knobs and softkeys of both displays; receiver and microphone selection on the audio panel. | std | sourced | medium |
 | CNS-002 | 02177-03b#s4-1 | Built into the audio panel are an intercom for both pilots and the passengers, the receiver for marker beacons and a recorder, which holds 2.5 minutes at most of what the selected COM radio receives. | std | sourced | medium |
 | CNS-003 | 02177-03b#s4-1 | When no audio is received the noise of the radios is reduced further. | std | sourced | medium |
