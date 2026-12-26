@@ -11,7 +11,7 @@ use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 
 use crate::engine_strip::Counted;
-use crate::flight_plan::{FlightPlan, Navigation, Variation};
+use crate::flight_plan::{Navigation, Variation};
 use crate::gauges::GaugesError;
 use crate::menu::MenusError;
 use crate::multi_function_unit::MultiFunctionUnit;
@@ -69,7 +69,6 @@ pub struct Deck {
     transponder: transponder::Shared,
     paused: bool,
     counted: Counted,
-    plan: FlightPlan,
     /// The last step on this clock.
     last: Option<Time>,
 }
@@ -146,14 +145,14 @@ impl Deck {
     /// leg of the flight plan has a course.
     #[must_use]
     pub const fn with_variation(mut self, variation: Variation) -> Self {
-        self.plan.variation = variation;
+        self.counted.plan.variation = variation;
         self
     }
 
     /// How far magnetic north is from true north, by what the host has given.
     #[must_use]
     pub const fn variation(&self) -> Variation {
-        self.plan.variation
+        self.counted.plan.variation
     }
 
     /// The same with these waypoints of the crew. The temporary ones among them went with the power.
@@ -195,7 +194,7 @@ impl Deck {
         let power = Display::ALL.map(|which| has_power(readings, which.number(), now));
         let [flight, multi_function] = power;
         if power == [false; 2] {
-            self.plan.clear();
+            self.counted.plan.clear();
             self.counted.points.lose_power();
         }
         self.counted
@@ -225,13 +224,13 @@ impl Deck {
         if let Some(unit) = self.flight.next(flight, || FlightUnit::new(now)) {
             let acts = hands.iter().filter(for_flight).map(|hand| hand.act);
             unit.lend(self.transponder);
-            let step = unit.step(now, readings, &mut self.counted.utility, acts);
+            let step = unit.step(now, readings, &mut self.counted, acts);
             unit.follow(&tick, readings);
-            unit.plan(now, readings, &self.plan);
+            unit.show_plan(now, readings, &self.counted);
             self.transponder = unit.transponder();
             self.tuning.go_by(unit.source());
             unit.tune(&self.tuning);
-            went = step.map_err(DeckError::from);
+            went = step;
         }
         let place = &mut self.multi_function;
         if let Some(unit) = place.next(multi_function, || MultiFunctionUnit::new(now)) {
@@ -240,7 +239,7 @@ impl Deck {
                 .filter(|hand| hand.on == Display::MultiFunction);
             went =
                 went.and(unit.step(now, readings, &mut self.counted, on_it.map(|hand| hand.act)));
-            unit.plan(now, readings, &self.plan);
+            unit.show_plan(now, readings, &self.counted);
             unit.tune(&self.tuning);
         }
         went
@@ -307,7 +306,7 @@ impl Deck {
     /// neither of them has power.
     #[must_use]
     pub const fn navigation(&self) -> &Navigation {
-        self.plan.navigation()
+        self.counted.plan.navigation()
     }
 
     /// The flight display, if it has power.

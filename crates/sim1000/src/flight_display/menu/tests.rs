@@ -5,6 +5,7 @@ use sim1000_avionics::menu::MenuOption;
 use sim1000_avionics::speed_references::{Field, ReferencesWindow};
 
 use super::*;
+use crate::colours::{BLACK, CYAN};
 use crate::seen::{areas, instrument, texts};
 
 /// [2: PFD-030 normal] [2: PFD-258]
@@ -12,16 +13,11 @@ use crate::seen::{areas, instrument, texts};
 fn the_menu_stands_in_the_place_of_the_window_with_its_options() {
     let labels = ["First", "Second", "Third"];
     for chosen in 0..labels.len() {
-        let mut menu = Menu {
-            highlighted: Some(chosen),
-            ..Menu::default()
-        };
-        for (place, label) in menu.options.iter_mut().zip(labels) {
-            *place = Some(MenuOption {
-                label,
-                is_available: true,
-            });
-        }
+        let options = labels.map(|label| MenuOption {
+            label,
+            is_available: true,
+        });
+        let menu = Menu::new(options, Some(chosen));
         let display = FlightDisplay {
             references: Some(ReferencesWindow {
                 field: Field::Knots(0),

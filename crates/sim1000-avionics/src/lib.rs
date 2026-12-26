@@ -30,6 +30,7 @@ pub mod navigation_source;
 pub mod navigation_status;
 pub mod pages;
 pub mod plan_list;
+pub mod plan_work;
 pub mod radios;
 pub mod scales;
 pub mod selected_altitude;

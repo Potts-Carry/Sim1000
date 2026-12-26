@@ -6,7 +6,9 @@ use avionics_base::memory::Ident;
 use sim_glass::{Align, Canvas, Rect, Rgba8, Text, pt};
 use sim1000_avionics::plan_list::{ActiveLines, Line, PlanList, Point, Stands};
 
-use crate::colours::{CYAN, MAGENTA, WHITE};
+use crate::colours::{BLACK, CYAN, MAGENTA, WHITE};
+use crate::entry::LIT;
+use crate::scroll_bar::{self, Bar};
 
 /// Where a point can be entered, and what stands for a value that nobody knows or needs.
 const ROOM: &str = "______";
@@ -14,8 +16,9 @@ const NO_COURSE: &str = "___";
 const NO_DISTANCE: &str = "____";
 const NO_ALTITUDE: &str = "_____";
 
-/// The colour of the scroll bar.
-pub(crate) const BAR_COLOUR: Rgba8 = Rgba8::rgb(180, 186, 188);
+/// How far the triangle of a new point begins before the names, and how much of a line it is above the middle.
+/// Measured in 02177-03b#fig-5-42, which shows the page; that it is so in the window too is assumed.
+const INSERTION: [f32; 2] = [8.4, 0.39];
 
 /// Where a display has what belongs to its list, and how large.
 #[derive(Debug, Clone, Copy)]
@@ -36,10 +39,8 @@ pub(crate) struct Places {
     pub(crate) bracket: [f32; 3],
     /// The head of its arrow: where it begins, and half its height.
     pub(crate) head: [f32; 2],
-    /// The scroll bar: its middle, its upper and its lower end, how wide its thumb is and how high at least.
-    pub(crate) bar_x: f32,
-    pub(crate) bar: [f32; 2],
-    pub(crate) thumb: [f32; 2],
+    /// The scroll bar.
+    pub(crate) bar: Bar,
     /// The letters of the names, of the values and of their units.
     pub(crate) names: Text,
     pub(crate) values: Text,
@@ -54,8 +55,14 @@ pub(crate) fn draw<const LINES: usize>(
 ) {
     let [x, y] = places.name;
     canvas.text(pt(x, y), places.names, &name(shown.ends.each_ref()));
-    let mut y = places.first;
-    for line in shown.lines.iter().flatten() {
+    let cursor = shown.cursor;
+    for (number, line) in shown.lines.iter().flatten().enumerate() {
+        let y = places.first + places.pitch * number as f32;
+        let its = cursor.filter(|cursor| cursor.line == shown.above + number);
+        if its.is_some() {
+            insertion(canvas, places, y);
+        }
+        let is_lit = its.is_some_and(|cursor| !cursor.is_dark);
         match line {
             Line::Heading {
                 name,
@@ -70,15 +77,14 @@ pub(crate) fn draw<const LINES: usize>(
                 let [x, width] = places.heading;
                 canvas.text_within(pt(x, y), places.names, width, &heading);
             }
-            Line::Room => canvas.text(pt(places.point, y), places.names, ROOM),
-            Line::Point(point) => leg(canvas, places, y, point),
+            Line::Room => entry(canvas, places, y, ROOM, (CYAN, is_lit)),
+            Line::Point(point) => leg(canvas, places, y, point, is_lit),
         }
-        y += places.pitch;
     }
     if let Some(active) = shown.active {
         bracket(canvas, places, [shown.above, LINES], active);
     }
-    scroll_bar(canvas, places, [shown.above, LINES, shown.all]);
+    scroll_bar::draw(canvas, &places.bar, [shown.above, LINES, shown.all]);
 }
 
 /// What the plan is called.
@@ -87,8 +93,33 @@ fn name(ends: [&Option<Ident>; 2]) -> String {
     format!("{from} / {to}")
 }
 
+/// The small triangle that says where a new point goes: above the line of the cursor.
+fn insertion(canvas: &mut Canvas<'_>, places: &Places, y: f32) {
+    let [aside, up] = INSERTION;
+    let (x, y) = (places.point - aside, y - places.pitch * up);
+    let corners = [pt(x, y - 4.5), pt(x + 4.0, y), pt(x, y + 4.5)];
+    canvas.polygon(&corners, CYAN);
+}
+
+/// The name at the left of a line. Under the cursor it is dark, and its colour is that of the ground.
+fn entry(
+    canvas: &mut Canvas<'_>,
+    places: &Places,
+    y: f32,
+    name: &str,
+    (colour, is_lit): (Rgba8, bool),
+) {
+    if is_lit {
+        let wide = canvas.width(places.names, name) + 4.0;
+        let ground = Rect::new(places.point - 2.0, y - LIT / 2.0, wide, LIT);
+        canvas.fill(ground, colour);
+    }
+    let colour = if is_lit { BLACK } else { colour };
+    canvas.text(pt(places.point, y), places.names.coloured(colour), name);
+}
+
 /// A point with the course and the length of its leg.
-fn leg(canvas: &mut Canvas<'_>, places: &Places, y: f32, point: &Point) {
+fn leg(canvas: &mut Canvas<'_>, places: &Places, y: f32, point: &Point, is_lit: bool) {
     let is_active = point.stands == Stands::Active;
     let [name, value] = if is_active {
         [MAGENTA; 2]
@@ -96,11 +127,7 @@ fn leg(canvas: &mut Canvas<'_>, places: &Places, y: f32, point: &Point) {
         [CYAN, WHITE]
     };
     if let Some(ident) = &point.ident {
-        canvas.text(
-            pt(places.point, y),
-            places.names.coloured(name),
-            ident.as_str(),
-        );
+        entry(canvas, places, y, ident.as_str(), (name, is_lit));
     }
     if point.stands == Stands::First {
         return;
@@ -177,27 +204,6 @@ fn bracket(
         let corners = [pt(head, to - half), pt(right, to), pt(head, to + half)];
         canvas.polygon(&corners, MAGENTA);
     });
-}
-
-/// The bar at the right, whose thumb says which part of the list is shown. It is there while there is more.
-fn scroll_bar(canvas: &mut Canvas<'_>, places: &Places, [above, lines, all]: [usize; 3]) {
-    if all <= lines {
-        return;
-    }
-    let x = places.bar_x;
-    let [top, foot] = places.bar;
-    let [wide, least] = places.thumb;
-    canvas.fill(Rect::new(x - 0.5, top, 1.0, foot - top), BAR_COLOUR);
-    let [above, lines, all] = [above, lines, all].map(|count| count as f32);
-    let high = ((foot - top) * lines / all).max(least);
-    // From the upper to the lower end, as the list goes from its first line to its last.
-    let part = above / (all - lines);
-    let thumb = Rect::new(x - wide / 2.0, top + (foot - top - high) * part, wide, high);
-    canvas.fill(thumb, BAR_COLOUR);
-    for (end, tip) in [(top - 2.0, -3.0), (foot + 2.0, 3.0)] {
-        let corners = [pt(x - 2.5, end), pt(x + 2.5, end), pt(x, end + tip)];
-        canvas.polygon(&corners, BAR_COLOUR);
-    }
 }
 
 #[cfg(test)]

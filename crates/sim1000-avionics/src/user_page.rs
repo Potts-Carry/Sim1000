@@ -52,7 +52,8 @@ pub struct Entry {
 }
 
 impl Entry {
-    fn of(ident: Option<Ident>) -> Self {
+    /// One that begins with this name.
+    pub(crate) fn of(ident: Option<Ident>) -> Self {
         let mut letters = [BLANK; LETTERS];
         let name = ident.unwrap_or_default();
         for (letter, from) in letters.iter_mut().zip(name.as_str().bytes()) {
@@ -61,7 +62,14 @@ impl Entry {
         Self { letters, place: 0 }
     }
 
-    fn turn(&mut self, clicks: i8) {
+    /// Goes to another letter, and not beyond the first and the last.
+    pub(crate) fn go(&mut self, clicks: i8) {
+        let to = self.place.saturating_add_signed(isize::from(clicks));
+        self.place = to.min(LETTERS.saturating_sub(1));
+    }
+
+    /// Chooses another letter at the cursor.
+    pub(crate) fn turn(&mut self, clicks: i8) {
         let Some(letter) = self.letters.get_mut(self.place) else {
             return;
         };
@@ -72,7 +80,7 @@ impl Entry {
     }
 
     /// The name without its blanks.
-    fn ident(&self) -> Ident {
+    pub(crate) fn ident(&self) -> Ident {
         let mut joined = [BLANK; LETTERS];
         let letters = self.letters.iter().filter(|letter| **letter != BLANK);
         for (to, letter) in joined.iter_mut().zip(letters) {
@@ -160,12 +168,11 @@ impl Work {
         let Some(cursor) = &mut self.cursor else {
             return;
         };
-        let clicks = isize::from(clicks);
         if let Some(entry) = &mut cursor.entry {
-            let to = entry.place.saturating_add_signed(clicks);
-            entry.place = to.min(LETTERS.saturating_sub(1));
+            entry.go(clicks);
             return;
         }
+        let clicks = isize::from(clicks);
         let place = match cursor.field {
             Field::Name => 0,
             Field::Temporary => 1,

@@ -9,17 +9,18 @@ use core::time::Duration;
 
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
+use avionics_plan::Here;
 
 use crate::deck::DeckError;
 use crate::engine_strip::{Counted, StripPage, is_dark};
-use crate::flight_plan::FlightPlan;
 use crate::leaning::Leaning;
 use crate::menu::Menu;
-use crate::multi_function_display::{Datum, MultiFunctionDisplay, PageNames};
-use crate::pages::{Group, PagesError, Title, pages};
+use crate::multi_function_display::{Datum, MultiFunctionDisplay};
+use crate::pages::{Group, Title};
 use crate::plan_list::PlanList;
+use crate::plan_work::{ACTIVE_PLAN, PlanOption, PlanWork};
 use crate::softkeys::levels::{KeyState, Levels};
-use crate::softkeys::{Display, Key, Kind, TOP, page_with_keys};
+use crate::softkeys::{Display, Key, Kind, TOP};
 use crate::totalizer::Entry;
 use crate::tuning::Tuning;
 use crate::unit::{Act, track};
@@ -42,9 +43,6 @@ const UTILITY: &str = "Utility";
 /// The page with the waypoints of the crew.
 const USER_POINTS: &str = "User Waypoint Information";
 
-/// The page with the active flight plan, the first of its group.
-const ACTIVE_PLAN: &str = "Active Flight Plan";
-
 /// The key that is there and dead without charts.
 const CHARTS_KEY: &str = "Charts";
 
@@ -66,6 +64,8 @@ pub struct MultiFunctionUnit {
     cursor: Option<Cursor>,
     /// What the crew does on the page with its waypoints.
     user: Work,
+    /// What it does with the flight plan.
+    plan: PlanWork,
     /// The page from which the crew came to those of the flight plan.
     before_plan: Option<Title<'static>>,
 }
@@ -82,6 +82,7 @@ impl MultiFunctionUnit {
             clear_held: None,
             cursor: None,
             user: Work::default(),
+            plan: PlanWork::default(),
             before_plan: None,
         }
     }
@@ -113,7 +114,7 @@ impl MultiFunctionUnit {
                 Act::Softkey(slot) => self.press(slot, now, counted),
                 Act::LargeFms(clicks) => self.turn_large(clicks, now, counted),
                 Act::SmallFms(clicks) => self.turn_small(clicks, now, counted),
-                Act::Menu => self.open_menu(),
+                Act::Menu => self.open_menu(counted),
                 Act::Clear => {
                     self.clear(now, counted);
                     Ok(())
@@ -262,8 +263,12 @@ impl MultiFunctionUnit {
     }
 
     /// Shows the flight plan of the deck, if its page is open.
-    pub(crate) fn plan(&mut self, now: Time, readings: &Readings<'_>, plan: &FlightPlan) {
-        let list = || PlanList::now(plan, readings, now);
+    pub(crate) fn show_plan(&mut self, now: Time, readings: &Readings<'_>, counted: &Counted) {
+        // The menu closes too, or it would stand over the window. Basis: assumed.
+        if self.plan.notice(&counted.plan) {
+            self.shown.menu = None;
+        }
+        let list = || PlanList::now(counted, readings, now, &self.plan);
         self.shown.plan = (self.shown.page == ACTIVE_PLAN).then(list);
     }
 
@@ -277,6 +282,7 @@ impl MultiFunctionUnit {
             cursor.clear(&counted.utility);
         }
         self.user.clear(&counted.points);
+        self.plan.clear(counted.plan.navigation());
     }
 
     /// Pushes the knob: a menu closes, and otherwise the cursor comes or goes, where there are fields.
@@ -286,6 +292,9 @@ impl MultiFunctionUnit {
         }
         if self.shown.page == USER_POINTS {
             self.user.push();
+        }
+        if self.shown.page == ACTIVE_PLAN {
+            self.plan.push();
         }
         self.cursor = match self.cursor {
             None if self.shown.page == UTILITY => Some(Cursor::default()),
@@ -297,12 +306,23 @@ impl MultiFunctionUnit {
     /// Confirms: the option that is highlighted, whose menu closes, or what is entered at the cursor.
     fn enter(&mut self, now: Time, readings: &Readings<'_>, counted: &mut Counted) {
         if let Some(menu) = &self.shown.menu {
-            if let Some(reset) = menu.chosen().and_then(Reset::of) {
+            let chosen = menu.chosen();
+            if let Some(reset) = chosen.and_then(Reset::of) {
                 counted.utility.reset(reset, now);
+                self.shown.menu = None;
+            }
+            if let Some(option) = chosen.and_then(PlanOption::of) {
+                self.plan.ask(option);
                 self.shown.menu = None;
             }
         } else if let Some(cursor) = &mut self.cursor {
             cursor.enter(&mut counted.utility);
+        } else if self.plan.is_working() {
+            let here = Here {
+                at: here(readings, now),
+            };
+            self.plan
+                .enter(&mut counted.points, &mut counted.plan, here);
         } else {
             self.user.enter(&mut counted.points, here(readings, now));
         }
@@ -316,6 +336,10 @@ impl MultiFunctionUnit {
             }
             _ if self.user.has_cursor() && self.shown.menu.is_none() => {
                 self.user.large(clicks, &counted.points);
+                Ok(())
+            }
+            _ if self.plan.is_working() && self.shown.menu.is_none() => {
+                self.plan.large(clicks, counted.plan.navigation());
                 Ok(())
             }
             _ => self.turn(clicks, now, Self::go_to_group),
@@ -332,6 +356,10 @@ impl MultiFunctionUnit {
                 self.user.small(clicks);
                 Ok(())
             }
+            _ if self.plan.is_working() && self.shown.menu.is_none() => {
+                self.plan.small(clicks);
+                Ok(())
+            }
             _ => self.turn(clicks, now, Self::go_to_page),
         }
     }
@@ -344,10 +372,17 @@ impl MultiFunctionUnit {
     }
 
     /// Opens the menu of the page. One that is open stays as it is.
-    fn open_menu(&mut self) -> Result<(), DeckError> {
+    fn open_menu(&mut self, counted: &Counted) -> Result<(), DeckError> {
         if self.shown.menu.is_none() {
             let (group, page) = (self.shown.group.name(), self.shown.page);
-            self.shown.menu = Some(Menu::of(group, page, |label| Reset::of(label).is_some())?);
+            let navigation = counted.plan.navigation();
+            let is_available = |label: &str| {
+                let option = PlanOption::of(label);
+                Reset::of(label).is_some()
+                    || option.is_some_and(|option| option.is_available(navigation))
+            };
+            self.shown.menu = Some(Menu::of(group, page, is_available)?);
+            self.plan.drop_unconfirmed();
             self.turned = None;
         }
         Ok(())
@@ -379,78 +414,6 @@ impl MultiFunctionUnit {
         }
         go(self, left, now)
     }
-
-    /// Goes so many groups to the right, to the first page there. After the last group there is none.
-    /// Basis: assumed; the original does not say what lies beyond the last one, nor which page of a group comes.
-    fn go_to_group(&mut self, clicks: i8, now: Time) -> Result<(), DeckError> {
-        let mut groups = Group::ALL.iter();
-        let place = groups.position(|group| *group == self.shown.group);
-        let last = Group::ALL.len().saturating_sub(1);
-        let to = moved(place.unwrap_or_default(), clicks, last);
-        match Group::ALL.get(to) {
-            Some(group) if *group != self.shown.group => self.open(self.first(*group)?, now),
-            _ => Ok(()),
-        }
-    }
-
-    /// Goes so many pages down the list. After the last page there is none. Basis: assumed, as that of
-    /// the groups.
-    fn go_to_page(&mut self, clicks: i8, now: Time) -> Result<(), DeckError> {
-        let mut place = 0;
-        let mut last = 0;
-        for (number, page) in pages(self.shown.group, is_installed)?.enumerate() {
-            if page?.page == self.shown.page {
-                place = number;
-            }
-            last = number;
-        }
-        let to = moved(place, clicks, last);
-        match pages(self.shown.group, is_installed)?.nth(to) {
-            Some(page) => self.open(Some(page?), now),
-            None => Ok(()),
-        }
-    }
-
-    /// The first page of a group.
-    fn first(&self, group: Group) -> Result<Option<Title<'static>>, PagesError> {
-        pages(group, is_installed)?.next().transpose()
-    }
-
-    /// Opens a page with the first level of its softkeys. The page that is open stays as it is.
-    fn open(&mut self, page: Option<Title<'static>>, now: Time) -> Result<(), DeckError> {
-        let Some(to) = page else {
-            return Ok(());
-        };
-        if self.shown.page != to.page {
-            self.cursor = None;
-            self.user.leave();
-        }
-        if self.shown.group != Group::FlightPlan && to.group == Group::FlightPlan {
-            self.before_plan = self.first_title(self.shown.group, self.shown.page)?;
-        }
-        self.shown.group = to.group;
-        self.shown.page = to.page;
-        self.shown.title = to.title;
-        self.levels
-            .turn_to(page_with_keys(to.group.name(), to.page)?, now);
-        Ok(())
-    }
-
-    /// The first title of a page.
-    fn first_title(&self, group: Group, page: &str) -> Result<Option<Title<'static>>, PagesError> {
-        let is_it =
-            |title: &Result<Title<'_>, _>| title.as_ref().map_or(true, |title| title.page == page);
-        pages(group, is_installed)?.find(is_it).transpose()
-    }
-
-    /// The names of the pages of the group.
-    fn names(&self) -> Result<PageNames, PagesError> {
-        let mut names = PageNames::default();
-        for (page, name) in pages(self.shown.group, is_installed)?.zip(&mut names) {
-            *name = Some(page?.page);
-        }
-        Ok(names)
-    }
 }
 
 /// The page of the strip after a key that opens the level `to`, and `before` which level was open. None
@@ -465,15 +428,11 @@ fn page_after(before: &str, to: &str) -> Option<StripPage> {
     }
 }
 
-/// `clicks` from `place`, but not beyond the first and the `last`.
-fn moved(place: usize, clicks: i8, last: usize) -> usize {
-    place.saturating_add_signed(isize::from(clicks)).min(last)
-}
-
 /// Nothing that is an option is installed yet.
 const fn is_installed(_option: &str) -> bool {
     false
 }
 
+mod paging;
 #[cfg(test)]
 mod tests;

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 use avionics_base::earth::LatLon;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
-use sim1000_avionics::user_page::LINES;
+use sim1000_avionics::user_page::{Entry, LINES};
 use sim1000_avionics::user_points::{Comment, UserPoint};
 
 use super::*;

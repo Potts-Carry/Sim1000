@@ -3,14 +3,14 @@
 //! The active flight plan: how much goes into it, and the rules by which this deck works it. The plan
 //! itself is that of the core.
 //!
-//! Not here yet: whatever puts something into it, and the plan that comes back when the
+//! Not here yet: the plan that comes back when the
 //! aircraft still stands where it began.
 
 use avionics_base::command::carry_out;
 use avionics_base::earth::LatLon;
 use avionics_plan::{
-    ActiveRemoved, DestinationLeg, Here, Inverting, PlanCommand, PlanRules, ProcedureAirport,
-    UnitNumber,
+    ActiveRemoved, DestinationLeg, Here, Inverting, PlanCommand, PlanRefusal, PlanRules,
+    ProcedureAirport, UnitNumber,
 };
 
 /// The most points of a plan, those of airways and procedures among them. The core counts legs, and
@@ -55,6 +55,9 @@ impl PartialEq for Variation {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct FlightPlan {
     navigation: Navigation,
+    /// How often a hand has changed the plan. The number that the core has for it goes on with another active
+    /// leg too.
+    changes: u32,
     /// By which its courses are told from magnetic north.
     pub(crate) variation: Variation,
 }
@@ -64,6 +67,7 @@ impl Default for FlightPlan {
     fn default() -> Self {
         Self {
             navigation: Navigation::new(RULES, UnitNumber::ONLY),
+            changes: 0,
             variation: Variation::default(),
         }
     }
@@ -72,6 +76,24 @@ impl Default for FlightPlan {
 impl FlightPlan {
     pub(crate) const fn navigation(&self) -> &Navigation {
         &self.navigation
+    }
+
+    /// How often a hand has changed it. It begins again after the last number.
+    pub(crate) const fn changes(&self) -> u32 {
+        self.changes
+    }
+
+    /// Does what a hand asks for, with the aircraft `here`. True: that changed the plan.
+    pub(crate) fn carry_out(
+        &mut self,
+        command: &PlanCommand,
+        here: Here,
+    ) -> Result<bool, PlanRefusal> {
+        let outcome = carry_out(&mut self.navigation, command, &here)?;
+        if outcome.plan_changed {
+            self.changes = self.changes.wrapping_add(1);
+        }
+        Ok(outcome.plan_changed)
     }
 
     /// Takes everything out, and flies no leg any more.

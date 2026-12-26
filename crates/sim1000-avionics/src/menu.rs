@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 //! The page menu: a list of what can be done on the page, of which the knob highlights one.
-//!
-//! Not here yet: a menu that is longer than its window, which scrolls.
 
 use avionics_scales::table::{TableError, entries};
 
-/// As many options as the window has lines.
-pub const MOST_OPTIONS: usize = 15;
+/// As many options as the longest menu has.
+pub const MOST_OPTIONS: usize = 18;
 
 /// A line of the menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,8 +19,9 @@ pub struct MenuOption {
 /// A menu that is open. The default has no options.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Menu {
-    /// The options from the top.
-    pub options: [Option<MenuOption>; MOST_OPTIONS],
+    /// The labels from the top, and apart from them which can be chosen: so it is smaller by a quarter.
+    labels: [Option<&'static str>; MOST_OPTIONS],
+    are_available: [bool; MOST_OPTIONS],
     /// Which line is highlighted, counted from the top and from zero. None when nothing can be chosen.
     pub highlighted: Option<usize>,
 }
@@ -40,17 +39,12 @@ impl Menu {
         is_available: impl Fn(&str) -> bool,
     ) -> Result<Self, MenusError> {
         let mut menu = Self::default();
-        let mut places = menu.options.iter_mut();
+        let mut line = 0_usize;
         for option in options()? {
             let option = option?;
-            if option.group != group || option.page != page {
-                continue;
-            }
-            if let Some(place) = places.next() {
-                *place = Some(MenuOption {
-                    label: option.label,
-                    is_available: is_available(option.label),
-                });
+            if option.group == group && option.page == page {
+                menu.put(line, option.label, is_available(option.label));
+                line = line.saturating_add(1);
             }
         }
         let first = menu.available().next();
@@ -60,23 +54,69 @@ impl Menu {
 
     /// A menu with these options, of which each can be chosen and the first is highlighted.
     pub(crate) fn with(labels: &[&'static str]) -> Self {
-        let mut menu = Self::default();
-        for (place, label) in menu.options.iter_mut().zip(labels) {
-            *place = Some(MenuOption {
-                label,
-                is_available: true,
-            });
-        }
+        let options = labels.iter().map(|label| MenuOption {
+            label,
+            is_available: true,
+        });
+        let mut menu = Self::new(options, None);
         let first = menu.available().next();
         menu.highlighted = first;
         menu
     }
 
+    /// A menu with these options, of which the one at this line is highlighted. What is more than a menu can
+    /// have is left out.
+    #[must_use]
+    pub fn new(options: impl IntoIterator<Item = MenuOption>, highlighted: Option<usize>) -> Self {
+        let mut menu = Self {
+            highlighted,
+            ..Self::default()
+        };
+        for (line, option) in options.into_iter().enumerate() {
+            menu.put(line, option.label, option.is_available);
+        }
+        menu
+    }
+
+    fn put(&mut self, line: usize, label: &'static str, is_available: bool) {
+        let places = self
+            .labels
+            .get_mut(line)
+            .zip(self.are_available.get_mut(line));
+        if let Some((place, is_so)) = places {
+            (*place, *is_so) = (Some(label), is_available);
+        }
+    }
+
+    /// The options from the top.
+    pub fn options(&self) -> impl Iterator<Item = MenuOption> + '_ {
+        let labels = self.labels.iter().flatten();
+        let lines = labels.zip(&self.are_available);
+        lines.map(|(label, is_available)| MenuOption {
+            label,
+            is_available: *is_available,
+        })
+    }
+
     /// The label that is highlighted.
     #[must_use]
     pub fn chosen(&self) -> Option<&'static str> {
-        let option = self.options.get(self.highlighted?)?;
-        option.map(|option| option.label)
+        *self.labels.get(self.highlighted?)?
+    }
+
+    /// How many options are above the first that is shown, in a window with room for so many `lines`. The
+    /// list moves no further than what is highlighted needs. With the last one highlighted that can be
+    /// chosen, though, those below come too, as nothing else would show them. Basis: assumed.
+    #[must_use]
+    pub fn above(&self, lines: usize) -> usize {
+        let most = self.options().count().saturating_sub(lines);
+        let Some(line) = self.highlighted else {
+            return 0;
+        };
+        if self.available().last() == Some(line) {
+            return most.min(line);
+        }
+        line.saturating_add(1).saturating_sub(lines)
     }
 
     /// Goes so many options down, or up below zero, and not beyond the first or the last. Basis of the
@@ -93,8 +133,8 @@ impl Menu {
 
     /// The lines that can be chosen.
     fn available(&self) -> impl Iterator<Item = usize> + '_ {
-        let lines = self.options.iter().enumerate();
-        lines.filter_map(|(line, option)| option.filter(|option| option.is_available).map(|_| line))
+        let lines = self.options().enumerate();
+        lines.filter_map(|(line, option)| option.is_available.then_some(line))
     }
 }
 

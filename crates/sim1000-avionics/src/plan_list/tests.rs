@@ -7,7 +7,7 @@ use std::string::String;
 use std::vec::Vec;
 
 use avionics_base::earth::LatLon;
-use avionics_base::readings::{Attitude, Message, Range, Reading};
+use avionics_base::readings::{Attitude, Message, Range, Reading, UnitKind};
 use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::STEP;
 use avionics_plan::PlanCommand;
@@ -41,7 +41,7 @@ const HERE: Here = Here {
 };
 
 fn list<const LINES: usize>(plan: &FlightPlan) -> PlanList<LINES> {
-    PlanList::of(plan, HERE)
+    PlanList::of(plan, HERE, None, false)
 }
 
 /// The lines as somebody would read them.
@@ -143,7 +143,7 @@ fn the_legs_have_their_courses_and_the_active_one_the_way_that_is_left() {
 fn without_a_place_or_a_variation_there_is_no_value_in_its_place() {
     let mut plan = flying(Some(1));
     let active = |plan: &FlightPlan| {
-        let list = PlanList::<10>::of(plan, Here::default());
+        let list = PlanList::<10>::of(plan, Here::default(), None, false);
         let Some(Line::Point(point)) = list.lines[3] else {
             panic!("{list:?}");
         };
@@ -154,7 +154,7 @@ fn without_a_place_or_a_variation_there_is_no_value_in_its_place() {
     assert_eq!(active(&plan), (Some(350), None));
     plan.variation = Variation::default();
     assert_eq!(active(&plan), (None, None));
-    let ahead = read(&PlanList::<10>::of(&plan, HERE));
+    let ahead = read(&PlanList::<10>::of(&plan, HERE, None, false));
     assert_eq!(ahead[4], "TWO Ahead None 60");
 }
 

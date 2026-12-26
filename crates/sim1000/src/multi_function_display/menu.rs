@@ -10,8 +10,10 @@ use sim_glass::{Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::menu::Menu;
 
 use super::title;
-use crate::colours::{BLACK, CYAN, IDLE, WHITE};
+use crate::colours::WHITE;
+use crate::menu_options::{self, Places};
 use crate::screen::SCREEN;
+use crate::scroll_bar::Bar;
 
 const WIDTH: f32 = 294.0;
 const LEFT: f32 = SCREEN.w - WIDTH;
@@ -37,11 +39,28 @@ const HINT: [(f32, &str); 2] = [
 ];
 const FOOT: f32 = 94.0;
 const FOOT_WITHOUT: f32 = 26.0;
-/// The ground of the line that is highlighted.
-const CHOSEN: [f32; 2] = [255.0, 19.5];
+/// The ground of the line that is highlighted, which leaves room for the scroll bar where there is one. How
+/// far that leaves is derived: 02177-03b#fig-5-62.
+const CHOSEN: [f32; 3] = [LEFT + 21.0, 255.0, 19.5];
+const BESIDE_BAR: f32 = 251.0;
+/// As many lines as there is room for above the softkeys.
+const LINES: usize = 15;
+const PLACES: Places = Places {
+    left: OPTION_X,
+    first: FIRST,
+    pitch: PITCH,
+    lit: CHOSEN,
+    lines: LINES,
+    letters: OPTION,
+    bar: Bar {
+        x: LEFT + 277.5,
+        ends: [LIST + 14.0, FIRST + PITCH * 14.0 + 8.0],
+        thumb: [3.0, 13.0],
+    },
+};
 
-pub(super) const GROUND: Rgba8 = Rgba8::rgb(74, 78, 79);
-pub(super) const EDGE: Rgba8 = Rgba8::rgb(185, 192, 195);
+pub(crate) const GROUND: Rgba8 = Rgba8::rgb(74, 78, 79);
+pub(crate) const EDGE: Rgba8 = Rgba8::rgb(185, 192, 195);
 const LIST_GROUND: Rgba8 = Rgba8::rgb(38, 42, 45);
 const LIST_EDGE: Rgba8 = Rgba8::rgb(120, 146, 160);
 
@@ -49,15 +68,25 @@ const WORDS: Text = Text::new(FaceId::Regular, 12.0, WHITE);
 const OPTION: Text = WORDS.left();
 const SMALL: Text = Text::new(FaceId::Regular, 11.0, WHITE);
 
+/// Where the options of this menu stand.
+fn places(menu: &Menu) -> Places {
+    let mut places = PLACES;
+    if menu.options().count() > LINES {
+        let [left, _, high] = CHOSEN;
+        places.lit = [left, BESIDE_BAR, high];
+    }
+    places
+}
+
 /// The foot of the list.
 fn list_foot(menu: &Menu) -> f32 {
-    let lines = menu.options.iter().flatten().count().max(1);
+    let lines = PLACES.shown(menu).max(1);
     FIRST + PITCH * (lines as f32 - 1.0) + BELOW_LAST
 }
 
 /// The whole window.
 pub(super) fn field(menu: &Menu) -> Rect {
-    let below = if menu.options.iter().flatten().next().is_some() {
+    let below = if menu.options().next().is_some() {
         FOOT
     } else {
         FOOT_WITHOUT
@@ -87,37 +116,13 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, menu: &Menu) {
         GROUND,
     );
     canvas.text(pt(NAME_X, LIST), SMALL.left(), "Options");
-    if menu.options.iter().flatten().next().is_none() {
+    if menu.options().next().is_none() {
         canvas.text(pt(MIDDLE, FIRST), WORDS, "No Options");
         return;
     }
-    options(canvas, menu);
+    menu_options::draw(canvas, &places(menu), menu);
     for (down, words) in HINT {
         canvas.text_within(pt(MIDDLE, foot + down), WORDS, WIDTH - 12.0, words);
-    }
-}
-
-fn options(canvas: &mut Canvas<'_>, menu: &Menu) {
-    let mut y = FIRST;
-    for (line, option) in menu.options.iter().flatten().enumerate() {
-        let is_highlighted = menu.highlighted == Some(line);
-        if is_highlighted {
-            let [wide, high] = CHOSEN;
-            canvas.fill(Rect::new(LEFT + 21.0, y - high / 2.0, wide, high), CYAN);
-        }
-        let colour = match (option.is_available, is_highlighted) {
-            (false, _) => IDLE,
-            (true, true) => BLACK,
-            (true, false) => WHITE,
-        };
-        let [wide, _] = CHOSEN;
-        canvas.text_within(
-            pt(OPTION_X, y),
-            OPTION.coloured(colour),
-            wide - 4.0,
-            option.label,
-        );
-        y += PITCH;
     }
 }
 

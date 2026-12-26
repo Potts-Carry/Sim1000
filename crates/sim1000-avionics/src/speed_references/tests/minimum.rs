@@ -43,7 +43,7 @@ fn it_is_switched_on_and_its_figures_come_into_the_window() {
 #[test]
 fn it_goes_by_the_altitude_and_the_altitude_knob_finds_it() {
     let mut unit = FlightUnit::new(Time::START);
-    let mut utility = Utility::default();
+    let mut counted = Counted::default();
     let mut now = Time::START;
     let mut at = |feet: f64, on_ground: bool, act: Option<Act>| {
         now = now.after(Duration::from_millis(100));
@@ -70,7 +70,7 @@ fn it_goes_by_the_altitude_and_the_altitude_knob_finds_it() {
             airframe: Some(airframe),
             ..Readings::NONE
         };
-        unit.step(now, &readings, &mut utility, act).unwrap();
+        unit.step(now, &readings, &mut counted, act).unwrap();
         *unit.shown()
     };
     at(0.0, true, None);

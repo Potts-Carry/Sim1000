@@ -4,20 +4,15 @@ use sim1000_avionics::menu::{MOST_OPTIONS, MenuOption};
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 
 use super::*;
+use crate::colours::{BLACK, CYAN, IDLE};
 use crate::seen::{Seen, Shape, right, texts};
 
 fn menu(options: &[(&'static str, bool)], highlighted: Option<usize>) -> Menu {
-    let mut menu = Menu {
-        highlighted,
-        ..Menu::default()
-    };
-    for (place, (label, is_available)) in menu.options.iter_mut().zip(options) {
-        *place = Some(MenuOption {
-            label,
-            is_available: *is_available,
-        });
-    }
-    menu
+    let options = options.iter().map(|(label, is_available)| MenuOption {
+        label,
+        is_available: *is_available,
+    });
+    Menu::new(options, highlighted)
 }
 
 /// What the menu shows. It is the uppermost.

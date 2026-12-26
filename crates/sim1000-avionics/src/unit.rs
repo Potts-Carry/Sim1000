@@ -8,25 +8,24 @@
 //! Not here yet: the choice of another sensor, what the audio panel says of who transmits, and most of what
 //! the softkeys do. Such a key is there and subdued, as one that does nothing now.
 
-use avionics_base::laws;
-use avionics_base::readings::{
-    AirData, AltimeterSetting, Bearing, Degrees, Feet, Knots, Message, PressureUnit, Range,
-    Reading, Readings, Told, UnitKind,
-};
+use avionics_base::readings::{AltimeterSetting, PressureUnit, Readings, UnitKind};
 use avionics_base::step::Tick;
 use avionics_base::time::Time;
+use avionics_plan::Here;
 use avionics_systems::selected::SelectedHeading;
 
 use crate::airspeed_trend::AirspeedTrend;
 use crate::alerts_window::{self, Alerts};
 use crate::bearings::{self, Bearings};
-use crate::engine_strip::is_dark;
-use crate::flight_display::{FlightDisplay, Marker};
-use crate::flight_plan::FlightPlan;
+use crate::deck::DeckError;
+use crate::engine_strip::{Counted, is_dark};
+use crate::flight_display::FlightDisplay;
 use crate::glideslope;
+use crate::menu::MenusError;
 use crate::messages::Messages;
 use crate::navigation_source::{Courses, Source};
 use crate::plan_list::PlanList;
+use crate::plan_work::PlanWork;
 use crate::selected_altitude::{Alerter, LARGE, SMALL};
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, NORMAL, SoftkeysError};
@@ -35,8 +34,11 @@ use crate::temperatures::Temperatures;
 use crate::transponder::{self, Panel};
 use crate::tuning::{self, Tuning};
 use crate::unusual_attitude;
-use crate::utility::Utility;
+use crate::user_page::here;
 use crate::wind_box::{self, Flown};
+
+use readout::{altitude, first, marker, true_airspeed};
+pub(crate) use readout::{once_round, told, track};
 
 /// What a hand does on the bezel of a display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -78,13 +80,6 @@ pub enum Act {
     Radios(tuning::Hand),
 }
 
-/// What the altitude can be when the altimeter is set. It is no limit of the aircraft. Basis: assumed.
-const ALTITUDE_FT: Option<Range<Feet>> = Range::new(-4_000.0, 62_000.0);
-/// What fits into the three figures of its box.
-const TRUE_AIRSPEED_KT: Option<Range<Knots>> = Range::new(0.0, 999.0);
-/// Every direction there is.
-const ROUND: Option<Range<Bearing>> = Range::new(0.0, 360.0);
-
 /// The unit of the flight display.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FlightUnit {
@@ -93,8 +88,8 @@ pub struct FlightUnit {
     /// It stays while the setting is that of the standard atmosphere.
     pressure: PressureUnit,
     alerts: Alerts,
-    /// Whether the window of the flight plan is open.
-    has_plan: bool,
+    /// What the crew does with the flight plan. Its cursor is on for as long as its window is open.
+    plan: PlanWork,
     selected: Alerter,
     heading: SelectedHeading,
     courses: Courses,
@@ -118,7 +113,7 @@ impl FlightUnit {
             levels: Levels::new(Display::Flight, NORMAL, now),
             pressure: PressureUnit::Inches,
             alerts: Alerts::default(),
-            has_plan: false,
+            plan: PlanWork::default(),
             selected: Alerter::default(),
             heading: SelectedHeading::NORTH,
             courses: Courses::default(),
@@ -138,23 +133,24 @@ impl FlightUnit {
 
     /// Goes on to what the units say at `now`, after the crew has done `acts`, the first of them first.
     /// What has come of the messages for a later time the crew reads and deletes here, and it sets the timer:
-    /// both are in `utility`.
+    /// both are `counted`, as is the flight plan.
     ///
-    /// There is an error only when the table of the softkeys in the build cannot be used. Everything
-    /// else is up to date then too, and there are no softkeys.
+    /// There is an error only when a table in the build cannot be used. Everything else is up to date then
+    /// too, and there are no softkeys or no menu.
     pub fn step(
         &mut self,
         now: Time,
         readings: &Readings<'_>,
-        utility: &mut Utility,
+        counted: &mut Counted,
         acts: impl IntoIterator<Item = Act>,
-    ) -> Result<(), SoftkeysError> {
+    ) -> Result<(), DeckError> {
+        let mut menus = Ok(());
         let mut keys = self.levels.advance(now);
         self.transponder.advance(now, self.levels.open());
         for act in acts {
             match act {
                 Act::Softkey(slot) => {
-                    keys = keys.and(self.press(slot, now, utility.messages_mut()))
+                    keys = keys.and(self.press(slot, now, counted.utility.messages_mut()))
                 }
                 Act::AltimeterSetting(clicks) => {
                     self.shown.altimeter = self.shown.altimeter.turned(clicks, self.pressure);
@@ -165,36 +161,20 @@ impl FlightUnit {
                 Act::PushHeading => self.take_heading(now, readings),
                 Act::LargeAltitude(clicks) => self.turn_altitude(clicks, LARGE),
                 Act::SmallAltitude(clicks) => self.turn_altitude(clicks, SMALL),
-                // One of the two windows is open or none, and the other does nothing.
-                Act::LargeFms(clicks) => {
-                    self.references.go(clicks, utility);
-                    self.alerts.turn(clicks, utility.messages());
+                Act::LargeFms(_) | Act::SmallFms(_) | Act::PushFms => {
+                    self.work_window(act, now, readings, counted);
                 }
-                Act::SmallFms(clicks) => {
-                    self.references.turn(clicks, utility);
-                    self.alerts.turn(clicks, utility.messages());
+                Act::Enter | Act::Clear | Act::FlightPlan => {
+                    self.work_window(act, now, readings, counted);
                 }
-                Act::Enter => self.references.enter(utility),
-                // One of the windows is open or none. That it closes the one of the plan is assumed.
-                Act::Clear => {
-                    self.references.clear();
-                    self.has_plan = false;
-                }
-                // Pressed again it closes the window. Basis: assumed, as with the softkeys of the others.
-                Act::FlightPlan => {
-                    let opens = !self.has_plan && !self.shown.is_unusual;
-                    self.close_windows();
-                    self.has_plan = opens;
-                }
-                Act::Menu => self.references.open_menu(),
-                Act::PushFms => self.references.close_menu(),
+                Act::Menu => menus = menus.and(self.open_menu(counted)),
                 // There is no window yet in which this would do anything.
                 Act::ClearReleased => {}
                 // The deck tunes for both displays.
                 Act::Radios(_) => {}
             }
         }
-        let messages = utility.messages();
+        let messages = counted.utility.messages();
         let was_unusual = self.shown.is_unusual;
         self.read(now, readings);
         if self.shown.is_unusual && !was_unusual {
@@ -206,11 +186,64 @@ impl FlightUnit {
         Alerts::call(&mut self.shown.softkeys, messages, is_dark(now));
         self.shown.alerts = self.alerts.window(messages);
         self.shown.references = self.references.window();
-        self.shown.clocks.timer = utility.timer();
-        self.shown.clocks.time_of_day = utility.time_of_day();
+        self.shown.clocks.timer = counted.utility.timer();
+        self.shown.clocks.time_of_day = counted.utility.time_of_day();
         self.shown.settings.speeds = self.references.speeds();
         self.shown.settings.flight_id = self.references.flight_id;
-        row.map(|_| ())
+        row.map(|_| ())?;
+        Ok(menus?)
+    }
+
+    /// Opens the menu of the window that is open.
+    fn open_menu(&mut self, counted: &Counted) -> Result<(), MenusError> {
+        self.references.open_menu();
+        self.plan.open_menu(counted.plan.navigation())
+    }
+
+    /// Works the window that is open at the lower right, of which there is one at a time or none: the others
+    /// do nothing then.
+    fn work_window(&mut self, act: Act, now: Time, readings: &Readings<'_>, counted: &mut Counted) {
+        let utility = &mut counted.utility;
+        match act {
+            Act::LargeFms(clicks) => {
+                self.plan.large(clicks, counted.plan.navigation());
+                self.references.go(clicks, utility);
+                self.alerts.turn(clicks, utility.messages());
+            }
+            Act::SmallFms(clicks) => {
+                self.plan.small(clicks);
+                self.references.turn(clicks, utility);
+                self.alerts.turn(clicks, utility.messages());
+            }
+            Act::Enter => {
+                self.references.enter(utility);
+                let here = Here {
+                    at: here(readings, now),
+                };
+                self.plan
+                    .enter(&mut counted.points, &mut counted.plan, here);
+            }
+            // That it closes the one of the plan where it has nothing else to do there is assumed.
+            Act::Clear => {
+                self.references.clear();
+                if !self.plan.clear(counted.plan.navigation()) {
+                    self.plan.leave();
+                }
+            }
+            // Pressed again it closes the window. Basis: assumed, as with the softkeys of the others.
+            Act::FlightPlan => {
+                let opens = !self.plan.has_cursor() && !self.shown.is_unusual;
+                self.close_windows();
+                if opens {
+                    self.plan.open();
+                }
+            }
+            Act::PushFms => {
+                self.references.close_menu();
+                self.plan.close_menu();
+            }
+            _ => {}
+        }
     }
 
     fn read(&mut self, now: Time, readings: &Readings<'_>) {
@@ -257,13 +290,13 @@ impl FlightUnit {
     fn close_windows(&mut self) {
         self.alerts.close();
         self.references.close();
-        self.has_plan = false;
+        self.plan.leave();
     }
 
     /// Shows the flight plan of the deck, if its window is open.
-    pub(crate) fn plan(&mut self, now: Time, readings: &Readings<'_>, plan: &FlightPlan) {
-        let list = || PlanList::now(plan, readings, now);
-        self.shown.plan = self.has_plan.then(list);
+    pub(crate) fn show_plan(&mut self, now: Time, readings: &Readings<'_>, counted: &Counted) {
+        let list = || PlanList::now(counted, readings, now, &self.plan);
+        self.shown.plan = self.plan.has_cursor().then(list);
     }
 
     /// What the navigation goes by.
@@ -316,12 +349,12 @@ impl FlightUnit {
             label if bearings::KEYS.contains(&label) => self.bearings.press(label),
             alerts_window::KEY => {
                 self.references.close();
-                self.has_plan = false;
+                self.plan.leave();
                 self.alerts.press(messages);
             }
             speed_references::KEY => {
                 self.alerts.close();
-                self.has_plan = false;
+                self.plan.leave();
                 self.references.press();
             }
             _ => {}
@@ -393,105 +426,6 @@ const STANDARD_KEY: &str = "STD Baro";
 const MESSAGES_KEY: &str = "CAS";
 const SOURCE_KEY: &str = "CDI";
 
-/// What unit `number` of its `kind` says at `now`. Without a message nothing is known.
-pub(crate) fn told<T: Told + Default>(
-    messages: &[Message<T>],
-    kind: UnitKind,
-    number: u8,
-    now: Time,
-) -> T {
-    let mut messages = messages.iter();
-    let its = messages.find(|told| {
-        let unit = told.from().unit();
-        unit.kind == kind && unit.number == number
-    });
-    its.map(|told| told.read_at(now)).unwrap_or_default()
-}
-
-/// What the first unit of its `kind` says, which this display goes by. The standby instrument
-/// measures the same and is none of them.
-fn first<T: Told + Default>(messages: &[Message<T>], kind: UnitKind, now: Time) -> T {
-    told(messages, kind, 1, now)
-}
-
-/// The track over the ground from magnetic north, and the speed along it.
-pub(crate) fn track(readings: &Readings<'_>, now: Time) -> (Reading<Bearing>, Reading<Knots>) {
-    let track = first(readings.track, UnitKind::SatelliteReceiver, now);
-    let east = variation(readings, now);
-    (magnetic(track.true_track, east), track.ground_speed)
-}
-
-/// How far magnetic north lies to the east of true north where the aircraft is.
-pub(crate) fn variation(readings: &Readings<'_>, now: Time) -> Reading<Degrees> {
-    let told = readings.variation.map(|told| told.read_at(now));
-    told.unwrap_or_default().east
-}
-
-/// The marker beacon that is heard. Of two that are heard it is the one nearer to the runway. Basis: assumed.
-fn marker(readings: &Readings<'_>, now: Time) -> Option<Marker> {
-    let markers = first(readings.markers, UnitKind::MarkerReceiver, now);
-    let heard = [
-        (markers.inner, Marker::Inner),
-        (markers.middle, Marker::Middle),
-        (markers.outer, Marker::Outer),
-    ];
-    let mut heard = heard.into_iter().filter(|(is, _)| is.known() == Some(true));
-    heard.next().map(|(_, marker)| marker)
-}
-
-/// The true airspeed, which needs the Mach number and the temperature of the air outside.
-fn true_airspeed(air: &AirData) -> Reading<Knots> {
-    let Some(range) = TRUE_AIRSPEED_KT else {
-        return Reading::no_data();
-    };
-    let Some(outside) = air.outside_temperature.valid() else {
-        // It is missing for the reason for which the temperature is.
-        return air.outside_temperature.map(range, |_| f64::NAN);
-    };
-    air.mach.map(range, |mach| {
-        laws::true_airspeed(mach, outside).map_or(f64::NAN, |speed| speed.0)
-    })
-}
-
-/// The altitude at the pressure altitude `pressure`, when the altimeter is set to `setting`.
-fn altitude(pressure: Reading<Feet>, setting: AltimeterSetting) -> Reading<Feet> {
-    let Some(range) = ALTITUDE_FT else {
-        return Reading::no_data();
-    };
-    pressure.map(range, |pressure| {
-        laws::altitude(pressure, setting).map_or(f64::NAN, |altitude| altitude.0)
-    })
-}
-
-/// The same direction from 1 to 360 degrees.
-pub(crate) fn once_round(degrees: i32) -> u16 {
-    let into = degrees.saturating_sub(1).checked_rem_euclid(360);
-    let into = u16::try_from(into.unwrap_or_default()).unwrap_or_default();
-    into.saturating_add(1)
-}
-
-/// A direction from magnetic north, which lies `variation` to the east of true north.
-fn magnetic(direction: Reading<Bearing>, variation: Reading<Degrees>) -> Reading<Bearing> {
-    let (Some(range), Some(variation)) = (ROUND, variation.valid()) else {
-        // Without the variation a direction from the other north is not known.
-        return match direction.valid() {
-            Some(_) => Reading::no_data(),
-            None => direction,
-        };
-    };
-    direction.map(range, |direction| {
-        let turned = direction.0 - variation.0;
-        if turned < 0.0 {
-            // Next to a whole turn the sum may be rounded up to it.
-            let whole = turned + 360.0;
-            if whole < 360.0 { whole } else { 0.0 }
-        } else if turned >= 360.0 {
-            turned - 360.0
-        } else {
-            turned
-        }
-    })
-}
-
+mod readout;
 #[cfg(test)]
 mod tests;

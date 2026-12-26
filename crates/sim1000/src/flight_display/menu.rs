@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The menu of the window with the references.
+//! The menu of the window at the lower right: of the references, or of the flight plan.
 //!
 //! Places, sizes and the ground are derived: measured in 02177-03b#fig-2-7, to about half a unit. That it
-//! stands in the lower right corner in the place of the window is assumed: the figure shows it alone.
+//! stands in the lower right corner in the place of the window is assumed: the figure shows it alone. So is that
+//! the longer menu of the flight plan has the same size and scrolls: no figure shows it on this display.
 
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::menu::Menu;
 
-use crate::colours::{BLACK, CYAN, LABEL, WHITE};
+use crate::colours::{LABEL, WHITE};
 use crate::flight_display::corner;
+use crate::menu_options::{self, Places};
+use crate::scroll_bar::Bar;
 
 const WIDTH: f32 = 296.0;
 const HEIGHT: f32 = 191.0;
@@ -36,7 +39,19 @@ const EDGE: Rgba8 = Rgba8::rgb(185, 188, 190);
 const LIST_GROUND: Rgba8 = Rgba8::rgb(38, 42, 43);
 const LIST_EDGE: Rgba8 = Rgba8::rgb(120, 146, 160);
 const WORDS: Text = Text::new(FaceId::Regular, 12.0, WHITE);
-const LABELS: Text = Text::new(FaceId::Regular, 13.0, WHITE).left();
+const PLACES: Places = Places {
+    left: OPTION,
+    first: FIRST,
+    pitch: PITCH,
+    lit: CHOSEN,
+    lines: 3,
+    letters: Text::new(FaceId::Regular, 13.0, WHITE).left(),
+    bar: Bar {
+        x: FIELD.x + 267.0,
+        ends: [LIST.y + 14.0, LIST.y + LIST.h - 12.0],
+        thumb: [5.0, 13.0],
+    },
+};
 
 /// Draws the menu.
 pub(super) fn draw(canvas: &mut Canvas<'_>, menu: &Menu) {
@@ -61,17 +76,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, menu: &Menu) {
         GROUND,
     );
     canvas.text(pt(NAME, LIST.y), WORDS.left(), "Options");
-    let mut y = FIRST;
-    for (line, option) in menu.options.iter().flatten().enumerate() {
-        let mut style = LABELS;
-        if menu.highlighted == Some(line) {
-            let [left, wide, high] = CHOSEN;
-            canvas.fill(Rect::new(left, y - high / 2.0, wide, high), CYAN);
-            style = style.coloured(BLACK);
-        }
-        canvas.text(pt(OPTION, y), style, option.label);
-        y += PITCH;
-    }
+    menu_options::draw(canvas, &PLACES, menu);
 }
 
 #[cfg(test)]

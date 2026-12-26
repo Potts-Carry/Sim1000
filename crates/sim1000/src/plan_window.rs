@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What stands over the flight plan while the crew enters something, alike on both displays.
+
+use sim_glass::{Canvas, FaceId, Rect, Text, pt};
+use sim1000_avionics::plan_work::{PlanFault, PlanOption, PlanQuestion, PlanWindow};
+use sim1000_avionics::user_page::Entry;
+use sim1000_avionics::user_points::UserPoint;
+
+use crate::colours::CYAN;
+use crate::multi_function_display::user_page::ORANGE;
+use crate::question::{self, Answers};
+use crate::{entry, place};
+
+/// What the window is called in which a name is entered.
+pub(crate) const TITLE: &str = "Waypoint Information";
+
+const VALUE: Text = Text::new(FaceId::Regular, 15.0, CYAN);
+/// From the left end of the name to the sign of the waypoint, and how large that is.
+const SIGN_X: f32 = 98.0;
+const SIGN: f32 = 9.0;
+
+/// Where a display has what belongs to a waypoint.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Places {
+    /// The left end of every line, and how much room a line has.
+    pub(crate) left: f32,
+    pub(crate) width: f32,
+    /// The middle of the lines with the name, the comment, the latitude and the longitude.
+    pub(crate) lines: [f32; 4],
+}
+
+/// Draws the name that is being entered, and the waypoint of the crew that has it.
+pub(crate) fn waypoint(
+    canvas: &mut Canvas<'_>,
+    places: &Places,
+    entry: Entry,
+    is_dark: bool,
+    point: Option<&UserPoint>,
+) {
+    let Places { left, width, lines } = *places;
+    let [name, comment, latitude, longitude] = lines;
+    entry::draw(canvas, [left, name], VALUE, entry, is_dark);
+    let Some(point) = point else {
+        return;
+    };
+    let sign = Rect::new(left + SIGN_X, name - SIGN / 2.0, SIGN, SIGN);
+    canvas.fill(sign, ORANGE);
+    let [north, east] = place::written(point.at);
+    for (y, line) in [
+        (comment, point.comment.as_str()),
+        (latitude, &north),
+        (longitude, &east),
+    ] {
+        canvas.text_within(pt(left, y), VALUE.left(), width, line);
+    }
+}
+
+/// Draws what is asked or said over `field`. While a name is entered that is nothing.
+pub(crate) fn said(canvas: &mut Canvas<'_>, field: Rect, window: &PlanWindow) {
+    let Some((words, answers)) = words(window) else {
+        return;
+    };
+    question::draw(canvas, field, words.each_ref().map(String::as_str), answers);
+}
+
+fn words(window: &PlanWindow) -> Option<([String; 2], Option<Answers>)> {
+    let says = |words: [&str; 2]| (words.map(str::to_owned), None);
+    Some(match window {
+        PlanWindow::Entry { .. } => return None,
+        PlanWindow::Question { what, is_yes } => match what {
+            PlanQuestion::Make(ident) => (
+                [
+                    format!("{} does not exist.", ident.as_str()),
+                    "Create User Waypoint?".to_owned(),
+                ],
+                Some((["Yes", "No"], *is_yes)),
+            ),
+            PlanQuestion::Remove(ident) => (
+                [format!("Remove {}?", ident.as_str()), String::new()],
+                Some((["OK", "Cancel"], *is_yes)),
+            ),
+            PlanQuestion::Whole(option) => (
+                match option {
+                    PlanOption::Invert => ["Invert active flight plan?", ""],
+                    PlanOption::Delete => ["Delete all waypoints in", "flight plan?"],
+                }
+                .map(str::to_owned),
+                Some((["OK", "Cancel"], *is_yes)),
+            ),
+        },
+        PlanWindow::Fault(PlanFault::Full) => {
+            says(["Flight plan is full.", "Remove unnecessary waypoints."])
+        }
+        PlanWindow::Modified => says(["Flight Plan Modified By Other User", ""]),
+        PlanWindow::Fault(PlanFault::Invalid) => says(["Invalid flight plan modification", ""]),
+    })
+}
+
+#[cfg(test)]
+mod tests;
