@@ -153,7 +153,7 @@ impl<O: Observation> Beside<O> {
     ///
     /// Before the sensors have said anything there is no aircraft to be in, and the deck stays dark. What
     /// they said before the clock was set is forgotten: it may be of another flight. So is what the crew has
-    /// done to the radios and the deck has not taken yet.
+    /// done and the deck has not taken yet.
     pub fn go_on(
         &mut self,
         listen: impl FnOnce(&mut Pacer, &mut Events) -> Turn<O>,
@@ -163,9 +163,9 @@ impl<O: Observation> Beside<O> {
         let turn = listen(&mut self.pacer, &mut self.events);
         if let Some(event) = &turn.clock_set {
             self.last = None;
-            // A frequency for the flight before is not for this one.
-            self.hands
-                .retain(|hand| !matches!(hand.act, Act::Radios(_)));
+            // Nor is what the crew did in the flight before for this one. A key that is let go in it needs
+            // no word either: the deck forgets with the event that one is held.
+            self.hands.clear();
             self.deck.hear(event)?;
         }
         self.is_aboard |= turn.seen.is_some();
