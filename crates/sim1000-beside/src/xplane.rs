@@ -5,7 +5,8 @@
 use avionics_base::readings::{Knots, Range, Readings, Volts};
 use avionics_base::step::{Events, Pacer};
 use avionics_xplane::{
-    EngineSensors, Installation, Powerplant, Ranges, Sensed, Sensors, Simulation, Supplies, Supply,
+    DmeTuning, EngineSensors, Installation, Powerplant, Ranges, Sensed, Sensors, Simulation,
+    Supplies, Supply,
 };
 use sim1000_cockpit::{Observation, Turn};
 
@@ -32,7 +33,7 @@ pub(crate) fn fitted() -> Option<Installation> {
         bearing: Range::new(0.0, 360.0)?,
         airspeed: Range::new(0.0, 400.0)?,
         mach: Range::new(0.0, 1.0)?,
-        outside_temperature: None,
+        outside_temperature: Some(Range::new(-90.0, 70.0)?),
         pressure_altitude: Range::new(-2_000.0, 50_000.0)?,
         vertical_speed: Range::new(-20_000.0, 20_000.0)?,
         ground_speed: Range::new(0.0, 1_000.0)?,
@@ -50,9 +51,9 @@ pub(crate) fn fitted() -> Option<Installation> {
         coms: 2,
         navs: 2,
         transponder: true,
-        dme: None,
-        markers: false,
-        letters: false,
+        dme: Some(DISTANCES),
+        markers: true,
+        letters: true,
         buses: 2,
         powerplant: powerplant()?,
         supplies: SUPPLIES,
@@ -61,9 +62,14 @@ pub(crate) fn fitted() -> Option<Installation> {
     })
 }
 
-/// What feeds the units: either bus, but the second radio and the transponder hang on the first bus alone. A
-/// unit gives up below ten volts, which tells a dead bus from a weak battery. Basis: assumed, from the
-/// electrical system that X-Plane gives this aircraft. No flight has shown it yet.
+/// The unit for distances goes by the first radio to navigate by. X-Plane has one with a frequency of its own
+/// too, but this deck cannot tune that. Basis: assumed.
+const DISTANCES: DmeTuning = DmeTuning::Radio(1);
+
+/// What feeds the units: either bus, but the second radio, the transponder, the unit for distances and the
+/// receiver for markers hang on the first bus alone. A unit gives up below ten volts, which tells a dead bus
+/// from a weak battery. Basis: assumed, from the electrical system that X-Plane gives this aircraft. No
+/// flight has shown it yet.
 const SUPPLIES: Supplies = Supplies {
     attitude: EITHER,
     air_data: EITHER,
@@ -72,8 +78,8 @@ const SUPPLIES: Supplies = Supplies {
     coms: [EITHER, FIRST],
     navs: [EITHER, FIRST],
     transponder: FIRST,
-    dme: None,
-    markers: None,
+    dme: FIRST,
+    markers: FIRST,
 };
 const LEAST: Volts = Volts(10.0);
 const EITHER: Option<Supply> = Some(Supply {
