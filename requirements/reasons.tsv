@@ -94,6 +94,7 @@ SYS-438	the guide does not say it; one display alone can lose its power and come
 SYS-439	the guide says from the lift-off on, and calls it the total time in flight; it does not say what a landing does
 SYS-440	the guide gives the steps in this order and does not say what becomes of an entry that is left
 SYS-442	the guide names the fields and their form and says neither which letters there are, nor how each part is turned, nor which time of day is meant
+SYS-444	the guide opens the engine pages with a softkey of the multi-function display and names no page for it; its figures of other pages leave out the left end of the row. The strip stands beside every page, and its pages have no other way in
 WXR-301	the guide says that they cannot be shown together; that switching one on switches the other off is our reading
 EIS-008	the figure prints 0 and 3000; the ends of the bands were measured between them
 EIS-011	the figure prints 0, 10, 20 and F; the ends of the bands were measured at the spacing of the three numbers
