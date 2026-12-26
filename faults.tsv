@@ -1,0 +1,7 @@
+sim1000-avionics	../data/softkeys.tsv	SYS-444 EIS-002<T>MFD<T>-<T>Top<T>1<T>Engine<T>level<T>Engine	SYS-444 EIS-002<T>MFD<T>Map - Navigation Map<T>Top<T>1<T>Engine<T>level<T>Engine
+sim1000-avionics	../data/softkeys.tsv	SYS-444 EIS-002<T>MFD<T>-<T>Top<T>1<T>Engine<T>level<T>Engine	SYS-444 EIS-002<T>MFD<T>-<T>Top<T>2<T>Engine<T>level<T>Engine
+sim1000-avionics	../data/softkeys.tsv	SYS-444 EIS-002<T>MFD<T>-<T>Top<T>1<T>Engine<T>level<T>Engine	SYS-444 EIS-002<T>MFD<T>-<T>Top<T>1<T>Engine<T>level<T>System
+sim1000-avionics	../data/softkeys.tsv	SYS-444 EIS-002<T>MFD<T>-<T>Top<T>1<T>Engine<T>level<T>Engine	SYS-444 EIS-002<T>MFD<T>-<T>Top<T>1<T>Engine<T>do<T>-
+sim1000-avionics	../data/softkeys.tsv	SYS-443 MAP-081 ADD-256 ADD-257<T>MFD<T>-<T>Top<T>12	SYS-443 MAP-081 ADD-256 ADD-257<T>MFD<T>Map - Navigation Map<T>Top<T>12
+sim1000-avionics	../data/softkeys.tsv	SYS-443 MAP-081 ADD-256 ADD-257<T>MFD<T>-<T>Top<T>12	SYS-443 MAP-081 ADD-256 ADD-257<T>MFD<T>-<T>Top<T>11
+sim1000-avionics	../data/softkeys.tsv	SYS-443 MAP-081 ADD-256 ADD-257<T>MFD<T>-<T>Top<T>12	SYS-443 MAP-081 ADD-256 ADD-257<T>PFD<T>-<T>Top<T>12
