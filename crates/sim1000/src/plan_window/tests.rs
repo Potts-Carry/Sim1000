@@ -136,6 +136,12 @@ fn what_is_asked_and_said_stands_there_in_the_words_of_the_guide() {
             None,
             None,
         ),
+        (
+            PlanWindow::Modified,
+            &["Flight Plan Modified By Other User"][..],
+            None,
+            None,
+        ),
     ] {
         for seen in both(window) {
             let white = all(&seen, WHITE);

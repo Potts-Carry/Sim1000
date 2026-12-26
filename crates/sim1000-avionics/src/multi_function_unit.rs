@@ -264,6 +264,10 @@ impl MultiFunctionUnit {
 
     /// Shows the flight plan of the deck, if its page is open.
     pub(crate) fn show_plan(&mut self, now: Time, readings: &Readings<'_>, counted: &Counted) {
+        // The menu closes too, or it would stand over the window. Basis: assumed.
+        if self.plan.notice(&counted.plan) {
+            self.shown.menu = None;
+        }
         let list = || PlanList::now(counted, readings, now, &self.plan);
         self.shown.plan = (self.shown.page == ACTIVE_PLAN).then(list);
     }

@@ -223,3 +223,73 @@ fn the_menu_drops_what_was_not_confirmed_on_either_display() {
         }
     }
 }
+
+/// Whether the page of the multi-function display says that the plan was changed.
+fn is_told(flown: &Flown) -> bool {
+    let shown = flown.deck.multi_function_display().unwrap().unit.shown();
+    let window = shown.plan.and_then(|plan| plan.window);
+    window == Some(PlanWindow::Modified)
+}
+
+/// It is told whatever was going on there, and the key that confirms leads back to the page.
+///
+/// [2: FPL-090]
+#[test]
+fn the_page_says_when_the_flight_display_has_changed_the_plan() {
+    let (left, right) = (Display::Flight, Display::MultiFunction);
+    let clear = [Act::LargeFms(-9), Act::Clear, Act::ClearReleased, Act::Enter];
+    let mut flown = Flown::new();
+    flown.work(right, &[Act::FlightPlan]);
+    flown.work(left, &[Act::FlightPlan]);
+    // Nobody is at work on the page, and later that is no news.
+    flown.work(left, &ENTER_B);
+    assert_eq!((flown.points(), is_told(&flown)), (1, false));
+    flown.work(right, &[Act::PushFms]);
+    assert!(!is_told(&flown));
+    // What it does itself is no news either, nor is a cursor that moves on the flight display.
+    flown.work(right, &clear);
+    flown.work(left, &[Act::LargeFms(-1), Act::LargeFms(1)]);
+    assert_eq!((flown.points(), is_told(&flown)), (0, false));
+
+    // An entry, a menu, only the cursor, and what the menu asks without one.
+    for (at_work, change, points) in [
+        (&[Act::SmallFms(3)][..], &ENTER_B[..], 1),
+        (&[Act::Menu], &clear, 0),
+        (&[], &ENTER_B, 1),
+        (&[Act::PushFms, Act::Menu, Act::Enter], &clear, 0),
+    ] {
+        flown.work(right, at_work);
+        flown.work(left, change);
+        assert_eq!((flown.points(), is_told(&flown)), (points, true));
+        let shown = flown.deck.multi_function_display().unwrap().unit.shown();
+        assert_eq!(shown.menu, None);
+        // The knob does nothing until it is closed, and then it does not come back.
+        flown.work(right, &[Act::LargeFms(1), Act::SmallFms(1)]);
+        assert!(is_told(&flown));
+        flown.work(right, &[Act::Enter]);
+        assert_eq!((flown.points(), flown.right()[2]), (points, false));
+    }
+}
+
+/// Both displays change it in one step. The page has made its own change, and hears of the other one.
+///
+/// [2: FPL-090 limit]
+#[test]
+fn a_change_in_the_same_step_is_told_too() {
+    let (left, right) = (Display::Flight, Display::MultiFunction);
+    let mut flown = Flown::new();
+    flown.work(left, &[Act::FlightPlan]);
+    flown.work(left, &ENTER_B);
+    flown.work(left, &[Act::LargeFms(-9), Act::Clear]);
+    flown.work(right, &[Act::FlightPlan, Act::PushFms]);
+    assert!(!is_told(&flown));
+    flown.now = flown.now.after(STEP);
+    let mut hands = Vec::from([Hand {
+        on: left,
+        act: Act::Enter,
+    }]);
+    hands.extend(ENTER_B.map(|act| Hand { on: right, act }));
+    let handed = HandedOver::new(Events::new().last(), &Readings::NONE);
+    flown.deck.step(flown.now, handed, &hands).unwrap();
+    assert_eq!((flown.points(), is_told(&flown)), (1, true));
+}
