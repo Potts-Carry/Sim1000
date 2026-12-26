@@ -41,7 +41,7 @@ fn comes(scheduler: &mut Scheduler, seconds: u64) -> Vec<u64> {
         if scheduler.came().next().is_some() {
             assert_eq!(
                 scheduler.came().collect::<Vec<_>>(),
-                [Came {
+                [Came::Scheduled {
                     number: 2,
                     words: words("SWITCH TANKS")
                 }]
@@ -135,7 +135,7 @@ fn without_words_nothing_comes_and_a_deleted_message_leaves_nothing() {
     // What has come already stays until the crew has read it.
     assert_eq!(
         scheduler.came().collect::<Vec<_>>(),
-        [Came {
+        [Came::Scheduled {
             number: 2,
             words: words("OTHER")
         }]

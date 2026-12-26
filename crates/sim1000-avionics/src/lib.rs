@@ -21,6 +21,7 @@ pub mod gauges;
 pub mod glideslope;
 mod leaning;
 pub mod menu;
+pub mod messages;
 pub mod minimum_altitude;
 pub mod multi_function_display;
 pub mod multi_function_unit;

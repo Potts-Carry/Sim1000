@@ -10,6 +10,8 @@ use core::time::Duration;
 use avionics_base::calendar::Date;
 use avionics_base::memory::Name;
 
+use crate::messages::Came;
+
 /// How many messages there are at a time.
 pub const MESSAGES: usize = 4;
 /// The most letters of one.
@@ -72,15 +74,6 @@ impl Scheduled {
         let of_day = f64::from(hour) * HOUR_S + f64::from(minute) * MINUTE_S;
         Some(self.day?.begins_s()? + of_day)
     }
-}
-
-/// A message that has come.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Came {
-    /// Its number, from one.
-    pub number: usize,
-    /// What it says.
-    pub words: Words,
 }
 
 /// A message, and what has become of it.
@@ -258,7 +251,7 @@ impl Scheduler {
         let all = came.into_iter().enumerate();
         all.filter_map(|(place, words)| {
             let number = place.saturating_add(1);
-            words.map(|words| Came { number, words })
+            words.map(|words| Came::Scheduled { number, words })
         })
     }
 }

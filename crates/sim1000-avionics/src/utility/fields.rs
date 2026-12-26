@@ -182,7 +182,7 @@ impl Field {
     fn is_in(self, utility: &Utility) -> bool {
         match self {
             Self::Scheduled(number, Part::Clock) => {
-                utility.scheduler.get(number).kind == Kind::Event
+                utility.messages.scheduler.get(number).kind == Kind::Event
             }
             _ => true,
         }
@@ -247,7 +247,12 @@ impl Cursor {
             ))),
             (Field::Scheduled(number, part), entry) => {
                 let at = (number, part);
-                Some(plans::choose(&utility.scheduler, at, entry, clicks))
+                Some(plans::choose(
+                    &utility.messages.scheduler,
+                    at,
+                    entry,
+                    clicks,
+                ))
             }
         };
     }
@@ -256,7 +261,7 @@ impl Cursor {
     pub(crate) fn clear(&mut self, utility: &Utility) {
         self.entry = match self.field {
             Field::Scheduled(number, Part::Words) => {
-                plans::clear(&utility.scheduler, number, self.entry)
+                plans::clear(&utility.messages.scheduler, number, self.entry)
             }
             _ => None,
         };
@@ -267,7 +272,7 @@ impl Cursor {
     pub(crate) fn enter(&mut self, utility: &mut Utility) {
         if let Field::Scheduled(number, _) = self.field {
             match self.entry {
-                Some(entry) if plans::confirm(&mut utility.scheduler, number, entry) => {
+                Some(entry) if plans::confirm(&mut utility.messages.scheduler, number, entry) => {
                     self.entry = None;
                 }
                 Some(_) => {}
