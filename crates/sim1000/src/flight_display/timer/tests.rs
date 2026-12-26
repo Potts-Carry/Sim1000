@@ -24,7 +24,14 @@ fn told(seconds: u64, references: Option<ReferencesWindow>) -> Vec<Seen> {
 }
 
 fn window(field: Field, entry: Option<Entry>) -> Vec<Seen> {
-    told(3_723, Some(ReferencesWindow { field, entry }))
+    told(
+        3_723,
+        Some(ReferencesWindow {
+            field,
+            entry,
+            menu: None,
+        }),
+    )
 }
 
 fn has(seen: &[Seen], colour: Rgba8, word: &str) -> bool {

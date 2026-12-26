@@ -20,6 +20,7 @@ fn told(cursor: Field) -> Vec<Seen> {
         references: Some(ReferencesWindow {
             field: cursor,
             entry: None,
+            menu: None,
         }),
         ..FlightDisplay::default()
     };
