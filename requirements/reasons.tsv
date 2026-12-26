@@ -41,9 +41,9 @@ AFC-275	the guide has no line for this case and nothing it says decides it; chos
 AFC-276	the guide says that level mode lasts until the pilot selects another mode, and not whether the axis for which none was selected leaves it too; that it stays was chosen
 AFC-281	the guide says that path tracking arms itself behind the capture and that a mode key pressed again takes its mode back; that the capture goes on without it is our reading
 AFC-282	the guide removes the descent path of the flight plan once the path of the approach takes over; that the key is refused from then on is our reading
-AFC-283	the guide lets path tracking be armed at any time and keeps level mode until the pilot selects another mode; that arming is no such selection is our reading
-AFC-291	the guide gives these keys to pitch hold, vertical speed and flight level change and names their effect in go-around; that they do nothing in the modes it leaves out is our reading
-AFC-299	the guide keeps level mode until the pilot selects another mode; that this button selects none is our reading
+AFC-283	the guide lets path tracking be armed at any time, and by it level mode ends only when the pilot chooses another; that arming is no such choice is our reading
+AFC-291	the guide gives these keys an effect in PIT, VS, FLC and go-around; that they do nothing in the modes it leaves out is our reading
+AFC-299	by the guide level mode ends only when the pilot chooses another; that this button chooses none is our reading
 AFC-302	the table says "in air" for this button; that it is refused on the ground was chosen
 AFC-306	the guide says of altitude hold that the knob changes the selected altitude and not the mode; the same was read for these modes, which do not follow the selected altitude either
 AFC-319	the guide gives the change to the glidepath; that VPTH is given up with it is our reading

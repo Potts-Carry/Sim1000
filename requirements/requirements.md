@@ -26,7 +26,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-014 | 02177-03b#s1-1-line-replaceable-units-lru | Electronic standby instrument; receives the barometric setting one way from the integrated system and is a second attitude and air data source. | std | sourced | high |
 | SYS-016 | 02177-03b#s1-1-line-replaceable-units-lru | Block diagram: unit 1 and unit 2 each carry VHF COM, GPS, VOR/LOC, glideslope, flight director, autopilot mode logic, servo logic; loss of a unit takes its COM, NAV and GPS with it. | std | sourced | high |
 | SYS-017 | 02177-03b#fig-1-2 | Each display bezel has 29 controls numbered in Figure 1-2: 16 always present, 13 (17 to 29) only with the autopilot. | std | sourced | low |
-| SYS-018 | 02177-03b#s1-2-pfd-mfd-controls | NAV VOL/ID knob, turn: NAV audio volume, shown in the NAV frequency box as a percentage. | std | sourced | medium |
+| SYS-018 | 02177-03b#s1-2-pfd-mfd-controls | NAV VOL/ID knob, turn: makes the sound of the NAV receiver louder or softer; the NAV frequency box shows the volume in percent. | std | sourced | medium |
 | SYS-019 | 02177-03b#s1-2-pfd-mfd-controls | NAV VOL/ID knob, push: toggles the Morse identifier audio on and off. | std | sourced | medium |
 | SYS-020 | 02177-03b#s1-2-pfd-mfd-controls | NAV frequency transfer key: exchanges standby and active NAV frequency. | std | sourced | medium |
 | SYS-021 | 02177-03b#s1-2-pfd-mfd-controls | NAV knob: large knob tunes MHz, small knob kHz, in the standby field. | std | sourced | medium |
@@ -43,11 +43,11 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-032 | 02177-03b#s1-2-pfd-mfd-controls | The COM shown in green is the one chosen with the COM MIC key of the audio panel. | std | sourced | medium |
 | SYS-033 | 02177-03b#s1-2-pfd-mfd-controls | COM frequency transfer key (EMERG), press: exchanges standby and active COM frequency. | std | sourced | medium |
 | SYS-034 | 02177-03b#s1-2-pfd-mfd-controls | COM frequency transfer key, held two seconds: puts 121.5 MHz into the active field. | std | sourced | medium |
-| SYS-035 | 02177-03b#s1-2-pfd-mfd-controls | COM VOL/SQ knob, turn: COM audio volume, shown as a percentage in the COM frequency box. | std | sourced | medium |
+| SYS-035 | 02177-03b#s1-2-pfd-mfd-controls | COM VOL/SQ knob, turn: makes the sound of the COM radio louder or softer; the COM frequency box shows the volume in percent. | std | sourced | medium |
 | SYS-036 | 02177-03b#s1-2-pfd-mfd-controls | COM VOL/SQ knob, push: automatic squelch on and off. | std | sourced | medium |
 | SYS-037 | 02177-03b#s1-2-pfd-mfd-controls | Direct-to key: opens the direct-to function for a destination given by identifier or taken from the active route. | std | sourced | medium |
 | SYS-038 | 02177-03b#s1-2-pfd-mfd-controls | FPL key: shows flight plan information. | std | sourced | medium |
-| SYS-039 | 02177-03b#s1-2-pfd-mfd-controls | CLR key: erases information, cancels entries, removes menus. | std | sourced | medium |
+| SYS-039 | 02177-03b#s1-2-pfd-mfd-controls | CLR key: takes back an entry, deletes what a field holds, closes a menu. | std | sourced | medium |
 | SYS-040 | 02177-03b#s1-2-pfd-mfd-controls, 02177-03b#s3-1-enabling-disabling-the-fuel-range-ring-and-selecting-a | CLR key held two seconds on the multi-function display (DFLT MAP): shows the navigation map page. On the flight display holding has no such effect. | std | sourced | medium |
 | SYS-041 | 02177-03b#s1-2-pfd-mfd-controls | MENU key: shows a list of options for the current context. | std | sourced | medium |
 | SYS-042 | 02177-03b#s1-2-pfd-mfd-controls | PROC key: gives access to departures, arrivals and approaches for a flight plan or a chosen airport. | std | sourced | medium |
@@ -58,7 +58,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-047 | 02177-03b#s1-2-pfd-mfd-controls | FMS knob, scrolling: a list longer than its box shows a scroll bar; with the cursor on the large knob scrolls. | std | sourced | medium |
 | SYS-048 | 02177-03b#s1-2-pfd-mfd-controls | FMS knob on the multi-function display without cursor: large knob selects the page group, small knob the page in the group. | std | sourced | medium |
 | SYS-049 | 02177-03b#s1-2-pfd-mfd-controls | ALT knob: large knob thousands, small knob hundreds of the selected altitude; used by the altitude alerter and by altitude capture and hold. | std | sourced | medium |
-| SYS-050 | 02177-03b#s1-2-pfd-mfd-controls | AP key: engages and disengages autopilot and flight director in the default vertical and lateral modes. | std | sourced | medium |
+| SYS-050 | 02177-03b#s1-2-pfd-mfd-controls | AP key: switches the autopilot together with the flight director on, each axis in its default mode, and off again. | std | sourced | medium |
 | SYS-051 | 02177-03b#s1-2-pfd-mfd-controls | HDG key: selects and deselects heading select mode. | std | sourced | medium |
 | SYS-052 | 02177-03b#s1-2-pfd-mfd-controls | NAV key: selects and deselects navigation mode. | std | sourced | medium |
 | SYS-053 | 02177-03b#s1-2-pfd-mfd-controls | APR key: selects and deselects approach mode. | std | sourced | medium |
@@ -68,7 +68,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-057 | 02177-03b#s1-2-pfd-mfd-controls | ALT key: selects and deselects altitude hold mode. | std | sourced | medium |
 | SYS-058 | 02177-03b#s1-2-pfd-mfd-controls | VNV key: selects and deselects vertical navigation mode. The list of the controls marks this key '(if equipped)'. | std | sourced | medium |
 | SYS-059 | 02177-03b#s1-2-pfd-mfd-controls | BC key: selects and deselects back course mode. | std | sourced | medium |
-| SYS-060 | 02177-03b#s1-2-pfd-mfd-controls | NOSE UP and NOSE DN keys: change the pitch reference of pitch hold, vertical speed and flight level change modes. | std | sourced | medium |
+| SYS-060 | 02177-03b#s1-2-pfd-mfd-controls | NOSE UP and NOSE DN keys: shift the reference that the pitch axis flies by, be it in pitch hold, in vertical speed or in flight level change mode. | std | sourced | medium |
 | SYS-061 | 02177-03b#s1-2-sd-cards | Each bezel has two memory card slots at the top right; a card is pushed in until it latches, and pushed again to eject. | std | sourced | medium |
 | SYS-062 | 02177-03b#s1-3-system-power-on | At power-on the displays show test annunciations and light the key lamps of the audio panel and the bezels for a moment. | std | sourced | high |
 | SYS-063 | 02177-03b#s1-3-system-power-on | During alignment the flight display shows the text 'ADAHRS (AHRS) ALIGN: Remain Stationary'; the picture of Table 1-1 reads "AHRS ALIGN: Keep Wings Level". | std | sourced | high |
@@ -138,10 +138,10 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-127 | 02177-03b#s1-3-gps-solution-status | Augmentation status reads 'Active' while messages are received; 'Inactive' after 4 seconds without a message with providers enabled; 'Disabled' when the providers are disabled. A position fix is not needed for it. | std | sourced | high |
 | SYS-128 | 02177-03b#s1-3-receiver-autonomous-integrity-monitoring-raim-prediction | Integrity protection limits: 2.0 nm enroute, 0.3 nm for approaches. | std | sourced | high |
 | SYS-129 | 02177-03b#s1-3-receiver-autonomous-integrity-monitoring-raim-prediction | Integrity prediction covers ±15 min around the given arrival date and time. | std | sourced | high |
-| SYS-130 | 02177-03b#s1-3-receiver-autonomous-integrity-monitoring-raim-prediction | Integrity not predicted for the final approach course: the approach does not become active, messages "Approach is not active" and "RAIM not available from FAF to Map". | std | sourced | high |
+| SYS-130 | 02177-03b#s1-3-receiver-autonomous-integrity-monitoring-raim-prediction | Integrity not predicted for the final approach course: the approach stays inactive, with the messages "Approach is not active" and "RAIM not available from FAF to Map". | std | sourced | high |
 | SYS-131 | 02177-03b#s1-3-predicting-raim-availability-at-a-selected-waypoint | RAIM softkey (slot 7) shows the 'RAIM Prediction' box: Waypoint, ARV Time, ARV Date, 'Compute RAIM?'. | std | sourced | high |
 | SYS-132 | 02177-03b#s1-3-predicting-raim-availability-at-a-selected-waypoint | Waypoint entry in the prediction box: by identifier, facility or city; the small knob turned counter-clockwise lists the flight plan waypoints (only while a flight plan is navigated), clockwise the lists Flight Plan, Nearest, Recent, User. | std | sourced | high |
-| SYS-133 | 02177-03b#s1-3-predicting-raim-availability-at-a-selected-waypoint | Prediction state text 'Compute RAIM?': not computed for the current waypoint, time and date. | std | sourced | high |
+| SYS-133 | 02177-03b#s1-3-predicting-raim-availability-at-a-selected-waypoint | Prediction state text 'Compute RAIM?': there is no result yet for this waypoint at this time and date. | std | sourced | high |
 | SYS-134 | 02177-03b#s1-3-predicting-raim-availability-at-a-selected-waypoint | Prediction state text 'Computing Availability': calculation running. | std | sourced | high |
 | SYS-135 | 02177-03b#s1-3-receiver-autonomous-integrity-monitoring-raim-prediction | Prediction state text 'RAIM Available'. | std | sourced | high |
 | SYS-136 | 02177-03b#s1-3-receiver-autonomous-integrity-monitoring-raim-prediction | Prediction state text 'RAIM not Available'. | std | sourced | high |
@@ -208,7 +208,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-203 | 02177-03b#tab-1-3 | XPDR level, slot 3 Standby: no replies to any interrogation. | std | sourced | low |
 | SYS-204 | 02177-03b#tab-1-3 | XPDR level, slot 4 On: replies to identification interrogations. | std | sourced | low |
 | SYS-205 | 02177-03b#tab-1-3 | XPDR level, slot 5 ALT: replies to identification and altitude interrogations. | std | sourced | low |
-| SYS-206 | 02177-03b#tab-1-3 | XPDR level, slot 7 VFR: enters the VFR code (1200 in the U.S.A. only). | std | sourced | low |
+| SYS-206 | 02177-03b#tab-1-3 | XPDR level, slot 7 VFR: sets the code for VFR, which is 1200 in the U.S.A. only. | std | sourced | low |
 | SYS-207 | 02177-03b#tab-1-3 | XPDR level, slot 8 Code: opens the Code level with the digit keys 0 to 7 (slots 1 to 8). | std | sourced | low |
 | SYS-208 | 02177-03b#tab-1-3 | Ident (slot 9 in the Top level, the XPDR level and the Code level): identification pulse for 18 seconds. | std | sourced | low |
 | SYS-209 | 02177-03b#tab-1-3 | Code level, slot 10 BKSP: removes the digits one at a time. | std | sourced | low |
@@ -420,11 +420,11 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-001 | 02177-03b#s2 | Items on the flight display: airspeed with ground speed and true airspeed, awareness ranges and speed bugs; attitude with slip/skid; altimeter with trend, setting, selected altitude; vertical deviation, glideslope, glidepath; vertical speed; VNV indications; outside air temperature with its difference from the standard temperature; flight ID; compass card with turn rate, bearing pointers, source, deviation bar, map, DME window (optional); DME tuning window (optional); transponder box; references window; wind. | std | sourced | high |
 | PFD-002 | 02177-03b#fig-2-1 | Default flight display: places as in Figure 2-1 (see Figures, geometry list): navigation status box top centre, transponder box, timer and time at the lower right, temperature at the lower left. | std | sourced | high |
 | PFD-003 | 02177-03b#fig-2-2 | Additional items as in Figure 2-2: wind box left of the compass card, inset map lower left, bearing windows at both sides below the card, minimum altitude box lower left of the altimeter, VNV target altitude box above the vertical speed scale. | std | sourced | high |
-| PFD-004 | 02177-03b#s2-1-attitude-indicator | Blue sky, brown ground, white horizon line; the horizon line is part of the pitch scale. | std | sourced | high |
+| PFD-004 | 02177-03b#s2-1-attitude-indicator | Blue sky, brown ground and a white horizon line, which belongs to the pitch scale. | std | sourced | high |
 | PFD-005 | 02177-03b#s2-1-attitude-indicator, 02177-03b#fig-2-3 | Major pitch marks with figures at both ends every 10°, up to 90°. Below the horizon the figures have no sign (Figure 2-3). | std | sourced | high |
-| PFD-006 | 02177-03b#s2-1-attitude-indicator | Pitch marks every 5° up to 25° below and 45° above the horizon. | std | sourced | high |
+| PFD-006 | 02177-03b#s2-1-attitude-indicator | Pitch marks every 5° from 25° below the horizon to 45° above it. | std | sourced | high |
 | PFD-007 | 02177-03b#s2-1-attitude-indicator, 02177-03b#fig-2-3 | Pitch marks every 2.5° between 20° below and 20° above the horizon, shorter than those every 5° (Figure 2-3). | std | sourced | high |
-| PFD-008 | 02177-03b#s2-1-attitude-indicator | With synthetic vision on, the pitch scale is reduced to 10° up and 7.5° down (field from the centre; 14.3 px per degree instead of 6.9). | std | sourced | high |
+| PFD-008 | 02177-03b#s2-1-attitude-indicator | With synthetic vision on, the pitch scale spans no more than 10° upwards and 7.5° downwards (field from the centre; 14.3 px per degree instead of 6.9). | std | sourced | high |
 | PFD-009 | 02177-03b#s2-1-attitude-indicator | Roll scale: inverted white triangle at zero; major marks at 30° and 60°, minor marks at 10°, 20° and 45°, both sides. | std | sourced | high |
 | PFD-010 | 02177-03b#fig-2-4 | The roll scale turns with the horizon together with its zero triangle; the white pointer stays at the top centre and shows the bank on the scale (Figure 2-4). | std | sourced | high |
 | PFD-011 | 02177-03b#s2-1-attitude-indicator | Slip/skid bar: white bar directly under the pointer; it moves sideways away from the pointer in uncoordinated flight, inside the turn slip, outside the turn skid. | std | sourced | high |
@@ -471,12 +471,12 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-052 | 02177-03b#s2-1-baro-qfe-altimeter-setting | References 'FMS ORIG' and 'FMS DEST' do not follow later flight plan changes. | std | sourced | high |
 | PFD-053 | 02177-03b#s2-1-setting-baro-qfe-while-on-the-ground | 'BARO QFE' box, field REF: 'Manual' (field elevation entered in ELEV), 'FMS ORIG' or 'FMS DEST' (elevation taken from the flight plan and shown); then the On/Off field is highlighted by itself. | std | sourced | high |
 | PFD-054 | 02177-03b#s2-1-setting-baro-qfe-while-in-flight | QFE in flight: set STD BARO, choose 'Manual' or 'FMS DEST', On (armed); it becomes active when the setting changes. | std | sourced | high |
-| PFD-055 | 02177-03b#s2-1-vertical-speed-indicator-vsi, 02177-03b#fig-2-8 | Vertical speed: fixed scale, labels at 1000 and 2000 fpm (5 and 10 mps), minor ticks every 500 fpm (2.5 mps), linear. Each label has a long tick; in fpm it reads 1 or 2, below zero too without a sign; zero has no mark (Figure 2-8). | std | sourced | high |
-| PFD-056 | 02177-03b#s2-1-vertical-speed-indicator-vsi | Figures in the pointer when climb or descent is greater than 100 fpm (0.5 mps). | std | sourced | high |
+| PFD-055 | 02177-03b#s2-1-vertical-speed-indicator-vsi, 02177-03b#fig-2-8 | Vertical speed: fixed scale, labels at 1000 and 2000 fpm, in the other unit at 5 and 10 mps, minor ticks every 500 fpm (2.5 mps), linear. Each label has a long tick; in fpm it reads 1 or 2, below zero too without a sign; zero has no mark (Figure 2-8). | std | sourced | high |
+| PFD-056 | 02177-03b#s2-1-vertical-speed-indicator-vsi | The pointer holds figures only while the aircraft climbs or descends faster than 100 fpm (0.5 mps). | std | sourced | high |
 | PFD-057 | 02177-03b#s2-1-vertical-speed-indicator-vsi | Beyond 2000 fpm (10 mps) the pointer stays at the edge of the scale with the rate inside. | std | sourced | high |
 | PFD-058 | 02177-03b#s2-1-vertical-speed-indicator-vsi | Required vertical speed: magenta chevron on the vertical speed scale, shown once "TOD within 1 minute" has been given. | std | sourced | high |
 | PFD-059 | 02177-03b#s2-1-vertical-deviation | Vertical deviation: scale left of the altimeter with a magenta 'V' at the top and a magenta chevron; appears together with "TOD within 1 minute"; removed when the deviation is invalid. | std | sourced | high |
-| PFD-060 | 02177-03b#s2-1-vertical-deviation | Glideslope: scale left of the altimeter with a green 'G' and a green diamond, shown when an ILS frequency is tuned in the active NAV field and selected course and heading are within 107°. | std | sourced | high |
+| PFD-060 | 02177-03b#s2-1-vertical-deviation | Glideslope: scale left of the altimeter with a green 'G' and a green diamond. It is there while the active NAV frequency is that of an ILS and selected course and heading lie no more than 107° apart. | std | sourced | high |
 | PFD-061 | 02177-03b#s2-1-vertical-deviation | Localizer without glideslope: "NO GS" in place of the diamond. | std | sourced | high |
 | PFD-062 | 02177-03b#s2-1-vertical-deviation | The glidepath scale is only available on approaches with vertical guidance while augmentation or barometric guidance is available. | std | sourced | high |
 | PFD-063 | 02177-03b#s2-1-vertical-deviation | Glidepath: scale with magenta 'G' and magenta diamond for LNAV+V, L/VNAV, LPV and LP+V, shown as soon as the FAF is the active waypoint and GPS is the source. | std | sourced | high |
@@ -525,7 +525,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-106 | 02177-03b#s2-1-bearing-pointers-and-information-windows | A bearing pointer never covers the deviation bar. | std | sourced | high |
 | PFD-107 | 02177-03b#s2-1-bearing-pointers-and-information-windows | A bearing window is shown with each pointer: source (NAV, GPS, ADF), pointer icon, identifier (NAV, GPS), GPS distance, frequency (NAV). | std | sourced | high |
 | PFD-108 | 02177-03b#s2-1-bearing-pointers-and-information-windows | NAV tuned to an ILS frequency: source and pointer are removed. | std | sourced | high |
-| PFD-109 | 02177-03b#s2-1-bearing-pointers-and-information-windows | NAV source: the frequency is replaced by the station identifier when the station is within range. | std | sourced | high |
+| PFD-109 | 02177-03b#s2-1-bearing-pointers-and-information-windows | NAV source: once the station can be received, its identifier takes the place of the frequency. | std | sourced | high |
 | PFD-110 | 02177-03b#s2-1-bearing-pointers-and-information-windows | GPS source: the active waypoint's identifier instead of a frequency. | std | sourced | high |
 | PFD-111 | 02177-03b#s2-1-bearing-pointers-and-information-windows | No VOR received, or GPS without an active waypoint: pointer removed, dashes in the window. | std | sourced | high |
 | PFD-112 | 02177-03b#s2-1-selecting-bearing-display-and-changing-sources | Bearing source order at each press: NAV1, NAV2, GPS, ADF (optional), off. | std | sourced | high |
@@ -545,12 +545,12 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-129 | 02177-03b#s2-1-changing-the-selected-gps-cdi-setting | The scale choice is cancelled by a push of the FMS knob or CLR. | std | sourced | high |
 | PFD-130 | 02177-03b#s2-1-changing-the-selected-gps-cdi-setting | Automatic scale: departure 0.3 nm once a departure procedure is activated. | std | sourced | high |
 | PFD-131 | 02177-03b#s2-1-changing-the-selected-gps-cdi-setting | Departure to terminal (1.0 nm): next leg not aligned with the runway. | std | sourced | high |
-| PFD-132 | 02177-03b#s2-1-changing-the-selected-gps-cdi-setting | Departure to terminal: next leg not a CA, CD, CF, CI, CR, DF, FA, FC, FD, FM, IF or TF leg. | std | sourced | high |
+| PFD-132 | 02177-03b#s2-1-changing-the-selected-gps-cdi-setting | Departure to terminal: the next leg has a type other than CA, CD, CF, CI, CR, DF, FA, FC, FD, FM, IF or TF. | std | sourced | high |
 | PFD-133 | 02177-03b#s2-1-changing-the-selected-gps-cdi-setting | Departure to terminal: after any departure leg other than CA or FA. | std | sourced | high |
-| PFD-134 | 02177-03b#s2-1-changing-the-selected-gps-cdi-setting | At 30 nm from the departure airport the enroute phase begins, the scale changing to 2.0 nm over 1.0 nm. | std | sourced | high |
-| PFD-135 | 02177-03b#s2-1-changing-the-selected-gps-cdi-setting | With an active departure procedure the phase stays until the last departure waypoint (if more than 30 nm away), the leg after it, or a direct-to. | std | sourced | high |
+| PFD-134 | 02177-03b#s2-1-changing-the-selected-gps-cdi-setting | 30 nm away from the departure airport the enroute phase begins; along the next 1.0 nm the scale widens to 2.0 nm. | std | sourced | high |
+| PFD-135 | 02177-03b#s2-1-changing-the-selected-gps-cdi-setting | While a departure procedure is active, its phase ends only at its last waypoint (when that lies beyond 30 nm), with the leg after it, or with a direct-to. | std | sourced | high |
 | PFD-136 | 02177-03b#s2-1-changing-the-selected-gps-cdi-setting | Oceanic: nearest airport more than 200 nm away after the departure, approach not begun. | std | sourced | high |
-| PFD-137 | 02177-03b#s2-1-changing-the-selected-gps-cdi-setting | Within 31 nm of the destination the scale goes from 2.0 nm to 1.0 nm over 1.0 nm. | std | sourced | high |
+| PFD-137 | 02177-03b#s2-1-changing-the-selected-gps-cdi-setting | From 31 nm before the destination on, the scale, 2.0 nm until then, narrows to 1.0 nm along 1.0 nm of flight. | std | sourced | high |
 | PFD-138 | 02177-03b#s2-1-changing-the-selected-gps-cdi-setting | First arrival waypoint farther than 31 nm from the destination: the terminal phase begins there, the same change over 1.0 nm. | std | sourced | high |
 | PFD-139 | 02177-03b#s2-1-changing-the-selected-gps-cdi-setting | Approach scaling begins within 2.0 nm of the FAF, automatically when the approach is activated or vectors-to-final chosen. | std | sourced | high |
 | PFD-140 | 02177-03b#s2-1-changing-the-selected-gps-cdi-setting | Condition for approach scaling with the FAF active: ground track and bearing to the FAF within 45° of the final course. | std | sourced | high |
@@ -559,13 +559,13 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-143 | 02177-03b#tab-2-3 | Phase text TERM, full scale 1.0 nm. | std | sourced | high |
 | PFD-144 | 02177-03b#tab-2-3 | Phase text ENR, full scale 2.0 nm. | std | sourced | high |
 | PFD-145 | 02177-03b#tab-2-3 | Phase text OCN, full scale 4.0 nm, as in the table; the text of the guide has 2.0 nm (02177-03b#s2-1-changing-the-selected-gps-cdi-setting). | std | sourced | high |
-| PFD-146 | 02177-03b#tab-2-3 | Phase text LNAV: 1.0 nm decreasing to 350 feet. | std | sourced | high |
-| PFD-147 | 02177-03b#tab-2-3 | Phase text LNAV+V: 1.0 nm decreasing to 350 feet. | std | sourced | high |
-| PFD-148 | 02177-03b#tab-2-3 | Phase text VISUAL: 1.0 nm decreasing to 350 feet. | std | sourced | high |
-| PFD-149 | 02177-03b#tab-2-3 | Phase text L/VNAV: 1.0 nm decreasing to a course width, then 0.3 nm. | std | sourced | high |
-| PFD-150 | 02177-03b#tab-2-3 | Phase text LPV: 1.0 nm decreasing to a course width, then 0.3 nm. | std | sourced | high |
-| PFD-151 | 02177-03b#tab-2-3 | Phase text LP+V: 1.0 nm decreasing to a course width, then 0.3 nm. | std | sourced | high |
-| PFD-152 | 02177-03b#tab-2-3 | Phase text LP: 1.0 nm decreasing to a course width, then 0.3 nm. | std | sourced | high |
+| PFD-146 | 02177-03b#tab-2-3 | Phase text LNAV: 1.0 nm at first, narrowing to 350 feet. | std | sourced | high |
+| PFD-147 | 02177-03b#tab-2-3 | Phase text LNAV+V: 1.0 nm at first, narrowing to 350 feet. | std | sourced | high |
+| PFD-148 | 02177-03b#tab-2-3 | Phase text VISUAL: 1.0 nm at first, narrowing to 350 feet. | std | sourced | high |
+| PFD-149 | 02177-03b#tab-2-3 | Phase text L/VNAV: 1.0 nm at first, narrowing to a course width, after that 0.3 nm. | std | sourced | high |
+| PFD-150 | 02177-03b#tab-2-3 | Phase text LPV: 1.0 nm at first, narrowing to a course width, after that 0.3 nm. | std | sourced | high |
+| PFD-151 | 02177-03b#tab-2-3 | Phase text LP+V: 1.0 nm at first, narrowing to a course width, after that 0.3 nm. | std | sourced | high |
+| PFD-152 | 02177-03b#tab-2-3 | Phase text LP: 1.0 nm at first, narrowing to a course width, after that 0.3 nm. | std | sourced | high |
 | PFD-153 | 02177-03b#tab-2-3 | Phase text MAPR, full scale 0.3 nm. | std | sourced | high |
 | PFD-154 | 02177-03b#s2-1-changing-the-selected-gps-cdi-setting | LNAV, LNAV+V and visual approaches: full scale from the FAF on is the smaller of 0.3 nm and an angle set by the system, down to 350 ft at the threshold. | std | sourced | high |
 | PFD-155 | 02177-03b#s2-1-changing-the-selected-gps-cdi-setting | LNAV/VNAV, LPV, LP+V and LP approaches: angle from the course width of the database. | std | sourced | high |
@@ -576,7 +576,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-160 | 02177-03b#s2-1-obs-mode | OBS mode uses the magnetic variation at the active waypoint, so the bar may move when the mode changes. | std | sourced | high |
 | PFD-161 | 02177-03b#s2-1-obs-mode | OBS off: sequencing resumes along the course set in OBS mode; the map keeps the changed line. | std | sourced | high |
 | PFD-162 | 02177-03b#s2-1-obs-mode | VNV is inhibited while sequencing is suspended. | std | sourced | high |
-| PFD-163 | 02177-03b#s2-1-enabling-disabling-obs-mode-while-navigating-a-gps-flight | Crossing the missed approach point suspends sequencing: 'SUSP' at the lower right of the aircraft symbol, the OBS softkey reads SUSP with green annunciator. | std | sourced | high |
+| PFD-163 | 02177-03b#s2-1-enabling-disabling-obs-mode-while-navigating-a-gps-flight | At the missed approach point the sequencing of waypoints stops: 'SUSP' comes up right of the aircraft symbol and lower than it, and the OBS softkey reads SUSP with green annunciator. | std | sourced | high |
 | PFD-164 | 02177-03b#s2-1-enabling-disabling-obs-mode-while-navigating-a-gps-flight | SUSP softkey: ends the suspension, sequencing goes on, the softkey reads OBS again. | std | sourced | high |
 | PFD-165 | 02177-03b#s2-2-using-the-generic-timer | Timer in the references window: time field HH:MM:SS, then Up/Dn, then 'Start?', 'Stop?', 'Reset?' with ENT; counting down it goes on upward after zero. | std | sourced | medium |
 | PFD-166 | 02177-03b#s2-2-using-the-generic-timer | The timer window closes with CLR or TMR/REF; the running timer stays visible as "TMR 0:00:00" above the time (Figure 2-1). | std | sourced | medium |
@@ -586,8 +586,8 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-170 | 02177-03b#s2-2-displaying-wind-data | Wind Option 2: arrow and speed. | std | sourced | medium |
 | PFD-171 | 02177-03b#s2-2-displaying-wind-data | Wind Option 3: arrow, direction and speed in figures. | std | sourced | medium |
 | PFD-172 | 02177-03b#s2-2-wind-data | Wind chosen but invalid: "NO WIND DATA". | std | sourced | medium |
-| PFD-173 | 02177-03b#s2-4-altitude-alerting | Altitude alerter resets whenever the selected altitude is changed. | std | sourced | medium |
-| PFD-174 | 02177-03b#s2-4-altitude-alerting | Passing within 1000 feet of the selected altitude: an aural tone; the selected altitude becomes black on cyan and flashes for five seconds. | std | sourced | medium |
+| PFD-173 | 02177-03b#s2-4-altitude-alerting | Each change of the selected altitude starts the altitude alerter anew. | std | sourced | medium |
+| PFD-174 | 02177-03b#s2-4-altitude-alerting | When 1000 feet are left to the selected altitude, a tone sounds; the figures of the selected altitude turn black on cyan and flash for five seconds. | std | sourced | medium |
 | PFD-175 | 02177-03b#s2-4-altitude-alerting | Within 200 feet: cyan on black, flashing for five seconds; no tone is named. | std | sourced | medium |
 | PFD-176 | 02177-03b#s2-4-altitude-alerting | After the altitude was reached, more than ±200 feet away: an aural tone; amber on black, flashing for five seconds. | std | sourced | medium |
 | PFD-177 | 02177-03b#s2-4-baro-transition-alerts | Barometric transition alert, altitude: the altimeter setting flashes when climbing through the transition altitude, from 200 feet below it. | std | sourced | medium |
@@ -595,8 +595,8 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-179 | 02177-03b#s2-4-baro-transition-alerts | The altimeter setting stops flashing once the pilot has changed it. | std | sourced | medium |
 | PFD-180 | 02177-03b#s2-4-setting-the-baro-transition-alerts | Transition alerts are set on 'Aux - System Setup 1', 'BARO Transition Alert' box: Altitude On/Off and altitude, Level On/Off and flight level; ENT accepts, CLR returns to the previous value. | std | sourced | medium |
 | PFD-181 | 02177-03b#s2-4-baro-qfe-indications | QFE annunciation left of the altimeter: green when active, white when armed (setting still STD BARO). | std | sourced | medium |
-| PFD-182 | 02177-03b#s2-4-low-altitude-annunciation | LOW ALT: black on amber at the right of the roll scale; flashes for several seconds, then stays until the condition is resolved. | std | sourced | medium |
-| PFD-183 | 02177-03b#s2-4-low-altitude-annunciation | LOW ALT condition: FAF is the active waypoint of an augmented GPS approach with vertical guidance and the airplane is at least 164 feet below the prescribed altitude at the FAF. | std | sourced | medium |
+| PFD-182 | 02177-03b#s2-4-low-altitude-annunciation | LOW ALT: black on amber, beside the roll scale on its right; it flashes for some seconds and then stands as long as its cause lasts. | std | sourced | medium |
+| PFD-183 | 02177-03b#s2-4-low-altitude-annunciation | LOW ALT condition: an augmented GPS approach with vertical guidance whose FAF is the active waypoint, and the airplane 164 feet or more under the altitude that is prescribed there. | std | sourced | medium |
 | PFD-184 | 02177-03b#s2-4-low-altitude-annunciation | LOW ALT is not shown while the terrain system works and is not inhibited (its own alerts appear instead). | std | sourced | medium |
 | PFD-185 | 02177-03b#s2-4-marker-beacon-annunciations | Marker annunciation left of the altimeter: outer 'O' in cyan. | std | sourced | medium |
 | PFD-186 | 02177-03b#s2-4-marker-beacon-annunciations | Marker annunciation: middle 'M' in amber. | std | sourced | medium |
@@ -670,11 +670,11 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SVT-016 | 02177-03b#s2-3-airport-signs | Airport signs appear at about 15 nm without the identifier. | std | sourced | medium |
 | SVT-017 | 02177-03b#s2-3-airport-signs | Airport signs carry the identifier from about 8 nm. | std | sourced | medium |
 | SVT-018 | 02177-03b#s2-3-airport-signs | Airport signs disappear at about 4.5 nm. | std | sourced | medium |
-| SVT-019 | 02177-03b#s2-3-airport-signs | Airport signs are not shown behind the airspeed or altitude tapes. | std | sourced | medium |
+| SVT-019 | 02177-03b#s2-3-airport-signs | Where the airspeed and altitude tapes stand, no airport sign is drawn. | std | sourced | medium |
 | SVT-020 | 02177-03b#s2-3-flight-path-marker | Flight path marker: green ring with wings and fin where the airplane is going, wind included; shown above 30 kt ground speed. | std | sourced | high |
 | SVT-021 | 02177-03b#s2-3-flight-path-marker | The flight path marker is shown whenever synthetic terrain is on. | std | sourced | high |
 | SVT-022 | 02177-03b#s2-3-horizon-heading | Horizon heading: about 60° of heading on the zero pitch line, a short mark every 10° (4 to 5 px), every 30° a long one (8 to 10 px) with its figure, in step with the compass. | std | sourced | medium |
-| SVT-023 | 02177-03b#s2-3-horizon-heading | Horizon heading marks are not shown behind the airspeed or altitude tapes. | std | sourced | medium |
+| SVT-023 | 02177-03b#s2-3-horizon-heading | Where the airspeed and altitude tapes stand, no mark of the horizon heading is drawn. | std | sourced | medium |
 | SVT-024 | 02177-03b#s2-3-pathways | Pathway boxes 700 feet wide and 200 feet tall in the enroute, oceanic and terminal phases. | std | sourced | medium |
 | SVT-025 | 02177-03b#s2-3-pathways | Pathway boxes on an approach: width 700 feet or half of full scale deviation, whichever is less. | std | sourced | medium |
 | SVT-026 | 02177-03b#s2-3-pathways | Pathway boxes on an approach: height 200 feet or half of full scale vertical deviation, whichever is less. | std | sourced | medium |
@@ -682,15 +682,15 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SVT-028 | 02177-03b#s2-3-pathways | Pathway colour magenta: active GPS leg or GPS overlay. | std | sourced | medium |
 | SVT-029 | 02177-03b#s2-3-pathways | Pathway colour green: localizer course. | std | sourced | medium |
 | SVT-030 | 02177-03b#s2-3-pathways | Pathway colour white: inactive leg of the active plan. | std | sourced | medium |
-| SVT-031 | 02177-03b#s2-3-toggling-pathways-depiction | Pathways are removed when the selected navigation information is not available. | std | sourced | medium |
+| SVT-031 | 02177-03b#s2-3-toggling-pathways-depiction | Pathways go away as soon as the selected navigation source has no information to give. | std | sourced | medium |
 | SVT-032 | 02177-03b#s2-3-toggling-pathways-depiction | Pathways are not shown beyond the active leg while sequencing is suspended. | std | sourced | medium |
 | SVT-033 | 02177-03b#s2-3-toggling-pathways-depiction | Pathways are not shown on a part of a leg that would lead to intercepting it in the wrong direction. | std | sourced | medium |
 | SVT-034 | 02177-03b#s2-3-departure-and-enroute | Before the intercept of the active leg the boxes have pointers at each corner toward the active waypoint. | std | sourced | medium |
 | SVT-035 | 02177-03b#s2-3-departure-and-enroute | No pathways for a first leg that is a heading-to-altitude leg. | std | sourced | medium |
 | SVT-036 | 02177-03b#s2-3-departure-and-enroute | Closer to the leg and its altitude the number of boxes falls to a minimum of four. | std | sourced | medium |
 | SVT-037 | 02177-03b#s2-3-descent-and-approach | Climbs are not shown: the boxes stand level at the selected or programmed altitude. | std | sourced | medium |
-| SVT-038 | 02177-03b#s2-3-descent-and-approach | Descents are shown only when programmed, provided the selected altitude is lower than the programmed one. | std | sourced | medium |
-| SVT-039 | 02177-03b#s2-3-descent-and-approach | Approach with vertical guidance: level at the selected altitude until it meets the extended descent path, then along the published path to the MAP, or at the selected altitude, whichever is lower. | std | sourced | medium |
+| SVT-038 | 02177-03b#s2-3-descent-and-approach | A pathway leads downwards only along a programmed descent, and only if the selected altitude is set below the programmed one. | std | sourced | medium |
+| SVT-039 | 02177-03b#s2-3-descent-and-approach | Approach with vertical guidance: the pathway is level at the selected altitude until it meets the extended descent path; from there to the MAP it takes the lower of two, the published path or the selected altitude. | std | sourced | medium |
 | SVT-040 | 02177-03b#s2-3-descent-and-approach | ILS: magenta at the segment altitudes while GPS is the source, green along localizer and glideslope once LOC is. | std | sourced | medium |
 | SVT-041 | 02177-03b#s2-3-descent-and-approach | VOR, LOC BC and ADF approach segments approved for GPS are magenta. | std | sourced | medium |
 | SVT-042 | 02177-03b#s2-3-descent-and-approach | Heading legs and VOR final courses have no pathways. | std | sourced | medium |
@@ -716,13 +716,13 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SVT-062 | 02177-03b#s2-3-field-of-view | Navigation map option 'Field of View' (Map Settings, Map group), On or Off: two dashed lines in a V in front of the airplane mark the field of the flight display. | std | sourced | medium |
 | SVT-063 | 02177-03b#s2-5 | Without valid attitude or heading synthetic vision is off and the plain blue over brown view is shown. | std | sourced | high |
 | SVT-064 | 02177-03b#s2-5-garmin-svt-troubleshooting | Synthetic vision is off without: attitude, heading, GPS position. | std | sourced | high |
-| SVT-065 | 02177-03b#s2-5-garmin-svt-troubleshooting | Synthetic vision is off without: 4.9 arc-second terrain data, obstacle data. | std | sourced | high |
+| SVT-065 | 02177-03b#s2-5-garmin-svt-troubleshooting | Synthetic vision needs terrain data of 4.9 arc-seconds and obstacle data; it is off when one of them is missing. | std | sourced | high |
 | SVT-066 | 02177-03b#s2-5-garmin-svt-troubleshooting | Synthetic vision is off while the terrain system is not available, in test, or failed. | std | sourced | high |
 | SVT-067 | 02177-03b#s2-5-garmin-svt-troubleshooting | Synthetic vision is off when the position is outside the terrain database. | std | sourced | high |
-| SVT-068 | 02177-03b#s2-5-svt-in-reversionary-mode | After a change to reversionary mode it may take up to 30 seconds until the synthetic view appears; the plain view is shown until then. | std | sourced | high |
+| SVT-068 | 02177-03b#s2-5-svt-in-reversionary-mode | After a change to reversionary mode the plain view stands in until the synthetic one is ready, which can last up to 30 seconds. | std | sourced | high |
 | SVT-069 | 02177-03b#s2-5-svt-unusual-attitudes | Extreme pitch: a brown or blue bar at the bottom or top edge stands for the earth or the sky. | std | sourced | high |
 | SVT-070 | 02177-03b#s2-5-svt-unusual-attitudes | The blue bar is also shown when terrain fills the display. | std | sourced | high |
-| EIS-001 | 02177-03b#s3 | Engine strip at the left side of the multi-function display on every page: engine, fuel and electrical values. | std | sourced | medium |
+| EIS-001 | 02177-03b#s3 | On every page of the multi-function display the engine strip stands along the left edge, with engine, fuel and electrical values. | std | sourced | medium |
 | EIS-002 | 02177-03b#s3 | The strip is expanded with the Engine softkey (softkey 1 of the multi-function display) to pages with more values and engine assistance. | std | sourced | medium |
 | EIS-003 | 02177-03b#s3 | Green band: normal range; amber band: caution; red band: warning; white or no band: outside normal, not yet caution or warning. | std | sourced | medium |
 | EIS-004 | 02177-03b#s3 | A value in the caution or warning range flashes. | std | sourced | medium |
@@ -775,7 +775,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | EIS-052 | 02177-03b#s3-1-resetting-the-fuel-totalizer | Fuel range ring: dashed green circle, range until only the reserve is left. | std | sourced | medium |
 | EIS-053 | 02177-03b#s3-1-resetting-the-fuel-totalizer | Fuel range ring: on reserve fuel a solid amber circle. | std | sourced | medium |
 | EIS-054 | 02177-03b#s3-1-resetting-the-fuel-totalizer | The ring is shifted by the present calculated wind (toward the tail in a headwind); forecast winds are not used. | std | sourced | medium |
-| EIS-055 | 02177-03b#s3-1-resetting-the-fuel-totalizer | The ring appears on the navigation map page, the data link weather page and the inset map. | std | sourced | medium |
+| EIS-055 | 02177-03b#s3-1-resetting-the-fuel-totalizer | Three maps draw the ring: that of the navigation map page, that of the data link weather page and the inset map. | std | sourced | medium |
 | EIS-056 | 02177-03b#s3-1-enabling-disabling-the-fuel-range-ring-and-selecting-a | Map Settings, Map group, 'Fuel Range (RSV)': On or Off and the reserve time. | std | sourced | medium |
 | EIS-057 | 02177-03b#s3-1-enabling-disabling-the-fuel-range-ring-and-selecting-a | Reserve time from 00:00 to 23:59 (hours:minutes), closed with ENT. | std | sourced | medium |
 | EIS-058 | 02177-03b#s3-1-oil-pressure-and-temperature-gauges | Oil pressure pointer in the amber band: caution issued. | std | sourced | medium |
@@ -787,7 +787,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | EIS-064 | 02177-03b#fig-3-3 | Oil temperature: the scale runs from 75 to 250 degrees Fahrenheit (Figure 3-3 has no numbers here). | std | assumed | medium |
 | EIS-065 | 02177-03b#fig-3-3 | Fuel quantity: the scale runs from 0 to 29.5 gallons, where the figure has 'F' and no number; the red low band ends at 1. | std | derived | medium |
 | CNS-001 | 02177-03b#s4-1 | Radios and transponder are worked with the knobs and softkeys of both displays; receiver and microphone selection on the audio panel. | std | sourced | medium |
-| CNS-002 | 02177-03b#s4-1 | Audio panel has an intercom for pilot, copilot and passengers, a marker beacon receiver and a recorder of up to 2.5 minutes of the selected COM radio. | std | sourced | medium |
+| CNS-002 | 02177-03b#s4-1 | Built into the audio panel are an intercom for both pilots and the passengers, the receiver for marker beacons and a recorder, which holds 2.5 minutes at most of what the selected COM radio receives. | std | sourced | medium |
 | CNS-003 | 02177-03b#s4-1 | When no audio is received the noise of the radios is reduced further. | std | sourced | medium |
 | CNS-004 | 02177-03b#s4-1 | Transponder box left of the system time: code, mode, reply status. | std | sourced | medium |
 | CNS-005 | 02177-03b#s4-1-pfd-controls-and-frequency-display | NAV VOL/ID knob: volume of the NAV radio; push: station identifier audio on and off. | std | sourced | medium |
@@ -838,8 +838,8 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | CNS-054 | 02177-03b#s4-2-com-tuning-boxes | SQ in the place of the arrow: automatic squelch off, noise always heard. | std | sourced | medium |
 | CNS-055 | 02177-03b#s4-2-com-tuning-boxes | White TX in the place of the arrow while transmitting. | std | sourced | medium |
 | CNS-056 | 02177-03b#s4-2-com-tuning-boxes | White RX in the place of the arrow while receiving. | std | sourced | medium |
-| CNS-057 | 02177-03b#s4-2-com-tuning-boxes | COM range with 25-kHz spacing: 118.000 to 136.975 MHz, 760 channels. | std | sourced | medium |
-| CNS-058 | 02177-03b#s4-2-com-tuning-boxes | COM range with 8.33-kHz spacing: 118.000 to 136.990 MHz, 3040 channels, the 25-kHz names included. | std | sourced | medium |
+| CNS-057 | 02177-03b#s4-2-com-tuning-boxes | COM with 25-kHz spacing: 760 channels, the lowest 118.000 MHz, the highest 136.975 MHz. | std | sourced | medium |
+| CNS-058 | 02177-03b#s4-2-com-tuning-boxes | COM with 8.33-kHz spacing: 3040 channels, the 25-kHz names included, the lowest 118.000 MHz, the highest 136.990 MHz. | std | sourced | medium |
 | CNS-059 | 02177-03b#s4-2-com-tuning-boxes | COM volume 0 to 100 % with the knob, clockwise louder; the value stands in place of the standby frequencies ("35% VOL") and stays two seconds after the last change. | std | sourced | medium |
 | CNS-060 | 02177-03b#s4-2-auto-tuning-a-com-frequency-for-a-nearby-airport-from-the | Frequencies can be loaded from the nearest airports window of the flight display. | std | sourced | medium |
 | CNS-061 | 02177-03b#s4-2-auto-tuning-the-com-frequency | Frequencies can be loaded from 'WPT - Airport Information'. | std | sourced | medium |
@@ -872,7 +872,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | CNS-088 | 02177-03b#tab-4-1 | VOR or ILS/LOC approach activated, source NAV1 or NAV2: approach frequency into the active field of NAV1 and NAV2, the former active frequencies into standby. | std | sourced | medium |
 | CNS-089 | 02177-03b#tab-4-1 | VOR or ILS/LOC approach loaded or activated, source GPS: approach frequency into the active field of NAV1 and NAV2, the former active frequencies into standby. | std | sourced | medium |
 | CNS-090 | 02177-03b#tab-4-1 | Source GPS and the approach frequency already in standby: that radio exchanges standby and active. | std | sourced | medium |
-| CNS-091 | 02177-03b#s4-3-auto-tuning-nav-frequencies-on-approach-activation | ILS/LOC approach activated with GPS as source: the source changes to LOC when the final course is intercepted, within 15 nm of the FAF. | std | sourced | medium |
+| CNS-091 | 02177-03b#s4-3-auto-tuning-nav-frequencies-on-approach-activation | ILS/LOC approach activated with GPS as source: LOC becomes the source when the aircraft meets the final course no more than 15 nm from the FAF. | std | sourced | medium |
 | CNS-092 | 02177-03b#s4-3-marker-beacon-receiver | Marker annunciations do not depend on marker audio and cannot be turned off. | std | sourced | medium |
 | CNS-093 | 02177-03b#s4-3-marker-beacon-receiver | Marker audio has the states selected, muted, deselected. | std | sourced | medium |
 | CNS-094 | 02177-03b#s4-3-marker-beacon-receiver | MKR/MUTE pressed while a marker is received: audio muted until the next marker, lamp lit, annunciation unaffected. | std | sourced | medium |
@@ -890,7 +890,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | CNS-126 | 02177-03b#s4-4-standby-mode-manual | Standby: powered, codes can be entered, no replies and no squitters; code and STBY white. | std | sourced | medium |
 | CNS-127 | 02177-03b#s4-4-standby-mode-manual | Standby: ident is refused. | std | sourced | medium |
 | CNS-128 | 02177-03b#s4-4-manual-on-mode | On: replies and squitters without altitude; code and On green in the air, white on the ground. | std | sourced | medium |
-| CNS-129 | 02177-03b#s4-4-manual-on-mode | On the ground (On or ALT): no replies to mode A, mode C and mode S all-call interrogations. | std | sourced | medium |
+| CNS-129 | 02177-03b#s4-4-manual-on-mode | On the ground (On or ALT) the transponder leaves all-call interrogations unanswered, those of mode A, of mode C and of mode S. | std | sourced | medium |
 | CNS-130 | 02177-03b#s4-4-altitude-mode | ALT: replies and squitters with pressure altitude; code and ALT green in the air, white on the ground. | std | sourced | medium |
 | CNS-131 | 02177-03b#s4-4-reply-status | White R in the reply field, for a moment, at each reply to an interrogation. | std | sourced | medium |
 | CNS-132 | 02177-03b#s4-4-vfr-code | VFR softkey: preset code 1200 at once; pressed again: the former code. | std | sourced | medium |
@@ -914,10 +914,10 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | CNS-150 | 02177-03b#s4-5-enabling-disabling-3d-audio | 'Aux - System Setup 2', box 'Audio Configuration': Pilot 3D Audio, Copilot 3D Audio, Off or On. | std | sourced | low |
 | CNS-151 | 02177-03b#s4-5-swapping-left-right-audio | 'Audio Configuration': Pilot L-R Swap, Copilot L-R Swap, Off or On. | std | sourced | low |
 | CNS-152 | 02177-03b#s4-5-speaker | Speaker audio is muted while transmitting. | std | sourced | low |
-| CNS-153 | 02177-03b#s4-5-speaker | Autopilot, traffic and altitude alerts are always heard on the speaker, even when it is off. | std | sourced | low |
+| CNS-153 | 02177-03b#s4-5-speaker | Switching the speaker off does not silence the alerts of the autopilot, of the traffic system and for altitude; it sounds them all the same. | std | sourced | low |
 | CNS-154 | 02177-03b#s4-5-passenger-address-pa-mode | Passenger address on: every selected COM microphone inactive and all COM frequencies white; they return when it is turned off. | std | sourced | low |
 | CNS-155 | 02177-03b#s4-5-intercom | Intercom lamps white; blue when connected wirelessly to a recording device. | std | sourced | low |
-| CNS-156 | 02177-03b#s4-5-intercom | Pilot and copilot always hear the selected aircraft audio, whatever the intercom keys. | std | sourced | low |
+| CNS-156 | 02177-03b#s4-5-intercom | No intercom key ever cuts a pilot, left or right, off from the aircraft audio that is selected. | std | sourced | low |
 | CNS-157 | 02177-03b#s4-5-intercom | Every active intercom position hears aircraft audio. | std | sourced | low |
 | CNS-158 | 02177-03b#s4-5-intercom | Active intercom positions hear each other. | std | sourced | low |
 | CNS-159 | 02177-03b#s4-5-intercom | Passengers always hear each other. | std | sourced | low |
@@ -959,7 +959,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | CNS-196 | 02177-03b#s4-7-reversionary-mode | DISPLAY BACKUP button selects reversionary mode. | std | sourced | medium |
 | MAP-001 | 02177-03b#s5-1 | A navigation mode annunciation tells which sensor gives the course data (for example GPS, VOR) and, for GPS, the phase of the flight plan. Phases: Departure `DPRT`, Terminal `TERM`, Enroute `ENR`, Oceanic `OCN`, RNAV approach `LNAV`, `LNAV+V`, `L/VNAV`, `LP`, `LP+V`, `LPV`, visual approach `VISUAL`, missed approach `MAPR` | std | sourced | medium |
 | MAP-002 | 02177-03b#s5-1 | The PFD can show a small version of the navigation map in one of two places: the Inset Map or the HSI Map; either is called the PFD Map | std | sourced | medium |
-| MAP-003 | 02177-03b#s5-1 | The Inset Map is in the lower left corner of the PFD; in reversionary mode it is in the lower right corner | std | sourced | medium |
+| MAP-003 | 02177-03b#s5-1 | The Inset Map stands at the bottom left of the PFD, in reversionary mode at the bottom right | std | sourced | medium |
 | MAP-004 | 02177-03b#s5-1 | The HSI Map is drawn in the centre of the HSI | std | sourced | medium |
 | MAP-005 | 02177-03b#s5-1 | PFD softkeys: `Map/HSI`, then `Layout`, then `Inset Map` or `HSI Map` shows the PFD Map in that place | std | sourced | medium |
 | MAP-006 | 02177-03b#s5-1 | PFD softkeys: `Map/HSI`, `Layout`, `Map Off` removes the PFD Map | std | sourced | medium |
@@ -969,9 +969,9 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | MAP-010 | 02177-03b#s5-1 | An aircraft icon stands on the map at the calculated present position | std | sourced | medium |
 | MAP-011 | 02177-03b#s5-1 | The active leg of the flight plan is a magenta line, the other legs are white | std | sourced | medium |
 | MAP-012 | 02177-03b#s5-1 | There are 28 map ranges, from 250 feet to 1000 nm | std | sourced | medium |
-| MAP-013 | 02177-03b#s5-1 | The range is the distance from the aircraft icon to the range ring, about half the distance to the top edge of the map. It is written on the upper left part of the ring | std | sourced | medium |
+| MAP-013 | 02177-03b#s5-1 | The range counts from the aircraft icon as far as the range ring, which is about halfway to the top edge of the map. It is written on the upper left part of the ring | std | sourced | medium |
 | MAP-014 | 02177-03b#s5-1 | On any map, joystick counter-clockwise zooms in (-, range smaller), clockwise zooms out (+, range larger); one click is one range step | std | sourced | medium |
-| MAP-015 | 02177-03b#s5-1 | The windows `Direct To`, `Flight Plan`, `Procedures` and `Nearest Airports` open in the lower right corner of the PFD | std | sourced | medium |
+| MAP-015 | 02177-03b#s5-1 | At the bottom right of the PFD open the windows `Direct To`, `Flight Plan`, `Procedures` and `Nearest Airports` | std | sourced | medium |
 | MAP-016 | 02177-03b#s5-1 | Only one of these windows is shown at a time in that PFD corner: `Direct To`, `Flight Plan`, `Procedures`, `Nearest Airports`, `References` | std | sourced | medium |
 | MAP-017 | 02177-03b#s5-1 | The PFD shows on the HSI the navigation mode and a current track indicator (magenta diamond on the compass rose), with either map layout | std | sourced | medium |
 | MAP-018 | 02177-03b#s5-1 | With the HSI Map on, the CDI is a horizontal bar in a box above the rose, with the source (`GPS`) at its left and the phase (`TERM`) at its right | std | sourced | medium |
@@ -980,7 +980,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | MAP-021 | 02177-03b#s5-1 | The navigation map shows: navigation data bar and page title at the top centre, orientation label at the upper left, range on the ring, active leg, aircraft icon, aviation, geographic, topographic and hazard data | std | sourced | medium |
 | MAP-022 | 02177-03b#s5-1-pfd-navigation-status-box-and-mfd-data-bar | Navigation status box, top centre of the PFD: two fields. Left: the active leg (one waypoint for a direct-to, `FROM symbol TO` for a leg) or a flight plan annunciation | std | sourced | medium |
 | MAP-023 | 02177-03b#s5-1-pfd-navigation-status-box-and-mfd-data-bar | A turn annunciation in the left field has the form `Turn right to 021˚ in 8 seconds` | std | sourced | medium |
-| MAP-024 | 02177-03b#s5-1-pfd-navigation-status-box-and-mfd-data-bar | Right field of the status box: distance `DIS` and bearing `BRG` to the next waypoint, or a flight plan annunciation such as `TOD within 1 minute` | std | sourced | medium |
+| MAP-024 | 02177-03b#s5-1-pfd-navigation-status-box-and-mfd-data-bar | Right field of the status box: how far away (`DIS`) and in which direction (`BRG`) the next waypoint is, or a flight plan annunciation such as `TOD within 1 minute` | std | sourced | medium |
 | MAP-025 | 02177-03b#s5-1-pfd-navigation-status-box-and-mfd-data-bar | Status box symbol, active leg: a magenta arrow to the right, about 25 x 11 px, between the two waypoints | std | sourced | medium |
 | MAP-026 | 02177-03b#s5-1-pfd-navigation-status-box-and-mfd-data-bar | Status box symbol, direct-to: a magenta letter D with an arrow through it to the right, about 23 x 15 px | std | sourced | medium |
 | MAP-027 | 02177-03b#s5-1-pfd-navigation-status-box-and-mfd-data-bar | Status box symbol, right procedure turn (27 x 11 px): magenta line with a small square for the fix near its left end; from the middle a loop goes up to the right and comes back to the line; the loop is above the line | std | assumed | medium |
@@ -1018,13 +1018,13 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | MAP-059 | 02177-03b#s5-1-pfd-navigation-status-box-and-mfd-data-bar | Data bar item `TRK` track | std | sourced | medium |
 | MAP-060 | 02177-03b#s5-1-pfd-navigation-status-box-and-mfd-data-bar | Data bar item `VSR` vertical speed required | std | sourced | medium |
 | MAP-061 | 02177-03b#s5-1-pfd-navigation-status-box-and-mfd-data-bar | Data bar item `XTK` cross-track error | std | sourced | medium |
-| MAP-062 | 02177-03b#s5-1-pfd-navigation-status-box-and-mfd-data-bar | `MSA` is the highest grid minimum off-route altitude inside a 10 mile square around the aircraft, aligned to the cardinal directions; it gives 1,000 ft separation, 2,000 ft in designated mountainous terrain in the U.S. | std | sourced | medium |
+| MAP-062 | 02177-03b#s5-1-pfd-navigation-status-box-and-mfd-data-bar | `MSA` is the highest grid minimum off-route altitude inside a 10 mile square around the aircraft, aligned to the cardinal directions; it stays 1,000 ft clear of the ground, and in the U.S. 2,000 ft where the terrain is designated as mountainous | std | sourced | medium |
 | MAP-063 | 02177-03b#s5-1-pfd-navigation-status-box-and-mfd-data-bar | Without grid altitude data in the database there is no `MSA` value | std | sourced | medium |
 | MAP-064 | 02177-03b#s5-1-changing-a-field-in-the-mfd-navigation-data-bar | The fields are changed on the page `Aux - System Setup 1`, box `MFD Data Bar Fields`: push the FMS knob for a flashing cursor, large knob chooses the field number, small knob opens and scrolls the list, `ENT` accepts | std | sourced | medium |
 | MAP-065 | 02177-03b#s5-1-changing-a-field-in-the-mfd-navigation-data-bar | Softkey `Defaults` on that page sets all fields to the default | std | sourced | medium |
 | MAP-066 | 02177-03b#s5-2 | Most maps can show: airports, navaids, user waypoints, airspaces, airways, land data with names; map range; wind; orientation; icons of enabled features; aircraft icon; obstacles; map pointer information; fuel range ring; flight plan legs; track vector; terrain; topographic scale | std | sourced | medium |
 | MAP-067 | 02177-03b#s5-2 | The map rules of this section hold for: all `Map` pages, all `WPT` pages, `Aux - Trip Planning`, all `FPL` pages, all `NRST` pages, the `Direct To` window, the PFD maps and the procedure loading pages | std | sourced | medium |
-| MAP-068 | 02177-03b#s5-2-map-orientation | The orientation is written in the upper left corner of the map | std | sourced | medium |
+| MAP-068 | 02177-03b#s5-2-map-orientation | The map tells its orientation at the top left | std | sourced | medium |
 | MAP-069 | 02177-03b#s5-2-map-orientation | Orientation `North up` (label `NORTH UP`): top of the map is north; this is the default | std | sourced | medium |
 | MAP-070 | 02177-03b#s5-2-map-orientation | Orientation `Track up` (label `TRK UP`): top of the map is the current ground track | std | sourced | medium |
 | MAP-071 | 02177-03b#s5-2-map-orientation | Orientation `Heading up` (label `HDG UP`): top of the map is the current heading | std | sourced | medium |
@@ -1043,8 +1043,8 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | MAP-085 | 02177-03b#s5-2-enabling-disabling-north-up-above-and-selecting-the-minimum | `North Up Above` is set in two steps: `On`/`Off`, `ENT` moves the cursor to the range field, small knob chooses the range, `ENT` | std | sourced | medium |
 | MAP-086 | 02177-03b#s5-2-auto-zoom | With auto zoom on, the word `AUTO` stands over the range in the range box | std | sourced | medium |
 | MAP-087 | 02177-03b#s5-2-auto-zoom | Auto zoom sets the smallest range that shows the active waypoint clearly | std | sourced | medium |
-| MAP-088 | 02177-03b#s5-2-auto-zoom | Turning the joystick overrides auto zoom. The override ends when the active waypoint changes, a terrain or traffic alert occurs, the aircraft takes off, or the time-out runs out | std | sourced | medium |
-| MAP-089 | 02177-03b#s5-2-auto-zoom | Auto zoom is suspended while the map pointer is active | std | sourced | medium |
+| MAP-088 | 02177-03b#s5-2-auto-zoom | Turning the joystick sets auto zoom aside. It comes back with a new active waypoint, with a terrain or traffic alert, at takeoff, or when the time-out runs out | std | sourced | medium |
+| MAP-089 | 02177-03b#s5-2-auto-zoom | As long as the map pointer is out, auto zoom rests | std | sourced | medium |
 | MAP-090 | 02177-03b#s5-2-auto-zoom | On a terrain caution or warning all maps go to the smallest range that shows the possible impact areas | std | sourced | medium |
 | MAP-091 | 02177-03b#s5-2-auto-zoom | On a new traffic advisory every map that shows traffic advisories goes to the smallest range that shows the advisory | std | sourced | medium |
 | MAP-092 | 02177-03b#s5-2-auto-zoom | When the terrain or traffic alert ends, the map goes back to the auto zoom range for the active waypoint | std | sourced | medium |
@@ -1058,14 +1058,14 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | MAP-100 | 02177-03b#s5-2-map-panning | Panning can: show parts outside the range, highlight and select places, show data of an airport, navaid or user waypoint, designate places for the flight plan, create user waypoints, measure, and show obstacle, airspace and airway data | std | sourced | medium |
 | MAP-101 | 02177-03b#s5-2-map-panning | While panning, a box at the top of the map gives latitude and longitude of the pointer, bearing and distance from the aircraft, and ground elevation: labels `DIS`, `BRG`, `ELEV` | std | sourced | medium |
 | MAP-102 | 02177-03b#s5-2-map-panning | After about 60 seconds without pointer movement the map goes back to the aircraft position and the pointer goes away | std | sourced | medium |
-| MAP-103 | 02177-03b#s5-2-map-panning | With the pointer on an object, the name of the object is highlighted even if the map did not show the name, and its data is displayed | std | sourced | medium |
+| MAP-103 | 02177-03b#s5-2-map-panning | An object under the pointer has its name highlighted, also a name that the map had left out, and its data is displayed | std | sourced | medium |
 | MAP-104 | 02177-03b#s5-2-map-panning | Moving the joystick moves the pointer; the map moves when the pointer goes past its edge; a second push of the joystick removes the pointer and centres the map on the aircraft | std | sourced | medium |
 | MAP-105 | 02177-03b#s5-2-reviewing-information-for-an-airport-navaid-or-user-waypoint | `ENT` with the pointer on a waypoint opens the information page of the waypoint; `Go Back` softkey, `CLR` or `ENT` returns to the navigation map | std | sourced | medium |
-| MAP-106 | 02177-03b#s5-2-reviewing-information-for-an-airport-navaid-or-user-waypoint | When the pointer crosses an airspace boundary, the boundary is highlighted and a box beside the pointer gives name, class, ceiling and floor in feet MSL | std | sourced | medium |
+| MAP-106 | 02177-03b#s5-2-reviewing-information-for-an-airport-navaid-or-user-waypoint | An airspace boundary under the pointer is highlighted, and a box beside the pointer gives name, class, ceiling and floor in feet MSL | std | sourced | medium |
 | MAP-107 | 02177-03b#s5-2-reviewing-information-for-a-special-use-or-controlled | `ENT` with the pointer on open ground inside an airspace opens an options menu with `Review Airspaces` highlighted; `ENT` opens the window `Information` for the airspace; FMS knob, `CLR` or `ENT` closes it | std | sourced | medium |
 | MAP-108 | 02177-03b#s5-2-measuring-bearing-and-distance-between-any-two-points | `Measure Bearing/Distance` is in the page menu of the navigation map and of the IFR/VFR chart map pages only | std | sourced | medium |
 | MAP-109 | 02177-03b#s5-2-measuring-bearing-and-distance | Measuring starts with the measure pointer at the aircraft position. The joystick moves it; a dashed line joins the start point and the pointer | std | sourced | medium |
-| MAP-110 | 02177-03b#s5-2-measuring-bearing-and-distance | While measuring, a window at the top of the map gives latitude/longitude, bearing, distance and elevation for the pointer | std | sourced | medium |
+| MAP-110 | 02177-03b#s5-2-measuring-bearing-and-distance | While measuring, a window along the top edge of the map tells of the pointer: latitude/longitude, bearing, distance and elevation | std | sourced | medium |
 | MAP-111 | 02177-03b#s5-2-measuring-bearing-and-distance-between-any-two-points | `ENT` while measuring moves the start point to the pointer | std | sourced | medium |
 | MAP-112 | 02177-03b#s5-2-measuring-bearing-and-distance-between-any-two-points | Measuring ends with a push of the joystick, or with `Stop Measuring` in the page menu and `ENT` | std | sourced | medium |
 | MAP-113 | 02177-03b#s5-2-topography | All maps can show topographic colours by land elevation, as on a sectional chart | std | sourced | medium |
@@ -1096,7 +1096,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | MAP-138 | 02177-03b#tab-5-2 | River/Lake: solid blue; default 75 nm, maximum 100 nm | std | sourced | medium |
 | MAP-139 | 02177-03b#s5-2-land-symbols | Latitude/Longitude (`LAT/LON`): thin blue lines with the value in blue, form `N 39°10.00'`; default 1 nm, maximum 1000 nm | std | sourced | medium |
 | MAP-140 | 02177-03b#tab-5-3 | Large Airport (longest runway ≥ 8100 ft): default 100 nm, maximum 1000 nm | std | sourced | medium |
-| MAP-141 | 02177-03b#tab-5-3 | Medium Airport (8100 ft > longest runway ≥ 5000 ft, or longest runway < 5000 ft with control tower): default 50 nm, maximum 400 nm | std | sourced | medium |
+| MAP-141 | 02177-03b#tab-5-3 | Medium Airport (longest runway shorter than 8100 ft and not shorter than 5000 ft; with a control tower also one shorter than 5000 ft): default 50 nm, maximum 400 nm | std | sourced | medium |
 | MAP-142 | 02177-03b#tab-5-3 | Small Airport (longest runway < 5000 ft without control tower): default 25 nm, maximum 150 nm. A small airport is the ring of MAP-144 | std | sourced | medium |
 | MAP-143 | 02177-03b#s5-2-aviation-symbols | Airport symbols of the table, on the map discs of 16 px (02177-03b#fig-5-83): magenta (#9D4389) and blue (#3E7EC8), each with a runway line, and both again with four short bars at the top, bottom, left and right (23 px in all). Blue: with control tower; magenta: without. The four bars: services available (02246-01t#fig-map-symbols-airports, 02246-01t#fig-map-symbols-airports-2) | std | sourced | medium |
 | MAP-144 | 02177-03b#s5-2-map-display-symbols | Further airport symbols of the table: magenta disc with a white `R`, `H` or `?`; magenta ring whose middle is transparent, so that the map shows in it, with and without the four bars. The ring is a small airport (MAP-142), with bars one that has services; it says nothing about the surface (02246-01t#fig-map-symbols-airports, 02246-01t#fig-map-symbols-airports-2) | std | sourced | medium |
@@ -1162,10 +1162,10 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | MAP-204 | 02177-03b#s5-2-map-display-symbols | Map pointer symbol: white arrow with black rim, tip at the upper left, about 22 px | std | sourced | medium |
 | MAP-205 | 02177-03b#s5-2-map-display-symbols | Measuring pointer symbol: the same arrow with a black box below it and the letters `SEL REF` in white | std | sourced | medium |
 | MAP-206 | 02177-03b#s5-2-map-display-symbols | No-heading aircraft icon: a grey disc with a dark centre, about 37 px; replaces the icon when the position is valid and the heading is not | std | sourced | medium |
-| MAP-207 | 02177-03b#tab-5-7 | Dead reckoning icon: the letters `DR` in amber over the aircraft icon when the GPS solution is invalid | std | sourced | medium |
+| MAP-207 | 02177-03b#tab-5-7 | Dead reckoning icon: without a valid GPS solution the aircraft icon has the letters `DR` over it in amber | std | sourced | medium |
 | MAP-208 | 02177-03b#s5-2-track-vector | Track vector: solid cyan line from the aircraft to the predicted place | std | sourced | medium |
 | MAP-209 | 02177-03b#s5-2-track-vector | Track vector times: 30 sec, 60 sec (default), 2 min, 5 min, 10 min, 20 min | std | sourced | medium |
-| MAP-210 | 02177-03b#s5-2-track-vector | At 30 and 60 seconds the track vector shows up to 90 degrees of a turn; at 2, 5, 10 and 20 minutes it is always straight | std | sourced | medium |
+| MAP-210 | 02177-03b#s5-2-track-vector | Set to 30 or 60 seconds, the track vector bends with a turn, through 90 degrees at most; set to 2, 5, 10 or 20 minutes it is always straight | std | sourced | medium |
 | MAP-211 | 02177-03b#s5-2-selected-altitude-intercept-arc | Selected altitude intercept arc: cyan arc across the track where the aircraft will reach the selected altitude, only while it climbs or descends | std | sourced | medium |
 | MAP-212 | 02177-03b#s5-2-wind-vector-on-mfd | Wind vector, upper right of the MFD map: a box with a white arrow in the direction the wind moves to, and the speed in `KT`; shown for wind of 1 kt or more | std | sourced | medium |
 | MAP-213 | 02177-03b#s5-2-wind-vector-on-mfd | No wind vector until the aircraft moves, and none on the waypoint information pages | std | sourced | medium |
@@ -1175,9 +1175,9 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | MAP-217 | 02177-03b#s5-2-fuel-range-ring | The reserve time is the time field of `Fuel Range (RSV)`; the figure shows 0+45 | std | sourced | medium |
 | MAP-218 | 02177-03b#s5-2-fuel-range-ring | The time to reserve fuel stands at the dashed ring in the form `02h 47m`, green | std | sourced | medium |
 | MAP-219 | 02177-03b#s5-2-field-of-view-svt | `Field of View`: two dashed lines in a V ahead of the aircraft symbol at the sides of the synthetic view; only with synthetic vision | std | sourced | medium |
-| MAP-220 | 02177-03b#s5-8-dead-reckoning | Dead reckoning (DR) works only in the enroute and oceanic phases; in all others an invalid GPS solution gives `NO GPS POSITION` on the map, and the system stops using GPS | std | sourced | medium |
+| MAP-220 | 02177-03b#s5-8-dead-reckoning | Dead reckoning (DR) works only in the enroute and oceanic phases. In any other phase, once the GPS solution is invalid, the map says `NO GPS POSITION` and GPS is not used any more | std | sourced | medium |
 | MAP-221 | 02177-03b#s5-8-dead-reckoning | In DR the position is worked out from the last known position with airspeed and heading | std | sourced | medium |
-| MAP-222 | 02177-03b#s5-8-dead-reckoning | DR sign on the PFD: `DR` in amber on the HSI, below and to the left of the aircraft symbol | std | sourced | medium |
+| MAP-222 | 02177-03b#s5-8-dead-reckoning | DR sign on the PFD: an amber `DR` on the HSI, left of the aircraft symbol and lower than it | std | sourced | medium |
 | MAP-223 | 02177-03b#s5-8-dead-reckoning | DR sign on maps: `DR` in amber over the aircraft symbol | std | sourced | medium |
 | MAP-224 | 02177-03b#s5-8-dead-reckoning | In DR the CDI deviation bar is amber; it is removed after 20 minutes in DR | std | sourced | medium |
 | MAP-225 | 02177-03b#s5-8-dead-reckoning | The autopilot stays coupled in DR as long as there is lateral deviation (20 min) | std | sourced | medium |
@@ -1210,7 +1210,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | WPT-018 | 02177-03b#s5-3-airport-information | Usage type is one of `Public`, `Military`, `Private`, `Heliport` | std | sourced | low |
 | WPT-019 | 02177-03b#s5-3-airport-information | Runway surface is one of `Hard`, `Turf`, `Sealed`, `Gravel`, `Dirt`, `Soft`, `Unknown`, `Water` | std | sourced | low |
 | WPT-020 | 02177-03b#s5-3-airport-information | Runway lighting is one of `No Lights`, `Part Time`, `Full Time`, `Unknown`, or the frequency of pilot-controlled lighting | std | sourced | low |
-| WPT-021 | 02177-03b#s5-3-airport-information | Availability of a frequency: `TX` transmit only, `RX` receive only, `PT` part time, `i` additional information | std | sourced | low |
+| WPT-021 | 02177-03b#s5-3-airport-information | How a frequency can be used: `TX` for sending only, `RX` for receiving only, `PT` during a part of the time, `i` with more information | std | sourced | low |
 | WPT-022 | 02177-03b#tab-5-8 | Names of communication frequencies: `Approach`, `Arrival`, `ASOS`, `ATIS`, `AWOS`, `Center`, `Class B`, `Class C`, `Clearance`, `Control`, `CTA`, `Departure`, `FSS`, `Gate`, `Ground`, `Helicopter`, `Multicom`, `Other`, `Pre-Taxi`, `Radar`, `Ramp`, `Terminal`, `TMA`, `Tower`, `TRSA`, `Unicom` | std | sourced | low |
 | WPT-023 | 02177-03b#s5-3-airport-information | Additional information can go with: `Approach`, `Arrival`, `Class B`, `Class C`, `CTA`, `Departure`, `Terminal`, `TMA`, `TRSA` | std | sourced | low |
 | WPT-024 | 02177-03b#tab-5-8 | Names of navigation frequencies: `ILS`, `LOC` | std | sourced | low |
@@ -1239,7 +1239,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | WPT-049 | 02177-03b#s5-3-viewing-runway-information-for-a-specific-airport | The nearest airports are filtered by minimum runway length and surface; defaults 3000 feet (914 meters) and `Hard Only` | std | sourced | low |
 | WPT-050 | 02177-03b#s5-3-selecting-nearest-airport-surface-and-minimum-runway-length | `Aux - System Setup 1`, box `Nearest Airport`: `Runway Surface` with `Any`, `Hard Only`, `Hard/ Soft`, `Water` | std | sourced | low |
 | WPT-051 | 02177-03b#s5-3-selecting-nearest-airport-surface-and-minimum-runway-length | Box `Nearest Airport`: `Minimum Length` 0 to 25,000 feet | std | sourced | low |
-| WPT-052 | 02177-03b#s5-3-waypoint-information | Information pages for intersections, VORs, NDBs, VRPs and user waypoints show a map, the identifier and the location | std | sourced | low |
+| WPT-052 | 02177-03b#s5-3-waypoint-information | The page of an intersection, a VOR, an NDB, a VRP or a user waypoint shows it on a map, with its identifier and where it lies | std | sourced | low |
 | WPT-053 | 02177-03b#s5-3-waypoint-information | An intersection page also shows the nearest VOR, which need not be the VOR that defines the intersection | std | sourced | low |
 | WPT-054 | 02177-03b#s5-3-waypoint-information | VOR and NDB pages also show the frequency and the nearest airport | std | sourced | low |
 | WPT-055 | 02177-03b#s5-3-waypoint-information | The user waypoint page also shows the reference type, the temporary state, the comment and a list of user waypoints | std | sourced | low |
@@ -1312,13 +1312,13 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | ASP-019 | 02177-03b#s5-4-viewing-nearest-airspace-information | Box `Frequencies`: type, availability or info sign, frequency; it can be loaded | std | sourced | low |
 | ASP-020 | 02177-03b#s5-4-viewing-nearest-airspace-information | The map of the page draws the selected airspace heavier than the others, with a white box holding its name, class and limits in black | std | sourced | low |
 | ASP-021 | 02177-03b#s5-4-selecting-and-viewing-an-airspace-alert-with-its-associated | The cursor goes to `Airspace Alerts` by softkey `Alerts`, push of the knob, or page menu `Select Alerts Window` | std | sourced | low |
-| ASP-022 | 02177-03b#s5-4-smart-airspace | Smart airspace: a boundary is drawn normally when the aircraft altitude is within 1100 feet of the vertical limits of the airspace, otherwise subdued | std | sourced | low |
+| ASP-022 | 02177-03b#s5-4-smart-airspace | Smart airspace: a boundary is drawn normally while no more than 1100 feet lie between the altitude of the aircraft and the vertical limits of the airspace, otherwise subdued | std | sourced | low |
 | ASP-023 | 02177-03b#s5-4-smart-airspace | Smart airspace does not look at the lateral position | std | sourced | low |
 | ASP-024 | 02177-03b#s5-4-turning-smart-airspace-on-or-off | `Smart Airspace` is `On`/`Off` in the group `Airspace` of `Map Settings` | std | sourced | low |
 | FPL-001 | 02177-03b#s5-5 | A flight plan is built from single waypoints, airways, departures, arrivals and approaches, on the MFD or the PFD | std | sourced | medium |
 | FPL-002 | 02177-03b#s5-5 | An active direct-to is shown in the box `Active Flight Plan` above the list | std | sourced | medium |
 | FPL-003 | 02177-03b#tab-5-10 | Map symbol, course leg now flown: magenta line, 5 px | std | sourced | medium |
-| FPL-004 | 02177-03b#tab-5-10 | Map symbol, future course leg in the current phase of flight: white line, 5 px | std | sourced | medium |
+| FPL-004 | 02177-03b#tab-5-10 | Map symbol, course leg still ahead in the phase that is being flown: white line, 5 px | std | sourced | medium |
 | FPL-005 | 02177-03b#tab-5-10 | Map symbol, course leg already flown, or future leg outside the current phase: thin white line, 3 px, greyer | std | sourced | medium |
 | FPL-006 | 02177-03b#s5-5 | Phases that set the line width: departure, enroute, arrival, approach, missed approach | std | sourced | medium |
 | FPL-007 | 02177-03b#s5-5 | Map symbol, heading leg now flown: magenta arrowheads along the path, 14 x 7 px, one each 32 px | std | sourced | medium |
@@ -1336,7 +1336,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | FPL-019 | 02177-03b#s5-5 | The label of the active waypoint is magenta on dark with a white frame; the other waypoints of the plan have black letters on a white plate | std | sourced | medium |
 | FPL-020 | 02177-03b#s5-5 | Turn anticipation is worked out for a bank of 15°, up to 30° is possible; pilot cues begin 10 seconds before the turn, flash and count down (said in 02177-03b#when-does-turn-anticipation-begin) | std | sourced | medium |
 | FPL-021 | 02177-03b#s5-5-direct-to-navigation | The direct-to key opens the window `Direct To` on the display where it is pressed | std | sourced | medium |
-| FPL-022 | 02177-03b#s5-5-direct-to-navigation | Activating a direct-to sets a course line from the present position to the waypoint; guidance goes on until a new direct-to or plan replaces it or it is cancelled | std | sourced | medium |
+| FPL-022 | 02177-03b#s5-5-direct-to-navigation | A direct-to, once activated, draws a course to the waypoint from where the aircraft is; guidance goes on until another direct-to or a plan takes its place or it is cancelled | std | sourced | medium |
 | FPL-023 | 02177-03b#s5-5-direct-to-navigation | MFD window `Direct To`: box `Ident, Facility, City`; box `VNV` with altitude and along track offset; box `Map`; box `Location` with bearing and distance; box `Course`; buttons `Activate?` and `Hold?` | std | sourced | medium |
 | FPL-024 | 02177-03b#s5-5-direct-to-navigation | PFD window `Direct To`: identifier, symbol, city; facility; `ALT` and `Offset`; `BRG`, `DIS`; `CRS`; `Activate?` and `Hold?` | std | sourced | medium |
 | FPL-025 | 02177-03b#s5-5-direct-to-navigation | Any waypoint of the database or of the active plan can be the direct-to waypoint | std | sourced | medium |
@@ -1411,7 +1411,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | FPL-094 | 02177-03b#s5-5-adding-a-waypoint-to-a-flight-plan | In a plan the small knob clockwise opens a blank `Waypoint Information`, counter-clockwise opens it with the submenu | std | sourced | medium |
 | FPL-095 | 02177-03b#s5-5-creating-and-adding-user-waypoints-to-a-flight-plan-using | With the pointer on the flight plan map, softkey `LD WPT` or page menu `Load Waypoint` makes a user waypoint `MAPxxx` with the next free number and puts it in the plan | std | sourced | medium |
 | FPL-096 | 02177-03b#s5-5-removing-waypoints | Some waypoints of the final approach segment (FAF, MAP) cannot be removed alone: window `Invalid flight plan modification` | std | sourced | medium |
-| FPL-097 | 02177-03b#s5-5-removing-waypoints | If the end waypoint of the active leg is removed, an off-route direct-to to the removed waypoint is made and activated | std | sourced | medium |
+| FPL-097 | 02177-03b#s5-5-removing-waypoints | Removing the waypoint to which the active leg leads makes an off-route direct-to to that same waypoint and activates it | std | sourced | medium |
 | FPL-098 | 02177-03b#s5-5-removing-an-individual-waypoint-from-a-flight-plan | Removing: `CLR` on the waypoint opens `Remove XXXXX?` with `OK` highlighted; `ENT` removes; `CLR` or `Cancel` with `ENT` does not | std | sourced | medium |
 | FPL-099 | 02177-03b#s5-5-fly-over-waypoints | Waypoints of the enroute segment can be fly-by or fly-over | std | sourced | medium |
 | FPL-100 | 02177-03b#s5-5-fly-over-waypoints | If the geometry does not allow a fly-by, the system makes the waypoint fly-over by itself; that waypoint does not get the fly-over symbol | std | sourced | medium |
@@ -1422,7 +1422,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | FPL-105 | 02177-03b#s5-5-flight-plan-airways | Airways can be added, removed, collapsed and expanded | std | sourced | medium |
 | FPL-106 | 02177-03b#s5-5-flight-plan-airways | After a database update each airway is loaded again from entry waypoint, airway and exit waypoint | std | sourced | medium |
 | FPL-107 | 02177-03b#s5-5-flight-plan-airways | That update fails if airway, entry or exit is missing, if entry or exit no longer fits the airway or its direction, or if the plan would be too long. Then the waypoints become ordinary waypoints and an alert is given | std | sourced | medium |
-| FPL-108 | 02177-03b#s5-5-adding-airways | An airway can be added only after an existing waypoint of the plan that is on it and is not part of an arrival or approach | std | sourced | medium |
+| FPL-108 | 02177-03b#s5-5-adding-airways | An airway can be added only behind a waypoint that lies on it and is already in the plan, outside any arrival or approach | std | sourced | medium |
 | FPL-109 | 02177-03b#s5-5-flight-plan-airways | The system proposes an airway from the selected waypoint and the rest of the plan | std | sourced | medium |
 | FPL-110 | 02177-03b#s5-5-flight-plan-airways | Page `FPL - Select Airway`: map with a preview of the airway at the left; boxes `Entry`, `Airway`, `Exit`, `Sequence` at the right; button `Load?` | std | sourced | medium |
 | FPL-111 | 02177-03b#s5-5-adding-an-airway-to-a-flight-plan | MFD: cursor below the entry waypoint, small knob one click clockwise, softkey `LD AIRWY`; or page menu `Load Airway` (MFD and PFD). Both are available only with a valid entry waypoint | std | sourced | medium |
@@ -1441,16 +1441,16 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | FPL-124 | 02177-03b#s5-5-activating-a-flight-plan-leg-activating-a-flight-plan-leg | Softkey `ACT Leg` (MFD) or page menu `Activate Leg`: window with `Activate?` highlighted; `ENT` activates, `CLR` or `Cancel` with `ENT` does not | std | sourced | medium |
 | FPL-125 | 02177-03b#s5-5-along-track-offsets | Along track offset: a new waypoint on the path of the plan at a distance from a waypoint, 1 to 999 nm in steps of 1 nm; negative before, positive after the waypoint | std | sourced | medium |
 | FPL-126 | 02177-03b#s5-5-along-track-offsets | Several offset waypoints are allowed | std | sourced | medium |
-| FPL-127 | 02177-03b#s5-5-along-track-offsets | The offset is less than the length of the leg before or after the waypoint; for the active waypoint less than the distance to go | std | sourced | medium |
+| FPL-127 | 02177-03b#s5-5-along-track-offsets | The offset stays shorter than the leg on its side of the waypoint, be it the one before or the one after; for the active waypoint, shorter than the distance to go | std | sourced | medium |
 | FPL-128 | 02177-03b#s5-5-along-track-offsets | No offset on a leg of indeterminate length, and none at or after the final approach fix | std | sourced | medium |
 | FPL-129 | 02177-03b#s5-5-along-track-offsets | An offset cannot be changed: the waypoint must be removed and made again | std | sourced | medium |
 | FPL-130 | 02177-03b#s5-5-along-track-offsets | The offset waypoint has the name of its waypoint and the distance (`-12`) in the list and on the map | std | sourced | medium |
 | FPL-131 | 02177-03b#s5-5-entering-an-along-track-offset-distance | Softkey `ATK OFS` (MFD) or page menu `Create ATK Offset Waypoint`, then the distance, `ENT` | std | sourced | medium |
 | FPL-132 | 02177-03b#s5-5-removing-an-along-track-offset-distance | `CLR` on an offset waypoint: window `Remove VNAV along-track waypoint` with `OK` highlighted; `Cancel` or `CLR` refuses | std | sourced | medium |
 | FPL-133 | 02177-03b#s5-5-entering-a-vnv-altitude-and-along-track-offset-for-the | Direct-to with altitude and offset: altitude in `VNV` (MFD) or `ALT` (PFD), `ENT`, for an airport `MSL` or `AGL`, then the offset distance, `ENT`, `Activate?`, `ENT` | std | sourced | medium |
-| FPL-134 | 02177-03b#s5-5-closest-point-of-fpl | Page menu `Closest Point Of FPL`: asks for a reference waypoint, shows bearing `BRG` and distance `DIS` to the closest point of the plan and makes a user waypoint there | std | sourced | medium |
+| FPL-134 | 02177-03b#s5-5-closest-point-of-fpl | Page menu `Closest Point Of FPL`: asks for a reference waypoint, finds the point of the plan nearest to it, shows how that point bears (`BRG`) and how far it is (`DIS`), and makes a user waypoint there | std | sourced | medium |
 | FPL-135 | 02177-03b#s5-5-determining-the-closest-point-along-the-flight-plan-to-a | The name of that user waypoint comes from the identifier of the reference waypoint | std | sourced | medium |
-| FPL-136 | 02177-03b#s5-5-parallel-track | Parallel track: a course 1 to 50 nm left or right of the plan | std | sourced | medium |
+| FPL-136 | 02177-03b#s5-5-parallel-track | Parallel track: a course beside that of the plan, on its left or right, 1 to 50 nm away | std | sourced | medium |
 | FPL-137 | 02177-03b#s5-5-parallel-track | With parallel track on, the maps draw the parallel course, and waypoint names get a lower case `p` after the identifier (`TIFTO-p`); the original track is grey | std | sourced | medium |
 | FPL-138 | 02177-03b#s5-5-parallel-track | Parallel track holds from the present position to the first leg that does not allow it; guidance goes back to the original track at the start of that leg | std | sourced | medium |
 | FPL-139 | 02177-03b#s5-5-parallel-track | If direction and distance are not allowed, the activation prompt is shown but disabled | std | sourced | medium |
@@ -1459,11 +1459,11 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | FPL-142 | 02177-03b#s5-5-parallel-track | Refused when the active leg is neither TF nor DF: `Parallel Track Unavailable Not Allowed for Active Leg` | std | sourced | medium |
 | FPL-143 | 02177-03b#s5-5-parallel-track | Refused during a direct-to to the selected waypoint, with no leg left after the given leg, and with OBS mode active | std | sourced | medium |
 | FPL-144 | 02177-03b#s5-5-parallel-track | Cancelled by: a direct-to; a hold at the present position; a course change of more than 120 degrees or overlapping parallel tracks; no legs left; OBS mode | std | sourced | medium |
-| FPL-145 | 02177-03b#s5-5-parallel-track | A hold at a waypoint keeps the parallel track until the turn to the hold waypoint. If the hold is removed before, the parallel track is resumed; once the hold is flown it is not resumed | std | sourced | medium |
+| FPL-145 | 02177-03b#s5-5-parallel-track | With a hold at a waypoint the parallel track lasts until the aircraft has to turn towards it. If the hold is taken out before that, the parallel track comes back; once the hold is flown, it does not | std | sourced | medium |
 | FPL-146 | 02177-03b#s5-5-parallel-track | Vertical navigation is not available while parallel track is active | std | sourced | medium |
 | FPL-147 | 02177-03b#s5-5-activating-parallel-track | Page menu `Parallel Track`: window `Parallel Track` with `Direction` (`LEFT`, `RIGHT`), `Distance` (1-50 nm), `Activate Parallel Track?`; FMS knob or `CLR` leaves it | std | sourced | medium |
 | FPL-148 | 02177-03b#s5-5-parallel-track | With parallel track active the same item opens the window with `Cancel Parallel Track?` highlighted | std | sourced | medium |
-| FPL-149 | 02177-03b#s5-5-user-defined-holding-patterns | A hold can be made at a waypoint of the active plan, at the present position, or at a direct-to waypoint | std | sourced | medium |
+| FPL-149 | 02177-03b#s5-5-user-defined-holding-patterns | Three places can have a hold: a waypoint of the active plan, the place where the aircraft is, and the waypoint of a direct-to | std | sourced | medium |
 | FPL-150 | 02177-03b#s5-5-user-defined-holding-patterns | Window `Hold at`: place; `Course`; `Inbound`/`Outbound`; leg by `Time` or `Distance` with its length; `Turn Direction` `Right`/`Left`; map of the hold; `EFC Time`; button `Load?` or `Activate?` | std | sourced | medium |
 | FPL-151 | 02177-03b#s5-5-user-defined-holding-patterns | Values seen in the window: inbound, time, 1:00, right turns; the field for EFC is empty (`__:__`) | std | sourced | medium |
 | FPL-152 | 02177-03b#s5-5-user-defined-holding-patterns | Map in the window: the inbound leg is solid, the rest of the racetrack dotted | std | sourced | medium |
@@ -1494,7 +1494,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | FPL-177 | 02177-03b#s5-5-activating-a-pending-flight-plan | On the preview page softkey `Activate`, button `Activate?` or page menu `Activate Flight Plan`: `Activate Flight Plan?` with `OK` highlighted; it becomes the active plan and leaves the catalog | std | sourced | medium |
 | FPL-178 | 02177-03b#s5-5-deleting-a-pending-flight-plan | Deleting a pending plan: softkey `Delete`, `CLR` or page menu `Delete Flight Plan`: `Delete Flight Plan XX?`, `OK` or `Cancel` | std | sourced | medium |
 | FPL-179 | 02177-03b#s5-5-deleting-all-pending-flight-plans | Page menu `Delete All Pending`: `Delete all pending flight plans?`, `OK` or `Cancel` | std | sourced | medium |
-| FPL-180 | 02177-03b#s5-5-importing-a-flight-plan-from-an-sd-card | The SD card with a flight plan goes in the top card slot of the MFD | std | sourced | medium |
+| FPL-180 | 02177-03b#s5-5-importing-a-flight-plan-from-an-sd-card | An SD card with a flight plan goes into the upper of the two slots of the MFD | std | sourced | medium |
 | FPL-181 | 02177-03b#s5-5-importing-a-flight-plan-from-an-sd-card | Softkey `Import` or page menu `Import Flight Plan` with an empty place highlighted: list of the plans on the card; `ENT` starts, `ENT` confirms | std | sourced | medium |
 | FPL-182 | 02177-03b#s5-5-importing-a-flight-plan-from-an-sd-card | With a used place highlighted: `Overwrite existing flight plan? OK or Cancel` first | std | sourced | medium |
 | FPL-183 | 02177-03b#s5-5-importing-a-flight-plan-from-an-sd-card | An imported waypoint with the name of a stored one but another position is renamed by adding characters to its name | std | sourced | medium |
@@ -1519,7 +1519,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | FPL-202 | 02177-03b#s5-5-deleting-the-active-flight-plan | The active plan is overwritten when another is activated, and erased when the system is turned off (see retention) | std | sourced | medium |
 | FPL-203 | 02177-03b#s5-5-deleting-the-active-flight-plan-deleting-the-active-flight-plan | Page menu `Delete Flight Plan`: `Delete all waypoints in flight plan?`, `OK` highlighted; navigation by the system stops | std | sourced | medium |
 | FPL-204 | 02177-03b#s5-5-active-flight-plan-retention | Retention: at power-up the last active plan comes back if the aircraft is on the ground at the origin airport | std | sourced | medium |
-| FPL-205 | 02177-03b#s5-5-active-flight-plan-retention | Not retained if the aircraft is not on the ground within 5 nm of the origin airport, or if more than 12 hours have passed since the last change of the active plan | std | sourced | medium |
+| FPL-205 | 02177-03b#s5-5-active-flight-plan-retention | The plan is dropped if its last change is more than 12 hours old, or if the aircraft is anywhere but on the ground within 5 nm of the origin airport | std | sourced | medium |
 | FPL-206 | 02177-03b#s5-5-stored-flight-plan-functions | Up to 99 stored plans with up to 100 waypoints each | std | sourced | medium |
 | FPL-207 | 02177-03b#s5-5-stored-flight-plan-functions | With a full memory an imported plan overwrites the last plan of the catalog | std | sourced | medium |
 | FPL-208 | 02177-03b#s5-5-stored-flight-plan-functions | Activating a stored plan replaces the active plan; the stored plan is not changed, nor is it by `Invert` | std | sourced | medium |
@@ -1558,7 +1558,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | VNV-022 | 02177-03b#tab-5-11 | White with lines: altitude of the database, for reference, not designated | std | sourced | medium |
 | VNV-023 | 02177-03b#s5-5-altitude-constraints | Cyan: designated; a light blue pencil sign after the altitude: changed by hand | std | sourced | medium |
 | VNV-024 | 02177-03b#s5-5-altitude-constraints | Cyan crossed by two thin lines from corner to corner: cannot be used | std | sourced | medium |
-| VNV-025 | 02177-03b#s5-5-entering-designating-or-modifying-an-altitude-constraint | Entry of a flight level: small knob counter-clockwise past 0 or clockwise past 9 on the first character changes the field to `FL`; then three digits | std | sourced | medium |
+| VNV-025 | 02177-03b#s5-5-entering-designating-or-modifying-an-altitude-constraint | Entry of a flight level: on the first character, the small knob turned counter-clockwise from 0 or clockwise from 9 changes the field to `FL`; then three digits | std | sourced | medium |
 | VNV-026 | 02177-03b#s5-5-entering-designating-or-modifying-an-altitude-constraint | For an airport without a runway `ENT` offers `MSL` or `AGL`; small knob chooses, `ENT` accepts | std | sourced | medium |
 | VNV-027 | 02177-03b#s5-5-removing-undesignating-an-altitude-constraint | `CLR` on an altitude: `Remove VNV altitude?`; `OK` and `ENT` | std | sourced | medium |
 | VNV-028 | 02177-03b#s5-5-reverting-a-manually-entered-altitude-constraint-back-to-the | `CLR` on an altitude changed by hand: `Remove or Revert to published VNV altitude of nnnnnFT?`; `Revert` and `ENT` puts the published altitude back | std | sourced | medium |
@@ -1573,18 +1573,18 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | VNV-037 | 02177-03b#s5-5-flight-plan-vertical-navigation | Softkey `ENBL VNV` on `FPL - Active Flight Plan` enables vertical navigation; its label turns to `Cncl VNV` | std | sourced | medium |
 | VNV-038 | 02177-03b#s5-5-flight-plan-vertical-navigation | Cancelling makes `V DEV`, `VS REQ` and the time to TOD/BOD invalid, and removes the vertical deviation and the required vertical speed indicators from the PFD | std | sourced | medium |
 | VNV-039 | 02177-03b#s5-5-flight-plan-vertical-navigation | With vertical navigation off, the fields of the box `Active VNV Profile` are dashes; it stays off until enabled by hand | std | sourced | medium |
-| VNV-040 | 02177-03b#s5-5-flight-plan-vertical-navigation | In reversionary mode vertical guidance can only be enabled for a direct-to waypoint | std | sourced | medium |
+| VNV-040 | 02177-03b#s5-5-flight-plan-vertical-navigation | In reversionary mode a direct-to waypoint is the only one for which vertical guidance can be switched on | std | sourced | medium |
 | VNV-041 | 02177-03b#s5-5-flight-plan-vertical-navigation | Vertical guidance can be flown by hand or by the coupled autopilot | std | sourced | medium |
-| VNV-042 | 02177-03b#s5-5-flight-plan-vertical-navigation | VNV is inhibited while automatic waypoint sequencing is suspended | std | sourced | medium |
+| VNV-042 | 02177-03b#s5-5-flight-plan-vertical-navigation | VNV does not work as long as the sequencing of waypoints is suspended | std | sourced | medium |
 | VNV-043 | 02177-03b#s5-5-flight-plan-vertical-navigation | Enabling VNV again after an inhibit can give a steep angle and a wrong picture in the vertical situation display | std | sourced | medium |
 | VNV-044 | 02177-03b#s5-5-enabling-and-disabling-vnv-guidance | Page menu items `Enable VNV` and `Cancel VNV` do the same as the softkey | std | sourced | medium |
-| VNV-045 | 02177-03b#s5-5-enabling-and-disabling-vnv-guidance | Guidance begins with the waypoint in the box `Active VNV Profile`; first choice is the first waypoint of the plan with an altitude enabled for vertical navigation | std | sourced | medium |
+| VNV-045 | 02177-03b#s5-5-enabling-and-disabling-vnv-guidance | Guidance begins with the waypoint in the box `Active VNV Profile`. Unless another is chosen, that is the first in the plan whose altitude counts for vertical navigation | std | sourced | medium |
 | VNV-046 | 02177-03b#s5-5-active-vnav-profile | Fields of the box `Active VNV Profile`: active vertical waypoint with altitude; `TOD` (or `BOD`) time; `VS TGT`; `FPA`; `VS REQ`; `V DEV` | std | sourced | medium |
 | VNV-047 | 02177-03b#s5-5-active-vnav-profile | `VS TGT` and `FPA` can be entered; a change of one changes the profile | std | sourced | medium |
 | VNV-048 | 02177-03b#s5-5-active-vnav-profile | Default flight path angle is -2.5 degrees | std | sourced | medium |
 | VNV-049 | 02177-03b#s5-5-modifying-the-vs-tgt-and-fpa | Softkey `VNV Prof`, or page menu `Select VNV Profile Window`, puts the cursor in the box | std | sourced | medium |
 | VNV-050 | 02177-03b#s5-5-vertical-situation-display-vsd | The vertical situation display (VSD) stands at the bottom of the page `Map - Navigation Map` | std | sourced | medium |
-| VNV-051 | 02177-03b#s5-5-vertical-situation-display-vsd | VSD content by mode: terrain, obstacles, vertical track vector, selected altitude, and data of the active plan: waypoints, constraints, VNAV profile, TOD/BOD, destination runway | std | sourced | medium |
+| VNV-051 | 02177-03b#s5-5-vertical-situation-display-vsd | VSD content by mode: terrain and obstacles, selected altitude, vertical track vector, and from the active plan its waypoints, constraints, VNAV profile, TOD/BOD and destination runway | std | sourced | medium |
 | VNV-052 | 02177-03b#s5-5-vertical-situation-display-vsd | VSD horizontal range in track mode: the range of the map | std | sourced | medium |
 | VNV-053 | 02177-03b#s5-5-vertical-situation-display-vsd | VSD horizontal range in flight plan mode: the smaller of twice the map range and the smallest range that shows all of the plan that is left | std | sourced | medium |
 | VNV-054 | 02177-03b#s5-5-vertical-situation-display-vsd | The altitude range of the VSD follows the map range in a constant ratio between a least and a greatest limit, and stays at the greatest above that | std | sourced | medium |
@@ -1613,7 +1613,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | VNV-077 | 02177-03b#s5-5-vsd-messages | VSD message `Loading…`: new data after a change of range, of full/half size, or after switching on | std | sourced | medium |
 | VNV-078 | 02177-03b#s5-5-vsd-messages | VSD message `Flight Plan Not Available`: flight plan mode and no plan with at least one leg | std | sourced | medium |
 | VNV-079 | 02177-03b#s5-5-vsd-messages | VSD message `Flight Plan mode unavailable because aircraft off course and active leg over 200 NM`: flight plan mode, active leg longer than 200 nm, and aircraft outside the swath, all together | std | sourced | medium |
-| VNV-080 | 02177-03b#s5-5-vsd-messages | VSD message `Aircraft Beyond Active Leg`: flight plan mode and the position projected on the plan is past the end of the active leg | std | sourced | medium |
+| VNV-080 | 02177-03b#s5-5-vsd-messages | VSD message `Aircraft Beyond Active Leg`: flight plan mode, and the aircraft, projected on the plan, has the whole active leg behind it | std | sourced | medium |
 | VNV-081 | 02177-03b#s5-5-vsd-messages | VSD message `VSD Not Available`: any of: no valid terrain database; no GPS MSL altitude; no barometric altitude; neither track nor heading; no GPS position; map range less than 1 nm | std | sourced | medium |
 | VNV-082 | 02177-03b#s5-5-vsd-messages | VSD message `VSD Data is old, disable and enable VSD`: no new data for 2 seconds or more; goes away when data comes again | std | sourced | medium |
 | VNV-083 | 02177-03b#s5-5-vsd-messages | Several VSD messages can be shown together | std | sourced | medium |
@@ -1716,7 +1716,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PRC-086 | 02177-03b#s5-6-removing-an-approach-from-the-active-or-stored-flight-plan | Removing: page menu `Remove Approach`, or `CLR` on its header; a confirmation names it; `OK` highlighted | std | sourced | medium |
 | PRC-087 | 02177-03b#s5-6-missed-approach | With the missed approach active, `MAPR` stands on the HSI beside the CDI | std | sourced | medium |
 | PRC-088 | 02177-03b#s5-6-missed-approach | Missed approach activated before the MAP: sequencing goes on along the approach and into the missed approach | std | sourced | medium |
-| PRC-089 | 02177-03b#s5-6-missed-approach | Not activated before the MAP: `SUSP` as the aircraft passes the MAP, until the missed approach is activated or `SUSP` is ended | std | sourced | medium |
+| PRC-089 | 02177-03b#s5-6-missed-approach | If the missed approach has not been activated, `SUSP` comes on as the aircraft passes the MAP and goes when one activates the missed approach or ends `SUSP` | std | sourced | medium |
 | PRC-090 | 02177-03b#s5-6-missed-approach | The altitude right after the MAP is a course-to-altitude leg along the runway centre line, whether published or not: below the altitude a course on the runway heading until it is reached, then direct-to the next published waypoint | std | sourced | medium |
 | PRC-091 | 02177-03b#s5-6-missed-approach | Above that altitude at the MAP: at once direct-to the published fix | std | sourced | medium |
 | PRC-092 | 02177-03b#s5-6-activating-a-missed-approach-in-the-active-flight-plan | The missed approach starts with the go-around button, with softkey `SUSP` on the PFD after the MAP, or with `Activate Missed Approach` in `Procedures` | std | sourced | medium |
@@ -1874,7 +1874,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | WXR-279 | 02177-03b#s6-1-displaying-the-fis-b-nexrad-weather-product-on-pfd-maps | Broadcast NEXRAD legend ("FIS-B Weather Legends", section "NEXRAD"): the columns Rain, Mixed, Snow by DBZ as for satellite radio, then "No Coverage" (gray-purple patch) and "Coverage Boundary" (white line with ticks) | std | sourced | low |
 | WXR-280 | 02177-03b#s6-1-displaying-the-fis-b-nexrad-weather-product-on-pfd-maps | No radar coverage is drawn whenever NEXRAD is on: areas whose data are not available, not yet received or not collected, in a gray shade of purple | std | sourced | low |
 | WXR-281 | 02177-03b#s6-1-displaying-the-fis-b-nexrad-weather-product-on-pfd-maps | During first acquisition areas of no coverage appear and vanish as data arrive; all data may take up to approximately ten minutes with good reception | std | sourced | low |
-| WXR-282 | 02177-03b#s6-1-nexrad-fis-b-nexrad-limitations | Smallest block of the regional NEXRAD: 1.5 nm wide by 1 nm tall | std | sourced | low |
+| WXR-282 | 02177-03b#s6-1-nexrad-fis-b-nexrad-limitations | The smallest block of the regional NEXRAD is 1.5 nm in width and 1 nm in height | std | sourced | low |
 | WXR-283 | 02177-03b#s6-1-nexrad-fis-b-nexrad-limitations | Smallest block of the national NEXRAD: 7.5 nm wide by 5 nm tall (printed "wide" twice) | std | derived | low |
 | WXR-284 | 02177-03b#s6-1-nexrad-fis-b-nexrad-limitations | The colour of a block is that of the highest reflectivity inside it | std | sourced | low |
 | WXR-285 | 02177-03b#s6-1-nexrad-fis-b-nexrad-limitations | The national NEXRAD is not available above 60° of latitude | std | sourced | low |
@@ -1914,7 +1914,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | WXR-349 | 02177-03b#s6-1-displaying-original-metar-text-on-the-fpl-active-flight-plan | The FMS knob push removes the cursor; the FPL key leaves the page | std | sourced | low |
 | WXR-350 | 02177-03b#s6-1-displaying-original-metar-text-on-the-fpl-active-flight-plan | On navigation maps with METAR flags, panning the pointer over a flag shows the METAR text in a box near the flag | std | sourced | low |
 | WXR-351 | 02177-03b#s6-1-displaying-original-metar-text-information-on-the-pfd-inset | PFD inset map: "Map/HSI", "METAR", joystick push and pan to a flag shows the original text on the map; a joystick push removes the pointer | std | sourced | low |
-| WXR-361 | 02177-03b#s6-1-winds-aloft | Winds aloft show forecast wind speed and direction at the surface and in steps of 3000 feet up to 42,000 feet MSL | std | sourced | low |
+| WXR-361 | 02177-03b#s6-1-winds-aloft | Winds aloft: the forecast of the wind's speed and direction, for the surface and for steps of 3000 feet up to 42,000 feet MSL | std | sourced | low |
 | WXR-362 | 02177-03b#s6-1-winds-aloft | With the broadcast source, the temperature aloft stands next to each wind arrow on the Weather Data Link page | std | sourced | low |
 | WXR-363 | 02177-03b#s6-1-displaying-the-winds-aloft-weather-product | Path: "More WX", "Wind", altitude softkey, "Next"/"PREV" for further altitudes; the label of the "Wind" key shows the altitude | std | sourced | low |
 | WXR-364 | 02177-03b#s6-1-winds-aloft | Age box while on: the barb symbol with its age and below it the chosen altitude in cyan, e.g. "12000FT" | std | sourced | low |
@@ -1926,7 +1926,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | WXR-396 | 02177-03b#s6-1-displaying-pirep-and-airep-text | The report text is scrolled with the FMS knob or ENT; the FMS knob push or CLR returns to the map | std | sourced | low |
 | WXR-397 | 02177-03b#s6-1-displaying-pirep-and-airep-text | Report window: "Location", "Age" as hours+minutes e.g. "1+01", decoded text, then "ORIGINAL PIREP TEXT:" and the text | std | sourced | low |
 | WXR-399 | 02177-03b#s6-1-displaying-pirep-and-airep-text | PIREP colour on the map: urgent (UUA) yellow, routine (UA) blue | std | sourced | low |
-| WXR-400 | 02177-03b#s6-1-tfrs | The text says the age of TFR data is not shown; without data or after expiry 'TFR N/A' stands in the upper-left corner of maps that can show TFRs by the text, in the box of the ages at the upper right in figure 8-7 (02177-03b#fig-8-7): drawn as in the figure | std | sourced | low |
+| WXR-400 | 02177-03b#s6-1-tfrs | The text says that TFR data is shown without its age; without data or after expiry 'TFR N/A' stands in the upper-left corner of maps that can show TFRs by the text, in the box of the ages at the upper right in figure 8-7 (02177-03b#fig-8-7): drawn as in the figure | std | sourced | low |
 | WXR-401 | 02177-03b#s6-1-tfrs | TFRs are drawn as yellow outlines (circle or polygon) on the map | std | sourced | low |
 | WXR-402 | 02177-03b#s6-1-displaying-tfr-data | Pointer on a TFR highlights it and shows its summary above the map or in a box: "TFR: PRESIDENTIAL", start and end in UTC, "Surface to 18000FT msl" | std | sourced | low |
 | WXR-403 | 02177-03b#s6-1-displaying-tfr-data | ENT on a TFR opens a pop-up menu with 'Review TFRs' and 'Create User Waypoint'; 'Review TFRs' with ENT opens the TFR information window | std | sourced | low |
@@ -1952,36 +1952,36 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | TER-007 | 02177-03b#s6-3 | The terrain system needs a valid 3-D GPS position and valid terrain and obstacle databases; without them it does not alert | std | sourced | medium |
 | TER-008 | 02177-03b#s6-3 | Relative terrain and all alerts use the GPS altitude above geodetic sea level (GSL), not the baro-corrected altitude; a wrong altimeter setting does not change them | std | sourced | medium |
 | TER-009 | 02177-03b#s6-3-relative-terrain-symbology | Obstacles are in the picture when higher than 200 feet above ground level | std | sourced | medium |
-| TER-010 | 02177-03b#s6-3-relative-terrain-symbology | On the ground: terrain 400 feet or more above the aircraft altitude is red, all other terrain black | std | sourced | medium |
+| TER-010 | 02177-03b#s6-3-relative-terrain-symbology | On the ground: red for terrain that rises 400 feet or more over the aircraft altitude, black for all the rest | std | sourced | medium |
 | TER-011 | 02177-03b#s6-3-relative-terrain-symbology | In the air relative terrain is red, yellow, green or black | std | sourced | medium |
 | TER-012 | 02177-03b#s6-3 | Between ground and air (both ways) the colours fade over momentarily | std | sourced | medium |
 | TER-013 | 02177-03b#s6-3-relative-terrain-symbology | If an alert occurs while the ground colours are shown, the display goes over to the in-air colours | std | sourced | medium |
 | TER-014 | 02177-03b#s6-3-relative-terrain-symbology | On-ground legend: "Terrain", "FT", "400" at the red band, "-100", "-1000", "-2000" on black | std | sourced | medium |
 | TER-015 | 02177-03b#s6-3-relative-terrain-symbology | In-air legend: "Terrain", "FT", "-100" (red above), "-1000" (yellow above), "-2000" (green above), black below | std | sourced | medium |
-| TER-016 | 02177-03b#s6-3-relative-terrain-symbology | In the air: terrain above, or within 100 feet below, the aircraft altitude is red | std | sourced | medium |
-| TER-017 | 02177-03b#s6-3-relative-terrain-symbology | In the air: terrain between 100 feet and 1000 feet below the aircraft altitude is yellow | std | sourced | medium |
-| TER-018 | 02177-03b#s6-3-relative-terrain-symbology | In the air: terrain between 1000 feet and 2000 feet below the aircraft altitude is green | std | sourced | medium |
-| TER-019 | 02177-03b#s6-3-relative-terrain-symbology | In the air: terrain at least 2000 feet below the aircraft altitude is black | std | sourced | medium |
-| TER-020 | 02177-03b#s6-3-relative-terrain-symbology | In the vertical situation display (VSD) terrain at least 2000 feet below the aircraft altitude is gray | std | sourced | medium |
-| TER-021 | 02177-03b#tab-6-11 | Point obstacle red: above or within 100 ft below the aircraft altitude | std | sourced | medium |
-| TER-022 | 02177-03b#tab-6-11 | Point obstacle yellow: between 100 ft and 1000 ft below the aircraft altitude | std | sourced | medium |
-| TER-023 | 02177-03b#tab-6-11 | Point obstacle white: more than 1000 ft below the aircraft altitude | std | sourced | medium |
+| TER-016 | 02177-03b#s6-3-relative-terrain-symbology | In the air: red for terrain higher than the aircraft altitude or no more than 100 feet lower | std | sourced | medium |
+| TER-017 | 02177-03b#s6-3-relative-terrain-symbology | In the air: yellow for terrain 100 feet to 1000 feet lower than the aircraft altitude | std | sourced | medium |
+| TER-018 | 02177-03b#s6-3-relative-terrain-symbology | In the air: green for terrain 1000 feet to 2000 feet lower than the aircraft altitude | std | sourced | medium |
+| TER-019 | 02177-03b#s6-3-relative-terrain-symbology | In the air: black for terrain 2000 feet or more lower than the aircraft altitude | std | sourced | medium |
+| TER-020 | 02177-03b#s6-3-relative-terrain-symbology | The vertical situation display (VSD) has gray for terrain 2000 feet or more lower than the aircraft altitude | std | sourced | medium |
+| TER-021 | 02177-03b#tab-6-11 | Point obstacle red: higher than the aircraft altitude or no more than 100 ft lower | std | sourced | medium |
+| TER-022 | 02177-03b#tab-6-11 | Point obstacle yellow: 100 ft to 1000 ft lower than the aircraft altitude | std | sourced | medium |
+| TER-023 | 02177-03b#tab-6-11 | Point obstacle white: over 1000 ft lower than the aircraft altitude | std | sourced | medium |
 | TER-024 | 02177-03b#s6-3-relative-terrain-symbology | Unlighted obstacle < 1000' AGL: a caret (open peak) with a dot in its foot | std | sourced | medium |
 | TER-025 | 02177-03b#s6-3-relative-terrain-symbology | Unlighted obstacle > 1000' AGL: a tall mast on spread legs with a dot | std | sourced | medium |
 | TER-026 | 02177-03b#s6-3-relative-terrain-symbology | Lighted obstacle < 1000' AGL: the caret with rays about its tip | std | sourced | medium |
 | TER-027 | 02177-03b#s6-3-relative-terrain-symbology | Lighted obstacle > 1000' AGL: the mast with rays about its tip | std | sourced | medium |
 | TER-028 | 02177-03b#tab-6-12 | Wire obstacle red (dashed line): at or above the aircraft altitude | std | sourced | medium |
 | TER-029 | 02177-03b#tab-6-12 | Wire obstacle yellow: between the aircraft altitude and 250 feet below it | std | sourced | medium |
-| TER-030 | 02177-03b#tab-6-12 | Wire obstacle white: more than 250 ft below the aircraft altitude | std | sourced | medium |
+| TER-030 | 02177-03b#tab-6-12 | Wire obstacle white: over 250 ft lower than the aircraft altitude | std | sourced | medium |
 | TER-031 | 02177-03b#s6-3-relative-terrain-symbology | Wind turbine, unlighted: three blades on a slim mast; lighted: the same with rays | std | sourced | medium |
-| TER-032 | 02177-03b#tab-6-13 | Wind turbine red: above or within 100 ft below the aircraft altitude | std | sourced | medium |
-| TER-033 | 02177-03b#tab-6-13 | Wind turbine yellow: between 100 ft and 1000 ft below the aircraft altitude | std | sourced | medium |
-| TER-034 | 02177-03b#tab-6-13 | Wind turbine white: more than 1000 ft below the aircraft altitude | std | sourced | medium |
+| TER-032 | 02177-03b#tab-6-13 | Wind turbine red: higher than the aircraft altitude or no more than 100 ft lower | std | sourced | medium |
+| TER-033 | 02177-03b#tab-6-13 | Wind turbine yellow: 100 ft to 1000 ft lower than the aircraft altitude | std | sourced | medium |
+| TER-034 | 02177-03b#tab-6-13 | Wind turbine white: over 1000 ft lower than the aircraft altitude | std | sourced | medium |
 | TER-035 | 02177-03b#tab-6-14 | Potential impact area of a warning: a red area with a white edge on the terrain, or a red obstacle symbol on a white disc; annunciation "PULL UP" (TAWS-B), "TERRAIN" (SV terrain) | std | sourced | medium |
 | TER-036 | 02177-03b#tab-6-14 | Potential impact area of a caution: a yellow area with a white edge, or a yellow obstacle symbol on a white disc; annunciation "TERRAIN" | std | sourced | medium |
 | TER-037 | 02177-03b#s6-3-displaying-relative-terrain-information | Relative terrain can be shown on: PFD maps, navigation map, terrain page, 'Aux - Trip Planning', 'FPL - Active Flight Plan' | std | sourced | medium |
 | TER-038 | 02177-03b#s6-3-displaying-relative-terrain-information-mfd-maps-other-than | Softkey "TER" (MFD: under "Map Opt", key 4; PFD: under "Map/HSI", key 4) cycles 'Off', 'Topo', 'REL'; the choice stands in cyan on the key | std | sourced | medium |
-| TER-039 | 02177-03b#s6-3-displaying-relative-terrain-information-pfd-maps | On maps other than the terrain page a relative terrain icon stands on the map while 'REL' is on; the navigation map shows the legend with it; the terrain page shows the legend alone | std | sourced | medium |
+| TER-039 | 02177-03b#s6-3-displaying-relative-terrain-information-pfd-maps | While 'REL' is on, each map but that of the terrain page carries an icon for relative terrain; the navigation map shows the legend with it; the terrain page shows the legend alone | std | sourced | medium |
 | TER-040 | 02177-03b#s6-3-customizing-terrain-and-obstacle-display-on-the-navigation | Navigation map 'Map Settings', group 'Map', 'Terrain Display': 'REL', 'Topo' or 'Off', and the maximum range at which terrain is shown | std | sourced | medium |
 | TER-041 | 02177-03b#s6-3-customizing-terrain-and-obstacle-display-on-the-navigation | 'Map Settings', group 'Map', 'Point Obstacle': On/Off and maximum range | std | sourced | medium |
 | TER-042 | 02177-03b#s6-3-customizing-terrain-and-obstacle-display-on-the-navigation | 'Map Settings', group 'Map', 'Wire Obstacle': On/Off and maximum range | std | sourced | medium |
@@ -2027,7 +2027,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | TER-084 | 02177-03b#s6-3-track-mode-boundary | Range marks on both long sides of the rectangle match those of the VSD scale when the profile is at least four nautical miles (7.5 km in metric units) long | std | sourced | medium |
 | TER-085 | 02177-03b#s6-3-customizing-the-track-mode-boundary-display-on-the-map | 'Map Settings', group 'VSD', 'TRK Mode BNDRY': On/Off and maximum range | std | sourced | medium |
 | TER-086 | 02177-03b#s6-3-terrain-svt-and-taws-b-alerting-displays | A terrain alert gives annunciation and voice at the same time, on PFD and MFD | std | sourced | medium |
-| TER-087 | 02177-03b#s6-3-terrain-svt-and-taws-b-alerting-displays | PFD: the terrain annunciation stands to the left of the selected altitude box; MFD: at the bottom left of the terrain page | std | sourced | medium |
+| TER-087 | 02177-03b#s6-3-terrain-svt-and-taws-b-alerting-displays | PFD: the terrain annunciation has its place left of the box with the selected altitude; MFD: at the bottom left of the terrain page | std | sourced | medium |
 | TER-088 | 02177-03b#s6-3-terrain-svt-and-taws-b-alerting-displays | If the terrain page is not shown, a pop-up opens on the MFD | std | sourced | medium |
 | TER-089 | 02177-03b#s6-3 | The pop-up is acknowledged with CLR, which returns to the page shown before | std | sourced | medium |
 | TER-090 | 02177-03b#s6-3-terrain-svt-and-taws-b-alerting-displays | The pop-up is acknowledged with ENT, which opens the terrain page | std | sourced | medium |
@@ -2050,7 +2050,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | TER-125 | 02177-03b#s6-3-forward-looking-terrain-avoidance | FLTA alerts are of two types: reduced required clearance (RTC, ROC, RLC) and imminent impact (ITI, IOI, ILI). Imminent impact: the aircraft is below the elevation of terrain or an obstacle in the projected path; reduced clearance: above it, but it will enter the required clearance (01004-03p#s10-5-6-2, 02537-02a#s6-7-forward-looking-terrain-avoidance-flta) | std | sourced | medium |
 | TER-126 | 02177-03b#s6-3-forward-looking-terrain-avoidance | Required clearance in level flight by distance from the runway: 0 ft up to 0.5 NM, 175 ft at 2 NM, then rising 25 ft per NM to 700 ft at 23 NM, constant beyond (read off the curve) | std | sourced | medium |
 | TER-127 | 02177-03b#s6-3-forward-looking-terrain-avoidance | Required clearance in descent by distance from the runway: 0 ft up to 0.5 NM, 120 ft at 2 NM, then rising 25 ft per NM to 500 ft at 17.3 NM, constant beyond (read off the curve) | std | sourced | medium |
-| TER-128 | 02177-03b#s6-3-forward-looking-terrain-avoidance | FLTA alerts are disabled by the system when the aircraft is less than 200 feet above the destination runway elevation and within 0.5 nm of the approach runway, or between the runway ends | std | sourced | medium |
+| TER-128 | 02177-03b#s6-3-forward-looking-terrain-avoidance | The system gives no FLTA alerts close to the runway: lower than 200 feet over the elevation of the destination runway with 0.5 nm or less to the approach runway, and between the runway ends | std | sourced | medium |
 | TER-143 | 02177-03b#s6-3-inhibiting-alerting | The pilot can inhibit FLTA alerts; with TAWS-B PDA alerts are inhibited with them | std | sourced | medium |
 | TER-144 | 02177-03b#s6-3-inhibiting-alerting | While inhibited the annunciation "TER INH" stands on the PFD and the terrain page | std | sourced | medium |
 | TER-146 | 02177-03b#s6-3-inhibiting-enabling-taws-b-or-terrain-svt-alerting | Softkey "Inhibit" on the terrain page switches the inhibition; its annunciator is green while inhibited | std | sourced | medium |
@@ -2092,9 +2092,9 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | TFC-088 | 02177-03b#tab-6-28, 02177-03b#tab-6-36 | Voice bearing: "One o'clock" through "Twelve o'clock", or "No Bearing" | std | sourced | medium |
 | TFC-089 | 02177-03b#tab-6-28, 02177-03b#tab-6-36 | Voice relative altitude: "High", "Low", "Same Altitude" (within 200 feet of own altitude) or "Altitude not available" | std | sourced | medium |
 | TFC-091 | 02177-03b#s6-6-ads-b-traffic-advisory-system-atas | Voice distance (ADS-B): "Less than one mile" for everything under 1 NM, "One Mile" through "Ten Miles", "More than ten miles". "Zero miles" stands only in this table, not in the list of voice messages in 02177-03b#voice-alerts, nor in any other edition: not spoken | std | sourced | medium |
-| TFC-092 | 02177-03b#s6-5-traffic-alerts, 02177-03b#s6-6-ads-b-traffic-advisory-system-atas | 'TRAFFIC' appears to the right of the airspeed indicator on the PFD (black letters on yellow), flashes for five seconds and stays until no TA is left | std | sourced | medium |
+| TFC-092 | 02177-03b#s6-5-traffic-alerts, 02177-03b#s6-6-ads-b-traffic-advisory-system-atas | 'TRAFFIC' comes up beside the airspeed indicator of the PFD, on its right (black letters on yellow), flashes for five seconds and goes when no TA is left | std | sourced | medium |
 | TFC-093 | 02177-03b#s6-5-traffic-alerts, 02177-03b#s6-6-ads-b-traffic-advisory-system-atas | With a new TA: an inset or HSI map already shown gets the traffic; otherwise the traffic map opens on the PFD | std | sourced | medium |
-| TFC-094 | 02177-03b#s6-5-traffic-alerts, 02177-03b#s6-6-ads-b-traffic-advisory-system-atas | A TA without bearing is written as text in place of a symbol in the centre of the traffic page and at the lower left of the PFD inset map: "TA", distance, relative altitude and trend, if known, in amber/yellow, e.g. "TA 2.0NM +06↓" | std | sourced | medium |
+| TFC-094 | 02177-03b#s6-5-traffic-alerts, 02177-03b#s6-6-ads-b-traffic-advisory-system-atas | A TA whose bearing is unknown is written out instead of drawn, in the centre of the traffic page and at the bottom left of the inset map of the PFD: "TA", distance, relative altitude and trend, if known, in amber/yellow, e.g. "TA 2.0NM +06↓" | std | sourced | medium |
 | TFC-095 | 02177-03b#s6-5-traffic-alerts, 02177-03b#s6-6-ads-b-traffic-advisory-system-atas | A TA is shown for at least eight seconds, even if its cause is over | std | sourced | medium |
 | TFC-096 | 02177-03b#s6-5-system-test, 02177-03b#s6-6-system-test | Test: approximately ten seconds; meanwhile there is no surveillance | std | sourced | medium |
 | TFC-097 | 02177-03b#s6-5-system-test, 02177-03b#s6-6-system-test | Test pattern on all shown traffic maps, turned with the present heading: a climbing TA to the west, level other traffic to the northwest, a descending PA to the northeast | std | sourced | medium |
@@ -2104,7 +2104,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | TFC-102 | 02177-03b#s6-5-testing-the-traffic-system, 02177-03b#s6-6-system-test | Test from the menu: in standby with ADS-B off, MENU, 'Test Mode', ENT | std | sourced | medium |
 | TFC-103 | 02177-03b#s6-5-testing-the-traffic-system, 02177-03b#s6-6-system-test | For the whole test pattern the pilot has to set the range 2/6 nm | std | sourced | medium |
 | TFC-104 | 02177-03b#s6-5-testing-the-traffic-system, 02177-03b#s6-6-system-test | During the test "TEST MODE" stands in the centre of the traffic page and the mode box reads "ADS-B: TEST" (TAS: "TEST") | std | sourced | medium |
-| TFC-111 | 02177-03b#s6-6-map-traffic-map-page, 02177-03b#s6-5-map-traffic-map-page | The traffic page shows traffic relative to own place and altitude without base map; always heading up unless there is no valid heading | std | sourced | medium |
+| TFC-111 | 02177-03b#s6-6-map-traffic-map-page, 02177-03b#s6-5-map-traffic-map-page | The traffic page shows traffic relative to own place and altitude without base map; as long as there is a valid heading, that is at the top | std | sourced | medium |
 | TFC-112 | 02177-03b#s6-6-map-traffic-map-page, 02177-03b#s6-5-map-traffic-map-page | Joystick changes the range; each ring carries its range | std | sourced | medium |
 | TFC-113 | 02177-03b#s6-6-map-traffic-map-page, 02177-03b#s6-5-map-traffic-map-page | Upper right corner of the traffic page: the traffic mode ("ADS-B: AIRB") and below it the altitude display mode ("UNRESTRICTED") | std | sourced | medium |
 | TFC-114 | 02177-03b#s6-5-altitude-display-mode, 02177-03b#s6-6-altitude-display-mode | Altitude display mode limits other traffic and PAs only; a TA is always shown | std | sourced | medium |
@@ -2137,16 +2137,16 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | TFC-142 | 02177-03b#s6-5-enabling-disabling-traffic-overlay-on-pfd-navigation-maps, 02177-03b#s6-6-enabling-disabling-traffic-overlay-on-pfd-navigation-maps | PFD: "Map/HSI", "Traffic" switches the traffic overlay on the navigation inset or HSI map on and off | std | sourced | medium |
 | TFC-143 | 02177-03b#s6-5-showing-the-hsi-traffic-map, 02177-03b#s6-6-showing-the-hsi-traffic-map | PFD: "Map/HSI", "Layout", "HSI Trfc" puts the traffic map into the HSI | std | sourced | medium |
 | TFC-155 | 02177-03b#s6-6 | The transponder sends ADS-B on 1090 MHz and receives ADS-B traffic on it, and traffic and weather from ground stations on 978 MHz | std | sourced | medium |
-| TFC-156 | 02177-03b#s6-6-ads-b-system-overview | Traffic reports carry position, identity (flight ID, call sign, tail number, registration number), track, ground speed, pressure altitude and emergency status | std | sourced | medium |
+| TFC-156 | 02177-03b#s6-6-ads-b-system-overview | A traffic report tells where the aircraft is, who it is (call sign or flight ID, tail number or registration number), its pressure altitude, track and ground speed, and whether it is in an emergency | std | sourced | medium |
 | TFC-157 | 02177-03b#s6-6-automatic-dependent-surveillance-rebroadcast-ads-r | Rebroadcast (ADS-R): aircraft on the other frequency are seen only through a ground station in reach | std | sourced | medium |
-| TFC-158 | 02177-03b#s6-6-traffic-information-service-broadcast-tis-b | Radar traffic (TIS-B): aircraft within ±3,500 feet and 15 NM, only inside ground station and secondary radar coverage; one report every three to thirteen seconds | std | sourced | medium |
+| TFC-158 | 02177-03b#s6-6-traffic-information-service-broadcast-tis-b | Radar traffic (TIS-B): aircraft no farther away than 15 NM and ±3,500 feet, only inside ground station and secondary radar coverage; one report every three to thirteen seconds | std | sourced | medium |
 | TFC-159 | 02177-03b#tab-6-34 | Seen by own aircraft: 1090 ES out equipped: yes | std | sourced | medium |
 | TFC-160 | 02177-03b#tab-6-34 | Seen by own aircraft: UAT receive only: no | std | sourced | medium |
 | TFC-161 | 02177-03b#tab-6-34 | Seen by own aircraft: UAT transmit equipped: yes | std | sourced | medium |
 | TFC-162 | 02177-03b#tab-6-34 | Seen by own aircraft: no transponder, no ADS-B: no | std | sourced | medium |
 | TFC-163 | 02177-03b#tab-6-34 | Seen by own aircraft: no ADS-B, with Mode C or S transponder: yes, only inside ground station and radar coverage, or with an active traffic unit in its range | std | sourced | medium |
 | TFC-165 | 02177-03b#s6-6-ads-b-traffic-advisory-system-atas | ADS-B traffic alerts follow the ADS-B traffic advisory criteria (ATAS), those of the active unit the TAS criteria | std | sourced | medium |
-| TFC-166 | 02177-03b#s6-6-ads-b-traffic-advisory-system-atas | Voice TA alerts from ADS-B are mute when own aircraft is below 400 feet AGL; symbols and 'TRAFFIC' are not said to be suppressed | std | sourced | medium |
+| TFC-166 | 02177-03b#s6-6-ads-b-traffic-advisory-system-atas | ADS-B gives no voice for a TA as long as own aircraft is lower than 400 feet AGL; symbols and 'TRAFFIC' are not said to be suppressed | std | sourced | medium |
 | TFC-167 | 02177-03b#tab-6-35 | ATAS level 4, 1500 feet or less above the airport reference point and within 5 NM of it: look-ahead 30 sec, vertical threshold 400 feet, protected volume 0.20 NM | std | sourced | medium |
 | TFC-169 | 02177-03b#tab-6-35 | ATAS level 4, airport height and radar altitude unavailable, height above terrain 1500 feet or less: 30 sec, 400 feet, 0.20 NM | std | sourced | medium |
 | TFC-170 | 02177-03b#tab-6-35 | ATAS level 5, all heights unavailable or above 1500, own altitude 5000 feet or less: 35 sec, 700 feet, 0.35 NM | std | sourced | medium |
@@ -2154,8 +2154,8 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | TFC-172 | 02177-03b#tab-6-35 | ATAS level 7, own altitude above 10,000 to 20,000 feet: 45 sec, 700 feet, 0.80 NM | std | sourced | medium |
 | TFC-173 | 02177-03b#tab-6-35 | ATAS level 8, own altitude above 20,000 feet: 48 sec, 700 feet, 1.10 NM | std | sourced | medium |
 | TFC-174 | 02177-03b#s6-6-airborne-and-surface-applications | The system selects AIRB or SURF by itself; the pilot has no choice | std | sourced | medium |
-| TFC-175 | 02177-03b#s6-6-airborne-and-surface-applications | AIRB is on when more than five NM and 1,500 feet above the nearest airport; only airborne traffic is shown | std | sourced | medium |
-| TFC-176 | 02177-03b#s6-6-airborne-and-surface-applications | SURF is on when within five NM and less than 1,500 feet above field elevation; airborne and ground traffic is shown | std | sourced | medium |
+| TFC-175 | 02177-03b#s6-6-airborne-and-surface-applications | AIRB is on when the nearest airport is more than five NM away and more than 1,500 feet below; only airborne traffic is shown | std | sourced | medium |
+| TFC-176 | 02177-03b#s6-6-airborne-and-surface-applications | SURF is on when the field is no more than five NM away and less than 1,500 feet below; airborne and ground traffic is shown | std | sourced | medium |
 | TFC-177 | 02177-03b#s6-6-airborne-and-surface-applications | In SURF at a range of one nm or less the traffic page shows the airport with runways and taxiways from the taxi diagram database | std | sourced | medium |
 | TFC-178 | 02177-03b#s6-6-airborne-and-surface-applications | SURF needs more precise data: traffic shown in AIRB may be missing in SURF | std | sourced | medium |
 | TFC-179 | 02177-03b#s6-6-enabling-disabling-the-display-of-ads-b-traffic | Softkey "ADS-B" (key 3) switches the display of ADS-B traffic on and off; the same by MENU, 'ADS-B On' / 'ADS-B Off', ENT | std | sourced | medium |
@@ -2216,7 +2216,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | AFC-011 | 02177-03b#s7-1-basic-autopilot-operation | Pulling the autopilot circuit breaker disconnects the autopilot. | std | sourced | high |
 | AFC-012 | 02177-03b#s7-1-basic-autopilot-operation, 02177-03b#s7-7-mitigating-suspected-autopilot-failure-or-trim-failure | Pressing and holding the AP DISC button disconnects the autopilot and removes all power from the servos, the trim motor and the engaged solenoids for as long as it is held. | std | sourced | high |
 | AFC-013 | 02177-03b#s7-1-afcs-preflight-test-pft | The preflight test (PFT) starts by itself at system start and is shown by a white 'PFT' annunciation. | std | sourced | high |
-| AFC-014 | 02177-03b#s7-1-afcs-preflight-test-pft, 02177-03b#tab-7-6 | Pressing the AP DISC button during servo initialization and the preflight test may make the test fail or never start; only cycling the servos' power mends it. | std | sourced | high |
+| AFC-014 | 02177-03b#s7-1-afcs-preflight-test-pft, 02177-03b#tab-7-6 | If the AP DISC button is pressed while the servos start or the preflight test runs, the test may fail or never begin; only cycling the servos' power mends it. | std | sourced | high |
 | AFC-015 | 02177-03b#s7-2-afcs-controller | The autopilot keys stand on the bezels of both displays and do the same on either. | std | sourced | high |
 | AFC-016 | 02177-03b#s7-2-afcs-controller | Bezel key 'AP' (left column, 1st): engages/disengages the autopilot. | std | sourced | high |
 | AFC-017 | 02177-03b#s7-2-afcs-controller | Bezel key 'HDG' (left column, 2nd): selects/deselects heading select mode. | std | sourced | high |
@@ -2229,17 +2229,17 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | AFC-024 | 02177-03b#s7-2-afcs-controller | Bezel key 'ALT' (right column, 2nd): selects/deselects altitude hold mode. | std | sourced | high |
 | AFC-025 | 02177-03b#s7-2-afcs-controller | Bezel key 'VNV' (right column, 3rd): selects/deselects vertical path tracking. | std | sourced | high |
 | AFC-026 | 02177-03b#s7-2-afcs-controller | Bezel key 'BC' (right column, 4th): selects/deselects backcourse mode. | std | sourced | high |
-| AFC-027 | 02177-03b#s7-2-afcs-controller | Bezel key 'NOSE UP' (right column, 5th): moves the reference of pitch hold, vertical speed and flight level change nose up. | std | sourced | high |
+| AFC-027 | 02177-03b#s7-2-afcs-controller | Bezel key 'NOSE UP' (right column, 5th): moves the reference of the pitch axis nose up, be it in pitch hold, in vertical speed or in flight level change. | std | sourced | high |
 | AFC-028 | 02177-03b#s7-2-afcs-controller | Bezel key 'NOSE DN' (right column, 6th): moves the same references nose down. | std | sourced | high |
 | AFC-029 | 02177-03b#s7-2-afcs-controller | The controller has no LVL, TRK, IAS, YD or TO key. | std | sourced | high |
-| AFC-030 | 02177-03b#s7-2-additional-afcs-controls | AP DISC button, on the pilot's control yoke: disengages the autopilot, interrupts pitch trim operation, and may be used to mute the disconnect alert. | std | sourced | high |
+| AFC-030 | 02177-03b#s7-2-additional-afcs-controls | AP DISC button, on the pilot's control yoke: switches the autopilot off, stops a running pitch trim, and can silence the disconnect alert. | std | sourced | high |
 | AFC-031 | 02177-03b#s7-5-control-wheel-steering, 02177-03b#s7-2-additional-afcs-controls | CWS button, on the pilot's control yoke: while it is pressed with the autopilot engaged the pitch and roll servos let go and the aircraft is flown by hand; the command bars follow the present pitch (unless in GS or GP) and the present roll (in ROL). | std | sourced | high |
 | AFC-032 | 02177-03b#s7-2-additional-afcs-controls | When the CWS button is released the director may take new references, depending on the active modes. | std | sourced | high |
-| AFC-033 | 02177-03b#s7-2-additional-afcs-controls | GA button, on the instrument panel above the throttle: selects go-around mode when airborne. | std | sourced | high |
-| AFC-034 | 02177-03b#s7-2-additional-afcs-controls | The GA button also activates the missed approach when the selected navigation source is GPS, or when it is VOR/LOC and a valid frequency is tuned. | std | sourced | high |
+| AFC-033 | 02177-03b#s7-2-additional-afcs-controls | GA button, on the instrument panel above the throttle: in the air it brings go-around mode. | std | sourced | high |
+| AFC-034 | 02177-03b#s7-2-additional-afcs-controls | With GPS as the selected navigation source, or VOR/LOC with a valid frequency tuned, the GA button activates the missed approach as well. | std | sourced | high |
 | AFC-035 | 02177-03b#s7-2-additional-afcs-controls | MET switch, on the pilot's control yoke: a split switch, left half ARM contact, right half DN (forward) and UP (rearward). | std | sourced | high |
 | AFC-036 | 02177-03b#s7-2-additional-afcs-controls | The MET ARM half can disengage the autopilot, acknowledge a disconnect alert and mute its tone. | std | sourced | high |
-| AFC-037 | 02177-03b#s7-2-additional-afcs-controls, 02177-03b#s7-5-pitch-axis-and-trim | Manual trim runs only while both halves of the MET switch are operated together. | std | sourced | high |
+| AFC-037 | 02177-03b#s7-2-additional-afcs-controls, 02177-03b#s7-5-pitch-axis-and-trim | Manual trim runs only while the two halves of the MET switch are moved together. | std | sourced | high |
 | AFC-038 | 02177-03b#s7-2-additional-afcs-controls | If either half of the MET switch is active alone for more than three seconds, MET is disabled and 'PTRM' is shown as the status annunciation. | std | sourced | high |
 | AFC-039 | 02177-03b#s7-2-additional-afcs-controls | MET stays disabled until both halves of the switch are released. | std | sourced | high |
 | AFC-040 | 02177-03b#s7-5-pitch-axis-and-trim | Manual electric trim speed is scheduled with airspeed. | std | sourced | high |
@@ -2256,7 +2256,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | AFC-051 | 02177-03b#tab-7-1 | Table 7-1: ALT key with the director off gives ROL and ALT. | std | sourced | high |
 | AFC-052 | 02177-03b#tab-7-1 | Table 7-1: VS key with the director off gives ROL and VS. | std | sourced | high |
 | AFC-053 | 02177-03b#tab-7-1 | Table 7-1: VNV key with the director off gives ROL and VPTH; a valid VNV flight plan must have been entered before the key turns the director on. | std | sourced | high |
-| AFC-054 | 02177-03b#tab-7-1 | Table 7-1: NAV key with the director off gives GPS, VOR or LOC (by the source) and PIT; the selected receiver must have a valid VOR or LOC signal or an active GPS course. | std | sourced | high |
+| AFC-054 | 02177-03b#tab-7-1 | Table 7-1: NAV key with the director off gives GPS, VOR or LOC (by the source) and PIT; for that the selected receiver needs a valid signal of the VOR or LOC, or an active GPS course. | std | sourced | high |
 | AFC-055 | 02177-03b#tab-7-1 | Table 7-1: BC key with the director off gives BC and PIT; the selected receiver must have a valid LOC signal. | std | sourced | high |
 | AFC-056 | 02177-03b#tab-7-1 | Table 7-1: APR key with the director off gives GPS, VAPP or LOC (by the source) and PIT; the same validity is needed as for the NAV key. | std | sourced | high |
 | AFC-057 | 02177-03b#tab-7-1 | Table 7-1: HDG key with the director off gives HDG and PIT. | std | sourced | high |
@@ -2296,7 +2296,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | AFC-091 | 02177-03b#tab-7-2 | Table 7-2: flight level change is annunciated 'FLC xxx kt', key FLC, reference range 70 to 150 kts, step 1 kt. | std | sourced | high |
 | AFC-094 | 02177-03b#s7-4-vertical-modes | The reference is shown beside the active mode for ALT, VS and FLC (and for ALTS and ALTV, 02177-03b#s7-4-selected-altitude-capture-mode-alts and 02177-03b#s7-4-vnv-target-altitude-capture-mode-altv). | std | sourced | high |
 | AFC-095 | 02177-03b#s7-4-vertical-modes | The NOSE UP/NOSE DN keys change the reference in PIT, VS and FLC only. | std | sourced | high |
-| AFC-096 | 02177-03b#tab-7-2, 02177-03b#s7-4-selected-altitude-capture-mode-alts | ALTS arms by itself while PIT, VS, FLC or GA is active, and under VPTH when the selected altitude is to be captured instead of the VNV target altitude. | std | sourced | high |
+| AFC-096 | 02177-03b#tab-7-2, 02177-03b#s7-4-selected-altitude-capture-mode-alts | ALTS arms by itself while PIT, VS, FLC or GA is active, and under VPTH if the capture is to be at the selected altitude and not at the VNV target altitude. | std | sourced | high |
 | AFC-097 | 02177-03b#s7-4-pitch-hold-mode-pit | In PIT the pitch reference is the aircraft's pitch at the moment the mode is selected. | std | sourced | high |
 | AFC-098 | 02177-03b#s7-4-pitch-hold-mode-pit | If the aircraft's pitch is past the command limits when PIT begins, the director commands the limit. | std | sourced | high |
 | AFC-099 | 02177-03b#s7-4-changing-the-pitch-reference | The pitch reference is changed with the NOSE UP/NOSE DN keys or by CWS: press, hand-fly, release. | std | sourced | high |
@@ -2305,18 +2305,18 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | AFC-102 | 02177-03b#s7-4-selected-altitude-capture-mode-alts | While 'ALTS' is active the selected altitude is shown as altitude reference beside it, and 'ALT' is armed in white. | std | sourced | high |
 | AFC-103 | 02177-03b#s7-4-selected-altitude-capture-mode-alts | The green 'ALTS' flashes for up to 10 seconds after the automatic change. | std | sourced | high |
 | AFC-104 | 02177-03b#s7-4-altitude-hold-mode-alt | ALT holds the aircraft's altitude to the nearest 10 feet. | std | sourced | high |
-| AFC-105 | 02177-03b#s7-4-altitude-hold-mode-alt | The altitude reference in the status box is independent of the selected altitude above the altimeter. | std | sourced | high |
+| AFC-105 | 02177-03b#s7-4-altitude-hold-mode-alt | The status box has an altitude reference of its own; it need not be the selected altitude above the altimeter. | std | sourced | high |
 | AFC-106 | 02177-03b#s7-4-vertical-modes | ALT is armed by itself during ALTS and during ALTV. | std | sourced | high |
 | AFC-107 | 02177-03b#s7-4-changing-the-altitude-reference | In ALT, hand-flying with CWS and releasing it makes the present altitude the new altitude reference. | std | sourced | high |
 | AFC-108 | 02177-03b#s7-4-vertical-speed-mode-vs | VS takes the present vertical speed, to the nearest 100 fpm, as its reference. | std | sourced | high |
 | AFC-109 | 02177-03b#s7-4-vertical-speed-mode-vs | The vertical speed reference is also shown above the vertical speed indicator, with a bug on the scale. | std | sourced | high |
-| AFC-110 | 02177-03b#s7-4-changing-the-vertical-speed-reference | The vertical speed reference is changed with the NOSE UP/NOSE DN keys or CWS. | std | sourced | high |
+| AFC-110 | 02177-03b#s7-4-changing-the-vertical-speed-reference | NOSE UP, NOSE DN and CWS change the vertical speed reference. | std | sourced | high |
 | AFC-111 | 02177-03b#s7-4-changing-the-vertical-speed-reference | A press of CWS in VS during which the aircraft reaches the selected altitude leaves the altitude reference alone; for CWS to change it, it must be released and pressed once more. | std | sourced | high |
 | AFC-112 | 02177-03b#fig-7-8 | Figure 7-8: a climbing vertical speed reference in the status box has an up arrow before the figure ('VS', arrow, '500 FPM'), a descending one a down arrow. | std | sourced | high |
-| AFC-113 | 02177-03b#s7-4-flight-level-change-mode-flc | FLC takes the present airspeed as its reference and holds it while climbing or descending to the selected altitude. | std | sourced | high |
+| AFC-113 | 02177-03b#s7-4-flight-level-change-mode-flc | FLC takes the present airspeed as its reference and holds it all the way to the selected altitude, up or down. | std | sourced | high |
 | AFC-114 | 02177-03b#s7-4-flight-level-change-mode-flc | FLC on the ground takes the present airspeed as its reference, not below 70 kt; the guide says nothing about the ground. | std | assumed | high |
 | AFC-115 | 02177-03b#s7-4-flight-level-change-mode-flc | The airspeed reference is also shown directly above the airspeed indicator, with a bug on the tape. | std | sourced | high |
-| AFC-116 | 02177-03b#s7-4-flight-level-change-mode-flc | FLC keeps the present altitude until power or the airspeed reference is changed, and never lets the aircraft climb or descend away from the selected altitude. | std | sourced | high |
+| AFC-116 | 02177-03b#s7-4-flight-level-change-mode-flc | FLC stays at the present altitude until power or the airspeed reference is changed, and it never flies away from the selected altitude, neither up nor down. | std | sourced | high |
 | AFC-117 | 02177-03b#s7-4-changing-the-airspeed-reference | The airspeed reference is changed with the NOSE UP/NOSE DN keys or CWS. | std | sourced | high |
 | AFC-118 | 02177-03b#s7-4-changing-the-airspeed-reference | NOSE UP lowers and NOSE DN raises the airspeed reference by 1 kt (our reading: the keys name the pitch). | std | derived | high |
 | AFC-119 | 02177-03b#s7-4-changing-the-airspeed-reference | A press of CWS in FLC during which the aircraft reaches the selected altitude leaves the airspeed reference alone; for CWS to change it, it must be released and pressed once more. | std | sourced | high |
@@ -2337,31 +2337,31 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | AFC-134 | 02177-03b#s7-4-changing-the-selected-heading | A change of the selected heading of more than 330° at a time reverses the turn. | std | sourced | high |
 | AFC-135 | 02177-03b#s7-4-navigation-mode | A GPS leg is intercepted at about 45° to the track between its two waypoints; the director does not fly to the starting waypoint of the leg. | std | sourced | high |
 | AFC-136 | 02177-03b#s7-4-navigation-mode | With GPS as source the director follows GPS roll steering; with VOR or LOC it steers by the selected course and the deviation. | std | sourced | high |
-| AFC-137 | 02177-03b#s7-4-navigation-mode | The armed lateral mode stands in white to the left of the active one. | std | sourced | high |
+| AFC-137 | 02177-03b#s7-4-navigation-mode | The armed lateral mode is written in white, left of the active one. | std | sourced | high |
 | AFC-138 | 02177-03b#s7-4-navigation-mode | NAV may also fly non-precision GPS and LOC approaches that need no vertical guidance. | std | sourced | high |
 | AFC-139 | 02177-03b#s7-4-changing-the-selected-course, 02177-03b#s7-4-approach-modes-changing-the-selected-course, 02177-03b#s7-4-backcourse-mode-bc-changing-the-selected-course | The CRS knob sets the selected course when the source is VOR or localizer, or when OBS mode is on with GPS. | std | sourced | high |
 | AFC-140 | 02177-03b#tab-7-5 | Table 7-5: vertical path tracking 'VPTH', key VNV, captures and tracks the descent legs of an active vertical profile. | std | sourced | high |
-| AFC-141 | 02177-03b#tab-7-5 | Table 7-5: VNV target altitude capture 'ALTV', no key; armed by itself under VPTH when the VNV target altitude is to be captured instead of the selected altitude. | std | sourced | high |
+| AFC-141 | 02177-03b#tab-7-5 | Table 7-5: VNV target altitude capture 'ALTV', no key; armed by itself under VPTH if the capture is to be at the VNV target altitude and not at the selected altitude. | std | sourced | high |
 | AFC-142 | 02177-03b#tab-7-5 | Table 7-5: VOR approach 'VAPP', key APR, 22° capture, 10° track. | std | sourced | high |
 | AFC-143 | 02177-03b#tab-7-5 | Table 7-5: GPS approach 'GPS', key APR, 22° capture, 10° track. | std | sourced | high |
-| AFC-144 | 02177-03b#tab-7-5 | Table 7-5: glidepath 'GP', key APR, tracks the SBAS or baro-VNAV glidepath on approach. | std | sourced | high |
+| AFC-144 | 02177-03b#tab-7-5 | Table 7-5: glidepath 'GP', key APR, follows the glidepath of the approach, whether from SBAS or from baro-VNAV. | std | sourced | high |
 | AFC-145 | 02177-03b#tab-7-5 | Table 7-5: LOC approach 'LOC', key APR, 22° capture, 10° track. | std | sourced | high |
 | AFC-146 | 02177-03b#tab-7-5 | Table 7-5: glideslope 'GS', key APR, tracks the ILS glideslope. | std | sourced | high |
 | AFC-147 | 02177-03b#tab-7-5 | Table 7-5: backcourse 'BC', key BC, 22° capture, 10° track. | std | sourced | high |
 | AFC-148 | 02177-03b#tab-7-5 | Table 7-5: go around 'GA' in both axes, GA button, constant pitch angle of 7° and wings level, in the air. | std | sourced | high |
 | AFC-149 | 02177-03b#tab-7-5 | Table 7-5: level 'LVL' in both axes, no key; straight and level flight; becomes active only through stability protection. | std | sourced | high |
 | AFC-150 | 02177-03b#s7-4-vertical-navigation-modes | VNV is disabled while parallel track or dead reckoning is active. | std | sourced | high |
-| AFC-151 | 02177-03b#s7-4-vertical-navigation-modes | The selected altitude takes precedence over every other vertical constraint. | std | sourced | high |
+| AFC-151 | 02177-03b#s7-4-vertical-navigation-modes | No vertical constraint comes before the selected altitude. | std | sourced | high |
 | AFC-152 | 02177-03b#s7-4-vertical-navigation-modes | VNV flight control needs GPS as the selected navigation source. | std | sourced | high |
-| AFC-153 | 02177-03b#s7-4-vertical-navigation-modes | VNV flight control needs an active VNV flight plan with at least one altitude-constrained waypoint, or an active vertical direct-to. | std | sourced | high |
+| AFC-153 | 02177-03b#s7-4-vertical-navigation-modes | VNV flight control needs an active VNV flight plan in which one waypoint or more has an altitude constraint, or an active vertical direct-to. | std | sourced | high |
 | AFC-154 | 02177-03b#s7-4-vertical-navigation-modes | VNV flight control needs VNV enabled (VNV ENBL softkey on the multi-function display). | std | sourced | high |
 | AFC-155 | 02177-03b#s7-4-vertical-navigation-modes | VNV flight control needs a valid cross-track error within certain limits (not printed here; 10 NM taken from 02327-03h#navigation-advisories). | std | sourced | high |
 | AFC-156 | 02177-03b#s7-4-vertical-navigation-modes | VNV flight control needs a valid desired/actual track and a track angle error within certain limits (not printed here; 75° taken from 02537-02a#s7-4-vertical-navigation-modes-v). | std | sourced | high |
-| AFC-157 | 02177-03b#s7-4-vertical-navigation-modes | VNV flight control needs a VNV target altitude of the active waypoint no more than 250 ft above the aircraft. | std | sourced | high |
-| AFC-158 | 02177-03b#s7-4-vertical-navigation-modes | The director may be armed for VNV at any time, but no target altitude is captured during a climb. | std | sourced | high |
+| AFC-157 | 02177-03b#s7-4-vertical-navigation-modes | VNV flight control does not work while the active waypoint has a VNV target altitude more than 250 ft above the aircraft. | std | sourced | high |
+| AFC-158 | 02177-03b#s7-4-vertical-navigation-modes | The director takes VNV as an armed mode at any time; while the aircraft climbs, however, it captures no target altitude. | std | sourced | high |
 | AFC-159 | 02177-03b#s7-4-vertical-navigation-modes | On reaching the last waypoint of the VNV plan the director goes to ALT and cancels every armed VNV mode. | std | sourced | high |
 | AFC-160 | 02177-03b#s7-4-vertical-path-tracking-mode-vpth | 'VPTH' is annunciated in white besides the modes already armed; while GP or GS is armed too, '/V' is written behind it ('GP/V', 'GS/V'). | std | sourced | high |
-| AFC-161 | 02177-03b#s7-4-vertical-path-tracking-mode-vpth | With VPTH armed the altitude capture for the next VNV target ('ALTV') or the selected altitude ('ALTS'), whichever is greater, is armed. | std | sourced | high |
+| AFC-161 | 02177-03b#s7-4-vertical-path-tracking-mode-vpth | With VPTH armed an altitude capture is armed too, for the higher of the next VNV target ('ALTV') and the selected altitude ('ALTS'). | std | sourced | high |
 | AFC-162 | 02177-03b#s7-4-vertical-path-tracking-mode-vpth | Before the path is met the selected altitude must be set at least 75 feet below the aircraft; otherwise VPTH is not captured. | std | sourced | high |
 | AFC-163 | 02177-03b#s7-4-vertical-path-tracking-mode-vpth, 02177-03b#s7-4-vnv-target-altitude-capture-mode-altv | One minute before the top of descent 'TOD within 1 minute' appears in the navigation status box, the voice says "Vertical track", and the VNV target altitude, deviation and required vertical speed appear in magenta. | std | sourced | high |
 | AFC-164 | 02177-03b#fig-7-15 | Figure 7-15: 'TOD within 1 minute' stands in black letters on a white box at x 549 to 758 of the display, in the navigation status row (y 0 to 28). | std | sourced | high |
@@ -2372,7 +2372,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | AFC-169 | 02177-03b#s7-4-vertical-path-tracking-mode-vpth | After another vertical mode interrupted VPTH, the profile is captured again only when at least 10 seconds have passed and the deviation has exceeded 250 feet and is now less than 200 feet. | std | sourced | high |
 | AFC-170 | 02177-03b#s7-4-vertical-path-tracking-mode-vpth | Pressing the VNV key twice re-arms VPTH for immediate recapture. | std | sourced | high |
 | AFC-171 | 02177-03b#s7-4-vnv-target-altitude-capture-mode-altv | Armed ALTV and armed ALTS exclude each other; while ALTV is armed ALTS is armed too but not annunciated. | std | sourced | high |
-| AFC-172 | 02177-03b#s7-4-vnv-target-altitude-capture-mode-altv | In ALTV the VNV target altitude is the reference beside the mode and stays above the vertical speed indicator; the required vertical speed bug is removed. | std | sourced | high |
+| AFC-172 | 02177-03b#s7-4-vnv-target-altitude-capture-mode-altv | In ALTV the VNV target altitude is the reference beside the mode, and it still stands over the vertical speed indicator; the bug for the required vertical speed is removed. | std | sourced | high |
 | AFC-173 | 02177-03b#fig-7-18 | Figure 7-18: 'ALTV' flashing with 'ALT' and 'VPTH' white, then 'ALT' flashing with 'VPTH' white. | std | sourced | high |
 | AFC-174 | 02177-03b#s7-4-approach-modes | The NAV, APR and BC modes need a valid VOR or LOC signal or an active GPS course in the selected receiver; otherwise the key does nothing. | std | sourced | high |
 | AFC-175 | 02177-03b#s7-4-vor-approach-mode-vapp | VAPP tracks the VOR with greater sensitivity than VOR navigation mode (no figure printed). | std | sourced | high |
@@ -2380,11 +2380,11 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | AFC-177 | 02177-03b#s7-4-selecting-gps-approach-mode-without-a-glidepath | Flying a GPS approach without its glidepath: press the NAV key. | std | sourced | high |
 | AFC-178 | 02177-03b#s7-4-approach-modes, 02177-03b#s7-4-selecting-glidepath-mode | Arming the GPS approach mode with the APR key arms the glidepath too: 'GP' in white. | std | sourced | high |
 | AFC-179 | 02177-03b#s7-4-selecting-glidepath-mode | The autopilot does not level the aircraft at the MDA or DH, even when it is set as selected altitude. | std | sourced | high |
-| AFC-180 | 02177-03b#s7-4-selecting-glidepath-mode | Glidepath capture condition: a GPS approach with vertical guidance (LPV, LNAV/VNAV, LP+V, LNAV+V) is loaded. | std | sourced | high |
+| AFC-180 | 02177-03b#s7-4-selecting-glidepath-mode | Glidepath capture condition: the loaded approach is one by GPS that guides vertically (LPV, LNAV/VNAV, LP+V, LNAV+V). | std | sourced | high |
 | AFC-181 | 02177-03b#s7-4-selecting-glidepath-mode | Glidepath capture condition: the lateral course has been captured. | std | sourced | high |
-| AFC-182 | 02177-03b#s7-4-selecting-glidepath-mode | Glidepath capture condition: the active waypoint is at or after the FAF. | std | sourced | high |
+| AFC-182 | 02177-03b#s7-4-selecting-glidepath-mode | Glidepath capture condition: the FAF is the active waypoint or already passed. | std | sourced | high |
 | AFC-183 | 02177-03b#s7-4-selecting-glidepath-mode | Glidepath capture condition: the vertical deviation is valid. | std | sourced | high |
-| AFC-184 | 02177-03b#s7-4-selecting-glidepath-mode | Glidepath capture condition: the CDI is at less than full scale. | std | sourced | high |
+| AFC-184 | 02177-03b#s7-4-selecting-glidepath-mode | Glidepath capture condition: the deviation on the CDI is smaller than full scale. | std | sourced | high |
 | AFC-185 | 02177-03b#s7-4-selecting-glidepath-mode | Glidepath capture condition: waypoint sequencing is not suspended (no 'SUSP' on the HSI). | std | sourced | high |
 | AFC-186 | 02177-03b#s7-4-localizer-approach-mode | Arming the LOC approach mode with the APR key arms the glideslope too: 'GS' in white. | std | sourced | high |
 | AFC-187 | 02177-03b#s7-4-localizer-approach-mode | A localizer is not captured while the heading differs from the localizer course by more than 105°. | std | sourced | high |
@@ -2397,14 +2397,14 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | AFC-194 | 02177-03b#s7-4-intercepting-and-flying-a-dme-arc | The arc is not flown before the initial approach fix that begins it. | std | sourced | high |
 | AFC-195 | 02177-03b#s7-4-go-around-ga-mode | GA arms ALTS by itself. | std | sourced | high |
 | AFC-196 | 02177-03b#s7-4-level-mode | LVL commands 0° of roll and 0 fpm. | std | sourced | high |
-| AFC-197 | 02177-03b#s7-4-level-mode | LVL begins when the normal flight envelope has been exceeded for more than 50% of the last 20 seconds; the autopilot engages, a voice tells it, and both axes show 'LVL'. | std | sourced | high |
+| AFC-197 | 02177-03b#s7-4-level-mode | LVL begins when the aircraft was outside the normal flight envelope for over 50% of the last 20 seconds; the autopilot engages, a voice tells it, and both axes show 'LVL'. | std | sourced | high |
 | AFC-198 | 02177-03b#s7-5-engagement | The autopilot is engaged: green 'AP' in the centre of the status box. | std | sourced | high |
 | AFC-199 | 02177-03b#s7-5-disengagement | Manual disengagement: 'AP' in amber letters, without a plate, flashes for five seconds. | std | sourced | high |
 | AFC-200 | 02177-03b#s7-5-disengagement | Manual disengagement: the disconnect tone sounds for three seconds. | std | sourced | high |
 | AFC-201 | 02177-03b#s7-5-disengagement | The tone after a manual disengagement is cancelled by the MET ARM switch or the AP DISC button. | std | sourced | high |
 | AFC-202 | 02177-03b#s7-5-disengagement | The AP DISC button also ends the amber flash; the MET ARM switch does not. | std | sourced | high |
 | AFC-203 | 02177-03b#s7-5-disengagement | Automatic disengagement: 'AP' flashes red and white and the disconnect tone sounds until the AP DISC or the MET ARM switch is pushed. | std | sourced | high |
-| AFC-204 | 02177-03b#s7-5-disengagement | Causes of an automatic disengagement: system failure, invalid sensor data, inability to compute the default director modes (the director goes off as well). | std | sourced | high |
+| AFC-204 | 02177-03b#s7-5-disengagement | The autopilot disengages by itself when a system fails, when data of a sensor is invalid, and when the default director modes cannot be computed (the director goes off as well). | std | sourced | high |
 | AFC-205 | 02177-03b#s7-5-control-wheel-steering | While CWS is held, 'CWS' in white takes the place of 'AP' (box x 151 to 195). | std | sourced | high |
 | AFC-206 | 02177-03b#s7-6-afcs-status-alerts | Status alerts stand on the flight display above the airspeed and attitude indicators; one at a time, the most critical wins. | std | sourced | high |
 | AFC-207 | 02177-03b#s7-6-afcs-status-alerts | Priority of the status alerts, lowest to highest: aileron right, aileron left, elevator down, elevator up, ROLL, PTRM, PTCH, AFCS, PFT. | std | sourced | high |
@@ -2428,7 +2428,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | AFC-225 | 02177-03b#s7-6-altitude-critical-modes-alt-gs-gp-ga-flc | Altitude-critical: a voice says "AIRSPEED" 5 to 10 seconds before the stall warning would be reached. | std | sourced | high |
 | AFC-226 | 02177-03b#s7-6-altitude-critical-modes-alt-gs-gp-ga-flc | Altitude-critical, protection active: the lateral and the vertical modes change from active to armed (green to white), the aircraft pitches down and the wings level. | std | sourced | high |
 | AFC-227 | 02177-03b#s7-6-altitude-critical-modes-alt-gs-gp-ga-flc | Altitude-critical, protection active: the voice repeats "AIRSPEED" every five seconds. | std | sourced | high |
-| AFC-228 | 02177-03b#fig-7-32 | Protection active: a red annunciation of underspeed protection appears to the right of the vertical speed indicator ('USP ACTIVE' in figure 7-32 and the crew alert table, "UNDERSPEED PROTECT ACTIVE" in the text). | std | sourced | high |
+| AFC-228 | 02177-03b#fig-7-32 | Protection active: beside the vertical speed indicator, on its right, comes a red annunciation of underspeed protection ('USP ACTIVE' in figure 7-32 and the crew alert table, "UNDERSPEED PROTECT ACTIVE" in the text). | std | sourced | high |
 | AFC-229 | 02177-03b#s7-6-altitude-critical-modes-alt-gs-gp-ga-flc | Altitude-critical: the nose is held down until the airspeed equals the speed at which the stall warning turns off plus two knots; above it the aircraft pitches up to recapture the vertical reference and the modes go from armed to active. | std | sourced | high |
 | AFC-230 | 02177-03b#tab-7-7 | Table 7-7 (altitude-critical, all flap settings): 'MINSPD' appears at 60 kias, protection acts at 60 kias. | std | sourced | high |
 | AFC-232 | 02177-03b#s7-6-non-altitude-critical-modes-vs-vnav-pit-lvl | The other modes, not altitude-critical, are VS, VNAV (VPTH), PIT and LVL. | std | sourced | high |
@@ -2497,7 +2497,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | AFC-296 | 02177-03b#s7-4-selected-altitude-capture-mode-alts, 02177-03b#s7-4-vnv-target-altitude-capture-mode-altv | Transition (vertical): in ALTS or ALTV, on CWS pressed and released → the mode is not cancelled, its altitude stays | std | sourced | high |
 | AFC-297 | 02177-03b#s7-4-vertical-path-tracking-mode-vpth, 02177-03b#s7-4-gps-approach-mode, 02177-03b#s7-4-selecting-glideslope-mode | Transition (vertical): in VPTH, GP or GS, on CWS pressed and released → the mode is not cancelled; the autopilot flies back to the path | std | sourced | high |
 | AFC-298 | 02177-03b#s7-4-go-around-ga-mode | Transition (vertical): in GA, on CWS pressed → PIT and ROL | std | sourced | high |
-| AFC-299 | 02177-03b#s7-4-level-mode | Transition (vertical): in LVL, on CWS pressed and released → LVL stays ("until the pilot selects another mode") (our reading; the guide does not print it) | std | derived | high |
+| AFC-299 | 02177-03b#s7-4-level-mode | Transition (vertical): in LVL, on CWS pressed and released → LVL stays, for this button selects no other mode (our reading; the guide does not print it) | std | derived | high |
 | AFC-300 | 02177-03b#s7-4-changing-the-vertical-speed-reference, 02177-03b#s7-4-changing-the-airspeed-reference | Transition (vertical): in VS or FLC with CWS held, on the selected altitude is reached → the reference is not changed at release; CWS must be pressed again for that | std | sourced | high |
 | AFC-301 | 02177-03b#s7-2-additional-afcs-controls, 02177-03b#s7-4-go-around-ga-mode | Transition (combined): in any, in the air, on GA button → GA in both axes (7° up, wings level), director on, ALTS armed, everything else disarmed; the missed approach becomes active (GPS, or VOR/LOC with a valid frequency) | std | sourced | high |
 | AFC-302 | 02177-03b#tab-7-1 | Transition (combined): in any, on the ground, on GA button → refused, nothing changes (table 7-1: "in air") (our reading; the guide does not print it) | std | assumed | high |
@@ -2634,7 +2634,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | ADD-086 | 02177-03b#s8-4-selecting-terminal-procedures-charts | A chart is also opened from the navigation map by MENU, 'Chart Mode On', ENT; then MENU offers 'Show Information Chart', 'Show Departure Chart', 'Show Arrival Chart', 'Show Approach Chart'. | std | sourced | low |
 | ADD-087 | 02177-03b#s8-4-selecting-terminal-procedures-charts | When no chart is available the banner 'No Available Charts' stands on the screen (white bold on black, 267 x 26 px). | std | sourced | low |
 | ADD-088 | 02177-03b#s8-4-selecting-terminal-procedures-charts | When a chart cannot be drawn (data error, failure of a chart) the banner 'Unable To Display Chart' stands on the screen (323 x 26 px; the text writes 'Unable to Display Chart'). | std | sourced | low |
-| ADD-089 | 02177-03b#s8-4-selecting-terminal-procedures-charts, 02177-03b#s8-4-chartview-optional-terminal-procedures-charts-selecting-terminal-procedures-charts | The first chart shown is one of the destination or of the airport selected in the active flight plan. | std | sourced | low |
+| ADD-089 | 02177-03b#s8-4-selecting-terminal-procedures-charts, 02177-03b#s8-4-chartview-optional-terminal-procedures-charts-selecting-terminal-procedures-charts | The first chart shown belongs to the destination or to the airport that is selected in the active flight plan. | std | sourced | low |
 | ADD-090 | 02177-03b#s8-4-selecting-terminal-procedures-charts, 02177-03b#s8-4-chartview-optional-terminal-procedures-charts-selecting-terminal-procedures-charts | Without an active flight plan or direct-to the chart of the nearest airport is shown. | std | sourced | low |
 | ADD-091 | 02177-03b#s8-4-selecting-terminal-procedures-charts, 02177-03b#s8-4-chartview-optional-terminal-procedures-charts-selecting-terminal-procedures-charts | Without an airport diagram 'Info' shows the takeoff or alternate minimums; if there are no information pages either, the approach chart. | std | sourced | low |
 | ADD-092 | 02177-03b#s8-4-selecting-a-chart | Choosing a chart: push the FMS knob, large knob to 'Airport' or 'Charts', enter the airport with both knobs, ENT, large knob to 'Charts', small knob opens the list, either knob scrolls, ENT chooses. | std | sourced | low |
@@ -2686,13 +2686,13 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | ADD-217 | 02177-03b#s8-6-removing-a-paired-device-from-the-list-of-paired-devices | 'Remove' softkey on a paired device asks 'Are you sure you want to remove the selected device? The device will have to be manually paired to use again.' with 'Yes or No'; ENT on 'Yes' removes it. | std | sourced | low |
 | ADD-229 | 02177-03b#s8-8 | Flight and engine data are written once each second while the multi-function display is on, to an SD card (up to 16GB) in its top slot. | std | sourced | low |
 | ADD-230 | 02177-03b#s8-8 | About 1,000 flight hours fit on each 1GB. | std | sourced | low |
-| ADD-231 | 02177-03b#s8-8 | A file is created each time the system is powered with a card in the slot. | std | sourced | low |
+| ADD-231 | 02177-03b#s8-8 | Each time the system is powered up with a card in the slot, a new file begins. | std | sourced | low |
 | ADD-232 | 02177-03b#s8-8 | File name: 'log_', local date YYMMDD, '_', local 24 h time HHMMSS, '_', nearest airport's identifier (blank when none is found), '.csv': 'log_210219_112408_KNPA.csv'. | std | sourced | low |
 | ADD-233 | 02177-03b#s8-8 | 'Aux - Utility' shows the state: 'NO CARD' without a card, 'LOGGING DATA' while writing. | std | sourced | low |
 | ADD-234 | 02177-03b#s8-8 | Logged: date; time (local, as in the file name; the guide does not say which for the rows). | std | derived | low |
 | ADD-235 | 02177-03b#s8-8 | Logged: GPS altitude (MSL); GPS altitude (WGS84 datum). | std | sourced | low |
-| ADD-236 | 02177-03b#s8-8 | Logged: baro-corrected altitude (feet); baro correction (in/Hg). | std | sourced | low |
-| ADD-237 | 02177-03b#s8-8 | Logged: indicated airspeed (kts); vertical speed (fpm); GPS vertical speed (fpm). | std | sourced | low |
+| ADD-236 | 02177-03b#s8-8 | Logged: altitude (feet) with the baro correction in it; that correction itself (in/Hg). | std | sourced | low |
+| ADD-237 | 02177-03b#s8-8 | Logged: airspeed as indicated (kts); vertical speed (fpm), and the same by GPS (fpm). | std | sourced | low |
 | ADD-238 | 02177-03b#s8-8 | Logged: OAT (degrees C); true airspeed (knots). | std | sourced | low |
 | ADD-239 | 02177-03b#s8-8 | Logged: pitch attitude angle; roll attitude angle (degrees). | std | sourced | low |
 | ADD-240 | 02177-03b#s8-8 | Logged: lateral and vertical G force (g). | std | sourced | low |
@@ -2702,13 +2702,13 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | ADD-244 | 02177-03b#s8-8 | Logged: COM1/COM2 frequency; NAV1/NAV2 frequency. | std | sourced | low |
 | ADD-245 | 02177-03b#s8-8 | Logged: CDI deflection; VDI/GP/GS deflection. | std | sourced | low |
 | ADD-246 | 02177-03b#s8-8 | Logged: wind direction (degrees); wind speed (knots). | std | sourced | low |
-| ADD-247 | 02177-03b#s8-8 | Logged: active waypoint identifier; distance to next waypoint (nm); bearing to next waypoint (degrees). | std | sourced | low |
+| ADD-247 | 02177-03b#s8-8 | Logged: identifier of the active waypoint; how far away the next waypoint is (nm) and how it bears (degrees). | std | sourced | low |
 | ADD-248 | 02177-03b#s8-8 | Logged: magnetic variation (degrees). | std | sourced | low |
 | ADD-249 | 02177-03b#s8-8 | Logged: autopilot on/off; AFCS roll/pitch modes. | std | sourced | low |
 | ADD-250 | 02177-03b#s8-8 | Logged: AFCS roll/pitch commands. | std | sourced | low |
 | ADD-251 | 02177-03b#s8-8 | Logged: GPS fix. | std | sourced | low |
 | ADD-252 | 02177-03b#s8-8 | Logged: GPS horizontal and vertical alert limits; SBAS GPS horizontal and vertical protection levels. | std | sourced | low |
-| ADD-253 | 02177-03b#s8-8 | Logged: fuel quantity right and left (gals); fuel flow (gph); oil pressure (psi); oil temperature (deg. F). | std | sourced | low |
+| ADD-253 | 02177-03b#s8-8 | Logged: fuel in the right and in the left tank (gals); fuel flow (gph); pressure (psi) and temperature (deg. F) of the oil. | std | sourced | low |
 | ADD-254 | 02177-03b#s8-9 | The checklists are the aircraft maker's; the pilot cannot edit them. | std | sourced | low |
 | ADD-255 | 02177-03b#s8-9 | New checklist files are installed from an SD card in the top slot at system start; the card may then be removed. | std | sourced | low |
 | ADD-256 | 02177-03b#s8-9 | With an invalid or missing file the power-up page says 'Checklist File: Invalid' or 'Checklist File: N/A', and the Checklist softkey is not available. | std | sourced | low |
@@ -2769,7 +2769,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | ESP-016 | 02177-03b#s8-11 | The pilot can override the force by the servos' slip clutches. | std | sourced | high |
 | ESP-017 | 02177-03b#s8-11-enabling-disabling-esp | It is turned on or off on 'Aux - System Setup 2' (softkey 'Setup 2' of 'Aux - System Setup'), field 'Stability & Protection', values 'Enabled' and 'Disabled', with the small FMS knob. | std | sourced | high |
 | ESP-018 | 02177-03b#s8-11 | It is enabled again at each system start. | std | sourced | high |
-| ESP-019 | 02177-03b#s8-11-roll-engagement | Roll limit indicators, double white ticks, stand on the roll scale at 45° right and left: where the protection engages. | std | sourced | high |
+| ESP-019 | 02177-03b#s8-11-roll-engagement | The roll limit indicators, double white ticks at 45° to the left and to the right on the roll scale, show where the protection engages. | std | sourced | high |
 | ESP-020 | 02177-03b#s8-11-roll-engagement | When the bank exceeds 45° the protection engages and the indicator of that side moves to 30°, where it will let go; the other one stays at 45°. | std | sourced | high |
 | ESP-021 | 02177-03b#s8-11-roll-engagement | Engaged in roll the force works between 30° and 75°, growing with the bank; it ends at 30°. | std | sourced | high |
 | ESP-022 | 02177-03b#fig-8-76 | At 74° of bank figure 8-76 shows three double ticks on the roll scale: 75° (upper disengage limit) and 30° on the side of the bank, 45° on the other; at 46° (figure 8-74) the one at 75° is not yet there. | std | sourced | high |
@@ -2791,7 +2791,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | ANN-005 | 02177-03b#annunciations-and-alerts | Higher priority alerts stand toward the top, lower toward the bottom. | std | sourced | high |
 | ANN-006 | 02177-03b#annunciations-and-alerts | The 'Alerts' window lists up to 64 system messages in order of priority; the 'Alerts' softkey opens it, pressed again closes it; the FMS knob scrolls. | std | sourced | high |
 | ANN-007 | 02177-03b#annunciations-and-alerts | The 'Alerts' softkey becomes a flashing 'WARNING' or 'CAUTION' during such alerts; pressing it acknowledges the alert and the label returns to 'Alerts'. | std | sourced | high |
-| ANN-008 | 02177-03b#annunciations-and-alerts | While alerts are still present the 'Alerts' label is black on white; pressing it again opens the window. | std | sourced | high |
+| ANN-008 | 02177-03b#annunciations-and-alerts | As long as there are alerts the 'Alerts' label is black on white; pressing it again opens the window. | std | sourced | high |
 | ANN-009 | 02177-03b#annunciations-and-alerts | A large red 'X' covers an instrument whose data come from a failed unit. | std | sourced | high |
 | ANN-010 | 02177-03b#cas-message-prioritization | Crew alerts generated when the system is first powered are taken as already acknowledged. | std | sourced | high |
 | ANN-011 | 02177-03b#cas-message-prioritization | There are four levels: warning, caution, advisory, safe; within a level the latest stands on top. | std | sourced | high |
@@ -2825,11 +2825,11 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | ANN-043 | 02177-03b#advisory-annunciations | Advisory 'ESP OFF': the protection was selected off; no sound. | std | sourced | high |
 | ANN-045 | 02177-03b#display-inhibits | If two levels of one message are active only the higher is displayed. | std | sourced | high |
 | ANN-046 | 02177-03b#display-inhibits | If an engine/airframe unit or an integrated avionics unit fails, all crew alerts that depend on its sensors are inhibited; invalid sensor data do not inhibit. | std | sourced | high |
-| ANN-047 | 02177-03b#voice-alerts | Voice "Airspeed": an underspeed condition is impending or active (aircraft with stability protection). | std | sourced | high |
-| ANN-048 | 02177-03b#voice-alerts | Voice "Minimums, minimums": the aircraft has descended below the preset barometric minimum descent altitude. | std | sourced | high |
+| ANN-047 | 02177-03b#voice-alerts | Voice "Airspeed": the aircraft is too slow or about to be (aircraft with stability protection). | std | sourced | high |
+| ANN-048 | 02177-03b#voice-alerts | Voice "Minimums, minimums": the aircraft is now lower than the barometric minimum descent altitude that was set. | std | sourced | high |
 | ANN-049 | 02177-03b#voice-alerts | Voice "Vertical track": one minute before the top of descent, only while vertical navigation is enabled. | std | sourced | high |
 | ANN-050 | 02177-03b#voice-alerts | Voice "Traffic": a traffic advisory (TIS and ADS-B). | std | sourced | high |
-| ANN-051 | 02177-03b#voice-alerts | Voice "Traffic Not Available": the aircraft is outside the coverage of the traffic information service (TIS or ADS-B). | std | sourced | high |
+| ANN-051 | 02177-03b#voice-alerts | Voice "Traffic Not Available": no traffic information service, be it TIS or ADS-B, covers the place of the aircraft. | std | sourced | high |
 | ANN-053 | 02177-03b#voice-alerts | Voice "Traffic System Test": during a self test the pilot started (the ADS-B transponder). | std | sourced | high |
 | ANN-056 | 02177-03b#voice-alerts | Voices "One o'clock" to "Twelve o'clock" or "No Bearing": bearing of the traffic. | std | sourced | high |
 | ANN-057 | 02177-03b#voice-alerts | Voices "High", "Low", "Same Altitude" (within 200 feet of the own altitude) or "Altitude not available": altitude of the traffic. | std | sourced | high |
@@ -3253,7 +3253,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | WXR-195 | 02177-03b#tab-6-5 | Icing potential can be shown on the Weather Data Link page only | opt: satellite radio weather | sourced | low |
 | WXR-197 | 02177-03b#tab-6-5 | AIREPs can be shown on the Weather Data Link page and on 'WPT - Weather Information' | opt: satellite radio weather | sourced | low |
 | WXR-198 | 02177-03b#tab-6-5 | Turbulence can be shown on the Weather Data Link page only | opt: satellite radio weather | sourced | low |
-| WXR-233 | 02177-03b#s6-1-nexrad-siriusxm | Satellite radio NEXRAD cannot be shown at the same time as relative terrain, echo tops, icing or turbulence; switching one on switches the other off | opt: satellite radio weather | derived | low |
+| WXR-233 | 02177-03b#s6-1-nexrad-siriusxm | Satellite radio NEXRAD shares the map with none of these: relative terrain, echo tops, icing, turbulence; switching one on switches the other off | opt: satellite radio weather | derived | low |
 | WXR-234 | 02177-03b#s6-1-nexrad-siriusxm | The US picture is composite reflectivity (the strongest echo of all tilt angles); the Canadian picture is base reflectivity (the lowest tilt angle) | opt: satellite radio weather | sourced | low |
 | WXR-235 | 02177-03b#s6-1-nexrad-siriusxm | NEXRAD colours tell the intensity of the echo and, where known, the kind of precipitation (rain, mixed, snow) | opt: satellite radio weather | sourced | low |
 | WXR-236 | 02177-03b#s6-1-nexrad-siriusxm | Softkey path on the Weather Data Link page: "NEXRAD" | opt: satellite radio weather | sourced | low |
@@ -3262,7 +3262,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | WXR-239 | 02177-03b#s6-1-changing-the-nexrad-coverage-region | 'Weather Setup', field NEXRAD Region: 'US' or 'CNDA' (Canada); the mosaic of that region is shown | opt: satellite radio weather | sourced | low |
 | WXR-241 | 02177-03b#s6-1-changing-the-nexrad-coverage-region | NEXRAD animation is available on the Weather Data Link page and on navigation maps, except the HSI map | opt: satellite radio weather | sourced | low |
 | WXR-242 | 02177-03b#s6-1-changing-the-nexrad-coverage-region | The animation begins once at least two recent NEXRAD pictures have been received since power-up | opt: satellite radio weather | sourced | low |
-| WXR-243 | 02177-03b#s6-1-changing-the-nexrad-coverage-region | While animated, a timeline stands in the upper right corner of the map (not on the PFD inset map); its pointer shows the place of the shown frame from oldest to newest | opt: satellite radio weather | sourced | low |
+| WXR-243 | 02177-03b#s6-1-changing-the-nexrad-coverage-region | While animated, the map has a timeline at its top right (not on the PFD inset map); its pointer shows where the frame lies between the oldest and the newest | opt: satellite radio weather | sourced | low |
 | WXR-244 | 02177-03b#s6-1-changing-the-nexrad-coverage-region | While animated, the NEXRAD age is that of the shown frame | opt: satellite radio weather | sourced | low |
 | WXR-245 | 02177-03b#s6-1-changing-the-nexrad-coverage-region | The animation has up to six frames with the region USA and up to three with Canada | opt: satellite radio weather | sourced | low |
 | WXR-246 | 02177-03b#s6-1-displaying-time-lapse-nexrad-animation-on-the-map-weather | Animation on the Weather Data Link page is switched in 'Weather Setup', 'Product Group 1', field NEXRAD Animation On/Off | opt: satellite radio weather | sourced | low |
@@ -3278,8 +3278,8 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | WXR-257 | 02177-03b#s6-1-nexrad-limitations-canada | Canadian precipitation between 52°N and 55°N is always drawn as mixed | opt: satellite radio weather | sourced | low |
 | WXR-258 | 02177-03b#s6-1-nexrad-limitations-canada | Canadian precipitation of unknown kind is drawn as rain (the rule above for 52°N to 55°N goes before it: a reading) | opt: satellite radio weather | derived | low |
 | WXR-259 | 02177-03b#s6-1-nexrad-limitations-canada | With the region Canada the age box reads "CN" and the age, e.g. "CN 4m" | opt: satellite radio weather | sourced | low |
-| WXR-294 | 02177-03b#s6-1-echo-tops-sirisuxm | Echo tops cannot be shown at the same time as cloud tops or NEXRAD; switching echo tops on removes both | opt: satellite radio weather | sourced | low |
-| WXR-295 | 02177-03b#s6-1-echo-tops-sirisuxm | Echo tops show the highest altitude at which precipitation is detected (from the radar data), not the top of the clouds | opt: satellite radio weather | sourced | low |
+| WXR-294 | 02177-03b#s6-1-echo-tops-sirisuxm | Echo tops share the map neither with cloud tops nor with NEXRAD; switching echo tops on removes both | opt: satellite radio weather | sourced | low |
+| WXR-295 | 02177-03b#s6-1-echo-tops-sirisuxm | Echo tops tell how high up there is precipitation (from the radar data), not how high the clouds reach | opt: satellite radio weather | sourced | low |
 | WXR-296 | 02177-03b#s6-1-displaying-echo-tops-information | Echo tops: with the pointer on an area a box reads "ECHO TOP: 10000FT" | opt: satellite radio weather | sourced | low |
 | WXR-297 | 02177-03b#s6-1-displaying-echo-tops-information | Echo tops legend: steps from "70000 FT" down to "5000 FT" in 5000 FT, then "Ground"; white at the top going to dark gray at the ground (#FFFFFF, #F0F0F0, #DCE0E3, #D3D7DA, #C2C7CA, #ABB0B4, #9DA2A6, #858A8D, #797D80, #65696C, #585C5F, #464A4D, #414548, #3C4043, #323639 measured), and a patch "No Coverage". On the map the greys are others: 10000, 15000 and 20000 FT are about 126, 131 and 136 of 255 (02177-03b#fig-6-22, 02177-03b#fig-6-24; 02046-02a#fig-6-26, 02046-02a#fig-6-27) | opt: satellite radio weather | sourced | low |
 | WXR-298 | 02177-03b#s6-1-cloud-tops-siriusxm | Cloud tops cannot be shown at the same time as echo tops; switching cloud tops on removes echo tops | opt: satellite radio weather | sourced | low |
@@ -3332,7 +3332,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | WXR-016 | 02177-03b#s6-1-registering-the-system-to-receive-garmin-connext-weather | Page menu entry 'Register With Connext' on the 'Map - Weather Data Link (CNXT)' page, taken with the ENT key, opens the 'Connext Registration' window | opt: satellite telephone weather | sourced | low |
 | WXR-017 | 02177-03b#s6-1-registering-the-system-to-receive-garmin-connext-weather | The 'Connext Registration' window opens by itself when the page is shown and the system is not yet registered | opt: satellite telephone weather | sourced | low |
 | WXR-018 | 02177-03b#s6-1-registering-the-system-to-receive-garmin-connext-weather | 'Connext Registration' window: the 'Access Code' field takes the code; the ENT key then highlights 'Register'; a second ENT sends the registration | opt: satellite telephone weather | sourced | low |
-| WXR-019 | 02177-03b#s6-1-registering-the-system-to-receive-garmin-connext-weather | Registration is complete when the "Current Registration" window shows the correct "Airframe", "Tail Number", "Airframe Serial Number" and "Iridium Serial Number"; before that each shows "N/A" and the status is "Not Registered" | opt: satellite telephone weather | sourced | low |
+| WXR-019 | 02177-03b#s6-1-registering-the-system-to-receive-garmin-connext-weather | The registration is done once the "Current Registration" window has the right "Airframe", "Tail Number", "Airframe Serial Number" and "Iridium Serial Number"; before that each shows "N/A" and the status is "Not Registered" | opt: satellite telephone weather | sourced | low |
 | WXR-020 | 02177-03b#s6-1-registering-the-system-to-receive-garmin-connext-weather | Pushing the FMS knob removes the 'Connext Registration' window | opt: satellite telephone weather | sourced | low |
 | WXR-058 | 02177-03b#tab-6-3 | Satellite telephone Radar Precipitation: expires after 30 minutes; symbol a precipitation patch | opt: satellite telephone weather | sourced | low |
 | WXR-059 | 02177-03b#tab-6-3 | Satellite telephone Infrared Satellite: expires after 60 minutes; symbol a white cloud | opt: satellite telephone weather | sourced | low |
@@ -3409,7 +3409,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | WXR-428 | 02177-03b#tab-6-9 | Request status "Connext Comm Error [9]": error while reading or writing data | opt: satellite telephone weather | sourced | low |
 | WXR-429 | 02177-03b#tab-6-9 | Request status "Connext Login Invalid": problem with the registration | opt: satellite telephone weather | sourced | low |
 | WXR-430 | 02177-03b#tab-6-9 | Request status "Connext Server Temp Inop": server out of service, back in less than 30 minutes | opt: satellite telephone weather | sourced | low |
-| WXR-431 | 02177-03b#tab-6-9 | Request status "Connext Server Inop": server out of service for at least 30 minutes | opt: satellite telephone weather | sourced | low |
+| WXR-431 | 02177-03b#tab-6-9 | Request status "Connext Server Inop": the server will not be back within 30 minutes | opt: satellite telephone weather | sourced | low |
 | WXR-432 | 02177-03b#tab-6-9 | Request status "Invalid Coverage Area": no ticked waypoint, flight plan or destination with contents | opt: satellite telephone weather | sourced | low |
 | WXR-433 | 02177-03b#tab-6-9 | Request status "No Connext Subscription": not subscribed, or wrong access code | opt: satellite telephone weather | sourced | low |
 | WXR-434 | 02177-03b#tab-6-9 | Request status "Reduce Request Area": the data exceed the memory | opt: satellite telephone weather | sourced | low |
@@ -3483,7 +3483,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | ADD-199 | 02177-03b#s8-5-text-messaging-sms, 02177-03b#s8-5-creating-a-predefined-text-message | Predefined messages: menu 'Edit Predefined Messages', then 'New' or 'Draft New Predefined Message'; window 'Predefined SMS Text Message' with 'Title' and 'Message'; 'Save' or 'Cancel'. | opt: satellite telephone | sourced | low |
 | ADD-200 | 02177-03b#s8-5-sending-a-predefined-text-message | In a draft 'PREDEFD' opens the 'Predefined Message Menu' window (list 'Options', box 'Preview'); ENT puts the text into the message, where it can be edited; the softkey is there only once a predefined message exists. | opt: satellite telephone | sourced | low |
 | ADD-201 | 02177-03b#s8-5-text-message-boxes | Boxes: Inbox (read and unread), Outbox (sent and unsent), drafts; 'Arrange' offers 'Inbox', 'Outbox', 'Drafts', each a toggle with a green mark while shown. | opt: satellite telephone | sourced | low |
-| ADD-202 | 02177-03b#s8-5-showing-inbox-messages | The boxes shown are named at the bottom left of the list window. | opt: satellite telephone | sourced | low |
+| ADD-202 | 02177-03b#s8-5-showing-inbox-messages | The list window names the boxes it shows at its lower left. | opt: satellite telephone | sourced | low |
 | ADD-203 | 02177-03b#s8-5-viewing-messages-sorted-by-type, 02177-03b#s8-5-managing-text-messages | 'Arrange' also sorts: 'Type', 'Time', 'Address' (menu: 'Sort By Type', 'Sort By Date / Time', 'Sort By Address'); the order is named at the bottom centre of the list window. | opt: satellite telephone | sourced | low |
 | ADD-204 | 02177-03b#s8-5-viewing-the-content-of-a-text-message | A message is opened with 'View', ENT or 'View Selected Message', and closed with 'Close' or 'Close Message'. | opt: satellite telephone | sourced | low |
 | ADD-205 | 02177-03b#s8-5-managing-text-messages | 'MRK Read' (menu 'Mark Selected Message As Read') marks one message, 'Mark All New Messages As Read' all, after a question ('Yes', ENT). | opt: satellite telephone | sourced | low |
@@ -3517,8 +3517,8 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | TER-129 | 02177-03b#s6-3-excessive-descent-rate-alert | Excessive descent rate alert (EDR): when closing on terrain too fast for the height above it | opt: class B terrain warning | sourced | medium |
 | TER-130 | 02177-03b#s6-3-excessive-descent-rate-alert | EDR caution "SINK RATE" at or below this line (fpm, feet above terrain): 1300, 50; 1400, 140; 1700, 555; 2000, 975; 2300, 1390; 2400, 1500; 4900, 3060; 12000, 5500 (read off the curve) | opt: class B terrain warning | sourced | medium |
 | TER-131 | 02177-03b#s6-3-additional-taws-b-alerting | EDR warning "PULL UP" at or below this line (fpm, feet above terrain): 1300, 50; 1400, 110; 1700, 445; 2000, 780; 2300, 1110; 2400, 1200; 4900, 2450; 12000, 4400 (read off the curve) | opt: class B terrain warning | sourced | medium |
-| TER-132 | 02177-03b#s6-3-premature-descent-alerting | Premature descent alert (PDA): when significantly below the normal approach path to a runway | opt: class B terrain warning | sourced | medium |
-| TER-133 | 02177-03b#s6-3-premature-descent-alerting | PDA is active below 700 feet AGL within 15 nm of the destination airport and ends 0.5 nm from the runway threshold | opt: class B terrain warning | sourced | medium |
+| TER-132 | 02177-03b#s6-3-premature-descent-alerting | Premature descent alert (PDA): when the aircraft is much lower than a normal approach to a runway would have it | opt: class B terrain warning | sourced | medium |
+| TER-133 | 02177-03b#s6-3-premature-descent-alerting | PDA works lower than 700 feet AGL, from 15 nm before the destination airport to 0.5 nm before the runway threshold | opt: class B terrain warning | sourced | medium |
 | TER-134 | 02177-03b#s6-3-premature-descent-alerting | PDA line (NM to destination, feet above destination): 0.5, 0; 1, 121; 2, 205; 3, 264; 4, 310; 5, 350; 6, 362; 8, 390; 10, 423; 12, 467; 13, 497; 14, 540; 14.5, 571; 15, 700 (read off the curve); alert below it | opt: class B terrain warning | sourced | medium |
 | TER-135 | 02177-03b#s6-3-negative-climb-rate-after-takeoff-alert-ncr | Negative climb rate after take-off alert (NCR): only when departing, height above terrain less than 700 feet, 5 nm or less from the departure airport, heading change less than 110 degrees from the departure heading | opt: class B terrain warning | sourced | medium |
 | TER-136 | 02177-03b#s6-3-negative-climb-rate-after-takeoff-alert-ncr | NCR is triggered by altitude loss or by sink rate | opt: class B terrain warning | sourced | medium |
@@ -3545,15 +3545,15 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 
 | id | source | requirement | gear | basis | level |
 |---|---|---|---|---|---|
-| TFC-001 | 02177-03b#s6-4 | This service (TIS) is disabled if another traffic system or service is installed; with an ADS-B in transponder it does not appear at all | opt: Mode S traffic service | sourced | medium |
+| TFC-001 | 02177-03b#s6-4 | Any other traffic system or service that is installed switches this service (TIS) off; with an ADS-B in transponder it does not appear at all | opt: Mode S traffic service | sourced | medium |
 | TFC-002 | 02177-03b#s6-4 | Traffic comes from terminal radar ground stations through the transponder and is updated every five seconds | opt: Mode S traffic service | sourced | medium |
-| TFC-003 | 02177-03b#s6-4 | At most eight traffic symbols, within 7.5 nm, from 3000 feet below to 3500 feet above own aircraft | opt: Mode S traffic service | sourced | medium |
+| TFC-003 | 02177-03b#s6-4 | At most eight traffic symbols, for aircraft within 7.5 nm that are no more than 3000 feet lower or 3500 feet higher than own aircraft | opt: Mode S traffic service | sourced | medium |
 | TFC-005 | 02177-03b#s6-4-traffic-display-symbology | TIS symbol, non-threat traffic: open white diamond | opt: Mode S traffic service | sourced | medium |
 | TFC-006 | 02177-03b#s6-4-traffic-display-symbology | TIS symbol, traffic advisory (TA): solid amber/yellow disc | opt: Mode S traffic service | sourced | medium |
 | TFC-007 | 02177-03b#s6-4-traffic-display-symbology | TIS symbol, traffic advisory off scale: half yellow, half black disc at the outer ring, at the bearing of the traffic | opt: Mode S traffic service | sourced | medium |
 | TFC-008 | 02177-03b#s6-4-traffic-display-symbology | TIS: a line from the symbol shows the direction of movement to the nearest 45° | opt: Mode S traffic service | sourced | medium |
-| TFC-009 | 02177-03b#s6-4-traffic-display-symbology | TIS: a TA beyond the range of a map is told by a message in the lower left corner of that map | opt: Mode S traffic service | sourced | medium |
-| TFC-010 | 02177-03b#s6-4-traffic-display-symbology | TIS: traffic without bearing is written in the centre of the traffic page, or in a banner at the lower left of other maps | opt: Mode S traffic service | sourced | medium |
+| TFC-009 | 02177-03b#s6-4-traffic-display-symbology | TIS: when a TA is too far out for a map, that map says so at its bottom left | opt: Mode S traffic service | sourced | medium |
+| TFC-010 | 02177-03b#s6-4-traffic-display-symbology | TIS: traffic without bearing is written out, on the traffic page in the centre, on other maps in a banner at the bottom left | opt: Mode S traffic service | sourced | medium |
 | TFC-011 | 02177-03b#s6-4-traffic-display-symbology | TIS: altitude difference in hundreds of feet, above the symbol when the traffic is higher, below it when lower | opt: Mode S traffic service | sourced | medium |
 | TFC-012 | 02177-03b#s6-4-traffic-display-symbology | TIS: an up or down arrow to the right of the symbol for more than 500 fpm climb or descent | opt: Mode S traffic service | sourced | medium |
 | TFC-013 | 02177-03b#s6-4-displaying-traffic-data | TIS can be shown on: PFD maps, navigation map, traffic page, 'Aux - Trip Planning', Nearest pages, 'FPL - Active Flight Plan' | opt: Mode S traffic service | sourced | medium |
@@ -3568,7 +3568,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | TFC-026 | 02177-03b#s6-4-tis-alerts | TIS alert: 'TRAFFIC' to the right of the airspeed tape, flashing for five seconds, then steady until no TA is left | opt: Mode S traffic service | sourced | medium |
 | TFC-027 | 02177-03b#s6-4-tis-alerts | TIS alert: the PFD inset map or HSI map opens by itself with traffic | opt: Mode S traffic service | sourced | medium |
 | TFC-028 | 02177-03b#s6-4 | TIS non-bearing traffic is written as "TA 4.0NM +05↓": distance, altitude difference in hundreds, trend | opt: Mode S traffic service | sourced | medium |
-| TFC-029 | 02177-03b#s6-4-tis-alerts | TIS: voice "TIS Not Available" when the service becomes unavailable or is out of range | opt: Mode S traffic service | sourced | medium |
+| TFC-029 | 02177-03b#s6-4-tis-alerts | TIS: voice "TIS Not Available" when the service stops or no longer reaches the aircraft | opt: Mode S traffic service | sourced | medium |
 | TFC-030 | 02177-03b#s6-4-muting-the-tis-not-available-voice-alert | TIS: "TNA Mute" softkey, or MENU, '"Not Available" Mute On' (shown when off), ENT, mutes that voice | opt: Mode S traffic service | sourced | medium |
 | TFC-031 | 02177-03b#s6-4-muting-the-tis-not-available-voice-alert | TIS: the mute status stands on the traffic page, "TNA MUTE OFF" or on, in the upper right corner (figure and one sentence; another says upper left) | opt: Mode S traffic service | sourced | medium |
 | TFC-032 | 02177-03b#s6-4-system-status | TIS tests itself at power-up; passed: Standby on the ground, Operating in the air; failed: a message in the centre of the traffic page | opt: Mode S traffic service | sourced | medium |
@@ -3603,17 +3603,17 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | TFC-055 | 02177-03b#s6-5-tas-theory-of-operation | For each aircraft distance, relative bearing, and if reported altitude and vertical trend are derived; the closure rate to the closest point of approach decides on a TA | opt: active traffic system | sourced | medium |
 | TFC-056 | 02177-03b#s6-5-traffic-surveillance-volume | Surveillance of the active unit: ±10,000 feet, up to 22 NM ahead, less to the sides and behind, less in dense traffic | opt: active traffic system | sourced | medium |
 | TFC-057 | 02177-03b#s6-5-traffic-surveillance-volume | With an ADS-B in transponder the active unit's traffic is improved with position reports, traffic outside its range and ground station reports are added | opt: active traffic system | sourced | medium |
-| TFC-058 | 02177-03b#s6-5-traffic-surveillance-volume | The active unit shows no traffic judged to be on the ground, including Mode C aircraft below 300' AGL that do not climb; with ADS-B in such traffic is shown in SURF mode | opt: active traffic system | sourced | medium |
+| TFC-058 | 02177-03b#s6-5-traffic-surveillance-volume | The active unit leaves out traffic that it takes to be on the ground; a Mode C aircraft below 300' AGL that does not climb counts as such. With ADS-B in such traffic is shown in SURF mode | opt: active traffic system | sourced | medium |
 | TFC-059 | 02177-03b#s6-5-traffic-display-symbology | TAS symbol, non-threat traffic: open white diamond | opt: active traffic system | sourced | medium |
 | TFC-060 | 02177-03b#tab-6-24 | TAS symbol, proximity advisory (PA): solid white diamond | opt: active traffic system | sourced | medium |
 | TFC-061 | 02177-03b#s6-5-traffic-display-symbology | TAS symbol, traffic advisory (TA): solid yellow disc | opt: active traffic system | sourced | medium |
 | TFC-062 | 02177-03b#s6-5-traffic-display-symbology | TAS symbol, traffic advisory off scale: half yellow, half black disc at the edge | opt: active traffic system | sourced | medium |
 | TFC-063 | 02177-03b#s6-5-traffic-display-symbology | With a transponder that only sends ADS-B, directional symbols exist for TA, PA and other traffic: arrowheads in the direction of the track | opt: active traffic system | sourced | medium |
-| TFC-081 | 02177-03b#s6-5-ta-alerting-conditions | TAS sensitivity level A when the height above terrain is at or below 2,000' AGL; if that height is not available, when the ground speed is less than 120 knots | opt: active traffic system | sourced | medium |
+| TFC-081 | 02177-03b#s6-5-ta-alerting-conditions | TAS sensitivity level A up to a height of 2,000' AGL above the terrain; when that height is unknown, at ground speeds under 120 knots | opt: active traffic system | sourced | medium |
 | TFC-082 | 02177-03b#s6-5-ta-alerting-conditions | TAS sensitivity level B in all other conditions | opt: active traffic system | sourced | medium |
-| TFC-083 | 02177-03b#s6-5-ta-alerting-conditions | TAS level A, altitude known: TA when the closing rate gives less than 20 seconds of vertical and horizontal separation, or less than 20 seconds horizontal with vertical separation within 600 feet, or range within 0.2 nm and vertical within 600 feet | opt: active traffic system | sourced | medium |
+| TFC-083 | 02177-03b#s6-5-ta-alerting-conditions | TAS level A, altitude known: TA in each of three cases. The closing rate leaves less than 20 seconds both vertically and horizontally; it leaves less than 20 seconds horizontally and the vertical separation is 600 feet or less; the range is 0.2 nm or less and the vertical separation 600 feet or less | opt: active traffic system | sourced | medium |
 | TFC-084 | 02177-03b#s6-5-ta-alerting-conditions | TAS level A, altitude unknown: TA when less than 15 seconds of separation, or range within 0.2 NM | opt: active traffic system | sourced | medium |
-| TFC-085 | 02177-03b#s6-5-ta-alerting-conditions | TAS level B, altitude known: TA when less than 30 seconds of vertical and horizontal separation, or less than 30 seconds horizontal with vertical within 800 feet, or range within 0.55 nm and vertical within 800 feet | opt: active traffic system | sourced | medium |
+| TFC-085 | 02177-03b#s6-5-ta-alerting-conditions | TAS level B, altitude known: TA in each of three cases. The closing rate leaves less than 30 seconds both vertically and horizontally; it leaves less than 30 seconds horizontally and the vertical separation is 800 feet or less; the range is 0.55 nm or less and the vertical separation 800 feet or less | opt: active traffic system | sourced | medium |
 | TFC-086 | 02177-03b#s6-5-ta-alerting-conditions | TAS level B, altitude unknown: TA when less than 20 seconds of separation, or range within 0.55 NM | opt: active traffic system | sourced | medium |
 | TFC-090 | 02177-03b#tab-6-28 | Voice distance (TAS): "Less than one mile", "One Mile" through "Ten Miles", "More than ten miles" | opt: active traffic system | sourced | medium |
 | TFC-098 | 02177-03b#s6-5-system-test | Test voices with the transponder that only sends ADS-B: "TAS System Test Passed." or "TAS System Test Failed." | opt: active traffic system | sourced | medium |
@@ -3657,20 +3657,20 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | ADD-033 | 02177-03b#s8-3-information-box | An information box on the flight display tells the aircraft's place relative to aprons, taxiways and runways; it has three parts: currently occupied, approaching, crossing runways. | opt: runway monitor | sourced | low |
 | ADD-034 | 02177-03b#s8-3-information-box, 02177-03b#s8-4-chartview-optional-day-night-view-selecting-day-night-or-automatic-view | The information box stands at the left edge of the flight display, left of the airspeed tape, x 0 to 150, y 288 to 351 in display pixels (figure 8-4, crop scaled by 1.95). | opt: runway monitor | sourced | low |
 | ADD-035 | 02177-03b#s8-3-currently-occupied | Occupied part: 'ON' with the apron, taxiway or runway; on and aligned with a runway also the remaining distance: figure 'ON/RMNG', 'RWY 01L', '1200FT' in a 150 x 62 px box. | opt: runway monitor | sourced | low |
-| ADD-036 | 02177-03b#s8-3-currently-occupied | When airborne and approaching an airport: 'AIRBORNE TO' and the destination airport's identifier. | opt: runway monitor | sourced | low |
+| ADD-036 | 02177-03b#s8-3-currently-occupied | In the air on the way in to an airport: 'AIRBORNE TO' and the identifier of the destination. | opt: runway monitor | sourced | low |
 | ADD-037 | 02177-03b#s8-3-currently-occupied | Areas the taxi diagram does not label are not named in the box. | opt: runway monitor | sourced | low |
 | ADD-038 | 02177-03b#s8-3-approaching-component | Approaching part: 'APPROACHING' with the apron, taxiway or runway and the distance to the runway. | opt: runway monitor | sourced | low |
 | ADD-039 | 02177-03b#s8-3-approaching-component | Taxiing toward an intersection of several taxiways: the identifiers are listed in order of nearness, with the distance to the nearest. | opt: runway monitor | sourced | low |
 | ADD-040 | 02177-03b#s8-3-approaching-component | Taxiing across an intersection of several taxiways: 'CROSSING', without a distance. | opt: runway monitor | sourced | low |
 | ADD-041 | 02177-03b#s8-3-crossing-runways | Crossing part: the taxiways and runways the aircraft will meet, nearest first, each with its distance; runways behind the aircraft are not shown; it appears together with the occupied part. | opt: runway monitor | sourced | low |
 | ADD-042 | 02177-03b#s8-3-alerts | The alert annunciations stand in the central part of the flight display, each with its voice. | opt: runway monitor | sourced | low |
-| ADD-043 | 02177-03b#tab-8-1 | Table 8-1: 'TWY TAKEOFF', voice "Taxiway": taking off from a non-runway. | opt: runway monitor | sourced | low |
-| ADD-044 | 02177-03b#tab-8-1 | Table 8-1: 'RWY TOO SHORT', voice "Runway Too Short": taking off from or landing on a runway shorter than the distance the crew entered. | opt: runway monitor | sourced | low |
-| ADD-045 | 02177-03b#tab-8-1 | Table 8-1: 'CHECK RUNWAY', voice "Check Runway": taking off from or landing on another runway than the crew entered. | opt: runway monitor | sourced | low |
-| ADD-046 | 02177-03b#tab-8-1 | Table 8-1: 'NOT A RUNWAY', voice "Not a Runway": landing on a non-runway. | opt: runway monitor | sourced | low |
+| ADD-043 | 02177-03b#tab-8-1 | Table 8-1: 'TWY TAKEOFF', voice "Taxiway": the takeoff is not on a runway. | opt: runway monitor | sourced | low |
+| ADD-044 | 02177-03b#tab-8-1 | Table 8-1: 'RWY TOO SHORT', voice "Runway Too Short": for this takeoff or landing the crew entered a longer distance than the runway has. | opt: runway monitor | sourced | low |
+| ADD-045 | 02177-03b#tab-8-1 | Table 8-1: 'CHECK RUNWAY', voice "Check Runway": the runway of this takeoff or landing is another than the crew entered. | opt: runway monitor | sourced | low |
+| ADD-046 | 02177-03b#tab-8-1 | Table 8-1: 'NOT A RUNWAY', voice "Not a Runway": the landing is not on a runway. | opt: runway monitor | sourced | low |
 | ADD-047 | 02177-03b#s8-3-alerts | Takeoff alerts are given only while the system takes the phase of flight to be takeoff. | opt: runway monitor | sourced | low |
-| ADD-048 | 02177-03b#s8-3-taxiway-takeoff | The taxiway takeoff alert also comes when the aircraft is not aligned with a runway; the box then names the occupied area and, by heading, the next one with its distance (figure 8-5: 'ON', 'TWY C6', line, 'APPROACHING', 'TWY C', '540FT', 152 x 108 px). | opt: runway monitor | sourced | low |
-| ADD-049 | 02177-03b#s8-3-runway-too-short | Runway too short on takeoff: judged by the aircraft's present position in the takeoff roll and the required takeoff distance of the setup page; the box shows the runway and the remaining length. | opt: runway monitor | sourced | low |
+| ADD-048 | 02177-03b#s8-3-taxiway-takeoff | The taxiway takeoff alert also comes when the aircraft is not lined up with any runway; the box then names the occupied area and, by heading, the next one with its distance (figure 8-5: 'ON', 'TWY C6', line, 'APPROACHING', 'TWY C', '540FT', 152 x 108 px). | opt: runway monitor | sourced | low |
+| ADD-049 | 02177-03b#s8-3-runway-too-short | Runway too short on takeoff: judged by where the aircraft is while it rolls and by the takeoff distance that the setup page requires; the box shows the runway and the remaining length. | opt: runway monitor | sourced | low |
 | ADD-050 | 02177-03b#s8-3-runway-too-short, 02177-03b#s8-3-landing-alerts-runway-too-short | The runway length on the setup page is always that of the runway entered there, whichever runway raised the alert. | opt: runway monitor | sourced | low |
 | ADD-051 | 02177-03b#s8-3-check-runway | Check runway on takeoff: the runway is not the departure runway entered; the box names the occupied runway. | opt: runway monitor | sourced | low |
 | ADD-052 | 02177-03b#s8-3-landing-alerts | Landing alerts are given only while the system takes the phase of flight to be on final, and are removed when the pilot begins a climb for a go-around. | opt: runway monitor | sourced | low |
@@ -3706,7 +3706,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | LTG-006 | 02177-03b#s6-2 | Pages that can show it: PFD inset and HSI map, 'Map - Stormscope®' page, navigation map, 'Aux - Trip Planning', 'Aux - Video', Nearest pages | opt: lightning detector | sourced | low |
 | LTG-007 | 02177-03b#s6-2-using-the-stormscope-page | 'Map - Stormscope®' page: a page of the Map page group, selected with the FMS knobs, with few map details; it also shows the active flight plan | opt: lightning detector | sourced | low |
 | LTG-008 | 02177-03b#s6-2-using-the-stormscope-page | Ranges of the page: 25 nm, 50 nm, 100 nm, 200 nm; joystick clockwise increases, counter-clockwise decreases | opt: lightning detector | sourced | low |
-| LTG-009 | 02177-03b#s6-2-using-the-stormscope-page | Orientation of the page: heading up, or track up if there is no valid heading; not selectable | opt: lightning detector | sourced | low |
+| LTG-009 | 02177-03b#s6-2-using-the-stormscope-page | Orientation of the page: the heading is up, or the track when no heading is valid; not selectable | opt: lightning detector | sourced | low |
 | LTG-010 | 02177-03b#s6-2-using-the-stormscope-page | Upper right corner: the mode "CELL" or "STRIKE" and below it the strike rate per minute, e.g. "46" | opt: lightning detector | sourced | low |
 | LTG-011 | 02177-03b#s6-2-adjusting-the-map-stormscope-page-range | Cell mode groups discharges into cells; strike mode shows the approximate place of each strike | opt: lightning detector | sourced | low |
 | LTG-012 | 02177-03b#s6-2-selecting-cell-or-strike-mode-on-the-map-stormscope-page | Softkey "Mode" shows the softkeys "Cell", "Strike", "Back" | opt: lightning detector | sourced | low |
@@ -3797,7 +3797,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | SYS-246 | 02177-03b#s1-4-mfd-softkeys, 02177-02a#fig-8-10, 02177-03b#s8-4-chartview-softkeys-chart-options | CHRT Opt level, slot 6 Profile: approach profile view. | opt: commercial charts | sourced | low |
 | SYS-247 | 02177-03b#s1-4-mfd-softkeys, 02177-02a#fig-8-10, 02177-03b#s8-4-chartview-softkeys-chart-options | CHRT Opt level, slot 7 Minimums: approach minimums. | opt: commercial charts | sourced | low |
 | ADD-063 | 02177-03b#s8-4, 02177-03b#s8-4-selecting-preferred-charts-source | The preferred charts source is chosen in the 'Chart Setup' window ('Preferred Charts Source': 'FliteCharts' or 'ChartView') when both databases are loaded; the window also tells the active source. | opt: commercial charts | sourced | low |
-| ADD-108 | 02177-03b#s8-4-chartview-optional | The commercial charts look like that publisher's paper charts, in full colour; the aircraft is shown in the plan view of approach charts and on airport diagrams. | opt: commercial charts | sourced | low |
+| ADD-108 | 02177-03b#s8-4-chartview-optional | The commercial charts look like that publisher's paper charts, in full colour; the aircraft is shown on airport diagrams and, on approach charts, in the plan view. | opt: commercial charts | sourced | low |
 | ADD-109 | 02177-03b#s8-4-chartview-optional | The aircraft symbol is removed when it reaches the chart's boundary line or an inset box. | opt: commercial charts | sourced | low |
 | ADD-110 | 02177-03b#s8-4-chartview-optional | Kinds: arrivals (STAR), departure procedures (DP), approaches (APR), airport diagrams (Info), NOTAMs. | opt: commercial charts | sourced | low |
 | ADD-111 | 02177-03b#s8-4-chartview-softkeys-chart-options | The chart selection softkeys are the same nine as for the government charts and do the same. | opt: commercial charts | sourced | low |
@@ -3807,9 +3807,9 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | ADD-115 | 02177-03b#s8-4-chartview-softkeys-chart-options | Softkey 'Header' shows the approach briefing strip. | opt: commercial charts | sourced | low |
 | ADD-116 | 02177-03b#s8-4-chartview-softkeys-chart-options | Softkey 'Plan' shows the plan view. | opt: commercial charts | sourced | low |
 | ADD-117 | 02177-03b#s8-4-chartview-softkeys-chart-options | Softkey 'Profile' shows the descent profile strip. | opt: commercial charts | sourced | low |
-| ADD-118 | 02177-03b#s8-4-chartview-softkeys-chart-options | Softkey 'Minimums' shows the minimum descent altitude/visibility strip at the bottom of the chart. | opt: commercial charts | sourced | low |
+| ADD-118 | 02177-03b#s8-4-chartview-softkeys-chart-options | Softkey 'Minimums' shows the strip with minimum descent altitude and visibility at the foot of the chart. | opt: commercial charts | sourced | low |
 | ADD-119 | 02177-03b#s8-4-chartview-softkeys-chart-options | Softkey 'Fit WDTH' fits the chart to the screen's width after the scale was changed. | opt: commercial charts | sourced | low |
-| ADD-120 | 02177-03b#s8-4-chartview-optional-terminal-procedures-charts-selecting-a-chart | The aircraft is shown only if the chart is to scale and the position inside it; it is hidden while the 'Aircraft Not Shown' icon stands or the scale box says 'NOT TO SCALE'. | opt: commercial charts | sourced | low |
+| ADD-120 | 02177-03b#s8-4-chartview-optional-terminal-procedures-charts-selecting-a-chart | The aircraft is drawn only on a chart that is to scale and only while it is inside that chart; it is hidden while the 'Aircraft Not Shown' icon stands or the scale box says 'NOT TO SCALE'. | opt: commercial charts | sourced | low |
 | ADD-121 | 02177-03b#s8-4-chartview-optional-terminal-procedures-charts-selecting-a-chart | The 'Charts' softkey changes between the chart and the page shown before. | opt: commercial charts | sourced | low |
 | ADD-122 | 02177-03b#s8-4-chartview-optional-day-night-view-selecting-day-night-or-automatic-view, 02177-03b#s8-4-chartview-optional | Day/Auto/Night and the percentage work as for the government charts. | opt: commercial charts | sourced | low |
 | DBM-024 | 02177-03b#tab-8-8 | Table 8-8: commercial charts, YYII, 14 days. | opt: commercial charts | sourced | low |
@@ -3821,7 +3821,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 |---|---|---|---|---|---|
 | SYS-287 | 02177-03b#tab-1-5 | Group Aux: Video. | opt: video | sourced | low |
 | ADD-269 | 02177-03b#s8-10 | The deck can show up to two video inputs on the page 'Aux - Video'. | opt: video | sourced | low |
-| ADD-270 | 02177-03b#s8-10 | Four modes: full screen, full screen with digital zoom, split screen with map, split screen with map and digital zoom. | opt: video | sourced | low |
+| ADD-270 | 02177-03b#s8-10 | Four modes: full screen, or split screen with the map, each of them with or without digital zoom. | opt: video | sourced | low |
 | ADD-271 | 02177-03b#s8-10-video-setup | Page menu: 'Activate Video Window', 'Zoom Video In', 'Zoom Video Out', 'Hide Map', 'Decrease Contrast', 'Increase Contrast', 'Decrease Brightness', 'Increase Brightness' and further lines below; a chosen line closes the menu. | opt: video | sourced | low |
 | ADD-272 | 02177-03b#s8-10-adjusting-the-video-settings | Softkey 'Setup' opens 'Contrast -', 'Contrast +', 'Bright -', 'Bright +', 'SAT -', 'SAT +', 'Reset', 'Back'; steps of five percent from 0 to 100%. | opt: video | sourced | low |
 | ADD-273 | 02177-03b#s8-10-video-setup | 45 seconds without a softkey on the setup level return to the page's softkeys. | opt: video | sourced | low |
