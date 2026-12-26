@@ -24,6 +24,10 @@ for features in "" --all-features; do
 done
 gate cargo build --locked --workspace --release
 
+# Several checks use the shared programs. They are installed before the checks start side by side, or
+# each of them would build them, and one would copy the folder while another still installs into it.
+gate scripts/tool.sh source-rules --root . --words scripts/foreign-words.txt <<< README.md
+
 # The checks do not depend on each other. Each keeps its words to itself until its turn.
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT

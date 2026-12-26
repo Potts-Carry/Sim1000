@@ -10,6 +10,8 @@ cd "$(dirname "$0")/.."
 
 # The copies take the shared programs from here instead of building them again.
 scripts/tool.sh source-rules --root . --words scripts/foreign-words.txt <<< README.md
+# Only the finished ones: cargo has more in that folder while another check installs into it.
+programs="target/tools/$(sed -n 's/^revision=//p' scripts/tool.sh)/bin"
 
 scratch="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$scratch"' EXIT
@@ -36,8 +38,8 @@ fresh() {
     git init --quiet "$tree"
     printf '[package]\nname = "outside"\nversion = "0.1.0"\nedition = "2024"\nlicense = "GPL-3.0-only"\n' > "$outside/Cargo.toml"
     touch "$outside/src/lib.rs"
-    mkdir -p "$tree/target"
-    cp -R target/tools "$tree/target/"
+    mkdir -p "$tree/$programs"
+    cp "$programs"/rows* "$programs"/source-rules* "$tree/$programs/"
 }
 
 # rejects GATE REASON...: runs the gate in the copy, which has to give every reason. After a change to a manifest, `relock` comes first.
