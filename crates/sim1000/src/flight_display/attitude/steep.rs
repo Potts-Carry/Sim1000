@@ -8,9 +8,10 @@
 
 use sim_glass::{Canvas, pt};
 
-use super::super::{NOSE, SIZE};
+use super::super::NOSE;
 use super::down;
 use crate::colours::CHEVRON;
+use crate::screen::SIZE;
 
 /// How much of the other side stays in view at the edge of the screen. The figure shows the sky above;
 /// that as much of the ground stays below is assumed.

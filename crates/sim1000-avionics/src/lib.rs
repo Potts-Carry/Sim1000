@@ -12,6 +12,8 @@ pub mod controls;
 pub mod deck;
 pub mod flight_display;
 pub mod gauges;
+pub mod multi_function_display;
+pub mod multi_function_unit;
 pub mod navigation_status;
 pub mod pages;
 pub mod radios;

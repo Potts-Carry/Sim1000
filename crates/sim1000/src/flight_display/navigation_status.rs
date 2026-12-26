@@ -12,9 +12,9 @@ use glass_instruments::whole_degrees;
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::navigation_status::{Ahead, Leg, NavigationStatus};
 
-use super::SCREEN;
-use super::bar::{self, FOOT};
+use crate::bar::{self, FOOT};
 use crate::colours::{AMBER, BAR_LINE, LABEL, MAGENTA};
+use crate::screen::SCREEN;
 
 /// The whole box.
 pub(super) const FIELD: Rect = Rect::new(258.6, 0.0, 507.1, FOOT);

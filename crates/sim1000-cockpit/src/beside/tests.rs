@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use avionics_base::readings::{AltimeterSetting, Heading, State};
+use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
 
 use super::*;

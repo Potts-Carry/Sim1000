@@ -10,9 +10,9 @@
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::radios::{ComRadio, ComSign, Frequencies, NavRadio, Radios, Which};
 
-use super::SCREEN;
-use super::bar::{self, FOOT, ROWS};
+use crate::bar::{self, FOOT, ROWS};
 use crate::colours::{BAR_SPLIT, CYAN, GREEN, IDLE, LOST, WHITE};
+use crate::screen::SCREEN;
 
 /// What is crossed out when a whole box cannot be drawn.
 pub(super) const NAV_FIELD: Rect = Rect::new(0.0, 0.0, 250.3, FOOT);

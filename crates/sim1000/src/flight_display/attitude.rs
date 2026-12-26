@@ -13,9 +13,10 @@ use avionics_scales::scales::Mark;
 use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Rgba8, Text, polar, pt};
 use sim1000_avionics::scales::Scale;
 
-use super::{NOSE, SCREEN, Scales};
+use super::{NOSE, Scales};
 use crate::FaceError;
 use crate::colours::{BLACK, GROUND, LOST, SHADED, SKY, SKY_LOW, WHITE, YELLOW};
+use crate::screen::SCREEN;
 
 /// How far the eye is from the screen, in units. The pitch scale is seen in perspective: its marks are
 /// closest at the nose, and from the nose to one that is `a` degrees away it is this times the tangent

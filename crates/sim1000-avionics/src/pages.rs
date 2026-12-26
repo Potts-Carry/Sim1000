@@ -79,6 +79,22 @@ pub fn titles() -> Result<impl Iterator<Item = Result<Title<'static>, PagesError
     read(include_str!("../data/pages.tsv"))
 }
 
+/// The first title of every page in `group`, in the order of the small knob. A title is there when the
+/// option that it needs is `installed`.
+pub fn pages(
+    group: Group,
+    installed: impl Fn(&str) -> bool,
+) -> Result<impl Iterator<Item = Result<Title<'static>, PagesError>>, PagesError> {
+    let mut last = None;
+    Ok(titles()?.filter(move |title| {
+        let Ok(title) = title else {
+            return true;
+        };
+        let there = title.group == group && title.needs.is_none_or(&installed);
+        there && last.replace(title.page) != Some(title.page)
+    }))
+}
+
 fn read(text: &str) -> Result<impl Iterator<Item = Result<Title<'_>, PagesError>>, PagesError> {
     let columns = [
         "rows", "group", "page", "title", "softkey", "source", "needs",

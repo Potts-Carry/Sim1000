@@ -10,8 +10,8 @@
 use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Rgba8, Text, pt};
 use sim1000_avionics::softkeys::levels::{Look, Row, Softkey};
 
-use super::SCREEN;
 use crate::colours::{BLACK, GREEN, IDLE, WHITE};
+use crate::screen::SCREEN;
 
 /// The whole strip.
 pub(super) const FIELD: Rect = Rect::new(0.0, 737.5, SCREEN.w, SCREEN.h - 737.5);
