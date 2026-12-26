@@ -5,7 +5,9 @@
 //! Not here yet: the contents of most pages, where the screen is dark.
 
 mod engine_strip;
+mod flight_plan;
 mod menu;
+mod named_box;
 mod title;
 mod utility;
 mod window;
@@ -67,9 +69,17 @@ impl MultiFunctionFace {
                 Ok(())
             })
         });
+        let plan = shown.plan.as_ref().map(|plan| {
+            instrument(buffers, flight_plan::FIELD, |canvas| {
+                flight_plan::draw(canvas, plan);
+                Ok(())
+            })
+        });
         let edges = [ground, title, navigation, talking, softkeys, engine];
-        let over = [utility.transpose()?, window.transpose()?, menu.transpose()?];
-        Ok(frame(edges.into_iter().chain(over.into_iter().flatten())))
+        let page = [utility.transpose()?, plan.transpose()?];
+        let over = [window.transpose()?, menu.transpose()?];
+        let over = page.into_iter().chain(over).flatten();
+        Ok(frame(edges.into_iter().chain(over)))
     }
 }
 

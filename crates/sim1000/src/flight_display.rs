@@ -9,7 +9,7 @@ mod attitude;
 mod compass;
 mod corner;
 mod flight_id;
-mod flight_plan;
+pub(crate) mod flight_plan;
 mod missing;
 mod navigation_status;
 mod references;

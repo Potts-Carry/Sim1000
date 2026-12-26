@@ -10,11 +10,12 @@ use sim1000_avionics::utility::{
     Entry, Field, Kind, LETTERS, Letters, Part, Scheduled, UtilityPage, long_figures,
 };
 
-use super::{CELL, PITCH, UNIT, VALUE, WORD, named_box};
+use super::{CELL, PITCH, UNIT, VALUE, WORD, field, named_box};
 use crate::colours::{BLACK, CYAN, LABEL, WHITE};
 
-/// The left edge of the box, and its upper and its lower edge.
+/// The left edge of the box, where its name begins, and its upper and its lower edge.
 const BOX_X: f32 = 600.3;
+const NAME_X: f32 = 623.3;
 const EDGES: [f32; 2] = [80.6, 631.0];
 const LABEL_X: f32 = 608.2;
 const VALUE_X: f32 = 980.6;
@@ -41,7 +42,7 @@ struct At {
 
 /// Draws the box.
 pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UtilityPage) {
-    named_box(canvas, "Scheduler", BOX_X, EDGES);
+    named_box::draw(canvas, "Scheduler", NAME_X, field(BOX_X, EDGES));
     let free = shown.scheduled.iter().position(|set| set.words.is_empty());
     let mut top = FIRST;
     for (number, set) in shown.scheduled.iter().enumerate() {

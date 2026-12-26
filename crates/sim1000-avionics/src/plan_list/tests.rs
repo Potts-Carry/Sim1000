@@ -237,3 +237,37 @@ fn the_key_opens_the_window_and_what_opens_another_closes_it() {
     assert!(!after(deck, now, 40.0, &[Act::FlightPlan]));
     assert!(!after(deck, now, 0.0, &[]));
 }
+
+/// The page comes over every other one, also when a menu is open there, and goes back to it.
+///
+/// [2: SYS-038] [2: FPL-041] [2: FPL-055]
+#[test]
+fn on_the_other_display_the_key_opens_the_page_and_goes_back() {
+    let (deck, now) = (&mut Deck::default(), &mut Time::START.after(STEP));
+    let page = |deck: &mut Deck, now: &mut Time, act: Act| {
+        *now = now.after(STEP);
+        let hands = [Hand {
+            on: Display::MultiFunction,
+            act,
+        }];
+        let handed = HandedOver::new(Events::new().last(), &Readings::NONE);
+        deck.step(*now, handed, &hands).unwrap();
+        let shown = *deck.multi_function_display().unwrap().unit.shown();
+        let has_plan = shown.plan.map(|plan| plan.all);
+        (shown.page, has_plan, shown.menu.is_some())
+    };
+    let open = ("Active Flight Plan", Some(6), false);
+    assert_eq!(page(deck, now, Act::Menu), ("Navigation Map", None, true));
+    assert_eq!(page(deck, now, Act::FlightPlan), open);
+    let back = page(deck, now, Act::FlightPlan);
+    assert_eq!(back, ("Navigation Map", None, false));
+    // The first click only opens the window of the page groups. That key closes it too.
+    let (other, ..) = page(deck, now, Act::SmallFms(2));
+    assert_ne!(other, "Navigation Map");
+    assert_eq!(page(deck, now, Act::FlightPlan), open);
+    // From another page of the plan it leads back to the same one.
+    let (catalog, plan, _) = page(deck, now, Act::SmallFms(2));
+    assert_eq!((catalog, plan), ("Flight Plan Catalog", None));
+    assert_eq!(page(deck, now, Act::FlightPlan), (other, None, false));
+    assert!(deck.flight_display().unwrap().unit.shown().plan.is_none());
+}

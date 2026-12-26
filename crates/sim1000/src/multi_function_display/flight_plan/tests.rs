@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+use sim_glass::Rgba8;
+use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
+use sim1000_avionics::plan_list::{ActiveLines, Line, Stands};
+
+use super::*;
+use crate::colours::MAGENTA;
+use crate::flight_display::flight_plan::tests::{heading, ident, point};
+use crate::plan_list::BAR_COLOUR;
+use crate::seen::{Seen, areas, right, texts};
+
+fn told(lines: [Option<Line>; PLAN_LINES], all: usize, active: Option<ActiveLines>) -> Vec<Seen> {
+    let plan = PlanList {
+        ends: [ident("KMKC"), ident("KCOS")],
+        lines,
+        above: 0,
+        all,
+        active,
+    };
+    let shown = MultiFunctionDisplay {
+        plan: Some(plan),
+        ..MultiFunctionDisplay::default()
+    };
+    let without = right(&MultiFunctionDisplay::default()).len();
+    let mut scenes = right(&shown);
+    assert_eq!(scenes.len(), without + 1);
+    scenes.pop().unwrap()
+}
+
+fn all(seen: &[Seen], colour: Rgba8) -> Vec<String> {
+    let texts = texts(seen, colour).into_iter();
+    texts.map(|(word, _)| word).collect()
+}
+
+/// Of the active leg the altitude is not magenta, as in the figures. White is that of a leg that is flown.
+///
+/// [2: FPL-041] [2: FPL-046] [2: FPL-047] [2: FPL-051] [2: FPL-055]
+#[test]
+fn the_page_has_the_list_with_three_columns() {
+    let mut lines = [None; PLAN_LINES];
+    lines[0] = heading("Origin", ident("KMKC"), None);
+    lines[1] = point("TIFTO", Stands::Behind, None, None);
+    lines[2] = heading("Enroute", None, None);
+    lines[3] = point("TOP", Stands::Active, Some(148), Some(7.6));
+    lines[4] = point("ULNAZ", Stands::Ahead, None, Some(13.4));
+    let active = ActiveLines {
+        from: Some(1),
+        to: 3,
+    };
+    let seen = told(lines, 5, Some(active));
+    assert_eq!(all(&seen, LABEL), ["DTK", "DIS", "ALT", HINT]);
+    assert_eq!(all(&seen, MAGENTA), ["TOP", "148", "\u{b0}", "7.6", "NM"]);
+    let cyan = [
+        "KMKC / KCOS",
+        "Origin - KMKC",
+        "TIFTO",
+        "Enroute",
+        "_____",
+        "FT",
+        "ULNAZ",
+        "_____",
+        "FT",
+    ];
+    assert_eq!(all(&seen, CYAN), cyan);
+    let white = [
+        "Active Flight Plan",
+        "___",
+        "\u{b0}",
+        "____",
+        "NM",
+        "_____",
+        "FT",
+        "___",
+        "\u{b0}",
+        "13.4",
+        "NM",
+    ];
+    assert_eq!(all(&seen, WHITE), white);
+}
+
+#[test]
+fn ten_lines_end_inside_the_box() {
+    let last = PLACES.first + PLACES.pitch * (PLAN_LINES as f32 - 1.0);
+    assert!(last + PLACES.names.size / 2.0 < BOX.y + BOX.h);
+}
+
+/// [2: FPL-051]
+#[test]
+fn the_scroll_bar_is_there_for_the_eleventh_line() {
+    let lines = [Some(Line::Room); PLAN_LINES];
+    let has_bar = |count| {
+        let seen = told(lines, count, None);
+        // A place that is no number would take everything away.
+        assert_eq!(all(&seen, CYAN).len(), PLAN_LINES + 1);
+        !areas(&seen, BAR_COLOUR).is_empty()
+    };
+    assert_eq!([PLAN_LINES, PLAN_LINES + 1].map(has_bar), [false, true]);
+}
