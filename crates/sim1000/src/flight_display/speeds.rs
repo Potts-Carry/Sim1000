@@ -4,12 +4,12 @@
 //!
 //! Places and sizes are derived: measured in 02177-03b#fig-5-83, to about half a unit.
 //!
-//! Not here yet: that the ground speed is amber while the place is reckoned without satellites, and that the
-//! true airspeed goes at an unusual attitude.
+//! Not here yet: that the ground speed is amber while the place is reckoned without satellites.
 
-use avionics_base::readings::{Knots, Reading};
+use avionics_base::readings::Knots;
 use glass_instruments::{Outer, plate};
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Text, pt};
+use sim1000_avionics::flight_display::FlightDisplay;
 
 use super::airspeed;
 use crate::colours::{LOST, POINTER, WHITE};
@@ -37,13 +37,20 @@ const NAME: Text = Text::new(FaceId::Regular, 9.0, WHITE).left();
 const FIGURES: Text = Text::new(FaceId::Regular, 15.7, WHITE).right();
 const UNIT: Text = Text::new(FaceId::Regular, 11.8, WHITE).right();
 
-/// Draws both boxes.
-pub(super) fn draw(canvas: &mut Canvas<'_>, ground: Reading<Knots>, through_air: Reading<Knots>) {
+/// Draws both boxes. At an unusual attitude the true airspeed goes.
+pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
     canvas.layer(LayerId::Tapes);
     canvas.rounded(GROUND, ROUND, Some(POINTER), None);
-    let strip = plate(TRUE, Outer::Left, ROUND, [false, true]);
-    canvas.polygon(&strip, POINTER);
-    for (field, name, speed) in [(GROUND, "GS", ground), (TRUE, "TAS", through_air)] {
+    if !shown.is_unusual {
+        let strip = plate(TRUE, Outer::Left, ROUND, [false, true]);
+        canvas.polygon(&strip, POINTER);
+    }
+    let boxes = [
+        (GROUND, "GS", shown.ground_speed),
+        (TRUE, "TAS", shown.true_airspeed),
+    ];
+    let count = if shown.is_unusual { 1 } else { boxes.len() };
+    for (field, name, speed) in boxes.into_iter().take(count) {
         let known = speed.valid().filter(|speed| speed.0 <= MOST);
         let Some(Knots(speed)) = known else {
             LOST.field(canvas, field);

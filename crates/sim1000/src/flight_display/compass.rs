@@ -18,6 +18,7 @@ use avionics_base::readings::{Bearing, DegreesPerSecond, Reading};
 use glass_instruments::{Arrowhead, Card, Letters, Tick, Trend, TurnScale, whole_degrees};
 use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Text, pt};
 use sim1000_avionics::bearings::Pointer;
+use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::navigation_source::Course;
 use sim1000_avionics::scales::Scale;
 
@@ -97,13 +98,30 @@ const TREND: Trend = Trend {
 
 /// What the compass shows.
 pub(super) struct Shown {
-    pub(super) heading: Reading<Bearing>,
+    heading: Reading<Bearing>,
     /// Whole degrees, as the crew has selected it.
-    pub(super) selected: u16,
-    pub(super) track: Reading<Bearing>,
-    pub(super) course: Course,
-    pub(super) bearings: [Option<Pointer>; 2],
-    pub(super) turn: Reading<DegreesPerSecond>,
+    selected: u16,
+    track: Reading<Bearing>,
+    course: Course,
+    bearings: [Option<Pointer>; 2],
+    turn: Reading<DegreesPerSecond>,
+    /// Whether the boxes of heading and course and the band are there. They go at an unusual attitude, and
+    /// the bug and the pointer stay.
+    has_boxes: bool,
+}
+
+impl Shown {
+    pub(super) const fn of(display: &FlightDisplay) -> Self {
+        Self {
+            heading: display.heading,
+            selected: display.selected_heading,
+            track: display.track,
+            course: display.course,
+            bearings: display.bearings,
+            turn: display.attitude.turn,
+            has_boxes: !display.is_unusual,
+        }
+    }
 }
 
 /// Draws the compass, or what is left of it without a heading.
@@ -114,8 +132,11 @@ pub(super) fn draw(
 ) -> Result<(), FaceError> {
     let heading = shown.heading.valid().map(|heading| heading.0 as f32);
     canvas.layer(LayerId::Tapes);
-    band::draw(canvas);
-    selected(canvas, shown.selected);
+    if shown.has_boxes {
+        band::draw(canvas);
+        selected(canvas, shown.selected);
+        course::boxed(canvas, &shown.course);
+    }
     canvas.disc(CENTRE, RADIUS, CARD);
     for angle in FIXED_AT {
         FIXED.draw(canvas, CENTRE, angle);
@@ -124,7 +145,7 @@ pub(super) fn draw(
     // Assumed: without a heading the ticks stand as they do at north and have no letters. Nothing then
     // says a direction.
     ROSE.draw_ticks(canvas, scales, heading.unwrap_or_default())?;
-    course::figures(canvas, &shown.course);
+    course::named(canvas, &shown.course);
     bearings::windows(canvas, &shown.bearings);
     let Some(heading) = heading else {
         aircraft(canvas);

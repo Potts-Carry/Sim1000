@@ -63,10 +63,15 @@ const fn name(course: &Course) -> &'static str {
     }
 }
 
-/// The name of the source and the box, which say nothing of the heading and stay without one.
-pub(super) fn figures(canvas: &mut Canvas<'_>, course: &Course) {
+/// The name of the source. It says nothing of the heading and stays without one, as the box does.
+pub(super) fn named(canvas: &mut Canvas<'_>, course: &Course) {
     let colour = colour(course.source);
     canvas.text(NAME_AT, NAME.coloured(colour), name(course));
+}
+
+/// The box with the figures.
+pub(super) fn boxed(canvas: &mut Canvas<'_>, course: &Course) {
+    let colour = colour(course.source);
     canvas.rounded(BOX, 5.0, Some(BOX_GROUND), None);
     let y = BOX.centre().y;
     let label = match course.source {

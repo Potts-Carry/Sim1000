@@ -2,8 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! What the flight display keeps and what it clears away at an unusual attitude.
 //!
-//! When an attitude is unusual is judged elsewhere.
+//! A display that clears itself keeps what the crew needs to get back to a usual attitude.
 
+use avionics_base::readings::Attitude;
 use avionics_scales::table::{TableError, entries};
 
 /// What becomes of a part of the display.
@@ -55,6 +56,26 @@ pub enum PartsError {
         /// Where.
         line: usize,
     },
+}
+
+/// From more pitch up, more pitch down and more bank on an attitude is unusual, in degrees:
+/// 02177-03b#s2-5-unusual-attitudes.
+const UP: f64 = 30.0;
+const DOWN: f64 = -20.0;
+const BANK: f64 = 65.0;
+
+/// The softkeys of the first level that do nothing at an unusual attitude. They belong to what goes, or lead
+/// to it.
+pub(crate) const DISABLED: [&str; 6] = [
+    "Map/HSI", "TFC Map", "PFD Opt", "XPDR", "TMR/REF", "Nearest",
+];
+
+/// Whether an attitude is unusual. One that nobody knows is not.
+pub(crate) fn is_unusual(attitude: &Attitude) -> bool {
+    let pitch = attitude.pitch.valid().map(|pitch| pitch.0);
+    let bank = attitude.bank.valid().map(|bank| bank.0);
+    pitch.is_some_and(|pitch| pitch > UP || pitch < DOWN)
+        || bank.is_some_and(|bank| bank.abs() > BANK)
 }
 
 /// Every part that the originals name. One that is not here has no rule.
