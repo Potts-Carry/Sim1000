@@ -10,6 +10,7 @@
 //!
 //! Not here yet: the card with a map; the bearing pointers and their ring; and headings from true north.
 
+mod band;
 mod course;
 
 use avionics_base::readings::{Bearing, DegreesPerSecond, Reading};
@@ -110,6 +111,7 @@ pub(super) fn draw(
 ) -> Result<(), FaceError> {
     let heading = shown.heading.valid().map(|heading| heading.0 as f32);
     canvas.layer(LayerId::Tapes);
+    band::draw(canvas);
     selected(canvas, shown.selected);
     canvas.disc(CENTRE, RADIUS, CARD);
     for angle in FIXED_AT {
