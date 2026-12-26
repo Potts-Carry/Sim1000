@@ -28,12 +28,12 @@ fn told(page: UtilityPage) -> Vec<Seen> {
     scenes[6].clone()
 }
 
-/// Everything on the line at `y`, from the left.
+/// Everything on the line at `y` in the boxes on the left, from the left.
 fn line(seen: &[Seen], y: f32) -> String {
     let mut all: Vec<_> = [WHITE, CYAN, BLACK, LABEL]
         .into_iter()
         .flat_map(|colour| texts(seen, colour))
-        .filter(|(_, at)| (at[1] - y).abs() < 2.5)
+        .filter(|(_, at)| at[0] < BOX_X + BOX_WIDTH && (at[1] - y).abs() < 2.5)
         .collect();
     all.sort_by(|(_, a), (_, b)| a[0].total_cmp(&b[0]));
     all.into_iter().map(|(word, _)| word + " ").collect()

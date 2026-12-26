@@ -6,6 +6,10 @@ use core::time::Duration;
 
 use avionics_systems::timers::{Counts, TimerCommand};
 
+use avionics_base::calendar::Date;
+
+use super::plans::{self, Letters, Part};
+use super::scheduler::{Kind, MESSAGES};
 use super::{Begins, Utility};
 
 /// Where the cursor can stand.
@@ -22,15 +26,33 @@ pub enum Field {
     Flight,
     /// What counts as the departure.
     Departure,
+    /// A part of the message of this number, from zero.
+    Scheduled(usize, Part),
 }
 
 /// The fields in the order of the large ring.
-const FIELDS: [Field; 5] = [
+const FIELDS: [Field; 5 + 4 * MESSAGES] = [
     Field::Counts,
     Field::Time,
     Field::Button,
     Field::Flight,
     Field::Departure,
+    Field::Scheduled(0, Part::Words),
+    Field::Scheduled(0, Part::Kind),
+    Field::Scheduled(0, Part::Time),
+    Field::Scheduled(0, Part::Clock),
+    Field::Scheduled(1, Part::Words),
+    Field::Scheduled(1, Part::Kind),
+    Field::Scheduled(1, Part::Time),
+    Field::Scheduled(1, Part::Clock),
+    Field::Scheduled(2, Part::Words),
+    Field::Scheduled(2, Part::Kind),
+    Field::Scheduled(2, Part::Time),
+    Field::Scheduled(2, Part::Clock),
+    Field::Scheduled(3, Part::Words),
+    Field::Scheduled(3, Part::Kind),
+    Field::Scheduled(3, Part::Time),
+    Field::Scheduled(3, Part::Clock),
 ];
 
 /// How far each figure of the hours, the minutes and the seconds goes.
@@ -47,6 +69,30 @@ pub enum Entry {
     Time([u8; 6], usize),
     /// When a count is to begin.
     Begins(Begins),
+    /// What a message is to say, and at which letter the cursor stands.
+    Words(Letters, usize),
+    /// When a message is to come.
+    Kind(Kind),
+    /// From where its timer is to run down: the figures, and at which of them the cursor stands.
+    Timer([u8; 7], usize),
+    /// The day of an event, and whether the cursor stands on the day, the month or the year.
+    Day(Date, usize),
+    /// Its hour and its minute, and at which of them the cursor stands.
+    Clock([u8; 2], usize),
+}
+
+impl Entry {
+    /// The place of the cursor in it, and how many places there are. None where it stands on the whole.
+    const fn place(&mut self) -> Option<(&mut usize, usize)> {
+        match self {
+            Self::Counts(_) | Self::Begins(_) | Self::Kind(_) => None,
+            Self::Time(figures, place) => Some((place, figures.len())),
+            Self::Words(letters, place) => Some((place, letters.len())),
+            Self::Timer(figures, place) => Some((place, figures.len())),
+            Self::Day(_, place) => Some((place, 3)),
+            Self::Clock(both, place) => Some((place, both.len())),
+        }
+    }
 }
 
 /// The cursor.
@@ -96,9 +142,14 @@ pub const fn direction(counts: Counts) -> &'static str {
 /// The figures of a time, with no more than 99 hours.
 #[must_use]
 pub fn figures(time: Duration) -> [u8; 6] {
+    parted(time, WORTH, HIGHEST)
+}
+
+/// The figures of a time, where a one at each place is worth so many seconds.
+pub(super) fn parted<const N: usize>(time: Duration, worth: [u32; N], highest: [u8; N]) -> [u8; N] {
     let mut left = time.as_secs();
-    let mut figures = [0; 6];
-    for ((figure, worth), highest) in figures.iter_mut().zip(WORTH).zip(HIGHEST) {
+    let mut figures = [0; N];
+    for ((figure, worth), highest) in figures.iter_mut().zip(worth).zip(highest) {
         let worth = u64::from(worth);
         let many = left.checked_div(worth).unwrap_or_default();
         let shown = many.min(u64::from(highest));
@@ -108,10 +159,11 @@ pub fn figures(time: Duration) -> [u8; 6] {
     figures
 }
 
-fn time(figures: [u8; 6]) -> Duration {
+/// The time that these figures are.
+pub(super) fn together<const N: usize>(figures: [u8; N], worth: [u32; N]) -> Duration {
     let seconds = figures
         .iter()
-        .zip(WORTH)
+        .zip(worth)
         .map(|(figure, worth)| u64::from(*figure).saturating_mul(u64::from(worth)));
     Duration::from_secs(seconds.sum())
 }
@@ -125,20 +177,34 @@ fn other<T: Copy + PartialEq>([first, second]: [T; 2], is: T, clicks: i8) -> T {
     }
 }
 
+impl Field {
+    /// Whether the page has it. Only an event has a time of day.
+    fn is_in(self, utility: &Utility) -> bool {
+        match self {
+            Self::Scheduled(number, Part::Clock) => {
+                utility.scheduler.get(number).kind == Kind::Event
+            }
+            _ => true,
+        }
+    }
+}
+
 impl Cursor {
     /// Turns the large ring: to another field, or to another figure of a time that is being entered. What
     /// was chosen in the field and not confirmed is lost.
-    pub(crate) fn large(&mut self, clicks: i8) {
+    pub(crate) fn large(&mut self, clicks: i8, utility: &Utility) {
         let clicks = isize::from(clicks);
-        if let Some(Entry::Time(figures, place)) = &mut self.entry {
-            let last = figures.len().saturating_sub(1);
-            *place = place.saturating_add_signed(clicks).min(last);
+        if let Some((place, many)) = self.entry.as_mut().and_then(Entry::place) {
+            *place = place
+                .saturating_add_signed(clicks)
+                .min(many.saturating_sub(1));
             return;
         }
-        let place = FIELDS.iter().position(|field| *field == self.field);
-        let last = FIELDS.len().saturating_sub(1);
+        let fields = || FIELDS.iter().filter(|field| field.is_in(utility));
+        let place = fields().position(|field| *field == self.field);
+        let last = fields().count().saturating_sub(1);
         let to = place.unwrap_or_default().saturating_add_signed(clicks);
-        if let Some(field) = FIELDS.get(to.min(last)) {
+        if let Some(field) = fields().nth(to.min(last)) {
             self.field = *field;
             self.entry = None;
         }
@@ -179,11 +245,36 @@ impl Cursor {
                 begins(departure, entry),
                 clicks,
             ))),
+            (Field::Scheduled(number, part), entry) => {
+                let at = (number, part);
+                Some(plans::choose(&utility.scheduler, at, entry, clicks))
+            }
         };
     }
 
-    /// Confirms what was entered, or presses the button.
+    /// Presses the key that takes back.
+    pub(crate) fn clear(&mut self, utility: &Utility) {
+        self.entry = match self.field {
+            Field::Scheduled(number, Part::Words) => {
+                plans::clear(&utility.scheduler, number, self.entry)
+            }
+            _ => None,
+        };
+    }
+
+    /// Confirms what was entered, or presses the button. On a part of a message where nothing was entered
+    /// it goes on to the next field.
     pub(crate) fn enter(&mut self, utility: &mut Utility) {
+        if let Field::Scheduled(number, _) = self.field {
+            match self.entry {
+                Some(entry) if plans::confirm(&mut utility.scheduler, number, entry) => {
+                    self.entry = None;
+                }
+                Some(_) => {}
+                None => self.large(1, utility),
+            }
+            return;
+        }
         let [flight, departure] = &mut utility.begins;
         match (self.field, self.entry.take()) {
             (Field::Counts, Some(Entry::Counts(counts))) => {
@@ -191,7 +282,7 @@ impl Cursor {
                 utility.set(from, counts);
             }
             (Field::Time, Some(Entry::Time(figures, _))) => {
-                utility.set(time(figures), utility.counts);
+                utility.set(together(figures, WORTH), utility.counts);
             }
             (Field::Flight, Some(Entry::Begins(begins))) => *flight = begins,
             (Field::Departure, Some(Entry::Begins(begins))) => *departure = begins,
@@ -202,7 +293,7 @@ impl Cursor {
 }
 
 /// A figure so many clicks further, round from the highest to zero.
-fn turned(figure: u8, highest: u8, clicks: i8) -> u8 {
+pub(super) fn turned(figure: u8, highest: u8, clicks: i8) -> u8 {
     let round = i16::from(highest).saturating_add(1);
     let to = i16::from(figure).saturating_add(i16::from(clicks));
     let to = to.checked_rem_euclid(round).unwrap_or_default();
