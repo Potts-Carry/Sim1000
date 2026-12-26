@@ -7,11 +7,10 @@
 //!
 //! Its menu sets all the switches at once, or everything as it was at first.
 //!
-//! Below them the crew sets the minimum altitude.
-//!
-//! Not here yet: the flight identification, which is in the same window.
+//! Below them the crew sets the minimum altitude and the identification of the flight.
 
 use crate::airspeed_ranges::OF_172S;
+use crate::flight_id::FlightId;
 use crate::menu::Menu;
 use crate::minimum_altitude::Minimum;
 use crate::utility::{self, Cursor, Entry, Utility};
@@ -28,8 +27,8 @@ const DEFAULTS: &str = "Restore Defaults";
 pub const SPEEDS: usize = 4;
 
 /// What can be set in the window: three things of the timer, for each speed how high it is and whether it
-/// has its flag, and the minimum altitude, whose figures are there only while there is one. Basis of that:
-/// assumed.
+/// has its flag, the minimum altitude, whose figures can be set only while there is one, and last the
+/// identification of the flight. Basis of the figures: assumed.
 const OF_TIMER: usize = 3;
 const MINIMUM: usize = OF_TIMER + 2 * SPEEDS;
 
@@ -98,6 +97,8 @@ pub enum Field {
     Minimum,
     /// How high that is.
     MinimumFeet,
+    /// The identification of the flight.
+    FlightId,
 }
 
 /// The window as it is shown.
@@ -122,6 +123,8 @@ pub(crate) struct References {
     menu: Option<Menu>,
     /// The minimum altitude.
     pub(crate) minimum: Minimum,
+    /// The identification of the flight.
+    pub(crate) flight_id: FlightId,
 }
 
 impl Default for References {
@@ -137,6 +140,7 @@ impl Default for References {
             entry: None,
             menu: None,
             minimum: Minimum::default(),
+            flight_id: FlightId::default(),
         }
     }
 }
@@ -144,7 +148,7 @@ impl Default for References {
 impl References {
     /// Presses the softkey. The cursor of the open window stands on the first speed. Basis: assumed.
     pub(crate) const fn press(&mut self) {
-        self.entry = None;
+        self.forget();
         self.menu = None;
         self.open = match self.open {
             Some(_) => None,
@@ -155,15 +159,21 @@ impl References {
     /// Closes the window. What was set stays.
     pub(crate) const fn close(&mut self) {
         self.open = None;
-        self.entry = None;
+        self.forget();
         self.menu = None;
+    }
+
+    /// Forgets what is entered and not confirmed, and tells whether there was something.
+    const fn forget(&mut self) -> bool {
+        let of_timer = self.entry.take().is_some();
+        self.flight_id.entry.take().is_some() || of_timer
     }
 
     /// Presses the key for the menu, which the open window has. One that is open stays as it is, and what
     /// was entered and not confirmed is lost. Basis of both: assumed, as with the pages.
     pub(crate) fn open_menu(&mut self) {
         if self.open.is_some() && self.menu.is_none() {
-            self.entry = None;
+            self.forget();
             self.menu = Some(Menu::with(&[ALL_ON, ALL_OFF, DEFAULTS]));
         }
     }
@@ -192,7 +202,7 @@ impl References {
     /// Presses the key that takes back: first the menu or what is being entered, and then the window. Basis
     /// of the first: assumed, as with the pages.
     pub(crate) const fn clear(&mut self) {
-        if self.menu.take().is_none() && self.entry.take().is_none() {
+        if self.menu.take().is_none() && !self.forget() {
             self.open = None;
         }
     }
@@ -206,6 +216,7 @@ impl References {
         }
         let is_button = self.field() == Some(Field::Button);
         self.at_timer(|cursor| cursor.enter(utility));
+        self.flight_id.enter();
         if !is_button {
             self.go(1, utility);
         }
@@ -240,10 +251,17 @@ impl References {
             self.at_timer(|cursor| cursor.large(clicks, utility));
             return;
         }
+        if self.flight_id.go(clicks) {
+            return;
+        }
         self.entry = None;
         if let Some(field) = &mut self.open {
             let to = field.saturating_add_signed(isize::from(clicks));
-            let last = MINIMUM.saturating_add(usize::from(self.minimum.is_on()));
+            let last = if self.minimum.is_on() {
+                MINIMUM + 2
+            } else {
+                MINIMUM + 1
+            };
             *field = to.min(last);
         }
     }
@@ -262,6 +280,7 @@ impl References {
             Field::Knots(line) | Field::Switch(line) => line,
             Field::Minimum if clicks != 0 => return self.minimum.switch(clicks > 0),
             Field::MinimumFeet => return self.minimum.turn(clicks),
+            Field::FlightId => return self.flight_id.turn(clicks),
             _ => return,
         };
         let Some(speed) = self.speeds.get_mut(line) else {
@@ -298,7 +317,8 @@ impl References {
         }
         match place.checked_sub(MINIMUM) {
             Some(0) => return Some(Field::Minimum),
-            Some(_) => return Some(Field::MinimumFeet),
+            Some(1) if self.minimum.is_on() => return Some(Field::MinimumFeet),
+            Some(_) => return Some(Field::FlightId),
             None => {}
         }
         let place = place.saturating_sub(OF_TIMER);

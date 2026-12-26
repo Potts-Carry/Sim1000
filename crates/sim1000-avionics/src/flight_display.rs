@@ -14,6 +14,7 @@ use avionics_base::readings::{
 
 use crate::alerts_window::AlertsWindow;
 use crate::bearings::Pointer;
+use crate::flight_id::FlightId;
 use crate::glideslope::Glideslope;
 use crate::minimum_altitude::MinimumAltitude;
 use crate::navigation_source::Course;
@@ -46,6 +47,17 @@ pub enum Marker {
     Middle,
     /// The one just before it.
     Inner,
+}
+
+/// What the crew sets in the window of the references, apart from the timer.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Settings {
+    /// The speeds that it refers to, as `speed_references::OF_THE_172S` lists them.
+    pub speeds: [Reference; SPEEDS],
+    /// The minimum altitude, if one is set.
+    pub minimum: Option<MinimumAltitude>,
+    /// The identification of the flight.
+    pub flight_id: FlightId,
 }
 
 /// The air outside.
@@ -118,11 +130,9 @@ pub struct FlightDisplay {
     pub marker: Option<Marker>,
     /// The altitude that the crew has selected, and what the alerter says of it.
     pub selected_altitude: SelectedAltitude,
-    /// The speeds that the crew refers to, as `speed_references::OF_THE_172S` lists them.
-    pub reference_speeds: [Reference; SPEEDS],
-    /// The minimum altitude, if one is set.
-    pub minimum: Option<MinimumAltitude>,
-    /// The window of these speeds and of the timer, if it is open.
+    /// What the crew has set in the window of the references.
+    pub settings: Settings,
+    /// This window, if it is open.
     pub references: Option<ReferencesWindow>,
     /// The two clocks at the foot.
     pub clocks: Clocks,
