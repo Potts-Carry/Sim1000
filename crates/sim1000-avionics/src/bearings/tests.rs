@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+use avionics_base::readings::{
+    Message, NavSignal, Quantity, Radio, Range, Reading, Readings, UnitKind,
+};
+use avionics_base::time::STEP;
+
+use super::*;
+use crate::unit::{Act, FlightUnit};
+use crate::utility::Scheduler;
+
+const FIRST: Source = Source::Radio(Which::First);
+const SECOND: Source = Source::Radio(Which::Second);
+const VOR: f64 = 113_900.0;
+
+fn is<Q: Quantity>(value: f64) -> Reading<Q> {
+    Reading::measured(value, Range::new(value - 1.0, value + 1.0).unwrap())
+}
+
+/// The first radio on this frequency, and what it hears there; the second one hears nothing.
+fn shown(chosen: [Option<Source>; 2], khz: f64, signal: NavSignal) -> [Option<Pointer>; 2] {
+    let now = Time::START;
+    let radios = [(1, khz), (2, 117_800.0)].map(|(number, khz)| {
+        let radio = Radio {
+            active: is(khz),
+            standby: is(108_000.0),
+        };
+        Message::measured(now, UnitKind::Nav, number, radio)
+    });
+    let signals = [Message::measured(now, UnitKind::Nav, 1, signal)];
+    let readings = Readings {
+        radios: &radios,
+        signals: &signals,
+        ..Readings::NONE
+    };
+    Bearings { chosen }.shown(now, &readings)
+}
+
+fn on_radial(radial: f64) -> NavSignal {
+    NavSignal {
+        khz: is(VOR),
+        heard: Reading::told(Heard::Vor),
+        radial: is(radial),
+        ..NavSignal::default()
+    }
+}
+
+/// [2: PFD-112] [2: SYS-192, SYS-193]
+#[test]
+fn each_key_goes_from_source_to_source_for_its_own_pointer() {
+    let mut unit = FlightUnit::new(Time::START);
+    let mut now = Time::START;
+    let mut press = |label: &str| {
+        now = now.after(STEP);
+        let keys = unit.shown().softkeys;
+        let slot = keys.iter().zip(1..).find_map(|(key, slot)| {
+            let key = key.as_ref()?;
+            (key.label == label).then_some(slot)
+        });
+        let act = slot.map(Act::Softkey);
+        let mut scheduler = Scheduler::default();
+        unit.step(now, &Readings::NONE, &mut scheduler, act)
+            .unwrap();
+        unit.shown().bearings.map(|one| one.map(|one| one.source))
+    };
+    assert_eq!(press(""), [None; 2]);
+    assert_eq!(press("PFD Opt"), [None; 2]);
+    assert_eq!(press("Bearing 1"), [Some(FIRST), None]);
+    assert_eq!(press("Bearing 1"), [Some(SECOND), None]);
+    assert_eq!(press("Bearing 2"), [Some(SECOND), Some(FIRST)]);
+    let gps = Some(Source::Satellites);
+    assert_eq!(press("Bearing 1"), [gps, Some(FIRST)]);
+    assert_eq!(press("Bearing 1"), [None, Some(FIRST)]);
+    assert_eq!(press("Bearing 1"), [Some(FIRST); 2]);
+}
+
+/// [2: PFD-107, PFD-109]
+#[test]
+fn a_pointer_shows_the_way_to_the_station_and_its_window_the_name() {
+    let mut signal = on_radial(74.0);
+    let by = |signal| shown([Some(FIRST), None], VOR, signal);
+    let pointer = |name, to| Pointer {
+        source: FIRST,
+        name: Some(name),
+        to,
+    };
+    let frequency = Name::Frequency(113_900);
+    assert_eq!(by(signal), [Some(pointer(frequency, Some(254.0))), None]);
+    let letters = Ident::new("TOP").unwrap();
+    signal.letters = Reading::told(letters);
+    let named = pointer(Name::Letters(letters), Some(254.0));
+    assert_eq!(by(signal), [Some(named), None]);
+    signal.radial = is(300.0);
+    assert_eq!(by(signal)[0].unwrap().to, Some(120.0));
+}
+
+/// [2: PFD-111 invalid]
+#[test]
+fn without_a_station_or_a_waypoint_there_is_a_window_and_no_pointer() {
+    let nothing = NavSignal {
+        khz: is(VOR),
+        heard: Reading::told(Heard::Nothing),
+        ..NavSignal::default()
+    };
+    // What is heard on another frequency says nothing of this one.
+    let elsewhere = NavSignal {
+        khz: is(115_000.0),
+        ..on_radial(74.0)
+    };
+    for signal in [nothing, elsewhere, NavSignal::default()] {
+        let of = |source, khz| {
+            Some(Pointer {
+                source,
+                name: Some(Name::Frequency(khz)),
+                to: None,
+            })
+        };
+        let wanted = [of(FIRST, 113_900), of(SECOND, 117_800)];
+        assert_eq!(shown([Some(FIRST), Some(SECOND)], VOR, signal), wanted);
+    }
+    let gps = Some(Pointer {
+        source: Source::Satellites,
+        name: None,
+        to: None,
+    });
+    let by = [None, Some(Source::Satellites)];
+    assert_eq!(shown(by, VOR, on_radial(74.0)), [None, gps]);
+}
+
+/// [2: PFD-108]
+#[test]
+fn on_the_frequency_of_a_localizer_there_is_neither() {
+    let localizer = NavSignal {
+        khz: is(110_300.0),
+        heard: Reading::told(Heard::Localizer),
+        inbound: is(90.0),
+        ..NavSignal::default()
+    };
+    let [first, second] = shown([Some(FIRST), Some(SECOND)], 110_300.0, localizer);
+    assert_eq!(first, None);
+    assert!(second.is_some());
+}
