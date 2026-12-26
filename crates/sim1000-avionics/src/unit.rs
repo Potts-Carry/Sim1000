@@ -15,6 +15,7 @@ use avionics_base::readings::{
 };
 use avionics_base::step::Tick;
 use avionics_base::time::Time;
+use avionics_systems::selected::SelectedHeading;
 
 use crate::airspeed_trend::AirspeedTrend;
 use crate::alerts_window::{self, Alerts};
@@ -83,9 +84,6 @@ const TRUE_AIRSPEED_KT: Option<Range<Knots>> = Range::new(0.0, 999.0);
 /// Every direction there is.
 const ROUND: Option<Range<Bearing>> = Range::new(0.0, 360.0);
 
-/// The selected heading of a display that has just got its power. Basis: assumed.
-const FIRST_HEADING: u16 = 360;
-
 /// The unit in which the altimeter is set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum PressureUnit {
@@ -102,6 +100,7 @@ pub struct FlightUnit {
     pressure: PressureUnit,
     alerts: Alerts,
     selected: Alerter,
+    heading: SelectedHeading,
     courses: Courses,
     bearings: Bearings,
     trend: AirspeedTrend,
@@ -119,13 +118,14 @@ impl FlightUnit {
                 altimeter: AltimeterSetting::InchesOfMercury {
                     hundredths: STANDARD_INCHES,
                 },
-                selected_heading: FIRST_HEADING,
+                selected_heading: SelectedHeading::NORTH.degrees(),
                 ..FlightDisplay::default()
             },
             levels: Levels::new(Display::Flight, NORMAL, now),
             pressure: PressureUnit::Inches,
             alerts: Alerts::default(),
             selected: Alerter::default(),
+            heading: SelectedHeading::NORTH,
             courses: Courses::default(),
             bearings: Bearings::default(),
             trend: AirspeedTrend::default(),
@@ -164,7 +164,7 @@ impl FlightUnit {
                 Act::AltimeterSetting(clicks) => self.turn_setting(clicks),
                 Act::SelectedCourse(clicks) => self.courses.turn(clicks),
                 Act::PushCourse => self.courses.centre(now, readings),
-                Act::SelectedHeading(clicks) => self.turn_heading(clicks),
+                Act::SelectedHeading(clicks) => self.heading = self.heading.turned(clicks),
                 Act::PushHeading => self.take_heading(now, readings),
                 Act::LargeAltitude(clicks) => self.turn_altitude(clicks, LARGE),
                 Act::SmallAltitude(clicks) => self.turn_altitude(clicks, SMALL),
@@ -225,11 +225,12 @@ impl FlightUnit {
             track: shown.track,
             ground_speed: shown.ground_speed,
         });
-        let altitude = shown.altitude.valid().map(|altitude| altitude.0);
-        self.selected.step(now, altitude);
+        self.selected.step(now, shown.altitude.valid());
         shown.selected_altitude = self.selected.shown(now);
+        shown.selected_heading = self.heading.degrees();
         let airframe = readings.airframe.map(|told| told.read_at(now));
         let on_ground = airframe.unwrap_or_default().on_ground.known();
+        let altitude = shown.altitude.valid().map(|altitude| altitude.0);
         let minimum = &mut self.references.minimum;
         minimum.step(altitude, on_ground == Some(true));
         shown.settings.minimum = minimum.shown();
@@ -346,23 +347,16 @@ impl FlightUnit {
         }
     }
 
-    /// Turns the selected heading, round and round.
-    fn turn_heading(&mut self, clicks: i8) {
-        let from = i32::from(self.shown.selected_heading);
-        self.shown.selected_heading = once_round(from.saturating_add(i32::from(clicks)));
-    }
-
     /// Makes the present heading the selected one. Without a heading that stays as it is.
     fn take_heading(&mut self, now: Time, readings: &Readings<'_>) {
         let heading = first(readings.heading, UnitKind::Attitude, now).magnetic;
-        if let Some(heading) = heading.valid() {
-            self.shown.selected_heading = once_round((heading.0 + 0.5) as i32);
-        }
+        let present = heading.valid().and_then(SelectedHeading::next_to);
+        self.heading = present.unwrap_or(self.heading);
     }
 
     /// Turns the selected altitude. The first click is counted from the altitude that is shown.
     fn turn_altitude(&mut self, clicks: i8, step: i32) {
-        let altitude = self.shown.altitude.valid().map(|altitude| altitude.0);
+        let altitude = self.shown.altitude.valid();
         let minimum = self.references.minimum.shown();
         let minimum = minimum.map(|minimum| i32::from(minimum.feet));
         self.selected.turn(clicks, step, altitude, minimum);
