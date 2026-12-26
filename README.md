@@ -11,7 +11,7 @@ cargo build --locked --release -p sim1000-beside
 target/release/sim1000 --window
 ```
 
-`--release` matters: without it the program draws only about a third of the pictures. It flies beside an X-Plane on the same computer, in any order of starting. `--window` shows the display on the left in a window, `--window-right` the one on the right. In the cockpit of X-Plane they are shown by the plugin of the shared core, `cockpit-xplane-plugin`, once that is installed and has a line for each of them. `target/release/sim1000 --help` has the rest.
+`--release` matters: without it the program draws only about a third of the pictures. It flies beside an X-Plane on the same computer, in any order of starting. `--window` shows the display on the left in a window, `--window-right` the one on the right. In the cockpit of X-Plane they are shown by the plugin of the shared core, `cockpit-xplane-plugin`, once that is installed and has a line for each of them. With `--engine-hours FILE` the hours of the engine go on from one flight to the next. `target/release/sim1000 --help` has the rest.
 
 The tuning knobs and the transfer keys of both displays set the active and standby frequencies of X-Plane's COM and NAV radios. The program writes nothing else to X-Plane, and that only when a hand moves one of them.
 

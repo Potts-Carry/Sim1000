@@ -321,7 +321,8 @@ fn every_step_of_a_long_turn_knows_what_the_sensors_say() {
         speed: Reading::measured(2_200.0, Range::new(0.0, 5_000.0).unwrap()),
         ..readings::Engine::of(NonZeroU8::MIN)
     };
-    let mut beside = Beside::new();
+    const HOUR: Duration = Duration::from_secs(3_600);
+    let mut beside = Beside::with_engine(HOUR);
     for frame in 0..=10 {
         let turn = |pacer: &mut Pacer, events: &mut Events| {
             let clock_set = (frame == 0).then(|| pacer.set_clock(0, events));
@@ -341,7 +342,9 @@ fn every_step_of_a_long_turn_knows_what_the_sensors_say() {
     }
     let engine = beside.right().unwrap().unit.shown().engine;
     // The first step has none before it.
-    assert_eq!(engine.in_service, Duration::from_millis(980));
+    let since = Duration::from_millis(980);
+    assert_eq!(engine.in_service, HOUR + since);
+    assert_eq!(beside.engine_in_service(), HOUR + since);
 }
 
 /// What a radio to talk with has, and nothing else.

@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 //! The steps of the deck beside a simulator.
 
+use std::time::Duration;
+
 use avionics_base::readings::{self, Message, Range, Reading, Readings, UnitKind, Volts};
 use avionics_base::step::{Event, Events, HandedOver, Pacer, Steps};
 use avionics_base::time::Time;
@@ -66,8 +68,14 @@ impl<O: Observation> Beside<O> {
     /// A deck that has not heard of any simulator. Its displays are dark until the first step.
     #[must_use]
     pub fn new() -> Self {
+        Self::with_engine(Duration::ZERO)
+    }
+
+    /// The same in an aircraft whose engine has been in service for so long.
+    #[must_use]
+    pub fn with_engine(in_service: Duration) -> Self {
         Self {
-            deck: Deck::default(),
+            deck: Deck::with_engine(in_service),
             events: Events::new(),
             pacer: Pacer::new(0),
             is_aboard: false,
@@ -76,6 +84,12 @@ impl<O: Observation> Beside<O> {
             asks: Vec::new(),
             power: [Power::Unknown; 2],
         }
+    }
+
+    /// How long the engine has been in service.
+    #[must_use]
+    pub const fn engine_in_service(&self) -> Duration {
+        self.deck.engine_in_service()
     }
 
     /// Takes what the crew has done, for the next step. Before there is an aircraft to be in it is lost, as
