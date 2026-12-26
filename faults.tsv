@@ -1,0 +1,34 @@
+sim1000-avionics	minimum_altitude.rs	const HIGHEST: u16 = 16_000;	const HIGHEST: u16 = 15_000;
+sim1000-avionics	minimum_altitude.rs	const STEP: i32 = 10;	const STEP: i32 = 20;
+sim1000-avionics	minimum_altitude.rs	const NEAR: f64 = 100.0;	const NEAR: f64 = 99.0;
+sim1000-avionics	minimum_altitude.rs	const ARMED: f64 = 150.0;	const ARMED: f64 = 149.0;
+sim1000-avionics	minimum_altitude.rs	above <= 0.0 =>	above < 0.0 =>
+sim1000-avionics	minimum_altitude.rs	            self.is_armed = false;	
+sim1000-avionics	minimum_altitude.rs	self.is_on && !on_ground	self.is_on
+sim1000-avionics	minimum_altitude.rs	self.is_armed |= above >= ARMED;	self.is_armed = above >= ARMED;
+sim1000-avionics	minimum_altitude.rs	to.max(0)	to
+sim1000-avionics	minimum_altitude.rs	if self.is_on != is_on {	{
+sim1000-avionics	minimum_altitude.rs	if self.feet != feet {	{
+sim1000-avionics	minimum_altitude.rs	                feet: self.feet,	                feet: 0,
+sim1000-avionics	minimum_altitude.rs	        self.stage = Stage::Set;	
+sim1000-avionics	selected_altitude.rs	if step < 0 && beyond > 0 {	if beyond > 0 {
+sim1000-avionics	selected_altitude.rs	if step < 0 && beyond > 0 {	if step < 0 {
+sim1000-avionics	selected_altitude.rs	altitude.rem_euclid(SMALL) != 0	true
+sim1000-avionics	selected_altitude.rs	        .filter(between)	
+sim1000-avionics	selected_altitude.rs	*altitude < from.max(to)	*altitude <= from.max(to)
+sim1000-avionics	unit.rs	on_ground == Some(true)	false
+sim1000-avionics	unit.rs	self.selected.turn(clicks, step, altitude, minimum);	self.selected.turn(clicks, step, altitude, minimum.filter(|_| false));
+sim1000-avionics	speed_references.rs	MINIMUM.saturating_add(usize::from(self.minimum.is_on()))	MINIMUM.saturating_add(1)
+sim1000-avionics	speed_references.rs	self.minimum.switch(clicks > 0)	self.minimum.switch(clicks < 0)
+sim1000-avionics	speed_references.rs	Field::Minimum if clicks != 0 =>	Field::Minimum =>
+sim1000	flight_display/altitude/minimum.rs	Stage::Near => WHITE	Stage::Near => AMBER
+sim1000	flight_display/altitude/minimum.rs	const HALF: f32 = 21.5;	const HALF: f32 = 15.0;
+sim1000	flight_display/altitude/minimum.rs	const TIP: [f32; 2] = [711.5, 715.0];	const TIP: [f32; 2] = [705.5, 715.0];
+sim1000	flight_display/altitude/minimum.rs	"BARO"	"RADIO"
+sim1000	flight_display/altitude.rs	minimum: display.minimum.filter(|_| stays),	minimum: display.minimum,
+sim1000	flight_display/altitude.rs	tape.place(scales, altitude as f32, there)	tape.held(scales, altitude as f32, there)
+sim1000	flight_display/references/minimum.rs	if shown.is_some() { "BARO" } else { "Off" }	if shown.is_none() { "BARO" } else { "Off" }
+sim1000	flight_display/references/minimum.rs	[shown.is_some(), shown.is_none()]	[shown.is_none(), shown.is_some()]
+sim1000	flight_display/references/minimum.rs	cursor == Field::MinimumFeet	cursor == Field::Minimum
+sim1000	flight_display/references/minimum.rs	const LINE: f32 = FIELD.y + 153.0;	const LINE: f32 = FIELD.y + 163.0;
+sim1000	flight_display/references/minimum.rs	"MINS"	"MIN"
