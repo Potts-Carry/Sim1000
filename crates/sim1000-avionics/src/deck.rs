@@ -121,18 +121,25 @@ impl Deck {
         self.paused = false;
         let power = Display::ALL.map(|which| has_power(readings, which.number(), now));
         let [flight, multi_function] = power;
-        let on = |which| {
-            let its = hands.iter().filter(move |hand| hand.on == which);
-            its.map(|hand| hand.act)
+        // Either display sets the one altimeter, whose setting the unit of the flight display keeps.
+        let for_flight = |hand: &&Hand| match hand.on {
+            Display::Flight => true,
+            Display::MultiFunction => {
+                multi_function && matches!(hand.act, Act::AltimeterSetting(_))
+            }
         };
         let mut went = Ok(());
         if let Some(unit) = self.flight.next(flight, || FlightUnit::new(now)) {
-            let step = unit.step(now, readings, on(Display::Flight));
+            let acts = hands.iter().filter(for_flight).map(|hand| hand.act);
+            let step = unit.step(now, readings, acts);
             went = step.map_err(DeckError::from);
         }
         let place = &mut self.multi_function;
         if let Some(unit) = place.next(multi_function, || MultiFunctionUnit::new(now)) {
-            went = went.and(unit.step(now, readings, on(Display::MultiFunction)));
+            let on_it = hands
+                .iter()
+                .filter(|hand| hand.on == Display::MultiFunction);
+            went = went.and(unit.step(now, readings, on_it.map(|hand| hand.act)));
         }
         went
     }

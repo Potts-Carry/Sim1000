@@ -68,6 +68,7 @@ impl MultiFunctionUnit {
                 Act::Softkey(slot) => self.press(slot, now),
                 Act::LargeFms(clicks) => self.turn(clicks, now, Self::go_to_group),
                 Act::SmallFms(clicks) => self.turn(clicks, now, Self::go_to_page),
+                // The unit of the flight display takes it.
                 Act::AltimeterSetting(_) => Ok(()),
             };
             went = went.and(done);
