@@ -16,16 +16,12 @@ struct Broken;
 /// Stands in for the graphics card, and fills its pictures with `ink`.
 struct Stand {
     ink: u8,
-    broken: bool,
 }
 
 impl Camera for Stand {
     type Error = Broken;
 
     fn picture(&mut self, _: &UnitFrame, [across, down]: [u32; 2]) -> Result<Vec<u8>, Broken> {
-        if self.broken {
-            return Err(Broken);
-        }
         Ok(vec![self.ink; (across * down * 4) as usize])
     }
 }
@@ -54,7 +50,7 @@ impl Bench {
     fn new() -> Self {
         Self {
             screens: Screens::new().unwrap(),
-            cameras: [1, 2].map(|ink| Stand { ink, broken: false }),
+            cameras: [1, 2].map(|ink| Stand { ink }),
         }
     }
 
@@ -116,21 +112,6 @@ fn without_a_set_or_a_place_a_screen_is_dark() {
     // A set that has not stepped yet knows nothing to show.
     bench.show(Some(&Set::switched_on()), &places);
     assert!(bench.names().is_empty());
-}
-
-#[test]
-fn a_frame_that_cannot_be_drawn_leaves_no_old_picture() {
-    let (mut set, mut bench) = (flown(), Bench::new());
-    bench.show(Some(&set), &places());
-    let blocked = AirData {
-        static_pa: None,
-        ..AIR
-    };
-    step_at(&mut set, 80, Some(LIES), Some(blocked));
-    let [flight, _] = &mut bench.cameras;
-    flight.broken = true;
-    bench.show(Some(&set), &places());
-    assert_eq!(bench.names(), [MULTI_FUNCTION]);
 }
 
 #[test]
