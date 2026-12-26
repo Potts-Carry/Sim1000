@@ -23,6 +23,7 @@ use crate::softkeys::{Display, Key, Kind, TOP, page_with_keys};
 use crate::totalizer::Entry;
 use crate::tuning::Tuning;
 use crate::unit::{Act, track};
+use crate::user_page::{Work, here};
 use crate::utility::{Cursor, Reset, Utility, UtilityPage};
 
 /// How long the window of the page groups stays after the last click. The crew will choose from two to
@@ -37,6 +38,9 @@ const ENGINE_KEYS: &str = "Engine";
 
 /// The page with the timers.
 const UTILITY: &str = "Utility";
+
+/// The page with the waypoints of the crew.
+const USER_POINTS: &str = "User Waypoint Information";
 
 /// The page with the active flight plan, the first of its group.
 const ACTIVE_PLAN: &str = "Active Flight Plan";
@@ -60,6 +64,8 @@ pub struct MultiFunctionUnit {
     clear_held: Option<Time>,
     /// The cursor, on a page that has fields.
     cursor: Option<Cursor>,
+    /// What the crew does on the page with its waypoints.
+    user: Work,
     /// The page from which the crew came to those of the flight plan.
     before_plan: Option<Title<'static>>,
 }
@@ -75,6 +81,7 @@ impl MultiFunctionUnit {
             turned: None,
             clear_held: None,
             cursor: None,
+            user: Work::default(),
             before_plan: None,
         }
     }
@@ -104,11 +111,11 @@ impl MultiFunctionUnit {
         for act in acts {
             let done = match act {
                 Act::Softkey(slot) => self.press(slot, now, counted),
-                Act::LargeFms(clicks) => self.turn_large(clicks, now, &counted.utility),
-                Act::SmallFms(clicks) => self.turn_small(clicks, now, &counted.utility),
+                Act::LargeFms(clicks) => self.turn_large(clicks, now, counted),
+                Act::SmallFms(clicks) => self.turn_small(clicks, now, counted),
                 Act::Menu => self.open_menu(),
                 Act::Clear => {
-                    self.clear(now, &counted.utility);
+                    self.clear(now, counted);
                     Ok(())
                 }
                 Act::ClearReleased => {
@@ -120,7 +127,7 @@ impl MultiFunctionUnit {
                     Ok(())
                 }
                 Act::Enter => {
-                    self.enter(now, &mut counted.utility);
+                    self.enter(now, readings, counted);
                     Ok(())
                 }
                 Act::FlightPlan => self.turn_plan(now),
@@ -137,6 +144,8 @@ impl MultiFunctionUnit {
         self.leaning.follow(&mut self.shown.engine);
         went = went.and(gauges.map_err(DeckError::from));
         self.shown.utility = self.utility(now, &counted.utility);
+        let user = || self.user.page(&counted.points, is_dark(now));
+        self.shown.user = (self.shown.page == USER_POINTS).then(user);
         let names = self.turned.map(|_| self.names()).transpose();
         self.shown.window = names.unwrap_or_default();
         let row = self.levels.row(|key| self.state(key));
@@ -259,19 +268,24 @@ impl MultiFunctionUnit {
     }
 
     /// Presses the key that takes back: a menu closes, and otherwise what is entered at the cursor goes.
-    fn clear(&mut self, now: Time, utility: &Utility) {
+    fn clear(&mut self, now: Time, counted: &Counted) {
         self.clear_held = Some(now);
-        if self.shown.menu.take().is_none()
-            && let Some(cursor) = &mut self.cursor
-        {
-            cursor.clear(utility);
+        if self.shown.menu.take().is_some() {
+            return;
         }
+        if let Some(cursor) = &mut self.cursor {
+            cursor.clear(&counted.utility);
+        }
+        self.user.clear(&counted.points);
     }
 
     /// Pushes the knob: a menu closes, and otherwise the cursor comes or goes, where there are fields.
     fn push(&mut self) {
         if self.shown.menu.take().is_some() {
             return;
+        }
+        if self.shown.page == USER_POINTS {
+            self.user.push();
         }
         self.cursor = match self.cursor {
             None if self.shown.page == UTILITY => Some(Cursor::default()),
@@ -281,31 +295,41 @@ impl MultiFunctionUnit {
     }
 
     /// Confirms: the option that is highlighted, whose menu closes, or what is entered at the cursor.
-    fn enter(&mut self, now: Time, utility: &mut Utility) {
+    fn enter(&mut self, now: Time, readings: &Readings<'_>, counted: &mut Counted) {
         if let Some(menu) = &self.shown.menu {
             if let Some(reset) = menu.chosen().and_then(Reset::of) {
-                utility.reset(reset, now);
+                counted.utility.reset(reset, now);
                 self.shown.menu = None;
             }
         } else if let Some(cursor) = &mut self.cursor {
-            cursor.enter(utility);
+            cursor.enter(&mut counted.utility);
+        } else {
+            self.user.enter(&mut counted.points, here(readings, now));
         }
     }
 
-    fn turn_large(&mut self, clicks: i8, now: Time, utility: &Utility) -> Result<(), DeckError> {
+    fn turn_large(&mut self, clicks: i8, now: Time, counted: &Counted) -> Result<(), DeckError> {
         match &mut self.cursor {
             Some(cursor) if self.shown.menu.is_none() => {
-                cursor.large(clicks, utility);
+                cursor.large(clicks, &counted.utility);
+                Ok(())
+            }
+            _ if self.user.has_cursor() && self.shown.menu.is_none() => {
+                self.user.large(clicks, &counted.points);
                 Ok(())
             }
             _ => self.turn(clicks, now, Self::go_to_group),
         }
     }
 
-    fn turn_small(&mut self, clicks: i8, now: Time, utility: &Utility) -> Result<(), DeckError> {
+    fn turn_small(&mut self, clicks: i8, now: Time, counted: &Counted) -> Result<(), DeckError> {
         match &mut self.cursor {
             Some(cursor) if self.shown.menu.is_none() => {
-                cursor.small(clicks, utility);
+                cursor.small(clicks, &counted.utility);
+                Ok(())
+            }
+            _ if self.user.has_cursor() && self.shown.menu.is_none() => {
+                self.user.small(clicks);
                 Ok(())
             }
             _ => self.turn(clicks, now, Self::go_to_page),
@@ -399,6 +423,7 @@ impl MultiFunctionUnit {
         };
         if self.shown.page != to.page {
             self.cursor = None;
+            self.user.leave();
         }
         if self.shown.group != Group::FlightPlan && to.group == Group::FlightPlan {
             self.before_plan = self.first_title(self.shown.group, self.shown.page)?;

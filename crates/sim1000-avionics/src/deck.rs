@@ -167,6 +167,7 @@ impl Deck {
         let [flight, multi_function] = power;
         if power == [false; 2] {
             self.plan.clear();
+            self.counted.points.lose_power();
         }
         self.counted
             .utility
