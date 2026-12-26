@@ -5,7 +5,10 @@
 mod airspeed;
 mod altitude;
 mod attitude;
+mod bar;
 mod compass;
+mod navigation_status;
+mod radios;
 mod tape;
 mod vertical_speed;
 
@@ -85,6 +88,7 @@ impl FlightFace {
             };
             compass::draw(canvas, scales, &shown)
         })?;
+        let [navigation, status, talking] = self.bars(shown)?;
         let slot = |scene| SceneSlot {
             rect: SCREEN,
             scene,
@@ -99,6 +103,9 @@ impl FlightFace {
                 altitude,
                 vertical_speed,
                 compass,
+                navigation,
+                status,
+                talking,
             ]
             .map(slot)
             .into(),
@@ -108,6 +115,25 @@ impl FlightFace {
             brightness: 1.0,
             sheets: [instruments, Sheet::default()],
         })
+    }
+
+    /// The scenes of the bars at the top, from the left.
+    fn bars(&mut self, shown: &FlightDisplay) -> Result<[Vec<u8>; 3], FaceError> {
+        let buffers = &mut self.buffers;
+        Ok([
+            instrument(buffers, radios::NAV_FIELD, |canvas| {
+                radios::navigation(canvas, &shown.navigation_radios);
+                Ok(())
+            })?,
+            instrument(buffers, navigation_status::FIELD, |canvas| {
+                navigation_status::draw(canvas, &shown.navigation);
+                Ok(())
+            })?,
+            instrument(buffers, radios::COM_FIELD, |canvas| {
+                radios::talking(canvas, &shown.com_radios);
+                Ok(())
+            })?,
+        ])
     }
 }
 

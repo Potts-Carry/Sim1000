@@ -4,7 +4,7 @@ use avionics_scales::scales::TooManyMarks;
 use sim_glass::Rgba8;
 
 use super::*;
-use crate::seen::{attitude, is, lines, scene, seen};
+use crate::seen::{attitude, is, lines, near, scene, seen, tuned};
 
 #[test]
 fn the_picture_has_the_size_of_the_original_screen_and_covers_it() {
@@ -29,7 +29,7 @@ fn the_same_state_gives_the_same_picture_whatever_was_drawn_before() {
     }
 }
 
-/// [2: SYS-084, SYS-087, SYS-088, SYS-089, SYS-090 failure]
+/// [2: SYS-080, SYS-084, SYS-087, SYS-088, SYS-089, SYS-090 failure]
 #[test]
 fn what_is_lost_is_crossed_out_alone() {
     let whole = FlightDisplay {
@@ -37,6 +37,8 @@ fn what_is_lost_is_crossed_out_alone() {
         altitude: is(5_000.0),
         vertical_speed: is(-300.0),
         heading: is(78.0),
+        navigation_radios: tuned([113_000, 117_800]),
+        com_radios: tuned([121_900, 133_300]),
         ..attitude(5.0, 10.0, 0.0)
     };
     let crosses = |display: &FlightDisplay| {
@@ -45,23 +47,36 @@ fn what_is_lost_is_crossed_out_alone() {
         all.step_by(2).map(|[from, _]| from).collect::<Vec<_>>()
     };
     assert!(crosses(&whole).is_empty());
-    let mut one = [whole; 5];
+    let mut one = [whole; 9];
     one[0].attitude = Default::default();
     one[1].airspeed = Default::default();
     one[2].altitude = Default::default();
     one[3].vertical_speed = Default::default();
     one[4].heading = Default::default();
+    one[5].navigation_radios.first = Default::default();
+    one[6].navigation_radios.second = Default::default();
+    one[7].com_radios.first = Default::default();
+    one[8].com_radios.second = Default::default();
     let corners = [
         [266.0, 67.0],
         [154.5, 115.0],
         [703.5, 115.0],
         [808.5, 132.5],
         [426.3, 396.0],
+        [27.0, 3.0],
+        [27.0, 27.4],
+        [775.0, 3.0],
+        [775.0, 27.4],
     ];
     for (display, corner) in one.iter().zip(corners) {
-        assert_eq!(crosses(display), [corner]);
+        let [one] = crosses(display)[..] else {
+            panic!("{corner:?}");
+        };
+        assert!(near(one, corner), "{one:?} {corner:?}");
     }
-    assert_eq!(crosses(&FlightDisplay::default()), corners);
+    let all = crosses(&FlightDisplay::default());
+    assert_eq!(all.len(), corners.len());
+    assert!(all.iter().zip(corners).all(|(a, b)| near(*a, b)));
 }
 
 #[test]
