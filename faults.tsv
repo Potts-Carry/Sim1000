@@ -1,0 +1,8 @@
+sim1000-avionics	multi_function_unit.rs	return self.go_to_first(Group::FlightPlan, now);	return self.go_to_first(Group::Map, now);
+sim1000-avionics	multi_function_unit.rs	self.open(self.before_plan, now)	Ok(())
+sim1000-avionics	multi_function_unit.rs	if self.shown.group != Group::FlightPlan && to.group == Group::FlightPlan {	if to.group == Group::FlightPlan {
+sim1000-avionics	multi_function_unit.rs	(self.shown.page == ACTIVE_PLAN).then(list)	Some(list())
+sim1000	plan_list.rs	let colour = if is_behind { WHITE } else { CYAN };	let colour = value;
+sim1000	plan_list.rs	pitch * lines as f32,	pitch,
+sim1000	plan_list.rs	if all <= lines {	if all < lines {
+sim1000	multi_function_display/flight_plan.rs	pitch: 34.02	pitch: 37.0
