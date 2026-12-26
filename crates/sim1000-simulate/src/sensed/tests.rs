@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+use avionics_base::laws::static_pressure;
+use avionics_base::readings::{AltimeterSetting, Bearing, Feet, Reading, State};
+use glam::{DQuat, DVec3};
+use sim_avionics_bay::{AirData, Attitude};
+use sim_core::{SimInstant, SourceValidity, StampedReading};
+use sim1000_avionics::flight_display::FlightDisplay;
+
+use super::*;
+
+/// Level flight to magnetic north, as the sensors of the simulator measure it.
+pub(crate) const LIES: Attitude = Attitude {
+    body_to_level: DQuat::IDENTITY,
+    rates_body_rad_s: DVec3::ZERO,
+    specific_force_m_s2: Some(DVec3::new(0.0, 0.0, -9.806_65)),
+};
+
+/// The air at sea level, and 250 knots.
+pub(crate) const AIR: AirData = AirData {
+    static_pa: Some(101_325.0),
+    impact_pa: Some(10_498.2),
+    temperature_k: Some(288.15),
+};
+
+/// Steps `set` at `millis` with two units that measure then, if they give anything.
+pub(crate) fn fly(set: &mut Set, millis: u64, lies: Option<Attitude>, air: Option<AirData>) {
+    let ticks = u128::from(TICKS_PER_SECOND) / 1_000 * u128::from(millis);
+    let now = SimInstant::from_ticks_u128(ticks);
+    let lies = lies.map(|value| StampedReading::new(value, now, SourceValidity::Valid));
+    let air = air.map(|value| StampedReading::new(value, now, SourceValidity::Valid));
+    step_with(set, now, lies, air);
+}
+
+/// What the flight display shows.
+pub(crate) fn shown(set: &Set) -> FlightDisplay {
+    *set.deck().flight_display().unwrap().unit.shown()
+}
+
+fn near(value: Option<f64>, wanted: f64, by: f64) {
+    let value = value.unwrap();
+    assert!((value - wanted).abs() < by, "{value} is not {wanted}");
+}
+
+#[test]
+fn what_the_sensors_measure_is_on_the_flight_display() {
+    let mut set = Set::switched_on();
+    let lies = Attitude {
+        body_to_level: DQuat::from_axis_angle(DVec3::Z, 90_f64.to_radians())
+            * DQuat::from_axis_angle(DVec3::Y, 10_f64.to_radians())
+            * DQuat::from_axis_angle(DVec3::X, 30_f64.to_radians()),
+        ..LIES
+    };
+    fly(&mut set, 20, Some(lies), Some(AIR));
+    let seen = shown(&set);
+    near(seen.attitude.pitch.valid().map(|it| it.0), 10.0, 0.01);
+    near(seen.attitude.bank.valid().map(|it| it.0), 30.0, 0.01);
+    near(seen.heading.valid().map(|it| it.0), 90.0, 0.01);
+    near(seen.airspeed.valid().map(|it| it.0), 250.0, 0.1);
+    near(seen.altitude.valid().map(|it| it.0), 0.0, 1.0);
+    // The receiver has found nothing, and nothing is made up for it.
+    let track: Reading<Bearing> = seen.track;
+    assert_eq!(track.state(), State::NoData);
+    assert!(set.deck().multi_function_display().is_some());
+}
+
+#[test]
+fn a_steady_climb_is_shown_as_one() {
+    let mut set = Set::switched_on();
+    for step in 1..=1_500_u32 {
+        // 1,200 feet a minute.
+        let altitude = Feet(5_000.0 + 0.4 * f64::from(step));
+        let air = AirData {
+            static_pa: static_pressure(altitude),
+            ..AIR
+        };
+        fly(&mut set, u64::from(step) * 20, Some(LIES), Some(air));
+    }
+    near(
+        shown(&set).vertical_speed.valid().map(|it| it.0),
+        1_200.0,
+        5.0,
+    );
+    near(shown(&set).altitude.valid().map(|it| it.0), 5_600.0, 5.0);
+}
+
+#[test]
+fn a_unit_that_falls_silent_is_not_shown_for_long() {
+    let mut set = Set::switched_on();
+    fly(&mut set, 20, Some(LIES), Some(AIR));
+    fly(&mut set, 40, None, None);
+    let seen = shown(&set);
+    let valid = [seen.attitude.pitch.state(), seen.airspeed.state()];
+    assert_eq!(valid, [State::Valid; 2]);
+    fly(&mut set, 5_000, None, None);
+    let seen = shown(&set);
+    assert_ne!(seen.attitude.pitch.state(), State::Valid);
+    assert_ne!(seen.airspeed.state(), State::Valid);
+}
+
+#[test]
+fn the_keys_for_the_altimeter_turn_its_setting_with_the_next_step() {
+    let mut set = Set::switched_on();
+    fly(&mut set, 20, Some(LIES), Some(AIR));
+    let setting = |hundredths| AltimeterSetting::InchesOfMercury { hundredths };
+    assert_eq!(shown(&set).altimeter, setting(2_992));
+    for key in [PanelKey::BaroUp, PanelKey::BaroUp, PanelKey::BaroLocal] {
+        set.press(key);
+    }
+    assert_eq!(shown(&set).altimeter, setting(2_992), "not before a step");
+    fly(&mut set, 40, Some(LIES), Some(AIR));
+    assert_eq!(shown(&set).altimeter, setting(2_994));
+    set.press(PanelKey::BaroDown);
+    fly(&mut set, 60, Some(LIES), Some(AIR));
+    assert_eq!(shown(&set).altimeter, setting(2_993));
+    fly(&mut set, 80, Some(LIES), Some(AIR));
+    assert_eq!(shown(&set).altimeter, setting(2_993), "each key once");
+}
+
+#[test]
+fn a_set_steps_every_twenty_milliseconds_and_flies_nothing() {
+    let mut set = Set::switched_on();
+    assert_eq!(set.period(), TickSpan::from_ticks(TICKS_PER_SECOND / 50));
+    assert!(!set.take_autopilot());
+    assert_eq!(set.units().standby, 0, "how the aircraft really moves");
+}

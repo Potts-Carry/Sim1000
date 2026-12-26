@@ -32,9 +32,9 @@ if [ -n "$silent" ]; then
     echo "check-licenses: no licence in the manifest: $silent" >&2
     exit 1
 fi
-# The shared core is ours as well, and the program draws with the renderer of the simulator and what
-# belongs to it. Their addresses stand here whole, so a namesake elsewhere is none of them. That nothing
-# but the program stands on the simulator is for check-boundaries.
+# The shared core is ours as well, and some crates stand on the simulator and what belongs to
+# it. Their addresses stand here whole, so a namesake elsewhere is none of them. Which crates may stand on
+# the simulator is for check-boundaries.
 core='(https://github.com/luofang34/avionics-core?rev='
 simulator='(https://github.com/SokolySystems/'
 foreign="$(grep AGPL <<< "$all" | grep -vF -e "($here/" -e "$core" -e "${simulator}Simulate?rev=" \

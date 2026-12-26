@@ -3,7 +3,7 @@
 [licenses]
 # Only what may be combined with the AGPL and also with another licence of this code. No LGPL, MPL
 # or GPL: each of those needs an exception here that says why. The AGPL is for our own crates, the
-# shared core and the simulator whose renderer the program draws with; check-licenses.sh sees to that.
+# shared core and the simulator; check-licenses.sh sees to that.
 allow = [
     "AGPL-3.0-or-later",
     "Apache-2.0",
@@ -190,7 +190,7 @@ unknown-git = "deny"
 allow-git = [
     "https://github.com/luofang34/avionics-core", # the shared core
     "https://github.com/SokolySystems/Indicate", # the scenes and letters that the core draws with
-    "https://github.com/SokolySystems/Simulate", # the simulator, whose renderer the program draws with
+    "https://github.com/SokolySystems/Simulate", # the simulator, whose renderer draws the displays and whose cockpit has a place for them
     "https://github.com/SokolySystems/Flightbag", # its airports
     "https://github.com/SokolySystems/mbd", # its machines
     "https://github.com/SokolySystems/world", # its air and its magnetic field

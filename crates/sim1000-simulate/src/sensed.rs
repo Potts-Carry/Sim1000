@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What the simulator tells a set, and the only file here that sees it.
+//!
+//! The simulator's readings also hold how the aircraft really moves, for standby instruments that bring
+//! errors of their own, and the world around it. Neither is taken: the shared adapter makes messages of
+//! what the sensors measure, and nothing else goes on from here.
+
+use avionics_base::readings::{Quantity, Range};
+use avionics_base::time::STEP;
+use avionics_simulate::{Ranges, Sensors, instant};
+use sim_avionics_bay::{InstalledAvionics, PanelKey, Readings, ServoDemand, Units};
+use sim_core::{TICKS_PER_SECOND, TickSpan};
+
+use crate::Set;
+
+/// The units that this deck reads. It asks for no standby instrument, for which the simulator would tell
+/// how the aircraft really moves.
+const UNITS: Units = Units {
+    receivers: 1,
+    attitudes: 1,
+    air: 1,
+    standby: 0,
+};
+
+/// What they can measure, the same as beside the other simulator. The ranges are wide enough for any
+/// flight of such an aircraft, and keep out what no sensor can say. Basis: assumed.
+const RANGES: Ranges = Ranges {
+    side_force: range(-4.0, 4.0),
+    turn: range(-200.0, 200.0),
+    airspeed: range(0.0, 400.0),
+    mach: range(0.0, 1.0),
+    pressure_altitude: range(-2_000.0, 50_000.0),
+    vertical_speed: range(-20_000.0, 20_000.0),
+    outside_temperature: range(-90.0, 70.0),
+    height_above_sea: range(-1_500.0, 60_000.0),
+    ground_speed: range(0.0, 1_000.0),
+};
+
+/// From one end to the other, in whatever order they come. Ends that are no numbers do not compile in a
+/// constant, since turning them round never ends.
+const fn range<Q: Quantity>(one: f64, other: f64) -> Range<Q> {
+    match Range::new(one, other) {
+        Some(found) => found,
+        None => range(other, one),
+    }
+}
+
+impl Set {
+    /// A set that has just got its power.
+    pub(crate) fn switched_on() -> Self {
+        Self::with(Sensors::new(UNITS, RANGES))
+    }
+}
+
+/// There is no route and no autopilot yet. A set says so, and leaves the controls to the pilot.
+impl InstalledAvionics for Set {
+    fn period(&self) -> TickSpan {
+        let millis = u64::try_from(STEP.as_millis()).unwrap_or(u64::MAX);
+        TickSpan::from_ticks((TICKS_PER_SECOND / 1_000).saturating_mul(millis))
+    }
+
+    fn units(&self) -> Units {
+        UNITS
+    }
+
+    fn step(&mut self, readings: &Readings<'_>) -> ServoDemand {
+        let sensed = self.sensors_mut().sense(readings).clone();
+        self.go_on(instant(readings.now), &sensed);
+        ServoDemand::default()
+    }
+
+    fn copy(&self) -> Box<dyn InstalledAvionics> {
+        Box::new(self.clone())
+    }
+
+    fn take_autopilot(&mut self) -> bool {
+        false
+    }
+
+    /// The pressure of the field below is not looked up: the crew hears it by radio.
+    fn press(&mut self, key: PanelKey) {
+        match key {
+            PanelKey::BaroDown => self.turn_setting(-1),
+            PanelKey::BaroUp => self.turn_setting(1),
+            PanelKey::Autopilot
+            | PanelKey::HeadingLeft
+            | PanelKey::HeadingRight
+            | PanelKey::HeadingSync
+            | PanelKey::BaroLocal => {}
+        }
+    }
+}
+
+/// Steps `set` at `now` in an aircraft whose units have `attitude` and `air`, and whose receiver has
+/// found nothing.
+#[cfg(test)]
+pub(crate) fn step_with(
+    set: &mut Set,
+    now: sim_core::SimInstant,
+    attitude: Option<sim_core::StampedReading<sim_avionics_bay::Attitude>>,
+    air: Option<sim_core::StampedReading<sim_avionics_bay::AirData>>,
+) {
+    let calm = sim_atmosphere::StandardAtmosphere;
+    let _: ServoDemand = set.step(&Readings {
+        now,
+        receivers: &[],
+        attitudes: &[attitude],
+        air: &[air],
+        standby: &[],
+        airframe: &sim_core::AirframeArticulation::default(),
+        airframe_at: now,
+        antenna: sim_navaids::Listener {
+            at: now,
+            position: sim_geo::Geodetic::from_degrees(60.0, -30.0, 1_000.0),
+            velocity_ecef_m_s: glam::DVec3::ZERO,
+            geoid_m: 60.0,
+            heading_rad: 0.0,
+            pitch_rad: 0.0,
+            roll_rad: 0.0,
+            runway: None,
+        },
+        around: sim_rf::RfScene {
+            air: &calm,
+            surface: &sim_rf::OpenSea,
+            emitters: &[],
+            utc: sim_geo::UtcTime::from_unix_seconds(0.0),
+        },
+        traffic: &[],
+        weather: &calm,
+        servos: sim_avionics_bay::ServoReport::default(),
+        signals: &[],
+        signals_at: None,
+    });
+}
+
+#[cfg(test)]
+pub(crate) mod tests;
