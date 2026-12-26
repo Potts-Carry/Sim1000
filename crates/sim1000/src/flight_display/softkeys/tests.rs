@@ -47,6 +47,23 @@ fn twelve_labels_stand_over_their_keys() {
 
 /// [2: SYS-153, SYS-156]
 #[test]
+fn each_key_is_found_where_its_label_stands() {
+    for slot in 1..=12 {
+        assert_eq!(slot_at(pt(middle(slot), Y)), Some(slot));
+        assert_eq!(slot_at(pt(middle(slot), FIELD.y)), Some(slot));
+        assert_eq!(slot_at(pt(middle(slot), FIELD.y - 1.0)), None);
+        assert_eq!(slot_at(pt(middle(slot), SCREEN.h)), None);
+    }
+    let end = FIRST + 12.0 * PITCH;
+    assert_eq!(slot_at(pt(FIRST - 1.0, Y)), None);
+    assert_eq!(slot_at(pt(FIRST, Y)), Some(1));
+    assert_eq!(slot_at(pt(FIRST + PITCH, Y)), Some(2));
+    assert_eq!(slot_at(pt(end - 0.5, Y)), Some(12));
+    assert_eq!(slot_at(pt(end + 0.5, Y)), None);
+    assert_eq!(slot_at(pt(f32::NAN, Y)), None);
+}
+
+#[test]
 fn a_label_looks_as_its_key_stands() {
     let mut row = Row::default();
     row[1] = key("Map/HSI", Look::Subdued, None);

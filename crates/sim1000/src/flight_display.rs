@@ -51,6 +51,13 @@ impl FlightFace {
         })
     }
 
+    /// The softkey whose label is at `at`, in units of the original screen; counted from the left and from
+    /// one. It is there whether the key has a label or not.
+    #[must_use]
+    pub fn softkey_at(at: Point) -> Option<u8> {
+        softkeys::slot_at(at)
+    }
+
     /// The picture of `shown`, in units of the original screen. How many pixels a unit has is the
     /// host's choice.
     ///
