@@ -32,6 +32,7 @@ sim-avionics-panel = { git = "https://github.com/SokolySystems/Simulate", rev = 
 # Without the flight model.
 sim-core = { git = "https://github.com/SokolySystems/Simulate", rev = "91af5c11db8f4d617055cb523efdb87e4aa754fc", default-features = false }
 sim-geo = { git = "https://github.com/SokolySystems/Simulate", rev = "91af5c11db8f4d617055cb523efdb87e4aa754fc" }
+sim-gnss = { git = "https://github.com/SokolySystems/Simulate", rev = "91af5c11db8f4d617055cb523efdb87e4aa754fc" }
 sim-navaids = { git = "https://github.com/SokolySystems/Simulate", rev = "91af5c11db8f4d617055cb523efdb87e4aa754fc" }
 # Without the flight model: only what an aircraft package is made of.
 sim-pack = { git = "https://github.com/SokolySystems/Simulate", rev = "91af5c11db8f4d617055cb523efdb87e4aa754fc", default-features = false }
