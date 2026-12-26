@@ -10,8 +10,8 @@
 
 use avionics_base::laws;
 use avionics_base::readings::{
-    AirData, AltimeterSetting, Bearing, Degrees, Feet, Knots, Message, Range, Reading, Readings,
-    Told, UnitKind,
+    AirData, AltimeterSetting, Bearing, Degrees, Feet, Knots, Message, PressureUnit, Range,
+    Reading, Readings, Told, UnitKind,
 };
 use avionics_base::step::Tick;
 use avionics_base::time::Time;
@@ -34,10 +34,6 @@ use crate::tuning::{self, Tuning};
 use crate::unusual_attitude;
 use crate::utility::{Scheduler, Utility};
 use crate::wind_box::{self, Flown};
-
-mod altimeter;
-
-use altimeter::STANDARD_INCHES;
 
 /// What a hand does on the bezel of a display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -84,13 +80,6 @@ const TRUE_AIRSPEED_KT: Option<Range<Knots>> = Range::new(0.0, 999.0);
 /// Every direction there is.
 const ROUND: Option<Range<Bearing>> = Range::new(0.0, 360.0);
 
-/// The unit in which the altimeter is set.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum PressureUnit {
-    Inches,
-    Hectopascals,
-}
-
 /// The unit of the flight display.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FlightUnit {
@@ -115,9 +104,7 @@ impl FlightUnit {
     pub fn new(now: Time) -> Self {
         Self {
             shown: FlightDisplay {
-                altimeter: AltimeterSetting::InchesOfMercury {
-                    hundredths: STANDARD_INCHES,
-                },
+                altimeter: AltimeterSetting::Standard.turned(0, PressureUnit::Inches),
                 selected_heading: SelectedHeading::NORTH.degrees(),
                 ..FlightDisplay::default()
             },
@@ -161,7 +148,9 @@ impl FlightUnit {
                 Act::Softkey(slot) => {
                     keys = keys.and(self.press(slot, now, utility.scheduler_mut()))
                 }
-                Act::AltimeterSetting(clicks) => self.turn_setting(clicks),
+                Act::AltimeterSetting(clicks) => {
+                    self.shown.altimeter = self.shown.altimeter.turned(clicks, self.pressure);
+                }
                 Act::SelectedCourse(clicks) => self.courses.turn(clicks),
                 Act::PushCourse => self.courses.centre(now, readings),
                 Act::SelectedHeading(clicks) => self.heading = self.heading.turned(clicks),
@@ -345,6 +334,12 @@ impl FlightUnit {
             (_, Kind::Level(_)) => KeyState::Ready,
             _ => KeyState::Unavailable,
         }
+    }
+
+    /// Goes over to another unit for the setting.
+    fn choose(&mut self, unit: PressureUnit) {
+        self.pressure = unit;
+        self.shown.altimeter = self.shown.altimeter.in_unit(unit);
     }
 
     /// Makes the present heading the selected one. Without a heading that stays as it is.
