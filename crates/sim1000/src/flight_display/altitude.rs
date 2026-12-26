@@ -5,8 +5,7 @@
 //! Places and sizes are derived: measured in 02177-03b#fig-5-83, which has the original size, and in
 //! #fig-2-8, to about half a unit. What is assumed says so.
 //!
-//! Not here yet: the minimum altitude, the altitude in the other unit, and that the setting
-//! goes at an unusual attitude.
+//! Not here yet: the minimum altitude, and that the setting goes at an unusual attitude.
 
 use avionics_base::readings::{AltimeterSetting, Feet, FeetPerMinute, Reading};
 use avionics_scales::rolling::Counter;
@@ -24,6 +23,7 @@ use crate::colours::{BOX, CYAN, FIGURES, NAME, RIM, STRIP, WHITE};
 
 mod glideslope;
 mod marker;
+mod other_unit;
 mod selected;
 mod trend;
 
@@ -63,6 +63,7 @@ pub(super) struct Shown {
     pub(super) altitude: Reading<Feet>,
     pub(super) setting: AltimeterSetting,
     pub(super) unit: HeightUnit,
+    pub(super) has_other_unit: bool,
     pub(super) selected: SelectedAltitude,
     pub(super) glideslope: Option<Glideslope>,
     pub(super) marker: Option<Marker>,
@@ -156,6 +157,12 @@ pub(super) fn draw(
     POINTER.count(canvas, &counter, minus, |figure| {
         format!("{:02}", figure.saturating_mul(unit.step))
     });
+    if shown.has_other_unit {
+        other_unit::present(canvas, shown.unit, altitude * unit.feet);
+        if let Some(feet) = shown.selected.feet {
+            other_unit::selected(canvas, shown.unit, f64::from(feet));
+        }
+    }
     Ok(())
 }
 
