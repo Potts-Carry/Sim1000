@@ -11,6 +11,7 @@ use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 
 use crate::engine_strip::Counted;
+use crate::flight_plan::{FlightPlan, Navigation};
 use crate::gauges::GaugesError;
 use crate::menu::MenusError;
 use crate::multi_function_unit::MultiFunctionUnit;
@@ -55,7 +56,8 @@ pub enum DeckError {
     Menus(#[from] MenusError),
 }
 
-/// The units. A copy goes on as the original does, so a host that takes a flight back keeps copies.
+/// The units. A copy goes on as the original does, so a host that takes a flight back keeps copies. The
+/// flight plan makes it large, some 50 kilobytes: keep it behind a pointer.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Deck {
     clock: Clock,
@@ -66,6 +68,7 @@ pub struct Deck {
     transponder: transponder::Shared,
     paused: bool,
     counted: Counted,
+    plan: FlightPlan,
     /// The last step on this clock.
     last: Option<Time>,
 }
@@ -162,6 +165,9 @@ impl Deck {
         self.counted.count(last, now, readings);
         let power = Display::ALL.map(|which| has_power(readings, which.number(), now));
         let [flight, multi_function] = power;
+        if power == [false; 2] {
+            self.plan.clear();
+        }
         self.counted
             .utility
             .step(&tick, readings, flight || multi_function);
@@ -263,6 +269,13 @@ impl Deck {
             self.last = None;
         }
         Ok(())
+    }
+
+    /// The active flight plan, which both displays show, and the leg of it that is flown. It is lost when
+    /// neither of them has power.
+    #[must_use]
+    pub const fn navigation(&self) -> &Navigation {
+        self.plan.navigation()
     }
 
     /// The flight display, if it has power.
