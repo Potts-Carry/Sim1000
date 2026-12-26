@@ -200,6 +200,8 @@ pins() {
     rejects check-pins "git+https://example.com/core is pinned to more than one revision"
     printf 'source = "git+https://example.com/core?branch=main#%s"\n' "$a" >> "$tree/Cargo.lock"
     rejects check-pins "has no full revision"
+    printf 'source = "%s"\n' "$source$a#$b" >> "$tree/Cargo.lock"
+    rejects check-pins "is locked to another commit than its revision"
     sed -i.tmp "s/^revision=.*/revision=$a/" "$tree/scripts/tool.sh"
     rejects check-pins "scripts/tool.sh and Cargo.lock differ in the core"
 }
