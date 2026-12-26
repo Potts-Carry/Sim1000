@@ -2,11 +2,17 @@
 // Copyright (C) 2026 Fang Luo
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
+use avionics_base::readings::Readings;
+use avionics_base::step::{Events, HandedOver};
+use avionics_base::time::Time;
 use sim_glass::Rgba8;
+use sim1000_avionics::deck::{Deck, Hand};
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::plan_list::PlanList;
-use sim1000_avionics::user_points::Comment;
+use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::unit::Act;
+use sim1000_avionics::user_points::{Comment, UserPoints};
 
 use super::*;
 use crate::colours::{BLACK, WHITE};
@@ -14,6 +20,26 @@ use crate::seen::{Seen, instrument, right, texts};
 
 /// The number of the window among the scenes of the flight display.
 const SCENE: usize = 12;
+
+/// To activate a leg, by way of a deck in which one was entered: only a plan gives it a number.
+fn activate() -> PlanOption {
+    let mut points = UserPoints::default();
+    assert!(points.add(UserPoint {
+        ident: name("A"),
+        at: LatLon::new(1.6, 0.1),
+        comment: Comment::new("").unwrap(),
+        is_temporary: false,
+    }));
+    let mut deck = Box::new(Deck::default().with_user_points(points));
+    let acts = [Act::FlightPlan, Act::SmallFms(2), Act::Enter];
+    let hands = acts.map(|act| Hand {
+        on: Display::Flight,
+        act,
+    });
+    let handed = HandedOver::new(Events::new().last(), &Readings::NONE);
+    deck.step(Time::START, handed, &hands).unwrap();
+    PlanOption::Activate(deck.navigation().plan().legs()[0].id())
+}
 
 /// An empty list with this window over it.
 fn none<const LINES: usize>(window: PlanWindow) -> PlanList<LINES> {
@@ -95,12 +121,13 @@ fn a_name_is_entered_letter_by_letter_and_its_waypoint_comes() {
 }
 
 /// [2: WPT-094] [2: FPL-098] [2: FPL-087] [2: FPL-096] [2: FPL-199] [2: FPL-203]
-/// [2: FPL-090]
+/// [2: FPL-090] [2: FPL-124]
 #[test]
 fn what_is_asked_and_said_stands_there_in_the_words_of_the_guide() {
     let question = |what, is_yes| PlanWindow::Question { what, is_yes };
     let make = PlanQuestion::Make(name("ABC"));
     let remove = PlanQuestion::Remove(name("ABC"));
+    let activate = PlanQuestion::Chosen(activate());
     let asks = ["ABC does not exist.", "Create User Waypoint?"];
     let full = ["Flight plan is full.", "Remove unnecessary waypoints."];
     for (window, words, lit, other) in [
@@ -119,13 +146,25 @@ fn what_is_asked_and_said_stands_there_in_the_words_of_the_guide() {
             Some("OK"),
         ),
         (
-            question(PlanQuestion::Whole(PlanOption::Invert), true),
+            question(activate, true),
+            &["Activate Leg"][..],
+            Some("Activate?"),
+            Some("Cancel"),
+        ),
+        (
+            question(activate, false),
+            &["Activate Leg"][..],
+            Some("Cancel"),
+            Some("Activate?"),
+        ),
+        (
+            question(PlanQuestion::Chosen(PlanOption::Invert), true),
             &["Invert active flight plan?"][..],
             Some("OK"),
             Some("Cancel"),
         ),
         (
-            question(PlanQuestion::Whole(PlanOption::Delete), false),
+            question(PlanQuestion::Chosen(PlanOption::Delete), false),
             &["Delete all waypoints in", "flight plan?"][..],
             Some("Cancel"),
             Some("OK"),
@@ -151,7 +190,7 @@ fn what_is_asked_and_said_stands_there_in_the_words_of_the_guide() {
             }
             assert_eq!(all(&seen, BLACK), Vec::from_iter(lit));
             let cyan = all(&seen, CYAN);
-            let answers = ["Yes", "No", "OK", "Cancel"];
+            let answers = ["Yes", "No", "OK", "Cancel", "Activate?"];
             let answers = cyan.iter().filter(|word| answers.contains(&word.as_str()));
             assert_eq!(Vec::from_iter(answers), Vec::from_iter(other));
         }

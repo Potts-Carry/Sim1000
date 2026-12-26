@@ -80,12 +80,17 @@ fn words(window: &PlanWindow) -> Option<([String; 2], Option<Answers>)> {
                 [format!("Remove {}?", ident.as_str()), String::new()],
                 Some((["OK", "Cancel"], *is_yes)),
             ),
-            PlanQuestion::Whole(option) => (
-                match option {
-                    PlanOption::Invert => ["Invert active flight plan?", ""],
-                    PlanOption::Delete => ["Delete all waypoints in", "flight plan?"],
-                }
-                .map(str::to_owned),
+            // The guide has the answers only. That the option stands over them is assumed.
+            PlanQuestion::Chosen(PlanOption::Activate(_)) => (
+                ["Activate Leg".to_owned(), String::new()],
+                Some((["Activate?", "Cancel"], *is_yes)),
+            ),
+            PlanQuestion::Chosen(PlanOption::Invert) => (
+                ["Invert active flight plan?".to_owned(), String::new()],
+                Some((["OK", "Cancel"], *is_yes)),
+            ),
+            PlanQuestion::Chosen(PlanOption::Delete) => (
+                ["Delete all waypoints in", "flight plan?"].map(str::to_owned),
                 Some((["OK", "Cancel"], *is_yes)),
             ),
         },

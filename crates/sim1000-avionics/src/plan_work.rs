@@ -9,7 +9,7 @@
 use avionics_base::command::Decide;
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{NavPoint, PointKind};
-use avionics_plan::{Here, LegId, PlanCommand, PlanRefusal};
+use avionics_plan::{Here, LegId, PlanCommand, PlanRefusal, Progress};
 
 use crate::flight_plan::{FlightPlan, Navigation};
 use crate::menu::{Menu, MenusError};
@@ -30,9 +30,11 @@ pub(crate) enum Spot {
 /// The page with the active flight plan, the first of its group.
 pub(crate) const ACTIVE_PLAN: &str = "Active Flight Plan";
 
-/// What the menu does with the whole plan.
+/// What the menu does with the plan.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlanOption {
+    /// This leg is flown from now on.
+    Activate(LegId),
     /// It is flown the other way.
     Invert,
     /// Everything goes out of it, and no leg is flown any more.
@@ -40,9 +42,13 @@ pub enum PlanOption {
 }
 
 impl PlanOption {
-    /// What the option with this label does. None: nothing yet.
-    pub(crate) fn of(label: &str) -> Option<Self> {
+    /// What the option with this label does while the cursor is at `spot`. None: nothing there, or nothing yet.
+    pub(crate) fn of(label: &str, spot: Option<Spot>) -> Option<Self> {
         match label {
+            "Activate Leg" => match spot? {
+                Spot::Leg(id) => Some(Self::Activate(id)),
+                Spot::Room => None,
+            },
             "Invert Flight Plan" => Some(Self::Invert),
             "Delete Flight Plan" => Some(Self::Delete),
             _ => None,
@@ -51,6 +57,7 @@ impl PlanOption {
 
     const fn command(self) -> PlanCommand {
         match self {
+            Self::Activate(id) => PlanCommand::Activate(id),
             Self::Invert => PlanCommand::Invert,
             Self::Delete => PlanCommand::Clear,
         }
@@ -59,7 +66,26 @@ impl PlanOption {
     /// Whether the plan allows it now.
     pub(crate) fn is_available(self, navigation: &Navigation) -> bool {
         let (command, here) = (self.command(), Here::default());
-        navigation.decide(&command, &here).is_ok()
+        let can_come = match self {
+            Self::Activate(id) => can_come(navigation, id),
+            Self::Invert | Self::Delete => true,
+        };
+        can_come && navigation.decide(&command, &here).is_ok()
+    }
+}
+
+/// Whether this leg can be the next one to be flown: it lies behind the active one, or nothing of the plan is
+/// flown. That the active leg can be activated too while its point is flown direct to is assumed.
+fn can_come(navigation: &Navigation, id: LegId) -> bool {
+    let mut legs = navigation.plan().legs().iter();
+    let place = legs.position(|leg| leg.id() == id);
+    match place.and_then(|place| navigation.progress(place)) {
+        None | Some(Progress::Next | Progress::Ahead) => true,
+        Some(Progress::Active) => {
+            let active = navigation.active();
+            active.is_some_and(|active| active.direct().is_some())
+        }
+        Some(Progress::Behind) => false,
     }
 }
 
@@ -70,8 +96,8 @@ pub enum PlanQuestion {
     Make(Ident),
     /// Whether to take the point of this name out of the plan.
     Remove(Ident),
-    /// Whether to do this with the whole plan.
-    Whole(PlanOption),
+    /// Whether to do this, which the menu offers.
+    Chosen(PlanOption),
 }
 
 /// Why the plan stays as it is.
@@ -118,7 +144,7 @@ enum Step {
     Entry(Entry),
     Make(Ident, bool),
     Remove(LegId, Ident, bool),
-    Whole(PlanOption, bool),
+    Chosen(PlanOption, bool),
     Fault(PlanFault),
     Modified,
 }
@@ -189,8 +215,9 @@ impl PlanWork {
     pub(crate) fn open_menu(&mut self, navigation: &Navigation) -> Result<(), MenusError> {
         if self.has_cursor && self.menu.is_none() {
             self.drop_unconfirmed();
+            let spot = self.spot(navigation);
             let is_available = |label: &str| {
-                PlanOption::of(label).is_some_and(|option| option.is_available(navigation))
+                PlanOption::of(label, spot).is_some_and(|option| option.is_available(navigation))
             };
             let menu = Menu::of(Group::FlightPlan.name(), ACTIVE_PLAN, is_available)?;
             self.menu = Some(menu);
@@ -215,7 +242,7 @@ impl PlanWork {
 
     /// Asks whether to do what the menu offers.
     pub(crate) const fn ask(&mut self, option: PlanOption) {
-        self.step = Step::Whole(option, true);
+        self.step = Step::Chosen(option, true);
     }
 
     /// Where the cursor stands now.
@@ -275,7 +302,7 @@ impl PlanWork {
             return true;
         }
         let is_yes = match &mut self.step {
-            Step::Make(_, is_yes) | Step::Remove(_, _, is_yes) | Step::Whole(_, is_yes) => is_yes,
+            Step::Make(_, is_yes) | Step::Remove(_, _, is_yes) | Step::Chosen(_, is_yes) => is_yes,
             Step::Nothing | Step::Entry(_) | Step::Fault(_) | Step::Modified => return false,
         };
         match clicks {
@@ -291,7 +318,8 @@ impl PlanWork {
     pub(crate) fn enter(&mut self, points: &mut UserPoints, plan: &mut FlightPlan, here: Here) {
         if let Some(menu) = &self.menu {
             // It stays while nothing in it can be chosen.
-            if let Some(option) = menu.chosen().and_then(PlanOption::of) {
+            let (chosen, spot) = (menu.chosen(), self.spot(plan.navigation()));
+            if let Some(option) = chosen.and_then(|label| PlanOption::of(label, spot)) {
                 self.menu = None;
                 self.ask(option);
             }
@@ -312,8 +340,8 @@ impl PlanWork {
                 }
             }
             Step::Remove(id, _, true) => self.remove(id, plan, here),
-            Step::Whole(option, true) => self.carry_out(&option.command(), plan, here),
-            Step::Make(..) | Step::Remove(..) | Step::Whole(..) => {}
+            Step::Chosen(option, true) => self.carry_out(&option.command(), plan, here),
+            Step::Make(..) | Step::Remove(..) | Step::Chosen(..) => {}
             Step::Fault(_) | Step::Modified | Step::Nothing => {}
         }
     }
@@ -388,7 +416,7 @@ impl PlanWork {
             Step::Modified => return Some(PlanWindow::Modified),
             Step::Make(ident, is_yes) => (PlanQuestion::Make(ident), is_yes),
             Step::Remove(_, ident, is_yes) => (PlanQuestion::Remove(ident), is_yes),
-            Step::Whole(option, is_yes) => (PlanQuestion::Whole(option), is_yes),
+            Step::Chosen(option, is_yes) => (PlanQuestion::Chosen(option), is_yes),
         };
         Some(PlanWindow::Question { what, is_yes })
     }
