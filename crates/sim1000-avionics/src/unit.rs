@@ -17,7 +17,7 @@ use avionics_base::time::Time;
 
 use crate::alerts_window::{self, Alerts};
 use crate::engine_strip::is_dark;
-use crate::flight_display::FlightDisplay;
+use crate::flight_display::{FlightDisplay, Marker};
 use crate::glideslope;
 use crate::navigation_source::{Courses, Source};
 use crate::selected_altitude::{Alerter, LARGE, SMALL};
@@ -188,6 +188,7 @@ impl FlightUnit {
         shown.course = self.courses.shown(now, readings);
         let signal = self.courses.signal(now, readings);
         shown.glideslope = glideslope::beside(&shown.course, signal, shown.heading);
+        shown.marker = marker(readings, now);
         shown.transponder = self.transponder.shown();
     }
 
@@ -375,6 +376,18 @@ pub(crate) fn track(readings: &Readings<'_>, now: Time) -> (Reading<Bearing>, Re
     let variation = readings.variation.map(|told| told.read_at(now));
     let east = variation.unwrap_or_default().east;
     (magnetic(track.true_track, east), track.ground_speed)
+}
+
+/// The marker beacon that is heard. Of two that are heard it is the one nearer to the runway. Basis: assumed.
+fn marker(readings: &Readings<'_>, now: Time) -> Option<Marker> {
+    let markers = first(readings.markers, UnitKind::MarkerReceiver, now);
+    let heard = [
+        (markers.inner, Marker::Inner),
+        (markers.middle, Marker::Middle),
+        (markers.outer, Marker::Outer),
+    ];
+    let mut heard = heard.into_iter().filter(|(is, _)| is.known() == Some(true));
+    heard.next().map(|(_, marker)| marker)
 }
 
 /// The true airspeed, which needs the Mach number and the temperature of the air outside.
