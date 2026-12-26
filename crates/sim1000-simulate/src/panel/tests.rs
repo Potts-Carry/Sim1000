@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use std::rc::Rc;
+
 use avionics_base::readings::{Quantity, Range, Reading};
 use sim_avionics_bay::AirData;
 use sim_glass::UnitFrame;
@@ -66,7 +68,7 @@ impl Bench {
 }
 
 fn flown() -> Set {
-    let mut set = Set::switched_on();
+    let mut set = Set::switched_on(Rc::default());
     fly(&mut set, 3);
     set
 }
@@ -110,7 +112,7 @@ fn without_a_set_or_a_place_a_screen_is_dark() {
     bench.show(None, &places);
     assert!(bench.names().is_empty());
     // A set that has not stepped yet knows nothing to show.
-    bench.show(Some(&Set::switched_on()), &places);
+    bench.show(Some(&Set::switched_on(Rc::default())), &places);
     assert!(bench.names().is_empty());
 }
 

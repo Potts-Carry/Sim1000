@@ -4,7 +4,8 @@ use avionics_base::laws::static_pressure;
 use avionics_base::readings::{AltimeterSetting, Bearing, Feet, Reading, State};
 use glam::{DQuat, DVec3};
 use sim_avionics_bay::{AirData, Attitude};
-use sim_core::{SimInstant, SourceValidity, StampedReading};
+use sim_core::{AirframeArticulation, SimInstant, SourceValidity, StampedReading};
+use sim1000_avionics::engine_strip::Pointer;
 use sim1000_avionics::flight_display::FlightDisplay;
 
 use super::*;
@@ -29,7 +30,28 @@ pub(crate) fn fly(set: &mut Set, millis: u64, lies: Option<Attitude>, air: Optio
     let now = SimInstant::from_ticks_u128(ticks);
     let lies = lies.map(|value| StampedReading::new(value, now, SourceValidity::Valid));
     let air = air.map(|value| StampedReading::new(value, now, SourceValidity::Valid));
-    step_with(set, now, lies, air);
+    step_with(set, now, lies, air, &AirframeArticulation::default());
+}
+
+/// Steps `set` at `millis` in an aircraft whose engine turns at `rpm`, and whose other units are silent.
+pub(crate) fn run_engine(set: &mut dyn InstalledAvionics, millis: u64, rpm: f64) {
+    let ticks = u128::from(TICKS_PER_SECOND) / 1_000 * u128::from(millis);
+    let mut airframe = AirframeArticulation::default();
+    airframe.gauges.fuel_tanks_lbs = [Some(120.0), Some(90.0), None, None, None];
+    for engine in &mut airframe.gauges.engines {
+        engine.rpm = rpm;
+        engine.fuel_flow_gph = 9.0;
+        engine.egt_deg_f = 1_400.0;
+        engine.oil_temp_deg_f = 185.0;
+        engine.oil_pressure_psi = 71.0;
+    }
+    step_with(
+        set,
+        SimInstant::from_ticks_u128(ticks),
+        None,
+        None,
+        &airframe,
+    );
 }
 
 /// What the flight display shows.
@@ -44,7 +66,7 @@ fn near(value: Option<f64>, wanted: f64, by: f64) {
 
 #[test]
 fn what_the_sensors_measure_is_on_the_flight_display() {
-    let mut set = Set::switched_on();
+    let mut set = Set::switched_on(Rc::default());
     let lies = Attitude {
         body_to_level: DQuat::from_axis_angle(DVec3::Z, 90_f64.to_radians())
             * DQuat::from_axis_angle(DVec3::Y, 10_f64.to_radians())
@@ -66,7 +88,7 @@ fn what_the_sensors_measure_is_on_the_flight_display() {
 
 #[test]
 fn a_steady_climb_is_shown_as_one() {
-    let mut set = Set::switched_on();
+    let mut set = Set::switched_on(Rc::default());
     for step in 1..=1_500_u32 {
         // 1,200 feet a minute.
         let altitude = Feet(5_000.0 + 0.4 * f64::from(step));
@@ -86,7 +108,7 @@ fn a_steady_climb_is_shown_as_one() {
 
 #[test]
 fn a_unit_that_falls_silent_is_not_shown_for_long() {
-    let mut set = Set::switched_on();
+    let mut set = Set::switched_on(Rc::default());
     fly(&mut set, 20, Some(LIES), Some(AIR));
     fly(&mut set, 40, None, None);
     let seen = shown(&set);
@@ -100,7 +122,7 @@ fn a_unit_that_falls_silent_is_not_shown_for_long() {
 
 #[test]
 fn the_keys_for_the_altimeter_turn_its_setting_with_the_next_step() {
-    let mut set = Set::switched_on();
+    let mut set = Set::switched_on(Rc::default());
     fly(&mut set, 20, Some(LIES), Some(AIR));
     let setting = |hundredths| AltimeterSetting::InchesOfMercury { hundredths };
     assert_eq!(shown(&set).altimeter, setting(2_992));
@@ -118,8 +140,29 @@ fn the_keys_for_the_altimeter_turn_its_setting_with_the_next_step() {
 }
 
 #[test]
+fn the_engine_and_the_tanks_are_on_the_strip() {
+    let mut set = Set::switched_on(Rc::default());
+    run_engine(&mut set, 20, 2_300.0);
+    let strip = set.deck().multi_function_display().unwrap();
+    let strip = strip.unit.shown().engine;
+    let at = |pointer: Pointer, wanted| near(pointer.at.map(f64::from), wanted, 0.01);
+    at(strip.speed, 2_300.0);
+    at(strip.fuel_flow, 9.0);
+    at(strip.oil_pressure, 71.0);
+    at(strip.oil_temperature, 185.0);
+    let [left, right] = strip.fuel;
+    at(left, 20.0);
+    at(right, 15.0);
+    let exhaust = strip.exhaust.unwrap();
+    assert_eq!(exhaust.cylinder, NonZeroU8::MIN);
+    near(Some(f64::from(exhaust.fahrenheit)), 1_400.0, 0.01);
+    // Of these the simulator tells nothing, and nothing is made up.
+    assert_eq!((strip.volts, strip.amperes), ([None; 2], [None; 2]));
+}
+
+#[test]
 fn a_set_steps_every_twenty_milliseconds_and_flies_nothing() {
-    let mut set = Set::switched_on();
+    let mut set = Set::switched_on(Rc::default());
     assert_eq!(set.period(), TickSpan::from_ticks(TICKS_PER_SECOND / 50));
     assert!(!set.take_autopilot());
     assert_eq!(set.units().standby, 0, "how the aircraft really moves");
