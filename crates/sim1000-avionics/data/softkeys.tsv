@@ -1,5 +1,5 @@
-# The softkeys, one on a line: every level of the flight display, and those of the navigation map
-# page of the multi-function display. A slot without a line is blank.
+# The softkeys, one on a line: every level of the flight display, and of the multi-function display
+# those of the navigation map page and the two of every page. A slot without a line is blank.
 # rows: the requirements that name the key, its own first. display, page, level: where the key is; `-`
 # stands for any. The pages of the flight display are Normal and Reversion, in which either display
 # shows it with the engine strip; those of the multi-function display have the group and the name of
@@ -92,11 +92,11 @@ SYS-207 CNS-120 CNS-123 CNS-133 CNS-134	PFD	-	Code	8	7	do	-	-	-	-
 SYS-157 SYS-208 CNS-120 CNS-124 CNS-139	PFD	-	Code	9	Ident	do	-	-	-	-
 SYS-209 CNS-120 CNS-121	PFD	-	Code	10	BKSP	do	-	-	-	-
 SYS-154 CNS-120 CNS-122	PFD	-	Code	11	Back	level	XPDR	-	-	-
-SYS-213 EIS-002	MFD	Map - Navigation Map	Top	1	Engine	level	Engine	-	-	-
+SYS-213 SYS-444 EIS-002	MFD	-	Top	1	Engine	level	Engine	-	-	-
 SYS-227 MAP-081	MFD	Map - Navigation Map	Top	3	Map Opt	level	Map Opt	-	-	-
 SYS-238 MAP-008 MAP-081 MAP-195 ADD-019 MAP-200	MFD	Map - Navigation Map	Top	10	Detail	choice	-	All/3/2/1	-	-
 SYS-239 SYS-303 MAP-081 ADD-069	MFD	Map - Navigation Map	Top	11	Charts	level	Charts	-	bar	-
-SYS-257 MAP-081 ADD-256 ADD-257	MFD	Map - Navigation Map	Top	12	Checklist	do	-	-	-	-
+SYS-257 SYS-443 MAP-081 ADD-256 ADD-257	MFD	-	Top	12	Checklist	do	-	-	-	-
 SYS-214 SYS-417 EIS-026 EIS-027	-	-	Engine	1	Engine	level	Engine	-	-	-
 SYS-215 SYS-417 EIS-026 EIS-028	-	-	Engine	2	Lean	level	Lean	-	-	-
 SYS-218 SYS-417 EIS-026 EIS-031	-	-	Engine	3	System	level	System	-	-	-

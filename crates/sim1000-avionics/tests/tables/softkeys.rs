@@ -69,8 +69,11 @@ fn a_page_is_a_state_of_the_flight_display_or_one_in_the_table_of_pages() {
     let titles: Vec<_> = titles().unwrap().map(Result::unwrap).collect();
     for key in all() {
         let Some(page) = key.page else {
-            // The pages that the table does not have yet show other keys.
-            assert_ne!(key.display, Some(Display::MultiFunction), "{}", place(&key));
+            // Every page of the multi-function display has these at first. The table does not have the
+            // others of those pages yet.
+            let is_first = key.level == Some(TOP);
+            let there = is_first || key.display != Some(Display::MultiFunction);
+            assert!(there, "{}", place(&key));
             continue;
         };
         let there = match key.display.expect("a page of no display") {
