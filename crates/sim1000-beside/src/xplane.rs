@@ -47,6 +47,7 @@ pub(crate) fn fitted() -> Option<Installation> {
         ranges,
         coms: 2,
         navs: 2,
+        transponder: true,
         buses: 2,
         powerplant: powerplant()?,
         supplies: SUPPLIES,
@@ -55,9 +56,9 @@ pub(crate) fn fitted() -> Option<Installation> {
     })
 }
 
-/// What feeds the units: either bus, but the second radio hangs on the first bus alone. A unit gives up
-/// below ten volts, which tells a dead bus from a weak battery. Basis: assumed, from the electrical system
-/// that X-Plane gives this aircraft. No flight has shown it yet.
+/// What feeds the units: either bus, but the second radio and the transponder hang on the first bus alone. A
+/// unit gives up below ten volts, which tells a dead bus from a weak battery. Basis: assumed, from the
+/// electrical system that X-Plane gives this aircraft. No flight has shown it yet.
 const SUPPLIES: Supplies = Supplies {
     attitude: EITHER,
     air_data: EITHER,
@@ -65,6 +66,7 @@ const SUPPLIES: Supplies = Supplies {
     engine_interface: EITHER,
     coms: [EITHER, FIRST],
     navs: [EITHER, FIRST],
+    transponder: FIRST,
 };
 const LEAST: Volts = Volts(10.0);
 const EITHER: Option<Supply> = Some(Supply {
