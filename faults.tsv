@@ -1,0 +1,23 @@
+sim1000-avionics	utility/scheduler.rs	now >= at	now > at
+sim1000-avionics	utility/scheduler.rs	let comes = is_there && !self.is_over;	let comes = is_there;
+sim1000-avionics	utility/scheduler.rs	if passed < left {	if passed <= left {
+sim1000-avionics	utility/scheduler.rs	Some(timer.saturating_sub(into))	Some(timer)
+sim1000-avionics	utility/scheduler.rs	(at - now).max(0.0)	at - now
+sim1000-avionics	utility/scheduler.rs	self.slots.iter_mut().for_each(Slot::start);	
+sim1000-avionics	utility/scheduler.rs	            if was_empty {	            if true {
+sim1000-avionics	utility/scheduler.rs	            slot.is_over = false;	
+sim1000-avionics	utility/plans.rs	const HIGHEST: [u8; 7] = [9, 9, 9, 5, 9, 5, 9];	const HIGHEST: [u8; 7] = [9, 9, 9, 9, 9, 5, 9];
+sim1000-avionics	utility/plans.rs	clock.iter_mut().zip([23, 59])	clock.iter_mut().zip([24, 59])
+sim1000-avionics	utility/plans.rs	set.day.or(scheduler.today())	set.day.or(None)
+sim1000-avionics	utility/plans.rs	round(day.year, [2_000, 100], clicks)	round(day.year, [2_000, 99], clicks)
+sim1000-avionics	utility/plans.rs	.filter(|timer| !timer.is_zero())	
+sim1000-avionics	utility/plans.rs	Entry::Day(day, _) if day.begins_s().is_none() => return false,	
+sim1000-avionics	utility/plans.rs	(entry.is_none() && is_there)	is_there
+sim1000-avionics	utility/plans.rs	text.trim()	text
+sim1000-avionics	utility/plans.rs	Kind::ALL.get(to.min(last))	Kind::ALL.get(to)
+sim1000	multi_function_display/utility/scheduler.rs	usize::from(place > 2) + usize::from(place > 4)	usize::from(place > 2)
+sim1000	multi_function_display/utility/scheduler.rs	if free == Some(number) { CYAN } else { WHITE }	WHITE
+sim1000	multi_function_display/utility/scheduler.rs	b' ' => '_',	b' ' => ' ',
+sim1000	multi_function_display/utility/scheduler.rs	at.is_lit && place.is_none()	at.is_lit
+sim1000	multi_function_display/utility/scheduler.rs	day.year.rem_euclid(100)	day.year
+sim1000	multi_function_display/utility/scheduler.rs	is_lit: !cursor.is_dark,	is_lit: true,
