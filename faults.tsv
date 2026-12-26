@@ -1,0 +1,17 @@
+sim1000-avionics	plan_list.rs	|| part == Part::Enroute;	;
+sim1000-avionics	plan_list.rs	.filter(|_| !is_direct)	
+sim1000-avionics	plan_list.rs	/ 2;	;
+sim1000-avionics	plan_list.rs	above.min(all.saturating_sub(LINES))	above
+sim1000-avionics	plan_list.rs	true_deg - east_deg	true_deg + east_deg
+sim1000-avionics	plan_list.rs	_ if place == 0 => Stands::First,	_ if false => Stands::First,
+sim1000-avionics	plan_list.rs	navigation.to_active(here).and_then(|left| left.nm)	figures.nm
+sim1000-avionics	plan_list.rs	Stands::Ahead => (None, figures.nm)	Stands::Ahead => (Some(1), figures.nm)
+sim1000-avionics	plan_list.rs	Stands::First | Stands::Behind => (None, None)	Stands::First | Stands::Behind => (None, figures.nm)
+sim1000-avionics	unit.rs	!self.has_plan && !self.shown.is_unusual	!self.has_plan
+sim1000-avionics	unit.rs	!self.has_plan && !self.shown.is_unusual	!self.shown.is_unusual
+sim1000	flight_display/flight_plan.rs	if nm < 99.95 {	if nm < 100.0 {
+sim1000	flight_display/flight_plan.rs	let all = shown.all as f32;	let all = 9.0;
+sim1000	flight_display/flight_plan.rs	if shown.all <= PLAN_LINES {	if false {
+sim1000	flight_display/flight_plan.rs	if point.stands == Stands::First {	if false {
+sim1000	flight_display/flight_plan.rs	{course:03}	{course}
+sim1000	flight_display/flight_plan.rs	line as f32 - shown.above as f32	line as f32
