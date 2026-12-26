@@ -11,7 +11,7 @@ use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 
 use crate::engine_strip::Counted;
-use crate::flight_plan::{FlightPlan, Navigation};
+use crate::flight_plan::{FlightPlan, Navigation, Variation};
 use crate::gauges::GaugesError;
 use crate::menu::MenusError;
 use crate::multi_function_unit::MultiFunctionUnit;
@@ -141,6 +141,20 @@ impl Deck {
         }
     }
 
+    /// The same, which knows by this how far magnetic north is from true north at any place. Without it no
+    /// leg of the flight plan has a course.
+    #[must_use]
+    pub const fn with_variation(mut self, variation: Variation) -> Self {
+        self.plan.variation = variation;
+        self
+    }
+
+    /// How far magnetic north is from true north, by what the host has given.
+    #[must_use]
+    pub const fn variation(&self) -> Variation {
+        self.plan.variation
+    }
+
     /// How long the engine has been in service. A host keeps it from one flight to the next.
     #[must_use]
     pub const fn engine_in_service(&self) -> Duration {
@@ -198,7 +212,7 @@ impl Deck {
             unit.lend(self.transponder);
             let step = unit.step(now, readings, &mut self.counted.utility, acts);
             unit.follow(&tick, readings);
-            unit.plan(now, readings, self.plan.navigation());
+            unit.plan(now, readings, &self.plan);
             self.transponder = unit.transponder();
             self.tuning.go_by(unit.source());
             unit.tune(&self.tuning);
@@ -211,7 +225,7 @@ impl Deck {
                 .filter(|hand| hand.on == Display::MultiFunction);
             went =
                 went.and(unit.step(now, readings, &mut self.counted, on_it.map(|hand| hand.act)));
-            unit.plan(now, readings, self.plan.navigation());
+            unit.plan(now, readings, &self.plan);
             unit.tune(&self.tuning);
         }
         went

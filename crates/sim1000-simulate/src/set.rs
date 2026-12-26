@@ -12,6 +12,7 @@ use avionics_simulate::{Sensed, Sensors};
 use sim1000_avionics::deck::{Deck, DeckError, Hand};
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
+use sim1000_cockpit::variation;
 use tracing::{error, info};
 
 /// So many hands count in one step, and the rest is lost. Basis: assumed.
@@ -51,7 +52,7 @@ impl Set {
     /// `in_service` for so long.
     pub(crate) fn with(sensors: Sensors, in_service: Rc<Cell<Duration>>) -> Self {
         Self {
-            deck: Box::new(Deck::with_engine(in_service.get())),
+            deck: Box::new(Deck::with_engine(in_service.get()).with_variation(variation())),
             sensors,
             hands: Vec::new(),
             now: Time::START,

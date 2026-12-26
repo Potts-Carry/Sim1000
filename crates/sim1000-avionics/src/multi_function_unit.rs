@@ -12,7 +12,7 @@ use avionics_base::time::Time;
 
 use crate::deck::DeckError;
 use crate::engine_strip::{Counted, StripPage, is_dark};
-use crate::flight_plan::Navigation;
+use crate::flight_plan::FlightPlan;
 use crate::leaning::Leaning;
 use crate::menu::Menu;
 use crate::multi_function_display::{Datum, MultiFunctionDisplay, PageNames};
@@ -262,8 +262,8 @@ impl MultiFunctionUnit {
     }
 
     /// Shows the flight plan of the deck, if its page is open.
-    pub(crate) fn plan(&mut self, now: Time, readings: &Readings<'_>, navigation: &Navigation) {
-        let list = || PlanList::now(navigation, readings, now);
+    pub(crate) fn plan(&mut self, now: Time, readings: &Readings<'_>, plan: &FlightPlan) {
+        let list = || PlanList::now(plan, readings, now);
         self.shown.plan = (self.shown.page == ACTIVE_PLAN).then(list);
     }
 
