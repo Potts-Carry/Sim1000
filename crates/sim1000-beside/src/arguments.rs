@@ -25,8 +25,8 @@ In a window the mouse presses the softkeys, and so do F1 to F12. The arrows up a
 knob. The arrows left and right turn the large ring of the knob for the pages, page up and down the small one;
 Home pushes it. Enter is the key ENT, Backspace CLR, and M MENU.
 
-The tuning knobs and transfer keys in the cockpit set the frequencies of X-Plane's radios. Nothing else is
-written to X-Plane.
+The tuning knobs and transfer keys in the cockpit set the frequencies of X-Plane's radios. The softkeys of the
+transponder set its code and its mode, and have it identify the aircraft. Nothing else is written to X-Plane.
 
 To fly with it, build it with `cargo build --release -p sim1000-beside`. Without `--release` it draws
 only about a third of the pictures.
