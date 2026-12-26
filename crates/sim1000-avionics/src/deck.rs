@@ -210,6 +210,7 @@ impl Deck {
                 .filter(|hand| hand.on == Display::MultiFunction);
             went =
                 went.and(unit.step(now, readings, &mut self.counted, on_it.map(|hand| hand.act)));
+            unit.plan(now, readings, self.plan.navigation());
             unit.tune(&self.tuning);
         }
         went
