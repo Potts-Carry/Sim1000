@@ -1,0 +1,1 @@
+sim1000-avionics	speed_references.rs	if self.open.is_some() && self.menu.is_none() {	if self.menu.is_none() {
