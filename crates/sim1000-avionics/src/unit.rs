@@ -5,9 +5,8 @@
 //! It changes in a step and nowhere else, so a picture of it can be drawn twice, late or not at all,
 //! and a flight that is taken back repeats itself.
 //!
-//! Not here yet: the choice of another sensor, what the audio panel says of who
-//! transmits, the station that a radio hears, and most of what the softkeys do. Such a key is there and
-//! subdued, as one that does nothing now.
+//! Not here yet: the choice of another sensor, what the audio panel says of who transmits, and most of what
+//! the softkeys do. Such a key is there and subdued, as one that does nothing now.
 
 use avionics_base::laws;
 use avionics_base::readings::{
