@@ -175,8 +175,10 @@ impl FlightUnit {
                 }
                 Act::Enter => self.references.enter(utility),
                 Act::Clear => self.references.clear(),
-                // There is no window yet in which these would do anything.
-                Act::PushFms | Act::ClearReleased | Act::Menu => {}
+                Act::Menu => self.references.open_menu(),
+                Act::PushFms => self.references.close_menu(),
+                // There is no window yet in which this would do anything.
+                Act::ClearReleased => {}
                 // The deck tunes for both displays.
                 Act::Radios(_) => {}
             }
