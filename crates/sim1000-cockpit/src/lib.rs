@@ -3,16 +3,16 @@
 //! This flight deck beside a simulator that runs on the same computer.
 //!
 //! [`Beside`] steps the deck by the clock of the simulator, and [`hand`] says what a control of the
-//! cockpit does on it. [`Left`] makes pictures of the display on the left, and [`Serving`] joins them all to
-//! the cockpit. None knows which simulator it is, nor a graphics card: a program hands over what the
+//! cockpit does on it. [`Pictures`] makes those of one display, and [`Serving`] joins them all to the
+//! cockpit. None knows which simulator it is, nor a graphics card: a program hands over what the
 //! sensors say, and a [camera](sim_glass_screen::Camera).
 
 mod beside;
 mod hands;
-mod left;
+mod pictures;
 mod serving;
 
 pub use beside::{Beside, NOMINAL_V, Observation, Turn};
 pub use hands::hand;
-pub use left::Left;
+pub use pictures::{Face, Pictures};
 pub use serving::{OWN_SIZE, Serving, ServingError};

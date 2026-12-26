@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! What the flight and the window beside it hand to each other.
+//! What the flight and the windows beside it hand to each other.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use sim_glass_screen::Shown;
 use sim1000_avionics::deck::Hand;
+use sim1000_avionics::softkeys::Display;
 
 /// A picture for the window.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,56 +28,73 @@ pub enum News {
     Picture(Picture),
 }
 
+/// What is there for the window of one display.
 #[derive(Debug, Default)]
-struct Shared {
+struct Glass {
+    /// Whether anybody looks at it.
+    has_window: bool,
     /// The number of the picture that was put here last; none while the display is dark.
     number: Option<u64>,
     news: Option<News>,
+}
+
+#[derive(Debug, Default)]
+struct Shared {
+    /// From the left.
+    glasses: [Glass; 2],
     hands: Vec<Hand>,
     is_closed: bool,
 }
 
-/// The place where the flight leaves pictures and the window leaves what the crew does. Neither waits for
-/// the other: a picture that was not fetched is replaced by the next one.
-#[derive(Debug)]
-pub struct Pane {
-    /// Whether anybody looks at it.
-    has_window: bool,
-    shared: Mutex<Shared>,
+impl Shared {
+    const fn glass(&mut self, which: Display) -> &mut Glass {
+        let [left, right] = &mut self.glasses;
+        match which {
+            Display::Flight => left,
+            Display::MultiFunction => right,
+        }
+    }
 }
 
+/// The place where the flight leaves pictures and the windows leave what the crew does. Neither waits for
+/// the other: a picture that was not fetched is replaced by the next one.
+#[derive(Debug)]
+pub struct Pane(Mutex<Shared>);
+
 impl Pane {
-    /// Without a window nothing is copied.
+    /// These displays have a window. Of the others nothing is copied.
     #[must_use]
-    pub fn new(has_window: bool) -> Self {
-        Self {
-            has_window,
-            shared: Mutex::default(),
+    pub fn new(windows: &[Display]) -> Self {
+        let mut shared = Shared::default();
+        for which in windows {
+            shared.glass(*which).has_window = true;
         }
+        Self(Mutex::new(shared))
     }
 
     /// Whoever died with it in hand left it whole: nothing in here takes two steps to change.
     fn shared(&self) -> MutexGuard<'_, Shared> {
-        self.shared.lock().unwrap_or_else(PoisonError::into_inner)
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Leaves what the display shows, if it is something else than before.
-    pub fn show(&self, shown: Shown<'_>) {
-        if !self.has_window {
+    /// Leaves what a display shows, if it is something else than before.
+    pub fn show(&self, which: Display, shown: Shown<'_>) {
+        let mut shared = self.shared();
+        let glass = shared.glass(which);
+        if !glass.has_window {
             return;
         }
-        let mut shared = self.shared();
         match shown {
             Shown::Dark => {
-                if shared.number.take().is_some() {
-                    shared.news = Some(News::Dark);
+                if glass.number.take().is_some() {
+                    glass.news = Some(News::Dark);
                 }
             }
             Shown::Picture {
                 size, rgba, number, ..
             } => {
-                if shared.number.replace(number) != Some(number) {
-                    shared.news = Some(News::Picture(Picture {
+                if glass.number.replace(number) != Some(number) {
+                    glass.news = Some(News::Picture(Picture {
                         size,
                         rgba: rgba.to_vec(),
                     }));
@@ -85,22 +103,23 @@ impl Pane {
         }
     }
 
-    /// Fetches what is new for the window.
-    pub fn news(&self) -> News {
-        self.shared().news.take().unwrap_or(News::Same)
+    /// Fetches what is new for the window of a display.
+    pub fn news(&self, which: Display) -> News {
+        let news = self.shared().glass(which).news.take();
+        news.unwrap_or(News::Same)
     }
 
-    /// Leaves what the crew did in the window.
+    /// Leaves what the crew did in a window.
     pub fn work(&self, hand: Hand) {
         self.shared().hands.push(hand);
     }
 
-    /// Fetches what the crew did in the window.
+    /// Fetches what the crew did in the windows.
     pub fn hands(&self) -> Vec<Hand> {
         std::mem::take(&mut self.shared().hands)
     }
 
-    /// Ends the flight and the window.
+    /// Ends the flight and the windows.
     pub fn close(&self) {
         self.shared().is_closed = true;
     }

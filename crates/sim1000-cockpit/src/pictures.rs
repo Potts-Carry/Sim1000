@@ -1,31 +1,74 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The pictures of the display on the left.
+//! The pictures of one display.
 
 use std::error::Error;
 use std::time::Duration;
 
 use cockpit_screen::Shows;
+use sim_glass::UnitFrame;
 use sim_glass_screen::{Camera, Numbers, Screen, Shown, Went};
-use sim1000::{FaceError, FlightFace};
+use sim1000::{FaceError, FlightFace, MultiFunctionFace};
 use sim1000_avionics::deck::Running;
+use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
+use sim1000_avionics::unit::FlightUnit;
 use tracing::error;
 
-/// The display on the left and its screen.
+/// What draws the screen of a unit.
+pub trait Face: Sized {
+    /// The unit.
+    type Unit;
+    /// The display in the log.
+    const NAME: &'static str;
+
+    /// It, ready to draw.
+    fn ready() -> Result<Self, FaceError>;
+
+    /// The frame of what the unit shows.
+    fn frame_of(&mut self, unit: &Self::Unit) -> Result<UnitFrame, FaceError>;
+}
+
+impl Face for FlightFace {
+    type Unit = FlightUnit;
+    const NAME: &'static str = "the display on the left";
+
+    fn ready() -> Result<Self, FaceError> {
+        Self::new()
+    }
+
+    fn frame_of(&mut self, unit: &FlightUnit) -> Result<UnitFrame, FaceError> {
+        self.frame(unit.shown())
+    }
+}
+
+impl Face for MultiFunctionFace {
+    type Unit = MultiFunctionUnit;
+    const NAME: &'static str = "the display on the right";
+
+    fn ready() -> Result<Self, FaceError> {
+        Self::new()
+    }
+
+    fn frame_of(&mut self, unit: &MultiFunctionUnit) -> Result<UnitFrame, FaceError> {
+        self.frame(unit.shown())
+    }
+}
+
+/// The display that `F` draws, and its screen.
 #[derive(Debug)]
-pub struct Left<E: Error + 'static> {
-    face: FlightFace,
+pub struct Pictures<F, E: Error + 'static> {
+    face: F,
     screen: Screen<E>,
     numbers: Numbers,
     /// The log has been told that there is no frame.
     told: bool,
 }
 
-impl<E: Error + 'static> Left<E> {
+impl<F: Face, E: Error + 'static> Pictures<F, E> {
     /// A dark screen.
     pub fn new() -> Result<Self, FaceError> {
         Ok(Self {
-            face: FlightFace::new()?,
+            face: F::ready()?,
             screen: Screen::new(),
             numbers: Numbers::new(),
             told: false,
@@ -38,7 +81,7 @@ impl<E: Error + 'static> Left<E> {
     /// `now` is any clock that goes on while the flight stands still.
     pub fn draw<C: Camera<Error = E>>(
         &mut self,
-        running: Option<Running<'_>>,
+        running: Option<Running<'_, F::Unit>>,
         size: [u32; 2],
         now: Duration,
         camera: &mut C,
@@ -47,11 +90,11 @@ impl<E: Error + 'static> Left<E> {
             self.screen.go_dark();
             return;
         };
-        let frame = match self.face.frame(running.unit.shown()) {
+        let frame = match self.face.frame_of(running.unit) {
             Ok(frame) => frame,
             Err(error) => {
                 if !std::mem::replace(&mut self.told, true) {
-                    error!(%error, "the display on the left has no frame");
+                    error!(%error, "{} has no frame", F::NAME);
                 }
                 self.screen.go_dark();
                 return;
@@ -61,7 +104,7 @@ impl<E: Error + 'static> Left<E> {
         let tools = (camera, &mut self.numbers);
         let went = self.screen.show(&frame, running.steps, size, now, tools);
         if let (Went::Failed { news: true }, Some(why)) = (went, self.screen.failure()) {
-            error!(error = why as &dyn Error, "the display on the left is dark");
+            error!(error = why as &dyn Error, "{} is dark", F::NAME);
         }
     }
 

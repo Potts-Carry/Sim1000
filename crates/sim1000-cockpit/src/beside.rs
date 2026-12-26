@@ -7,6 +7,8 @@ use avionics_base::step::{Event, Events, HandedOver, Pacer, Steps};
 use avionics_base::time::Time;
 use cockpit_link::Power;
 use sim1000_avionics::deck::{Deck, DeckError, Hand, Running};
+use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
+use sim1000_avionics::softkeys::Display;
 
 /// What the bus of this aircraft should have, for a cockpit that tells only a share of it. Basis: assumed.
 pub const NOMINAL_V: f64 = 28.0;
@@ -45,8 +47,8 @@ pub struct Beside<O> {
     last: Option<O>,
     /// What the crew has done since the last step.
     hands: Vec<Hand>,
-    /// What the cockpit says of the supply of the left display.
-    power: Power,
+    /// What the cockpit says of the supply of the displays, from the left.
+    power: [Power; 2],
 }
 
 impl<O: Observation> Default for Beside<O> {
@@ -66,7 +68,7 @@ impl<O: Observation> Beside<O> {
             is_aboard: false,
             last: None,
             hands: Vec::new(),
-            power: Power::Unknown,
+            power: [Power::Unknown; 2],
         }
     }
 
@@ -78,10 +80,14 @@ impl<O: Observation> Beside<O> {
         }
     }
 
-    /// Hears what the cockpit says of the supply of the left display. It counts more than what the sensors
-    /// say of the buses, which do not know the switches between.
-    pub const fn supply(&mut self, power: Power) {
-        self.power = power;
+    /// Hears what the cockpit says of the supply of a display. It counts more than what the sensors say of
+    /// the buses, which do not know the switches between.
+    pub const fn supply(&mut self, which: Display, power: Power) {
+        let [left, right] = &mut self.power;
+        match which {
+            Display::Flight => *left = power,
+            Display::MultiFunction => *right = power,
+        }
     }
 
     /// Goes on by one turn. `listen` moves the clock of the deck on by what the simulator says, and reads
@@ -122,17 +128,24 @@ impl<O: Observation> Beside<O> {
         self.deck.flight_display()
     }
 
+    /// The display on the right, if it has power.
+    #[must_use]
+    pub fn right(&self) -> Option<Running<'_, MultiFunctionUnit>> {
+        self.deck.multi_function_display()
+    }
+
     fn step(&mut self, steps: Steps) -> Result<(), DeckError> {
         if !self.is_aboard {
             return Ok(());
         }
         let mut result = Ok(());
         for now in steps {
-            let supply = supplied(self.power, now);
             let mut readings = self.last.as_ref().map_or(Readings::NONE, O::readings);
-            if let Some(supply) = &supply {
-                readings.displays = std::slice::from_ref(supply);
-            }
+            let told = Display::ALL.into_iter().zip(self.power);
+            let supplies = told.filter_map(|(which, power)| supplied(which, power, now));
+            // The first word on a display counts.
+            let supplies: Vec<_> = supplies.chain(readings.displays.iter().copied()).collect();
+            readings.displays = &supplies;
             let handed = HandedOver::new(self.events.last(), &readings);
             // Each hand counts in one step only.
             let hands = std::mem::take(&mut self.hands);
@@ -142,8 +155,8 @@ impl<O: Observation> Beside<O> {
     }
 }
 
-/// What `power` says of the left display at `now`, if it says anything.
-fn supplied(power: Power, now: Time) -> Option<Message<readings::Display>> {
+/// What `power` says of a display at `now`, if it says anything.
+fn supplied(which: Display, power: Power, now: Time) -> Option<Message<readings::Display>> {
     let volts = match power {
         Power::Unknown => return None,
         Power::Switched(on) => {
@@ -162,7 +175,12 @@ fn supplied(power: Power, now: Time) -> Option<Message<readings::Display>> {
         supply: Reading::measured(volts, range),
         ..readings::Display::default()
     };
-    Some(Message::measured(now, UnitKind::Display, 1, display))
+    Some(Message::measured(
+        now,
+        UnitKind::Display,
+        which.number(),
+        display,
+    ))
 }
 
 #[cfg(test)]

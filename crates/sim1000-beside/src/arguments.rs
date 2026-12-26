@@ -4,13 +4,19 @@
 
 use std::net::SocketAddr;
 
+use sim1000_avionics::softkeys::Display;
+
 /// How the program is called.
 pub const USAGE: &str = "\
-sim1000 [--xplane 127.0.0.1:49000] [--cockpit 127.0.0.1:48100] [--window]
+sim1000 [--xplane 127.0.0.1:49000] [--cockpit 127.0.0.1:48100] [--window] [--window-right]
 
-  --xplane   where X-Plane listens
-  --cockpit  where the plugin in the cockpit calls this program
-  --window   shows the display on the left in a window too
+  --xplane        where X-Plane listens
+  --cockpit       where the plugin in the cockpit calls this program
+  --window        shows the display on the left in a window too
+  --window-right  shows the display on the right in a window too
+
+In a window the mouse presses the softkeys, and so do F1 to F12. The arrows up and down turn the altimeter
+knob. The arrows left and right turn the large ring of the knob for the pages, page up and down the small one.
 
 To fly with it, build it with `cargo build --release -p sim1000-beside`. Without `--release` it draws
 only about a third of the pictures.
@@ -24,8 +30,16 @@ pub struct Arguments {
     /// Where the plugin in the cockpit calls the deck. Windows gives ports from 49152 on to whoever asks
     /// for any, so it is one below.
     pub cockpit: SocketAddr,
-    /// The display on the left is shown in a window too, for a screen of its own.
-    pub window: bool,
+    /// The displays that are shown in a window too, from the left, for a screen of their own.
+    pub windows: [bool; 2],
+}
+
+impl Arguments {
+    /// The displays that have a window.
+    pub fn in_windows(&self) -> impl Iterator<Item = Display> {
+        let both = Display::ALL.into_iter().zip(self.windows);
+        both.filter_map(|(which, wanted)| wanted.then_some(which))
+    }
 }
 
 impl Default for Arguments {
@@ -33,7 +47,7 @@ impl Default for Arguments {
         Self {
             xplane: ([127, 0, 0, 1], 49_000).into(),
             cockpit: ([127, 0, 0, 1], 48_100).into(),
-            window: false,
+            windows: [false; 2],
         }
     }
 }
@@ -63,11 +77,16 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageErr
     let mut arguments = Arguments::default();
     let mut words = words.into_iter();
     while let Some(option) = words.next() {
+        let [left, right] = &mut arguments.windows;
         let place = match option.as_str() {
             "--xplane" => &mut arguments.xplane,
             "--cockpit" => &mut arguments.cockpit,
             "--window" => {
-                arguments.window = true;
+                *left = true;
+                continue;
+            }
+            "--window-right" => {
+                *right = true;
                 continue;
             }
             "--help" | "-h" => return Ok(Wanted::Help),

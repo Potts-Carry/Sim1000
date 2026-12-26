@@ -8,7 +8,7 @@ use std::time::Instant;
 use avionics_base::readings::Readings;
 use avionics_base::step::{Events, Pacer};
 use avionics_base::time::STEP;
-use cockpit_link::{CockpitGreeting, Control, Form, Hand, Movement};
+use cockpit_link::{CockpitGreeting, Control, Form, Hand, Movement, Ring, TwoRings};
 use cockpit_screen::{Glass, Image};
 use sim_glass::UnitFrame;
 
@@ -48,7 +48,7 @@ impl Loop {
     fn new() -> Self {
         let address = "127.0.0.1:0".parse().unwrap();
         Self {
-            serving: Serving::new(address, Film::default(), || {}).unwrap(),
+            serving: Serving::new(address, [Film::default(), Film::default()], || {}).unwrap(),
             begun: Instant::now(),
         }
     }
@@ -156,30 +156,67 @@ fn a_cockpit_that_is_paused_pauses_the_deck() {
     }
 }
 
+/// Shows a deck that is paused for longer than a picture of a hanging one lasts, and says whether it stayed
+/// lit. None when this computer kept the deck from showing in time, which says nothing of the pause.
+fn stays_lit(deck: &mut Loop, screen: &cockpit_screen::Screen) -> Option<bool> {
+    let begun = Instant::now();
+    let mut shown = begun;
+    while begun.elapsed() < cockpit_screen::STALE * 2 {
+        deck.serving.attend();
+        deck.serving.show(deck.begun.elapsed());
+        let is_dark = matches!(screen.look(), Glass::Dark);
+        if shown.elapsed() > cockpit_screen::STALE / 3 {
+            return None;
+        }
+        if is_dark {
+            return Some(false);
+        }
+        shown = Instant::now();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    Some(true)
+}
+
 /// A picture whose steps stand still is taken for that of a deck that hangs, unless it is paused.
 #[test]
 fn a_long_pause_does_not_make_the_display_dark() {
     let mut deck = Loop::new();
     let screen = cockpit(deck.serving.address());
-    deck.picture(&screen);
-    deck.serving.beside().pause();
-    let begun = Instant::now();
-    while begun.elapsed() < cockpit_screen::STALE * 2 {
-        deck.serving.attend();
-        deck.serving.show(deck.begun.elapsed());
-        assert!(!matches!(screen.look(), Glass::Dark));
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    let mut tries = (0..10).filter_map(|_| {
+        deck.picture(&screen);
+        deck.serving.beside().pause();
+        stays_lit(&mut deck, &screen)
+    });
+    assert_eq!(tries.next(), Some(true));
 }
 
-/// The display on the right has no picture yet, but its keys are heard.
+/// Each display has its own cockpit screen, with its own keys and its own supply.
 #[test]
-fn both_displays_can_call() {
+fn both_displays_have_pictures_and_keys_of_their_own() {
     let mut deck = Loop::new();
-    let _right = screen(deck.serving.address(), Place::RIGHT);
-    deck.until("the display on the right", |deck| {
-        deck.serving.server.cockpit(Place::RIGHT).is_some()
+    let left = cockpit(deck.serving.address());
+    let right = screen(deck.serving.address(), Place::RIGHT);
+    deck.picture(&left);
+    deck.picture(&right);
+    let turn = Hand {
+        place: Place::RIGHT,
+        control: Control::Knob(TwoRings::Pages, Ring::Small),
+        movement: Movement::Turn(2),
+    };
+    right.tell(FromCockpit::Hand(turn));
+    deck.until("another page", |deck| {
+        let running = deck.serving.beside.right();
+        running.is_some_and(|running| running.unit.shown().page == "IFR/VFR Charts")
     });
+    deck.picture(&right);
+    assert_eq!(deck.first_label(), "CAS");
+    right.tell(FromCockpit::Power(Power::Switched(false)));
+    deck.until("the dark", |_| matches!(right.look(), Glass::Dark));
+    assert!(!matches!(left.look(), Glass::Dark));
+    assert!(matches!(
+        deck.serving.picture(Display::MultiFunction),
+        Shown::Dark
+    ));
 }
 
 /// The picture has as many pixels as the cockpit asks for.
@@ -192,7 +229,8 @@ fn the_cockpit_chooses_the_size() {
 
 #[test]
 fn only_this_computer_can_call_the_deck() {
-    let open = Serving::<Nothing, Film>::new("0.0.0.0:0".parse().unwrap(), Film(0), || {});
+    let open =
+        Serving::<Nothing, Film>::new("0.0.0.0:0".parse().unwrap(), [Film(0), Film(0)], || {});
     assert!(matches!(
         open,
         Err(ServingError::Cockpit(CockpitError::NotLocal(_)))

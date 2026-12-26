@@ -24,6 +24,10 @@ pub fn hand(moved: &cockpit_link::Hand) -> Option<Hand> {
         (Control::Knob(TwoRings::SettingAndCourse, Ring::Large), Movement::Turn(clicks)) => {
             Act::AltimeterSetting(near(clicks))
         }
+        (Control::Knob(TwoRings::Pages, ring), Movement::Turn(clicks)) => match ring {
+            Ring::Large => Act::LargeFms(near(clicks)),
+            Ring::Small => Act::SmallFms(near(clicks)),
+        },
         _ => return None,
     };
     Some(Hand { on, act })
