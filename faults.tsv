@@ -1,0 +1,38 @@
+sim1000-avionics	bearings.rs	None => Some(Source::Radio(Which::First)),	None => Some(Source::Radio(Which::Second)),
+sim1000-avionics	bearings.rs	Some(Source::Radio(Which::Second)) => Some(Source::Satellites)	Some(Source::Radio(Which::Second)) => None
+sim1000-avionics	bearings.rs	Some(Source::Satellites) => None	Some(Source::Satellites) => Some(Source::Radio(Which::First))
+sim1000-avionics	bearings.rs	if *key == label {	if !label.is_empty() && !key.is_empty() {
+sim1000-avionics	bearings.rs	if is_localizer(frequency) {	if frequency.is_none() {
+sim1000-avionics	bearings.rs	signal.heard.known() == Some(Heard::Vor)	signal.heard.known() != Some(Heard::Localizer)
+sim1000-avionics	bearings.rs	(radial.0 + 180.0) % 360.0	radial.0
+sim1000-avionics	bearings.rs	(radial.0 + 180.0) % 360.0	radial.0 + 180.0
+sim1000-avionics	bearings.rs	            .map(Name::Letters)\n	            .map(|_| Name::Frequency(0))\n
+sim1000-avionics	unit.rs	self.bearings.press(label)	{}
+sim1000-avionics	unit.rs	            (label, _) if bearings::KEYS.contains(&label) => KeyState::Ready,\n	
+sim1000-avionics	unit.rs	        shown.bearings = self.bearings.shown(now, readings);\n	
+sim1000	flight_display/compass/bearings.rs	to as f32 - heading	to as f32
+sim1000	flight_display/compass/bearings.rs	const RING: f32 = 81.0	const RING: f32 = 60.0
+sim1000	flight_display/compass/bearings.rs	.zip([false, true]) {\n        let Some(to)	.zip([true, false]) {\n        let Some(to)
+sim1000	flight_display/compass/bearings.rs	if shown.iter().all(Option::is_none) {	if false {
+sim1000	flight_display/compass/bearings.rs	[[0.0, RING], [0.0, TIP]]	[[0.0, RING], [0.0, TAIL]]
+sim1000	flight_display/compass/bearings.rs	let sides = EDGES.into_iter().zip([-1.0, 1.0]);	let sides = EDGES.into_iter().rev().zip([1.0, -1.0]);
+sim1000	flight_display/compass/bearings.rs	Source::Radio(Which::Second) => "NAV2"	Source::Radio(Which::Second) => "NAV1"
+sim1000	flight_display/compass/bearings.rs	Source::Satellites => "GPS"	Source::Satellites => "NAV1"
+sim1000	flight_display/compass/bearings.rs	(to + 0.5) as u16	to as u16
+sim1000	flight_display/compass/bearings.rs	Some(0) => "360	Some(0) => "000
+sim1000	flight_display/compass/bearings.rs	None => "---".into()	None => "".into()
+sim1000	flight_display/compass/bearings.rs	None => "---\u{b0}".into()	None => "".into()
+sim1000	flight_display/compass/bearings.rs	let hundredths = khz / 10	let hundredths = khz / 100
+sim1000	flight_display/compass.rs	    bearings::windows(canvas, &shown.bearings);\n	
+sim1000	flight_display/compass.rs	    bearings::pointers(canvas, &shown.bearings, heading);\n	
+sim1000-avionics	unit.rs	METERS_KEY => self.shown.has_other_unit = !self.shown.has_other_unit,	METERS_KEY => self.shown.has_other_unit = true,
+sim1000-avionics	unit.rs	            (METERS_KEY, _) if self.shown.has_other_unit => KeyState::On,\n	
+sim1000-avionics	unit.rs	(STANDARD_KEY | SOURCE_KEY | METERS_KEY, _)	(STANDARD_KEY | SOURCE_KEY, _)
+sim1000	flight_display/altitude/other_unit.rs	(feet / FEET_PER_METER, "M")	(feet, "M")
+sim1000	flight_display/altitude/other_unit.rs	(feet, "FT")	(feet / FEET_PER_METER, "FT")
+sim1000	flight_display/altitude/other_unit.rs	(feet, "FT")	(feet, "M")
+sim1000	flight_display/altitude/other_unit.rs	height.round()	height.floor()
+sim1000	flight_display/altitude/other_unit.rs	words(canvas, SELECTED, tape, feet, CYAN)	words(canvas, SELECTED, tape, feet, WHITE)
+sim1000	flight_display/altitude/other_unit.rs	Rect::new(727.2, 115.0,	Rect::new(727.2, 215.0,
+sim1000	flight_display/altitude.rs	other_unit::present(canvas, shown.unit, altitude * unit.feet)	other_unit::present(canvas, shown.unit, altitude)
+sim1000	flight_display/altitude.rs	    if shown.has_other_unit {	    if true {
