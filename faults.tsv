@@ -1,0 +1,9 @@
+sim1000-avionics	selected_altitude.rs	feet: 62_500,	feet: 62_400,
+sim1000-avionics	selected_altitude.rs	saturating_mul(2).saturating_add(1);	saturating_mul(2);
+sim1000-avionics	selected_altitude.rs	if self.at(below) == feet {	if false {
+sim1000-avionics	selected_altitude.rs	if steps < 0.0 { -0.5 } else { 0.5 }	0.5
+sim1000-avionics	selected_altitude.rs	map_or(core, |altitude| scale.nearest(altitude))	map_or(core, |_| core)
+sim1000-avionics	selected_altitude.rs	[self.at(self.above(least)), self.at(self.below(greatest))]	SELECTABLE
+sim1000-avionics	selected_altitude.rs	let whole = if steps < 0 {	let whole = if false {
+sim1000-avionics	selected_altitude.rs	.filter(|altitude| self.at(self.below(*altitude)) != *altitude)	.filter(|_| true)
+sim1000-avionics	unit.rs	let unit = self.shown.height_unit;	let unit = HeightUnit::Feet;
