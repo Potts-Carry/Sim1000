@@ -13,6 +13,7 @@ mod navigation_status;
 mod references;
 mod speeds;
 mod tape;
+mod temperatures;
 mod timer;
 mod transponder;
 mod vertical_speed;
@@ -111,6 +112,14 @@ impl FlightFace {
             lower_right(canvas, shown);
             Ok(())
         })?);
+        scenes.push(instrument(
+            &mut self.buffers,
+            temperatures::FIELD,
+            |canvas| {
+                temperatures::draw(canvas, shown);
+                Ok(())
+            },
+        )?);
         Ok(frame(scenes))
     }
 }
