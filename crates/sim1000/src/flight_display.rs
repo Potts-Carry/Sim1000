@@ -67,6 +67,7 @@ impl FlightFace {
                 altitude: shown.altitude,
                 setting: shown.altimeter,
                 unit: shown.height_unit,
+                has_other_unit: shown.has_other_unit,
                 selected: shown.selected_altitude,
                 glideslope: shown.glideslope,
                 marker: shown.marker,

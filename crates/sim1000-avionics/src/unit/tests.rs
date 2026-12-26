@@ -10,6 +10,8 @@ use avionics_base::readings::{
     Quantity, State, Track, Unit, Variation,
 };
 
+use avionics_base::time::STEP;
+
 use super::*;
 use crate::selected_altitude::{SelectedAltitude, Stage};
 use crate::softkeys::levels::Look;
@@ -398,4 +400,32 @@ fn the_marker_beacon_that_is_heard_is_shown() {
     assert_eq!(shown([yes, yes, yes]), Some(Marker::Inner));
     assert_eq!(shown([no; 3]), None);
     assert_eq!(shown([None; 3]), None);
+}
+
+/// [2: PFD-042] [2: SYS-195]
+#[test]
+fn the_key_for_meters_shows_the_other_unit_and_takes_it_away() {
+    let mut unit = FlightUnit::new(at(980));
+    let mut now = at(980);
+    let mut press = |label: &str| {
+        now = now.after(STEP);
+        let find = |unit: &FlightUnit| {
+            let keys = unit.shown().softkeys.iter().zip(1..);
+            let mut its = keys.filter_map(|(key, slot)| Some((key.as_ref()?, slot)));
+            its.find(|(key, _)| key.label == label)
+                .map(|(key, slot)| (key.bar, slot))
+        };
+        let act = find(&unit).map(|(_, slot)| Act::Softkey(slot));
+        unit.step(now, &Readings::NONE, &mut Scheduler::default(), act)
+            .unwrap();
+        (
+            unit.shown().has_other_unit,
+            find(&unit).and_then(|(bar, _)| bar),
+        )
+    };
+    for label in ["", "PFD Opt", "ALT Units"] {
+        assert!(!press(label).0);
+    }
+    assert_eq!(press("Meters"), (true, Some(true)));
+    assert_eq!(press("Meters"), (false, Some(false)));
 }

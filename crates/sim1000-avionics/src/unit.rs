@@ -245,6 +245,7 @@ impl FlightUnit {
                 self.shown.altimeter = AltimeterSetting::Standard;
                 self.levels.close(now);
             }
+            METERS_KEY => self.shown.has_other_unit = !self.shown.has_other_unit,
             SOURCE_KEY => self.courses.choose(),
             label if bearings::KEYS.contains(&label) => self.bearings.press(label),
             alerts_window::KEY => self.alerts.press(scheduler),
@@ -270,7 +271,8 @@ impl FlightUnit {
             _ if key.needs.is_some() => KeyState::Missing,
             (INCHES_KEY, _) => chosen(PressureUnit::Inches),
             (HECTOPASCALS_KEY, _) => chosen(PressureUnit::Hectopascals),
-            (STANDARD_KEY | SOURCE_KEY, _) => KeyState::Ready,
+            (METERS_KEY, _) if self.shown.has_other_unit => KeyState::On,
+            (STANDARD_KEY | SOURCE_KEY | METERS_KEY, _) => KeyState::Ready,
             (label, _) if bearings::KEYS.contains(&label) => KeyState::Ready,
             (alerts_window::KEY, _) => self.alerts.state(scheduler),
             // It needs more messages than its window holds, and there are none.
@@ -349,6 +351,7 @@ impl FlightUnit {
     }
 }
 
+const METERS_KEY: &str = "Meters";
 const INCHES_KEY: &str = "IN";
 const HECTOPASCALS_KEY: &str = "HPA";
 const STANDARD_KEY: &str = "STD Baro";

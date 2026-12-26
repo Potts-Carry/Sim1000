@@ -66,6 +66,8 @@ pub struct FlightDisplay {
     pub true_airspeed: Reading<Knots>,
     /// The unit of altitude and vertical speed on the tape and the scale.
     pub height_unit: HeightUnit,
+    /// Whether the altitude and the selected one are shown in the other unit too.
+    pub has_other_unit: bool,
     /// The radios for navigation. The one selected is the source of the navigation.
     pub navigation_radios: Radios<NavRadio>,
     /// The radios for talking. The one selected is the one that transmits.
