@@ -13,7 +13,6 @@
 02177-03a#fig-2-57
 02177-03a#fig-2-58
 02177-03a#fig-2-6
-02177-03a#fig-3-2
 02177-03a#s2
 02177-03a#s2-1-adjusting-vspeed-values-on-the-standby-adi
 02177-03a#s2-1-airspeed-indicator-gi-275
