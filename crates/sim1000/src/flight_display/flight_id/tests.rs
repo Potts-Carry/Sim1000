@@ -2,12 +2,13 @@
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
+use sim_glass::Faces;
 use sim1000_avionics::speed_references::Field;
 use sim1000_avionics::unit::{Act, FlightUnit};
 use sim1000_avionics::utility::Utility;
 
 use super::*;
-use crate::seen::{Seen, areas, instrument, texts};
+use crate::seen::{Seen, Shape, areas, instrument, texts};
 
 /// The numbers of the window and of the box among the scenes of the display.
 const WINDOW: usize = 12;
@@ -105,7 +106,31 @@ fn the_cursor_stands_on_one_letter_of_an_entry() {
         (whole(&black), whole(&cyan), under)
     };
     let (black, cyan, under) = shown(&[&THERE, &LETTERS]);
-    assert_eq!((&*black, &*cyan, under), ("7", "W", vec![930.0]));
+    assert_eq!((&*black, &*cyan, under), ("7", "W", vec![918.0]));
     let (black, cyan, under) = shown(&[&THERE, &LETTERS, &[Act::LargeFms(-1)]]);
-    assert_eq!((&*black, &*cyan, under), ("W", "7", vec![917.0]));
+    assert_eq!((&*black, &*cyan, under), ("W", "7", vec![903.0]));
+}
+
+/// [2: CNS-140 normal]
+#[test]
+fn every_letter_of_an_entry_stays_in_its_room() {
+    let faces = Faces::load().unwrap();
+    let mut smaller = String::new();
+    for clicks in 1..=36 {
+        let window = instrument(&after(&[&THERE, &[Act::SmallFms(clicks)]]), WINDOW);
+        let entered = window.iter().find_map(|seen| match &seen.shape {
+            Shape::Text(word, [_, y], size, _) if *y == LINE && seen.colour == BLACK => {
+                Some((word.clone(), *size))
+            }
+            _ => None,
+        });
+        let (word, size) = entered.unwrap();
+        let wide = faces.width(VALUE.face, size, &word).unwrap();
+        assert!(wide <= CELL + 0.01, "{word}: {wide}");
+        if size < VALUE.size {
+            smaller.push_str(&word);
+        }
+    }
+    // The others are as large as in the line that is entered already.
+    assert_eq!(smaller, "MW");
 }
