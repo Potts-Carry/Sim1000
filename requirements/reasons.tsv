@@ -107,6 +107,11 @@ EIS-069	the guide does not say what the keys do beyond an empty or a full load; 
 EIS-070	the guide does not say it; both are counted from the flow, and figures that stand still would look sound. When the flow is known again they go on from where they stood: what was burnt in between is missing, so that GAL Used is too low and GAL REM too high until the crew enters the load anew
 EIS-071	the guide does not say where the count is kept; it is taken to be in the unit that hears the sensors
 EIS-072	the guide says that the softkeys go back by themselves, and that the key Back brings the page of the engine; it does not say what the page does without a press. Monitoring of a cylinder goes on until another page is chosen, which it could not if 45 seconds closed its page
+EIS-074	no original shows the leaning page whole; it has what both other pages have but for the oil, whose place the graphs take
+EIS-075	the figures have no scale; with these ends and parts the columns of figures 3-11 and 3-12 end at the temperatures printed under them
+EIS-076	the guide does not say when a peak is found; a smaller step would take an unsteady reading for one
+EIS-077	the guide says that the hottest one is sought and that the key goes through the cylinders, not where it begins; that Assist keeps its first cylinder is our reading of the guide, which lets the search begin anew once Assist has ended
+EIS-078	the guide does not say which cautions and warnings are meant; the messages to the crew are not built yet
 PFD-231	the guide does not say what becomes of the bar without its input; one that stayed under the pointer would say that there is no slip
 PFD-232	the figure shows the band without synthetic vision and the text speaks of it only with it; that the horizon is held from where the band has this height, and not from where it leaves the screen, is ours
 PFD-233	no figure shows the lower edge at a high nose or a band in a bank; both follow the rule of the upper edge

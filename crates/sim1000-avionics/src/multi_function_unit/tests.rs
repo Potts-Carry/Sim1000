@@ -2,14 +2,15 @@
 // Copyright (C) 2026 Fang Luo
 extern crate std;
 
+use core::num::NonZeroU8;
 use std::vec::Vec;
 
 use avionics_base::readings::{Bearing, Degrees, Knots, Message, Range, Reading, Track, UnitKind};
-use avionics_base::readings::{Quantity, Variation};
+use avionics_base::readings::{Engine, Quantity, Variation};
 use avionics_base::time::STEP;
 
 use super::*;
-use crate::softkeys::levels::LEVEL_TIME;
+use crate::softkeys::levels::{LEVEL_TIME, Look};
 
 const SECOND: Duration = Duration::from_secs(1);
 
@@ -211,6 +212,68 @@ fn only_a_press_changes_the_page_of_the_strip() {
     assert_eq!(page(&tried), StripPage::Engine);
 }
 
+/// [2: EIS-028, EIS-029, EIS-030] [2: EIS-044, EIS-048 normal]
+#[test]
+fn the_keys_for_leaning_select_a_cylinder_and_turn_the_assistance() {
+    let mut tried = Tried::new();
+    let strip = |tried: &Tried| tried.unit.shown().engine;
+    let selected = |tried: &Tried| strip(tried).selected.map(NonZeroU8::get);
+    let looks = |tried: &Tried| {
+        let keys = tried.unit.shown().softkeys;
+        let [cylinder, assistance] = [keys[6].unwrap(), keys[7].unwrap()];
+        assert_eq!((cylinder.label, assistance.label), ("CYL SLCT", "Assist"));
+        (cylinder.look == Look::Plain, assistance.bar)
+    };
+    tried.after(STEP, &[1, 2].map(Act::Softkey));
+    assert_eq!(strip(&tried).page, StripPage::Lean);
+    assert_eq!(looks(&tried), (true, Some(false)));
+    tried.after(STEP, &[7, 7].map(Act::Softkey));
+    assert_eq!(selected(&tried), Some(2));
+    // With the assistance the cylinder cannot be changed. No exhaust is known here, so none is found.
+    tried.after(STEP, &[8, 7].map(Act::Softkey));
+    assert_eq!(looks(&tried), (false, Some(true)));
+    assert_eq!(
+        (selected(&tried), strip(&tried).peaks),
+        (None, Some([None; 4]))
+    );
+    // It goes on when the softkeys go back by themselves, and ends with its key or with another page.
+    tried.after(LEVEL_TIME, &[]);
+    assert_eq!(strip(&tried).page, StripPage::Lean);
+    assert!(strip(&tried).peaks.is_some());
+    tried.after(STEP, &[2, 8].map(Act::Softkey));
+    assert_eq!(looks(&tried), (true, Some(false)));
+    assert_eq!(strip(&tried).peaks, None);
+    for other in [1, 3, 11] {
+        tried.after(STEP, &[2, 8, other].map(Act::Softkey));
+        assert_ne!(strip(&tried).page, StripPage::Lean);
+        assert_eq!(strip(&tried).peaks, None, "{other}");
+    }
+}
+
+/// [2: EIS-044 limit]
+#[test]
+fn no_cylinder_can_be_selected_while_a_value_is_a_caution_or_a_warning() {
+    let now = Time::START.after(STEP);
+    let mut unit = MultiFunctionUnit::new(now);
+    let engine = Engine {
+        speed: is(2_800.0),
+        ..Engine::of(NonZeroU8::MIN)
+    };
+    let engines = [Message::measured(now, UnitKind::EngineInterface, 1, engine)];
+    let readings = Readings {
+        engines: &engines,
+        ..Readings::NONE
+    };
+    for acts in [&[1, 2][..], &[7]] {
+        let acts = acts.iter().map(|slot| Act::Softkey(*slot));
+        unit.step(now, &readings, &mut Counted::default(), acts)
+            .unwrap();
+    }
+    assert_eq!(unit.shown().engine.selected, None);
+    let key = unit.shown().softkeys[6].unwrap();
+    assert_eq!((key.label, key.look), ("CYL SLCT", Look::Subdued));
+}
+
 /// [2: EIS-032, EIS-034, EIS-037, EIS-039]
 #[test]
 fn the_keys_of_the_totalizer_can_be_pressed_and_change_it() {
@@ -218,9 +281,8 @@ fn the_keys_of_the_totalizer_can_be_pressed_and_change_it() {
     let acts = [1, 3, 8, 6, 1].map(Act::Softkey);
     tried.after(STEP, &acts);
     assert_eq!(tried.counted.fuel.remaining(), 43.0);
-    let subdued = crate::softkeys::levels::Look::Subdued;
     let keys = tried.unit.shown().softkeys.into_iter().flatten();
-    assert!(keys.clone().count() == 7 && keys.clone().all(|key| key.look != subdued));
+    assert!(keys.clone().count() == 7 && keys.clone().all(|key| key.look != Look::Subdued));
     // Back to the page of the system, and the reset there.
     tried.after(STEP, &[Act::Softkey(11), Act::Softkey(7)]);
     assert_eq!(tried.counted.fuel.remaining(), 0.0);

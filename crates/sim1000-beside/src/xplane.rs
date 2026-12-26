@@ -89,6 +89,7 @@ fn powerplant() -> Option<Powerplant> {
             fuel_flow: Range::new(0.0, 400.0),
             cylinders: 4,
             exhaust: hot,
+            head: hot,
             ..EngineSensors::NONE
         },
         tanks: 2,

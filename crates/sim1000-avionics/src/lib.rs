@@ -13,6 +13,7 @@ pub mod deck;
 pub mod engine_strip;
 pub mod flight_display;
 pub mod gauges;
+mod leaning;
 pub mod multi_function_display;
 pub mod multi_function_unit;
 pub mod navigation_status;
