@@ -20,7 +20,7 @@ mod scheduler;
 
 pub use fields::{Button, Cursor, Entry, Field, direction, figures};
 pub use plans::{Letters, Part, long_figures};
-pub use scheduler::{Kind, LETTERS, MESSAGES, Scheduled, Scheduler, Words};
+pub use scheduler::{Came, Kind, LETTERS, MESSAGES, Scheduled, Scheduler, Words};
 
 /// The seconds of a day.
 const DAY_S: f64 = 86_400.0;
@@ -233,6 +233,11 @@ impl Utility {
     #[must_use]
     pub const fn scheduler(&self) -> &Scheduler {
         &self.scheduler
+    }
+
+    /// The same, for the display on which they come.
+    pub(crate) const fn scheduler_mut(&mut self) -> &mut Scheduler {
+        &mut self.scheduler
     }
 
     /// What the page shows, with this cursor.
