@@ -14,6 +14,7 @@ use super::corner::{self, FIELD, WORDS};
 use super::timer;
 
 mod menu;
+mod minimum;
 use crate::colours::{BLACK, CYAN, GREEN};
 
 /// The middle of the first speed, and from one to the next.
@@ -50,6 +51,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay, window: &Refe
         switch(canvas, y, set.is_on, cursor == Field::Switch(line));
         y += PITCH;
     }
+    minimum::draw(canvas, shown.minimum, cursor);
 }
 
 /// The ground of the cursor under letters from `left` to `right`.
@@ -96,9 +98,19 @@ fn switch(canvas: &mut Canvas<'_>, y: f32, is_on: bool, is_here: bool) {
     let half = canvas.width(style, word) / 2.0;
     let colour = coloured(canvas, y, [SWITCH - half, SWITCH + half], is_here);
     canvas.text(pt(SWITCH, y), style.coloured(colour), word);
-    let [from, long, half] = ARROW;
-    for (side, is_way) in [(-1.0, is_on), (1.0, !is_on)] {
-        let foot = SWITCH + side * from;
+    let [from, ..] = ARROW;
+    arrows(canvas, y, [SWITCH - from, SWITCH + from], [is_on, !is_on]);
+}
+
+/// The two arrows with their feet here. That to the side to which the choice can be turned is green.
+fn arrows(
+    canvas: &mut Canvas<'_>,
+    y: f32,
+    [left, right]: [f32; 2],
+    [to_left, to_right]: [bool; 2],
+) {
+    let [_, long, half] = ARROW;
+    for (side, foot, is_way) in [(-1.0, left, to_left), (1.0, right, to_right)] {
         let points = [
             pt(foot, y - half),
             pt(foot + side * long, y),
