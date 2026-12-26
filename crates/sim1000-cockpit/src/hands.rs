@@ -27,6 +27,10 @@ pub fn hand(moved: &cockpit_link::Hand) -> Option<Hand> {
         }
         (Control::Key(Key::Heading), Movement::Turn(clicks)) => Act::SelectedHeading(near(clicks)),
         (Control::Key(Key::Heading), Movement::Press) => Act::PushHeading,
+        (Control::Knob(TwoRings::Altitude, ring), Movement::Turn(clicks)) => match ring {
+            Ring::Large => Act::LargeAltitude(near(clicks)),
+            Ring::Small => Act::SmallAltitude(near(clicks)),
+        },
         (Control::Knob(TwoRings::Pages, ring), Movement::Turn(clicks)) => match ring {
             Ring::Large => Act::LargeFms(near(clicks)),
             Ring::Small => Act::SmallFms(near(clicks)),
