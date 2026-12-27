@@ -128,6 +128,32 @@ fn another_altitude_starts_the_alerter_anew() {
     assert_eq!(tried.at(49_000.0), Stage::Left);
 }
 
+/// It is taken as it is, and the same one again is no change.
+///
+/// [2: PFD-173 normal]
+#[test]
+fn a_finished_altitude_is_selected_as_it_is() {
+    let mut tried = Tried::new();
+    let feet = |tried: &Tried| tried.alerter.shown(tried.now).feet;
+    tried.alerter.select(0);
+    assert_eq!(feet(&tried), Some(0));
+    tried.alerter.select(4_321);
+    assert_eq!(feet(&tried), Some(4_321));
+    tried.at(4_321.0);
+    assert_eq!(tried.at(4_700.0), Stage::Left);
+    for same in [4_321, -1_001, 50_001, i32::MIN, i32::MAX] {
+        tried.alerter.select(same);
+        assert_eq!(feet(&tried), Some(4_321), "{same}");
+        assert_eq!(tried.at(4_700.0), Stage::Left);
+    }
+    tried.alerter.select(5_000);
+    assert_eq!(tried.at(4_700.0), Stage::Approaching);
+    for last in [-1_000, 50_000] {
+        tried.alerter.select(last);
+        assert_eq!(feet(&tried), Some(last));
+    }
+}
+
 /// [2: PFD-241]
 #[test]
 fn without_an_altitude_it_starts_anew_too() {
