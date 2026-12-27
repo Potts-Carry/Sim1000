@@ -65,7 +65,7 @@ pub(super) fn marker(readings: &Readings<'_>, now: Time) -> Option<Marker> {
 }
 
 /// The true airspeed, which needs the Mach number and the temperature of the air outside.
-pub(super) fn true_airspeed(air: &AirData) -> Reading<Knots> {
+pub(crate) fn true_airspeed(air: &AirData) -> Reading<Knots> {
     let Some(range) = TRUE_AIRSPEED_KT else {
         return Reading::no_data();
     };
