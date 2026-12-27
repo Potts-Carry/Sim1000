@@ -8,7 +8,7 @@
 //! Not here yet: the choice of another sensor, what the audio panel says of who transmits, and most of what
 //! the softkeys do. Such a key is there and subdued, as one that does nothing now.
 
-use avionics_base::readings::{AltimeterSetting, PressureUnit, Readings, UnitKind};
+use avionics_base::readings::{AltimeterSetting, Bearing, PressureUnit, Readings, UnitKind};
 use avionics_base::step::Tick;
 use avionics_base::time::Time;
 use avionics_plan::Here;
@@ -56,10 +56,16 @@ pub enum Act {
     SelectedHeading(i8),
     /// Pushes this knob.
     PushHeading,
+    /// Selects this heading, whole degrees from magnetic north: 0 and 360 are both north. More than that
+    /// changes nothing. No bezel does so, but the cockpit of a simulator that tells finished values.
+    SelectHeading(u16),
     /// Turns the large ring of the knob for the selected altitude by so many clicks, to the right positive.
     LargeAltitude(i8),
     /// Turns its small ring.
     SmallAltitude(i8),
+    /// Selects this altitude in feet as it is, for the same cockpits. One that the knob does not reach
+    /// changes nothing.
+    SelectAltitude(i32),
     /// Turns the large ring of the knob that chooses among groups and pages, to the right positive.
     LargeFms(i8),
     /// Turns its small ring.
@@ -159,8 +165,10 @@ impl FlightUnit {
                 Act::PushCourse => self.courses.centre(now, readings),
                 Act::SelectedHeading(clicks) => self.heading = self.heading.turned(clicks),
                 Act::PushHeading => self.take_heading(now, readings),
+                Act::SelectHeading(degrees) => self.select_heading(degrees),
                 Act::LargeAltitude(clicks) => self.turn_altitude(clicks, LARGE),
                 Act::SmallAltitude(clicks) => self.turn_altitude(clicks, SMALL),
+                Act::SelectAltitude(feet) => self.selected.select(feet),
                 Act::LargeFms(_) | Act::SmallFms(_) | Act::PushFms => {
                     self.work_window(act, now, readings, counted);
                 }
@@ -407,6 +415,13 @@ impl FlightUnit {
         let heading = first(readings.heading, UnitKind::Attitude, now).magnetic;
         let present = heading.valid().and_then(SelectedHeading::next_to);
         self.heading = present.unwrap_or(self.heading);
+    }
+
+    fn select_heading(&mut self, degrees: u16) {
+        // A whole turn is no direction of its own.
+        let into = (degrees <= 360).then_some(degrees % 360);
+        let heading = into.and_then(|degrees| SelectedHeading::next_to(Bearing(degrees.into())));
+        self.heading = heading.unwrap_or(self.heading);
     }
 
     /// Turns the selected altitude. The first click is counted from the altitude that is shown.

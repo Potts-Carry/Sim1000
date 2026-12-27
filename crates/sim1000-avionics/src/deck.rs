@@ -237,8 +237,10 @@ impl Deck {
                         | Act::PushCourse
                         | Act::SelectedHeading(_)
                         | Act::PushHeading
+                        | Act::SelectHeading(_)
                         | Act::LargeAltitude(_)
                         | Act::SmallAltitude(_)
+                        | Act::SelectAltitude(_)
                 );
                 multi_function && is_shared
             }

@@ -66,6 +66,17 @@ impl Alerter {
         self.0.turn(by, scale.selectable(), altitude);
     }
 
+    /// Selects this altitude in feet, which starts the alerter anew when it is another one. One that cannot
+    /// be selected changes nothing. Basis: assumed, as the guide knows only the knob.
+    pub(crate) fn select(&mut self, feet: i32) {
+        let [least, greatest] = SELECTABLE;
+        if (least..=greatest).contains(&feet) {
+            // Without an altitude the core counts from zero.
+            let from = self.0.feet().unwrap_or_default();
+            self.0.turn(by(feet.saturating_sub(from)), SELECTABLE, None);
+        }
+    }
+
     /// Goes on to the `altitude` at `now`. Without one the alerter starts anew.
     pub(crate) fn step(&mut self, now: Time, altitude: Option<Feet>) {
         self.0.step(now, altitude);

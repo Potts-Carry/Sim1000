@@ -134,9 +134,9 @@ impl MultiFunctionUnit {
                 Act::FlightPlan => self.turn_plan(now),
                 // The unit of the flight display takes the one, and the deck the other.
                 Act::AltimeterSetting(_) | Act::Radios(_) => Ok(()),
-                Act::SelectedHeading(_) | Act::PushHeading => Ok(()),
+                Act::SelectedHeading(_) | Act::PushHeading | Act::SelectHeading(_) => Ok(()),
                 Act::SelectedCourse(_) | Act::PushCourse => Ok(()),
-                Act::LargeAltitude(_) | Act::SmallAltitude(_) => Ok(()),
+                Act::LargeAltitude(_) | Act::SmallAltitude(_) | Act::SelectAltitude(_) => Ok(()),
             };
             went = went.and(done);
         }
