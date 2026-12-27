@@ -13,8 +13,10 @@ use avionics_plan::{
     PlanRules, ProcedureAirport, UnitNumber,
 };
 
+pub(crate) mod phases;
 pub(crate) mod underway;
 
+pub use phases::Phase;
 pub use underway::Turns;
 
 /// The most points of a plan, those of airways and procedures among them. The core counts legs, and
@@ -74,6 +76,8 @@ pub(crate) struct FlightPlan {
     pub(crate) variation: Variation,
     /// By which it goes from leg to leg.
     pub(crate) turns: Turns,
+    /// The scale of the deviation, once the plan has been flown.
+    scale: Option<phases::CourseScale>,
 }
 
 impl Default for FlightPlan {
@@ -90,6 +94,7 @@ impl FlightPlan {
         changes: 0,
         variation: Variation::NOWHERE,
         turns: Turns::USUAL,
+        scale: None,
     };
 
     pub(crate) const fn navigation(&self) -> &Navigation {
