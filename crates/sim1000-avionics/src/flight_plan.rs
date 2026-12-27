@@ -10,7 +10,7 @@ use avionics_base::command::carry_out;
 use avionics_base::earth::LatLon;
 use avionics_plan::{
     ActiveRemoved, DestinationLeg, Here, Inverting, MissedApproach, PlanCommand, PlanRefusal,
-    PlanRules, ProcedureAirport, UnitNumber,
+    PlanRules, ProcedureAirport, TurnedAirway, UnitNumber,
 };
 
 pub(crate) mod phases;
@@ -36,6 +36,8 @@ pub const RULES: PlanRules = PlanRules {
     // A new approach takes the place of the old one, and its missed approach goes with that. The guide says
     // nothing of one that is flown. Basis: assumed.
     missed_approach: MissedApproach::GoesWithIt,
+    // Its header goes: 02177-03b#s5-5-adding-an-airway-to-a-flight-plan.
+    turned_airway: TurnedAirway::BecomesPoints,
 };
 
 /// A flight plan of this deck, and the leg of it that is flown.
