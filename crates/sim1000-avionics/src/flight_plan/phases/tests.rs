@@ -26,3 +26,19 @@ fn the_scale_goes_over_to_another_phase_along_a_mile() {
         assert_eq!(CourseScale::next(Some(before), start, phase), before);
     }
 }
+
+/// [2: PFD-130, PFD-156]
+#[test]
+fn the_narrow_scale_comes_and_goes_at_once() {
+    let start = LatLon::new(0.0, 0.0);
+    let after = |before, phase| {
+        let before = CourseScale::next(None, start, before);
+        CourseScale::next(Some(before), start, phase).full_nm
+    };
+    for narrow in [Phase::Departure, Phase::MissedApproach] {
+        for (wide, full_nm) in [(Phase::Terminal, 1.0), (Phase::Enroute, 2.0)] {
+            assert!((after(wide, narrow) - 0.3).abs() < 1e-9);
+            assert!((after(narrow, wide) - full_nm).abs() < 1e-9);
+        }
+    }
+}

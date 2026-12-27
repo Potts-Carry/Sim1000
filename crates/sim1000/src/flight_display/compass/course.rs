@@ -76,11 +76,17 @@ pub(super) fn named(canvas: &mut Canvas<'_>, course: &Course) {
     let colour = colour(course.source);
     canvas.text(NAME_AT, NAME.coloured(colour), name(course));
     let phase = course.phase.map(|phase| match phase {
+        Phase::Departure => "DPRT",
         Phase::Terminal => "TERM",
         Phase::Enroute => "ENR",
+        Phase::MissedApproach => "MAPR",
     });
     if let Some(phase) = phase {
         canvas.text(PHASE_AT, NAME.coloured(colour), phase);
+    }
+    // It has no line, and so no distance beside one. That it stands in the place of this one is assumed.
+    if course.is_heading {
+        canvas.text(ACROSS_AT, NAME.coloured(colour), "HDG LEG");
     }
     let is_beyond = course.deviation.is_some_and(|by| by.abs() > 1.0);
     if let Some(distance) = course.across_nm.filter(|_| is_beyond).and_then(across) {
