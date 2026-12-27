@@ -1,0 +1,3 @@
+sim1000-avionics	flight_plan/cues.rs	flown.piece().is_some_and(is_bend) && !is_rest	flown.piece().is_some_and(is_bend)
+sim1000-avionics	flight_plan/cues.rs	if self.navigation.flown()?.row().open {	if false {
+sim1000-avionics	flight_plan/cues.rs	pace.ground_kt(seen.moving.track_deg)	pace.airspeed_kt
