@@ -4,6 +4,7 @@ use avionics_base::memory::Ident;
 use avionics_base::readings::Bearing;
 use sim_glass::Rgba8;
 use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::navigation_status::Ahead;
 
 use super::*;
 use crate::seen::{Seen, Shape, areas, instrument, texts};
@@ -29,10 +30,10 @@ fn shown(seen: &[Seen], colour: Rgba8) -> Vec<String> {
 
 fn at(distance_nm: f64, bearing: f64) -> NavigationStatus {
     NavigationStatus {
-        ahead: Some(Ahead {
-            distance_nm,
-            bearing: Bearing(bearing),
-        }),
+        ahead: Ahead {
+            distance_nm: Some(distance_nm),
+            bearing: Some(Bearing(bearing)),
+        },
         ..NavigationStatus::default()
     }
 }
