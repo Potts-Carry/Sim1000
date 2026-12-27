@@ -81,8 +81,11 @@ impl<O: Observation> Beside<O> {
     /// The same in an aircraft whose engine has been in service for so long.
     #[must_use]
     pub fn with_engine(in_service: Duration) -> Self {
+        let mut deck = Box::<Deck>::default();
+        deck.set_engine_in_service(in_service);
+        deck.set_variation(variation());
         Self {
-            deck: Box::new(Deck::with_engine(in_service).with_variation(variation())),
+            deck,
             events: Events::new(),
             pacer: Pacer::new(0),
             is_aboard: false,
@@ -96,8 +99,8 @@ impl<O: Observation> Beside<O> {
 
     /// The same with these waypoints of the crew.
     #[must_use]
-    pub fn with_user_points(mut self, points: UserPoints) -> Self {
-        *self.deck = std::mem::take(&mut *self.deck).with_user_points(points);
+    pub fn with_user_points(mut self, points: &UserPoints) -> Self {
+        self.deck.take_user_points(points);
         self
     }
 

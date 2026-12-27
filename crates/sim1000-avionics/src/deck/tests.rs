@@ -2,7 +2,10 @@
 // Copyright (C) 2026 Fang Luo
 extern crate std;
 
+mod copy;
+
 use core::num::NonZeroU8;
+use std::boxed::Box;
 use std::vec::Vec;
 
 use avionics_base::earth::LatLon;
@@ -71,6 +74,12 @@ fn with(deck: &mut Deck, now: &mut Time, supply: Reading<Volts>) -> Option<(&'st
     deck.step(*now, handed, &[softkey(2)]).unwrap();
     let running = deck.flight_display();
     running.map(|_| (first_label(deck), steps(deck)))
+}
+
+fn copy_of(deck: &Deck) -> Box<Deck> {
+    let mut copy = Box::<Deck>::default();
+    copy.copy_from(deck);
+    copy
 }
 
 #[test]
@@ -172,12 +181,12 @@ fn the_same_flight_comes_out_the_same_and_a_copy_goes_on_alike() {
     let now = fly(&mut one, Time::START);
     assert_eq!(fly(&mut other, Time::START), now);
     assert_eq!(one, other);
-    let kept = one.clone();
+    let kept = copy_of(&one);
     fly(&mut one, now);
-    assert_ne!(one, kept);
+    assert!(one != *kept);
     let mut again = kept;
     fly(&mut again, now);
-    assert_eq!(one, again);
+    assert!(one == *again);
 }
 
 #[test]
@@ -185,12 +194,12 @@ fn a_step_that_does_not_follow_changes_nothing() {
     let events = Events::new();
     let mut deck = Deck::default();
     let now = go_on(&mut deck, Time::START, 3, &events);
-    let before = deck.clone();
+    let before = copy_of(&deck);
     let nothing = Readings::NONE;
     let handed = HandedOver::new(events.last(), &nothing);
     let refused = deck.step(now, handed, &[softkey(2)]);
     assert!(matches!(refused, Err(DeckError::Step(_))));
-    assert_eq!(deck, before);
+    assert!(deck == *before);
 }
 
 #[test]
@@ -201,11 +210,11 @@ fn what_was_measured_before_an_event_is_not_taken() {
     let old = events.last();
     let event = events.happen(now, Of::Deck, Happening::Rewind);
     deck.hear(&event).unwrap();
-    let before = deck.clone();
+    let before = copy_of(&deck);
     let nothing = Readings::NONE;
     let refused = deck.step(now.after(STEP), HandedOver::new(old, &nothing), &[]);
     assert!(matches!(refused, Err(DeckError::HandedOver(_))));
-    assert_eq!(deck, before);
+    assert!(deck == *before);
     go_on(&mut deck, now, 1, &events);
     // A clock that was set back is followed.
     let event = events.happen(Time::START, Of::Deck, Happening::ClockSet);
@@ -215,7 +224,8 @@ fn what_was_measured_before_an_event_is_not_taken() {
 
 #[test]
 fn the_age_of_the_engine_goes_on_from_what_it_was() {
-    let mut deck = Deck::with_engine(Duration::from_secs(3_600));
+    let mut deck = Deck::default();
+    deck.set_engine_in_service(Duration::from_secs(3_600));
     let mut events = Events::default();
     let engine = |now| {
         let turns = Engine {
@@ -424,7 +434,8 @@ fn a_new_deck_gets_the_waypoints_that_are_not_temporary() {
     let first = points.all()[0];
     // Its name is taken.
     assert!(!points.add(first));
-    let deck = Deck::default().with_user_points(points);
+    let mut deck = Deck::default();
+    deck.take_user_points(&points);
     assert_eq!(deck.user_points().all(), [first]);
 }
 

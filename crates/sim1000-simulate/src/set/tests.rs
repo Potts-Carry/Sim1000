@@ -13,6 +13,7 @@ use super::*;
 use crate::sensed::tests::{AIR, LIES, fly as step_at, run_engine, shown, transponder};
 
 mod receivers;
+mod stack;
 
 /// Takes `steps` steps of a level flight in which the pressure falls.
 pub(crate) fn fly(set: &mut Set, steps: u32) {
@@ -68,6 +69,7 @@ fn a_flight_that_is_taken_back_goes_on_and_is_heard_of_once() {
         fly(&mut back, 1);
         assert!(back.heard > last);
         last = back.heard;
+        assert_eq!(back.clone().heard, last);
         fly(&mut back, 4);
         assert_eq!(back.heard, last);
         assert_eq!(steps(&back), 8, "no step is refused");
@@ -155,7 +157,7 @@ fn the_waypoints_of_the_crew_outlast_the_set() {
             comment: Comment::EMPTY,
             is_temporary,
         }));
-        *set.deck = Deck::default().with_user_points(points);
+        set.deck.take_user_points(&points);
     };
     add(&mut set, "A", false);
     run_engine(&mut set, 20, 2_300.0);
