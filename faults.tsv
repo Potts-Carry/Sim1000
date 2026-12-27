@@ -1,0 +1,32 @@
+sim1000-avionics	navigation_map.rs	feet / FEET_A_MILE	feet / 6_000.0
+sim1000-avionics	navigation_map.rs	nose.0 + east.0	nose.0 - east.0
+sim1000-avionics	navigation_map.rs	point.kind == PointKind::User	point.kind != PointKind::User
+sim1000-avionics	navigation_map.rs	is_joined: has_before	is_joined: true
+sim1000-avionics	navigation_map.rs	has_before = end.is_some();	has_before = true;
+sim1000-avionics	navigation_map.rs	active.leg().id() == leg.id()	active.leg().id() != leg.id()
+sim1000-avionics	navigation_map.rs	flown_from: active.and_then(avionics_plan::ActiveLeg::from)	flown_from: None
+sim1000-avionics	navigation_map.rs	*reach == USUAL	*reach == Reach::Miles(50.0)
+sim1000-avionics	navigation_map.rs	.min(last)	.min(26)
+sim1000-avionics	navigation_map.rs	saturating_add_signed(clicks.into())	wrapping_add_signed(clicks.into())
+sim1000-avionics	multi_function_unit.rs	(self.shown.page == NAVIGATION_MAP).then(map)	Some(map())
+sim1000	multi_function_display/navigation_map.rs	if let Some(at) = map.at	if let Some(at) = map.at.or(map.flown_from)
+sim1000	multi_function_display/navigation_map.rs	point.is_joined && !point.is_active	!point.is_active
+sim1000	multi_function_display/navigation_map.rs	point.is_joined && !point.is_active	point.is_joined
+sim1000	multi_function_display/navigation_map.rs	(ACTIVE, MAGENTA)	(ACTIVE, WHITE)
+sim1000	multi_function_display/navigation_map.rs	(OTHER, WHITE)	(OTHER, MAGENTA)
+sim1000	multi_function_display/navigation_map.rs	others.chain(active)	others
+sim1000	multi_function_display/navigation_map.rs	if point.is_of_crew {	if !point.is_of_crew {
+sim1000	multi_function_display/navigation_map.rs	map.reach.nm() * MILE_M, radius	map.reach.nm() * MILE_M, radius * 2.0
+sim1000	multi_function_display/navigation_map.rs	nose_deg.to_radians()	-nose_deg.to_radians()
+sim1000	multi_function_display/navigation_map.rs	(feet, "FT")	(feet, "NM")
+sim1000	multi_function_display/navigation_map.rs	canvas.disc(MIDDLE, 18.5, LABEL);	
+sim1000	multi_function_display/navigation_map.rs	"NO GPS POSITION"	""
+sim1000	multi_function_display/navigation_map/lines.rs	if long <= 0.0 || away	if away
+sim1000	multi_function_display/navigation_map/lines.rs	away > long / 2.0 + sees_nm	away > sees_nm
+sim1000	multi_function_display/navigation_map/lines.rs	away > long / 2.0 + sees_nm	false
+sim1000	multi_function_display/navigation_map/lines.rs	const HALVED: u32 = 13;	const HALVED: u32 = 3;
+sim1000	multi_function_display/navigation_map/lines.rs	beside > BESIDE && halved < HALVED	false
+sim1000	multi_function_display/navigation_map/lines.rs	window.inset(-wide)	window.inset(40.0)
+sim1000	multi_function_display/navigation_map/lines.rs	} else if room < 0.0 {	} else if false {
+sim1000	multi_function_display/navigation_map/lines.rs	enters < leaves	true
+sim1000-cockpit	hands.rs	Act::Range(near(clicks))	Act::Range(-near(clicks))
