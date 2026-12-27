@@ -1,0 +1,1 @@
+sim1000-avionics	plan_work.rs	None | Some(Progress::Next | Progress::Ahead) => true,	None | Some(Progress::Next) => true, Some(Progress::Ahead) => false,
