@@ -189,3 +189,21 @@ fn the_deck_is_as_large_as_it_says() {
     let bytes = size_of::<crate::deck::Deck>();
     assert!((140_000..145_000).contains(&bytes), "{bytes}");
 }
+
+#[test]
+fn sizes_for_a_look() {
+    use avionics_base::legs::Flown;
+    let all = [
+        ("deck", size_of::<crate::deck::Deck>()),
+        ("plan", size_of::<FlightPlan>()),
+        ("legs", size_of::<Plan<LEGS>>()),
+        ("leg", size_of::<avionics_plan::PlanLeg>()),
+        ("flown", size_of::<Option<Flown>>()),
+        ("active", size_of::<avionics_plan::ActiveLeg>()),
+        ("points", size_of::<crate::user_points::UserPoints>()),
+        ("mfd", size_of::<crate::multi_function_unit::MultiFunctionUnit>()),
+        ("mfd shown", size_of::<crate::multi_function_display::MultiFunctionDisplay>()),
+        ("pfd shown", size_of::<crate::flight_display::FlightDisplay>()),
+    ];
+    panic!("SIZES {all:?}");
+}
