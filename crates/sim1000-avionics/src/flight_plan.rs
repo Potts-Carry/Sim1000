@@ -13,9 +13,11 @@ use avionics_plan::{
     PlanRules, ProcedureAirport, UnitNumber,
 };
 
+pub(crate) mod held;
 pub(crate) mod phases;
 pub(crate) mod underway;
 
+pub use held::Held;
 pub use phases::Phase;
 pub use underway::Turns;
 
@@ -78,6 +80,10 @@ pub(crate) struct FlightPlan {
     pub(crate) turns: Turns,
     /// The scale of the deviation, once the plan has been flown.
     scale: Option<phases::CourseScale>,
+    /// The aircraft at the last step. None without a place, or a direction in which it moves.
+    seen: Option<held::Seen>,
+    /// The course that the crew has selected last.
+    selected: Option<u16>,
 }
 
 impl Default for FlightPlan {
@@ -95,6 +101,8 @@ impl FlightPlan {
         variation: Variation::NOWHERE,
         turns: Turns::USUAL,
         scale: None,
+        seen: None,
+        selected: None,
     };
 
     pub(crate) const fn navigation(&self) -> &Navigation {

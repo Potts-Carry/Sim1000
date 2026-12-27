@@ -10,7 +10,7 @@ use avionics_base::memory::Ident;
 use avionics_base::readings::{Bearing, Degrees};
 use avionics_plan::{Here, PlanLeg};
 
-use crate::flight_plan::Navigation;
+use crate::flight_plan::{FlightPlan, Navigation};
 
 /// What is flown now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,6 +19,8 @@ pub enum Leg {
     Direct(Ident),
     /// From one waypoint to the next.
     Between(Ident, Ident),
+    /// Along this course to or from a waypoint, which the crew has selected, from 1 to 360 degrees.
+    Selected(u16, Ident),
 }
 
 /// The way to the next waypoint, as far as it is known.
@@ -43,11 +45,12 @@ pub struct NavigationStatus {
 
 impl NavigationStatus {
     /// What there is to say with the aircraft `here`, where magnetic north lies `east` of true north.
-    pub(crate) fn of(navigation: &Navigation, here: Here, east: Option<Degrees>) -> Self {
+    pub(crate) fn of(plan: &FlightPlan, here: Here, east: Option<Degrees>) -> Self {
+        let navigation = plan.navigation();
         let figures = navigation.to_active(here).unwrap_or_default();
         let bearing = figures.course_deg.zip(east);
         Self {
-            leg: leg(navigation),
+            leg: selected(plan).or_else(|| leg(navigation)),
             ahead: Ahead {
                 distance_nm: figures.nm,
                 bearing: bearing.map(|(deg, east)| Bearing(wrap_360(deg - east.0))),
@@ -55,6 +58,12 @@ impl NavigationStatus {
             dead_reckoning: false,
         }
     }
+}
+
+/// The waypoint while the crew selects the course.
+fn selected(plan: &FlightPlan) -> Option<Leg> {
+    let to = plan.navigation().active()?.leg().ends_at()?.ident;
+    Some(Leg::Selected(plan.selected()?, to))
 }
 
 /// The active leg. There is none for a kind that is not here yet, and for one that ends at no waypoint.
