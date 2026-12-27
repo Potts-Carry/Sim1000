@@ -13,10 +13,10 @@ use core::time::Duration;
 use avionics_base::readings::{self, Airframe, Readings, Unit, UnitKind};
 use avionics_base::time::Time;
 use avionics_base::transponder::{Code, Mode, Squawk, Working};
+use avionics_base::tuning::{ON_ITS_WAY, PATIENCE};
 
 use crate::softkeys::levels::KeyState;
 use crate::softkeys::{Key, Kind};
-use crate::tuning::{ON_ITS_WAY, PATIENCE};
 use crate::unit::told;
 
 /// The level with the modes.

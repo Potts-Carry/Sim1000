@@ -10,7 +10,7 @@ use avionics_base::command::carry_out;
 use avionics_base::earth::LatLon;
 use avionics_plan::{
     ActiveRemoved, DestinationLeg, Here, Inverting, MissedApproach, PlanCommand, PlanRefusal,
-    PlanRules, ProcedureAirport, UnitNumber, TurnedAirway,
+    PlanRules, ProcedureAirport, TurnedAirway, UnitNumber,
 };
 
 pub(crate) mod phases;

@@ -3,6 +3,7 @@
 //! The radios as the bars at the top of both displays show them.
 
 use avionics_base::memory::Ident;
+pub use avionics_base::tuning::Frequencies;
 
 /// One of the two radios of a kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -12,15 +13,6 @@ pub enum Which {
     First,
     /// The lower one.
     Second,
-}
-
-/// What a radio is tuned to, in kilohertz as the channel is named: 118.005 is 118005.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Frequencies {
-    /// The one it works on.
-    pub active: u32,
-    /// The one that the transfer key puts in its place.
-    pub standby: u32,
 }
 
 /// The radios of a kind. The default is two that have told nothing yet.
