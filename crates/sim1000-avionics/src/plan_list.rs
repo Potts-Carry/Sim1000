@@ -2,17 +2,20 @@
 // Copyright (C) 2026 Fang Luo
 //! The list of the active flight plan, of which a display shows so many lines at a time.
 //!
-//! Not here yet: procedures and airways, altitudes and the cursor.
+//! Not here yet: procedures and airways, and altitudes. The cursor stands on no heading, and not where
+//! the plan begins and ends while it has no airport there: nothing here knows one yet.
 
 use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::memory::Ident;
-use avionics_base::readings::{Bearing, Readings, UnitKind};
+use avionics_base::readings::{Bearing, Readings};
 use avionics_base::time::Time;
 use avionics_plan::{Here, Part, Progress};
 use avionics_systems::selected::SelectedHeading;
 
+use crate::engine_strip::{Counted, is_dark};
 use crate::flight_plan::{FlightPlan, Navigation, Variation};
-use crate::unit::told;
+use crate::plan_work::{PlanWindow, PlanWork, Spot};
+use crate::user_page::here;
 
 /// How the leg to a point is flown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -81,13 +84,26 @@ pub struct PlanList<const LINES: usize> {
     pub all: usize,
     /// The active leg. Its lines are counted from the first of the list, and need not be among those shown.
     pub active: Option<ActiveLines>,
+    /// The cursor, while it is on. Its line is among those shown.
+    pub cursor: Option<ListCursor>,
+    /// What the crew enters or is asked over the list.
+    pub window: Option<PlanWindow>,
+}
+
+/// The cursor of the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ListCursor {
+    /// Its line, counted from the first of the list. What is entered comes above it.
+    pub line: usize,
+    /// It is in the dark half of its flashing.
+    pub is_dark: bool,
 }
 
 /// What a line is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Heading(Part),
-    Room,
+    Room(Part),
     /// The leg at this place of the plan.
     Leg(usize),
 }
@@ -103,8 +119,25 @@ fn kinds(navigation: &Navigation) -> impl Iterator<Item = Kind> {
         let has_room = places.is_empty() || part == Part::Enroute;
         core::iter::once(Kind::Heading(part))
             .chain(places.map(Kind::Leg))
-            .chain(has_room.then_some(Kind::Room))
+            .chain(has_room.then_some(Kind::Room(part)))
     })
+}
+
+/// What the cursor can stand on at a line.
+fn spot(navigation: &Navigation, kind: Kind) -> Option<Spot> {
+    match kind {
+        Kind::Leg(place) => {
+            let leg = navigation.plan().legs().get(place);
+            leg.map(|leg| Spot::Leg(leg.id()))
+        }
+        Kind::Room(part) => (part == Part::Enroute).then_some(Spot::Room),
+        Kind::Heading(_) => None,
+    }
+}
+
+/// Every line on which the cursor can stand, from the top.
+pub(crate) fn spots(navigation: &Navigation) -> impl Iterator<Item = Spot> {
+    kinds(navigation).filter_map(|kind| spot(navigation, kind))
 }
 
 /// The line above the points of `part`.
@@ -129,18 +162,27 @@ fn magnetic(true_deg: f64, east_deg: f64) -> Option<u16> {
 }
 
 impl<const LINES: usize> PlanList<LINES> {
-    /// The list at `now`, by what the sensors say.
-    pub(crate) fn now(plan: &FlightPlan, readings: &Readings<'_>, now: Time) -> Self {
-        let position = told(readings.position, UnitKind::SatelliteReceiver, 1, now);
+    /// The list at `now`, by what the sensors say, with what the crew does there.
+    pub(crate) fn now(
+        counted: &Counted,
+        readings: &Readings<'_>,
+        now: Time,
+        work: &PlanWork,
+    ) -> Self {
         let here = Here {
-            at: position.place(),
+            at: here(readings, now),
         };
-        Self::of(plan, here)
+        let (cursor, is_dark) = (work.spot(counted.plan.navigation()), is_dark(now));
+        Self {
+            window: work.window(&counted.points, is_dark),
+            ..Self::of(&counted.plan, here, cursor, is_dark)
+        }
     }
 
-    /// The list as it stands with the aircraft `here`. As far as the list goes on above and below, the active leg stands in the middle: so it does in
-    /// two figures, and that it always does is assumed.
-    fn of(plan: &FlightPlan, here: Here) -> Self {
+    /// The list as it stands with the aircraft `here`. As far as the list goes on above and below, the
+    /// active leg stands in the middle: so it does in two figures, and that it always does is assumed. From
+    /// there it moves no further than the cursor needs it to, which is assumed too.
+    pub(crate) fn of(plan: &FlightPlan, here: Here, cursor: Option<Spot>, is_dark: bool) -> Self {
         let (navigation, variation) = (plan.navigation(), plan.variation);
         let plan = navigation.plan();
         let line_of = |place: usize| kinds(navigation).position(|kind| kind == Kind::Leg(place));
@@ -156,12 +198,19 @@ impl<const LINES: usize> PlanList<LINES> {
         let half = LINES.saturating_sub(1) / 2;
         let above = active.map_or(0, |active| active.to.saturating_sub(half));
         let above = above.min(all.saturating_sub(LINES));
+        let is_there = |kind: Kind| cursor.is_some() && spot(navigation, kind) == cursor;
+        let line = kinds(navigation).position(is_there);
+        let cursor = line.map(|line| ListCursor { line, is_dark });
+        let above = line.map_or(above, |line| {
+            let least = line.saturating_add(1).saturating_sub(LINES);
+            above.max(least).min(line)
+        });
 
         let mut lines = [None; LINES];
         for (line, kind) in lines.iter_mut().zip(kinds(navigation).skip(above)) {
             *line = Some(match kind {
                 Kind::Heading(part) => heading(navigation, part),
-                Kind::Room => Line::Room,
+                Kind::Room(_) => Line::Room,
                 Kind::Leg(place) => Line::Point(point(navigation, place, here, variation)),
             });
         }
@@ -172,6 +221,8 @@ impl<const LINES: usize> PlanList<LINES> {
             above,
             all,
             active,
+            cursor,
+            window: None,
         }
     }
 }

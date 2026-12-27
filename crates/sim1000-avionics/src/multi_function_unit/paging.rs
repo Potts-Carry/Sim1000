@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! From one page of the multi-function display to another.
+
+use avionics_base::time::Time;
+
+use super::{MultiFunctionUnit, is_installed};
+use crate::deck::DeckError;
+use crate::multi_function_display::PageNames;
+use crate::pages::{Group, PagesError, Title, pages};
+use crate::softkeys::page_with_keys;
+
+impl MultiFunctionUnit {
+    /// Goes so many groups to the right, to the first page there. After the last group there is none.
+    /// Basis: assumed; the original does not say what lies beyond the last one, nor which page of a group comes.
+    pub(super) fn go_to_group(&mut self, clicks: i8, now: Time) -> Result<(), DeckError> {
+        let mut groups = Group::ALL.iter();
+        let place = groups.position(|group| *group == self.shown.group);
+        let last = Group::ALL.len().saturating_sub(1);
+        let to = moved(place.unwrap_or_default(), clicks, last);
+        match Group::ALL.get(to) {
+            Some(group) if *group != self.shown.group => self.open(self.first(*group)?, now),
+            _ => Ok(()),
+        }
+    }
+
+    /// Goes so many pages down the list. After the last page there is none. Basis: assumed, as that of
+    /// the groups.
+    pub(super) fn go_to_page(&mut self, clicks: i8, now: Time) -> Result<(), DeckError> {
+        let mut place = 0;
+        let mut last = 0;
+        for (number, page) in pages(self.shown.group, is_installed)?.enumerate() {
+            if page?.page == self.shown.page {
+                place = number;
+            }
+            last = number;
+        }
+        let to = moved(place, clicks, last);
+        match pages(self.shown.group, is_installed)?.nth(to) {
+            Some(page) => self.open(Some(page?), now),
+            None => Ok(()),
+        }
+    }
+
+    /// The first page of a group.
+    pub(super) fn first(&self, group: Group) -> Result<Option<Title<'static>>, PagesError> {
+        pages(group, is_installed)?.next().transpose()
+    }
+
+    /// Opens a page with the first level of its softkeys. The page that is open stays as it is.
+    pub(super) fn open(
+        &mut self,
+        page: Option<Title<'static>>,
+        now: Time,
+    ) -> Result<(), DeckError> {
+        let Some(to) = page else {
+            return Ok(());
+        };
+        if self.shown.page != to.page {
+            self.cursor = None;
+            self.user.leave();
+            self.plan.leave();
+        }
+        if self.shown.group != Group::FlightPlan && to.group == Group::FlightPlan {
+            self.before_plan = self.first_title(self.shown.group, self.shown.page)?;
+        }
+        self.shown.group = to.group;
+        self.shown.page = to.page;
+        self.shown.title = to.title;
+        self.levels
+            .turn_to(page_with_keys(to.group.name(), to.page)?, now);
+        Ok(())
+    }
+
+    /// The first title of a page.
+    fn first_title(&self, group: Group, page: &str) -> Result<Option<Title<'static>>, PagesError> {
+        let is_it =
+            |title: &Result<Title<'_>, _>| title.as_ref().map_or(true, |title| title.page == page);
+        pages(group, is_installed)?.find(is_it).transpose()
+    }
+
+    /// The names of the pages of the group.
+    pub(super) fn names(&self) -> Result<PageNames, PagesError> {
+        let mut names = PageNames::default();
+        for (page, name) in pages(self.shown.group, is_installed)?.zip(&mut names) {
+            *name = Some(page?.page);
+        }
+        Ok(names)
+    }
+}
+
+/// `clicks` from `place`, but not beyond the first and the `last`.
+fn moved(place: usize, clicks: i8, last: usize) -> usize {
+    place.saturating_add_signed(isize::from(clicks)).min(last)
+}

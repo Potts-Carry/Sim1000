@@ -11,8 +11,8 @@ use avionics_base::readings::{
 use avionics_base::time::{STEP, Time};
 
 use super::*;
+use crate::engine_strip::Counted;
 use crate::unit::{Act, FlightUnit};
-use crate::utility::Utility;
 
 fn is<Q: Quantity>(value: f64) -> Reading<Q> {
     Reading::measured(value, Range::new(value - 1.0, value + 1.0).unwrap())
@@ -32,9 +32,9 @@ fn wind(flown: Flown) -> Option<Wind> {
 /// Presses softkeys one after the other.
 fn after(labels: &[&str], readings: &Readings<'_>) -> FlightUnit {
     let mut unit = FlightUnit::new(Time::START);
-    let mut utility = Utility::default();
+    let mut counted = Counted::default();
     let mut now = Time::START;
-    unit.step(now, readings, &mut utility, []).unwrap();
+    unit.step(now, readings, &mut counted, []).unwrap();
     for label in labels {
         now = now.after(STEP);
         let keys = unit.shown().softkeys;
@@ -43,7 +43,7 @@ fn after(labels: &[&str], readings: &Readings<'_>) -> FlightUnit {
             (key.label == *label).then_some(slot)
         });
         let act = Act::Softkey(slot.unwrap());
-        unit.step(now, readings, &mut utility, [act]).unwrap();
+        unit.step(now, readings, &mut counted, [act]).unwrap();
     }
     unit
 }

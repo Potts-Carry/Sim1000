@@ -8,10 +8,11 @@ use std::vec::Vec;
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 
+use crate::engine_strip::Counted;
 use crate::messages::Came;
 use crate::softkeys::levels::{Look, Softkey};
 use crate::unit::{Act, FlightUnit};
-use crate::utility::{Kind, Utility, Words};
+use crate::utility::{Kind, Words};
 
 const SECOND: Duration = Duration::from_secs(1);
 const HALF: Duration = Duration::from_millis(500);
@@ -20,7 +21,7 @@ const ALERTS: Act = Act::Softkey(12);
 /// The unit of the flight display, and messages of which each comes a second after the one before.
 struct Tried {
     unit: FlightUnit,
-    utility: Utility,
+    counted: Counted,
     now: Time,
 }
 
@@ -34,8 +35,8 @@ fn number(came: &Came) -> usize {
 
 impl Tried {
     fn with(messages: &[&str]) -> Self {
-        let mut utility = Utility::default();
-        let scheduler = &mut utility.messages_mut().scheduler;
+        let mut counted = Counted::default();
+        let scheduler = &mut counted.utility.messages_mut().scheduler;
         for (number, words) in messages.iter().enumerate() {
             scheduler.say(number, Words::new(words).unwrap());
             scheduler.set(number, |set| {
@@ -45,7 +46,7 @@ impl Tried {
         }
         Self {
             unit: FlightUnit::new(Time::START),
-            utility,
+            counted,
             now: Time::START,
         }
     }
@@ -53,10 +54,14 @@ impl Tried {
     /// Goes on by half a second, with these hands on the display.
     fn after(&mut self, acts: &[Act]) {
         self.now = self.now.after(HALF);
-        self.utility.messages_mut().scheduler.step(HALF, None);
+        self.counted
+            .utility
+            .messages_mut()
+            .scheduler
+            .step(HALF, None);
         let acts = acts.iter().copied();
         let nothing = Readings::NONE;
-        let went = self.unit.step(self.now, &nothing, &mut self.utility, acts);
+        let went = self.unit.step(self.now, &nothing, &mut self.counted, acts);
         went.unwrap();
     }
 
@@ -105,7 +110,7 @@ fn a_message_calls_is_acknowledged_and_goes_with_the_window() {
     assert_eq!(tried.window(), Some(([].into(), 0)));
     assert_eq!(tried.key(), ("Alerts", Look::Marked));
     assert_eq!(
-        tried.utility.messages_mut().scheduler.shown()[0].words,
+        tried.counted.utility.messages_mut().scheduler.shown()[0].words,
         "CALL"
     );
 }
@@ -126,7 +131,16 @@ fn a_message_that_comes_while_the_window_is_open_is_not_deleted_unread() {
     assert_eq!(tried.key().0, "Alerts");
     tried.after(&[ALERTS]);
     assert_eq!(tried.window(), None);
-    assert_eq!(tried.utility.messages_mut().scheduler.came().count(), 0);
+    assert_eq!(
+        tried
+            .counted
+            .utility
+            .messages_mut()
+            .scheduler
+            .came()
+            .count(),
+        0
+    );
 }
 
 /// [2: ANN-006]

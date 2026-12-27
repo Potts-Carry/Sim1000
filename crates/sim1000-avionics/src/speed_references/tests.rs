@@ -8,10 +8,10 @@ use std::string::String;
 use std::vec::Vec;
 
 use super::*;
+use crate::engine_strip::Counted;
 use crate::flight_display::FlightDisplay;
 use crate::softkeys::levels::Look;
 use crate::unit::{Act, FlightUnit};
-use crate::utility::Utility;
 
 mod flight_id;
 mod menu;
@@ -25,8 +25,8 @@ fn after(acts: &[Act]) -> FlightDisplay {
     let mut unit = FlightUnit::new(Time::START);
     // Before its first step a display shows nothing.
     for act in std::iter::once(None).chain(acts.iter().copied().map(Some)) {
-        let mut utility = Utility::default();
-        unit.step(Time::START, &Readings::NONE, &mut utility, act)
+        let mut counted = Counted::default();
+        unit.step(Time::START, &Readings::NONE, &mut counted, act)
             .unwrap();
     }
     *unit.shown()

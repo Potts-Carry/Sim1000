@@ -5,7 +5,6 @@ use avionics_base::time::Time;
 use sim1000_avionics::engine_strip::{Counted, Pointer};
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
 use sim1000_avionics::unit::{Act, FlightUnit};
-use sim1000_avionics::utility::Utility;
 
 use super::*;
 
@@ -32,7 +31,7 @@ fn only_what_changes_is_told() {
     unit.step(
         now,
         &nothing,
-        &mut Utility::default(),
+        &mut Counted::default(),
         [Act::AltimeterSetting(1)],
     )
     .unwrap();

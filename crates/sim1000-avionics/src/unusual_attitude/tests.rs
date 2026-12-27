@@ -8,9 +8,9 @@ use avionics_base::readings::{Message, Quantity, Range, Reading, Readings, UnitK
 use avionics_base::time::{STEP, Time};
 
 use super::*;
+use crate::engine_strip::Counted;
 use crate::softkeys::levels::{Look, Softkey};
 use crate::unit::{Act, FlightUnit};
-use crate::utility::Utility;
 
 #[test]
 fn a_part_has_one_of_four_fates() {
@@ -109,9 +109,9 @@ impl Flight {
             attitude: &lies,
             ..Readings::NONE
         };
-        let mut utility = Utility::default();
+        let mut counted = Counted::default();
         self.unit
-            .step(self.now, &readings, &mut utility, act)
+            .step(self.now, &readings, &mut counted, act)
             .unwrap();
     }
 

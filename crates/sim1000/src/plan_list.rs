@@ -6,13 +6,18 @@ use avionics_base::memory::Ident;
 use sim_glass::{Align, Canvas, Rect, Rgba8, Text, pt};
 use sim1000_avionics::plan_list::{ActiveLines, Line, PlanList, Point, Stands};
 
-use crate::colours::{CYAN, MAGENTA, WHITE};
+use crate::colours::{BLACK, CYAN, MAGENTA, WHITE};
+use crate::entry::LIT;
 
 /// Where a point can be entered, and what stands for a value that nobody knows or needs.
 const ROOM: &str = "______";
 const NO_COURSE: &str = "___";
 const NO_DISTANCE: &str = "____";
 const NO_ALTITUDE: &str = "_____";
+
+/// How far the triangle of a new point begins before the names, and how much of a line it is above the middle.
+/// Measured in 02177-03b#fig-5-42, which shows the page; that it is so in the window too is assumed.
+const INSERTION: [f32; 2] = [8.4, 0.39];
 
 /// The colour of the scroll bar.
 pub(crate) const BAR_COLOUR: Rgba8 = Rgba8::rgb(180, 186, 188);
@@ -54,8 +59,14 @@ pub(crate) fn draw<const LINES: usize>(
 ) {
     let [x, y] = places.name;
     canvas.text(pt(x, y), places.names, &name(shown.ends.each_ref()));
-    let mut y = places.first;
-    for line in shown.lines.iter().flatten() {
+    let cursor = shown.cursor;
+    for (number, line) in shown.lines.iter().flatten().enumerate() {
+        let y = places.first + places.pitch * number as f32;
+        let its = cursor.filter(|cursor| cursor.line == shown.above + number);
+        if its.is_some() {
+            insertion(canvas, places, y);
+        }
+        let is_lit = its.is_some_and(|cursor| !cursor.is_dark);
         match line {
             Line::Heading {
                 name,
@@ -70,10 +81,9 @@ pub(crate) fn draw<const LINES: usize>(
                 let [x, width] = places.heading;
                 canvas.text_within(pt(x, y), places.names, width, &heading);
             }
-            Line::Room => canvas.text(pt(places.point, y), places.names, ROOM),
-            Line::Point(point) => leg(canvas, places, y, point),
+            Line::Room => entry(canvas, places, y, ROOM, (CYAN, is_lit)),
+            Line::Point(point) => leg(canvas, places, y, point, is_lit),
         }
-        y += places.pitch;
     }
     if let Some(active) = shown.active {
         bracket(canvas, places, [shown.above, LINES], active);
@@ -87,8 +97,33 @@ fn name(ends: [&Option<Ident>; 2]) -> String {
     format!("{from} / {to}")
 }
 
+/// The small triangle that says where a new point goes: above the line of the cursor.
+fn insertion(canvas: &mut Canvas<'_>, places: &Places, y: f32) {
+    let [aside, up] = INSERTION;
+    let (x, y) = (places.point - aside, y - places.pitch * up);
+    let corners = [pt(x, y - 4.5), pt(x + 4.0, y), pt(x, y + 4.5)];
+    canvas.polygon(&corners, CYAN);
+}
+
+/// The name at the left of a line. Under the cursor it is dark, and its colour is that of the ground.
+fn entry(
+    canvas: &mut Canvas<'_>,
+    places: &Places,
+    y: f32,
+    name: &str,
+    (colour, is_lit): (Rgba8, bool),
+) {
+    if is_lit {
+        let wide = canvas.width(places.names, name) + 4.0;
+        let ground = Rect::new(places.point - 2.0, y - LIT / 2.0, wide, LIT);
+        canvas.fill(ground, colour);
+    }
+    let colour = if is_lit { BLACK } else { colour };
+    canvas.text(pt(places.point, y), places.names.coloured(colour), name);
+}
+
 /// A point with the course and the length of its leg.
-fn leg(canvas: &mut Canvas<'_>, places: &Places, y: f32, point: &Point) {
+fn leg(canvas: &mut Canvas<'_>, places: &Places, y: f32, point: &Point, is_lit: bool) {
     let is_active = point.stands == Stands::Active;
     let [name, value] = if is_active {
         [MAGENTA; 2]
@@ -96,11 +131,7 @@ fn leg(canvas: &mut Canvas<'_>, places: &Places, y: f32, point: &Point) {
         [CYAN, WHITE]
     };
     if let Some(ident) = &point.ident {
-        canvas.text(
-            pt(places.point, y),
-            places.names.coloured(name),
-            ident.as_str(),
-        );
+        entry(canvas, places, y, ident.as_str(), (name, is_lit));
     }
     if point.stands == Stands::First {
         return;

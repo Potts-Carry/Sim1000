@@ -12,6 +12,7 @@ mod flight_id;
 pub(crate) mod flight_plan;
 mod missing;
 mod navigation_status;
+mod plan_window;
 mod references;
 mod speeds;
 mod tape;
@@ -141,7 +142,7 @@ fn lower_right(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
     } else if let Some(window) = &shown.references {
         references::draw(canvas, shown, window);
     } else if let Some(plan) = &shown.plan {
-        flight_plan::draw(canvas, plan);
+        plan_window::draw(canvas, plan);
     } else if !shown.is_unusual {
         timer::at_foot(canvas, shown.clocks.timer.time);
     }

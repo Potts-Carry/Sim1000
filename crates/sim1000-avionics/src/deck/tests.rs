@@ -433,7 +433,7 @@ fn a_new_deck_gets_the_waypoints_that_are_not_temporary() {
 fn the_plan_is_lost_when_both_displays_are_dark() {
     let mut deck = Deck::default();
     let two_points = &crate::flight_plan::tests::two_points;
-    deck.plan.change(two_points).unwrap();
+    deck.counted.plan.change(two_points).unwrap();
     let mut now = Time::START;
     let legs = |deck: &Deck| deck.navigation().plan().legs().len();
     let mut supply = |deck: &mut Deck, [flight, multi_function]: [f64; 2]| {

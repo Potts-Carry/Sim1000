@@ -17,6 +17,8 @@ fn told(lines: [Option<Line>; PLAN_LINES], all: usize, active: Option<ActiveLine
         above: 0,
         all,
         active,
+        cursor: None,
+        window: None,
     };
     let shown = MultiFunctionDisplay {
         plan: Some(plan),
