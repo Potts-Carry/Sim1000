@@ -1,0 +1,8 @@
+sim1000-avionics	unit.rs	(degrees <= 360)	(degrees <= 720)
+sim1000-avionics	unit.rs	heading.unwrap_or(self.heading);\n    }\n\n    /// Turns	heading.unwrap_or(SelectedHeading::NORTH);\n    }\n\n    /// Turns
+sim1000-avionics	unit.rs	Act::SelectAltitude(feet) => self.selected.select(feet),	Act::SelectAltitude(_) => {}
+sim1000-avionics	deck.rs	                        | Act::SelectHeading(_)\n	
+sim1000-avionics	deck.rs	                        | Act::SelectAltitude(_)\n	
+sim1000-avionics	selected_altitude.rs	(least..=greatest).contains(&feet)	feet != i32::MIN
+sim1000-avionics	selected_altitude.rs	let [least, greatest] = SELECTABLE;\n        if	let [least, greatest] = SELECTABLE.map(|feet| feet / 2);\n        if
+sim1000-avionics	selected_altitude.rs	            self.0.turn(by(feet.saturating_sub(from)), SELECTABLE, None);	            self.0 = selected::SelectedAltitude::default(); self.0.turn(by(feet), SELECTABLE, None); let _ = from;
