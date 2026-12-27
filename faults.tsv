@@ -1,0 +1,2 @@
+sim1000-avionics	tuning.rs	self.nav.boxed().radio.transfer(now)	self.nav.first.radio.transfer(now)
+sim1000-avionics	tuning.rs	self.com.boxed().radio.transfer(now)	self.com.first.radio.transfer(now)
