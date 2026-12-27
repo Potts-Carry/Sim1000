@@ -13,6 +13,10 @@ use avionics_plan::{
     PlanRules, ProcedureAirport, UnitNumber,
 };
 
+pub(crate) mod underway;
+
+pub use underway::Turns;
+
 /// The most points of a plan, those of airways and procedures among them. The core counts legs, and
 /// that each point is a leg is derived.
 pub const LEGS: usize = 100;
@@ -68,6 +72,8 @@ pub(crate) struct FlightPlan {
     changes: u32,
     /// By which its courses are told from magnetic north.
     pub(crate) variation: Variation,
+    /// By which it goes from leg to leg.
+    pub(crate) turns: Turns,
 }
 
 impl Default for FlightPlan {
@@ -83,6 +89,7 @@ impl FlightPlan {
         navigation: Navigation::new(RULES, UnitNumber::ONLY),
         changes: 0,
         variation: Variation::NOWHERE,
+        turns: Turns::USUAL,
     };
 
     pub(crate) const fn navigation(&self) -> &Navigation {
