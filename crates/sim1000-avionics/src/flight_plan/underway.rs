@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The aircraft on its way along the plan: when the next leg follows.
+
+use avionics_base::earth::wrap_360;
+use avionics_base::laws;
+use avionics_base::legs::{Moving, Pace, Turning, Wind};
+use avionics_base::readings::{Bearing, Feet, Knots, Readings, UnitKind};
+use avionics_base::time::Time;
+
+use super::FlightPlan;
+use crate::unit::{told, true_airspeed, variation};
+use crate::user_page::here;
+
+/// How an aircraft turns from one leg to the next. That belongs to its installation, which can give it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Turns {
+    /// How the turns are planned.
+    pub planned: Turning,
+    /// The most bank it may be flown at, degrees.
+    pub limit_deg: f64,
+    /// What it climbs over a nautical mile, feet. A leg that ends at an altitude is drawn by it.
+    pub climb_ft_nm: f64,
+}
+
+impl Turns {
+    /// Turns planned for 15 degrees of bank, and for up to 30 where they have no room.
+    ///
+    /// Basis: ADD-295 for the bank; the rest is assumed.
+    pub const USUAL: Self = Self {
+        planned: Turning {
+            bank_deg: 15.0,
+            steep_deg: 30.0,
+            margin_deg: 0.0,
+            most_deg: 120.0,
+            most_nm: 10.0,
+            join_deg: 45.0,
+        },
+        limit_deg: 30.0,
+        climb_ft_nm: 500.0,
+    };
+}
+
+impl FlightPlan {
+    /// Goes on to the next leg where the one that is flown is over. `altitude` is what the altimeter
+    /// shows. Without a place, or a direction in which the aircraft moves, nothing is over.
+    pub(crate) fn follow(&mut self, now: Time, readings: &Readings<'_>, altitude: Option<Feet>) {
+        if let Some(moving) = moving(now, readings, altitude, &self.turns) {
+            let _outcome = self.navigation.step(&moving);
+        }
+    }
+}
+
+/// How the aircraft moves, by its first satellite receiver and its first units for air and attitude.
+pub(crate) fn moving(
+    now: Time,
+    readings: &Readings<'_>,
+    altitude: Option<Feet>,
+    turns: &Turns,
+) -> Option<Moving> {
+    let at = here(readings, now)?;
+    let over_ground = told(readings.track, UnitKind::SatelliteReceiver, 1, now);
+    let ground_speed = over_ground.ground_speed.valid();
+    let nose = told(readings.heading, UnitKind::Attitude, 1, now).magnetic;
+    let east = variation(readings, now).valid();
+    let heading = nose.valid().zip(east);
+    let heading = heading.map(|(nose, east)| Bearing(wrap_360(nose.0 + east.0)));
+    // One that stands goes nowhere: then the nose says where it will.
+    let track = over_ground.true_track.valid().or(heading)?;
+    let through_air = true_airspeed(&told(readings.air, UnitKind::AirData, 1, now)).valid();
+    let wind = || laws::wind(heading?, through_air?, track, ground_speed?);
+    // Without a wind the air is taken to be calm. Basis: assumed.
+    let wind = wind().map_or_else(Wind::default, |(from, speed)| Wind {
+        from_deg: from.0,
+        kt: speed.0,
+    });
+    Some(Moving {
+        at,
+        track_deg: track.0,
+        heading_deg: heading.map(|heading| heading.0),
+        altitude_ft: altitude.map(|altitude| altitude.0),
+        pace: Pace {
+            airspeed_kt: through_air.or(ground_speed).unwrap_or(Knots(0.0)).0,
+            wind,
+            climb_ft_nm: turns.climb_ft_nm,
+            limit_deg: turns.limit_deg,
+            turning: turns.planned,
+        },
+        // The line that halves the turn ends a leg, however far from the point it is crossed.
+        // Basis: 190-02177-03 Rev B, appendix D, page 553.
+        near_nm: f64::INFINITY,
+    })
+}
