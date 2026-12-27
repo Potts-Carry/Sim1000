@@ -100,15 +100,18 @@ fn go_on_blocking<S: Simulator, C: Camera>(
     let begun = Instant::now();
     let mut before = S::SILENT;
     let mut journal = Journal::default();
+    let mut traced = ((false, false), None);
     while !pane.is_closed() {
         let heard = simulator.turn_blocking(Instant::now())?;
         let simulation = S::simulation(&heard);
         if simulation != before {
             info!(?simulation, "{}", S::NAME);
+            eprintln!("TRACE {:?} simulation {simulation:?}", begun.elapsed());
             before = simulation;
         }
         serving.attend();
         for hand in pane.hands() {
+            eprintln!("TRACE {:?} hand {hand:?}", begun.elapsed());
             serving.beside().take(hand);
         }
         serving.go_on(|pacer, events| simulator.turn(&heard, pacer, events))?;
@@ -129,6 +132,12 @@ fn go_on_blocking<S: Simulator, C: Camera>(
             serving.beside().pause();
         }
         let beside = serving.beside();
+        let on = (beside.left().is_some(), beside.right().is_some());
+        let page = beside.right().map(|right| (right.unit.shown().page, right.unit.shown().window.is_some()));
+        if (on, page) != traced {
+            eprintln!("TRACE {:?} displays {on:?} page {page:?}", begun.elapsed());
+            traced = (on, page);
+        }
         journal.note(beside.left(), beside.right());
         if pace.is_due(Instant::now(), serving.beside().has_acted()) {
             serving.show(begun.elapsed());
