@@ -19,13 +19,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
       - name: Again and again
         run: |
-          cargo test --locked -p sim1000-beside --no-run 2>&1 | tee built.txt
-          test=$(grep -o 'target/debug/deps/sim1000_beside-[0-9a-f]*' built.txt | head -1)
+          one() { cargo test --locked -q -p sim1000-beside --lib the_waypoints_of_the_crew_outlive_the_program -- --nocapture; }
+          one 2>&1 | tail -60
           for i in $(seq ${{ matrix.load }}); do (while :; do :; done) & done
           bad=0
-          cd crates/sim1000-beside
           for i in $(seq 150); do
-            if ! timeout 120 "../../$test" the_waypoints_of_the_crew_outlive_the_program --nocapture > out.txt 2>&1; then
+            if ! one > out.txt 2>&1; then
               bad=$((bad+1)); echo "RUN $i failed"; [ $bad -le 4 ] && grep -aE "TRACE|panicked" out.txt | tail -45
             fi
           done
