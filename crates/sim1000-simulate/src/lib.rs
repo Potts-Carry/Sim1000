@@ -8,7 +8,7 @@
 //!
 //! The two displays are there. The standby instrument is dark: nothing draws one yet. The deck
 //! names its keys and knobs to the simulator, whose keyboard works the softkeys and the knobs of the heading
-//! and of the altimeter setting. The aircraft has no places for them yet, so the mouse finds none.
+//! and of the altimeter setting. The aircraft of this deck has a place for each, where the mouse finds it.
 //!
 //! It is not for a browser, where nobody can wait for the picture of a frame, and it shows no map:
 //! cameras aboard see the cockpit, and what they see is recorded.
