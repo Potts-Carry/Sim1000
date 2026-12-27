@@ -2,14 +2,15 @@
 // Copyright (C) 2026 Fang Luo
 //! What the course pointer of the compass goes by, and the courses that the crew has selected.
 //!
-//! Not here yet: a flight plan. Until there is one, the satellites as the source give what the display
-//! has without one, which is a course and nothing beside it.
+//! Without an active leg of the flight plan the satellites as the source give what the display has without a
+//! plan, which is a course and nothing beside it.
 
 use avionics_base::course::{self, Rule, Way};
 use avionics_base::memory::Ident;
 use avionics_base::readings::{Degrees, Heard, Kilohertz, NavSignal, Radio, Readings, UnitKind};
 use avionics_base::time::Time;
 
+use crate::flight_plan::Phase;
 use crate::radios::Which;
 use crate::unit::{once_round, told};
 
@@ -32,10 +33,10 @@ pub enum Source {
     Radio(Which),
 }
 
-/// Where a course leads that goes through a station.
+/// Where a course leads that goes through a station or a waypoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Leads {
-    /// To the station.
+    /// To it.
     To,
     /// Away from it.
     From,
@@ -48,16 +49,21 @@ pub struct Course {
     pub source: Source,
     /// Whether the radio that it goes by is tuned to a localizer.
     pub is_localizer: bool,
-    /// The course in whole degrees from 1 to 360 from magnetic north.
-    pub degrees: u16,
+    /// The course in whole degrees from 1 to 360 from magnetic north. None while that of the active leg is not
+    /// known.
+    pub degrees: Option<u16>,
     /// How far the bar stands to the right of the pointer, for one that looks along the pointer. One is
     /// the second dot. There is none while that is not known.
     ///
     /// The course lies on that side of the aircraft, but for a localizer against whose course the
     /// pointer is set: the beam moves the bar whatever course is selected.
     pub deviation: Option<f64>,
-    /// Where it leads, for a course through a station that is received.
+    /// Where it leads: for a course through a station that is received, and for one to a waypoint.
     pub leads: Option<Leads>,
+    /// How far the aircraft is to the right of the active leg, nautical miles. None for a radio.
+    pub across_nm: Option<f64>,
+    /// The phase of the flight along the plan. None for a radio.
+    pub phase: Option<Phase>,
 }
 
 impl Default for Course {
@@ -65,9 +71,11 @@ impl Default for Course {
         Self {
             source: Source::default(),
             is_localizer: false,
-            degrees: FIRST_COURSE,
+            degrees: Some(FIRST_COURSE),
             deviation: None,
             leads: None,
+            across_nm: None,
+            phase: None,
         }
     }
 }
@@ -161,13 +169,14 @@ impl Courses {
         Course {
             source,
             is_localizer: is_localizer(radio(readings, which, now).active.valid()),
-            degrees,
+            degrees: Some(degrees),
             deviation: deflection.by.valid().map(|by| by.0),
             leads: match along.way {
                 Some(Way::To) => Some(Leads::To),
                 Some(Way::From) => Some(Leads::From),
                 Some(Way::Inbound | Way::Against | Way::Neither) | None => None,
             },
+            ..Course::default()
         }
     }
 }

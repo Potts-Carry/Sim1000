@@ -2,13 +2,16 @@
 // Copyright (C) 2026 Fang Luo
 //! The aircraft on its way along the plan: when the next leg follows.
 
-use avionics_base::earth::wrap_360;
+use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::laws;
 use avionics_base::legs::{Moving, Pace, Turning, Wind};
-use avionics_base::readings::{Bearing, Feet, Knots, Readings, UnitKind};
+use avionics_base::readings::{Bearing, Degrees, Feet, Knots, Readings, UnitKind};
 use avionics_base::time::Time;
+use avionics_systems::selected::SelectedHeading;
 
 use super::FlightPlan;
+use super::phases::{CourseScale, Phase, REACH};
+use crate::navigation_source::{Course, Leads};
 use crate::unit::{told, true_airspeed, variation};
 use crate::user_page::here;
 
@@ -47,7 +50,37 @@ impl FlightPlan {
     pub(crate) fn follow(&mut self, now: Time, readings: &Readings<'_>, altitude: Option<Feet>) {
         if let Some(moving) = moving(now, readings, altitude, &self.turns) {
             let _outcome = self.navigation.step(&moving);
+            let phase = self.navigation.phase(moving.at, &REACH);
+            let phase = phase.map(|phase| Phase::of(phase).unwrap_or(Phase::Terminal));
+            self.scale = phase.map(|phase| CourseScale::next(self.scale, moving.at, phase));
         }
+    }
+
+    /// The course along the active leg with the aircraft `at` this place, where magnetic north lies `east` of
+    /// true north. None without a leg.
+    pub(crate) fn course(&self, at: Option<LatLon>, east: Option<Degrees>) -> Option<Course> {
+        self.navigation.active()?;
+        let guidance = at.and_then(|at| self.navigation.guidance(at));
+        let shown = guidance.map(|guidance| guidance.shown_deg).zip(east);
+        let shown =
+            shown.and_then(|(deg, east)| SelectedHeading::next_to(Bearing(wrap_360(deg - east.0))));
+        let across_nm = guidance.and_then(|guidance| guidance.across_nm);
+        let deviation = across_nm.zip(self.scale);
+        Some(Course {
+            degrees: shown.map(SelectedHeading::degrees),
+            // The bar stands where the course is, which is on the other side than the aircraft.
+            deviation: deviation.map(|(nm, scale)| -nm / scale.full_nm),
+            leads: guidance.map(|guidance| {
+                if guidance.is_to {
+                    Leads::To
+                } else {
+                    Leads::From
+                }
+            }),
+            across_nm,
+            phase: at.and_then(|at| Phase::of(self.navigation.phase(at, &REACH)?)),
+            ..Course::default()
+        })
     }
 }
 
