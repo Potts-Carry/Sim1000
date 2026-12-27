@@ -64,6 +64,8 @@ pub struct Course {
     pub across_nm: Option<f64>,
     /// The phase of the flight along the plan. None for a radio.
     pub phase: Option<Phase>,
+    /// The active leg is flown on a heading and not along a line.
+    pub is_heading: bool,
 }
 
 impl Default for Course {
@@ -76,6 +78,7 @@ impl Default for Course {
             leads: None,
             across_nm: None,
             phase: None,
+            is_heading: false,
         }
     }
 }
