@@ -1,0 +1,1 @@
+sim1000-avionics	flight_plan/phases.rs	leg.role() == FixRole::MissedApproachPoint	leg.role() == FixRole::Missed
