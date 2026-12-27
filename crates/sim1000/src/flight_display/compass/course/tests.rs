@@ -303,7 +303,12 @@ fn the_bar_of_a_localizer_is_on_the_side_of_the_beam_while_its_front_course_is_s
 /// [2: PFD-125]
 #[test]
 fn the_phase_of_the_flight_stands_beside_the_aircraft() {
-    for (phase, wanted) in [(Phase::Terminal, "TERM"), (Phase::Enroute, "ENR")] {
+    for (phase, wanted) in [
+        (Phase::Departure, "DPRT"),
+        (Phase::Terminal, "TERM"),
+        (Phase::Enroute, "ENR"),
+        (Phase::MissedApproach, "MAPR"),
+    ] {
         let course = Course {
             phase: Some(phase),
             ..Course::default()
@@ -351,4 +356,21 @@ fn a_course_that_is_not_known_has_a_box_and_no_pointer() {
             .any(|(text, _)| text == "___\u{b0}")
     );
     assert!(triangles(&seen, MAGENTA).is_empty() && pieces(&seen, MAGENTA).is_empty());
+}
+
+/// [2: PFD-126]
+#[test]
+fn a_leg_on_a_heading_is_named_below_the_aircraft() {
+    for is_heading in [false, true] {
+        let course = Course {
+            is_heading,
+            ..Course::default()
+        };
+        let seen = texts(&told(is(20.0), course), MAGENTA);
+        let word = seen.iter().find(|(text, _)| text == "HDG LEG");
+        assert_eq!(
+            word.map(|(_, at)| *at),
+            is_heading.then_some([457.0, 617.5])
+        );
+    }
 }
