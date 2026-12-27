@@ -31,6 +31,9 @@ impl Flown {
             self.stand_in.fly(0.02);
             self.stand_in.send();
             let heard = self.aircraft.turn_blocking(Instant::now()).unwrap();
+            for hand in Aircraft::<Way>::hands(&heard) {
+                self.beside.take(hand);
+            }
             let turn = |pacer: &mut _, events: &mut _| self.aircraft.turn(&heard, pacer, events);
             self.beside.go_on(turn).unwrap();
         }
@@ -97,4 +100,32 @@ fn only_a_pause_is_one() {
 fn a_simulator_elsewhere_is_refused() {
     let elsewhere = Aircraft::at(([192, 0, 2, 1], 500).into(), false);
     assert!(matches!(elsewhere, Err(FlightError::Msfs(_))));
+}
+
+/// What is selected: the heading and the altitude.
+fn selected(flown: &Flown) -> (u16, Option<i32>) {
+    let left = flown.beside.left().unwrap();
+    let shown = left.unit.shown();
+    (shown.selected_heading, shown.selected_altitude.feet)
+}
+
+#[test]
+fn a_knob_in_its_cockpit_selects_the_finished_value() {
+    let mut flown = Flown::with(|_| {});
+    let below = (-200_i32).cast_unsigned();
+    for (name, value, expected) in [
+        (HEADING, 271, (271, None)),
+        (ALTITUDE, 5_500, (271, Some(5_500))),
+        (HEADING, 0, (360, Some(5_500))),
+        (ALTITUDE, below, (360, Some(-200))),
+        // No heading, and one that would be 1 if its number were cut off.
+        (HEADING, 400, (360, Some(-200))),
+        (HEADING, 65_537, (360, Some(-200))),
+        ("AP_MASTER", 1, (360, Some(-200))),
+    ] {
+        flown.stand_in.press(name, value);
+        flown.fly(2);
+        assert_eq!(selected(&flown), expected, "{name} {value}");
+    }
+    assert_eq!(flown.stand_in.events(), [], "nothing is sent by it");
 }

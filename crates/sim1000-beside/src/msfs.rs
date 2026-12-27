@@ -24,14 +24,34 @@ use avionics_base::readings::{Knots, Range, Readings, Volts};
 use avionics_base::step::{Events, Pacer};
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
+use avionics_msfs::simulator::Event;
 use avionics_msfs::{
     AttitudeUnit, EngineSensors, Installation, Msfs, Powerplant, Ranges, Resolution, Sensed,
     Sensors, SimConnect, Simulation, SquawkError, TuneError,
 };
+use sim1000_avionics::deck::Hand;
+use sim1000_avionics::softkeys;
+use sim1000_avionics::unit::Act;
 use sim1000_cockpit::{Observation, Turn};
 
 use crate::flight::FlightError;
 use crate::simulator::Simulator;
+
+/// What the knobs in the simulator's cockpit send for the selected heading, whole degrees, and for the
+/// selected altitude, feet. Both are finished values and no clicks. That was seen in a flight of another
+/// deck; the numbers themselves were not seen yet.
+const HEADING: &str = "HEADING_BUG_SET";
+const ALTITUDE: &str = "AP_ALT_VAR_SET_ENGLISH";
+
+/// What the deck does by a key event. A number that no heading can be does nothing.
+fn act(event: &Event) -> Option<Act> {
+    match event.name {
+        HEADING => event.value.try_into().ok().map(Act::SelectHeading),
+        // Below the sea it is there in the two's complement.
+        ALTITUDE => Some(Act::SelectAltitude(event.value.cast_signed())),
+        _ => None,
+    }
+}
 
 /// Why nothing is set.
 #[derive(Debug, thiserror::Error)]
@@ -109,6 +129,14 @@ impl<L: avionics_msfs::Simulator<Error = Infallible>> Simulator for Aircraft<L> 
         simulation == Simulation::Paused
     }
 
+    /// A knob is no more on one display than on the other, and one of them may be dark. The second time the
+    /// same value changes nothing.
+    fn hands(heard: &Self::Heard) -> Vec<Hand> {
+        let acts = heard.keys.iter().filter_map(act);
+        let on_both = |act| softkeys::Display::ALL.map(|on| Hand { on, act });
+        acts.flat_map(on_both).collect()
+    }
+
     fn turn(&mut self, heard: &Self::Heard, pacer: &mut Pacer, events: &mut Events) -> Turn<Seen> {
         let (steps, clock_set) = heard.go_on(pacer, events);
         let record = heard.record.as_ref();
@@ -175,8 +203,7 @@ fn fitted() -> Option<Installation> {
         coms: 2,
         navs: 2,
         transponder: false,
-        // The deck takes no finished value of a knob yet.
-        keys: &[],
+        keys: &[HEADING, ALTITUDE],
         buses: &[],
         // A display without a word on its supply is taken to have it.
         displays: 0,
