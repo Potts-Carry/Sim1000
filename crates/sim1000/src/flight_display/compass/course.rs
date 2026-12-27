@@ -6,10 +6,12 @@
 //! Places and sizes are derived: measured in 02177-03b#fig-4-1 for the double pointer, and in #fig-2-16
 //! and #fig-2-24 for the single one, which have the original size, to about half a unit.
 //!
-//! Not here yet: the phase of the flight, the distance beside the course, and what stands there while the
-//! crew itself selects the course of a waypoint.
+//! The phase of the flight and the distance beside the course are measured in #fig-2-22.
+//!
+//! Not here yet: what stands there while the crew itself selects the course of a waypoint.
 
-use sim_glass::{Canvas, FaceId, Point, Rect, Rgba8, Text, pt};
+use sim_glass::{Align, Canvas, FaceId, Point, Rect, Rgba8, Text, pt};
+use sim1000_avionics::flight_plan::Phase;
 use sim1000_avionics::navigation_source::{Course, Leads, Source};
 use sim1000_avionics::radios::Which;
 
@@ -21,6 +23,11 @@ const BOX: Rect = Rect::new(551.8, SELECTED.y, 88.5, SELECTED.h);
 /// The name of the source.
 const NAME: Text = Text::new(FaceId::Regular, 13.8, GREEN);
 const NAME_AT: Point = pt(CENTRE.x - 44.0, CENTRE.y - 35.5);
+/// The phase of the flight stands on the other side.
+const PHASE_AT: Point = pt(CENTRE.x + 42.5, NAME_AT.y);
+/// The distance beside the course: its name, its figures and its unit, one behind the other about here.
+const ACROSS_AT: Point = pt(CENTRE.x - 3.0, CENTRE.y + 36.5);
+const ACROSS: [f32; 3] = [12.0, 14.0, 10.0];
 
 /// How far the two dots on each side are from the middle; the second one is a deviation of one.
 const DOTS: [f32; 2] = [31.4, 62.8];
@@ -63,10 +70,35 @@ const fn name(course: &Course) -> &'static str {
     }
 }
 
-/// The name of the source. It says nothing of the heading and stays without one, as the box does.
+/// The name of the source, and with the plan the phase of the flight and how far the aircraft is beside the
+/// course when the bar does not tell it. It says nothing of the heading and stays without one, as the box does.
 pub(super) fn named(canvas: &mut Canvas<'_>, course: &Course) {
     let colour = colour(course.source);
     canvas.text(NAME_AT, NAME.coloured(colour), name(course));
+    let phase = course.phase.map(|phase| match phase {
+        Phase::Terminal => "TERM",
+        Phase::Enroute => "ENR",
+    });
+    if let Some(phase) = phase {
+        canvas.text(PHASE_AT, NAME.coloured(colour), phase);
+    }
+    let is_beyond = course.deviation.is_some_and(|by| by.abs() > 1.0);
+    if let Some(distance) = course.across_nm.filter(|_| is_beyond).and_then(across) {
+        let [name, figures, unit] = ACROSS.map(|size| NAME.sized(size).coloured(colour));
+        let runs = [(name, "XTK "), (figures, distance.as_str()), (unit, "NM")];
+        canvas.runs(ACROSS_AT, Align::Centre, &runs);
+    }
+}
+
+/// The distance beside the course, on whichever side. Below ten miles it has two places behind the point, as
+/// in the figure; that it has one below a hundred and none from there on is assumed.
+fn across(nm: f64) -> Option<String> {
+    match nm.abs() {
+        near if near < 9.995 => Some(format!("{near:.2}")),
+        near if near < 99.95 => Some(format!("{near:.1}")),
+        far if far < 9_999.5 => Some(format!("{far:.0}")),
+        _ => None,
+    }
 }
 
 /// The box with the figures.
@@ -79,7 +111,10 @@ pub(super) fn boxed(canvas: &mut Canvas<'_>, course: &Course) {
         Source::Radio(_) => "CRS",
     };
     canvas.text(pt(BOX.x + 3.0, y), HDG, label);
-    let degrees = format!("{:03}\u{b0}", course.degrees);
+    let degrees = course.degrees.map_or_else(
+        || "___\u{b0}".to_owned(),
+        |degrees| format!("{degrees:03}\u{b0}"),
+    );
     let right = pt(BOX.right() - 2.0, y - 1.0);
     canvas.text(right, DEGREES.coloured(colour), &degrees);
 }

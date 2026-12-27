@@ -14,7 +14,7 @@ fn localizer(degrees: u16) -> Course {
     Course {
         source: Source::Radio(Which::First),
         is_localizer: true,
-        degrees,
+        degrees: Some(degrees),
         ..Course::default()
     }
 }
