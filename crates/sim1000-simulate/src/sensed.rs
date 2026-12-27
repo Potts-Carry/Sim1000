@@ -155,6 +155,7 @@ impl InstalledAvionics for Set {
     }
 
     fn step(&mut self, readings: &Readings<'_>) -> ServoDemand {
+        self.take_hands(readings.signals);
         let sensed = self.sensors_mut().sense(readings).clone();
         self.go_on(instant(readings.now), &sensed);
         ServoDemand::default()
@@ -196,6 +197,25 @@ pub(crate) fn step_with(
     let place = Geodetic::from_degrees(60.0, -30.0, 1_000.0);
     let units = (attitude, air, fix);
     let _: ServoDemand = read_with((now, place), units, airframe, |seen| set.step(seen));
+}
+
+/// Steps `set` at `millis` in an aircraft whose units are silent, and whose signals have these `values`.
+#[cfg(test)]
+pub(crate) fn step_with_signals(
+    set: &mut dyn InstalledAvionics,
+    millis: u64,
+    values: &[Option<f64>],
+) {
+    let ticks = u128::from(TICKS_PER_SECOND) / 1_000 * u128::from(millis);
+    let now = sim_core::SimInstant::from_ticks_u128(ticks);
+    let place = Geodetic::from_degrees(60.0, -30.0, 1_000.0);
+    let airframe = sim_core::AirframeArticulation::default();
+    let _: ServoDemand = read_with((now, place), (None, None, None), &airframe, |seen| {
+        set.step(&Readings {
+            signals: values,
+            ..*seen
+        })
+    });
 }
 
 /// What `reads` makes of the readings at `now` of such an aircraft, whose antenna is at `place`.

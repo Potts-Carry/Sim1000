@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 avionics-base = { workspace = true }
 avionics-simulate = { workspace = true }
+cockpit-link = { workspace = true }
 pollster = "0.4"
 sim-avionics-bay = { workspace = true }
 sim-avionics-panel = { workspace = true }

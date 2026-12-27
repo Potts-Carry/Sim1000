@@ -9,13 +9,16 @@ use std::time::Duration;
 
 use avionics_base::step::{EventNumber, Events, HandedOver, Happening, Of};
 use avionics_base::time::Time;
-use avionics_simulate::{Sensed, Sensors};
+use avionics_simulate::{Hands, Sensed, Sensors};
+use sim_avionics_bay::Signal;
 use sim1000_avionics::deck::{Deck, DeckError, Hand};
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_points::UserPoints;
 use sim1000_cockpit::variation;
-use tracing::{error, info};
+use tracing::{error, info, warn};
+
+use crate::controls;
 
 /// So many hands count in one step, and the rest is lost. Basis: assumed.
 const MOST_HANDS: usize = 64;
@@ -27,6 +30,8 @@ pub struct Set {
     /// The sensors, with what each of them said last. When a flight is taken back, the copy that goes on
     /// has what they had said by then, so the event need not be told to them.
     sensors: Sensors,
+    /// How the keys and knobs in the cockpit stood at the last step.
+    controls: Hands,
     /// What the crew has done since the last step.
     hands: Vec<Hand>,
     /// The instant of its last step.
@@ -95,6 +100,7 @@ impl Clone for Set {
         Self {
             deck,
             sensors: self.sensors.clone(),
+            controls: self.controls.clone(),
             hands: self.hands.clone(),
             now: self.now,
             heard: self.heard,
@@ -110,6 +116,7 @@ impl Set {
         Self {
             deck: kept.deck(),
             sensors,
+            controls: Hands::new(&[], &[]),
             hands: Vec::new(),
             now: Time::START,
             heard: Events::new().last(),
@@ -128,6 +135,34 @@ impl Set {
 
     pub(crate) const fn sensors_mut(&mut self) -> &mut Sensors {
         &mut self.sensors
+    }
+
+    /// The same set with its keys and knobs in a cockpit that tells of them among the signals `told`.
+    pub(crate) fn with_controls(mut self, told: &[Signal]) -> Self {
+        self.controls = Hands::new(&controls::fitted(), told);
+        let missing = self.controls.untold().len();
+        if missing > 0 {
+            warn!(
+                missing,
+                "the cockpit has not all keys and knobs of this deck"
+            );
+        }
+        self
+    }
+
+    /// Takes the hands on the keys and knobs from how these stand at the next step, by the `values` of the
+    /// signals.
+    pub(crate) fn take_hands(&mut self, values: &[Option<f64>]) {
+        let moved = self.controls.since_last(values);
+        let hands = moved.iter().filter_map(sim1000_cockpit::hand);
+        let room = MOST_HANDS.saturating_sub(self.hands.len());
+        self.hands.extend(hands.take(room));
+    }
+
+    /// The hands that wait for the next step.
+    #[cfg(test)]
+    pub(crate) fn waiting(&self) -> &[Hand] {
+        &self.hands
     }
 
     /// Works a knob of the flight display with the next step.

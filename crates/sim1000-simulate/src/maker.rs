@@ -4,10 +4,10 @@
 
 use std::rc::Rc;
 
-use sim_avionics_bay::{AvionicsMaker, InstalledAvionics, PowerOn, Tail};
+use sim_avionics_bay::{AvionicsMaker, InstalledAvionics, PanelControl, PowerOn, Tail};
 
-use crate::Set;
 use crate::set::Lasting;
+use crate::{Set, controls};
 
 /// The simulator's name of the aircraft whose panel has the screens of this deck. `sim1000-aircraft`
 /// makes it.
@@ -33,8 +33,14 @@ impl AvionicsMaker for Maker {
         tail.aircraft == AIRCRAFT
     }
 
-    fn switch_on(&self, _tail: &Tail<'_>, _power: PowerOn) -> Box<dyn InstalledAvionics> {
-        Box::new(Set::switched_on(Rc::clone(&self.kept)))
+    fn controls(&self, _tail: &Tail<'_>) -> Vec<PanelControl> {
+        let fitted = controls::fitted();
+        fitted.iter().map(|it| it.control().clone()).collect()
+    }
+
+    fn switch_on(&self, _tail: &Tail<'_>, power: PowerOn) -> Box<dyn InstalledAvionics> {
+        let set = Set::switched_on(Rc::clone(&self.kept));
+        Box::new(set.with_controls(&power.signals))
     }
 }
 
