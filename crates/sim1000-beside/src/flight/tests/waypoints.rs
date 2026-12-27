@@ -6,6 +6,8 @@ use super::*;
 const TO_THE_PAGE: [Act; 3] = [Act::LargeFms(2), Act::SmallFms(127), Act::PushFms];
 /// Enters the name A at the cursor, and says yes.
 const MAKE: [Act; 3] = [Act::SmallFms(1), Act::Enter, Act::Enter];
+/// So many frames of the stand-in take three seconds.
+const LONG: usize = 150;
 
 fn work(pane: &Pane, acts: &[Act]) {
     for act in acts {
@@ -42,17 +44,24 @@ fn the_waypoints_of_the_crew_outlive_the_program() {
         until_it_is_there(&mut stand_in, &pane);
         // The deck has it from the first step on, or the file would be empty by now.
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "OLD 1 2\n");
-        let mut holds = |acts: &[Act], is: &dyn Fn(&str) -> bool| {
+        let mut holds = |acts: &[Act], is: &mut dyn FnMut(&str) -> bool| {
             work(&pane, acts);
             assert!((0..2_000).any(|_| {
                 frames(&mut stand_in, 1);
                 is(&std::fs::read_to_string(&file).unwrap())
             }));
         };
-        let delete = [Act::LargeFms(2), Act::Clear, Act::Enter];
-        holds(&[TO_THE_PAGE, delete].concat(), &str::is_empty);
+        work(&pane, &TO_THE_PAGE);
+        let delete = [Act::LargeFms(2), Act::Clear, Act::ClearReleased, Act::Enter];
+        holds(&delete, &mut str::is_empty);
+        // Whoever takes three seconds over it has not held the key, since it was let go.
+        let mut left = LONG;
+        holds(&[], &mut |_| {
+            left -= 1;
+            left == 0
+        });
         work(&pane, &[Act::LargeFms(-2)]);
-        holds(&MAKE, &|text| {
+        holds(&MAKE, &mut |text| {
             text.starts_with("A ") && text.lines().count() == 1
         });
         drop(closes);
