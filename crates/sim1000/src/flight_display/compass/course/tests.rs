@@ -358,6 +358,36 @@ fn a_course_that_is_not_known_has_a_box_and_no_pointer() {
     assert!(triangles(&seen, MAGENTA).is_empty() && pieces(&seen, MAGENTA).is_empty());
 }
 
+/// The course that the crew has selected has the name of one, and is magenta like that of the plan.
+///
+/// [2: PFD-158] [2: PFD-097] [2: PFD-163]
+#[test]
+fn a_plan_that_stays_on_its_leg_says_so_below_the_aircraft() {
+    for (held, word, label) in [
+        (None, None, "DTK"),
+        (Some(Held::ByCrew), Some("OBS"), "CRS"),
+        (Some(Held::ByPlan), Some("SUSP"), "DTK"),
+    ] {
+        let course = Course {
+            held,
+            degrees: Some(331),
+            ..Course::default()
+        };
+        let seen = told(is(20.0), course);
+        let magenta = texts(&seen, MAGENTA);
+        let found = magenta
+            .iter()
+            .find(|(text, _)| text == "OBS" || text == "SUSP");
+        let wanted = word.map(|word| (word.to_owned(), [496.5, 639.5]));
+        assert_eq!(found.cloned(), wanted);
+        assert!(magenta.iter().any(|(text, _)| text == "331\u{b0}"));
+        for name in ["DTK", "CRS"] {
+            let is_there = texts(&seen, WHITE).iter().any(|(text, _)| text == name);
+            assert_eq!(is_there, name == label, "{held:?}");
+        }
+    }
+}
+
 /// [2: PFD-126]
 #[test]
 fn a_leg_on_a_heading_is_named_below_the_aircraft() {
