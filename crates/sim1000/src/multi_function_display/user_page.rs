@@ -10,13 +10,18 @@
 
 use avionics_base::memory::Ident;
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
-use sim1000_avionics::user_page::{Cursor, Entry, Field, Question, UserPage};
+use sim1000_avionics::user_page::{Cursor, Field, Question, UserPage};
 
 use super::flight_plan::FIELD;
 use super::named_box::{self, EDGE, GROUND};
 use crate::colours::{BLACK, CYAN, LABEL, WHITE};
+use crate::entry::{self, LIT};
 use crate::place;
 use crate::plan_list::BAR_COLOUR;
+use crate::question;
+
+/// Where something is asked.
+pub(super) const ASKED: Rect = Rect::new(640.0, 330.0, 334.0, question::HIGH);
 
 /// The left edge of the boxes, their width, and where their names and their letters begin.
 const BOX_X: f32 = 597.8;
@@ -45,14 +50,11 @@ const PITCH: f32 = 30.0;
 const LISTED_COMMENT: [f32; 2] = [730.0, 270.0];
 /// The bar beside the list: its left edge, its upper edge, its width and its height.
 const BAR: [f32; 4] = [1008.5, 456.0, 5.0, 230.0];
-/// The room of a letter that is being entered, and how high the ground of the cursor is.
-const CELL: f32 = 13.0;
-const LIT: f32 = 21.0;
 
 const VALUE: Text = Text::new(FaceId::Regular, 15.0, CYAN);
 const WORD: Text = Text::new(FaceId::Regular, 13.5, LABEL);
 /// A waypoint of the crew is a small square of this colour.
-const ORANGE: Rgba8 = Rgba8::rgb(240, 133, 40);
+pub(crate) const ORANGE: Rgba8 = Rgba8::rgb(240, 133, 40);
 const GREEN: Rgba8 = Rgba8::rgb(40, 220, 60);
 
 const NO_IDENT: &str = "______";
@@ -73,7 +75,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UserPage) {
     let lit = shown.cursor.filter(|cursor| !cursor.is_dark);
     let is_lit = |field| lit.is_some_and(|cursor| cursor.field == field);
     match shown.cursor.and_then(|cursor| cursor.entry) {
-        Some(entry) => letters(canvas, entry, lit),
+        Some(entry) => entry::draw(canvas, [TEXT_X, IDENT_Y], VALUE, entry, lit.is_none()),
         None => {
             let ident = shown.point.as_ref().map(|point| point.ident);
             choice(canvas, IDENT_Y, &ident, is_lit(Field::Name));
@@ -109,28 +111,6 @@ fn choice(canvas: &mut Canvas<'_>, y: f32, ident: &Option<Ident>, is_lit: bool) 
     }
     let colour = if is_lit { BLACK } else { CYAN };
     canvas.text(pt(TEXT_X, y), VALUE.coloured(colour).left(), word);
-}
-
-/// The name that is being entered, letter by letter, with a dash where there is none.
-fn letters(canvas: &mut Canvas<'_>, entry: Entry, lit: Option<Cursor>) {
-    let mut left = TEXT_X;
-    for (place, letter) in entry.letters.into_iter().enumerate() {
-        let is_lit = lit.is_some() && place == entry.place;
-        if is_lit {
-            let ground = Rect::new(left, IDENT_Y - LIT / 2.0, CELL, LIT);
-            canvas.fill(ground, CYAN);
-        }
-        let colour = if is_lit { BLACK } else { CYAN };
-        let letter = if letter == b' ' {
-            '_'
-        } else {
-            char::from(letter)
-        };
-        let style = VALUE.coloured(colour);
-        let word = letter.encode_utf8(&mut [0; 4]).to_owned();
-        canvas.text_within(pt(left + CELL / 2.0, IDENT_Y), style, CELL, &word);
-        left += CELL;
-    }
 }
 
 /// The field that says whether the waypoint goes with the power.

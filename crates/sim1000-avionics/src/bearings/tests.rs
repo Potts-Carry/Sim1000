@@ -6,8 +6,8 @@ use avionics_base::readings::{
 use avionics_base::time::STEP;
 
 use super::*;
+use crate::engine_strip::Counted;
 use crate::unit::{Act, FlightUnit};
-use crate::utility::Utility;
 
 const FIRST: Source = Source::Radio(Which::First);
 const SECOND: Source = Source::Radio(Which::Second);
@@ -58,8 +58,8 @@ fn each_key_goes_from_source_to_source_for_its_own_pointer() {
             (key.label == label).then_some(slot)
         });
         let act = slot.map(Act::Softkey);
-        let mut utility = Utility::default();
-        unit.step(now, &Readings::NONE, &mut utility, act).unwrap();
+        let mut counted = Counted::default();
+        unit.step(now, &Readings::NONE, &mut counted, act).unwrap();
         unit.shown().bearings.map(|one| one.map(|one| one.source))
     };
     assert_eq!(press(""), [None; 2]);

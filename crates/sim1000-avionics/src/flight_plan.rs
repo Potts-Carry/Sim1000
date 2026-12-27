@@ -3,7 +3,7 @@
 //! The active flight plan: how much goes into it, and the rules by which this deck works it. The plan
 //! itself is that of the core.
 //!
-//! Not here yet: whatever puts something into it, and the plan that comes back when the
+//! Not here yet: the plan that comes back when the
 //! aircraft still stands where it began.
 
 use avionics_base::command::carry_out;
@@ -72,6 +72,11 @@ impl Default for FlightPlan {
 impl FlightPlan {
     pub(crate) const fn navigation(&self) -> &Navigation {
         &self.navigation
+    }
+
+    /// For the hands that change it.
+    pub(crate) const fn navigation_mut(&mut self) -> &mut Navigation {
+        &mut self.navigation
     }
 
     /// Takes everything out, and flies no leg any more.

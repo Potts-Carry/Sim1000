@@ -3,9 +3,9 @@
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 use sim_glass::Faces;
+use sim1000_avionics::engine_strip::Counted;
 use sim1000_avionics::speed_references::Field;
 use sim1000_avionics::unit::{Act, FlightUnit};
-use sim1000_avionics::utility::Utility;
 
 use super::*;
 use crate::seen::{Seen, Shape, areas, instrument, texts};
@@ -21,9 +21,9 @@ const LETTERS: [Act; 3] = [Act::SmallFms(23), Act::LargeFms(1), Act::SmallFms(34
 
 fn after(acts: &[&[Act]]) -> FlightDisplay {
     let mut unit = FlightUnit::new(Time::START);
-    let mut utility = Utility::default();
+    let mut counted = Counted::default();
     for act in std::iter::once(None).chain(acts.concat().into_iter().map(Some)) {
-        unit.step(Time::START, &Readings::NONE, &mut utility, act)
+        unit.step(Time::START, &Readings::NONE, &mut counted, act)
             .unwrap();
     }
     *unit.shown()

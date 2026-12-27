@@ -17,6 +17,7 @@ use avionics_base::readings::{
 };
 use avionics_base::time::Time;
 
+use crate::flight_plan::FlightPlan;
 use crate::gauges::{Gauge, GaugesError, OF_172S, Part, read};
 use crate::totalizer::Totalizer;
 use crate::unit::told;
@@ -78,7 +79,7 @@ pub enum StripPage {
     System,
 }
 
-/// What the deck counts of the engine and its fuel and keeps for the crew, whether or not a display has power. The default is a
+/// What the deck counts of the engine and its fuel and keeps for the crew on both displays, whether or not a display has power. The default is a
 /// new engine and a totalizer that was reset.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Counted {
@@ -90,6 +91,8 @@ pub struct Counted {
     pub utility: Utility,
     /// The waypoints of the crew.
     pub points: UserPoints,
+    /// The active flight plan.
+    pub(crate) plan: FlightPlan,
 }
 
 impl Counted {
