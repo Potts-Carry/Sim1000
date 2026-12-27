@@ -319,6 +319,30 @@ fn either_display_sets_the_altimeter_and_the_heading_while_it_has_power() {
     }
 }
 
+#[test]
+fn either_display_takes_a_finished_heading_and_altitude() {
+    for on in Display::ALL {
+        let mut deck = Deck::default();
+        let mut now = Time::START;
+        let mut selected = |act| {
+            now = now.after(STEP);
+            let handed = HandedOver::new(Events::new().last(), &Readings::NONE);
+            deck.step(now, handed, &[Hand { on, act }]).unwrap();
+            let shown = deck.flight_display().unwrap().unit.shown();
+            (shown.selected_heading, shown.selected_altitude.feet)
+        };
+        assert_eq!(selected(Act::SelectHeading(217)), (217, None));
+        assert_eq!(selected(Act::SelectAltitude(4_321)), (217, Some(4_321)));
+        for beyond in [361, u16::MAX] {
+            assert_eq!(selected(Act::SelectHeading(beyond)).0, 217, "{beyond}");
+        }
+        for north in [0, 360] {
+            assert_eq!(selected(Act::SelectHeading(1)).0, 1);
+            assert_eq!(selected(Act::SelectHeading(north)).0, 360, "{north}");
+        }
+    }
+}
+
 /// [2: SYS-024]
 #[test]
 fn a_push_on_either_display_takes_the_present_heading() {
