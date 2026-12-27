@@ -2,13 +2,72 @@
 // Copyright (C) 2026 Fang Luo
 //! X-Plane as the simulator beside the deck.
 
+use std::fmt::Display;
+use std::net::SocketAddr;
+use std::time::Instant;
+
 use avionics_base::readings::{Knots, Range, Readings, Volts};
 use avionics_base::step::{Events, Pacer};
+use avionics_base::transponder::Squawk;
+use avionics_base::tuning::Tune;
 use avionics_xplane::{
     DmeTuning, EngineSensors, Installation, Powerplant, Ranges, Sensed, Sensors, Simulation,
-    Supplies, Supply,
+    Supplies, Supply, XPlane,
 };
 use sim1000_cockpit::{Observation, Turn};
+
+use crate::flight::FlightError;
+use crate::simulator::Simulator;
+
+/// The aircraft in X-Plane with its sensors.
+#[derive(Debug)]
+pub(crate) struct Aircraft {
+    xplane: XPlane,
+    sensors: Sensors,
+}
+
+impl Aircraft {
+    /// Listens to the X-Plane that listens at `address`.
+    pub(crate) fn open(address: SocketAddr) -> Result<Self, FlightError> {
+        let fitted = fitted().ok_or(FlightError::Fitted)?;
+        Ok(Self {
+            xplane: XPlane::open(address, fitted)?,
+            sensors: Sensors::new(fitted),
+        })
+    }
+}
+
+impl Simulator for Aircraft {
+    const NAME: &'static str = "X-Plane";
+    const SILENT: Simulation = Simulation::Silent;
+    type Simulation = Simulation;
+    type Heard = avionics_xplane::Turn;
+    type Seen = Seen;
+
+    fn turn_blocking(&mut self, now: Instant) -> Result<Self::Heard, FlightError> {
+        Ok(self.xplane.turn_blocking(now)?)
+    }
+
+    fn simulation(heard: &Self::Heard) -> Simulation {
+        heard.simulation
+    }
+
+    fn is_paused(simulation: Simulation) -> bool {
+        matches!(simulation, Simulation::Paused | Simulation::Replays)
+    }
+
+    fn turn(&mut self, heard: &Self::Heard, pacer: &mut Pacer, events: &mut Events) -> Turn<Seen> {
+        turn(heard, &mut self.sensors)(pacer, events)
+    }
+
+    fn tune(&mut self, tune: &Tune, now: Instant) -> Result<(), impl Display> {
+        self.xplane.tune(tune, now)
+    }
+
+    fn squawk(&mut self, squawk: &Squawk, now: Instant) -> Result<(), impl Display> {
+        self.xplane.squawk(squawk, now)
+    }
+}
 
 /// What the sensors in X-Plane say.
 #[derive(Debug)]
@@ -23,7 +82,7 @@ impl Observation for Seen {
 /// What is fitted in the light single with two displays. Requirement CNS-058 names what the radios to
 /// talk with can be tuned to. The other ranges are wide enough for any flight of such an aircraft, and
 /// keep out what no sensor can say. Basis: assumed.
-pub(crate) fn fitted() -> Option<Installation> {
+fn fitted() -> Option<Installation> {
     let ranges = Ranges {
         pitch: Range::new(-90.0, 90.0)?,
         bank: Range::new(-180.0, 180.0)?,
@@ -115,7 +174,7 @@ fn powerplant() -> Option<Powerplant> {
 }
 
 /// Turns what X-Plane brought into a turn of the deck.
-pub(crate) fn turn(
+fn turn(
     heard: &avionics_xplane::Turn,
     sensors: &mut Sensors,
 ) -> impl FnOnce(&mut Pacer, &mut Events) -> Turn<Seen> {
@@ -129,11 +188,6 @@ pub(crate) fn turn(
             seen: seen.map(Seen),
         }
     }
-}
-
-/// Whether the simulation stands still because somebody wants it to.
-pub(crate) const fn is_paused(simulation: Simulation) -> bool {
-    matches!(simulation, Simulation::Paused | Simulation::Replays)
 }
 
 #[cfg(test)]

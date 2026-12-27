@@ -223,3 +223,15 @@ fn the_receivers_hear_while_a_bus_that_feeds_them_is_alive() {
         assert_eq!(is_on, on.map(Some), "{volts:?}");
     }
 }
+
+/// A simulator that is silent has not been stopped by anybody.
+#[test]
+fn a_pause_and_a_replay_are_wanted_and_a_silence_is_not() {
+    for (simulation, is_paused) in [
+        (Simulation::Paused, true),
+        (Simulation::Replays, true),
+        (Simulation::Silent, false),
+    ] {
+        assert_eq!(Aircraft::is_paused(simulation), is_paused, "{simulation:?}");
+    }
+}

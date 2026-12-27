@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use avionics_xplane::{LinkError, Sensors, Simulation, XPlane};
+use avionics_xplane::LinkError;
 use sim_glass_screen::Camera;
 use sim1000_avionics::deck::DeckError;
 use sim1000_avionics::softkeys::Display;
@@ -16,8 +16,9 @@ use crate::engine_hours::{EngineHours, EngineHoursError};
 use crate::journal::Journal;
 use crate::pace::Pace;
 use crate::pane::Pane;
+use crate::simulator::Simulator;
 use crate::user_waypoints::{UserWaypoints, UserWaypointsError};
-use crate::xplane::{self, Seen};
+use crate::xplane;
 
 /// The least time between two pictures, but for what the crew has done.
 const PICTURE: Duration = Duration::from_millis(33);
@@ -72,18 +73,16 @@ fn fly_at_blocking<C: Camera>(
         hours: EngineHours::read_blocking(arguments.engine_hours.as_deref())?,
         waypoints: UserWaypoints::read_blocking(arguments.user_waypoints.as_deref())?,
     };
-    let fitted = xplane::fitted().ok_or(FlightError::Fitted)?;
-    let mut sensors = Sensors::new(fitted);
     // The loop comes round with every record, so that nobody has to ring for it.
     let mut serving = Serving::new(arguments.cockpit, cameras, || {})?;
     *serving.beside() =
         Beside::with_engine(kept.hours.kept()).with_user_points(kept.waypoints.kept().clone());
-    let xplane = XPlane::open(arguments.xplane, fitted)?;
+    let xplane = xplane::Aircraft::open(arguments.xplane)?;
     info!(cockpit = %serving.address(), xplane = %arguments.xplane, "waits");
     if arguments.instants {
         serving.note_instants();
     }
-    let ended = go_on_blocking(xplane, &mut sensors, &mut serving, &mut kept, pane, pace);
+    let ended = go_on_blocking(xplane, &mut serving, &mut kept, pane, pace);
     kept.hours
         .keep_blocking(serving.beside().engine_in_service());
     kept.waypoints.keep_blocking();
@@ -91,43 +90,42 @@ fn fly_at_blocking<C: Camera>(
 }
 
 /// The loop itself, until `pane` is closed or something cannot go on.
-fn go_on_blocking<C: Camera>(
-    mut xplane: XPlane,
-    sensors: &mut Sensors,
-    serving: &mut Serving<Seen, C>,
+fn go_on_blocking<S: Simulator, C: Camera>(
+    mut simulator: S,
+    serving: &mut Serving<S::Seen, C>,
     kept: &mut Kept,
     pane: &Pane,
     mut pace: Pace,
 ) -> Result<(), FlightError> {
     let begun = Instant::now();
-    let mut before = Simulation::Silent;
+    let mut before = S::SILENT;
     let mut journal = Journal::default();
     while !pane.is_closed() {
-        let heard = xplane.turn_blocking(Instant::now())?;
-        if heard.simulation != before {
-            info!(simulation = ?heard.simulation, "X-Plane");
-            before = heard.simulation;
+        let heard = simulator.turn_blocking(Instant::now())?;
+        let simulation = S::simulation(&heard);
+        if simulation != before {
+            info!(?simulation, "{}", S::NAME);
+            before = simulation;
         }
         serving.attend();
         for hand in pane.hands() {
             serving.beside().take(hand);
         }
-        let turn = xplane::turn(&heard, sensors);
-        serving.go_on(turn)?;
+        serving.go_on(|pacer, events| simulator.turn(&heard, pacer, events))?;
         let beside = serving.beside();
         kept.hours.go_on_blocking(beside.engine_in_service());
         kept.waypoints.go_on_blocking(beside.user_points());
         for tune in serving.beside().asks() {
-            if let Err(refused) = xplane.tune(tune, Instant::now()) {
+            if let Err(refused) = simulator.tune(tune, Instant::now()) {
                 warn!(?tune, %refused, "a radio is not tuned");
             }
         }
         for squawk in serving.beside().squawks() {
-            if let Err(refused) = xplane.squawk(squawk, Instant::now()) {
+            if let Err(refused) = simulator.squawk(squawk, Instant::now()) {
                 warn!(?squawk, %refused, "the transponder is not set");
             }
         }
-        if xplane::is_paused(heard.simulation) {
+        if S::is_paused(simulation) {
             serving.beside().pause();
         }
         let beside = serving.beside();
