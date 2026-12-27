@@ -51,6 +51,9 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, status: &NavigationStatus) {
     match &status.leg {
         Some(Leg::Direct(to)) => direct(canvas, to),
         Some(Leg::Between(from, to)) => between(canvas, from, to),
+        Some(Leg::Selected(degrees, to)) => {
+            between(canvas, &format!("obs {degrees:03}\u{b0}"), to);
+        }
         None => {}
     }
     ahead(canvas, status);

@@ -73,6 +73,17 @@ fn a_direct_to_has_its_symbol_before_the_waypoint() {
     assert_eq!(areas(&seen, MAGENTA).len(), 1);
 }
 
+/// [2: PFD-158]
+#[test]
+fn a_selected_course_stands_before_the_arrow_to_its_waypoint() {
+    let seen = told(NavigationStatus {
+        leg: Some(Leg::Selected(31, name("KLUA"))),
+        ..NavigationStatus::default()
+    });
+    assert_eq!(shown(&seen, MAGENTA)[..2], ["obs 031\u{b0}", "KLUA"]);
+    assert_eq!(areas(&seen, MAGENTA).len(), 1);
+}
+
 /// [2: MAP-024]
 #[test]
 fn distance_and_bearing_stand_beside_their_names() {

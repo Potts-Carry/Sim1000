@@ -10,6 +10,7 @@ use avionics_base::time::Time;
 use avionics_systems::selected::SelectedHeading;
 
 use super::FlightPlan;
+use super::held::Seen;
 use super::phases::{CourseScale, Phase};
 use crate::navigation_source::{Course, Leads};
 use crate::unit::{told, true_airspeed, variation};
@@ -48,7 +49,10 @@ impl FlightPlan {
     /// Goes on to the next leg where the one that is flown is over. `altitude` is what the altimeter
     /// shows. Without a place, or a direction in which the aircraft moves, nothing is over.
     pub(crate) fn follow(&mut self, now: Time, readings: &Readings<'_>, altitude: Option<Feet>) {
-        if let Some(moving) = moving(now, readings, altitude, &self.turns) {
+        let moving = moving(now, readings, altitude, &self.turns);
+        let east = variation(readings, now).valid();
+        self.seen = moving.map(|moving| Seen { moving, east });
+        if let Some(moving) = moving {
             let _outcome = self.navigation.step(&moving);
             // Assumed: on an approach the scale is that near an airport until its own is here.
             let phase = Phase::of(&self.navigation, moving.at).unwrap_or(Phase::Terminal);
@@ -61,14 +65,18 @@ impl FlightPlan {
     /// true north. None without a leg.
     pub(crate) fn course(&self, at: Option<LatLon>, east: Option<Degrees>) -> Option<Course> {
         let path = self.navigation.active()?.leg().leg().path();
-        let guidance = at.and_then(|at| self.navigation.guidance(at));
+        let along = |at| {
+            self.along_selected(at)
+                .or_else(|| self.navigation.guidance(at))
+        };
+        let guidance = at.and_then(along);
         let shown = guidance.map(|guidance| guidance.shown_deg).zip(east);
         let shown =
             shown.and_then(|(deg, east)| SelectedHeading::next_to(Bearing(wrap_360(deg - east.0))));
         let across_nm = guidance.and_then(|guidance| guidance.across_nm);
         let deviation = across_nm.zip(self.scale);
         Some(Course {
-            degrees: shown.map(SelectedHeading::degrees),
+            degrees: self.selected().or(shown.map(SelectedHeading::degrees)),
             // The bar stands where the course is, which is on the other side than the aircraft.
             deviation: deviation.map(|(nm, scale)| -nm / scale.full_nm),
             leads: guidance.map(|guidance| {
@@ -81,6 +89,7 @@ impl FlightPlan {
             across_nm,
             phase: at.and_then(|at| Phase::of(&self.navigation, at)),
             is_heading: matches!(path, Path::Heading { .. }),
+            held: self.held(),
             ..Course::default()
         })
     }
