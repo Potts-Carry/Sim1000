@@ -9,8 +9,8 @@
 use avionics_base::command::carry_out;
 use avionics_base::earth::LatLon;
 use avionics_plan::{
-    ActiveRemoved, DestinationLeg, Here, Inverting, PlanCommand, PlanRefusal, PlanRules,
-    ProcedureAirport, UnitNumber,
+    ActiveRemoved, DestinationLeg, Here, Inverting, MissedApproach, PlanCommand, PlanRefusal,
+    PlanRules, ProcedureAirport, UnitNumber,
 };
 
 /// The most points of a plan, those of airways and procedures among them. The core counts legs, and
@@ -27,6 +27,9 @@ pub const RULES: PlanRules = PlanRules {
     inverting: Inverting::LeavesThemOut,
     // A departure holds the origin. That an arrival and an approach hold the destination is assumed.
     procedure_airport: ProcedureAirport::AtTheEnd,
+    // A new approach takes the place of the old one, and its missed approach goes with that. The guide says
+    // nothing of one that is flown. Basis: assumed.
+    missed_approach: MissedApproach::GoesWithIt,
 };
 
 /// A flight plan of this deck, and the leg of it that is flown.

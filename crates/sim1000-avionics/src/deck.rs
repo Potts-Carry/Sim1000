@@ -58,7 +58,7 @@ pub enum DeckError {
 }
 
 /// The units. A copy goes on as the original does, so a host that takes a flight back keeps copies. The
-/// flight plan and the waypoints of the crew make it large, some 140 kilobytes: keep it behind a pointer.
+/// flight plan and the waypoints of the crew make it large, some 145 kilobytes: keep it behind a pointer.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Deck {
     clock: Clock,
