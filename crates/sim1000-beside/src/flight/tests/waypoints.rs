@@ -50,7 +50,7 @@ fn the_waypoints_of_the_crew_outlive_the_program() {
             }));
         };
         let delete = [Act::LargeFms(2), Act::Clear, Act::Enter];
-        holds(&[TO_THE_PAGE, delete].concat(), &str::is_empty);
+        holds(&[&TO_THE_PAGE[..], &delete[..]].concat(), &str::is_empty);
         work(&pane, &[Act::LargeFms(-2)]);
         holds(&MAKE, &|text| {
             text.starts_with("A ") && text.lines().count() == 1
@@ -97,7 +97,7 @@ fn force_pause_held() {
             frames(&mut stand_in, more);
         };
         let delete = [Act::LargeFms(2), Act::Clear, Act::Enter];
-        holds(&[TO_THE_PAGE, delete].concat(), &str::is_empty, 150);
+        holds(&[&TO_THE_PAGE[..], &delete[..]].concat(), &str::is_empty, 150);
         work(&pane, &[Act::LargeFms(-2)]);
         holds(&MAKE, &|text| {
             text.starts_with("A ") && text.lines().count() == 1
@@ -134,7 +134,7 @@ fn force_pause_released() {
             frames(&mut stand_in, more);
         };
         let delete = [Act::LargeFms(2), Act::Clear, Act::ClearReleased, Act::Enter];
-        holds(&[TO_THE_PAGE, delete].concat(), &str::is_empty, 150);
+        holds(&[&TO_THE_PAGE[..], &delete[..]].concat(), &str::is_empty, 150);
         work(&pane, &[Act::LargeFms(-2)]);
         holds(&MAKE, &|text| {
             text.starts_with("A ") && text.lines().count() == 1
@@ -170,7 +170,7 @@ fn force_slow_held() {
             }));
         };
         let delete = [Act::LargeFms(2), Act::Clear, Act::Enter];
-        holds(&[TO_THE_PAGE, delete].concat(), &str::is_empty);
+        holds(&[&TO_THE_PAGE[..], &delete[..]].concat(), &str::is_empty);
         work(&pane, &[Act::LargeFms(-2)]);
         holds(&MAKE, &|text| {
             text.starts_with("A ") && text.lines().count() == 1
@@ -206,7 +206,7 @@ fn force_slow_released() {
             }));
         };
         let delete = [Act::LargeFms(2), Act::Clear, Act::ClearReleased, Act::Enter];
-        holds(&[TO_THE_PAGE, delete].concat(), &str::is_empty);
+        holds(&[&TO_THE_PAGE[..], &delete[..]].concat(), &str::is_empty);
         work(&pane, &[Act::LargeFms(-2)]);
         holds(&MAKE, &|text| {
             text.starts_with("A ") && text.lines().count() == 1
