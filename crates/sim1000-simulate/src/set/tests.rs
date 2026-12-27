@@ -280,3 +280,59 @@ fn the_deck_knows_the_magnetic_variation() {
     let east = (Set::switched_on(Rc::default()).deck.variation().0)(seattle).unwrap();
     assert!((14.0..17.0).contains(&east), "{east}");
 }
+
+fn on_stack(work: impl FnOnce() + Send + 'static) {
+    let kb: usize = std::env::var("STACK_KB").map_or(8192, |kb| kb.parse().unwrap());
+    let thread = std::thread::Builder::new().stack_size(kb * 1024);
+    thread.spawn(work).unwrap().join().unwrap();
+}
+
+#[test]
+fn look_nothing() {
+    on_stack(|| assert!(!std::hint::black_box(false)));
+}
+
+#[test]
+fn look_empty_box() {
+    on_stack(|| drop(std::hint::black_box(Box::<Deck>::default())));
+}
+
+#[test]
+fn look_set_made() {
+    on_stack(|| drop(std::hint::black_box(Set::switched_on(Rc::default()))));
+}
+
+#[test]
+fn look_set_made_with_waypoints() {
+    let points = Box::<sim1000_avionics::user_points::UserPoints>::default();
+    on_stack(move || {
+        let kept = Lasting::default();
+        kept.points.set(Some(points));
+        drop(std::hint::black_box(kept.deck()));
+    });
+}
+
+#[test]
+fn look_copy() {
+    let deck = Lasting::default().deck();
+    on_stack(move || {
+        let mut copy = Box::<Deck>::default();
+        copy.copy_from(&deck);
+        drop(std::hint::black_box(copy));
+    });
+}
+
+#[test]
+fn look_note() {
+    let deck = Lasting::default().deck();
+    on_stack(move || Lasting::default().note(std::hint::black_box(&deck)));
+}
+
+#[test]
+fn look_steps() {
+    on_stack(|| {
+        let mut set = Set::switched_on(Rc::default());
+        run_engine(&mut set, 20, 2_300.0);
+        run_engine(&mut set, 40, 2_300.0);
+    });
+}
