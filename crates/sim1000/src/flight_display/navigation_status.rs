@@ -8,8 +8,10 @@
 //! Not here yet: the symbols of turns, holds, arcs and vectors, the messages of the flight plan, and
 //! the modes of the autopilot, for which the lower half is empty.
 
+use avionics_base::legs::Side;
 use glass_instruments::whole_degrees;
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
+use sim1000_avionics::flight_plan::{Change, Cue};
 use sim1000_avionics::navigation_status::{Leg, NavigationStatus};
 
 use crate::bar::{self, FOOT};
@@ -48,15 +50,42 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, status: &NavigationStatus) {
     for x in LOWER {
         canvas.line(pt(x, HALF), pt(x, FOOT), 1.0, BAR_LINE);
     }
-    match &status.leg {
-        Some(Leg::Direct(to)) => direct(canvas, to),
-        Some(Leg::Between(from, to)) => between(canvas, from, to),
-        Some(Leg::Selected(degrees, to)) => {
+    match (&status.cue, &status.leg) {
+        (Some(cue), _) => {
+            if !status.is_dark {
+                announce(canvas, cue);
+            }
+        }
+        (None, Some(Leg::Direct(to))) => direct(canvas, to),
+        (None, Some(Leg::Between(from, to))) => between(canvas, from, to),
+        (None, Some(Leg::Selected(degrees, to))) => {
             between(canvas, &format!("obs {degrees:03}\u{b0}"), to);
         }
-        None => {}
+        (None, None) => {}
     }
     ahead(canvas, status);
+}
+
+fn announce(canvas: &mut Canvas<'_>, cue: &Cue) {
+    let words = words(cue);
+    let (style, [width, _]) = fitting(canvas, [&words, ""], LEG);
+    canvas.text(pt(LEG_X - width / 2.0, Y), style, &words);
+}
+
+/// What is said of the next turn.
+fn words(cue: &Cue) -> String {
+    let what = match (cue.change, cue.seconds) {
+        (Change::Turn(Side::Left), _) => "Turn left to",
+        (Change::Turn(Side::Right), _) => "Turn right to",
+        (Change::Track, Some(_)) => "Next DTK",
+        (Change::Track, None) => "Next DTK to",
+        (Change::Heading, Some(_)) => "Next HDG",
+        (Change::Heading, None) => "Next HDG to",
+    };
+    let when = cue
+        .seconds
+        .map_or_else(|| "now".to_owned(), |count| format!("in {count} seconds"));
+    format!("{what} {:03}\u{b0} {when}", cue.degrees)
 }
 
 /// The letters of the leg, small enough for `room`.

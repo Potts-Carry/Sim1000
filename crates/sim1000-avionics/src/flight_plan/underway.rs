@@ -59,6 +59,7 @@ impl FlightPlan {
             let scale = CourseScale::next(self.scale, moving.at, phase);
             self.scale = self.navigation.active().map(|_| scale);
         }
+        self.cue = self.cue_behind(self.cue);
     }
 
     /// The course along the active leg with the aircraft `at` this place, where magnetic north lies `east` of

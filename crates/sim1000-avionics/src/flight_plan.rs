@@ -13,10 +13,12 @@ use avionics_plan::{
     PlanRules, ProcedureAirport, UnitNumber,
 };
 
+pub(crate) mod cues;
 pub(crate) mod held;
 pub(crate) mod phases;
 pub(crate) mod underway;
 
+pub use cues::{Change, Cue};
 pub use held::Held;
 pub use phases::Phase;
 pub use underway::Turns;
@@ -84,6 +86,8 @@ pub(crate) struct FlightPlan {
     seen: Option<held::Seen>,
     /// The course that the crew has selected last.
     selected: Option<u16>,
+    /// What is said of the next turn.
+    cue: Option<Cue>,
 }
 
 impl Default for FlightPlan {
@@ -103,6 +107,7 @@ impl FlightPlan {
         scale: None,
         seen: None,
         selected: None,
+        cue: None,
     };
 
     pub(crate) const fn navigation(&self) -> &Navigation {
@@ -125,6 +130,11 @@ impl FlightPlan {
             self.changes = self.changes.wrapping_add(1);
         }
         Ok(outcome.plan_changed)
+    }
+
+    /// What is said of the next turn.
+    pub(crate) const fn cue(&self) -> Option<Cue> {
+        self.cue
     }
 
     /// Takes everything out, and flies no leg any more.

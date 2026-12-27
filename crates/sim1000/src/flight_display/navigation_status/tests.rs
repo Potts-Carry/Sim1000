@@ -84,6 +84,47 @@ fn a_selected_course_stands_before_the_arrow_to_its_waypoint() {
     assert_eq!(areas(&seen, MAGENTA).len(), 1);
 }
 
+/// It stands in the place of the leg, and is not there while it is dark.
+///
+/// [2: MAP-023] [2: ADD-296] [2: ADD-297]
+#[test]
+fn a_turn_ahead_stands_in_the_place_of_the_leg() {
+    let told_of = |change, seconds, is_dark| {
+        let cue = Cue {
+            change,
+            degrees: 21,
+            seconds,
+        };
+        let seen = told(NavigationStatus {
+            leg: Some(Leg::Direct(name("KLUA"))),
+            cue: Some(cue),
+            is_dark,
+            ..NavigationStatus::default()
+        });
+        assert!(areas(&seen, MAGENTA).is_empty());
+        shown(&seen, MAGENTA)
+    };
+    for (change, seconds, words) in [
+        (
+            Change::Turn(Side::Right),
+            Some(8),
+            "Turn right to 021\u{b0} in 8 seconds",
+        ),
+        (Change::Turn(Side::Left), None, "Turn left to 021\u{b0} now"),
+        (Change::Track, Some(10), "Next DTK 021\u{b0} in 10 seconds"),
+        (Change::Track, None, "Next DTK to 021\u{b0} now"),
+        (Change::Heading, Some(0), "Next HDG 021\u{b0} in 0 seconds"),
+        (Change::Heading, None, "Next HDG to 021\u{b0} now"),
+    ] {
+        assert_eq!(told_of(change, seconds, false)[0], words);
+        assert!(
+            told_of(change, seconds, true)
+                .iter()
+                .all(|text| text != words)
+        );
+    }
+}
+
 /// [2: MAP-024]
 #[test]
 fn distance_and_bearing_stand_beside_their_names() {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 mod compass;
+mod cues;
 mod held;
 mod phases;
 mod status_box;
@@ -276,6 +277,11 @@ fn two_corners(plan: &mut Plan<LEGS>, numbers: &mut Numbers) -> Result<(), PlanR
 /// Flies a departure to DEPA, six miles to the north, from there along a leg of this kind to the north, which
 /// may end at 3,000 feet, and at last to DEPB.
 fn departs(code: Code) -> Flight {
+    departs_to(code, fix("DEPB", 0.8))
+}
+
+/// The same with this last point.
+fn departs_to(code: Code, last: NavPoint) -> Flight {
     let there = fix("DEPA", 0.1);
     let given = Given {
         fix: Some(Fix {
@@ -290,8 +296,8 @@ fn departs(code: Code) -> Flight {
         leg: Leg::coded(code, &given).unwrap(),
         point: Some(there),
     };
-    let to = |ident, north| ProcedureLeg::to(fix(ident, north), FixRole::Enroute);
-    let legs = [to("DEPA", 0.1), coded, to("DEPB", 0.8)];
+    let to = |point| ProcedureLeg::to(point, FixRole::Enroute);
+    let legs = [to(fix("DEPA", 0.1)), coded, to(last)];
     let departure = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
         plan.load(made(ProcedureKind::Departure, "AAAA"), &legs, numbers)
     };
