@@ -2,13 +2,14 @@
 // Copyright (C) 2026 Fang Luo
 extern crate std;
 
-use avionics_base::readings::{Display as Supply, Message, Range, Reading, Volts};
+use avionics_base::readings::{Display as Supply, Message, Radio, Range, Reading, Volts};
 use avionics_base::step::{Events, HandedOver, Happening, Of};
 use avionics_base::time::STEP;
 use std::vec::Vec;
 
 use super::*;
 use crate::deck::{self, Deck};
+use crate::radios::Frequencies;
 use crate::unit::Act;
 
 const LEFT: Display = Display::Flight;
@@ -238,6 +239,27 @@ fn a_transfer_key_changes_both_places_once() {
     assert_eq!(flight.com(), on(121_800, 118_000));
 }
 
+/// Each radio has its own turn, and the other one of its kind is not touched.
+///
+/// [2: SYS-020 normal] [2: SYS-033 normal]
+#[test]
+fn a_transfer_key_changes_the_radio_with_the_box() {
+    let mut flight = Flight::new();
+    let hands = [
+        Hand::Push(Kind::Nav),
+        Hand::Press(Kind::Nav),
+        Hand::Push(Kind::Com),
+        Hand::Press(Kind::Com),
+        Hand::Release(Kind::Com),
+    ];
+    let asks = flight.work(LEFT, &hands);
+    let [_, com, _, nav] = flight.radios.map(|(kind, number, [active, standby])| {
+        (kind, number, [Some(standby), Some(active)])
+    });
+    assert_eq!([com.1, nav.1], [2, 2]);
+    assert_eq!(asks, [com, nav]);
+}
+
 /// [2: SYS-034] [2: CNS-012 limit] [2: CNS-070]
 #[test]
 fn the_key_held_for_two_seconds_tunes_the_emergency_channel() {
@@ -351,6 +373,6 @@ fn a_frequency_is_named_by_whole_kilohertz() {
         standby,
     };
     let standby = Reading::measured(117_000.000_1, Range::new(1.0, 200_000.0).unwrap());
-    assert_eq!(tuned(&radio(standby)), on(118_005, 117_000));
-    assert_eq!(tuned(&radio(Reading::no_data())), None);
+    assert_eq!(Frequencies::of(&radio(standby)), on(118_005, 117_000));
+    assert_eq!(Frequencies::of(&radio(Reading::no_data())), None);
 }
