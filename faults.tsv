@@ -1,0 +1,15 @@
+sim1000-avionics	flight_plan/underway.rs	let _outcome = self.navigation.step(&moving);	let _ = &moving;
+sim1000-avionics	flight_plan/underway.rs	bank_deg: 15.0,	bank_deg: 20.0,
+sim1000-avionics	flight_plan/underway.rs	steep_deg: 30.0,	steep_deg: 15.0,
+sim1000-avionics	flight_plan/underway.rs	        limit_deg: 30.0,	        limit_deg: 20.0,
+sim1000-avionics	flight_plan/underway.rs	limit_deg: turns.limit_deg,	limit_deg: Turns::USUAL.limit_deg,
+sim1000-avionics	flight_plan/underway.rs	near_nm: f64::INFINITY,	near_nm: 0.5,
+sim1000-avionics	flight_plan/underway.rs	wrap_360(nose.0 + east.0)	wrap_360(nose.0 - east.0)
+sim1000-avionics	flight_plan/underway.rs	.valid().or(heading)?;	.valid()?;
+sim1000-avionics	flight_plan/underway.rs	from_deg: from.0,	from_deg: from.0 + 180.0,
+sim1000-avionics	flight_plan/underway.rs	through_air.or(ground_speed)	ground_speed.or(through_air)
+sim1000-avionics	flight_plan/underway.rs	through_air.or(ground_speed)	through_air
+sim1000-avionics	flight_plan/underway.rs	altitude_ft: altitude.map(|altitude| altitude.0),	altitude_ft: None,
+sim1000-avionics	deck.rs	self.counted.plan.turns = turns;	let _ = turns;
+sim1000-avionics	deck.rs	self.counted.plan.follow(now, readings, altitude);	let _ = altitude;
+sim1000-avionics	deck.rs	self.counted.plan.follow(now, readings, altitude);	self.counted.plan.follow(now, readings, None); let _ = altitude;
