@@ -48,7 +48,7 @@ fn act(event: &Event) -> Option<Act> {
     match event.name {
         HEADING => event.value.try_into().ok().map(Act::SelectHeading),
         // Below the sea it is there in the two's complement.
-        ALTITUDE => Some(Act::SelectAltitude(event.value.cast_signed())),
+        ALTITUDE => Some(Act::SelectAltitude(event.value.cast_signed().abs())),
         _ => None,
     }
 }
