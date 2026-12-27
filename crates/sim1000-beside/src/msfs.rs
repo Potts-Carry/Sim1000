@@ -73,7 +73,7 @@ impl<L: avionics_msfs::Simulator> Aircraft<L> {
 
     /// The way to its radios, if they may be tuned.
     const fn written(&mut self) -> Result<&mut Msfs<L>, Refused> {
-        if self.writes {
+        if !self.writes {
             Ok(&mut self.msfs)
         } else {
             Err(Refused::ReadsOnly)
