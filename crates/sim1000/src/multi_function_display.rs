@@ -8,13 +8,14 @@ mod engine_strip;
 mod flight_plan;
 pub(crate) mod menu;
 mod named_box;
+mod navigation_map;
 mod title;
 pub(crate) mod user_page;
 mod utility;
 mod waypoint_window;
 mod window;
 
-use sim_glass::{CanvasBuffers, Faces, UnitFrame};
+use sim_glass::{Canvas, CanvasBuffers, Faces, Rect, UnitFrame};
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 
 use crate::FaceError;
@@ -66,24 +67,7 @@ impl MultiFunctionFace {
                 Ok(())
             })
         });
-        let utility = shown.utility.as_ref().map(|page| {
-            instrument(buffers, utility::FIELD, |canvas| {
-                utility::draw(canvas, page);
-                Ok(())
-            })
-        });
-        let plan = shown.plan.as_ref().map(|plan| {
-            instrument(buffers, flight_plan::FIELD, |canvas| {
-                flight_plan::draw(canvas, plan);
-                Ok(())
-            })
-        });
-        let user = shown.user.as_ref().map(|page| {
-            instrument(buffers, flight_plan::FIELD, |canvas| {
-                user_page::draw(canvas, page);
-                Ok(())
-            })
-        });
+        let pages = pages(buffers, shown)?;
         let asked = shown.user.as_ref().and_then(|page| page.question);
         let question = asked.map(|(question, is_yes)| {
             let words = user_page::words(&question);
@@ -102,17 +86,43 @@ impl MultiFunctionFace {
             })
         });
         let edges = [ground, title, navigation, talking, softkeys, engine];
-        let page = [
-            utility.transpose()?,
-            plan.transpose()?,
-            user.transpose()?,
-            question.transpose()?,
-            entered.transpose()?,
-        ];
+        let contents = [question.transpose()?, entered.transpose()?];
         let over = [window.transpose()?, menu.transpose()?];
-        let over = page.into_iter().chain(over).flatten();
+        let over = pages.into_iter().chain(contents).chain(over).flatten();
         Ok(frame(edges.into_iter().chain(over)))
     }
+}
+
+/// What stands on the pages, of which one is open.
+fn pages(
+    buffers: &mut CanvasBuffers,
+    shown: &MultiFunctionDisplay,
+) -> Result<[Option<Vec<u8>>; 4], FaceError> {
+    let map = shown.map.as_ref();
+    let map = page(buffers, map, navigation_map::FIELD, navigation_map::draw)?;
+    let utility = shown.utility.as_ref();
+    let utility = page(buffers, utility, utility::FIELD, utility::draw)?;
+    let plan = shown.plan.as_ref();
+    let plan = page(buffers, plan, flight_plan::FIELD, flight_plan::draw)?;
+    let user = shown.user.as_ref();
+    let user = page(buffers, user, flight_plan::FIELD, user_page::draw)?;
+    Ok([map, utility, plan, user])
+}
+
+/// The scene of what a page has in `field`, while that is `shown`.
+fn page<T>(
+    buffers: &mut CanvasBuffers,
+    shown: Option<&T>,
+    field: Rect,
+    draw: impl FnOnce(&mut Canvas<'_>, &T),
+) -> Result<Option<Vec<u8>>, FaceError> {
+    let scene = shown.map(|shown| {
+        instrument(buffers, field, |canvas| {
+            draw(canvas, shown);
+            Ok(())
+        })
+    });
+    scene.transpose()
 }
 
 #[cfg(test)]

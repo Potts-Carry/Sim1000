@@ -8,6 +8,7 @@ use avionics_base::readings::{Bearing, Knots, Reading};
 
 use crate::engine_strip::EngineStrip;
 use crate::menu::Menu;
+use crate::navigation_map::NavigationMap;
 use crate::pages::Group;
 use crate::plan_list::PlanList;
 use crate::radios::{ComRadio, NavRadio, Radios};
@@ -57,6 +58,8 @@ pub struct MultiFunctionDisplay {
     pub title: &'static str,
     /// What the window of the page groups lists, for as long as it is open.
     pub window: Option<PageNames>,
+    /// The navigation map, while its page is open.
+    pub map: Option<NavigationMap>,
     /// What stands on the page with the timers, while that is open.
     pub utility: Option<UtilityPage>,
     /// The active flight plan, while its page is open.
@@ -85,6 +88,7 @@ impl Default for MultiFunctionDisplay {
             page: "",
             title: "",
             window: None,
+            map: None,
             utility: None,
             plan: None,
             user: None,
