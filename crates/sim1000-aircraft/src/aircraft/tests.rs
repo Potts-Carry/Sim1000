@@ -108,6 +108,7 @@ fn the_package_holds_the_notices_and_no_livery_of_the_simulator() {
 
     let own = [
         MODEL_ROOT,
+        CONTROLS_FILE,
         LIVERY_CATALOG_ASSET,
         livery::LIVERY_FILE,
         SET_FILE,

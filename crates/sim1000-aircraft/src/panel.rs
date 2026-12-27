@@ -4,14 +4,17 @@
 //!
 //! Lengths are metres in the frame of that model: x to the right, y forward, z up. The dials and radios
 //! that it switches off leave their cases behind, which are one piece with the rest of the panel, so a
-//! cover stands in front of them.
+//! cover stands in front of them. The keys and knobs on the bezels of the displays are parts of their own,
+//! which the simulator moves.
 
+mod controls;
 mod mesh;
 #[cfg(test)]
 mod tests;
 
 use crate::aircraft::{AIRFRAME, EQUIPMENT};
 use crate::{FLIGHT_DISPLAY, MULTI_FUNCTION_DISPLAY, STANDBY_INSTRUMENT, Screen};
+pub(crate) use controls::manifest;
 use mesh::{Edge, Mesh};
 
 /// The front of the cover, some millimetres nearer to the crew than the foremost knob behind it.
@@ -20,10 +23,15 @@ const FRONT: f64 = 0.556;
 const BACK: f64 = 0.606;
 /// The front of the frames around the screens.
 const FRAME_FRONT: f64 = 0.552;
-/// The width of these frames.
-const FRAME: f64 = 0.012;
-/// The screens, just before the cover.
-const GLASS: f64 = 0.5555;
+/// How far a frame reaches beyond its screen: to the left, to the right, below and above. That of the
+/// standby instrument is the same all round.
+const FRAME: [f64; 4] = [0.012; 4];
+/// The bezel of a display has its keys and knobs beside the screen and its softkeys below it, in the
+/// proportions of 02177-03b#fig-1-2.
+const BEZEL: [f64; 4] = [0.0395, 0.0395, 0.02, 0.0105];
+/// The screens, close behind the front of their frames: those who sit above look over the upper edge, and
+/// a screen that lay deeper would lose its first line there.
+const GLASS: f64 = 0.5523;
 /// The upper edge of the simulator's panel, x and z from left to right. The glare shield follows it.
 const TOP: [[f64; 2]; 8] = [
     [-0.473, 0.243],
@@ -42,7 +50,7 @@ const BELOW_TOP: f64 = 0.006;
 const COVER: [[f64; 3]; 3] = [
     [-0.455, -0.262, 0.06],
     [-0.262, -0.202, 0.08],
-    [-0.202, 0.178, 0.028],
+    [-0.202, 0.21, 0.028],
 ];
 
 /// A screen and where it is.
@@ -52,6 +60,8 @@ struct Place {
     middle: [f64; 2],
     /// Its width.
     width: f64,
+    /// Its frame, as [`FRAME`] says.
+    frame: [f64; 4],
 }
 
 /// Where the screens are.
@@ -60,31 +70,41 @@ const PLACES: [Place; 3] = [
         screen: FLIGHT_DISPLAY,
         middle: [-0.232, 0.227],
         width: 0.2112,
+        frame: BEZEL,
     },
     Place {
         screen: MULTI_FUNCTION_DISPLAY,
-        middle: [0.045, 0.227],
+        middle: [0.0612, 0.227],
         width: 0.2112,
+        frame: BEZEL,
     },
     Place {
         screen: STANDBY_INSTRUMENT,
-        middle: [-0.0937, 0.085],
+        middle: [-0.0937, 0.078],
         width: 0.072,
+        frame: FRAME,
     },
 ];
 
 impl Place {
-    /// Left, right, bottom and top of the screen, `more` beyond its picture.
-    fn sides(&self, more: f64) -> [f64; 4] {
+    /// Left, right, bottom and top of the screen.
+    fn sides(&self) -> [f64; 4] {
         let [across, down] = self.screen.pixels.map(f64::from);
         let [x, z] = self.middle;
         let half = self.width / 2.0;
         let high = half * down / across;
+        [x - half, x + half, z - high, z + high]
+    }
+
+    /// The same of its frame.
+    fn outer(&self) -> [f64; 4] {
+        let [left, right, bottom, top] = self.sides();
+        let [aside_left, aside_right, below, above] = self.frame;
         [
-            x - half - more,
-            x + half + more,
-            z - high - more,
-            z + high + more,
+            left - aside_left,
+            right + aside_right,
+            bottom - below,
+            top + above,
         ]
     }
 }
@@ -124,8 +144,8 @@ fn cover() -> Mesh {
 fn frames() -> Mesh {
     let mut mesh = Mesh::default();
     for place in &PLACES {
-        let [left, right, bottom, top] = place.sides(0.0);
-        let [outer_left, outer_right, outer_bottom, outer_top] = place.sides(FRAME);
+        let [left, right, bottom, top] = place.sides();
+        let [outer_left, outer_right, outer_bottom, outer_top] = place.outer();
         for (sides, [bottom, top]) in [
             ([outer_left, outer_right], [top, outer_top]),
             ([outer_left, outer_right], [outer_bottom, bottom]),
@@ -145,7 +165,7 @@ fn screen(place: &Place) -> String {
         name,
         pixels: [across, down],
     } = place.screen;
-    let [left, right, bottom, top] = place.sides(0.0);
+    let [left, right, bottom, top] = place.sides();
     let mut mesh = Mesh::default();
     mesh.quad([
         [left, GLASS, bottom],
@@ -215,11 +235,13 @@ pub(crate) fn layer() -> String {
         material("MatTwoDisplaysCover", 0.16, 0.6),
         material("MatTwoDisplaysFrame", 0.03, 0.45),
         material("MatTwoDisplaysGlass", 0.005, 0.1),
+        material(controls::MATERIAL, 0.09, 0.5),
     ]
     .concat();
     let cover = fixed("Cover", "MatTwoDisplaysCover", &cover());
     let frames = fixed("Frames", "MatTwoDisplaysFrame", &frames());
     let screens: String = PLACES.iter().map(screen).collect();
+    let controls = controls::models();
     format!(
         r#"#usda 1.0
 (
@@ -255,7 +277,7 @@ over "Placards" (
 }}
 def Xform "TwoDisplays"
 {{
-{cover}{frames}{screens}}}
+{cover}{frames}{screens}{controls}}}
 }}
 }}
 }}

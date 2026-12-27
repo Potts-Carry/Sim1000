@@ -1,0 +1,34 @@
+[patch."https://github.com/SokolySystems/Simulate"]
+sim-avionics-panel = { path = "@ROOM@/simulate/adapters/sim-avionics-panel" }
+sim-indicate = { path = "@ROOM@/simulate/adapters/sim-indicate" }
+sim-cockpit-3d = { path = "@ROOM@/simulate/crates/sim-cockpit-3d" }
+sim-aircraft-systems = { path = "@ROOM@/simulate/crates/sim-aircraft-systems" }
+ccsds-ndm = { path = "@ROOM@/simulate/crates/ccsds-ndm" }
+sim-atmosphere = { path = "@ROOM@/simulate/crates/sim-atmosphere" }
+sim-avionics-bay = { path = "@ROOM@/simulate/crates/sim-avionics-bay" }
+sim-core = { path = "@ROOM@/simulate/crates/sim-core" }
+sim-devices = { path = "@ROOM@/simulate/crates/sim-devices" }
+sim-geo = { path = "@ROOM@/simulate/crates/sim-geo" }
+sim-gnss = { path = "@ROOM@/simulate/crates/sim-gnss" }
+sim-navaids = { path = "@ROOM@/simulate/crates/sim-navaids" }
+sim-pack = { path = "@ROOM@/simulate/crates/sim-pack" }
+sim-render = { path = "@ROOM@/simulate/crates/sim-render" }
+sim-rf = { path = "@ROOM@/simulate/crates/sim-rf" }
+sim-scenery = { path = "@ROOM@/simulate/crates/sim-scenery" }
+sim-spacetime = { path = "@ROOM@/simulate/crates/sim-spacetime" }
+sim-transponder = { path = "@ROOM@/simulate/crates/sim-transponder" }
+sim-apollo = { path = "@ROOM@/simulate/vehicles/apollo-11" }
+[patch."https://github.com/luofang34/avionics-core"]
+avionics-simulate = { path = "@ROOM@/core/adapters/avionics-simulate" }
+avionics-xplane = { path = "@ROOM@/core/adapters/avionics-xplane" }
+cockpit-screen = { path = "@ROOM@/core/adapters/cockpit-screen" }
+sim-glass-screen = { path = "@ROOM@/core/adapters/sim-glass-screen" }
+sim-glass-view = { path = "@ROOM@/core/adapters/sim-glass-view" }
+avionics-base = { path = "@ROOM@/core/crates/avionics-base" }
+avionics-scales = { path = "@ROOM@/core/crates/avionics-scales" }
+avionics-systems = { path = "@ROOM@/core/crates/avionics-systems" }
+cockpit-link = { path = "@ROOM@/core/crates/cockpit-link" }
+glass-instruments = { path = "@ROOM@/core/crates/glass-instruments" }
+sim-glass = { path = "@ROOM@/core/crates/sim-glass" }
+rows = { path = "@ROOM@/core/tools/rows" }
+source-rules = { path = "@ROOM@/core/tools/source-rules" }

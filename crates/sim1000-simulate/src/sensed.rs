@@ -20,6 +20,7 @@ use avionics_simulate::{
 };
 use sim_avionics_bay::{InstalledAvionics, PanelKey, Readings, ServoDemand, Units};
 use sim_core::{TICKS_PER_SECOND, TickSpan};
+use sim1000_avionics::unit::Act;
 use tracing::error;
 
 #[cfg(test)]
@@ -156,6 +157,7 @@ impl InstalledAvionics for Set {
     }
 
     fn step(&mut self, readings: &Readings<'_>) -> ServoDemand {
+        self.take_hands(readings.signals);
         let sensed = self.sensors_mut().sense(readings).clone();
         self.go_on(instant(readings.now), &sensed);
         ServoDemand::default()
@@ -171,15 +173,15 @@ impl InstalledAvionics for Set {
 
     /// The pressure of the field below is not looked up: the crew hears it by radio.
     fn press(&mut self, key: PanelKey) {
-        match key {
-            PanelKey::BaroDown => self.turn_setting(-1),
-            PanelKey::BaroUp => self.turn_setting(1),
-            PanelKey::Autopilot
-            | PanelKey::HeadingLeft
-            | PanelKey::HeadingRight
-            | PanelKey::HeadingSync
-            | PanelKey::BaroLocal => {}
-        }
+        let act = match key {
+            PanelKey::HeadingLeft => Act::SelectedHeading(-1),
+            PanelKey::HeadingRight => Act::SelectedHeading(1),
+            PanelKey::HeadingSync => Act::PushHeading,
+            PanelKey::BaroDown => Act::AltimeterSetting(-1),
+            PanelKey::BaroUp => Act::AltimeterSetting(1),
+            PanelKey::Autopilot | PanelKey::BaroLocal => return,
+        };
+        self.work(act);
     }
 }
 
@@ -197,6 +199,25 @@ pub(crate) fn step_with(
     let place = Geodetic::from_degrees(60.0, -30.0, 1_000.0);
     let units = (attitude, air, fix);
     let _: ServoDemand = read_with((now, place), units, airframe, |seen| set.step(seen));
+}
+
+/// Steps `set` at `millis` in an aircraft whose units are silent, and whose signals have these `values`.
+#[cfg(test)]
+pub(crate) fn step_with_signals(
+    set: &mut dyn InstalledAvionics,
+    millis: u64,
+    values: &[Option<f64>],
+) {
+    let ticks = u128::from(TICKS_PER_SECOND) / 1_000 * u128::from(millis);
+    let now = sim_core::SimInstant::from_ticks_u128(ticks);
+    let place = Geodetic::from_degrees(60.0, -30.0, 1_000.0);
+    let airframe = sim_core::AirframeArticulation::default();
+    let _: ServoDemand = read_with((now, place), (None, None, None), &airframe, |seen| {
+        set.step(&Readings {
+            signals: values,
+            ..*seen
+        })
+    });
 }
 
 /// What `reads` makes of the readings at `now` of such an aircraft, whose antenna is at `place`.
