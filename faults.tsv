@@ -1,0 +1,17 @@
+sim1000-avionics	flight_plan/underway.rs	-nm / scale.full_nm	nm / scale.full_nm
+sim1000-avionics	flight_plan/underway.rs	deg - east.0	deg + east.0
+sim1000-avionics	flight_plan/underway.rs	CourseScale::next(self.scale, moving.at, phase)	CourseScale::next(None, moving.at, phase)
+sim1000-avionics	flight_plan/underway.rs	if guidance.is_to {	if !guidance.is_to {
+sim1000-avionics	flight_plan/underway.rs	            across_nm,\n            phase	            phase
+sim1000-avionics	flight_plan/phases.rs	departure_nm: 30.0,	departure_nm: 31.0,
+sim1000-avionics	flight_plan/phases.rs	destination_nm: 31.0,	destination_nm: 30.0,
+sim1000-avionics	flight_plan/phases.rs	.min(flown_nm).max(-flown_nm)	
+sim1000-avionics	flight_plan/phases.rs	.max(-flown_nm)	
+sim1000-avionics	flight_plan/phases.rs	Self::Enroute => 2.0,	Self::Enroute => 4.0,
+sim1000-avionics	unit.rs	if self.source() == Source::Satellites {	if self.source() != Source::Satellites {
+sim1000	flight_display/compass/course.rs	by.abs() > 1.0	by.abs() >= 1.0
+sim1000	flight_display/compass/course.rs	by.abs() > 1.0	by > 1.0
+sim1000	flight_display/compass/course.rs	near < 9.995	near < 99.95
+sim1000	flight_display/compass/course.rs	Phase::Enroute => "ENR",	Phase::Enroute => "TERM",
+sim1000	flight_display/compass/course.rs	pt(CENTRE.x + 42.5, NAME_AT.y)	pt(CENTRE.x + 42.5, CENTRE.y)
+sim1000	flight_display/compass.rs	if let Some(degrees) = shown.course.degrees {	if let Some(degrees) = shown.course.degrees.or(Some(360)) {
