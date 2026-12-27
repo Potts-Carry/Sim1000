@@ -29,10 +29,14 @@ wgpu = "30.0.1"
 
 [dev-dependencies]
 glam = "0.33"
+serde_json = "1"
+sim-aircraft-systems = { workspace = true }
 sim-atmosphere = { workspace = true }
+sim-cockpit-3d = { workspace = true }
 sim-geo = { workspace = true }
 sim-gnss = { workspace = true }
 sim-navaids = { workspace = true }
+sim-pack = { workspace = true }
 sim-rf = { workspace = true }
 sim1000-aircraft = { path = "../sim1000-aircraft" }
 

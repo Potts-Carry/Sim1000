@@ -2238,6 +2238,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
+name = "sim-aircraft-systems"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/Simulate?rev=092f16dd74e540660b857f6d0c895c1cd4ff925b#092f16dd74e540660b857f6d0c895c1cd4ff925b"
+dependencies = [
+ "sim-avionics-bay",
+ "sim-core",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "sim-apollo"
 version = "0.1.0"
 source = "git+https://github.com/SokolySystems/Simulate?rev=092f16dd74e540660b857f6d0c895c1cd4ff925b#092f16dd74e540660b857f6d0c895c1cd4ff925b"
@@ -2289,6 +2299,19 @@ dependencies = [
  "sim-avionics-bay",
  "sim-render",
  "wgpu",
+]
+
+[[package]]
+name = "sim-cockpit-3d"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/Simulate?rev=092f16dd74e540660b857f6d0c895c1cd4ff925b#092f16dd74e540660b857f6d0c895c1cd4ff925b"
+dependencies = [
+ "glam",
+ "serde",
+ "serde_json",
+ "sim-aircraft-systems",
+ "sim-core",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -2610,9 +2633,12 @@ dependencies = [
  "cockpit-link",
  "glam",
  "pollster",
+ "serde_json",
+ "sim-aircraft-systems",
  "sim-atmosphere",
  "sim-avionics-bay",
  "sim-avionics-panel",
+ "sim-cockpit-3d",
  "sim-core",
  "sim-geo",
  "sim-glass",
@@ -2620,6 +2646,7 @@ dependencies = [
  "sim-glass-view",
  "sim-gnss",
  "sim-navaids",
+ "sim-pack",
  "sim-render",
  "sim-rf",
  "sim1000",

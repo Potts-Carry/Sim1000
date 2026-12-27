@@ -61,6 +61,9 @@ const KEPT: [&str; 6] = [
     CAMERA_VIEWS_ASSET,
 ];
 
+/// Where the simulator looks for the places of the controls that a hand can work.
+const CONTROLS_FILE: &str = "cockpit/controls.json";
+
 /// Where the notice of the airframe's licence stands in the package.
 const AIRFRAME_NOTICE_FILE: &str = "notices/airframe.txt";
 /// The notice itself, which has to go along with the airframe.
@@ -95,6 +98,10 @@ impl Aircraft {
         let mut files = kept_files(&base, &livery::texts(&liveries))?;
         for (path, bytes) in [
             (MODEL_ROOT, panel::layer().into_bytes()),
+            (
+                CONTROLS_FILE,
+                serde_json::to_vec_pretty(&panel::manifest())?,
+            ),
             (
                 LIVERY_CATALOG_ASSET,
                 serde_json::to_vec_pretty(&own_liveries)?,
@@ -200,7 +207,8 @@ fn origin() -> String {
         "Made by sim1000-aircraft {} from the light single of the simulator Simulate,\n\
          https://github.com/SokolySystems/Simulate at revision\n\
          {SIMULATOR_REVISION}.\n\n\
-         Changed: a panel with three screens stands in front of the dials, which are switched off;\n\
+         Changed: a panel with three screens, keys and knobs stands in front of the dials, which are\n\
+         switched off;\n\
          the liveries are replaced by a plain one; the name and the list of files are new.\n\n\
          Licence: AGPL-3.0-or-later, as that of the simulator, https://www.gnu.org/licenses/agpl-3.0.\n\
          {AIRFRAME} has a licence of its own, see {AIRFRAME_NOTICE_FILE}.\n",
