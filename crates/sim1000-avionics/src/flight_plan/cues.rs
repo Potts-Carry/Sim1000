@@ -101,7 +101,7 @@ impl FlightPlan {
     fn is_turning(&self) -> bool {
         self.navigation.flown().is_some_and(|flown| {
             let is_rest = flown.is_turned_onto() && flown.piece() == flown.row().segments.first();
-            flown.piece().is_some_and(is_bend) && !is_rest && self.is_on(flown)
+            flown.piece().is_some_and(is_bend) && !is_rest
         })
     }
 
