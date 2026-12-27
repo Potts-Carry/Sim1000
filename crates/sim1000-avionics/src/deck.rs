@@ -230,7 +230,7 @@ impl Deck {
             self.transponder = unit.transponder();
             self.tuning.go_by(unit.source());
             unit.tune(&self.tuning);
-            went = step.map_err(DeckError::from);
+            went = step;
         }
         let place = &mut self.multi_function;
         if let Some(unit) = place.next(multi_function, || MultiFunctionUnit::new(now)) {

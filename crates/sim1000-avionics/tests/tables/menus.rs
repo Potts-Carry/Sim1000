@@ -28,11 +28,15 @@ fn every_menu_belongs_to_a_page_and_fits_its_window() {
     }
 }
 
-/// [2: MAP-075]
+/// [2: MAP-075] [2: FPL-153]
 #[test]
 fn a_cited_requirement_shows_each_label_and_the_order_is_its_order() {
     let (table, words) = (rows(), Words::read());
-    let mut last = None;
+    let mut last = [None; 2];
+    let whole = [
+        ("Navigation Map", "MAP-075"),
+        ("Active Flight Plan", "FPL-153"),
+    ];
     for option in all() {
         let ids = option.rows.split(' ');
         let texts: Vec<_> = ids
@@ -44,11 +48,13 @@ fn a_cited_requirement_shows_each_label_and_the_order_is_its_order() {
             "{texts:#?} do not say {}",
             option.label
         );
-        let map = words.ours(&table[&row_id("2", "MAP-075").unwrap()].text);
-        if option.page == "Navigation Map" {
-            let place = quoted(&map).iter().position(|label| *label == option.label);
-            assert!(place.is_some() && place > last, "{}", option.label);
-            last = place;
+        for ((page, id), last) in whole.into_iter().zip(&mut last) {
+            if option.page == page {
+                let all = words.ours(&table[&row_id("2", id).unwrap()].text);
+                let place = quoted(&all).iter().position(|label| *label == option.label);
+                assert!(place.is_some() && place > *last, "{}", option.label);
+                *last = place;
+            }
         }
     }
 }

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+extern crate std;
+
 use super::*;
 
 const PAGE: [&str; 2] = ["Map", "Navigation Map"];
@@ -32,7 +34,7 @@ fn the_knob_passes_over_what_is_not_available_and_stops_at_the_ends() {
 #[test]
 fn nothing_is_highlighted_when_nothing_is_available() {
     let mut menu = map(|_| false);
-    assert_eq!(menu.options.iter().flatten().count(), 5);
+    assert_eq!(menu.options().count(), 5);
     menu.turn(1);
     assert_eq!((menu.highlighted, menu.chosen()), (None, None));
 }
@@ -44,4 +46,32 @@ fn a_page_without_options_has_an_empty_menu() {
     for [group, page] in [["Aux", "Databases"], ["Aux", "Navigation Map"]] {
         assert_eq!(Menu::of(group, page, |_| true), Ok(Menu::default()));
     }
+}
+
+/// Nothing that is highlighted is out of sight, and with the last one that can be chosen the end is there.
+///
+/// [2: SYS-261]
+#[test]
+fn a_menu_that_is_longer_than_its_window_scrolls() {
+    let mut menu = map(|label| label != "Show VSD");
+    let mut seen = std::vec::Vec::new();
+    for clicks in [0, 1, 1, 1, -1, -2] {
+        menu.turn(clicks);
+        seen.push((menu.highlighted.unwrap(), menu.above(2), menu.above(5)));
+    }
+    let expected = [
+        (0, 0, 0),
+        (1, 0, 0),
+        (2, 1, 0),
+        (3, 3, 0),
+        (2, 1, 0),
+        (0, 0, 0),
+    ];
+    assert_eq!(seen, expected);
+    // The last one is not lost when many that cannot be chosen follow it.
+    menu = map(|label| label == "Map Settings");
+    assert_eq!((menu.above(2), menu.above(4), menu.above(5)), (0, 0, 0));
+    menu = map(|label| label == "Measure Bearing/Distance");
+    assert_eq!((menu.above(2), menu.above(4)), (2, 1));
+    assert_eq!(map(|_| false).above(2), 0);
 }

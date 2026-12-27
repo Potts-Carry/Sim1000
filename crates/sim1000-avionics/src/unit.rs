@@ -17,9 +17,11 @@ use avionics_systems::selected::SelectedHeading;
 use crate::airspeed_trend::AirspeedTrend;
 use crate::alerts_window::{self, Alerts};
 use crate::bearings::{self, Bearings};
+use crate::deck::DeckError;
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_display::FlightDisplay;
 use crate::glideslope;
+use crate::menu::MenusError;
 use crate::messages::Messages;
 use crate::navigation_source::{Courses, Source};
 use crate::plan_list::PlanList;
@@ -133,15 +135,16 @@ impl FlightUnit {
     /// What has come of the messages for a later time the crew reads and deletes here, and it sets the timer:
     /// both are `counted`, as is the flight plan.
     ///
-    /// There is an error only when the table of the softkeys in the build cannot be used. Everything
-    /// else is up to date then too, and there are no softkeys.
+    /// There is an error only when a table in the build cannot be used. Everything else is up to date then
+    /// too, and there are no softkeys or no menu.
     pub fn step(
         &mut self,
         now: Time,
         readings: &Readings<'_>,
         counted: &mut Counted,
         acts: impl IntoIterator<Item = Act>,
-    ) -> Result<(), SoftkeysError> {
+    ) -> Result<(), DeckError> {
+        let mut menus = Ok(());
         let mut keys = self.levels.advance(now);
         self.transponder.advance(now, self.levels.open());
         for act in acts {
@@ -161,9 +164,10 @@ impl FlightUnit {
                 Act::LargeFms(_) | Act::SmallFms(_) | Act::PushFms => {
                     self.work_window(act, now, readings, counted);
                 }
-                Act::Enter | Act::Clear | Act::FlightPlan | Act::Menu => {
+                Act::Enter | Act::Clear | Act::FlightPlan => {
                     self.work_window(act, now, readings, counted);
                 }
+                Act::Menu => menus = menus.and(self.open_menu(counted)),
                 // There is no window yet in which this would do anything.
                 Act::ClearReleased => {}
                 // The deck tunes for both displays.
@@ -186,7 +190,14 @@ impl FlightUnit {
         self.shown.clocks.time_of_day = counted.utility.time_of_day();
         self.shown.settings.speeds = self.references.speeds();
         self.shown.settings.flight_id = self.references.flight_id;
-        row.map(|_| ())
+        row.map(|_| ())?;
+        Ok(menus?)
+    }
+
+    /// Opens the menu of the window that is open.
+    fn open_menu(&mut self, counted: &Counted) -> Result<(), MenusError> {
+        self.references.open_menu();
+        self.plan.open_menu(counted.plan.navigation())
     }
 
     /// Works the window that is open at the lower right, of which there is one at a time or none: the others
@@ -227,8 +238,10 @@ impl FlightUnit {
                     self.plan.open();
                 }
             }
-            Act::Menu => self.references.open_menu(),
-            Act::PushFms => self.references.close_menu(),
+            Act::PushFms => {
+                self.references.close_menu();
+                self.plan.close_menu();
+            }
             _ => {}
         }
     }
