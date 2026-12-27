@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 mod at_once;
+mod beside_msfs;
 mod either;
 mod transponder;
 mod waypoints;
@@ -49,6 +50,8 @@ const COM: &str = "sim/cockpit2/radios/actuators/com1_";
 fn arguments(xplane: SocketAddr) -> Arguments {
     Arguments {
         xplane,
+        msfs: None,
+        msfs_writes: false,
         cockpit: ([127, 0, 0, 1], 0).into(),
         windows: [true; 2],
         instants: false,
