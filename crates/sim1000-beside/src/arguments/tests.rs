@@ -66,7 +66,29 @@ fn what_is_not_understood_is_refused() {
         assert_eq!(read(line), file);
     }
     assert_eq!(
-        read("--msfs"),
-        Err(UsageError::Unknown("--msfs".to_owned()))
+        read("--fast"),
+        Err(UsageError::Unknown("--fast".to_owned()))
     );
+}
+
+#[test]
+fn the_deck_flies_beside_one_simulator_and_writes_to_the_other_only_when_told_to() {
+    let read_only = read("--msfs 127.0.0.1:500").unwrap();
+    assert_eq!(read_only.msfs, Some(([127, 0, 0, 1], 500).into()));
+    assert!(!read_only.msfs_writes);
+    assert!(
+        read("--msfs 127.0.0.1:500 --msfs-writes")
+            .unwrap()
+            .msfs_writes
+    );
+    assert_eq!(read("").unwrap().msfs, None);
+    for line in [
+        "--msfs 127.0.0.1:500 --xplane 127.0.0.1:6",
+        "--xplane 127.0.0.1:6 --msfs 127.0.0.1:500",
+    ] {
+        assert_eq!(read(line), Err(UsageError::Both));
+    }
+    assert_eq!(read("--msfs-writes"), Err(UsageError::WritesNowhere));
+    let address = Err(UsageError::Address("--msfs".to_owned()));
+    assert_eq!(read("--msfs --window"), address);
 }

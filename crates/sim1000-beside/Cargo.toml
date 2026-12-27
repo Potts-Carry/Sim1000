@@ -14,6 +14,7 @@ path = "src/main.rs"
 
 [dependencies]
 avionics-base = { workspace = true }
+avionics-msfs = { workspace = true }
 avionics-xplane = { workspace = true }
 pollster = "0.4"
 sim-glass = { workspace = true }
@@ -30,6 +31,7 @@ wgpu = "30.0.1"
 winit = "0.30.13"
 
 [dev-dependencies]
+avionics-msfs = { workspace = true, features = ["stand-in"] }
 avionics-xplane = { workspace = true, features = ["stand-in"] }
 
 [lints]
