@@ -311,7 +311,7 @@ impl FlightUnit {
             at: here(readings, now),
         };
         let east = variation(readings, now).valid();
-        self.shown.navigation = NavigationStatus::of(&counted.plan, here, east);
+        self.shown.navigation = NavigationStatus::of(&counted.plan, here, east, now);
         if self.source() == Source::Satellites {
             self.shown.course = counted.plan.course(here.at, east).unwrap_or_default();
         }

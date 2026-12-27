@@ -8,9 +8,11 @@ use avionics_base::earth::wrap_360;
 use avionics_base::legs::Path;
 use avionics_base::memory::Ident;
 use avionics_base::readings::{Bearing, Degrees};
+use avionics_base::time::Time;
 use avionics_plan::{Here, PlanLeg};
 
-use crate::flight_plan::{FlightPlan, Navigation};
+use crate::engine_strip::is_dark;
+use crate::flight_plan::{Cue, FlightPlan, Navigation};
 
 /// What is flown now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,6 +39,10 @@ pub struct Ahead {
 pub struct NavigationStatus {
     /// The active leg.
     pub leg: Option<Leg>,
+    /// What is said of the next turn, in the place of the leg.
+    pub cue: Option<Cue>,
+    /// It flashes, and is dark now.
+    pub is_dark: bool,
     /// The way to its end.
     pub ahead: Ahead,
     /// Whether the position is only reckoned.
@@ -45,12 +51,15 @@ pub struct NavigationStatus {
 
 impl NavigationStatus {
     /// What there is to say with the aircraft `here`, where magnetic north lies `east` of true north.
-    pub(crate) fn of(plan: &FlightPlan, here: Here, east: Option<Degrees>) -> Self {
+    pub(crate) fn of(plan: &FlightPlan, here: Here, east: Option<Degrees>, now: Time) -> Self {
         let navigation = plan.navigation();
         let figures = navigation.to_active(here).unwrap_or_default();
         let bearing = figures.course_deg.zip(east);
         Self {
             leg: selected(plan).or_else(|| leg(navigation)),
+            // Only while it is counted down; that the letters go out meanwhile is assumed.
+            is_dark: plan.cue().is_some_and(|cue| cue.seconds.is_some()) && is_dark(now),
+            cue: plan.cue(),
             ahead: Ahead {
                 distance_nm: figures.nm,
                 bearing: bearing.map(|(deg, east)| Bearing(wrap_360(deg - east.0))),
