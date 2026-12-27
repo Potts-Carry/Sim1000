@@ -9,11 +9,14 @@ use sim1000_avionics::softkeys::Display;
 
 /// How the program is called.
 pub const USAGE: &str = "\
-sim1000 [--xplane 127.0.0.1:49000] [--cockpit 127.0.0.1:48100] [--window] [--window-right]
-        [--instants]
+sim1000 [--xplane 127.0.0.1:49000 | --msfs ADDRESS [--msfs-writes]] [--cockpit 127.0.0.1:48100]
+        [--window] [--window-right] [--instants]
         [--engine-hours FILE] [--user-waypoints FILE]
 
   --xplane        where X-Plane listens
+  --msfs          where Microsoft Flight Simulator listens for programs. The deck flies beside it instead
+                  of X-Plane and only reads
+  --msfs-writes   lets the tuning knobs and transfer keys set the frequencies there too
   --cockpit       where the plugin in the cockpit calls this program
   --window        shows the display on the left in a window too
   --window-right  shows the display on the right in a window too
@@ -39,6 +42,10 @@ With RUST_LOG=info,wgpu_hal=error,sim1000_beside=debug the log says what the dis
 pub struct Arguments {
     /// Where X-Plane listens.
     pub xplane: SocketAddr,
+    /// Where Microsoft Flight Simulator listens, if the deck flies beside that one.
+    pub msfs: Option<SocketAddr>,
+    /// Whether the frequencies of its radios are written.
+    pub msfs_writes: bool,
     /// Where the plugin in the cockpit calls the deck. Windows gives ports from 49152 on to whoever asks
     /// for any, so it is one below.
     pub cockpit: SocketAddr,
@@ -64,6 +71,8 @@ impl Default for Arguments {
     fn default() -> Self {
         Self {
             xplane: ([127, 0, 0, 1], 49_000).into(),
+            msfs: None,
+            msfs_writes: false,
             cockpit: ([127, 0, 0, 1], 48_100).into(),
             windows: [false; 2],
             instants: false,
@@ -94,16 +103,31 @@ pub enum UsageError {
     /// This option has no file behind it.
     #[error("{0} needs the name of a file")]
     File(String),
+    /// The deck flies beside one simulator.
+    #[error("--xplane and --msfs name two simulators, and the deck flies beside one")]
+    Both,
+    /// Nothing is written to a simulator that the deck does not fly beside.
+    #[error("--msfs-writes needs --msfs")]
+    WritesNowhere,
 }
 
 /// Reads what stands behind the name of the program.
 pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageError> {
     let mut arguments = Arguments::default();
     let mut words = words.into_iter();
+    let mut names_xplane = false;
     while let Some(option) = words.next() {
         let [left, right] = &mut arguments.windows;
         let place = match option.as_str() {
-            "--xplane" => &mut arguments.xplane,
+            "--xplane" => {
+                names_xplane = true;
+                &mut arguments.xplane
+            }
+            "--msfs" => arguments.msfs.get_or_insert(arguments.xplane),
+            "--msfs-writes" => {
+                arguments.msfs_writes = true;
+                continue;
+            }
             "--cockpit" => &mut arguments.cockpit,
             "--window" => {
                 *left = true;
@@ -133,6 +157,12 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageErr
         };
         let address = words.next().and_then(|word| word.parse().ok());
         *place = address.ok_or(UsageError::Address(option))?;
+    }
+    if names_xplane && arguments.msfs.is_some() {
+        return Err(UsageError::Both);
+    }
+    if arguments.msfs_writes && arguments.msfs.is_none() {
+        return Err(UsageError::WritesNowhere);
     }
     Ok(Wanted::Flight(arguments))
 }

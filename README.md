@@ -15,6 +15,8 @@ target/release/sim1000 --window
 
 The tuning knobs and the transfer keys of both displays set the active and standby frequencies of X-Plane's COM and NAV radios. The softkeys of the transponder set its code and its mode, and have it identify the aircraft. The program writes nothing else to X-Plane, and that only when a hand moves one of them.
 
+With `--msfs ADDRESS` it flies beside Microsoft Flight Simulator instead and only reads; `--msfs-writes` lets the same knobs and keys set the frequencies there. No flight has tried this yet. The displays are in the program's own windows, and the transponder, the volts and the amperes are not shown.
+
 ## Check a change
 
 ```bash

@@ -18,7 +18,7 @@ use crate::pace::Pace;
 use crate::pane::Pane;
 use crate::simulator::Simulator;
 use crate::user_waypoints::{UserWaypoints, UserWaypointsError};
-use crate::xplane;
+use crate::{msfs, xplane};
 
 /// The least time between two pictures, but for what the crew has done.
 const PICTURE: Duration = Duration::from_millis(33);
@@ -29,6 +29,9 @@ pub enum FlightError {
     /// X-Plane cannot be heard.
     #[error("X-Plane cannot be heard")]
     XPlane(#[from] LinkError),
+    /// Microsoft Flight Simulator cannot be called there.
+    #[error("Microsoft Flight Simulator cannot be called there")]
+    Msfs(#[from] avionics_msfs::Broken),
     /// No cockpit can be served.
     #[error("no cockpit can be served")]
     Serving(#[from] ServingError),
@@ -52,7 +55,7 @@ struct Kept {
     waypoints: UserWaypoints,
 }
 
-/// Flies beside X-Plane until `pane` is closed. The `cameras` draw the displays, from the left, and `pane`
+/// Flies beside a simulator until `pane` is closed. The `cameras` draw the displays, from the left, and `pane`
 /// has the pictures too.
 pub fn fly_blocking<C: Camera>(
     arguments: Arguments,
@@ -69,6 +72,26 @@ fn fly_at_blocking<C: Camera>(
     pane: &Pane,
     pace: Pace,
 ) -> Result<(), FlightError> {
+    let Some(address) = arguments.msfs else {
+        let address = arguments.xplane;
+        let open = || xplane::Aircraft::open(address);
+        info!(%address, "flies beside X-Plane");
+        return fly_beside_blocking(open, arguments, cameras, pane, pace);
+    };
+    let writes = arguments.msfs_writes;
+    let open = || msfs::Aircraft::at(address, writes);
+    info!(%address, writes, "flies beside Microsoft Flight Simulator");
+    fly_beside_blocking(open, arguments, cameras, pane, pace)
+}
+
+/// The same beside the simulator that is behind `open`. It is opened when all else is ready.
+fn fly_beside_blocking<S: Simulator, C: Camera>(
+    open: impl FnOnce() -> Result<S, FlightError>,
+    arguments: Arguments,
+    cameras: [C; 2],
+    pane: &Pane,
+    pace: Pace,
+) -> Result<(), FlightError> {
     let mut kept = Kept {
         hours: EngineHours::read_blocking(arguments.engine_hours.as_deref())?,
         waypoints: UserWaypoints::read_blocking(arguments.user_waypoints.as_deref())?,
@@ -77,12 +100,12 @@ fn fly_at_blocking<C: Camera>(
     let mut serving = Serving::new(arguments.cockpit, cameras, || {})?;
     *serving.beside() =
         Beside::with_engine(kept.hours.kept()).with_user_points(kept.waypoints.kept().clone());
-    let xplane = xplane::Aircraft::open(arguments.xplane)?;
-    info!(cockpit = %serving.address(), xplane = %arguments.xplane, "waits");
+    let simulator = open()?;
+    info!(cockpit = %serving.address(), "waits");
     if arguments.instants {
         serving.note_instants();
     }
-    let ended = go_on_blocking(xplane, &mut serving, &mut kept, pane, pace);
+    let ended = go_on_blocking(simulator, &mut serving, &mut kept, pane, pace);
     kept.hours
         .keep_blocking(serving.beside().engine_in_service());
     kept.waypoints.keep_blocking();
