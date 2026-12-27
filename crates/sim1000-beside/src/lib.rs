@@ -19,9 +19,12 @@ mod folder;
 mod journal;
 mod pace;
 pub mod pane;
+mod user_waypoints;
+mod whole_file;
 pub mod window;
 mod xplane;
 
 pub use card::{Card, CardError};
 pub use engine_hours::EngineHoursError;
 pub use flight::{FlightError, fly_blocking};
+pub use user_waypoints::UserWaypointsError;

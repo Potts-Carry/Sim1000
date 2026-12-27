@@ -2,13 +2,12 @@
 // Copyright (C) 2026 Fang Luo
 //! Which aircraft this deck is for.
 
-use std::cell::Cell;
 use std::rc::Rc;
-use std::time::Duration;
 
 use sim_avionics_bay::{AvionicsMaker, InstalledAvionics, PowerOn, Tail};
 
 use crate::Set;
+use crate::set::Lasting;
 
 /// The simulator's name of the aircraft whose panel has the screens of this deck. `sim1000-aircraft`
 /// makes it.
@@ -18,10 +17,11 @@ const AIRCRAFT: &str = "sim1000-light-single";
 /// for as long as the set is switched on.
 ///
 /// The engine starts new with the maker and ages from one set to the next: its hours belong to the aircraft,
-/// and are not lost when the avionics are switched off.
+/// and are not lost when the avionics are switched off. The waypoints of the crew go on in the same way. No
+/// maker is given a place for files yet, so both are lost when the simulator ends.
 #[derive(Debug, Clone, Default)]
 pub struct Maker {
-    in_service: Rc<Cell<Duration>>,
+    kept: Rc<Lasting>,
 }
 
 impl AvionicsMaker for Maker {
@@ -30,7 +30,7 @@ impl AvionicsMaker for Maker {
     }
 
     fn switch_on(&self, _tail: &Tail<'_>, _power: PowerOn) -> Box<dyn InstalledAvionics> {
-        Box::new(Set::switched_on(Rc::clone(&self.in_service)))
+        Box::new(Set::switched_on(Rc::clone(&self.kept)))
     }
 }
 
@@ -38,6 +38,7 @@ impl AvionicsMaker for Maker {
 mod tests {
     use std::any::Any;
     use std::sync::Arc;
+    use std::time::Duration;
 
     use sim_avionics_bay::Ground;
 

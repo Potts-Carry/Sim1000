@@ -15,6 +15,7 @@ use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::tuning;
 use sim1000_avionics::unit::Act;
+use sim1000_avionics::user_points::UserPoints;
 
 use crate::variation::variation;
 
@@ -94,6 +95,19 @@ impl<O: Observation> Beside<O> {
             squawks: Vec::new(),
             power: [Power::Unknown; 2],
         }
+    }
+
+    /// The same with these waypoints of the crew.
+    #[must_use]
+    pub fn with_user_points(mut self, points: UserPoints) -> Self {
+        *self.deck = std::mem::take(&mut *self.deck).with_user_points(points);
+        self
+    }
+
+    /// The waypoints of the crew.
+    #[must_use]
+    pub const fn user_points(&self) -> &UserPoints {
+        self.deck.user_points()
     }
 
     /// How long the engine has been in service.
