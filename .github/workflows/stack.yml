@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+name: Stack
+on:
+  push:
+    branches: [try-stack-pin]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [debug, release]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          components: clippy, rustfmt
+      - name: Look
+        run: |
+          R=; [ ${{ matrix.what }} = debug ] || R=--release
+          for p in sim1000-simulate sim1000-cockpit; do
+            cargo test $R --locked -q -p $p --lib --no-run 2>&1 | tail -20
+            B=$(cargo test $R --locked -p $p --lib --no-run --message-format=json 2>/dev/null | jq -r 'select(.executable != null and .profile.test) | .executable' | tail -1)
+            for t in $($B --list 2>/dev/null | sed -n 's/: test$//p' | grep look_); do
+              lo=0; hi=8192
+              if ! STACK_KB=$hi $B --exact $t > out.txt 2>&1; then echo "STACK $t fails at $hi"; tail -5 out.txt; continue; fi
+              while [ $((hi - lo)) -gt 8 ]; do m=$(((lo + hi) / 2)); if STACK_KB=$m $B --exact $t > /dev/null 2>&1; then hi=$m; else lo=$m; fi; done
+              echo "STACK ${{ matrix.what }} $t needs $hi KiB"
+            done
+          done

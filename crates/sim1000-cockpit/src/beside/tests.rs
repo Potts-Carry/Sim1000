@@ -490,3 +490,24 @@ fn there_is_room_left_for_the_release_of_a_key() {
     assert!(asked.standby.is_some(), "a transfer and no emergency");
     assert_eq!(talking.asks(), 0);
 }
+
+
+fn on_stack(work: impl FnOnce() + Send + 'static) {
+    let kb: usize = std::env::var("STACK_KB").map_or(8192, |kb| kb.parse().unwrap());
+    let thread = std::thread::Builder::new().stack_size(kb * 1024);
+    thread.spawn(work).unwrap().join().unwrap();
+}
+
+#[test]
+fn look_beside_made() {
+    on_stack(|| drop(std::hint::black_box(Beside::<Seen>::new())));
+}
+
+#[test]
+fn look_beside_made_with_waypoints() {
+    let points = Box::<sim1000_avionics::user_points::UserPoints>::default();
+    on_stack(move || {
+        let beside = Beside::<Seen>::new().with_user_points((*points).clone());
+        drop(std::hint::black_box(beside));
+    });
+}

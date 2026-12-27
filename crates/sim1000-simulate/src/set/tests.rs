@@ -279,3 +279,50 @@ fn the_deck_knows_the_magnetic_variation() {
     let east = (Set::switched_on(Rc::default()).deck.variation().0)(seattle).unwrap();
     assert!((14.0..17.0).contains(&east), "{east}");
 }
+
+fn on_stack(work: impl FnOnce() + Send + 'static) {
+    let kb: usize = std::env::var("STACK_KB").map_or(8192, |kb| kb.parse().unwrap());
+    let thread = std::thread::Builder::new().stack_size(kb * 1024);
+    thread.spawn(work).unwrap().join().unwrap();
+}
+
+#[test]
+fn look_nothing() {
+    on_stack(|| assert!(!std::hint::black_box(false)));
+}
+
+#[test]
+fn look_make_without_waypoints() {
+    on_stack(|| drop(std::hint::black_box(Lasting::default().deck())));
+}
+
+#[test]
+fn look_make_with_waypoints() {
+    let points = Box::<UserPoints>::default();
+    on_stack(move || {
+        let kept = Lasting::default();
+        kept.points.set(Some(points));
+        drop(std::hint::black_box(kept.deck()));
+    });
+}
+
+#[test]
+fn look_copy_for_a_flight_that_is_taken_back() {
+    let deck = Lasting::default().deck();
+    on_stack(move || drop(std::hint::black_box(deck.clone())));
+}
+
+#[test]
+fn look_note_waypoints() {
+    let deck = Lasting::default().deck();
+    on_stack(move || Lasting::default().note(std::hint::black_box(&deck)));
+}
+
+#[test]
+fn look_step() {
+    let mut deck = Lasting::default().deck();
+    on_stack(move || {
+        let handed = HandedOver::new(Events::new().last(), &avionics_base::readings::Readings::NONE);
+        deck.step(Time::START, handed, &[]).unwrap();
+    });
+}
