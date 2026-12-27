@@ -11,7 +11,7 @@ use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 
 use crate::engine_strip::Counted;
-use crate::flight_plan::{Navigation, Variation};
+use crate::flight_plan::{Navigation, Turns, Variation};
 use crate::gauges::GaugesError;
 use crate::menu::MenusError;
 use crate::multi_function_unit::MultiFunctionUnit;
@@ -165,6 +165,11 @@ impl Deck {
         self.counted.plan.variation = variation;
     }
 
+    /// Puts it into an aircraft that turns so from one leg to the next. The default is [`Turns::USUAL`].
+    pub const fn set_turns(&mut self, turns: Turns) {
+        self.counted.plan.turns = turns;
+    }
+
     /// How far magnetic north is from true north, by what the host has given.
     #[must_use]
     pub const fn variation(&self) -> Variation {
@@ -212,6 +217,9 @@ impl Deck {
             self.counted.plan.clear();
             self.counted.points.lose_power();
         }
+        let unit = self.flight.unit.as_ref();
+        let altitude = unit.and_then(|unit| unit.shown().altitude.valid());
+        self.counted.plan.follow(now, readings, altitude);
         self.counted
             .utility
             .step(&tick, readings, flight || multi_function);
