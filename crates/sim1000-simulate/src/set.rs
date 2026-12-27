@@ -21,7 +21,6 @@ use tracing::{error, info};
 const MOST_HANDS: usize = 64;
 
 /// A set of these avionics that has power. A copy goes on from the same moment.
-#[derive(Clone)]
 pub struct Set {
     /// It is large, and a set is handed about.
     deck: Box<Deck>,
@@ -67,22 +66,40 @@ impl fmt::Debug for Lasting {
 impl Lasting {
     /// A new deck that goes on with it.
     fn deck(&self) -> Box<Deck> {
-        let deck = Deck::with_engine(self.in_service.get()).with_variation(variation());
+        let mut deck = Box::<Deck>::default();
+        deck.set_engine_in_service(self.in_service.get());
+        deck.set_variation(variation());
         let points = self.points.take();
-        self.points.set(points.clone());
-        Box::new(match points {
-            Some(points) => deck.with_user_points(*points),
-            None => deck,
-        })
+        if let Some(points) = &points {
+            deck.take_user_points(points);
+        }
+        self.points.set(points);
+        deck
     }
 
     /// Notes what `deck` has. The waypoints are copied only when they have changed.
     fn note(&self, deck: &Deck) {
         self.in_service.set(deck.engine_in_service());
-        let points = self.points.take();
-        let same = points.filter(|points| **points == *deck.user_points());
-        self.points
-            .set(same.or_else(|| Some(Box::new(deck.user_points().clone()))));
+        let mut points = self.points.take().unwrap_or_default();
+        if *points != *deck.user_points() {
+            (*points).clone_from(deck.user_points());
+        }
+        self.points.set(Some(points));
+    }
+}
+
+impl Clone for Set {
+    fn clone(&self) -> Self {
+        let mut deck = Box::<Deck>::default();
+        deck.copy_from(&self.deck);
+        Self {
+            deck,
+            sensors: self.sensors.clone(),
+            hands: self.hands.clone(),
+            now: self.now,
+            heard: self.heard,
+            shared: Rc::clone(&self.shared),
+        }
     }
 }
 

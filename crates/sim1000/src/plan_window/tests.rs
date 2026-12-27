@@ -30,7 +30,8 @@ fn activate() -> PlanOption {
         comment: Comment::new("").unwrap(),
         is_temporary: false,
     }));
-    let mut deck = Box::new(Deck::default().with_user_points(points));
+    let mut deck = Box::<Deck>::default();
+    deck.take_user_points(&points);
     let acts = [Act::FlightPlan, Act::SmallFms(2), Act::Enter];
     let hands = acts.map(|act| Hand {
         on: Display::Flight,

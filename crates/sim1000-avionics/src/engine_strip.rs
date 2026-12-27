@@ -81,7 +81,7 @@ pub enum StripPage {
 
 /// What the deck counts of the engine and its fuel and keeps for the crew on both displays, whether or not a display has power. The default is a
 /// new engine and a totalizer that was reset.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, PartialEq)]
 pub struct Counted {
     /// How long the engine has been in service.
     pub in_service: Duration,
@@ -95,7 +95,35 @@ pub struct Counted {
     pub(crate) plan: FlightPlan,
 }
 
+impl Default for Counted {
+    fn default() -> Self {
+        Self {
+            in_service: Duration::ZERO,
+            fuel: Totalizer::default(),
+            utility: Utility::default(),
+            points: UserPoints::NONE,
+            plan: FlightPlan::NONE,
+        }
+    }
+}
+
 impl Counted {
+    /// Makes it a copy of `source`, whose large parts are written where they lie.
+    pub(crate) fn copy_from(&mut self, source: &Self) {
+        let Self {
+            in_service,
+            fuel,
+            utility,
+            points,
+            plan,
+        } = source;
+        self.in_service = *in_service;
+        self.fuel = *fuel;
+        self.utility.clone_from(utility);
+        self.points.clone_from(points);
+        self.plan.clone_from(plan);
+    }
+
     /// Counts from the instant `last` to `now`.
     pub(crate) fn count(&mut self, last: Time, now: Time, readings: &Readings<'_>) {
         self.in_service = aged(self.in_service, last, now, readings);
