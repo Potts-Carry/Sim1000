@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 //! The knobs and the transfer keys of the radios.
 //!
-//! The deck asks a radio for a frequency, and the radio says later what it has. Until then the deck shows
-//! what it has asked for and goes on from there, or fast clicks would all begin at the same old frequency.
+//! What a radio has and what it was asked for is the core's: [`Tunable`]. Which of them a hand tunes, and how,
+//! is said here.
 //!
 //! Both displays tune the same radios, so that this works when either of them has no power.
 //!
@@ -12,12 +12,12 @@
 use core::time::Duration;
 
 use avionics_base::memory::Ident;
-use avionics_base::readings::{Kilohertz, Radio, Readings, Unit, UnitKind};
+use avionics_base::readings::{Kilohertz, Readings, Unit, UnitKind};
 use avionics_base::time::Time;
-use avionics_base::tuning::{Channels, Tune};
+use avionics_base::tuning::{Channels, Tunable, Tune};
 
 use crate::navigation_source::{self, Source};
-use crate::radios::{ComRadio, Frequencies, NavRadio, Radios, Which};
+use crate::radios::{ComRadio, NavRadio, Radios, Which};
 use crate::softkeys::Display;
 use crate::unit::told;
 
@@ -25,10 +25,6 @@ use crate::unit::told;
 const EMERGENCY: u32 = 121_500;
 /// The key for the radios to talk with has to be held for so long until it puts that channel in.
 const HELD: Duration = Duration::from_secs(2);
-/// A radio that does not have after this long what it was asked for will not get it. Basis: assumed.
-pub(crate) const PATIENCE: Duration = Duration::from_secs(1);
-/// What a radio says so soon after it was asked may still be from before. Basis: assumed.
-pub(crate) const ON_ITS_WAY: Duration = Duration::from_millis(200);
 
 /// The two kinds of radio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -56,78 +52,20 @@ pub enum Hand {
     Gone,
 }
 
-/// A frequency for each field of a radio, where there is one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-struct Fields {
-    active: Option<u32>,
-    standby: Option<u32>,
-}
-
 /// One radio.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct Tuned {
-    /// What the radio says that it has.
-    says: Option<Frequencies>,
-    /// What it was asked for and has not said yet, and when it was asked last.
-    asked: Option<(Fields, Time)>,
-    /// What it is asked for in this step.
-    asks: Fields,
+    radio: Tunable,
     /// The letters of the station that it hears, and on which frequency.
     station: Option<(u32, Ident)>,
 }
 
 impl Tuned {
-    /// What it has or will have.
-    fn frequencies(&self) -> Option<Frequencies> {
-        let says = self.says?;
-        let (asked, _) = self.asked.unwrap_or_default();
-        Some(Frequencies {
-            active: asked.active.unwrap_or(says.active),
-            standby: asked.standby.unwrap_or(says.standby),
-        })
-    }
-
     /// The letters beside its active frequency. Those of the station that it goes away from are gone at once.
     fn station(&self) -> Ident {
-        let active = self.frequencies().map(|frequencies| frequencies.active);
+        let active = self.radio.frequencies().map(|has| has.active);
         let its = self.station.filter(|(khz, _)| Some(*khz) == active);
         its.map(|(_, letters)| letters).unwrap_or_default()
-    }
-
-    /// Hears what the radio says at `now`. One that does not know what it has gets nothing either.
-    fn hear(&mut self, says: Option<Frequencies>, now: Time) {
-        self.says = says;
-        self.asks = Fields::default();
-        self.asked = self.asked.filter(|(asked, at)| {
-            let since = now.since(*at).unwrap_or(PATIENCE);
-            says.is_some_and(|says| {
-                let is_there = asked.active.is_none_or(|active| active == says.active)
-                    && asked.standby.is_none_or(|standby| standby == says.standby);
-                since < if is_there { ON_ITS_WAY } else { PATIENCE }
-            })
-        });
-    }
-
-    /// Asks it at `now` for what `change` makes of what it has. Nobody knows that of one that has said
-    /// nothing, and so it is not asked.
-    fn ask(&mut self, now: Time, change: impl FnOnce(Frequencies) -> Fields) {
-        let Some(has) = self.frequencies() else {
-            return;
-        };
-        let new = change(has);
-        let over = |old: Fields| Fields {
-            active: new.active.or(old.active),
-            standby: new.standby.or(old.standby),
-        };
-        self.asks = over(self.asks);
-        self.asked = Some((over(self.asked.unwrap_or_default().0), now));
-    }
-
-    fn transfer(&mut self, now: Time) {
-        self.ask(now, |has| Fields {
-            active: Some(has.standby),
-            standby: Some(has.active),
-        });
     }
 }
 
@@ -145,13 +83,6 @@ impl Pair {
             Which::First => &mut self.first,
             Which::Second => &mut self.second,
         }
-    }
-
-    fn turn(&mut self, now: Time, to: impl FnOnce(u32) -> u32) {
-        self.boxed().ask(now, |has| Fields {
-            active: None,
-            standby: Some(to(has.standby)),
-        });
     }
 
     fn each(&mut self) -> [&mut Tuned; 2] {
@@ -178,7 +109,8 @@ impl Tuning {
             (&mut self.nav, UnitKind::Nav),
         ] {
             for (radio, number) in pair.each().into_iter().zip([1, 2]) {
-                radio.hear(tuned(&told(readings.radios, kind, number, now)), now);
+                let says = told(readings.radios, kind, number, now);
+                radio.radio.hear(&says, now);
             }
         }
         for (radio, which) in self
@@ -197,10 +129,7 @@ impl Tuning {
             let long = held.is_some_and(|at| now.since(at).is_some_and(|since| since >= HELD));
             if long {
                 *held = None;
-                self.com.boxed().ask(now, |_| Fields {
-                    active: Some(EMERGENCY),
-                    standby: None,
-                });
+                self.com.boxed().radio.set_active(EMERGENCY, now);
             }
         }
     }
@@ -215,11 +144,11 @@ impl Tuning {
         match hand {
             Hand::Large(kind, clicks) => {
                 let (pair, channels) = self.pair(kind);
-                pair.turn(now, |khz| channels.coarse(khz, clicks));
+                pair.boxed().radio.turn_large(channels, clicks, now);
             }
             Hand::Small(kind, clicks) => {
                 let (pair, channels) = self.pair(kind);
-                pair.turn(now, |khz| channels.fine(khz, clicks));
+                pair.boxed().radio.turn_small(channels, clicks, now);
             }
             Hand::Push(kind) => {
                 let (pair, _) = self.pair(kind);
@@ -228,12 +157,12 @@ impl Tuning {
                     Which::Second => Which::First,
                 };
             }
-            Hand::Press(Kind::Nav) => self.nav.boxed().transfer(now),
+            Hand::Press(Kind::Nav) => self.nav.boxed().radio.transfer(now),
             // It may be held for the other thing that it does, so it waits for the release.
             Hand::Press(Kind::Com) => *held = Some(now),
             Hand::Release(Kind::Com) => {
                 if held.take().is_some() {
-                    self.com.boxed().transfer(now);
+                    self.com.boxed().radio.transfer(now);
                 }
             }
             Hand::Release(Kind::Nav) => {}
@@ -263,8 +192,7 @@ impl Tuning {
     pub(crate) fn forget(&mut self) {
         self.held = [None; 2];
         for radio in self.com.each().into_iter().chain(self.nav.each()) {
-            radio.asked = None;
-            radio.asks = Fields::default();
+            radio.radio.forget();
         }
     }
 
@@ -276,19 +204,14 @@ impl Tuning {
             (UnitKind::Nav, 1, self.nav.first),
             (UnitKind::Nav, 2, self.nav.second),
         ];
-        let khz = |khz: u32| Kilohertz(f64::from(khz));
-        let asks = radios.into_iter().map(move |(kind, number, radio)| Tune {
-            radio: Unit { kind, number },
-            active: radio.asks.active.map(khz),
-            standby: radio.asks.standby.map(khz),
-        });
-        asks.filter(|tune| tune.active.is_some() || tune.standby.is_some())
+        let asks = radios.into_iter();
+        asks.filter_map(|(kind, number, tuned)| tuned.radio.asks(Unit { kind, number }))
     }
 
     /// Writes into the bars of a display what the radios have or will have.
     pub(crate) fn show(&self, nav: &mut Radios<NavRadio>, com: &mut Radios<ComRadio>) {
-        nav.first.frequencies = self.nav.first.frequencies();
-        nav.second.frequencies = self.nav.second.frequencies();
+        nav.first.frequencies = self.nav.first.radio.frequencies();
+        nav.second.frequencies = self.nav.second.radio.frequencies();
         nav.first.station = self.nav.first.station();
         nav.second.station = self.nav.second.station();
         nav.tuned = self.nav.boxed;
@@ -296,17 +219,10 @@ impl Tuning {
             Source::Radio(which) => Some(which),
             Source::Satellites => None,
         };
-        com.first.frequencies = self.com.first.frequencies();
-        com.second.frequencies = self.com.second.frequencies();
+        com.first.frequencies = self.com.first.radio.frequencies();
+        com.second.frequencies = self.com.second.radio.frequencies();
         com.tuned = self.com.boxed;
     }
-}
-
-/// What a radio is tuned to, when both of its frequencies are known.
-fn tuned(radio: &Radio) -> Option<Frequencies> {
-    let (active, standby) = (radio.active.valid()?, radio.standby.valid()?);
-    let [active, standby] = [active, standby].map(whole);
-    Some(Frequencies { active, standby })
 }
 
 /// A whole number in kilohertz, which a frequency is but for how the host has reckoned it.
