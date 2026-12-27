@@ -4,13 +4,13 @@
 
 use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::laws;
-use avionics_base::legs::{Moving, Pace, Turning, Wind};
+use avionics_base::legs::{Moving, Pace, Path, Turning, Wind};
 use avionics_base::readings::{Bearing, Degrees, Feet, Knots, Readings, UnitKind};
 use avionics_base::time::Time;
 use avionics_systems::selected::SelectedHeading;
 
 use super::FlightPlan;
-use super::phases::{CourseScale, Phase, REACH};
+use super::phases::{CourseScale, Phase};
 use crate::navigation_source::{Course, Leads};
 use crate::unit::{told, true_airspeed, variation};
 use crate::user_page::here;
@@ -50,16 +50,17 @@ impl FlightPlan {
     pub(crate) fn follow(&mut self, now: Time, readings: &Readings<'_>, altitude: Option<Feet>) {
         if let Some(moving) = moving(now, readings, altitude, &self.turns) {
             let _outcome = self.navigation.step(&moving);
-            let phase = self.navigation.phase(moving.at, &REACH);
-            let phase = phase.map(|phase| Phase::of(phase).unwrap_or(Phase::Terminal));
-            self.scale = phase.map(|phase| CourseScale::next(self.scale, moving.at, phase));
+            // Assumed: on an approach the scale is that near an airport until its own is here.
+            let phase = Phase::of(&self.navigation, moving.at).unwrap_or(Phase::Terminal);
+            let scale = CourseScale::next(self.scale, moving.at, phase);
+            self.scale = self.navigation.active().map(|_| scale);
         }
     }
 
     /// The course along the active leg with the aircraft `at` this place, where magnetic north lies `east` of
     /// true north. None without a leg.
     pub(crate) fn course(&self, at: Option<LatLon>, east: Option<Degrees>) -> Option<Course> {
-        self.navigation.active()?;
+        let path = self.navigation.active()?.leg().leg().path();
         let guidance = at.and_then(|at| self.navigation.guidance(at));
         let shown = guidance.map(|guidance| guidance.shown_deg).zip(east);
         let shown =
@@ -78,7 +79,8 @@ impl FlightPlan {
                 }
             }),
             across_nm,
-            phase: at.and_then(|at| Phase::of(self.navigation.phase(at, &REACH)?)),
+            phase: at.and_then(|at| Phase::of(&self.navigation, at)),
+            is_heading: matches!(path, Path::Heading { .. }),
             ..Course::default()
         })
     }
