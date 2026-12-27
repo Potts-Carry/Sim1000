@@ -41,10 +41,15 @@ pub type Navigation = avionics_plan::Navigation<LEGS>;
 #[derive(Debug, Clone, Copy)]
 pub struct Variation(pub fn(LatLon) -> Option<f64>);
 
+impl Variation {
+    /// Known nowhere.
+    const NOWHERE: Self = Self(|_| None);
+}
+
 impl Default for Variation {
     /// Known nowhere.
     fn default() -> Self {
-        Self(|_| None)
+        Self::NOWHERE
     }
 }
 
@@ -68,15 +73,18 @@ pub(crate) struct FlightPlan {
 impl Default for FlightPlan {
     /// Nothing is in it.
     fn default() -> Self {
-        Self {
-            navigation: Navigation::new(RULES, UnitNumber::ONLY),
-            changes: 0,
-            variation: Variation::default(),
-        }
+        Self::NONE
     }
 }
 
 impl FlightPlan {
+    /// Without a leg. As a constant it is written where it is to lie.
+    pub(crate) const NONE: Self = Self {
+        navigation: Navigation::new(RULES, UnitNumber::ONLY),
+        changes: 0,
+        variation: Variation::NOWHERE,
+    };
+
     pub(crate) const fn navigation(&self) -> &Navigation {
         &self.navigation
     }

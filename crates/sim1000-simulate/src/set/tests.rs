@@ -13,6 +13,7 @@ use super::*;
 use crate::sensed::tests::{AIR, LIES, fly as step_at, run_engine, shown, transponder};
 
 mod receivers;
+mod stack;
 
 /// Takes `steps` steps of a level flight in which the pressure falls.
 pub(crate) fn fly(set: &mut Set, steps: u32) {
@@ -155,7 +156,7 @@ fn the_waypoints_of_the_crew_outlast_the_set() {
             comment: Comment::EMPTY,
             is_temporary,
         }));
-        *set.deck = Deck::default().with_user_points(points);
+        set.deck.take_user_points(&points);
     };
     add(&mut set, "A", false);
     run_engine(&mut set, 20, 2_300.0);
