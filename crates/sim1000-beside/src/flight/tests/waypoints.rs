@@ -60,6 +60,163 @@ fn the_waypoints_of_the_crew_outlive_the_program() {
     });
 }
 
+struct Slow;
+
+impl Camera for Slow {
+    type Error = std::io::Error;
+
+    fn picture(&mut self, frame: &UnitFrame, size: [u32; 2]) -> Result<Vec<u8>, Self::Error> {
+        std::thread::sleep(Duration::from_millis(700));
+        Black.picture(frame, size)
+    }
+}
+
+#[test]
+fn force_pause_held() {
+    let folder = Folder::new("force_pause_held");
+    let file = folder.file("waypoints");
+    std::fs::write(&file, "OLD 1 2\n").unwrap();
+    let mut stand_in = StandIn::start().unwrap();
+    let arguments = Arguments {
+        user_waypoints: Some(file.clone()),
+        ..arguments(stand_in.address())
+    };
+    let pane = Pane::new(&Display::ALL);
+    std::thread::scope(|scope| {
+        let closes = Closes(&pane);
+        let flight = scope.spawn(|| fly_blocking(arguments, [Black, Black], &pane));
+        until_it_is_there(&mut stand_in, &pane);
+        // The deck has it from the first step on, or the file would be empty by now.
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "OLD 1 2\n");
+        let mut holds = |acts: &[Act], is: &dyn Fn(&str) -> bool, more: usize| {
+            work(&pane, acts);
+            assert!((0..2_000).any(|_| {
+                frames(&mut stand_in, 1);
+                is(&std::fs::read_to_string(&file).unwrap())
+            }), "step {more}");
+            frames(&mut stand_in, more);
+        };
+        let delete = [Act::LargeFms(2), Act::Clear, Act::Enter];
+        holds(&[TO_THE_PAGE, delete].concat(), &str::is_empty, 150);
+        work(&pane, &[Act::LargeFms(-2)]);
+        holds(&MAKE, &|text| {
+            text.starts_with("A ") && text.lines().count() == 1
+        }, 1);
+        drop(closes);
+        assert!(flight.join().unwrap().is_ok());
+    });
+}
+
+
+#[test]
+fn force_pause_released() {
+    let folder = Folder::new("force_pause_released");
+    let file = folder.file("waypoints");
+    std::fs::write(&file, "OLD 1 2\n").unwrap();
+    let mut stand_in = StandIn::start().unwrap();
+    let arguments = Arguments {
+        user_waypoints: Some(file.clone()),
+        ..arguments(stand_in.address())
+    };
+    let pane = Pane::new(&Display::ALL);
+    std::thread::scope(|scope| {
+        let closes = Closes(&pane);
+        let flight = scope.spawn(|| fly_blocking(arguments, [Black, Black], &pane));
+        until_it_is_there(&mut stand_in, &pane);
+        // The deck has it from the first step on, or the file would be empty by now.
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "OLD 1 2\n");
+        let mut holds = |acts: &[Act], is: &dyn Fn(&str) -> bool, more: usize| {
+            work(&pane, acts);
+            assert!((0..2_000).any(|_| {
+                frames(&mut stand_in, 1);
+                is(&std::fs::read_to_string(&file).unwrap())
+            }), "step {more}");
+            frames(&mut stand_in, more);
+        };
+        let delete = [Act::LargeFms(2), Act::Clear, Act::ClearReleased, Act::Enter];
+        holds(&[TO_THE_PAGE, delete].concat(), &str::is_empty, 150);
+        work(&pane, &[Act::LargeFms(-2)]);
+        holds(&MAKE, &|text| {
+            text.starts_with("A ") && text.lines().count() == 1
+        }, 1);
+        drop(closes);
+        assert!(flight.join().unwrap().is_ok());
+    });
+}
+
+
+#[test]
+fn force_slow_held() {
+    let folder = Folder::new("force_slow_held");
+    let file = folder.file("waypoints");
+    std::fs::write(&file, "OLD 1 2\n").unwrap();
+    let mut stand_in = StandIn::start().unwrap();
+    let arguments = Arguments {
+        user_waypoints: Some(file.clone()),
+        ..arguments(stand_in.address())
+    };
+    let pane = Pane::new(&Display::ALL);
+    std::thread::scope(|scope| {
+        let closes = Closes(&pane);
+        let flight = scope.spawn(|| fly_blocking(arguments, [Slow, Slow], &pane));
+        until_it_is_there(&mut stand_in, &pane);
+        // The deck has it from the first step on, or the file would be empty by now.
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "OLD 1 2\n");
+        let mut holds = |acts: &[Act], is: &dyn Fn(&str) -> bool| {
+            work(&pane, acts);
+            assert!((0..2_000).any(|_| {
+                frames(&mut stand_in, 1);
+                is(&std::fs::read_to_string(&file).unwrap())
+            }));
+        };
+        let delete = [Act::LargeFms(2), Act::Clear, Act::Enter];
+        holds(&[TO_THE_PAGE, delete].concat(), &str::is_empty);
+        work(&pane, &[Act::LargeFms(-2)]);
+        holds(&MAKE, &|text| {
+            text.starts_with("A ") && text.lines().count() == 1
+        });
+        drop(closes);
+        assert!(flight.join().unwrap().is_ok());
+    });
+}
+
+
+#[test]
+fn force_slow_released() {
+    let folder = Folder::new("force_slow_released");
+    let file = folder.file("waypoints");
+    std::fs::write(&file, "OLD 1 2\n").unwrap();
+    let mut stand_in = StandIn::start().unwrap();
+    let arguments = Arguments {
+        user_waypoints: Some(file.clone()),
+        ..arguments(stand_in.address())
+    };
+    let pane = Pane::new(&Display::ALL);
+    std::thread::scope(|scope| {
+        let closes = Closes(&pane);
+        let flight = scope.spawn(|| fly_blocking(arguments, [Slow, Slow], &pane));
+        until_it_is_there(&mut stand_in, &pane);
+        // The deck has it from the first step on, or the file would be empty by now.
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "OLD 1 2\n");
+        let mut holds = |acts: &[Act], is: &dyn Fn(&str) -> bool| {
+            work(&pane, acts);
+            assert!((0..2_000).any(|_| {
+                frames(&mut stand_in, 1);
+                is(&std::fs::read_to_string(&file).unwrap())
+            }));
+        };
+        let delete = [Act::LargeFms(2), Act::Clear, Act::ClearReleased, Act::Enter];
+        holds(&[TO_THE_PAGE, delete].concat(), &str::is_empty);
+        work(&pane, &[Act::LargeFms(-2)]);
+        holds(&MAKE, &|text| {
+            text.starts_with("A ") && text.lines().count() == 1
+        });
+        drop(closes);
+        assert!(flight.join().unwrap().is_ok());
+    });
+}
+
+
 /// What could not be written in the flight is written at its end, if it can be then.
 ///
 /// [2: WPT-059 failure]
