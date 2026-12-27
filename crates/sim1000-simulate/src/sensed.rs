@@ -74,7 +74,10 @@ const POWERPLANT: Powerplant = Powerplant {
 
 /// The receivers to navigate by, the same as beside the other simulator. That for the markers hears them only
 /// from near by, as when nobody has pressed the key for more. Basis: assumed.
+///
+/// Not here yet: the radios to talk with.
 const RECEIVERS: Receivers = Receivers {
+    coms: 0,
     navs: 2,
     dmes: 1,
     markers: Some(MarkerSensitivity::Low),
