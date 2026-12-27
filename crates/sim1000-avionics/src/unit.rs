@@ -37,8 +37,8 @@ use crate::unusual_attitude;
 use crate::user_page::here;
 use crate::wind_box::{self, Flown};
 
-use readout::{altitude, first, marker, true_airspeed};
-pub(crate) use readout::{once_round, told, track};
+use readout::{altitude, first, marker};
+pub(crate) use readout::{once_round, told, track, true_airspeed, variation};
 
 /// What a hand does on the bezel of a display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

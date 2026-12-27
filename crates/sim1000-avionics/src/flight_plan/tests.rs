@@ -14,7 +14,7 @@ use avionics_plan::{EndRunway, LoadedProcedure, Numbers, Plan, PlanEnd, PlanRefu
 
 use super::*;
 
-type Change<'a> = &'a dyn Fn(&mut Plan<LEGS>, &mut Numbers) -> Result<(), PlanRefusal>;
+pub(crate) type Change<'a> = &'a dyn Fn(&mut Plan<LEGS>, &mut Numbers) -> Result<(), PlanRefusal>;
 
 impl FlightPlan {
     /// Changes the plan as nobody can yet.
@@ -40,11 +40,11 @@ fn point(ident: &str, kind: PointKind, north_deg: f64) -> NavPoint {
     )
 }
 
-fn fix(ident: &str, north_deg: f64) -> NavPoint {
+pub(crate) fn fix(ident: &str, north_deg: f64) -> NavPoint {
     point(ident, PointKind::Fix, north_deg)
 }
 
-fn airport(ident: &str, north_deg: f64) -> Option<PlanEnd> {
+pub(crate) fn airport(ident: &str, north_deg: f64) -> Option<PlanEnd> {
     Some(PlanEnd::at(point(ident, PointKind::Airport, north_deg)))
 }
 
@@ -74,12 +74,10 @@ pub(crate) fn with_a_runway(
     plan.set_origin(origin, numbers)
 }
 
-fn load(
-    kind: ProcedureKind,
-    [airport, first, second]: [(&str, f64); 3],
-) -> impl Fn(&mut Plan<LEGS>, &mut Numbers) -> Result<(), PlanRefusal> {
-    let procedure = LoadedProcedure {
-        airport: Ident::new(airport.0).unwrap(),
+/// A procedure of `airport` that nobody has published.
+pub(crate) fn made(kind: ProcedureKind, airport: &str) -> LoadedProcedure {
+    LoadedProcedure {
+        airport: Ident::new(airport).unwrap(),
         key: Name::new("MADE1").unwrap(),
         title: Name::new("MADE1").unwrap(),
         kind,
@@ -87,7 +85,14 @@ fn load(
         transition: None,
         runway: None,
         is_changed: false,
-    };
+    }
+}
+
+fn load(
+    kind: ProcedureKind,
+    [airport, first, second]: [(&str, f64); 3],
+) -> impl Fn(&mut Plan<LEGS>, &mut Numbers) -> Result<(), PlanRefusal> {
+    let procedure = made(kind, airport.0);
     let legs =
         [first, second].map(|(ident, at)| ProcedureLeg::to(fix(ident, at), FixRole::Enroute));
     move |plan, numbers| plan.load(procedure, &legs, numbers)
