@@ -22,8 +22,10 @@ impl Flown {
     fn new() -> Self {
         let mut points = UserPoints::default();
         assert!(points.make(name("B"), LatLon::new(1.6, 0.1)));
+        let mut deck = Box::<Deck>::default();
+        deck.take_user_points(&points);
         Self {
-            deck: Box::new(Deck::default().with_user_points(points)),
+            deck,
             now: Time::START,
         }
     }
