@@ -6,12 +6,13 @@
 //! whose waypoint is not flown over, of which the core does not tell.
 
 use avionics_base::earth::wrap_360;
-use avionics_base::legs::{Path, Segment, Side};
+use avionics_base::legs::{Flown, Path, Segment, Side};
 use avionics_base::readings::Bearing;
 use avionics_plan::TurnAhead;
 use avionics_systems::selected::SelectedHeading;
 
 use super::FlightPlan;
+use super::held::Seen;
 
 /// So many seconds before a turn it is announced.
 const BEFORE_S: f64 = 10.0;
@@ -100,8 +101,19 @@ impl FlightPlan {
     fn is_turning(&self) -> bool {
         self.navigation.flown().is_some_and(|flown| {
             let is_rest = flown.is_turned_onto() && flown.piece() == flown.row().segments.first();
-            flown.piece().is_some_and(is_bend) && !is_rest
+            flown.piece().is_some_and(is_bend) && !is_rest && self.is_on(flown)
         })
+    }
+
+    /// The aircraft is no farther from the turn than its radius. A simulator may put it elsewhere without a
+    /// word, and the core still has it in the turn then. The distance is assumed.
+    fn is_on(&self, turn: &Flown) -> bool {
+        let across = |seen: Seen| Some(turn.located(seen.moving.at)?.across_nm.abs());
+        let radius = turn.piece().and_then(Segment::radius_nm);
+        let across = self.seen.and_then(across);
+        across
+            .zip(radius)
+            .is_some_and(|(nm, radius)| nm <= radius.abs())
     }
 }
 

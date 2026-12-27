@@ -237,6 +237,20 @@ fn on_the_next_leg_nothing_is_said_of_the_turn_any_more() {
     panic!("{}", flight.goal());
 }
 
+/// A simulator puts the aircraft back by ten miles while it turns, and says nothing of it.
+///
+/// [2: ADD-297 invalid]
+#[test]
+fn far_from_the_turn_nothing_is_said_of_it() {
+    let mut flight = on_the_first_leg(&corner);
+    fly_until(&mut flight, |cue| {
+        cue.is_some_and(|cue| cue.seconds.is_none())
+    });
+    flight.at = flight.at.map(|at| at.moved(180.0, 10.0));
+    flight.step();
+    assert_eq!((flight.goal(), shown(&flight).cue), ("ONE", None));
+}
+
 /// The way up is only reckoned, so nobody knows when the turn at its end comes.
 #[test]
 fn nothing_is_counted_down_to_an_altitude() {
