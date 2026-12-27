@@ -125,7 +125,7 @@ fn go_on_blocking<S: Simulator, C: Camera>(
                 warn!(?squawk, %refused, "the transponder is not set");
             }
         }
-        if S::is_paused(simulation) {
+        if S::is_paused(S::SILENT) {
             serving.beside().pause();
         }
         let beside = serving.beside();
