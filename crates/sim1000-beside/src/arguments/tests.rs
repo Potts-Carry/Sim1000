@@ -38,11 +38,15 @@ fn instants_are_told_only_when_that_is_asked_for() {
 }
 
 #[test]
-fn the_file_of_the_engine_can_be_named() {
+fn the_files_of_the_engine_and_the_waypoints_can_be_named() {
     assert_eq!(read("--window").unwrap().engine_hours, None);
     let read = read("--engine-hours engine.txt --window").unwrap();
     assert_eq!(read.engine_hours, Some("engine.txt".into()));
     assert_eq!(read.in_windows().count(), 1);
+    assert_eq!(read.user_waypoints, None);
+    let read = self::read("--user-waypoints points.txt").unwrap();
+    assert_eq!(read.user_waypoints, Some("points.txt".into()));
+    assert_eq!(read.engine_hours, None);
 }
 
 #[test]

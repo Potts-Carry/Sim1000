@@ -5,13 +5,13 @@
 //! X-Plane does not keep it from one flight to the next. The file holds whole seconds as a number, so that
 //! a person can give the engine another age. Without a file the engine is new at every start.
 
-use std::ffi::OsString;
-use std::fs::File;
-use std::io::{self, ErrorKind, Write as _};
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use tracing::warn;
+
+use crate::whole_file::replace_blocking;
 
 /// How often it is written while the engine runs. So much is lost at most when the program is killed.
 const EVERY: Duration = Duration::from_secs(60);
@@ -67,7 +67,7 @@ impl EngineHours {
             return;
         }
         self.kept = in_service;
-        if let Err(error) = write_blocking(file, in_service) {
+        if let Err(error) = replace_blocking(file, &format!("{}\n", in_service.as_secs())) {
             warn!(file = %file.display(), %error, "the time of the engine in service is not kept");
         }
     }
@@ -82,19 +82,6 @@ fn read_blocking(file: &Path) -> Result<Duration, EngineHoursError> {
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(Duration::ZERO),
         Err(error) => Err(EngineHoursError::Read(file.to_path_buf(), error)),
     }
-}
-
-/// Puts a finished file in the place of the old one. It is on the disk before it goes there, so that after a
-/// power cut the old hours or the new ones are there, and never half of them.
-fn write_blocking(file: &Path, in_service: Duration) -> io::Result<()> {
-    let mut beside: OsString = file.as_os_str().to_owned();
-    beside.push(".new");
-    let mut finished = File::create(&beside)?;
-    writeln!(finished, "{}", in_service.as_secs())?;
-    finished.sync_all()?;
-    // Windows does not move a file that is open.
-    drop(finished);
-    std::fs::rename(&beside, file)
 }
 
 #[cfg(test)]

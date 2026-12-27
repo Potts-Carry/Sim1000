@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The waypoints that the crew has made.
 //!
-//! They last as long as the deck. A host that ends keeps none of them yet.
+//! A host keeps them from one deck to the next, without the temporary ones.
 
 use avionics_base::earth::LatLon;
 use avionics_base::memory::{Ident, List, Name};
@@ -65,11 +65,17 @@ impl UserPoints {
             .binary_search_by(|point| point.ident.as_str().cmp(name))
     }
 
-    /// Makes one. False: there is no room, it has no name, its name is taken or it is nowhere on the earth.
+    /// Makes one. False where [`add`](Self::add) says so.
     pub(crate) fn make(&mut self, ident: Ident, at: LatLon) -> bool {
-        let point = UserPoint { ident, at, ..SPARE };
+        self.add(UserPoint { ident, at, ..SPARE })
+    }
+
+    /// Adds one as it is, as a host does with those that it has kept. False: there is no room, it has no
+    /// name, its name is taken or it is nowhere on the earth.
+    pub fn add(&mut self, point: UserPoint) -> bool {
+        let ident = point.ident;
         match self.place(ident) {
-            Err(place) if !ident.is_empty() && at.is_on_earth() => {
+            Err(place) if !ident.is_empty() && point.at.is_on_earth() => {
                 self.0.insert(place, point).is_ok()
             }
             _ => false,

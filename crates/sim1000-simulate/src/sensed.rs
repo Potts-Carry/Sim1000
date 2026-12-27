@@ -6,10 +6,8 @@
 //! errors of their own, and the world around it. Neither is taken: the shared adapter makes messages of
 //! what the sensors measure, and nothing else goes on from here.
 
-use std::cell::Cell;
 use std::num::NonZeroU8;
 use std::rc::Rc;
-use std::time::Duration;
 
 use avionics_base::readings::{Celsius, Kilohertz, Quantity, Range, Unit, UnitKind};
 use avionics_base::time::STEP;
@@ -27,6 +25,7 @@ use tracing::error;
 use sim_geo::Geodetic;
 
 use crate::Set;
+use crate::set::Lasting;
 
 /// The units that this deck reads. It asks for no standby instrument, for which the simulator would tell
 /// how the aircraft really moves.
@@ -96,17 +95,16 @@ const fn range<Q: Quantity>(one: f64, other: f64) -> Range<Q> {
 }
 
 impl Set {
-    /// A set that has just got its power, in an aircraft whose engine has been `in_service` for so long. The
-    /// set writes there how it ages.
+    /// A set that has just got its power, which goes on with what was `kept` and writes there what is next.
     ///
     /// Its transponder has the code for visual rules and answers with the altitude: the simulator tells
     /// nothing of either. Basis: assumed. Its radios to navigate by are on their first channel.
-    pub(crate) fn switched_on(in_service: Rc<Cell<Duration>>) -> Self {
+    pub(crate) fn switched_on(kept: Rc<Lasting>) -> Self {
         let sensors = Sensors::new(UNITS, RANGES)
             .with_powerplant(POWERPLANT)
             .with_transponder(Code::VISUAL, Mode::Altitude)
             .with_receivers(RECEIVERS);
-        let mut set = Self::with(sensors, in_service);
+        let mut set = Self::with(sensors, kept);
         for number in 1..=RECEIVERS.navs {
             let kind = UnitKind::Nav;
             tune(

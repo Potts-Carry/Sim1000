@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 mod at_once;
 mod transponder;
+mod waypoints;
 mod written;
 
 use std::net::{SocketAddr, UdpSocket};
@@ -51,6 +52,7 @@ fn arguments(xplane: SocketAddr) -> Arguments {
         windows: [true; 2],
         instants: false,
         engine_hours: None,
+        user_waypoints: None,
     }
 }
 
@@ -242,6 +244,27 @@ fn it_does_not_fly_with_a_file_that_it_cannot_read() {
     let refused = fly_blocking(arguments, [NoCard, NoCard], &pane);
     assert!(
         matches!(refused, Err(FlightError::EngineHours(_))),
+        "{refused:?}"
+    );
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "a letter");
+}
+
+/// Neither does one begin with a file of waypoints that cannot be read.
+#[test]
+fn it_does_not_fly_with_waypoints_that_it_cannot_read() {
+    let folder = Folder::new("no-waypoints");
+    let file = folder.file("letter");
+    std::fs::write(&file, "a letter").unwrap();
+    let silent = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let arguments = Arguments {
+        user_waypoints: Some(file.clone()),
+        ..arguments(silent.local_addr().unwrap())
+    };
+    let pane = Pane::new(&[]);
+    pane.close();
+    let refused = fly_blocking(arguments, [NoCard, NoCard], &pane);
+    assert!(
+        matches!(refused, Err(FlightError::UserWaypoints(_))),
         "{refused:?}"
     );
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "a letter");

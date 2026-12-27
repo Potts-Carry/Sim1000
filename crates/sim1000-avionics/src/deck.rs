@@ -20,6 +20,7 @@ use crate::softkeys::{Display, SoftkeysError};
 use crate::transponder;
 use crate::tuning::Tuning;
 use crate::unit::{self, Act, FlightUnit};
+use crate::user_points::UserPoints;
 
 /// From this voltage on a display works. Basis: assumed; no original that may be named here says it.
 const LEAST_V: f64 = 9.0;
@@ -153,6 +154,20 @@ impl Deck {
     #[must_use]
     pub const fn variation(&self) -> Variation {
         self.plan.variation
+    }
+
+    /// The same with these waypoints of the crew. The temporary ones among them went with the power.
+    #[must_use]
+    pub fn with_user_points(mut self, points: UserPoints) -> Self {
+        self.counted.points = points;
+        self.counted.points.lose_power();
+        self
+    }
+
+    /// The waypoints of the crew. A host keeps those that are not temporary from one flight to the next.
+    #[must_use]
+    pub const fn user_points(&self) -> &UserPoints {
+        &self.counted.points
     }
 
     /// How long the engine has been in service. A host keeps it from one flight to the next.
