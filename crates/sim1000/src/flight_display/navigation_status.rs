@@ -10,7 +10,7 @@
 
 use glass_instruments::whole_degrees;
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
-use sim1000_avionics::navigation_status::{Ahead, Leg, NavigationStatus};
+use sim1000_avionics::navigation_status::{Leg, NavigationStatus};
 
 use crate::bar::{self, FOOT};
 use crate::colours::{AMBER, BAR_LINE, LABEL, MAGENTA};
@@ -91,10 +91,10 @@ fn ahead(canvas: &mut Canvas<'_>, status: &NavigationStatus) {
         MAGENTA
     };
     let figures = FIGURES.coloured(colour);
-    let distance = status.ahead.and_then(distance);
-    let bearing = status
-        .ahead
-        .and_then(|ahead| whole_degrees(ahead.bearing.0 as f32))
+    let distance = status.ahead.distance_nm.and_then(distance);
+    let bearing = status.ahead.bearing;
+    let bearing = bearing
+        .and_then(|bearing| whole_degrees(bearing.0 as f32))
         .map(|degrees| format!("{degrees:03}"));
     let [left, right] = DISTANCE;
     canvas.text(pt(left, Y + 1.0), NAME.left(), "DIS");
@@ -110,8 +110,8 @@ fn ahead(canvas: &mut Canvas<'_>, status: &NavigationStatus) {
 }
 
 /// The distance as it is read: assumed, PFD-238.
-fn distance(ahead: Ahead) -> Option<String> {
-    match ahead.distance_nm {
+fn distance(nm: f64) -> Option<String> {
+    match nm {
         near if (0.0..99.95).contains(&near) => Some(format!("{near:.1}")),
         far if (99.95..9_999.5).contains(&far) => Some(format!("{far:.0}")),
         _ => None,
