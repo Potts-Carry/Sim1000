@@ -7,11 +7,10 @@
 //! and #fig-2-24 for the single one, which have the original size, to about half a unit.
 //!
 //! The phase of the flight and the distance beside the course are measured in #fig-2-22.
-//!
-//! Not here yet: what stands there while the crew itself selects the course of a waypoint.
+//! What stands there while the plan stays on its leg is measured in #fig-2-16 and #fig-2-30.
 
 use sim_glass::{Align, Canvas, FaceId, Point, Rect, Rgba8, Text, pt};
-use sim1000_avionics::flight_plan::Phase;
+use sim1000_avionics::flight_plan::{Held, Phase};
 use sim1000_avionics::navigation_source::{Course, Leads, Source};
 use sim1000_avionics::radios::Which;
 
@@ -25,6 +24,8 @@ const NAME: Text = Text::new(FaceId::Regular, 13.8, GREEN);
 const NAME_AT: Point = pt(CENTRE.x - 44.0, CENTRE.y - 35.5);
 /// The phase of the flight stands on the other side.
 const PHASE_AT: Point = pt(CENTRE.x + 42.5, NAME_AT.y);
+/// That the plan stays on its leg stands below it.
+const HELD_AT: Point = pt(CENTRE.x + 36.5, CENTRE.y + 58.5);
 /// The distance beside the course: its name, its figures and its unit, one behind the other about here.
 const ACROSS_AT: Point = pt(CENTRE.x - 3.0, CENTRE.y + 36.5);
 const ACROSS: [f32; 3] = [12.0, 14.0, 10.0];
@@ -84,6 +85,13 @@ pub(super) fn named(canvas: &mut Canvas<'_>, course: &Course) {
     if let Some(phase) = phase {
         canvas.text(PHASE_AT, NAME.coloured(colour), phase);
     }
+    if let Some(held) = course.held {
+        let word = match held {
+            Held::ByCrew => "OBS",
+            Held::ByPlan => "SUSP",
+        };
+        canvas.text(HELD_AT, NAME.coloured(colour), word);
+    }
     // It has no line, and so no distance beside one. That it stands in the place of this one is assumed.
     if course.is_heading {
         canvas.text(ACROSS_AT, NAME.coloured(colour), "HDG LEG");
@@ -112,9 +120,9 @@ pub(super) fn boxed(canvas: &mut Canvas<'_>, course: &Course) {
     let colour = colour(course.source);
     canvas.rounded(BOX, 5.0, Some(BOX_GROUND), None);
     let y = BOX.centre().y;
-    let label = match course.source {
-        Source::Satellites => "DTK",
-        Source::Radio(_) => "CRS",
+    let label = match (course.source, course.held) {
+        (Source::Radio(_), _) | (Source::Satellites, Some(Held::ByCrew)) => "CRS",
+        (Source::Satellites, _) => "DTK",
     };
     canvas.text(pt(BOX.x + 3.0, y), HDG, label);
     let degrees = course.degrees.map_or_else(
