@@ -123,7 +123,7 @@ fn full(is_unusual: bool) -> Vec<Seen> {
         course: Course {
             source: Source::Radio(Which::First),
             is_localizer: true,
-            degrees: 234,
+            degrees: Some(234),
             ..Course::default()
         },
         selected_altitude: SelectedAltitude {

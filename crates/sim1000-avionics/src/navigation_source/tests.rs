@@ -180,7 +180,7 @@ fn a_display_that_was_without_power_begins_with_the_satellites() {
     flight.volts = 28.0;
     assert_eq!(flight.work(&[]), Course::default());
     assert_eq!(flight.radios()[1].1, None);
-    assert_eq!(flight.work(&[Act::Softkey(6)]).degrees, 360);
+    assert_eq!(flight.work(&[Act::Softkey(6)]).degrees, Some(360));
 }
 
 /// [2: SYS-028] [2: PFD-243]
@@ -189,15 +189,15 @@ fn the_knob_turns_the_course_of_the_radio_that_is_the_source() {
     let mut flight = Flight::new();
     // The course of a flight plan is not the crew's.
     let turned = flight.work(&[Act::SelectedCourse(9), Act::PushCourse]);
-    assert_eq!(turned.degrees, 360);
+    assert_eq!(turned.degrees, Some(360));
     let source = Act::Softkey(6);
-    assert_eq!(flight.work(&[source]).degrees, 360);
-    assert_eq!(flight.work(&[Act::SelectedCourse(1)]).degrees, 1);
-    assert_eq!(flight.work(&[Act::SelectedCourse(-2)]).degrees, 359);
-    assert_eq!(flight.work(&[source]).degrees, 360);
-    assert_eq!(flight.work(&[Act::SelectedCourse(90)]).degrees, 90);
-    assert_eq!(flight.work(&[source, source]).degrees, 359);
-    assert_eq!(flight.work(&[source]).degrees, 90);
+    assert_eq!(flight.work(&[source]).degrees, Some(360));
+    assert_eq!(flight.work(&[Act::SelectedCourse(1)]).degrees, Some(1));
+    assert_eq!(flight.work(&[Act::SelectedCourse(-2)]).degrees, Some(359));
+    assert_eq!(flight.work(&[source]).degrees, Some(360));
+    assert_eq!(flight.work(&[Act::SelectedCourse(90)]).degrees, Some(90));
+    assert_eq!(flight.work(&[source, source]).degrees, Some(359));
+    assert_eq!(flight.work(&[source]).degrees, Some(90));
 }
 
 /// [2: SYS-028, SYS-029]
@@ -206,8 +206,8 @@ fn the_knob_of_the_other_display_does_the_same() {
     let mut flight = Flight::by(on_radial(VOR, 90.0));
     let on = Display::MultiFunction;
     let shown = flight.work_on(on, &[Act::SelectedCourse(3)]);
-    assert_eq!(shown.degrees, 3);
-    assert_eq!(flight.work_on(on, &[Act::PushCourse]).degrees, 270);
+    assert_eq!(shown.degrees, Some(3));
+    assert_eq!(flight.work_on(on, &[Act::PushCourse]).degrees, Some(270));
 }
 
 /// [2: SYS-029]
@@ -216,7 +216,7 @@ fn a_push_selects_the_course_straight_to_the_station() {
     for (radial, course) in [(90.0, 270), (180.4, 360), (270.6, 91), (359.8, 180)] {
         let mut flight = Flight::by(on_radial(VOR, radial));
         let shown = flight.work(&[Act::PushCourse]);
-        assert_eq!(shown.degrees, course, "{radial}");
+        assert_eq!(shown.degrees, Some(course), "{radial}");
         assert!(shown.deviation.unwrap().abs() < 0.051);
         assert_eq!(shown.leads, Some(Leads::To));
     }
@@ -236,7 +236,11 @@ fn a_push_selects_the_course_straight_to_the_station() {
         if signal == elsewhere {
             flight.tuned = [VOR; 2];
         }
-        assert_eq!(flight.work(&[Act::PushCourse]).degrees, 7, "{signal:?}");
+        assert_eq!(
+            flight.work(&[Act::PushCourse]).degrees,
+            Some(7),
+            "{signal:?}"
+        );
     }
 }
 

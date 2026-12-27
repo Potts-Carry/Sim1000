@@ -27,7 +27,7 @@ pub(crate) fn beside(
     heading: Reading<Bearing>,
 ) -> Option<Glideslope> {
     let heading = heading.valid()?;
-    let away = wrap_180(f64::from(course.degrees) - heading.0).abs();
+    let away = wrap_180(f64::from(course.degrees?) - heading.0).abs();
     if !course.is_localizer || away > TOWARDS {
         return None;
     }
