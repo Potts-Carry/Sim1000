@@ -12,6 +12,7 @@ use super::*;
 
 mod held;
 mod new_flight;
+mod stack;
 
 /// One heading, measured at one moment.
 struct Seen([Message<Heading>; 1]);

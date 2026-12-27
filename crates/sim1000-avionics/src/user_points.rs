@@ -35,17 +35,31 @@ const SPARE: UserPoint = UserPoint {
     is_temporary: false,
 };
 
-/// All of them, in the order of their names.
-#[derive(Debug, Clone, PartialEq)]
+/// All of them, in the order of their names. They are large: a second one is brought up to them with
+/// `clone_from`, where it lies.
+#[derive(Debug, PartialEq)]
 pub struct UserPoints(List<UserPoint, MOST>);
 
 impl Default for UserPoints {
     fn default() -> Self {
-        Self(List::with_room(SPARE))
+        Self::NONE
+    }
+}
+
+impl Clone for UserPoints {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+
+    fn clone_from(&mut self, source: &Self) {
+        self.0.clone_from(&source.0);
     }
 }
 
 impl UserPoints {
+    /// Without any. As a constant it is written where it is to lie.
+    pub(crate) const NONE: Self = Self(List::with_room(SPARE));
+
     /// All of them.
     #[must_use]
     pub fn all(&self) -> &[UserPoint] {

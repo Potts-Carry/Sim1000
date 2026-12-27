@@ -59,7 +59,9 @@ pub enum DeckError {
 
 /// The units. A copy goes on as the original does, so a host that takes a flight back keeps copies. The
 /// flight plan and the waypoints of the crew make it large, some 145 kilobytes: keep it behind a pointer.
-#[derive(Debug, Clone, PartialEq, Default)]
+/// Handed on by value it goes over the stack, so it is made there once, and all else is written where it
+/// lies: see [`copy_from`](Self::copy_from).
+#[derive(Debug, PartialEq, Default)]
 pub struct Deck {
     clock: Clock,
     gate: Gate,
@@ -128,25 +130,39 @@ fn has_power(readings: &Readings<'_>, number: u8, now: Time) -> bool {
 }
 
 impl Deck {
-    /// A deck in an aircraft whose engine has been in service for so long. The default has a new one.
-    #[must_use]
-    pub fn with_engine(in_service: Duration) -> Self {
-        let counted = Counted {
-            in_service,
-            ..Counted::default()
-        };
-        Self {
+    /// Makes it a copy of `source`, which goes on as that does.
+    pub fn copy_from(&mut self, source: &Self) {
+        let Self {
+            clock,
+            gate,
+            flight,
+            multi_function,
+            tuning,
+            transponder,
+            paused,
             counted,
-            ..Self::default()
-        }
+            last,
+        } = source;
+        self.clock.clone_from(clock);
+        self.gate.clone_from(gate);
+        self.flight.clone_from(flight);
+        self.multi_function.clone_from(multi_function);
+        self.tuning = *tuning;
+        self.transponder = *transponder;
+        self.paused = *paused;
+        self.counted.copy_from(counted);
+        self.last = *last;
     }
 
-    /// The same, which knows by this how far magnetic north is from true north at any place. Without it no
-    /// leg of the flight plan has a course.
-    #[must_use]
-    pub const fn with_variation(mut self, variation: Variation) -> Self {
+    /// Puts it into an aircraft whose engine has been in service for so long. The default has a new one.
+    pub const fn set_engine_in_service(&mut self, in_service: Duration) {
+        self.counted.in_service = in_service;
+    }
+
+    /// Lets it know by this how far magnetic north is from true north at any place. Without it no leg of the
+    /// flight plan has a course.
+    pub const fn set_variation(&mut self, variation: Variation) {
         self.counted.plan.variation = variation;
-        self
     }
 
     /// How far magnetic north is from true north, by what the host has given.
@@ -155,12 +171,11 @@ impl Deck {
         self.counted.plan.variation
     }
 
-    /// The same with these waypoints of the crew. The temporary ones among them went with the power.
-    #[must_use]
-    pub fn with_user_points(mut self, points: UserPoints) -> Self {
-        self.counted.points = points;
+    /// Gives it these waypoints of the crew in place of its own. The temporary ones among them went with the
+    /// power.
+    pub fn take_user_points(&mut self, points: &UserPoints) {
+        self.counted.points.clone_from(points);
         self.counted.points.lose_power();
-        self
     }
 
     /// The waypoints of the crew. A host keeps those that are not temporary from one flight to the next.
