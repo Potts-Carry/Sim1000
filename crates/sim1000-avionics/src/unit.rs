@@ -20,9 +20,9 @@ use crate::bearings::{self, Bearings};
 use crate::deck::DeckError;
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_display::FlightDisplay;
+use crate::flight_plan::held;
 use crate::glideslope;
 use crate::menu::MenusError;
-use crate::messages::Messages;
 use crate::navigation_source::{Courses, Source};
 use crate::navigation_status::NavigationStatus;
 use crate::plan_list::PlanList;
@@ -157,13 +157,13 @@ impl FlightUnit {
         for act in acts {
             match act {
                 Act::Softkey(slot) => {
-                    keys = keys.and(self.press(slot, now, counted.utility.messages_mut()))
+                    keys = keys.and(self.press(slot, now, counted));
                 }
                 Act::AltimeterSetting(clicks) => {
                     self.shown.altimeter = self.shown.altimeter.turned(clicks, self.pressure);
                 }
-                Act::SelectedCourse(clicks) => self.courses.turn(clicks),
-                Act::PushCourse => self.courses.centre(now, readings),
+                Act::SelectedCourse(clicks) => self.turn_course(clicks, counted),
+                Act::PushCourse => self.centre_course(now, readings, counted),
                 Act::SelectedHeading(clicks) => self.heading = self.heading.turned(clicks),
                 Act::PushHeading => self.take_heading(now, readings),
                 Act::SelectHeading(degrees) => self.select_heading(degrees),
@@ -190,9 +190,10 @@ impl FlightUnit {
             self.close_windows();
             self.levels.close(now);
         }
-        let row = keys.and_then(|()| self.levels.row(|key| self.state(key, messages)));
+        let row = keys.and_then(|()| self.levels.row(|key| self.state(key, counted)));
         self.shown.softkeys = row.unwrap_or_default();
         Alerts::call(&mut self.shown.softkeys, messages, is_dark(now));
+        counted.plan.name_key(&mut self.shown.softkeys);
         self.shown.alerts = self.alerts.window(messages);
         self.shown.references = self.references.window();
         self.shown.clocks.timer = counted.utility.timer();
@@ -310,7 +311,7 @@ impl FlightUnit {
             at: here(readings, now),
         };
         let east = variation(readings, now).valid();
-        self.shown.navigation = NavigationStatus::of(counted.plan.navigation(), here, east);
+        self.shown.navigation = NavigationStatus::of(&counted.plan, here, east);
         if self.source() == Source::Satellites {
             self.shown.course = counted.plan.course(here.at, east).unwrap_or_default();
         }
@@ -342,11 +343,11 @@ impl FlightUnit {
         self.transponder.forget();
     }
 
-    fn press(&mut self, slot: u8, now: Time, messages: &mut Messages) -> Result<(), SoftkeysError> {
+    fn press(&mut self, slot: u8, now: Time, counted: &mut Counted) -> Result<(), SoftkeysError> {
         let before = *self;
         let Some(key) = self
             .levels
-            .press(slot, now, |key| before.state(key, messages))?
+            .press(slot, now, |key| before.state(key, counted))?
         else {
             return Ok(());
         };
@@ -363,11 +364,12 @@ impl FlightUnit {
             }
             METERS_KEY => self.shown.has_other_unit = !self.shown.has_other_unit,
             SOURCE_KEY => self.courses.choose(),
+            held::KEY => counted.plan.press(),
             label if bearings::KEYS.contains(&label) => self.bearings.press(label),
             alerts_window::KEY => {
                 self.references.close();
                 self.plan.leave();
-                self.alerts.press(messages);
+                self.alerts.press(counted.utility.messages_mut());
             }
             speed_references::KEY => {
                 self.alerts.close();
@@ -380,7 +382,7 @@ impl FlightUnit {
     }
 
     /// How a key stands.
-    fn state(&self, key: &Key<'_>, messages: &Messages) -> KeyState {
+    fn state(&self, key: &Key<'_>, counted: &Counted) -> KeyState {
         let chosen = |unit| {
             if self.pressure == unit {
                 KeyState::On
@@ -405,11 +407,28 @@ impl FlightUnit {
             (METERS_KEY, _) if self.shown.has_other_unit => KeyState::On,
             (STANDARD_KEY | SOURCE_KEY | METERS_KEY | speed_references::KEY, _) => KeyState::Ready,
             (label, _) if bearings::KEYS.contains(&label) => KeyState::Ready,
-            (alerts_window::KEY, _) => self.alerts.state(messages),
+            (alerts_window::KEY, _) => self.alerts.state(counted.utility.messages()),
+            (held::KEY, _) => counted.plan.key(self.source() == Source::Satellites),
             // It needs more messages than its window holds, and there are none.
             (MESSAGES_KEY, _) => KeyState::Unavailable,
             (_, Kind::Level(_)) => KeyState::Ready,
             _ => KeyState::Unavailable,
+        }
+    }
+
+    /// Turns the course of what the navigation goes by.
+    fn turn_course(&mut self, clicks: i8, counted: &mut Counted) {
+        match self.source() {
+            Source::Satellites => counted.plan.turn(clicks),
+            Source::Radio(_) => self.courses.turn(clicks),
+        }
+    }
+
+    /// Selects the course straight to its station or waypoint.
+    fn centre_course(&mut self, now: Time, readings: &Readings<'_>, counted: &mut Counted) {
+        match self.source() {
+            Source::Satellites => counted.plan.centre(),
+            Source::Radio(_) => self.courses.centre(now, readings),
         }
     }
 

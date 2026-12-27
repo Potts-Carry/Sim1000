@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The plan stays on its leg: because the crew has stopped it and selects the course to the waypoint itself, or
+//! because it waits for the crew at a place where it never goes on by itself. One softkey does both.
+//!
+//! Not here yet: the line of the selected course on a map, and that the plan stops when the final approach fix
+//! is flown direct to at a large angle.
+
+use avionics_base::command::carry_out;
+use avionics_base::earth::{LatLon, wrap_360};
+use avionics_base::legs::{Moving, Path, Segment};
+use avionics_base::navdata::FixRole;
+use avionics_base::readings::{Bearing, Degrees};
+use avionics_plan::{ActiveLeg, Direct, Guidance, Here, Part, PlanCommand, PlanLeg, Waits};
+use avionics_systems::selected::SelectedHeading;
+
+use super::FlightPlan;
+use crate::softkeys::levels::{KeyState, Row};
+use crate::unit::once_round;
+
+/// The label of the softkey, and the one it has while the plan waits for the crew.
+pub(crate) const KEY: &str = "OBS";
+const WAITS: &str = "SUSP";
+
+/// Nearer to its waypoint than this the direction of a course is not measured, nautical miles.
+const NEAR_NM: f64 = 0.1;
+
+/// Why the plan stays on its leg.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Held {
+    /// The crew has stopped it, and selects the course.
+    ByCrew,
+    /// It waits for the crew.
+    ByPlan,
+}
+
+/// The aircraft at the last step, while it was known how it moves.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Seen {
+    pub(super) moving: Moving,
+    /// How far magnetic north lies to the east of true north there.
+    pub(super) east: Option<Degrees>,
+}
+
+impl FlightPlan {
+    /// Why it stays on its leg. None while it goes on by itself, which is taken of a leg that ends at an
+    /// altitude too. Basis: assumed, as it is that a leg which the crew ends waits like the point of the
+    /// missed approach.
+    pub(crate) fn held(&self) -> Option<Held> {
+        match self.navigation.waits()? {
+            Waits::Stopped => Some(Held::ByCrew),
+            Waits::AtMissedPoint | Waits::Holding | Waits::ForCrew => Some(Held::ByPlan),
+            Waits::ForAltitude => None,
+        }
+    }
+
+    /// The course that the crew has selected, from 1 to 360 degrees from magnetic north. None while the plan
+    /// has its own.
+    pub(crate) fn selected(&self) -> Option<u16> {
+        self.selected.filter(|_| self.held() == Some(Held::ByCrew))
+    }
+
+    /// How the softkey stands on a display that goes by the satellites, or by a radio. A plan that is held can
+    /// go on with either; that is assumed.
+    pub(crate) fn key(&self, by_satellites: bool) -> KeyState {
+        match self.held() {
+            Some(_) => KeyState::On,
+            None if by_satellites && self.own_course().is_some() => KeyState::Ready,
+            None => KeyState::Unavailable,
+        }
+    }
+
+    /// Names the softkey among those of a display.
+    pub(crate) fn name_key(&self, row: &mut Row) {
+        if self.held() == Some(Held::ByPlan) {
+            for key in row.iter_mut().flatten().filter(|key| key.label == KEY) {
+                key.label = WAITS;
+            }
+        }
+    }
+
+    /// Presses the softkey: a plan that is held goes on, and another one stops.
+    ///
+    /// The course that was shown stays the figure, and is told by the magnetic north of the waypoint from then
+    /// on, so that the bar can move: 02177-03b#s2-1-obs-mode.
+    pub(crate) fn press(&mut self) {
+        if self.held().is_none() {
+            if let Some(degrees) = self.own_course() {
+                self.go_by(degrees);
+            }
+            return;
+        }
+        let here = self.here();
+        let command = self
+            .behind_the_waypoint(here)
+            .map_or(PlanCommand::GoOn, |leg| PlanCommand::Activate(leg.id()));
+        // Behind the last leg there is nothing to go on to, and it stays held.
+        let _refused = carry_out(&mut self.navigation, &command, &here);
+        self.take_up();
+    }
+
+    /// Turns the course that the crew selects.
+    pub(crate) fn turn(&mut self, clicks: i8) {
+        if let Some(degrees) = self.selected() {
+            self.go_by(once_round(
+                i32::from(degrees).saturating_add(i32::from(clicks)),
+            ));
+        }
+    }
+
+    /// Selects the course from where the aircraft is to the waypoint.
+    pub(crate) fn centre(&mut self) {
+        let straight = || {
+            let there = self.navigation.active()?.leg().ends_at()?.at;
+            // As it arrives, since the course is that at the waypoint.
+            let back = there.course_deg(self.seen?.moving.at);
+            let magnetic = wrap_360(back + 180.0 - (self.variation.0)(there)?);
+            SelectedHeading::next_to(Bearing(magnetic))
+        };
+        if let Some(course) = self.selected().and_then(|_| straight()) {
+            self.go_by(course.degrees());
+        }
+    }
+
+    /// The leg that follows, when the course that the crew has selected leads away from its waypoint.
+    fn behind_the_waypoint(&self, here: Here) -> Option<&PlanLeg> {
+        self.selected()?;
+        let is_behind = !self.along_selected(here.at?)?.is_to;
+        let legs = self.navigation.plan().legs();
+        legs.get(self.navigation.next_place()?)
+            .filter(|_| is_behind)
+    }
+
+    /// How an aircraft `at` this place lies to a course that the crew has selected, which is the straight line
+    /// through the waypoint. The guidance of the core is another one there: that of the way on which it leads
+    /// the aircraft onto this line. In the turn onto the next leg, and for a course of the plan, there is none.
+    ///
+    /// Until the core tells it: this goes when `Navigation::guidance` counts from the selected course itself.
+    pub(super) fn along_selected(&self, at: LatLon) -> Option<Guidance> {
+        let active = self.navigation.active()?;
+        let course_deg = active.direct()?.course_deg?;
+        let there = active.leg().ends_at()?.at;
+        if self.turns_onward() {
+            return None;
+        }
+        let place = at.about(there, course_deg);
+        let abeam = at.moved(course_deg - 90.0, place.across_nm);
+        let is_to = place.along_nm < 0.0;
+        let shown_deg = if place.along_nm < -NEAR_NM {
+            abeam.course_deg(there)
+        } else {
+            course_deg
+        };
+        Some(Guidance {
+            shown_deg,
+            course_deg: shown_deg,
+            across_nm: Some(place.across_nm),
+            turn: None,
+            to_go_nm: -place.along_nm,
+            is_to,
+        })
+    }
+
+    /// The turn onto the next leg has begun.
+    fn turns_onward(&self) -> bool {
+        self.navigation.flown().is_some_and(|flown| {
+            let row = flown.row();
+            row.next.turning.is_some()
+                && matches!(flown.piece(), Some(Segment::Arc { .. }))
+                && row.segments.last() == flown.piece()
+        })
+    }
+
+    /// The course of the active leg, where the crew may select another one in its place.
+    fn own_course(&self) -> Option<u16> {
+        let (active, seen) = (self.navigation.active()?, self.seen?);
+        (self.variation.0)(active.leg().ends_at()?.at)?;
+        if self.is_fixed(active) {
+            return None;
+        }
+        self.course(Some(seen.moving.at), seen.east)?.degrees
+    }
+
+    /// The course is not for the crew to select: that of the final approach, and that of a hold.
+    fn is_fixed(&self, active: &ActiveLeg) -> bool {
+        let leg = active.leg();
+        let is_final = || {
+            let place = self.navigation.active_place().unwrap_or_default();
+            let mut before = self.navigation.plan().legs().iter().take(place);
+            leg.part() == Part::Approach
+                && !leg.role().is_missed()
+                && before.any(|leg| leg.role() == FixRole::Final)
+        };
+        matches!(leg.leg().path(), Path::Hold { .. }) || is_final()
+    }
+
+    /// Flies to the waypoint, or on from it, along this course.
+    fn go_by(&mut self, degrees: u16) {
+        let Some(active) = self.navigation.active() else {
+            return;
+        };
+        let Some(point) = active.leg().ends_at().cloned() else {
+            return;
+        };
+        let Some(east) = (self.variation.0)(point.at) else {
+            return;
+        };
+        let direct = Direct {
+            course_deg: Some(wrap_360(f64::from(degrees) + east)),
+            altitude: active.direct().and_then(|direct| direct.altitude),
+        };
+        let command = match self.navigation.active_place() {
+            Some(_) => PlanCommand::DirectTo {
+                leg: active.leg().id(),
+                direct,
+            },
+            None => PlanCommand::DirectToPoint { point, direct },
+        };
+        let here = self.here();
+        let flown = carry_out(&mut self.navigation, &command, &here)
+            .and_then(|_| carry_out(&mut self.navigation, &PlanCommand::Stop, &here));
+        if flown.is_ok() {
+            self.selected = Some(degrees);
+            self.take_up();
+        }
+    }
+
+    /// Takes up the leg as it is now, so that its line is there with the next picture.
+    fn take_up(&mut self) {
+        if let Some(seen) = self.seen {
+            let _outcome = self.navigation.step(&seen.moving);
+        }
+    }
+
+    fn here(&self) -> Here {
+        Here {
+            at: self.seen.map(|seen| seen.moving.at),
+        }
+    }
+}

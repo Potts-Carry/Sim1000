@@ -10,7 +10,7 @@ use avionics_base::memory::Ident;
 use avionics_base::readings::{Degrees, Heard, Kilohertz, NavSignal, Radio, Readings, UnitKind};
 use avionics_base::time::Time;
 
-use crate::flight_plan::Phase;
+use crate::flight_plan::{Held, Phase};
 use crate::radios::Which;
 use crate::unit::{once_round, told};
 
@@ -66,6 +66,8 @@ pub struct Course {
     pub phase: Option<Phase>,
     /// The active leg is flown on a heading and not along a line.
     pub is_heading: bool,
+    /// Why the plan stays on the active leg. None for a radio, and while it goes on by itself.
+    pub held: Option<Held>,
 }
 
 impl Default for Course {
@@ -79,6 +81,7 @@ impl Default for Course {
             across_nm: None,
             phase: None,
             is_heading: false,
+            held: None,
         }
     }
 }
