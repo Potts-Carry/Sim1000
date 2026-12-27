@@ -165,6 +165,13 @@ fn the_aircraft_points_where_its_nose_does() {
     assert!(near(nose(Some(0.0)).unwrap(), [587.0, 386.0]));
     assert!(near(nose(Some(90.0)).unwrap(), [594.0, 393.0]));
     assert_eq!(nose(None), None);
+    // Without a nose a disc is in its place.
+    let disc = |nose_deg| {
+        let seen = told(NavigationMap { nose_deg, ..map() });
+        seen.iter()
+            .any(|seen| seen.shape == Shape::Disc([587.0, 393.0], 18.5))
+    };
+    assert_eq!([Some(0.0), None].map(disc), [false, true]);
 }
 
 /// [2: MAP-220]
@@ -172,6 +179,7 @@ fn the_aircraft_points_where_its_nose_does() {
 fn without_a_position_the_map_says_so() {
     let mut map = map();
     map.points[0] = Some(point("HERE", HERE));
+    map.flown_from = Some(HERE);
     map.at = None;
     let seen = told(map);
     assert_eq!(all(&seen, AMBER), ["NO GPS POSITION"]);

@@ -96,6 +96,23 @@ fn the_plan_has_its_points_and_the_active_leg() {
     assert_eq!(points(&map)[1].at, LatLon::new(0.1, 0.0));
 }
 
+/// [2: MAP-126]
+#[test]
+fn a_waypoint_of_the_crew_is_known_as_one() {
+    let two = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
+        for (name, kind) in [("ONE", PointKind::Fix), ("CREEK", PointKind::User)] {
+            let at = LatLon::new(0.2, 0.0);
+            plan.add(NavPoint::new(Ident::new(name).unwrap(), kind, at), numbers)?;
+        }
+        Ok(())
+    };
+    let mut flight = Flight::new(&[&two]);
+    let map = after(&mut flight, &[]).unwrap();
+    let own = |point: &MapPoint| (point.ident.unwrap().as_str() == "CREEK", point.is_of_crew);
+    let own: Vec<_> = points(&map).into_iter().map(own).collect();
+    assert_eq!(own, [(false, false), (true, true)]);
+}
+
 /// Nobody knows where a climb ends, so no line leads from there.
 #[test]
 fn behind_a_leg_with_an_unknown_end_no_line_is_drawn() {

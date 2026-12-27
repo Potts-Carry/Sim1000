@@ -61,6 +61,19 @@ fn it_is_drawn_where_it_is_seen() {
     assert_eq!(drawn(same, 60.0, [same; 2]).len(), 0);
 }
 
+/// A line that leads out of the window on both sides goes to its edges.
+#[test]
+fn it_is_drawn_up_to_the_edge() {
+    let far = [LatLon::new(0.0, -5.0), LatLon::new(0.0, 5.0)];
+    let lines = drawn(LatLon::new(0.0, 0.0), 10.0, far);
+    let across = lines.iter().flatten().map(|at| at[0]);
+    let ends = [
+        across.clone().fold(f32::MAX, f32::min),
+        across.fold(f32::MIN, f32::max),
+    ];
+    assert!(ends[0] <= 100.0 && ends[1] >= 900.0, "{ends:?}");
+}
+
 /// What is beyond the edge is cut off there.
 #[test]
 fn a_line_ends_at_the_edge() {

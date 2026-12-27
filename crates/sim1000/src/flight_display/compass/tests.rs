@@ -238,7 +238,7 @@ fn within(seen: &[Seen], field: Rect) -> Vec<Seen> {
     };
     let kept = seen.iter().filter(|one| match &one.shape {
         Shape::Line(points, _) | Shape::Area(points) => points.iter().any(inside),
-        Shape::Arc(at, ..) | Shape::Text(_, at, ..) => inside(at),
+        Shape::Arc(at, ..) | Shape::Disc(at, _) | Shape::Text(_, at, ..) => inside(at),
     });
     kept.cloned().collect()
 }
