@@ -1,0 +1,3 @@
+sim1000-avionics	engine_strip.rs	self.points.clone_from(points);	let _ = points;
+sim1000-simulate	set.rs	            heard: self.heard,\n            shared: Rc::clone	            heard: Events::new().last(),\n            shared: Rc::clone
+sim1000-cockpit	beside.rs	        self.deck.take_user_points(points);\n	        let _ = points;\n
