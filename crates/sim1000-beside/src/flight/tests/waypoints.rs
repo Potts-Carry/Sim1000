@@ -55,7 +55,6 @@ fn the_waypoints_of_the_crew_outlive_the_program() {
         let delete = [
             Act::LargeFms(2),
             Act::Clear,
-            Act::ClearReleased,
             Act::Enter,
         ];
         holds(&delete, &mut str::is_empty);

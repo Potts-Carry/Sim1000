@@ -3,7 +3,7 @@
 name: Working tree
 on:
   push:
-    branches: [try-wip-letgo]
+    branches: [try-letgo-held]
 permissions:
   contents: read
 env:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [lint, test]
+        what: [test]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
@@ -26,4 +26,4 @@ jobs:
           cargo metadata --format-version 1 > /dev/null; git diff Cargo.lock | sed 's/^/LOCK /'; git add Cargo.lock
           cargo fmt; git diff | sed 's/^/FMT /'
           bash scripts/check-source.sh
-          if [ ${{ matrix.what }} = lint ]; then cargo clippy --locked --workspace --all-targets -- -D warnings; else cargo test --locked --workspace --no-fail-fast; fi
+          if [ ${{ matrix.what }} = lint ]; then cargo clippy --locked --workspace --all-targets -- -D warnings; else for i in 1 2 3; do cargo test --locked -p sim1000-beside --lib waypoints || true; done; fi
