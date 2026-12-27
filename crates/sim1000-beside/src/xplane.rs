@@ -53,7 +53,7 @@ impl Simulator for Aircraft {
     }
 
     fn is_paused(simulation: Simulation) -> bool {
-        matches!(simulation, Simulation::Paused | Simulation::Replays)
+        matches!(simulation, Simulation::Silent)
     }
 
     fn turn(&mut self, heard: &Self::Heard, pacer: &mut Pacer, events: &mut Events) -> Turn<Seen> {
