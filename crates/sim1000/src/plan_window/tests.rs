@@ -95,6 +95,7 @@ fn a_name_is_entered_letter_by_letter_and_its_waypoint_comes() {
 }
 
 /// [2: WPT-094] [2: FPL-098] [2: FPL-087] [2: FPL-096] [2: FPL-199] [2: FPL-203]
+/// [2: FPL-090]
 #[test]
 fn what_is_asked_and_said_stands_there_in_the_words_of_the_guide() {
     let question = |what, is_yes| PlanWindow::Question { what, is_yes };
@@ -133,6 +134,12 @@ fn what_is_asked_and_said_stands_there_in_the_words_of_the_guide() {
         (
             PlanWindow::Fault(PlanFault::Invalid),
             &["Invalid flight plan modification"][..],
+            None,
+            None,
+        ),
+        (
+            PlanWindow::Modified,
+            &["Flight Plan Modified By Other User"][..],
             None,
             None,
         ),
