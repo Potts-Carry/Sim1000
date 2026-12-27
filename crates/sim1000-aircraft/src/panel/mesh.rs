@@ -101,7 +101,7 @@ impl Mesh {
     /// The faces as attributes of a mesh of the model.
     pub(super) fn text(&self) -> String {
         let points = joined(&self.points, |[x, y, z]| {
-            format!("({x:.4}, {y:.4}, {z:.4})")
+            format!("({x:.5}, {y:.5}, {z:.5})")
         });
         let normals = joined(&self.normals, |[x, y, z]| {
             format!("({x:.3}, {y:.3}, {z:.3})")

@@ -11,6 +11,7 @@ use std::f64::consts::TAU;
 use serde_json::{Value, json};
 
 use super::mesh::{Edge, Mesh};
+use super::words::{self, WORDS};
 use super::{FRAME_FRONT, PLACES, Place, fixed};
 use crate::STANDBY_INSTRUMENT;
 
@@ -48,16 +49,19 @@ const SOFTKEY_APART: f64 = 0.0169;
 /// The height of the softkeys against the middle of the screen.
 const SOFTKEY_HEIGHT: f64 = -0.0876;
 
-/// The keys beside the screen, each with its place against the middle of that, x and z.
-const KEYS: [(&str, [f64; 2]); 8] = [
-    ("nav_transfer", [-0.1191, 0.0648]),
-    ("com_transfer", [0.1184, 0.0648]),
-    ("direct_to", [0.1194, -0.0422]),
-    ("menu", [0.1336, -0.0422]),
-    ("flight_plan", [0.1194, -0.0531]),
-    ("procedures", [0.1336, -0.0531]),
-    ("clear", [0.1194, -0.0641]),
-    ("enter", [0.1336, -0.0641]),
+/// The height of what is written on a key.
+const WORD: f64 = 0.0019;
+
+/// The keys beside the screen, each with what is written on it and with its place against the middle of that, x and z.
+const KEYS: [(&str, &str, [f64; 2]); 8] = [
+    ("nav_transfer", words::EXCHANGE, [-0.1191, 0.0648]),
+    ("com_transfer", words::EXCHANGE, [0.1184, 0.0648]),
+    ("direct_to", words::DIRECT, [0.1194, -0.0422]),
+    ("menu", "MENU", [0.1336, -0.0422]),
+    ("flight_plan", "FPL", [0.1194, -0.0531]),
+    ("procedures", "PROC", [0.1336, -0.0531]),
+    ("clear", "CLR", [0.1194, -0.0641]),
+    ("enter", "ENT", [0.1336, -0.0641]),
 ];
 
 /// A knob of the bezel. A double one has a large ring behind the small one.
@@ -142,8 +146,8 @@ const KNOBS: [Knob; 9] = [
 
 /// How a part moves.
 enum Motion {
-    /// In and out again.
-    Key,
+    /// In and out again, with what is written on it.
+    Key(&'static str),
     /// Around, and in with the button of this name.
     Knob { push: Option<&'static str> },
 }
@@ -171,19 +175,19 @@ fn displays() -> impl Iterator<Item = &'static Place> {
 fn parts(display: &Place) -> Vec<Part> {
     let [x, z] = display.middle;
     let on_panel = |[aside, up]: [f64; 2]| [x + aside, z + up];
-    let key = |name: String, at, half| Part {
+    let key = |name: String, word, at, half| Part {
         name,
         middle: on_panel(at),
         half,
         depth: [KEY_FRONT, FRAME_FRONT],
-        motion: Motion::Key,
+        motion: Motion::Key(word),
     };
     let softkeys = (1..=SOFTKEYS).map(|number| {
         let from_middle = f64::from(number) - (f64::from(SOFTKEYS) + 1.0) / 2.0;
         let at = [from_middle * SOFTKEY_APART, SOFTKEY_HEIGHT];
-        key(format!("softkey_{number}"), at, SOFTKEY)
+        key(format!("softkey_{number}"), words::UP, at, SOFTKEY)
     });
-    let keys = KEYS.map(|(name, at)| key(name.to_owned(), at, KEY));
+    let keys = KEYS.map(|(name, word, at)| key(name.to_owned(), word, at, KEY));
     let knobs = KNOBS.iter().flat_map(|knob| {
         let ring = |name: &str, radius, depth, push| Part {
             name: name.to_owned(),
@@ -210,7 +214,7 @@ impl Part {
         let mut mesh = Mesh::default();
         let ([x, z], [aside, up]) = (self.middle, self.half);
         match self.motion {
-            Motion::Key => {
+            Motion::Key(_) => {
                 let edge = |x| Edge {
                     x,
                     bottom: z - up,
@@ -223,11 +227,24 @@ impl Part {
         mesh
     }
 
+    /// What is written on it, as a part of its own for its colour, which moves with it.
+    fn written(&self) -> Option<(String, Mesh)> {
+        let Motion::Key(word) = self.motion else {
+            return None;
+        };
+        let mut mesh = Mesh::default();
+        let [front, _] = self.depth;
+        words::write(&mut mesh, word, self.middle, WORD, front);
+        Some((format!("{}_word", self.name), mesh))
+    }
+
     /// What the list says of it, and of the button that it is when it is pushed. That one has no box of
     /// its own: a hand reaches it through the knob, which it carries in.
     fn entries(&self, screen: &str) -> Vec<Value> {
         let ([x, z], [aside, up], [front, back]) = (self.middle, self.half, self.depth);
-        let prim = format!("{PANEL}/{screen}_controls/{}", self.name);
+        let path = |part: &str| format!("{PANEL}/{screen}_controls/{part}");
+        let word = self.written().map(|(word, _)| path(&word));
+        let moving: Vec<String> = [path(&self.name)].into_iter().chain(word).collect();
         let name = |name: &str| format!("{screen}.{name}");
         let into_the_panel = |kind: &str, travel: Value| json!([{ "type": kind, "origin": [x, front, z], "axis": [0, 1, 0], "travel": travel }]);
         let pushed = || into_the_panel("slide", json!({ "out": 0, "in": TRAVEL }));
@@ -235,7 +252,7 @@ impl Part {
             "id": name(&self.name),
             // Another deck may fly in this aircraft, which has no such control.
             "avionics": true,
-            "prims": { "moving": [prim] },
+            "prims": { "moving": moving },
             "touch": [{
                 "centre": [x, f64::midpoint(front, back), z],
                 "axes": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
@@ -243,7 +260,7 @@ impl Part {
             }],
         });
         let (motion, push) = match self.motion {
-            Motion::Key => (pushed(), None),
+            Motion::Key(_) => (pushed(), None),
             // Clockwise, as the crew sees it.
             Motion::Knob { push } => (
                 into_the_panel("turn", json!({ "step": TAU / CLICKS })),
@@ -266,6 +283,23 @@ impl Part {
     }
 }
 
+/// The words on the bezel itself.
+fn beside(display: &Place) -> Mesh {
+    let mut mesh = Mesh::default();
+    let [x, z] = display.middle;
+    for word in &WORDS {
+        let [aside, up] = word.at;
+        words::write(
+            &mut mesh,
+            word.text,
+            [x + aside, z + up],
+            word.height,
+            FRAME_FRONT,
+        );
+    }
+    mesh
+}
+
 /// The keys and knobs as parts of the model.
 pub(super) fn models() -> String {
     displays()
@@ -273,9 +307,15 @@ pub(super) fn models() -> String {
             let name = display.screen.name;
             let parts: String = parts(display)
                 .iter()
-                .map(|part| fixed(&part.name, MATERIAL, &part.mesh()))
+                .map(|part| {
+                    let body = fixed(&part.name, MATERIAL, &part.mesh());
+                    let word = part.written();
+                    let word = word.map(|(word, mesh)| fixed(&word, words::MATERIAL, &mesh));
+                    body + &word.unwrap_or_default()
+                })
                 .collect();
-            format!("def Xform \"{name}_controls\"\n{{\n{parts}}}\n")
+            let words = fixed("words", words::MATERIAL, &beside(display));
+            format!("def Xform \"{name}_controls\"\n{{\n{parts}{words}}}\n")
         })
         .collect()
 }

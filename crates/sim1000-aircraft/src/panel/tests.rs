@@ -90,7 +90,7 @@ fn a_screen_has_the_shape_of_its_picture_and_looks_at_the_crew() {
         let text = screen(place);
         // Below left, below right, above right, above left. The first row of a picture is above.
         let corners = [(left, bottom), (right, bottom), (right, top), (left, top)]
-            .map(|(x, z)| format!("({x:.4}, {GLASS:.4}, {z:.4})"))
+            .map(|(x, z)| format!("({x:.5}, {GLASS:.5}, {z:.5})"))
             .join(", ");
         assert!(text.contains(&format!("points = [{corners}]")), "{text}");
         assert!(text.contains("primvars:st = [(0, 1), (1, 1), (1, 0), (0, 0)]"));

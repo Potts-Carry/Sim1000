@@ -80,11 +80,17 @@ fn the_list_moves_each_part_of_the_model_and_nothing_that_it_has_not() {
         }
     }
     let list = manifest();
+    // The words on the bezel itself stay where they are.
+    for screen in ["flight_display", "multi_function_display"] {
+        assert!(in_model.remove(&format!("{PANEL}/{screen}_controls/words")));
+    }
     let moved: Vec<&str> = list["controls"]
         .as_array()
         .unwrap()
         .iter()
-        .filter_map(|entry| entry["prims"]["moving"][0].as_str())
+        .filter_map(|entry| entry["prims"]["moving"].as_array())
+        .flatten()
+        .map(|path| path.as_str().unwrap())
         .collect();
     assert_eq!(moved.len(), in_model.len());
     assert!(moved.iter().all(|path| in_model.contains(*path)));
@@ -93,5 +99,56 @@ fn the_list_moves_each_part_of_the_model_and_nothing_that_it_has_not() {
     for name in PANEL.split('/').skip(1) {
         let (_, inner) = rest.split_once(&format!("\"{name}\"\n{{\n")).unwrap();
         rest = inner;
+    }
+}
+
+/// Left, right, bottom and top of all points of a mesh.
+fn reach(mesh: &Mesh) -> [f64; 4] {
+    let start = [f64::MAX, f64::MIN, f64::MAX, f64::MIN];
+    mesh.points
+        .iter()
+        .fold(start, |[left, right, low, high], [x, _, z]| {
+            [left.min(*x), right.max(*x), low.min(*z), high.max(*z)]
+        })
+}
+
+#[test]
+fn a_word_is_on_its_key_or_free_beside_the_controls() {
+    for display in displays() {
+        let parts = parts(display);
+        for part in &parts {
+            let Some((name, mesh)) = part.written() else {
+                assert!(matches!(part.motion, Motion::Knob { .. }), "{}", part.name);
+                continue;
+            };
+            let ([a, b, c, d], [left, right, bottom, top]) = (reach(&mesh), sides(part));
+            let margin = (a - left).min(right - b).min(c - bottom).min(top - d);
+            assert!(margin > 0.0005, "{name}: {margin}");
+        }
+        let [x, z] = display.middle;
+        let words: Vec<(&str, [f64; 4])> = WORDS
+            .iter()
+            .map(|word| {
+                let mut mesh = Mesh::default();
+                let at = [x + word.at[0], z + word.at[1]];
+                words::write(&mut mesh, word.text, at, word.height, FRAME_FRONT);
+                (word.text, reach(&mesh))
+            })
+            .collect();
+        let [left, right, bottom, top] = display.outer();
+        for (at, (text, word)) in words.iter().enumerate() {
+            let [a, b, c, d] = *word;
+            let margin = (a - left).min(right - b).min(c - bottom).min(top - d);
+            assert!(margin > 0.001, "{text} reaches over the edge: {margin}");
+            assert!(apart(*word, display.sides()) > 0.001, "{text}");
+            for part in &parts {
+                let gap = apart(*word, sides(part));
+                assert!(gap > 0.0005, "{text} and {}: {gap}", part.name);
+            }
+            for (other, its) in words.iter().skip(at + 1) {
+                let gap = apart(*word, *its);
+                assert!(gap > 0.0005, "{text} and {other}: {gap}");
+            }
+        }
     }
 }
