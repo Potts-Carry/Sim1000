@@ -311,7 +311,8 @@ impl MultiFunctionUnit {
                 counted.utility.reset(reset, now);
                 self.shown.menu = None;
             }
-            if let Some(option) = chosen.and_then(PlanOption::of) {
+            let spot = self.plan.spot(counted.plan.navigation());
+            if let Some(option) = chosen.and_then(|label| PlanOption::of(label, spot)) {
                 self.plan.ask(option);
                 self.shown.menu = None;
             }
@@ -376,8 +377,9 @@ impl MultiFunctionUnit {
         if self.shown.menu.is_none() {
             let (group, page) = (self.shown.group.name(), self.shown.page);
             let navigation = counted.plan.navigation();
+            let spot = self.plan.spot(navigation);
             let is_available = |label: &str| {
-                let option = PlanOption::of(label);
+                let option = PlanOption::of(label, spot);
                 Reset::of(label).is_some()
                     || option.is_some_and(|option| option.is_available(navigation))
             };

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_plan::Direct;
+
 use super::*;
 
 impl Tried {
@@ -72,7 +74,7 @@ fn an_empty_plan_can_neither_be_inverted_nor_deleted() {
 #[test]
 fn the_plan_is_inverted_when_the_crew_confirms_it() {
     let mut tried = Tried::new();
-    let question = |is_yes| Some((PlanQuestion::Whole(PlanOption::Invert), is_yes));
+    let question = |is_yes| Some((PlanQuestion::Chosen(PlanOption::Invert), is_yes));
     let there = ["AAAA", "ONE", "TWO", "BBBB"];
     let ask = |tried: &mut Tried| {
         tried.open_menu();
@@ -117,7 +119,7 @@ fn everything_goes_out_when_the_crew_confirms_it() {
         .command_at(&PlanCommand::Activate(one), tried.here);
     tried.open_menu();
     tried.enter();
-    let question = |is_yes| Some((PlanQuestion::Whole(PlanOption::Delete), is_yes));
+    let question = |is_yes| Some((PlanQuestion::Chosen(PlanOption::Delete), is_yes));
     assert_eq!(tried.asks(), question(true));
     tried.large(1);
     tried.enter();
@@ -142,4 +144,119 @@ fn what_can_no_longer_be_done_is_said() {
     tried.plan.command(&PlanCommand::Clear);
     tried.enter();
     assert_eq!(tried.window(), Some(PlanWindow::Fault(PlanFault::Invalid)));
+}
+
+impl Tried {
+    /// Opens the menu with the cursor on the leg to the point at `place`, and says whether that can be activated.
+    fn offers_leg(&mut self, place: usize) -> bool {
+        self.large(-127);
+        let id = self.id(place);
+        while self.work.spot(self.plan.navigation()) != Some(Spot::Leg(id)) {
+            self.large(1);
+        }
+        self.open_menu();
+        let menu = self.work.menu().unwrap();
+        let mut options = menu.options();
+        let option = options.find(|option| option.label == "Activate Leg");
+        option.unwrap().is_available
+    }
+
+    fn id(&self, place: usize) -> LegId {
+        self.plan.navigation().plan().legs()[place].id()
+    }
+
+    fn active(&self) -> Option<usize> {
+        self.plan.navigation().active_place()
+    }
+}
+
+/// The question is about the leg at the cursor, and nothing but its first answer activates that.
+///
+/// [2: FPL-124]
+#[test]
+fn a_leg_is_activated_when_the_crew_confirms_it() {
+    let mut tried = Tried::new();
+    let changes = tried.plan.changes();
+    let option = PlanOption::Activate(tried.id(1));
+    let question = |is_yes| Some((PlanQuestion::Chosen(option), is_yes));
+    let ask = |tried: &mut Tried| {
+        assert!(tried.offers_leg(1));
+        assert_eq!(tried.chosen(), Some("Activate Leg"));
+        tried.enter();
+        assert_eq!((tried.work.menu(), tried.asks()), (None, question(true)));
+    };
+    ask(&mut tried);
+    assert!(tried.clear());
+    assert_eq!((tried.asks(), tried.active()), (None, None));
+    ask(&mut tried);
+    tried.large(1);
+    assert_eq!(tried.asks(), question(false));
+    tried.enter();
+    assert_eq!((tried.asks(), tried.active()), (None, None));
+    ask(&mut tried);
+    tried.enter();
+    assert_eq!((tried.window(), tried.active()), (None, Some(1)));
+    // The cursor stays, and the plan is as it was.
+    assert_eq!((tried.at(), tried.names().len()), (String::from("ONE"), 4));
+    assert_eq!(tried.plan.changes(), changes);
+}
+
+/// The guide lets the crew choose a leg behind the one that is flown. The first point is where the plan begins,
+/// so no leg leads there.
+///
+/// [2: FPL-123]
+#[test]
+fn only_a_leg_that_is_still_ahead_can_be_activated() {
+    let mut tried = Tried::new();
+    let offered = |tried: &mut Tried| {
+        [0, 1, 2, 3].map(|place| {
+            let is_offered = tried.offers_leg(place);
+            assert!(tried.clear());
+            is_offered
+        })
+    };
+    assert_eq!(offered(&mut tried), [false, true, true, true]);
+    let two = tried.id(2);
+    for (active, expected) in [
+        (tried.id(1), [false, false, true, true]),
+        (two, [false, false, false, true]),
+    ] {
+        let activate = PlanCommand::Activate(active);
+        tried.plan.command_at(&activate, tried.here);
+        assert_eq!(offered(&mut tried), expected);
+    }
+    // Flown direct to, it can be flown as the plan has it.
+    let direct = PlanCommand::DirectTo {
+        leg: two,
+        direct: Direct::default(),
+    };
+    tried.plan.command_at(&direct, tried.here);
+    assert_eq!(offered(&mut tried), [false, false, true, true]);
+    assert!(tried.offers_leg(2));
+    tried.enter();
+    tried.enter();
+    let active = tried.plan.navigation().active().unwrap();
+    assert_eq!(active.direct(), None);
+    // On the line for another point there is no leg.
+    tried.large(-127);
+    while tried.at() != "room" {
+        tried.large(1);
+    }
+    tried.open_menu();
+    assert_eq!(tried.chosen(), Some("Delete Flight Plan"));
+}
+
+/// Another one is not activated in its place, although the cursor goes to one.
+///
+/// [2: FPL-124 failure]
+#[test]
+fn a_leg_that_the_other_display_took_out_is_not_activated() {
+    let mut tried = Tried::new();
+    assert!(tried.offers_leg(1));
+    tried.enter();
+    let one = tried.id(1);
+    tried.plan.command(&PlanCommand::Remove(one));
+    tried.enter();
+    assert_eq!(tried.window(), Some(PlanWindow::Fault(PlanFault::Invalid)));
+    assert_eq!(tried.active(), None);
 }
