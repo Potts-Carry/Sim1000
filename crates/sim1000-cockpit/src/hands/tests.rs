@@ -75,6 +75,20 @@ fn the_knob_of_the_heading_turns_and_can_be_pushed_on_either_display() {
     }
 }
 
+/// To the right the map reaches further. Pushed or tilted it does nothing yet.
+///
+/// [2: SYS-025] [2: MAP-014]
+#[test]
+fn the_stick_turns_the_range() {
+    let does = |movement| {
+        moved(Place::RIGHT, Control::Key(Key::Stick), movement).map(|hand| (hand.on, hand.act))
+    };
+    let on = Display::MultiFunction;
+    assert_eq!(does(Movement::Turn(2)), Some((on, Act::Range(2))));
+    assert_eq!(does(Movement::Turn(-1)), Some((on, Act::Range(-1))));
+    assert_eq!(does(Movement::Press), None);
+}
+
 /// [2: SYS-048]
 #[test]
 fn both_rings_of_the_knob_for_the_pages_are_heard() {

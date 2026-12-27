@@ -3,6 +3,7 @@
 mod compass;
 mod cues;
 mod held;
+mod map;
 mod phases;
 mod status_box;
 

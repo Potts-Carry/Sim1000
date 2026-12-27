@@ -27,6 +27,7 @@ fn hands() -> Vec<Act> {
         Act::SmallAltitude(1),
         Act::LargeFms(1),
         Act::SmallFms(1),
+        Act::Range(1),
     ];
     let pressed = [
         Act::PushCourse,

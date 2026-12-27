@@ -3,7 +3,7 @@
 //! What the unit of the multi-function display knows and remembers, step by step.
 //!
 //! Not here yet: the page with which it starts, what stands on the other pages, the options of the menu of
-//! the map, and what is said for the unit of the flight display. A page without contents has its title.
+//! the map, the stick on any other page, and what is said for the unit of the flight display. A page without contents has its title.
 
 use core::time::Duration;
 
@@ -16,6 +16,7 @@ use crate::engine_strip::{Counted, StripPage, is_dark};
 use crate::leaning::Leaning;
 use crate::menu::Menu;
 use crate::multi_function_display::{Datum, MultiFunctionDisplay};
+use crate::navigation_map::{NavigationMap, Range};
 use crate::pages::{Group, Title};
 use crate::plan_list::PlanList;
 use crate::plan_work::{ACTIVE_PLAN, PlanOption, PlanWork};
@@ -36,6 +37,9 @@ pub const HELD: Duration = Duration::from_secs(2);
 
 /// The level of the softkeys for the engine.
 const ENGINE_KEYS: &str = "Engine";
+
+/// The page with the map.
+const NAVIGATION_MAP: &str = "Navigation Map";
 
 /// The page with the timers.
 const UTILITY: &str = "Utility";
@@ -62,6 +66,8 @@ pub struct MultiFunctionUnit {
     clear_held: Option<Time>,
     /// The cursor, on a page that has fields.
     cursor: Option<Cursor>,
+    /// How far the map reaches.
+    range: Range,
     /// What the crew does on the page with its waypoints.
     user: Work,
     /// What it does with the flight plan.
@@ -81,6 +87,7 @@ impl MultiFunctionUnit {
             turned: None,
             clear_held: None,
             cursor: None,
+            range: Range::default(),
             user: Work::default(),
             plan: PlanWork::default(),
             before_plan: None,
@@ -132,6 +139,10 @@ impl MultiFunctionUnit {
                     Ok(())
                 }
                 Act::FlightPlan => self.turn_plan(now),
+                Act::Range(clicks) => {
+                    self.turn_stick(clicks);
+                    Ok(())
+                }
                 // The unit of the flight display takes the one, and the deck the other.
                 Act::AltimeterSetting(_) | Act::Radios(_) => Ok(()),
                 Act::SelectedHeading(_) | Act::PushHeading | Act::SelectHeading(_) => Ok(()),
@@ -262,12 +273,14 @@ impl MultiFunctionUnit {
         self.open(self.before_plan, now)
     }
 
-    /// Shows the flight plan of the deck, if its page is open.
+    /// Shows the flight plan of the deck, if its page or that of the map is open.
     pub(crate) fn show_plan(&mut self, now: Time, readings: &Readings<'_>, counted: &Counted) {
         // The menu closes too, or it would stand over the window. Basis: assumed.
         if self.plan.notice(&counted.plan) {
             self.shown.menu = None;
         }
+        let map = || NavigationMap::now(&counted.plan, self.range, now, readings);
+        self.shown.map = (self.shown.page == NAVIGATION_MAP).then(map);
         let list = || PlanList::now(counted, readings, now, &self.plan);
         self.shown.plan = (self.shown.page == ACTIVE_PLAN).then(list);
     }
@@ -326,6 +339,12 @@ impl MultiFunctionUnit {
                 .enter(&mut counted.points, &mut counted.plan, here);
         } else {
             self.user.enter(&mut counted.points, here(readings, now));
+        }
+    }
+
+    fn turn_stick(&mut self, clicks: i8) {
+        if self.shown.page == NAVIGATION_MAP {
+            self.range.turn(clicks);
         }
     }
 

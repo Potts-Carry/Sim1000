@@ -83,6 +83,9 @@ pub enum Act {
     Menu,
     /// Presses the key for the flight plan.
     FlightPlan,
+    /// Turns the stick by so many clicks, to the right for a map that reaches further. There is one on the
+    /// multi-function display only.
+    Range(i8),
     /// Works the knobs and the transfer keys of the radios.
     Radios(tuning::Hand),
 }
@@ -180,7 +183,7 @@ impl FlightUnit {
                 // There is no window yet in which this would do anything.
                 Act::ClearReleased => {}
                 // The deck tunes for both displays.
-                Act::Radios(_) => {}
+                Act::Range(_) | Act::Radios(_) => {}
             }
         }
         let messages = counted.utility.messages();
