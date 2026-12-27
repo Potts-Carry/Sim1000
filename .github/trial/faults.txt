@@ -1,0 +1,514 @@
+[
+ [
+  "a control is missing",
+  "crates/sim1000-simulate/src/controls.rs",
+  "    (Control::Key(Key::Menu), Press, \"MENU key\", None),\n",
+  "",
+  [
+   [
+    "; 30]",
+    "; 29]"
+   ]
+  ],
+  [
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "one too many",
+  "crates/sim1000-simulate/src/controls.rs",
+  "(Control::Key(Key::Menu), Press, \"MENU key\", None)",
+  "(Control::Key(Key::Back), Press, \"MENU key\", None)",
+  [],
+  [
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "eleven softkeys",
+  "crates/sim1000-simulate/src/controls.rs",
+  "let softkeys = SLOTS.map",
+  "let softkeys = (1..=11_u8).map",
+  [],
+  [
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "the displays changed over",
+  "crates/sim1000-simulate/src/controls.rs",
+  "(Place::LEFT, FLIGHT), (Place::RIGHT, MULTI_FUNCTION)",
+  "(Place::RIGHT, FLIGHT), (Place::LEFT, MULTI_FUNCTION)",
+  [],
+  [
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "the keyboard has the knobs of both",
+  "crates/sim1000-simulate/src/controls.rs",
+  "used_as.filter(|_| place == Place::LEFT)",
+  "used_as",
+  [],
+  [
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "the keyboard has no softkeys",
+  "crates/sim1000-simulate/src/controls.rs",
+  ".used_as(PanelUse::Softkey(slot))",
+  "",
+  [],
+  [
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "the setting for the heading",
+  "crates/sim1000-simulate/src/controls.rs",
+  "Some(PanelUse::Baro)",
+  "Some(PanelUse::Heading)",
+  [],
+  [
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "the maker names nothing",
+  "crates/sim1000-simulate/src/maker.rs",
+  "        fitted.iter().map(|it| it.control().clone()).collect()",
+  "        fitted.iter().take(0).map(|it| it.control().clone()).collect()",
+  [],
+  [
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "the maker does not hand the signals on",
+  "crates/sim1000-simulate/src/maker.rs",
+  "set.with_controls(&power.signals)",
+  "set.with_controls(&power.signals[..0])",
+  [],
+  [
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "the step reads no controls",
+  "crates/sim1000-simulate/src/sensed.rs",
+  "        self.take_hands(readings.signals);\n",
+  "",
+  [],
+  [
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "the hands are read after the step",
+  "crates/sim1000-simulate/src/sensed.rs",
+  "        self.take_hands(readings.signals);\n        let sensed = self.sensors_mut().sense(readings).clone();\n        self.go_on(instant(readings.now), &sensed);",
+  "        let sensed = self.sensors_mut().sense(readings).clone();\n        self.go_on(instant(readings.now), &sensed);\n        self.take_hands(readings.signals);",
+  [],
+  [
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "an idle one is missing",
+  "crates/sim1000-simulate/src/controls.rs",
+  "    (Control::Key(Key::DirectTo), Press, \"Direct-to key\", None),\n",
+  "",
+  [
+   [
+    "; 30]",
+    "; 29]"
+   ]
+  ],
+  [
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "no limit",
+  "crates/sim1000-simulate/src/set.rs",
+  "hands.take(room)",
+  "hands.take(room.max(usize::MAX))",
+  [],
+  [
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "a copy has no hands",
+  "crates/sim1000-simulate/src/set.rs",
+  "controls: self.controls.clone()",
+  "controls: Hands::new(&[], &[])",
+  [],
+  [
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "a key without a place",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  "    (\"menu\", \"MENU\", [0.1336, -0.0422]),\n",
+  "",
+  [
+   [
+    "; 8]",
+    "; 7]"
+   ]
+  ],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "a place without a key",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  "    (\"menu\", \"MENU\", [0.1336, -0.0422]),\n",
+  "    (\"menu\", \"MENU\", [0.1336, -0.0422]),\n    (\"back\", \"BACK\", [0.1262, -0.0422]),\n",
+  [
+   [
+    "; 8]",
+    "; 9]"
+   ]
+  ],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "a push without a knob",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  "push: Some(\"nav_push\")",
+  "push: None",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "the name of another",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  "large: Some(\"com_large\")",
+  "large: Some(\"com_larger\")",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "eleven softkeys",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  "SOFTKEYS: u8 = 12",
+  "SOFTKEYS: u8 = 11",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "softkeys from the right",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  "let at = [from_middle * SOFTKEY_APART",
+  "let at = [-from_middle * SOFTKEY_APART",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "a key over the screen",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  "(\"clear\", \"CLR\", [0.1194",
+  "(\"clear\", \"CLR\", [0.1094",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "two keys in one place",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  "(\"enter\", \"ENT\", [0.1336, -0.0641]",
+  "(\"enter\", \"ENT\", [0.1194, -0.0641]",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "a knob over the edge",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  "at: [-0.1272, -0.0844]",
+  "at: [-0.1272, -0.0944]",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "the other way round",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  "\"step\": TAU / CLICKS",
+  "\"step\": -TAU / CLICKS",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "a push out of the panel",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  "\"in\": TRAVEL",
+  "\"in\": -TRAVEL",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "the knob stays out",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  "        more(&mut entry, \"carried_by\", json!([push]));\n",
+  "",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "the small ring behind",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  "Some(_) => (SMALL, LARGE_FRONT)",
+  "Some(_) => (SMALL, FRAME_FRONT)",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "a path to nothing",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  "{screen}_controls/{part}",
+  "{screen}_keys/{part}",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "the panel elsewhere",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  "InstrumentPanel/TwoDisplays\"",
+  "InstrumentPanel/Displays\"",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "knobs seen from behind",
+  "crates/sim1000-aircraft/src/panel/mesh.rs",
+  "                corner(at, back),\n                corner(next, back),\n                corner(next, front),",
+  "                corner(next, front),\n                corner(next, back),\n                corner(at, back),",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "the list is not in the package",
+  "crates/sim1000-aircraft/src/aircraft.rs",
+  "const CONTROLS_FILE: &str = \"cockpit/controls.json\"",
+  "const CONTROLS_FILE: &str = \"cockpit/control.json\"",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "a screen as deep as before",
+  "crates/sim1000-aircraft/src/panel.rs",
+  "const GLASS: f64 = 0.5523",
+  "const GLASS: f64 = 0.5555",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "a volume knob too large",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  "const VOLUME: f64 = 0.0047",
+  "const VOLUME: f64 = 0.0147",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "the range knob without its push",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  "push: Some(\"stick_push\")",
+  "push: None",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "the bezels over each other",
+  "crates/sim1000-aircraft/src/panel.rs",
+  "middle: [0.0612, 0.227]",
+  "middle: [0.045, 0.227]",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "the cover as short as before",
+  "crates/sim1000-aircraft/src/panel.rs",
+  "[-0.202, 0.21, 0.028]",
+  "[-0.202, 0.178, 0.028]",
+  [],
+  [
+   "sim1000-aircraft",
+   "sim1000-simulate"
+  ]
+ ],
+ [
+  "a letter without strokes",
+  "crates/sim1000-aircraft/src/panel/words.rs",
+  "        'V' => ",
+  "        'v' => ",
+  [],
+  [
+   "sim1000-aircraft"
+  ]
+ ],
+ [
+  "letters turned round",
+  "crates/sim1000-aircraft/src/panel/words.rs",
+  "x + (left + aside) * unit",
+  "x - (left + aside) * unit",
+  [],
+  [
+   "sim1000-aircraft"
+  ]
+ ],
+ [
+  "letters on their heads",
+  "crates/sim1000-aircraft/src/panel/words.rs",
+  "z + (up - HIGH / 2.0) * unit",
+  "z - (up - HIGH / 2.0) * unit",
+  [],
+  [
+   "sim1000-aircraft"
+  ]
+ ],
+ [
+  "behind the bezel",
+  "crates/sim1000-aircraft/src/panel/words.rs",
+  "front - PROUD",
+  "front + PROUD",
+  [],
+  [
+   "sim1000-aircraft"
+  ]
+ ],
+ [
+  "strokes seen from behind",
+  "crates/sim1000-aircraft/src/panel/words.rs",
+  "let [along, up] = [c - a, d - b].map(|part| part / length",
+  "let [along, up] = [c - a, b - d].map(|part| part / length",
+  [],
+  [
+   "sim1000-aircraft"
+  ]
+ ],
+ [
+  "a word off its middle",
+  "crates/sim1000-aircraft/src/panel/words.rs",
+  "let mut left = -width / 2.0",
+  "let mut left = -width / 3.0",
+  [],
+  [
+   "sim1000-aircraft"
+  ]
+ ],
+ [
+  "a word over a knob",
+  "crates/sim1000-aircraft/src/panel/words.rs",
+  "word(\"NAV\", [-0.1272, 0.0577]",
+  "word(\"NAV\", [-0.1272, 0.0537]",
+  [],
+  [
+   "sim1000-aircraft"
+  ]
+ ],
+ [
+  "a word over the edge",
+  "crates/sim1000-aircraft/src/panel/words.rs",
+  "word(\"PUSH CRSR\", [0.1262, -0.0955]",
+  "word(\"PUSH CRSR\", [0.1262, -0.0985]",
+  [],
+  [
+   "sim1000-aircraft"
+  ]
+ ],
+ [
+  "two words in one place",
+  "crates/sim1000-aircraft/src/panel/words.rs",
+  "word(\"BARO\", [0.1332",
+  "word(\"BARO\", [0.1282",
+  [],
+  [
+   "sim1000-aircraft"
+  ]
+ ],
+ [
+  "too large for its key",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  "const WORD: f64 = 0.0019",
+  "const WORD: f64 = 0.0039",
+  [],
+  [
+   "sim1000-aircraft"
+  ]
+ ],
+ [
+  "the word stays when the key goes in",
+  "crates/sim1000-aircraft/src/panel/controls.rs",
+  ".chain(word).collect()",
+  ".chain(word.filter(|_| false)).collect()",
+  [],
+  [
+   "sim1000-aircraft"
+  ]
+ ]
+]
