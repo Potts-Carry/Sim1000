@@ -76,7 +76,7 @@ fn fly_at_blocking<C: Camera>(
     // The loop comes round with every record, so that nobody has to ring for it.
     let mut serving = Serving::new(arguments.cockpit, cameras, || {})?;
     *serving.beside() =
-        Beside::with_engine(kept.hours.kept()).with_user_points(kept.waypoints.kept().clone());
+        Beside::with_engine(kept.hours.kept()).with_user_points(kept.waypoints.kept());
     let xplane = xplane::Aircraft::open(arguments.xplane)?;
     info!(cockpit = %serving.address(), xplane = %arguments.xplane, "waits");
     if arguments.instants {
