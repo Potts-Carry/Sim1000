@@ -217,10 +217,14 @@ fn only_a_leg_that_is_still_ahead_can_be_activated() {
     };
     assert_eq!(offered(&mut tried), [false, true, true, true]);
     let two = tried.id(2);
-    tried
-        .plan
-        .command_at(&PlanCommand::Activate(two), tried.here);
-    assert_eq!(offered(&mut tried), [false, false, false, true]);
+    for (active, expected) in [
+        (tried.id(1), [false, false, true, true]),
+        (two, [false, false, false, true]),
+    ] {
+        let activate = PlanCommand::Activate(active);
+        tried.plan.command_at(&activate, tried.here);
+        assert_eq!(offered(&mut tried), expected);
+    }
     // Flown direct to, it can be flown as the plan has it.
     let direct = PlanCommand::DirectTo {
         leg: two,
