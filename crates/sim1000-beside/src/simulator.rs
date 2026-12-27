@@ -8,6 +8,7 @@ use std::time::Instant;
 use avionics_base::step::{Events, Pacer};
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
+use sim1000_avionics::deck::Hand;
 use sim1000_cockpit::{Observation, Turn};
 
 use crate::flight::FlightError;
@@ -33,6 +34,11 @@ pub(crate) trait Simulator {
 
     /// Whether the simulation stands still because somebody wants it to.
     fn is_paused(simulation: Self::Simulation) -> bool;
+
+    /// What the crew did in the simulator's own cockpit, as far as that tells of it.
+    fn hands(_: &Self::Heard) -> Vec<Hand> {
+        Vec::new()
+    }
 
     /// Turns what was `heard` into a turn of the deck.
     fn turn(

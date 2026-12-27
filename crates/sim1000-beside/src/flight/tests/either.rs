@@ -16,6 +16,8 @@ use super::*;
 enum Does {
     Nothing,
     Flies,
+    /// It flies, and a hand in its cockpit selects a heading.
+    Turns,
     Waits,
 }
 
@@ -54,12 +56,20 @@ impl Simulator for Script<'_> {
         simulation == Does::Waits
     }
 
+    fn hands(heard: &Does) -> Vec<Hand> {
+        let act = Act::SelectHeading(217);
+        let on = Display::Flight;
+        let turns = *heard == Does::Turns;
+        turns.then_some(Hand { on, act }).into_iter().collect()
+    }
+
     fn turn(&mut self, heard: &Does, pacer: &mut Pacer, _: &mut Events) -> Turn<Quiet> {
-        let passed = if *heard == Does::Flies { 20 } else { 0 };
+        let flies = matches!(heard, Does::Flies | Does::Turns);
+        let passed = if flies { 20 } else { 0 };
         Turn {
             steps: pacer.frame(Duration::from_millis(passed)),
             clock_set: None,
-            seen: (*heard == Does::Flies).then_some(Quiet),
+            seen: flies.then_some(Quiet),
         }
     }
 
@@ -72,8 +82,8 @@ impl Simulator for Script<'_> {
     }
 }
 
-/// Whether the deck is paused after the simulator did all of this.
-fn is_paused_after(does: &[Does]) -> bool {
+/// The deck after the simulator did all of this.
+fn after(does: &[Does]) -> Serving<Quiet, Black> {
     let pane = Pane::new(&[]);
     let nobody = ([127, 0, 0, 1], 0).into();
     let mut serving = Serving::new(nobody, [Black, Black], || {}).unwrap();
@@ -83,7 +93,29 @@ fn is_paused_after(does: &[Does]) -> bool {
     };
     let script = Script(does.to_vec(), &pane);
     go_on_blocking(script, &mut serving, &mut kept, &pane, Pace::new(PICTURE)).unwrap();
-    serving.beside().is_paused()
+    serving
+}
+
+fn is_paused_after(does: &[Does]) -> bool {
+    after(does).beside().is_paused()
+}
+
+/// What the crew does in the cockpit of the simulator is for the step that comes with it.
+#[test]
+fn a_hand_in_the_cockpit_of_the_simulator_reaches_the_deck() {
+    use Does::{Flies, Turns};
+    let heading = |does: &[Does]| {
+        let mut serving = after(does);
+        serving
+            .beside()
+            .left()
+            .unwrap()
+            .unit
+            .shown()
+            .selected_heading
+    };
+    assert_eq!(heading(&[Flies, Flies]), 360);
+    assert_eq!(heading(&[Flies, Turns]), 217);
 }
 
 /// The cockpit is told so, or it would take a picture that stands still for a failure.

@@ -131,7 +131,7 @@ fn go_on_blocking<S: Simulator, C: Camera>(
             before = simulation;
         }
         serving.attend();
-        for hand in pane.hands() {
+        for hand in pane.hands().into_iter().chain(S::hands(&heard)) {
             serving.beside().take(hand);
         }
         serving.go_on(|pacer, events| simulator.turn(&heard, pacer, events))?;
