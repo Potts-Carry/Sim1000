@@ -25,6 +25,10 @@ pub struct Maker {
 }
 
 impl AvionicsMaker for Maker {
+    fn name(&self) -> Option<&str> {
+        Some("Sim1000")
+    }
+
     fn fits(&self, tail: &Tail<'_>) -> bool {
         tail.aircraft == AIRCRAFT
     }
@@ -57,6 +61,11 @@ mod tests {
         assert!(fits(sim1000_aircraft::ID));
         // The one with the dials.
         assert!(!fits("c172s"));
+    }
+
+    #[test]
+    fn it_tells_the_name_of_the_deck() {
+        assert_eq!(Maker::default().name(), Some("Sim1000"));
     }
 
     #[test]
