@@ -174,7 +174,7 @@ fn fitted() -> Option<Installation> {
         },
         coms: 2,
         navs: 2,
-        transponder: false,
+        transponder: true,
         // The deck takes no finished value of a knob yet.
         keys: &[],
         buses: &[],
