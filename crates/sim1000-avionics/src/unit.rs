@@ -24,6 +24,7 @@ use crate::glideslope;
 use crate::menu::MenusError;
 use crate::messages::Messages;
 use crate::navigation_source::{Courses, Source};
+use crate::navigation_status::NavigationStatus;
 use crate::plan_list::PlanList;
 use crate::plan_work::PlanWork;
 use crate::selected_altitude::{Alerter, LARGE, SMALL};
@@ -301,10 +302,15 @@ impl FlightUnit {
         self.plan.leave();
     }
 
-    /// Shows the flight plan of the deck, if its window is open.
+    /// Shows where the flight plan of the deck leads, and the plan itself if its window is open.
     pub(crate) fn show_plan(&mut self, now: Time, readings: &Readings<'_>, counted: &Counted) {
         let list = || PlanList::now(counted, readings, now, &self.plan);
         self.shown.plan = self.plan.has_cursor().then(list);
+        let here = Here {
+            at: here(readings, now),
+        };
+        let east = variation(readings, now).valid();
+        self.shown.navigation = NavigationStatus::of(counted.plan.navigation(), here, east);
     }
 
     /// What the navigation goes by.
