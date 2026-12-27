@@ -2,8 +2,20 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Fang Luo
 # Everything a commit has to pass before it is merged.
+# With --without-gates-test it leaves out scripts/check-gates.test.sh, which takes as long as all the rest.
+# On GitHub that has a computer of its own.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+left_out=
+case "$*" in
+    "") ;;
+    --without-gates-test) left_out=scripts/check-gates.test.sh ;;
+    *)
+        echo "ci: unknown: $*" >&2
+        exit 2
+        ;;
+esac
 
 gate() {
     echo "==> $*"
@@ -40,6 +52,10 @@ else
     echo "==> scripts/coverage.sh: not run on this computer"
 fi
 for check in "${checks[@]}"; do
+    if [ "$check" = "$left_out" ]; then
+        echo "==> $check: left out, it has to pass on its own"
+        continue
+    fi
     "$check" > "$logs/${check##*/}" 2>&1 &
     running+=("$check $!")
 done
@@ -55,4 +71,4 @@ if [ "${#failed[@]}" -gt 0 ]; then
     exit 1
 fi
 changed="$(git status --porcelain)"
-echo "ci: ok for $(git rev-parse HEAD)${changed:+ with changes that are not committed}"
+echo "ci: ok for $(git rev-parse HEAD)${changed:+ with changes that are not committed}${left_out:+, without $left_out}"
