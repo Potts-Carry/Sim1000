@@ -10,6 +10,7 @@ mod compass;
 mod corner;
 mod flight_id;
 pub(crate) mod flight_plan;
+mod menu;
 mod missing;
 mod navigation_status;
 mod plan_window;

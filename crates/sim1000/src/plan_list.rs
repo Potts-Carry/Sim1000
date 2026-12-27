@@ -8,6 +8,7 @@ use sim1000_avionics::plan_list::{ActiveLines, Line, PlanList, Point, Stands};
 
 use crate::colours::{BLACK, CYAN, MAGENTA, WHITE};
 use crate::entry::LIT;
+use crate::scroll_bar::{self, Bar};
 
 /// Where a point can be entered, and what stands for a value that nobody knows or needs.
 const ROOM: &str = "______";
@@ -18,9 +19,6 @@ const NO_ALTITUDE: &str = "_____";
 /// How far the triangle of a new point begins before the names, and how much of a line it is above the middle.
 /// Measured in 02177-03b#fig-5-42, which shows the page; that it is so in the window too is assumed.
 const INSERTION: [f32; 2] = [8.4, 0.39];
-
-/// The colour of the scroll bar.
-pub(crate) const BAR_COLOUR: Rgba8 = Rgba8::rgb(180, 186, 188);
 
 /// Where a display has what belongs to its list, and how large.
 #[derive(Debug, Clone, Copy)]
@@ -41,10 +39,8 @@ pub(crate) struct Places {
     pub(crate) bracket: [f32; 3],
     /// The head of its arrow: where it begins, and half its height.
     pub(crate) head: [f32; 2],
-    /// The scroll bar: its middle, its upper and its lower end, how wide its thumb is and how high at least.
-    pub(crate) bar_x: f32,
-    pub(crate) bar: [f32; 2],
-    pub(crate) thumb: [f32; 2],
+    /// The scroll bar.
+    pub(crate) bar: Bar,
     /// The letters of the names, of the values and of their units.
     pub(crate) names: Text,
     pub(crate) values: Text,
@@ -88,7 +84,7 @@ pub(crate) fn draw<const LINES: usize>(
     if let Some(active) = shown.active {
         bracket(canvas, places, [shown.above, LINES], active);
     }
-    scroll_bar(canvas, places, [shown.above, LINES, shown.all]);
+    scroll_bar::draw(canvas, &places.bar, [shown.above, LINES, shown.all]);
 }
 
 /// What the plan is called.
@@ -208,27 +204,6 @@ fn bracket(
         let corners = [pt(head, to - half), pt(right, to), pt(head, to + half)];
         canvas.polygon(&corners, MAGENTA);
     });
-}
-
-/// The bar at the right, whose thumb says which part of the list is shown. It is there while there is more.
-fn scroll_bar(canvas: &mut Canvas<'_>, places: &Places, [above, lines, all]: [usize; 3]) {
-    if all <= lines {
-        return;
-    }
-    let x = places.bar_x;
-    let [top, foot] = places.bar;
-    let [wide, least] = places.thumb;
-    canvas.fill(Rect::new(x - 0.5, top, 1.0, foot - top), BAR_COLOUR);
-    let [above, lines, all] = [above, lines, all].map(|count| count as f32);
-    let high = ((foot - top) * lines / all).max(least);
-    // From the upper to the lower end, as the list goes from its first line to its last.
-    let part = above / (all - lines);
-    let thumb = Rect::new(x - wide / 2.0, top + (foot - top - high) * part, wide, high);
-    canvas.fill(thumb, BAR_COLOUR);
-    for (end, tip) in [(top - 2.0, -3.0), (foot + 2.0, 3.0)] {
-        let corners = [pt(x - 2.5, end), pt(x + 2.5, end), pt(x, end + tip)];
-        canvas.polygon(&corners, BAR_COLOUR);
-    }
 }
 
 #[cfg(test)]

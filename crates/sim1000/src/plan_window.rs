@@ -3,7 +3,7 @@
 //! What stands over the flight plan while the crew enters something, alike on both displays.
 
 use sim_glass::{Canvas, FaceId, Rect, Text, pt};
-use sim1000_avionics::plan_work::{PlanFault, PlanQuestion, PlanWindow};
+use sim1000_avionics::plan_work::{PlanFault, PlanOption, PlanQuestion, PlanWindow};
 use sim1000_avionics::user_page::Entry;
 use sim1000_avionics::user_points::UserPoint;
 
@@ -78,6 +78,14 @@ fn words(window: &PlanWindow) -> Option<([String; 2], Option<Answers>)> {
             ),
             PlanQuestion::Remove(ident) => (
                 [format!("Remove {}?", ident.as_str()), String::new()],
+                Some((["OK", "Cancel"], *is_yes)),
+            ),
+            PlanQuestion::Whole(option) => (
+                match option {
+                    PlanOption::Invert => ["Invert active flight plan?", ""],
+                    PlanOption::Delete => ["Delete all waypoints in", "flight plan?"],
+                }
+                .map(str::to_owned),
                 Some((["OK", "Cancel"], *is_yes)),
             ),
         },

@@ -7,7 +7,7 @@ use sim1000_avionics::plan_list::{ActiveLines, Line, Stands};
 use super::*;
 use crate::colours::MAGENTA;
 use crate::flight_display::flight_plan::tests::{heading, ident, point};
-use crate::plan_list::BAR_COLOUR;
+use crate::scroll_bar::COLOUR as BAR_COLOUR;
 use crate::seen::{Seen, areas, right, texts};
 
 fn told(lines: [Option<Line>; PLAN_LINES], all: usize, active: Option<ActiveLines>) -> Vec<Seen> {
@@ -19,6 +19,7 @@ fn told(lines: [Option<Line>; PLAN_LINES], all: usize, active: Option<ActiveLine
         active,
         cursor: None,
         window: None,
+        menu: None,
     };
     let shown = MultiFunctionDisplay {
         plan: Some(plan),

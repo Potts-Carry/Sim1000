@@ -17,8 +17,8 @@ use super::named_box::{self, EDGE, GROUND};
 use crate::colours::{BLACK, CYAN, LABEL, WHITE};
 use crate::entry::{self, LIT};
 use crate::place;
-use crate::plan_list::BAR_COLOUR;
 use crate::question;
+use crate::scroll_bar::COLOUR as BAR_COLOUR;
 
 /// Where something is asked.
 pub(super) const ASKED: Rect = Rect::new(640.0, 330.0, 334.0, question::HIGH);
