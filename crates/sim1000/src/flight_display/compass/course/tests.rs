@@ -30,7 +30,7 @@ fn told(heading: Reading<Bearing>, course: Course) -> Vec<Seen> {
 fn to_the_left(source: Source, deviation: Option<f64>, leads: Option<Leads>) -> Vec<Seen> {
     let course = Course {
         source,
-        degrees: 60,
+        degrees: Some(60),
         deviation,
         leads,
         ..Course::default()
@@ -73,7 +73,7 @@ fn triangles(seen: &[Seen], colour: Rgba8) -> Vec<Vec<At>> {
 fn the_pointer_stands_on_the_card_at_the_course() {
     for (heading, degrees) in [(0.0, 360), (90.0, 45), (300.0, 10)] {
         let course = Course {
-            degrees,
+            degrees: Some(degrees),
             ..Course::default()
         };
         let head = triangles(&told(is(heading), course), MAGENTA);
@@ -203,7 +203,7 @@ fn the_name_and_the_box_say_what_the_course_goes_by() {
         let course = Course {
             source,
             is_localizer,
-            degrees: 7,
+            degrees: Some(7),
             ..Course::default()
         };
         for heading in [is(20.0), Reading::no_data()] {
@@ -298,4 +298,57 @@ fn the_bar_of_a_localizer_is_on_the_side_of_the_beam_while_its_front_course_is_s
     assert!(near(beside_the_beam(90.0, front), -31.4));
     // The same with the opposite course selected: the bar stands on the wrong side.
     assert!(near(beside_the_beam(90.0, opposite), 31.4));
+}
+
+/// [2: PFD-125]
+#[test]
+fn the_phase_of_the_flight_stands_beside_the_aircraft() {
+    for (phase, wanted) in [(Phase::Terminal, "TERM"), (Phase::Enroute, "ENR")] {
+        let course = Course {
+            phase: Some(phase),
+            ..Course::default()
+        };
+        let seen = texts(&told(is(20.0), course), MAGENTA);
+        let word = seen.iter().find(|(text, _)| text == wanted);
+        assert_eq!(word.map(|(_, at)| *at), Some([502.5, 545.5]));
+    }
+}
+
+/// [2: PFD-118]
+#[test]
+fn beyond_the_second_dot_the_distance_beside_the_course_stands_below_the_aircraft() {
+    let words = |deviation: f64, across_nm: f64| {
+        let course = Course {
+            deviation: Some(deviation),
+            across_nm: Some(across_nm),
+            ..Course::default()
+        };
+        let seen = texts(&told(is(20.0), course), MAGENTA);
+        let below = seen.into_iter().filter(|(_, [_, y])| *y > 581.0);
+        below.map(|(text, _)| text).collect::<Vec<_>>()
+    };
+    for by in [0.0, 1.0, -1.0] {
+        assert!(words(by, 2.0).is_empty(), "{by}");
+    }
+    assert_eq!(words(1.01, -5.5), ["XTK ", "5.50", "NM"]);
+    assert_eq!(words(-3.0, 12.34), ["XTK ", "12.3", "NM"]);
+    assert_eq!(words(-60.0, 120.4), ["XTK ", "120", "NM"]);
+    for bad in [f64::NAN, f64::INFINITY] {
+        assert!(words(-60.0, bad).is_empty());
+    }
+}
+
+#[test]
+fn a_course_that_is_not_known_has_a_box_and_no_pointer() {
+    let course = Course {
+        degrees: None,
+        ..Course::default()
+    };
+    let seen = told(is(20.0), course);
+    assert!(
+        texts(&seen, MAGENTA)
+            .iter()
+            .any(|(text, _)| text == "___\u{b0}")
+    );
+    assert!(triangles(&seen, MAGENTA).is_empty() && pieces(&seen, MAGENTA).is_empty());
 }

@@ -156,11 +156,9 @@ pub(super) fn draw(
     };
     ROSE.draw_letters(canvas, scales, heading)?;
     bearings::pointers(canvas, &shown.bearings, heading);
-    course::pointer(
-        canvas,
-        &shown.course,
-        f32::from(shown.course.degrees) - heading,
-    );
+    if let Some(degrees) = shown.course.degrees {
+        course::pointer(canvas, &shown.course, f32::from(degrees) - heading);
+    }
     aircraft(canvas);
     canvas.layer(LayerId::Guidance);
     if let Some(track) = shown.track.valid() {
