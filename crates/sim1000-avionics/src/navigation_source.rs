@@ -72,6 +72,14 @@ pub struct Course {
 }
 
 impl Course {
+    /// That of a plan without an active leg, as in 02177-03b#fig-3-18.
+    pub(crate) fn without_a_leg() -> Self {
+        Self {
+            phase: Some(Phase::Enroute),
+            ..Self::default()
+        }
+    }
+
     /// Takes away what was heard on the frequency from which its radio goes away to `khz`.
     pub(crate) fn retune(&mut self, khz: u32) {
         self.is_localizer = is_localizer(Some(Kilohertz(f64::from(khz))));

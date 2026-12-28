@@ -162,7 +162,7 @@ impl Flight {
 fn the_softkey_goes_from_source_to_source_and_takes_the_box_along() {
     let (first, second) = (Which::First, Which::Second);
     let mut flight = Flight::new();
-    assert_eq!(flight.work(&[]), Course::default());
+    assert_eq!(flight.work(&[]), Course::without_a_leg());
     assert_eq!(flight.radios(), [(first, None); 2]);
     // The knob has the second radio in the box before the first one is the source.
     let push = Act::Radios(crate::tuning::Hand::Push(crate::tuning::Kind::Nav));
@@ -191,7 +191,7 @@ fn a_display_that_was_without_power_begins_with_the_satellites() {
     flight.work(&[]);
     assert_eq!(flight.course(), None);
     flight.volts = 28.0;
-    assert_eq!(flight.work(&[]), Course::default());
+    assert_eq!(flight.work(&[]), Course::without_a_leg());
     assert_eq!(flight.radios()[1].1, None);
     assert_eq!(flight.work(&[Act::Softkey(6)]).degrees, Some(360));
 }

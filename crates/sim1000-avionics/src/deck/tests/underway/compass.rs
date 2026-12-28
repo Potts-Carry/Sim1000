@@ -69,18 +69,66 @@ fn the_scale_widens_while_a_mile_is_flown() {
     assert!((deviation(31.5) + 0.5).abs() < 0.01);
 }
 
+/// The phase stays.
+///
 /// [2: PFD-116 invalid]
 #[test]
 fn without_a_place_there_is_neither_bar_nor_figure() {
     let mut flight = north();
+    let phase = shown(&mut flight, 0.0, 0.0).phase;
+    assert_eq!(phase, Some(Phase::Terminal));
     flight.at = None;
     flight.step();
     let course = flight.deck.flight_display().unwrap().unit.shown().course;
     let nothing = Course {
         degrees: None,
+        phase,
         ..Course::default()
     };
     assert_eq!(course, nothing);
+}
+
+/// [2: PFD-243]
+#[test]
+fn without_an_active_leg_a_flight_is_enroute() {
+    let mut flight = Flight::new(&[&two_points]);
+    let enroute = Course {
+        phase: Some(Phase::Enroute),
+        ..Course::default()
+    };
+    for at in [flight.at, None] {
+        flight.at = at;
+        flight.step();
+        let course = flight.deck.flight_display().unwrap().unit.shown().course;
+        assert_eq!(course, enroute);
+    }
+}
+
+/// The phase near an airport goes with the plan that had it, also while no position is known. It is the phase of
+/// the flight until a position says otherwise.
+#[test]
+fn a_plan_that_is_new_begins_enroute() {
+    let mut flight = north();
+    assert_eq!(shown(&mut flight, 0.0, 0.0).phase, Some(Phase::Terminal));
+    flight.at = None;
+    flight.step();
+    let nowhere = Here::default();
+    let plan = &mut flight.deck.counted.plan;
+    plan.carry_out(&PlanCommand::Clear, nowhere).unwrap();
+    plan.change(&two_points).unwrap();
+    flight.activate(1);
+    let phase = |flight: &mut Flight| {
+        flight.step();
+        let shown = flight.deck.flight_display().unwrap().unit.shown();
+        shown.course.phase
+    };
+    assert_eq!(phase(&mut flight), Some(Phase::Enroute));
+    let mut never_known = Flight::new(&[&two_points]);
+    never_known.at = None;
+    never_known.activate(1);
+    assert_eq!(phase(&mut never_known), Some(Phase::Enroute));
+    never_known.at = Some(LatLon::new(0.0, 0.0));
+    assert_eq!(phase(&mut never_known), Some(Phase::Terminal));
 }
 
 /// Behind the waypoint from which it is flown.
