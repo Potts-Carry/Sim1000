@@ -3,12 +3,10 @@
 //! The sign that tells what a waypoint is.
 //!
 //! Sizes and colours are derived: measured in 02177-03b#tab-5-3 and in 02177-03b#fig-5-83.
-//!
-//! Not here yet, for a waypoint does not have it: which of the five kinds a VOR is of.
 
 use core::f32::consts::TAU;
 
-use avionics_base::navdata::PointKind;
+use avionics_base::navdata::{NavaidKind, PointKind};
 use sim_glass::{Canvas, Point, Rect, Rgba8, pt};
 use sim1000_avionics::waypoint::Waypoint;
 
@@ -26,8 +24,14 @@ const RING: f32 = 3.0;
 const BAR: [f32; 2] = [4.0, 11.5];
 /// Its runway, across the disc.
 const RUNWAY: [f32; 2] = [3.0, 11.0];
-/// The radius of a VOR.
+/// The radius of the hexagon of a VOR: alone, and with a square around it.
 const VOR: f32 = 5.0;
+const VOR_IN_SQUARE: f32 = 3.8;
+/// Half the width and half the height of the square of distance equipment.
+const SQUARE: [f32; 2] = [5.0, 4.5];
+/// The hexagon that has arms, how far the arms stand out of it, and the line of the arms alone.
+const WITH_ARMS: f32 = 4.0;
+const ARM: f32 = 2.2;
 /// The dots of a beacon: the radius of each ring of them and their number, and the radius of a dot.
 const BEACON: [(f32, u8); 2] = [(8.0, 16), (5.0, 10)];
 const DOT: f32 = 0.8;
@@ -47,7 +51,7 @@ const OWN: f32 = 7.0;
 pub(crate) fn draw(canvas: &mut Canvas<'_>, at: Point, waypoint: &Waypoint) {
     match waypoint.kind {
         PointKind::Airport => airport(canvas, at, waypoint),
-        PointKind::Vor => canvas.outline(&around(at, VOR, 6), 1.5, CYAN),
+        PointKind::Vor => range(canvas, at, waypoint.sends),
         PointKind::Ndb => beacon(canvas, at),
         PointKind::User => {
             let square = Rect::new(at.x - OWN / 2.0, at.y - OWN / 2.0, OWN, OWN);
@@ -82,6 +86,49 @@ fn airport(canvas: &mut Canvas<'_>, at: Point, waypoint: &Waypoint) {
     let [wide, long] = RUNWAY;
     let runway = Rect::new(at.x - wide / 2.0, at.y - long / 2.0, wide, long);
     canvas.fill(runway, WHITE);
+}
+
+/// A station that tells a direction, a distance or both. One of which the database does not say what it sends has
+/// the hexagon.
+fn range(canvas: &mut Canvas<'_>, at: Point, sends: Option<NavaidKind>) {
+    let [wide, high] = SQUARE;
+    let square = Rect::new(at.x - wide, at.y - high, 2.0 * wide, 2.0 * high);
+    match sends {
+        Some(NavaidKind::VorDme) => {
+            canvas.frame(square, 1.0, CYAN);
+            canvas.outline(&around(at, VOR_IN_SQUARE, 6), 1.0, CYAN);
+        }
+        Some(NavaidKind::Dme) => {
+            canvas.frame(square, 1.5, CYAN);
+            canvas.fill(Rect::new(at.x - 1.5, at.y - 0.5, 3.0, 1.0), CYAN);
+            canvas.fill(Rect::new(at.x - 0.5, at.y - 1.5, 1.0, 3.0), CYAN);
+        }
+        Some(NavaidKind::Vortac) => {
+            canvas.outline(&around(at, WITH_ARMS, 6), 1.0, CYAN);
+            for arm in arms(at) {
+                canvas.polygon(&arm, CYAN);
+            }
+        }
+        Some(NavaidKind::Tacan) => canvas.outline(&arms(at).concat(), 1.0, CYAN),
+        Some(NavaidKind::Vor | NavaidKind::Ndb | NavaidKind::Locator) | None => {
+            canvas.outline(&around(at, VOR, 6), 1.5, CYAN);
+        }
+    }
+}
+
+/// The three arms on the hexagon around `at`: the lowest, and then clockwise the two upper ones. The corners of all
+/// of them in turn go around the whole.
+fn arms(at: Point) -> [[Point; 4]; 3] {
+    [0.25, 0.25 + 1.0 / 3.0, 0.25 + 2.0 / 3.0].map(|turn| {
+        let corner = |turn: f32| {
+            let (sin, cos) = (TAU * turn).sin_cos();
+            pt(at.x + WITH_ARMS * cos, at.y + WITH_ARMS * sin)
+        };
+        let (sin, cos) = (TAU * turn).sin_cos();
+        let out = |from: Point| pt(from.x + ARM * cos, from.y + ARM * sin);
+        let [from, to] = [corner(turn - 1.0 / 12.0), corner(turn + 1.0 / 12.0)];
+        [from, out(from), out(to), to]
+    })
 }
 
 fn beacon(canvas: &mut Canvas<'_>, at: Point) {

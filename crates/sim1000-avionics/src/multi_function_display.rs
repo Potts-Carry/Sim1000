@@ -17,6 +17,7 @@ use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::softkeys::levels::Row;
 use crate::user_page::UserPage;
 use crate::utility::UtilityPage;
+use crate::waypoint_page::WaypointPage;
 
 /// More pages than any group has, with every option.
 pub const MOST_PAGES: usize = 12;
@@ -66,6 +67,8 @@ pub struct MultiFunctionDisplay {
     pub plan: Option<PlanList<PLAN_LINES>>,
     /// What stands on the page with the waypoints of the crew, while that is open.
     pub user: Option<UserPage>,
+    /// What stands on a page with a waypoint of the database, while one is open.
+    pub waypoint: Option<WaypointPage>,
     /// The window over the page in which a waypoint is chosen to fly to direct, for as long as it is open.
     pub direct: Option<DirectWindow>,
     /// The page menu, for as long as it is open.
@@ -93,6 +96,7 @@ impl Default for MultiFunctionDisplay {
             utility: None,
             plan: None,
             user: None,
+            waypoint: None,
             direct: None,
             menu: None,
             softkeys: Row::default(),

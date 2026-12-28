@@ -12,9 +12,9 @@ use core::ops::ControlFlow;
 
 use avionics_base::earth::LatLon;
 use avionics_base::memory::{Ident, Name};
-use avionics_base::navdata::{Airport, NavDbError, NavPoint, PlaceName, PointKind};
+use avionics_base::navdata::{Airport, NavDbError, NavPoint, PlaceName, PointKind, StationFacts};
 
-use super::{Found, Index, Waypoint, is_waypoint, may_hide};
+use super::{Found, Index, Waypoint, may_hide};
 use crate::user_page::Entry;
 
 /// So many letters of a name can be entered. Basis: assumed.
@@ -23,7 +23,7 @@ const MOST: usize = 24;
 const ORDER: &[u8; 44] = b" ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-/.&'()";
 
 /// A field of the window.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum Field {
     /// The identifier.
     #[default]
@@ -87,6 +87,12 @@ impl Search {
             is_whole: true,
             ..Self::of(Entry::of(ident))
         }
+    }
+
+    /// The same with the cursor in another field.
+    pub(crate) const fn in_field(mut self, field: Field) -> Self {
+        self.field = field;
+        self
     }
 
     /// Whether the cursor is on a whole field, of which nothing has been entered.
@@ -300,16 +306,25 @@ impl Index<'_> {
         let searched =
             self.database
                 .searching(letters, is_city, self.near, usize::MAX, &mut |point| {
-                    if !is_city {
-                        if is_waypoint(point.kind) {
-                            look(point, &point.name);
-                        }
+                    if !self.is_meant(point.kind) {
+                        return ControlFlow::Continue(());
+                    }
+                    let answered = if !is_city {
+                        look(point, &point.name);
+                        Ok(true)
                     } else if point.kind == PointKind::Airport {
                         let look = &mut |airport: &Airport<'_>| look(point, airport.city);
-                        if let Err(why) = self.database.airport(&point.ident, look) {
-                            failed = Some(why);
-                            return ControlFlow::Break(());
-                        }
+                        self.database.airport(&point.ident, look)
+                    } else {
+                        let look = &mut |station: &StationFacts<'_>| look(point, station.city);
+                        self.database.station(point, look)
+                    };
+                    // One that has no city has nothing to look at.
+                    if let Err(why) = answered
+                        && may_hide(why)
+                    {
+                        failed = Some(why);
+                        return ControlFlow::Break(());
                     }
                     ControlFlow::Continue(())
                 })?;

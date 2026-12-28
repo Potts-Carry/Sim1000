@@ -445,8 +445,8 @@ fn the_menu_opens_by_its_key_and_goes_by_the_key_that_takes_back_or_a_push() {
 #[test]
 fn a_page_without_options_has_a_menu_that_is_empty() {
     let mut tried = Tried::new();
-    tried.after(STEP, &[Act::LargeFms(2), Act::Menu]);
-    assert_eq!(tried.page().0, Group::Waypoint);
+    tried.after(STEP, &[Act::LargeFms(2), Act::SmallFms(1), Act::Menu]);
+    assert_eq!(tried.page(), (Group::Waypoint, "Intersection Information"));
     assert_eq!(tried.unit.shown().menu, Some(Menu::default()));
 }
 

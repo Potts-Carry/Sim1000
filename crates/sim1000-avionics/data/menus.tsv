@@ -11,6 +11,7 @@ MAP-075 MAP-195	Map	Navigation Map	Declutter (Current Detail All)
 MAP-075 MAP-108	Map	Navigation Map	Measure Bearing/Distance
 MAP-075 SYS-308	Map	Navigation Map	Chart Mode On
 MAP-075	Map	Navigation Map	Show VSD
+WPT-032	WPT	Airport Information	View Destination Airport
 WPT-092	WPT	User Waypoint Information	Create New User Waypoint
 WPT-100	WPT	User Waypoint Information	Waypoint Setup
 WPT-101	WPT	User Waypoint Information	Delete User Waypoint

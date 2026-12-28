@@ -59,6 +59,7 @@ impl MultiFunctionUnit {
         if self.shown.page != to.page {
             self.cursor = None;
             self.user.leave();
+            self.waypoints.leave();
             self.plan.leave();
         }
         if self.shown.group != Group::FlightPlan && to.group == Group::FlightPlan {

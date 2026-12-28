@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The pages with a waypoint of the database.
+//!
+//! Places and sizes are derived: measured in 02177-03b#fig-5-30, where the page of an airport stands on a screen of
+//! this width, and for an intersection in the first picture of #fig-5-31. The other pictures of that are of a wider
+//! screen: their lines have the same distances, and what stands at the right of them has the place that it has
+//! on the page of an airport.
+//!
+//! Not here yet: the map at the left, and the frequency of an ILS on the page of a VOR.
+
+use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
+use sim1000_avionics::navigation_status::Ahead;
+use sim1000_avionics::waypoint::Waypoint;
+use sim1000_avionics::waypoint_page::{Beside, Cursor, Facts, Sort, WaypointPage};
+
+use super::named_box::{self, EDGE, GROUND, Look};
+use super::user_page;
+use crate::colours::{BLACK, CYAN, LABEL, WHITE};
+use crate::place;
+use crate::plan_window::{self, Places};
+use crate::waypoint_sign;
+
+mod airport;
+mod navaid;
+
+/// The right part of the page, beside the map.
+pub(super) const FIELD: Rect = user_page::FIELD;
+
+const BOX_X: f32 = 745.1;
+const BOX_WIDTH: f32 = 273.1;
+const NAME_X: f32 = 767.5;
+const TEXT_X: f32 = 753.0;
+/// Where latitude and longitude begin.
+const PLACE_X: f32 = 755.5;
+/// The right end of a value behind its name, and of what stands at the right of the page.
+const VALUE_END: f32 = 863.5;
+const RIGHT_END: f32 = 986.0;
+/// The middle of the sign, and where begins what is said of the waypoint behind it.
+const SIGN_X: f32 = 878.5;
+const BEHIND_X: f32 = 910.5;
+
+const VALUE: Text = Text::new(FaceId::Regular, 14.5, WHITE);
+const UNIT: Text = VALUE.sized(11.0);
+const WORD: Text = VALUE.coloured(LABEL);
+const LOOK: Look = Look {
+    name: Text::new(FaceId::Regular, 12.0, WHITE).left(),
+    around: GROUND,
+    edge: (1.0, EDGE),
+};
+/// The lines of the first box.
+const WAYPOINT: Places = Places {
+    left: TEXT_X,
+    ident: 102.3,
+    whole: 94.0,
+    name: Some(([TEXT_X, 131.8], 246.0)),
+    city: Some(([TEXT_X, 161.8], 246.0)),
+    sign: pt(SIGN_X, 102.3),
+    letters: (VALUE.coloured(CYAN), [14.5, 24.0]),
+};
+
+/// Draws the page.
+pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage) {
+    canvas.layer(LayerId::Annunciation);
+    canvas.fill(FIELD, GROUND);
+    let (name, foot) = match page.sort {
+        Sort::Airport => ("Airport", airport::FIRST_FOOT),
+        Sort::Intersection => ("Intersection", 123.0),
+        Sort::Ndb => ("NDB", navaid::FIRST_FOOT),
+        Sort::Vor => ("VOR", navaid::FIRST_FOOT),
+        Sort::VisualPoint => ("VRP", 152.9),
+    };
+    boxed(canvas, name, [79.3, foot]);
+    let shown = page.waypoint.as_ref();
+    let places = match page.sort {
+        Sort::Airport | Sort::Ndb | Sort::Vor => WAYPOINT,
+        Sort::VisualPoint => Places {
+            city: None,
+            ..WAYPOINT
+        },
+        Sort::Intersection => Places {
+            name: None,
+            city: None,
+            ..WAYPOINT
+        },
+    };
+    let is_elsewhere = page.is_dark || page.cursor != Some(Cursor::Waypoint);
+    plan_window::waypoint(canvas, &places, &page.search, is_elsewhere, shown);
+    match page.sort {
+        Sort::Airport => airport::draw(canvas, page),
+        Sort::Intersection => intersection(canvas, shown, page.facts.as_ref()),
+        Sort::VisualPoint => visual_point(canvas, shown, &page.way),
+        Sort::Ndb | Sort::Vor => navaid::draw(canvas, page),
+    }
+}
+
+/// A box with this name, from its upper to its lower edge.
+fn boxed(canvas: &mut Canvas<'_>, name: &str, [top, foot]: [f32; 2]) {
+    let whole = Rect::new(BOX_X, top, BOX_WIDTH, foot - top);
+    named_box::draw_in(canvas, &LOOK, name, NAME_X, whole);
+}
+
+/// The region, and the latitude and the longitude below it.
+fn lies(canvas: &mut Canvas<'_>, waypoint: Option<&Waypoint>, [region, lat, lon]: [f32; 3]) {
+    if let Some(waypoint) = waypoint {
+        let end = pt(TEXT_X, region);
+        canvas.text_within(end, VALUE.left(), RIGHT_END - TEXT_X, &waypoint.region);
+    }
+    let ends = [lat, lon].map(|y| pt(PLACE_X, y));
+    place::draw(canvas, ends, VALUE, waypoint.map(|waypoint| waypoint.at));
+}
+
+/// The intersection, and the VOR that is nearest to it.
+fn intersection(canvas: &mut Canvas<'_>, shown: Option<&Waypoint>, facts: Option<&Facts>) {
+    boxed(canvas, "Information", [146.9, 251.2]);
+    lies(canvas, shown, [170.7, 201.0, 225.1]);
+    boxed(canvas, "Nearest VOR", [275.0, 380.0]);
+    let nearest = match facts {
+        Some(Facts::Intersection(nearest)) => nearest.as_ref(),
+        _ => None,
+    };
+    let way = nearest.map(|nearest| nearest.way).unwrap_or_default();
+    named_way(canvas, "RAD", [328.7, 359.4], &way);
+    if let Some(Beside { waypoint, .. }) = nearest {
+        canvas.text(pt(TEXT_X, 298.8), VALUE.left(), waypoint.ident.as_str());
+        waypoint_sign::draw(canvas, pt(831.0, 298.8), waypoint);
+    }
+}
+
+/// The visual reporting point, and the way to it.
+fn visual_point(canvas: &mut Canvas<'_>, shown: Option<&Waypoint>, way: &Ahead) {
+    boxed(canvas, "Information", [178.2, 331.6]);
+    lies(canvas, shown, [199.7, 290.2, 314.3]);
+    named_way(canvas, "BRG", [230.9, 260.6], way);
+}
+
+/// A direction and a distance, each with its name before it.
+fn named_way(canvas: &mut Canvas<'_>, direction: &str, [first, second]: [f32; 2], way: &Ahead) {
+    for (y, name) in [(first, direction), (second, "DIS")] {
+        canvas.text(pt(TEXT_X, y), WORD.left(), name);
+    }
+    let [degrees, nm] = plan_window::written_way(way);
+    canvas.text(pt(VALUE_END, first), VALUE.right(), &degrees);
+    let end = pt(VALUE_END, second);
+    canvas.runs(end, Align::Right, &[(VALUE, &nm), (UNIT, "NM")]);
+}
+
+/// A frequency in its frame, or whatever stands in place of one.
+fn framed(canvas: &mut Canvas<'_>, frame: Rect, word: &str, is_lit: bool) {
+    canvas.rounded(frame, 9.5, is_lit.then_some(CYAN), Some((1.0, EDGE)));
+    let colour = if is_lit { BLACK } else { WHITE };
+    canvas.text(frame.centre(), FREQUENCY.coloured(colour), word);
+}
+
+const FREQUENCY: Text = VALUE.sized(12.5);
+
+#[cfg(test)]
+mod tests;

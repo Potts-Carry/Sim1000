@@ -52,4 +52,5 @@ pub mod user_points;
 pub mod utility;
 pub mod voices;
 pub mod waypoint;
+pub mod waypoint_page;
 pub mod wind_box;

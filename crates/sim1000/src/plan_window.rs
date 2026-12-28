@@ -28,9 +28,10 @@ pub(crate) struct Places {
     pub(crate) left: f32,
     pub(crate) ident: f32,
     pub(crate) whole: f32,
-    /// The left end and the middle of the name of the facility and of the city, each with its room.
-    pub(crate) name: ([f32; 2], f32),
-    pub(crate) city: ([f32; 2], f32),
+    /// The left end and the middle of the name of the facility and of the city, each with its room, where a display
+    /// has them.
+    pub(crate) name: Option<([f32; 2], f32)>,
+    pub(crate) city: Option<([f32; 2], f32)>,
     /// The middle of the sign of the waypoint.
     pub(crate) sign: Point,
     /// The letters, and the room of each while the name is entered.
@@ -98,6 +99,13 @@ pub(crate) fn way_to(
     [figures, unit]: [Text; 2],
     way: &Ahead,
 ) {
+    let [degrees, nm] = written_way(way);
+    canvas.text(bearing, figures.left(), &degrees);
+    canvas.runs(far, Align::Left, &[(figures, &nm), (unit, "NM")]);
+}
+
+/// The bearing and the distance in nautical miles.
+pub(crate) fn written_way(way: &Ahead) -> [String; 2] {
     let degrees = way
         .bearing
         .and_then(|bearing| glass_instruments::whole_degrees(bearing.0 as f32));
@@ -105,10 +113,8 @@ pub(crate) fn way_to(
         || "___\u{b0}".to_owned(),
         |degrees| format!("{degrees:03}\u{b0}"),
     );
-    canvas.text(bearing, figures.left(), &degrees);
     let nm = way.distance_nm.map(distance);
-    let runs = [(figures, nm.as_deref().unwrap_or("__._")), (unit, "NM")];
-    canvas.runs(far, Align::Left, &runs);
+    [degrees, nm.unwrap_or_else(|| "__._".to_owned())]
 }
 
 /// The city with the state in which it lies, as in 02177-03b#fig-5-23. Nothing where there is no city.
@@ -152,10 +158,13 @@ pub(crate) fn waypoint(
         waypoint_sign::draw(canvas, sign, found);
     }
     let facility = found.map(|found| found.name.as_str().to_owned());
-    for (field, ([left, y], width), shown) in [
+    for (field, place, shown) in [
         (Field::Facility, name, facility),
         (Field::City, city, found.map(written_city)),
     ] {
+        let Some(([left, y], width)) = place else {
+            continue;
+        };
         let room = Rect::new(left, y - high / 2.0, width, high);
         let is_here = search.field == field;
         let shown = shown.unwrap_or_else(|| {

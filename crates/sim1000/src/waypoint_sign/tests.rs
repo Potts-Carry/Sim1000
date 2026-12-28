@@ -115,6 +115,74 @@ fn an_airport_tells_its_tower_its_size_and_its_services() {
     assert_eq!(colours(&served), [PURPLE]);
 }
 
+/// How far a sign reaches from its middle, left, up, right and down, and of how many lines and areas it is.
+fn reach(sends: Option<NavaidKind>) -> ([f32; 4], [usize; 2]) {
+    let mut waypoint = of(PointKind::Vor);
+    waypoint.sends = sends;
+    let (mut points, mut parts) = (Vec::new(), [0; 2]);
+    for one in sign(waypoint) {
+        assert_eq!(one.colour, CYAN);
+        let (part, corners) = match one.shape {
+            Shape::Line(corners, _) => (0, corners),
+            Shape::Area(corners) => (1, corners),
+            other => panic!("{other:?}"),
+        };
+        parts[part] += 1;
+        points.extend(corners);
+    }
+    let [x, y] = [0, 1].map(|axis| points.iter().map(move |at| at[axis]));
+    let least = |all: &mut dyn Iterator<Item = f32>| all.fold(f32::INFINITY, f32::min);
+    let most = |all: &mut dyn Iterator<Item = f32>| all.fold(f32::NEG_INFINITY, f32::max);
+    let sides = [
+        least(&mut x.clone()),
+        least(&mut y.clone()),
+        most(&mut x.clone()),
+        most(&mut y.clone()),
+    ];
+    let hexagon = sign(of(PointKind::Vor));
+    let Shape::Line(corners, _) = &hexagon[0].shape else {
+        panic!("{hexagon:?}");
+    };
+    let ends = |axis: usize| {
+        let along = || corners.iter().map(|at| at[axis]);
+        f32::midpoint(least(&mut along()), most(&mut along()))
+    };
+    let middle = [ends(0), ends(1)];
+    let from = [0, 1, 2, 3].map(|side: usize| (sides[side] - middle[side % 2]).abs());
+    (from, parts)
+}
+
+/// The five signs of 02177-03b#tab-5-3.
+#[test]
+fn a_station_has_the_sign_of_what_it_sends() {
+    let is_near = |one: [f32; 4], other: [f32; 4]| {
+        let apart = |(a, b): (f32, f32)| (a - b).abs();
+        assert!(
+            one.into_iter().zip(other).map(apart).all(|by| by < 0.05),
+            "{one:?}"
+        );
+    };
+    // The hexagon lies on one of its sides.
+    let (hexagon, parts) = reach(Some(NavaidKind::Vor));
+    is_near(hexagon, [5.0, 4.33, 5.0, 4.33]);
+    assert_eq!(parts, [1, 0]);
+    assert_eq!(reach(None), (hexagon, parts));
+    // A square around a hexagon, and one with a cross.
+    let (both, parts) = reach(Some(NavaidKind::VorDme));
+    is_near(both, [5.0, 4.5, 5.0, 4.5]);
+    assert_eq!(parts, [2, 0]);
+    let (square, parts) = reach(Some(NavaidKind::Dme));
+    is_near(square, both);
+    assert_eq!(parts, [1, 2]);
+    // One arm hangs down, and the two others reach to the sides and up.
+    let (armed, parts) = reach(Some(NavaidKind::Vortac));
+    is_near(armed, [5.905, 4.564, 5.905, 5.664]);
+    assert_eq!(parts, [1, 3]);
+    let (arms, parts) = reach(Some(NavaidKind::Tacan));
+    is_near(arms, armed);
+    assert_eq!(parts, [1, 0]);
+}
+
 #[test]
 fn every_kind_of_waypoint_has_its_colour() {
     for (kind, colour) in [

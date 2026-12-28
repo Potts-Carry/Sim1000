@@ -16,6 +16,7 @@ use crate::unit::Act;
 use crate::user_page::{here, is_on_ground};
 use crate::utility::{Cursor, Reset};
 use crate::waypoint::Waypoint;
+use crate::waypoint_page::VIEW_DESTINATION;
 
 impl MultiFunctionUnit {
     /// Works the window for a direct course: its key opens and closes it, and while it is open it has the knob for
@@ -52,11 +53,14 @@ impl MultiFunctionUnit {
         let leg = self.plan.leg(counted.plan.navigation());
         let user = || self.user.point(&counted.points);
         let page = (self.shown.page == USER_POINTS).then(user).flatten();
-        let page = page.map(Waypoint::of_the_crew);
+        let page = page
+            .map(Waypoint::of_the_crew)
+            .or_else(|| self.waypoints.chosen(&counted.plan, given.database));
         self.shown.menu = None;
         self.turned = None;
         self.plan.drop_unconfirmed();
         self.user.drop_unconfirmed();
+        self.waypoints.drop_unconfirmed();
         self.direct.open(leg, page, &counted.plan, given.database);
     }
 
@@ -70,6 +74,7 @@ impl MultiFunctionUnit {
             cursor.clear(&counted.utility);
         }
         self.user.clear(&counted.points);
+        self.waypoints.clear();
         self.plan.clear(counted.plan.navigation());
     }
 
@@ -84,6 +89,7 @@ impl MultiFunctionUnit {
         if self.shown.page == ACTIVE_PLAN {
             self.plan.push();
         }
+        self.waypoints.push();
         self.cursor = match self.cursor {
             None if self.shown.page == UTILITY => Some(Cursor::default()),
             _ => None,
@@ -109,6 +115,11 @@ impl MultiFunctionUnit {
                 counted.utility.reset(reset, now);
                 self.shown.menu = None;
             }
+            if chosen == Some(VIEW_DESTINATION) {
+                self.waypoints
+                    .view_destination(&counted.plan, given.database);
+                self.shown.menu = None;
+            }
             let spot = self.plan.spot(counted.plan.navigation());
             if let Some(option) = chosen.and_then(|label| PlanOption::of(label, spot)) {
                 self.plan.ask(option);
@@ -119,6 +130,9 @@ impl MultiFunctionUnit {
         } else if self.plan.is_working() {
             let (points, plan) = (&mut counted.points, &mut counted.plan);
             self.plan.enter(points, plan, given.database, Here { at });
+        } else if self.waypoints.has_cursor() {
+            let index = given.index(&counted.points);
+            self.waypoints.enter(index, &counted.plan);
         } else {
             self.user.enter(&mut counted.points, at, on_ground);
         }
@@ -137,6 +151,10 @@ impl MultiFunctionUnit {
             }
             _ if self.user.has_cursor() && self.shown.menu.is_none() => {
                 self.user.large(clicks, &counted.points);
+                Ok(())
+            }
+            _ if self.waypoints.has_cursor() && self.shown.menu.is_none() => {
+                self.waypoints.large(clicks, given.index(&counted.points));
                 Ok(())
             }
             _ if self.plan.is_working() && self.shown.menu.is_none() => {
@@ -164,6 +182,12 @@ impl MultiFunctionUnit {
             }
             _ if self.user.has_cursor() && self.shown.menu.is_none() => {
                 self.user.small(clicks);
+                Ok(())
+            }
+            _ if self.waypoints.has_cursor() && self.shown.menu.is_none() => {
+                let index = given.index(&counted.points);
+                self.waypoints
+                    .small(clicks, index, &counted.plan, given.database);
                 Ok(())
             }
             _ if self.plan.is_working() && self.shown.menu.is_none() => {
@@ -196,6 +220,9 @@ impl MultiFunctionUnit {
                         .user
                         .offers(label, &counted.points, on_ground)
                         .is_some();
+                }
+                if self.waypoints.offers(label, &counted.plan) {
+                    return true;
                 }
                 let option = PlanOption::of(label, spot);
                 Reset::of(label).is_some()
