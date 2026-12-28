@@ -231,6 +231,15 @@ impl Tuning {
             if !power {
                 *held = None;
             }
+        }
+    }
+
+    /// Checks held transfer keys after all hands of this step have been processed.
+    pub(crate) fn finish(&mut self, now: Time, power: [bool; 2]) {
+        for (held, power) in self.held.iter_mut().zip(power) {
+            if !power {
+                *held = None;
+            }
             let long = held.is_some_and(|at| now.since(at).is_some_and(|since| since >= HELD));
             if long {
                 *held = None;

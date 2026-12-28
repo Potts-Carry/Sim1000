@@ -116,7 +116,7 @@ impl MultiFunctionUnit {
         let mut went = self.begin(now);
         went = went.and(self.levels.advance(now).map_err(DeckError::from));
         self.close_window(now);
-        went.and(self.go_to_map(now))
+        went
     }
 
     pub(crate) fn work_one(
@@ -163,6 +163,7 @@ impl MultiFunctionUnit {
         counted: &mut Counted,
         mut went: Result<(), DeckError>,
     ) -> Result<(), DeckError> {
+        went = went.and(self.go_to_map(now));
         self.read(now, readings);
         let gauges = self.shown.engine.read(now, readings, counted);
         self.leaning.follow(&mut self.shown.engine);
