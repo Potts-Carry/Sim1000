@@ -14,6 +14,7 @@ use crate::deck::{Deck, Hand};
 use crate::softkeys::Display;
 use crate::unit::Act;
 
+mod cursor_ident;
 mod make_failure;
 
 const HERE: LatLon = LatLon::new(39.1, -94.6);

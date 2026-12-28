@@ -135,11 +135,36 @@ pub(crate) fn here(readings: &Readings<'_>, now: Time) -> Option<LatLon> {
     told(readings.position, UnitKind::SatelliteReceiver, 1, now).place()
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum WorkField {
+    #[default]
+    Name,
+    Temporary,
+    Listed(Ident),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct WorkCursor {
+    field: WorkField,
+    entry: Option<Entry>,
+}
+
+fn resolve_listed(points: &UserPoints, ident: Ident) -> Option<usize> {
+    let all = points.all();
+    if all.is_empty() {
+        return None;
+    }
+    Some(match points.place(ident) {
+        Ok(idx) => idx,
+        Err(idx) => idx.min(all.len().saturating_sub(1)),
+    })
+}
+
 /// What the display remembers of its page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct Work {
     chosen: Option<Ident>,
-    cursor: Option<Cursor>,
+    cursor: Option<WorkCursor>,
     question: Option<(Question, bool)>,
     fault: Option<UserFault>,
 }
@@ -161,13 +186,25 @@ impl Work {
     pub(crate) fn push(&mut self) {
         let had = self.has_cursor();
         self.leave();
-        self.cursor = (!had).then(Cursor::default);
+        self.cursor = (!had).then(WorkCursor::default);
+    }
+
+    fn resolve_field(field: WorkField, points: &UserPoints) -> Field {
+        match field {
+            WorkField::Name => Field::Name,
+            WorkField::Temporary => Field::Temporary,
+            WorkField::Listed(ident) => {
+                resolve_listed(points, ident).map_or(Field::Temporary, Field::Listed)
+            }
+        }
     }
 
     /// The waypoint of the list on which the cursor stands, and otherwise the chosen one.
     fn point<'a>(&self, points: &'a UserPoints) -> Option<&'a UserPoint> {
         match self.cursor.map(|cursor| cursor.field) {
-            Some(Field::Listed(place)) => points.all().get(place),
+            Some(WorkField::Listed(ident)) => {
+                resolve_listed(points, ident).and_then(|place| points.all().get(place))
+            }
             _ => points.get(self.chosen?),
         }
     }
@@ -186,16 +223,19 @@ impl Work {
             return;
         }
         let clicks = isize::from(clicks);
-        let place = match cursor.field {
+        let place = match Self::resolve_field(cursor.field, points) {
             Field::Name => 0,
             Field::Temporary => 1,
             Field::Listed(place) => place.saturating_add(2),
         };
-        let last = points.all().len().saturating_add(1);
+        let all = points.all();
+        let last = all.len().saturating_add(1);
         cursor.field = match place.saturating_add_signed(clicks).min(last) {
-            0 => Field::Name,
-            1 => Field::Temporary,
-            place => Field::Listed(place.saturating_sub(2)),
+            0 => WorkField::Name,
+            1 => WorkField::Temporary,
+            place => all
+                .get(place.saturating_sub(2))
+                .map_or(WorkField::Temporary, |point| WorkField::Listed(point.ident)),
         };
     }
 
@@ -207,7 +247,7 @@ impl Work {
         }
         let first = Entry::of(self.chosen);
         if let Some(cursor) = &mut self.cursor
-            && cursor.field == Field::Name
+            && cursor.field == WorkField::Name
         {
             cursor.entry.get_or_insert(first).turn(clicks);
         }
@@ -243,7 +283,7 @@ impl Work {
             return;
         };
         match (cursor.field, cursor.entry.take()) {
-            (Field::Name, Some(entry)) => {
+            (WorkField::Name, Some(entry)) => {
                 let ident = entry.ident();
                 if points.get(ident).is_some() {
                     self.chosen = Some(ident);
@@ -251,16 +291,16 @@ impl Work {
                     self.question = Some((Question::Make(ident), true));
                 }
             }
-            (Field::Name, None) => {}
-            (Field::Temporary, _) => {
+            (WorkField::Name, None) => {}
+            (WorkField::Temporary, _) => {
                 if let Some(ident) = shown {
                     points.turn_temporary(ident);
                 }
             }
             // The cursor goes back to the fields of the one that is chosen. Basis: assumed.
-            (Field::Listed(_), _) => {
+            (WorkField::Listed(_), _) => {
                 self.chosen = shown;
-                cursor.field = Field::Name;
+                cursor.field = WorkField::Name;
             }
         }
     }
@@ -301,7 +341,12 @@ impl Work {
     /// What the page shows. The line of the cursor is always among those shown.
     pub(crate) fn page(&self, points: &UserPoints, is_dark: bool) -> UserPage {
         let all = points.all();
-        let place = match self.cursor.map(|cursor| cursor.field) {
+        let cursor = self.cursor.map(|cursor| Cursor {
+            field: Self::resolve_field(cursor.field, points),
+            entry: cursor.entry,
+            is_dark,
+        });
+        let place = match cursor.map(|cursor| cursor.field) {
             Some(Field::Listed(place)) => place,
             _ => self
                 .chosen
@@ -318,7 +363,7 @@ impl Work {
             lines,
             above,
             all: all.len(),
-            cursor: self.cursor.map(|cursor| Cursor { is_dark, ..cursor }),
+            cursor,
             question: self.question,
             fault: self.fault,
         }
