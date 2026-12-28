@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 mod activate_past_end;
+mod altitude_without_pfd;
 mod compass;
 mod data_bar;
 mod held;
