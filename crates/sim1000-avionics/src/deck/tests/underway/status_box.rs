@@ -27,7 +27,8 @@ pub(super) fn shown(flight: &mut Flight) -> NavigationStatus {
 #[test]
 fn the_box_has_the_active_leg_and_the_way_to_its_end() {
     let mut flight = Flight::new(&[&corner]);
-    assert_eq!(shown(&mut flight), NavigationStatus::default());
+    let without = shown(&mut flight);
+    assert_eq!((without.leg, without.ahead), Default::default());
     flight.activate(1);
     flight.says.east_deg = Some(-10.0);
     let first = shown(&mut flight);

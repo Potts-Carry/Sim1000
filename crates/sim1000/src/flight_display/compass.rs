@@ -13,12 +13,14 @@
 mod band;
 mod bearings;
 mod course;
+mod integrity;
 
 use avionics_base::readings::{Bearing, DegreesPerSecond, Reading};
 use glass_instruments::{Arrowhead, Card, Letters, Tick, Trend, TurnScale, whole_degrees};
 use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Text, pt};
 use sim1000_avionics::bearings::Pointer;
 use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::integrity::Integrity;
 use sim1000_avionics::navigation_source::Course;
 use sim1000_avionics::scales::Scale;
 
@@ -105,6 +107,7 @@ pub(super) struct Shown {
     course: Course,
     bearings: [Option<Pointer>; 2],
     turn: Reading<DegreesPerSecond>,
+    integrity: Integrity,
     /// Whether the boxes of heading and course and the band are there. They go at an unusual attitude, and
     /// the bug and the pointer stay.
     has_boxes: bool,
@@ -119,6 +122,7 @@ impl Shown {
             course: display.course,
             bearings: display.bearings,
             turn: display.attitude.turn,
+            integrity: display.navigation.integrity,
             has_boxes: !display.is_unusual,
         }
     }
@@ -147,6 +151,7 @@ pub(super) fn draw(
     ROSE.draw_ticks(canvas, scales, heading.unwrap_or_default())?;
     course::named(canvas, &shown.course);
     bearings::windows(canvas, &shown.bearings);
+    integrity::draw(canvas, shown.integrity);
     let Some(heading) = heading else {
         aircraft(canvas);
         frame(canvas);

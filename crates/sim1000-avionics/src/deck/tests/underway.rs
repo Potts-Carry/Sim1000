@@ -4,6 +4,7 @@ mod activate_past_end;
 mod compass;
 mod data_bar;
 mod held;
+mod integrity;
 mod let_go;
 mod phases;
 mod status_box;
@@ -98,6 +99,8 @@ struct Flight {
     now: Time,
     at: Option<LatLon>,
     says: Says,
+    /// What has happened to the time.
+    events: Events,
 }
 
 impl Flight {
@@ -112,6 +115,7 @@ impl Flight {
             now: Time::START,
             at: Some(LatLon::new(0.0, 0.0)),
             says: FLIES,
+            events: Events::new(),
         }
     }
 
@@ -130,9 +134,9 @@ impl Flight {
         let on = Display::Flight;
         let hands: Vec<_> = acts.iter().map(|act| Hand { on, act: *act }).collect();
         self.now = self.now.after(STEP);
-        let (now, deck) = (self.now, &mut self.deck);
+        let (now, deck, last) = (self.now, &mut self.deck, self.events.last());
         self.says.hand(self.at, now, |readings| {
-            let handed = HandedOver::new(Events::new().last(), readings);
+            let handed = HandedOver::new(last, readings);
             deck.step(now, handed, &hands).unwrap();
         });
     }
