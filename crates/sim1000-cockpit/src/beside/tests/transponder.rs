@@ -38,6 +38,7 @@ fn frame(beside: &mut Beside<Set>, millis: u64) -> Vec<Squawk> {
             is_new_flight: false,
             steps,
             seen: at.map(set),
+            changes: Vec::new(),
         }
     };
     beside.go_on(turn).unwrap();
@@ -98,6 +99,7 @@ fn a_step_that_is_refused_asks_for_nothing_again() {
         is_new_flight: false,
         steps: Pacer::new(0).frame(Duration::from_millis(20)),
         seen: None,
+        changes: Vec::new(),
     };
     assert!(beside.go_on(turn).is_err());
     assert_eq!(beside.squawks(), []);
@@ -116,6 +118,7 @@ fn a_hand_that_waits_sets_no_transponder_in_another_flight() {
         is_new_flight: false,
         steps: pacer.frame(Duration::ZERO),
         seen: None,
+        changes: Vec::new(),
     };
     beside.go_on(turn).unwrap();
     assert_eq!(beside.squawks(), []);

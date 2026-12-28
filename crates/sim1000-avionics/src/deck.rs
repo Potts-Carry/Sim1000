@@ -128,7 +128,9 @@ const fn is_shared_on_flight(act: Act) -> bool {
     matches!(
         act,
         Act::AltimeterSetting(_)
+            | Act::SelectAltimeter(_)
             | Act::SelectedCourse(_)
+            | Act::SelectCourse { .. }
             | Act::PushCourse
             | Act::SelectedHeading(_)
             | Act::PushHeading

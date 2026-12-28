@@ -274,3 +274,88 @@ fn turn_forwards_is_new_flight_from_xplane() {
     }
     assert!(got_new);
 }
+
+fn step_xplane(
+    stand_in: &mut StandIn,
+    xplane: &mut XPlane,
+    sensors: &mut Sensors,
+    beside: &mut Beside<Seen>,
+) {
+    stand_in.take().unwrap();
+    stand_in.fly(0.02);
+    stand_in.send().unwrap();
+    let heard = xplane.turn_blocking(Instant::now()).unwrap();
+    beside.go_on(turn(&heard, sensors)).unwrap();
+}
+
+#[test]
+fn xplane_dial_changes_update_altimeter_heading_altitude_and_both_courses() {
+    use avionics_base::readings::AltimeterSetting;
+    use sim1000_avionics::deck::Hand;
+    use sim1000_avionics::softkeys::Display;
+
+    let mut stand_in = StandIn::start().unwrap();
+    stand_in.set(
+        "sim/cockpit2/gauges/actuators/barometer_setting_in_hg_pilot",
+        30.12,
+    );
+    stand_in.set("sim/cockpit2/autopilot/heading_dial_deg_mag_pilot", 135.0);
+    stand_in.set("sim/cockpit2/autopilot/altitude_dial_ft", 7_500.0);
+    stand_in.set(
+        "sim/cockpit2/radios/actuators/nav1_obs_deg_mag_pilot",
+        210.0,
+    );
+    stand_in.set("sim/cockpit2/radios/actuators/nav2_obs_deg_mag_pilot", 45.0);
+    let mut xplane = XPlane::open(stand_in.address(), fitted().unwrap()).unwrap();
+    let mut sensors = Sensors::new(fitted().unwrap());
+    let mut beside = Beside::new();
+    for _ in 0..200 {
+        step_xplane(&mut stand_in, &mut xplane, &mut sensors, &mut beside);
+        if beside.left().is_some() {
+            break;
+        }
+    }
+    let shown = *beside.left().unwrap().unit.shown();
+    assert_eq!(
+        shown.altimeter,
+        AltimeterSetting::InchesOfMercury { hundredths: 3_012 }
+    );
+    assert_eq!(
+        (shown.selected_heading, shown.selected_altitude.feet),
+        (135, Some(7_500))
+    );
+
+    // Switch CDI to NAV1, then NAV2 to verify both courses updated regardless of active source.
+    for (slot, want) in [(6, Some(210)), (6, Some(45))] {
+        beside.take(Hand {
+            on: Display::Flight,
+            act: Act::Softkey(slot),
+        });
+        step_xplane(&mut stand_in, &mut xplane, &mut sensors, &mut beside);
+        assert_eq!(beside.left().unwrap().unit.shown().course.degrees, want);
+    }
+
+    // Switch to HPA and confirm subsequent X-Plane IN altimeter updates display in HPA.
+    for slot in [4, 6, 3] {
+        beside.take(Hand {
+            on: Display::Flight,
+            act: Act::Softkey(slot),
+        });
+        step_xplane(&mut stand_in, &mut xplane, &mut sensors, &mut beside);
+    }
+    stand_in.set(
+        "sim/cockpit2/gauges/actuators/barometer_setting_in_hg_pilot",
+        29.82,
+    );
+    for _ in 0..10 {
+        step_xplane(&mut stand_in, &mut xplane, &mut sensors, &mut beside);
+        let altimeter = beside.left().unwrap().unit.shown().altimeter;
+        if altimeter == (AltimeterSetting::Hectopascals { whole: 1_010 }) {
+            return;
+        }
+    }
+    panic!(
+        "altimeter did not update to 1010 HPA: {:?}",
+        beside.left().unwrap().unit.shown().altimeter
+    );
+}

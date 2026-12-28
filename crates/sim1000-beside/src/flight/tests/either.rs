@@ -61,6 +61,7 @@ impl Simulator for Script<'_> {
             clock_set: None,
             is_new_flight: false,
             seen: (*heard == Does::Flies).then_some(Quiet),
+            changes: Vec::new(),
         }
     }
 

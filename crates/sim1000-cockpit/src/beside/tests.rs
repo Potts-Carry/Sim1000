@@ -10,6 +10,7 @@ use sim1000_avionics::unit::Act;
 
 use super::*;
 
+mod changes;
 mod flight_reset;
 mod held;
 mod new_flight;
@@ -46,6 +47,7 @@ fn set(beside: &mut Beside<Seen>, micros: u64) {
         is_new_flight: false,
         steps: pacer.frame(Duration::ZERO),
         seen: pacer.time_of(micros).map(seen),
+        changes: Vec::new(),
     };
     beside.go_on(turn).unwrap();
 }
@@ -57,6 +59,7 @@ fn hear(beside: &mut Beside<Seen>, micros: u64, micros_on: u64) {
         is_new_flight: false,
         steps: pacer.frame(Duration::from_micros(micros_on)),
         seen: pacer.time_of(micros).map(seen),
+        changes: Vec::new(),
     };
     beside.go_on(turn).unwrap();
 }
@@ -68,6 +71,7 @@ fn miss(beside: &mut Beside<Seen>, passed: Duration) {
         is_new_flight: false,
         steps: pacer.frame(passed),
         seen: None,
+        changes: Vec::new(),
     };
     beside.go_on(turn).unwrap();
 }
@@ -190,6 +194,7 @@ fn a_clock_that_is_set_forgets_what_the_sensors_said() {
         is_new_flight: false,
         steps: pacer.frame(Duration::ZERO),
         seen: None,
+        changes: Vec::new(),
     };
     beside.go_on(turn).unwrap();
     miss(&mut beside, Duration::from_millis(20));
@@ -307,6 +312,7 @@ fn the_cockpit_counts_more_than_the_sensors() {
                 is_new_flight: false,
                 steps,
                 seen: seen.map(|seen| Unpowered([seen])),
+                changes: Vec::new(),
             }
         };
         beside.go_on(turn).unwrap();
@@ -354,6 +360,7 @@ fn every_step_of_a_long_turn_knows_what_the_sensors_say() {
                     let kind = UnitKind::EngineInterface;
                     Turning([Message::measured(at, kind, 1, engine)])
                 }),
+                changes: Vec::new(),
             }
         };
         beside.go_on(turn).unwrap();

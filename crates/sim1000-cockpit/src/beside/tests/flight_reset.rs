@@ -49,6 +49,7 @@ fn aloft_frame(
             is_new_flight,
             steps,
             seen,
+            changes: Vec::new(),
         }
     };
     beside.go_on(turn).unwrap();

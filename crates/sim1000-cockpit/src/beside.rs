@@ -45,6 +45,8 @@ pub struct Turn<O> {
     pub is_new_flight: bool,
     /// What the sensors say now, or none if they have said nothing since the turn before.
     pub seen: Option<O>,
+    /// Dial changes reported by the simulator cockpit for this turn.
+    pub changes: Vec<Act>,
 }
 
 /// The deck beside a simulator, stepped by the simulator's clock.
@@ -60,6 +62,8 @@ pub struct Beside<O> {
     last: Option<O>,
     /// What the crew has done since the last step.
     hands: Vec<Hand>,
+    /// Dial changes reported by the simulator since the last step, kept separate from bezel hands.
+    changes: Vec<Act>,
     /// A step of the last turn took some of it.
     has_acted: bool,
     /// What the deck has asked of the radios in the last turn.
@@ -96,6 +100,7 @@ impl<O: Observation> Beside<O> {
             is_aboard: false,
             last: None,
             hands: Vec::new(),
+            changes: Vec::new(),
             has_acted: false,
             asks: Vec::new(),
             squawks: Vec::new(),
@@ -204,6 +209,7 @@ impl<O: Observation> Beside<O> {
             // Nor is what the crew did in the flight before for this one. A key that is let go in it needs
             // no word either: the deck forgets with the event that one is held.
             self.hands.clear();
+            self.changes.clear();
             self.deck.hear(event)?;
         }
         if turn.is_new_flight {
@@ -211,6 +217,15 @@ impl<O: Observation> Beside<O> {
             self.deck.new_flight();
         }
         self.is_aboard |= turn.seen.is_some();
+        if self.is_aboard {
+            for act in turn.changes {
+                if let Some(slot) = self.changes.iter_mut().find(|seen| same_dial(**seen, act)) {
+                    *slot = act;
+                } else if self.changes.len() < MOST_HANDS {
+                    self.changes.push(act);
+                }
+            }
+        }
         self.step(turn.steps, turn.seen)
     }
 
@@ -256,10 +271,19 @@ impl<O: Observation> Beside<O> {
             let supplies: Vec<_> = supplies.chain(readings.displays.iter().copied()).collect();
             readings.displays = &supplies;
             let handed = HandedOver::new(self.events.last(), &readings);
-            // Each hand counts in one step only.
+            // Each hand and simulator dial change counts in one step only.
+            let changes = std::mem::take(&mut self.changes);
             let hands = std::mem::take(&mut self.hands);
             self.has_acted |= !hands.is_empty();
-            let step = self.deck.step(now, handed, &hands);
+            let all: Vec<Hand> = changes
+                .into_iter()
+                .map(|act| Hand {
+                    on: Display::Flight,
+                    act,
+                })
+                .chain(hands)
+                .collect();
+            let step = self.deck.step(now, handed, &all);
             // A step that was not taken asks for nothing.
             if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {
                 self.asks.extend(self.deck.asks());
@@ -272,6 +296,17 @@ impl<O: Observation> Beside<O> {
             self.last = seen;
         }
         result
+    }
+}
+
+/// Whether two simulator dial changes target the same last-write-wins dial.
+const fn same_dial(left: Act, right: Act) -> bool {
+    match (left, right) {
+        (Act::SelectAltimeter(_), Act::SelectAltimeter(_))
+        | (Act::SelectHeading(_), Act::SelectHeading(_))
+        | (Act::SelectAltitude(_), Act::SelectAltitude(_)) => true,
+        (Act::SelectCourse { nav: a, .. }, Act::SelectCourse { nav: b, .. }) => a == b,
+        _ => false,
     }
 }
 

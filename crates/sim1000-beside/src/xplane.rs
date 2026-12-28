@@ -6,14 +6,15 @@ use std::fmt::Display;
 use std::net::SocketAddr;
 use std::time::Instant;
 
-use avionics_base::readings::{Knots, Range, Readings, Volts};
+use avionics_base::readings::{Bearing, Feet, Knots, Range, Readings, Volts};
 use avionics_base::step::{Events, Pacer};
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 use avionics_xplane::{
-    DmeTuning, EngineSensors, Installation, Powerplant, Ranges, Sensed, Sensors, Simulation,
-    Supplies, Supply, XPlane,
+    Change, DmeTuning, EngineSensors, Installation, Powerplant, Ranges, Sensed, Sensors,
+    Simulation, Supplies, Supply, XPlane,
 };
+use sim1000_avionics::unit::Act;
 use sim1000_cockpit::{Observation, Turn};
 
 use crate::flight::FlightError;
@@ -182,12 +183,41 @@ fn turn(
         let (steps, clock_set) = heard.go_on(pacer, events);
         let record = heard.record.as_ref();
         let seen = record.and_then(|record| sensors.sense(record, pacer));
+        let changes = heard
+            .changes
+            .iter()
+            .copied()
+            .filter_map(change_to_act)
+            .collect();
         Turn {
             steps,
             clock_set,
             is_new_flight: heard.is_new_flight,
             seen: seen.map(Seen),
+            changes,
         }
+    }
+}
+
+fn change_to_act(change: Change) -> Option<Act> {
+    match change {
+        Change::Altimeter(setting) => Some(Act::SelectAltimeter(setting)),
+        Change::Heading(Bearing(deg)) => (deg.is_finite() && (0.0..=360.0).contains(&deg))
+            .then_some(Act::SelectHeading(deg.round() as u16)),
+        Change::Altitude(Feet(ft)) => {
+            let rounded = ft.round();
+            (rounded.is_finite()
+                && rounded >= f64::from(i32::MIN)
+                && rounded <= f64::from(i32::MAX))
+            .then_some(Act::SelectAltitude(rounded as i32))
+        }
+        Change::Course {
+            nav,
+            course: Bearing(deg),
+        } => (deg.is_finite() && (0.0..=360.0).contains(&deg)).then_some(Act::SelectCourse {
+            nav,
+            degrees: deg.round() as u16,
+        }),
     }
 }
 

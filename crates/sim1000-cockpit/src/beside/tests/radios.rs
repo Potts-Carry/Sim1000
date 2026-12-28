@@ -51,6 +51,7 @@ impl Talking {
                 is_new_flight: false,
                 steps: pacer.frame(Duration::from_millis(on)),
                 seen: seen.map(|at| Tuned([Message::measured(at, UnitKind::Com, 1, radio)])),
+                changes: Vec::new(),
             }
         };
         self.0.go_on(turn).unwrap();
@@ -91,6 +92,7 @@ fn what_the_deck_asks_of_a_radio_is_told_in_one_turn() {
         is_new_flight: false,
         steps: pacer.frame(Duration::ZERO),
         seen: None,
+        changes: Vec::new(),
     };
     talking.0.go_on(turn).unwrap();
     assert_eq!(talking.0.asks(), []);

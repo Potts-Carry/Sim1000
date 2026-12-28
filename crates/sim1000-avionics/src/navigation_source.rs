@@ -125,6 +125,19 @@ impl Courses {
         }
     }
 
+    /// Selects this course for navigation radio `nav` (`1` or `2`), regardless of the active CDI source.
+    pub(crate) const fn select(&mut self, nav: u8, degrees: u16) {
+        if degrees > 360 {
+            return;
+        }
+        let degrees = if degrees == 0 { 360 } else { degrees };
+        match nav {
+            1 => self.first = degrees,
+            2 => self.second = degrees,
+            _ => {}
+        }
+    }
+
     /// Selects the course straight to the station that is the source. Without a radial nothing changes.
     pub(crate) fn centre(&mut self, now: Time, readings: &Readings<'_>) {
         let Some((which, course)) = self.chosen() else {
