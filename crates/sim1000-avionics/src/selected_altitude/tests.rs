@@ -227,7 +227,6 @@ fn in_meters(altitude: Option<f64>, minimum: Option<i32>, turns: &[(i8, i32)]) -
     seen
 }
 
-/// [2: PFD-039]
 #[test]
 fn in_meters_the_rings_select_five_hundreds_and_fifties() {
     let turns = [(3, LARGE), (-2, SMALL), (-4, LARGE), (1, SMALL)];
@@ -256,7 +255,7 @@ fn in_meters_the_rings_select_five_hundreds_and_fifties() {
     );
 }
 
-/// [2: PFD-039, PFD-040]
+/// [2: PFD-040]
 #[test]
 fn a_minimum_altitude_lies_between_the_steps_in_meters_too() {
     // 1180 ft are 360 m, and 1640 ft are 500 m, which have a step of their own.

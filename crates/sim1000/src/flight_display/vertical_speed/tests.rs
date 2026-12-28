@@ -38,7 +38,6 @@ fn figures(seen: &[Seen]) -> (Option<String>, Vec<String>) {
     (inside.map(|(word, _)| word), scale.collect())
 }
 
-/// [2: PFD-055 normal]
 #[test]
 fn the_scale_stands_still_with_a_figure_each_thousand_and_a_short_tick_between() {
     let ticks = |seen: &[Seen], long: f32| {
@@ -62,7 +61,6 @@ fn the_scale_stands_still_with_a_figure_each_thousand_and_a_short_tick_between()
     }
 }
 
-/// [2: PFD-055 normal]
 #[test]
 fn the_pointer_stands_at_its_rate() {
     for rate in [-1_500.0, -600.0, 0.0, 80.0, 1_000.0] {
@@ -71,7 +69,6 @@ fn the_pointer_stands_at_its_rate() {
     }
 }
 
-/// [2: PFD-056 limit]
 #[test]
 fn the_rate_stands_in_the_pointer_from_more_than_a_hundred_feet_a_minute() {
     let shown = |rate: f64| figures(&told(is(rate), HeightUnit::Feet)).0;
@@ -101,7 +98,6 @@ fn a_rate_of_four_figures_does_not_run_into_the_tip() {
     assert!(size(-9_950.0) < 14.7);
 }
 
-/// [2: PFD-057 limit]
 #[test]
 fn beyond_the_scale_the_pointer_stays_at_its_end_and_the_rate_goes_on() {
     for (rate, side, figure) in [(3_400.0, 1.0, "3400"), (-2_600.0, -1.0, "-2600")] {

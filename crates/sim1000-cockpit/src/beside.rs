@@ -11,6 +11,7 @@ use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 use cockpit_link::Power;
 use sim1000_avionics::deck::{Deck, DeckError, Hand, Running};
+use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::tuning;
@@ -106,6 +107,13 @@ impl<O: Observation> Beside<O> {
     #[must_use]
     pub fn with_user_points(mut self, points: &UserPoints) -> Self {
         self.deck.take_user_points(points);
+        self
+    }
+
+    /// The same with this installation unit for altitude and vertical speed.
+    #[must_use]
+    pub fn with_height_unit(mut self, unit: HeightUnit) -> Self {
+        self.deck.set_height_unit(unit);
         self
     }
 

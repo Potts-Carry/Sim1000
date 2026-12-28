@@ -364,3 +364,27 @@ fn every_step_of_a_long_turn_knows_what_the_sensors_say() {
     assert_eq!(engine.in_service, HOUR + since);
     assert_eq!(beside.engine_in_service(), HOUR + since);
 }
+
+#[test]
+fn metric_height_unit_persists_across_flight_display_power_cycles() {
+    let mut beside = Beside::<Seen>::new().with_height_unit(HeightUnit::Meters);
+    set(&mut beside, 0);
+    let mut micros = 0_u64;
+    let step = |beside: &mut Beside<Seen>, micros: &mut u64, power| {
+        beside.supply(Display::Flight, power);
+        *micros += 20_000;
+        hear(beside, *micros, 20_000);
+    };
+    step(&mut beside, &mut micros, Power::Switched(true));
+    assert_eq!(
+        beside.left().unwrap().unit.shown().height_unit,
+        HeightUnit::Meters
+    );
+    step(&mut beside, &mut micros, Power::Switched(false));
+    assert_eq!(beside.left(), None);
+    step(&mut beside, &mut micros, Power::Switched(true));
+    assert_eq!(
+        beside.left().unwrap().unit.shown().height_unit,
+        HeightUnit::Meters
+    );
+}

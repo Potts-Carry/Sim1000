@@ -56,7 +56,7 @@ fn counted(altitude: f64, unit: HeightUnit) -> String {
     here.into_iter().map(|(word, _)| word).collect()
 }
 
-/// [2: PFD-031, PFD-032 normal]
+/// [2: PFD-032 normal]
 #[test]
 fn six_hundred_feet_are_in_view_with_a_figure_each_hundred_and_a_tick_each_twenty() {
     let seen = at(10_000.0, HeightUnit::Feet);
@@ -77,7 +77,6 @@ fn six_hundred_feet_are_in_view_with_a_figure_each_hundred_and_a_tick_each_twent
     );
 }
 
-/// [2: PFD-031, PFD-033 normal]
 #[test]
 fn in_meters_a_hundred_and_eighty_are_in_view() {
     // 1620 m, as in 02177-03b#fig-2-8.
@@ -94,7 +93,6 @@ fn in_meters_a_hundred_and_eighty_are_in_view() {
     );
 }
 
-/// [2: PFD-034 normal]
 #[test]
 fn the_name_of_the_unit_stands_near_the_foot() {
     for (unit, name) in [(HeightUnit::Feet, "FEET"), (HeightUnit::Meters, "METERS")] {

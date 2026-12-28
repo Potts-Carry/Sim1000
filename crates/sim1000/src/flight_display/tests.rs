@@ -13,6 +13,8 @@ use super::*;
 use crate::colours::CYAN;
 use crate::seen::{Seen, Shape, answering, attitude, is, lines, near, seen, tuned, words};
 
+mod metric;
+
 /// Air of which both temperatures are known.
 fn air_outside() -> Outside {
     let temperatures = Temperatures {

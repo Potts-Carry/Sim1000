@@ -11,6 +11,7 @@ use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 
 use crate::engine_strip::Counted;
+use crate::flight_display::HeightUnit;
 use crate::flight_plan::{Navigation, Turns, Variation};
 use crate::gauges::GaugesError;
 use crate::menu::MenusError;
@@ -73,6 +74,8 @@ pub struct Deck {
     counted: Counted,
     /// The last step on this clock.
     last: Option<Time>,
+    /// Installation unit for altitude and vertical speed; outlasts flight display power cycles.
+    height_unit: HeightUnit,
 }
 
 /// Where a display is built in.
@@ -195,6 +198,7 @@ impl Deck {
             paused,
             counted,
             last,
+            height_unit,
         } = source;
         self.clock.clone_from(clock);
         self.gate.clone_from(gate);
@@ -205,6 +209,22 @@ impl Deck {
         self.paused = *paused;
         self.counted.copy_from(counted);
         self.last = *last;
+        self.height_unit = *height_unit;
+    }
+
+    /// Sets the installation unit for altitude and vertical speed. Applies immediately if powered and
+    /// persists across flight display power cycles.
+    pub const fn set_height_unit(&mut self, unit: HeightUnit) {
+        self.height_unit = unit;
+        if let Some(flight) = &mut self.flight.unit {
+            flight.set_height_unit(unit);
+        }
+    }
+
+    /// The installation unit for altitude and vertical speed.
+    #[must_use]
+    pub const fn height_unit(&self) -> HeightUnit {
+        self.height_unit
     }
 
     /// Puts it into an aircraft whose engine has been in service for so long. The default has a new one.
@@ -278,11 +298,19 @@ impl Deck {
             .step(&tick, readings, flight || multi_function);
         self.tuning.hear(now, readings, power);
         self.transponder.hear(now, readings);
-        let mut left = self.flight.next(flight, || FlightUnit::new(now)).map(|u| {
-            u.lend(self.transponder);
-            let step = u.begin_step(now);
-            (u, step)
-        });
+        let height_unit = self.height_unit;
+        let mut left = self
+            .flight
+            .next(flight, || {
+                let mut unit = FlightUnit::new(now);
+                unit.set_height_unit(height_unit);
+                unit
+            })
+            .map(|u| {
+                u.lend(self.transponder);
+                let step = u.begin_step(now);
+                (u, step)
+            });
         let mut right = self
             .multi_function
             .next(multi_function, || MultiFunctionUnit::new(now))
