@@ -52,6 +52,7 @@ fn arguments(xplane: SocketAddr) -> Arguments {
         cockpit: ([127, 0, 0, 1], 0).into(),
         windows: [true; 2],
         instants: false,
+        metric: false,
         engine_hours: None,
         user_waypoints: None,
     }

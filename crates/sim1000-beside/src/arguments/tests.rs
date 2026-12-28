@@ -38,6 +38,12 @@ fn instants_are_told_only_when_that_is_asked_for() {
 }
 
 #[test]
+fn metric_is_enabled_only_when_asked_for() {
+    assert!(!read("--window").unwrap().metric);
+    assert!(read("--metric --window").unwrap().metric);
+}
+
+#[test]
 fn the_files_of_the_engine_and_the_waypoints_can_be_named() {
     assert_eq!(read("--window").unwrap().engine_hours, None);
     let read = read("--engine-hours engine.txt --window").unwrap();

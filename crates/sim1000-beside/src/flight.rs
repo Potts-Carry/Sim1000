@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use avionics_xplane::LinkError;
 use sim_glass_screen::Camera;
 use sim1000_avionics::deck::DeckError;
+use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::softkeys::Display;
 use sim1000_cockpit::{Beside, Serving, ServingError};
 use tracing::{info, warn};
@@ -75,8 +76,14 @@ fn fly_at_blocking<C: Camera>(
     };
     // The loop comes round with every record, so that nobody has to ring for it.
     let mut serving = Serving::new(arguments.cockpit, cameras, || {})?;
-    *serving.beside() =
-        Beside::with_engine(kept.hours.kept()).with_user_points(kept.waypoints.kept());
+    let height_unit = if arguments.metric {
+        HeightUnit::Meters
+    } else {
+        HeightUnit::Feet
+    };
+    *serving.beside() = Beside::with_engine(kept.hours.kept())
+        .with_user_points(kept.waypoints.kept())
+        .with_height_unit(height_unit);
     let xplane = xplane::Aircraft::open(arguments.xplane)?;
     info!(cockpit = %serving.address(), xplane = %arguments.xplane, "waits");
     if arguments.instants {

@@ -19,7 +19,7 @@ use crate::alerts_window::Alerts;
 use crate::bearings::Bearings;
 use crate::deck::DeckError;
 use crate::engine_strip::{Counted, is_dark};
-use crate::flight_display::FlightDisplay;
+use crate::flight_display::{FlightDisplay, HeightUnit};
 use crate::glideslope;
 use crate::menu::MenusError;
 use crate::navigation_source::{Courses, Source};
@@ -360,6 +360,11 @@ impl FlightUnit {
     /// What the navigation goes by.
     pub(crate) const fn source(&self) -> Source {
         self.courses.source()
+    }
+
+    /// Sets the unit for altitude and vertical speed on this display.
+    pub(crate) const fn set_height_unit(&mut self, unit: HeightUnit) {
+        self.shown.height_unit = unit;
     }
 
     /// Shows what the radios are tuned to.

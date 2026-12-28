@@ -10,7 +10,7 @@ use sim1000_avionics::softkeys::Display;
 /// How the program is called.
 pub const USAGE: &str = "\
 sim1000 [--xplane 127.0.0.1:49000] [--cockpit 127.0.0.1:48100] [--window] [--window-right]
-        [--instants]
+        [--instants] [--metric]
         [--engine-hours FILE] [--user-waypoints FILE]
 
   --xplane        where X-Plane listens
@@ -18,6 +18,7 @@ sim1000 [--xplane 127.0.0.1:49000] [--cockpit 127.0.0.1:48100] [--window] [--win
   --window        shows the display on the left in a window too
   --window-right  shows the display on the right in a window too
   --instants      for measuring: the log says when a key was heard and when its picture was sent
+  --metric        shows altitude and vertical speed in meters and meters per second
   --engine-hours  keeps how long the engine has been in service, as whole seconds, in this file. Without it
                   the engine is new at every start
   --user-waypoints  keeps the waypoints that the crew makes in this file, but for the temporary ones: a line
@@ -46,6 +47,8 @@ pub struct Arguments {
     pub windows: [bool; 2],
     /// Whether the log says when a key was heard, and when the picture after it was made and sent.
     pub instants: bool,
+    /// Whether altitude and vertical speed use metric units.
+    pub metric: bool,
     /// The file with the time that the engine has been in service.
     pub engine_hours: Option<PathBuf>,
     /// The file with the waypoints of the crew.
@@ -67,6 +70,7 @@ impl Default for Arguments {
             cockpit: ([127, 0, 0, 1], 48_100).into(),
             windows: [false; 2],
             instants: false,
+            metric: false,
             engine_hours: None,
             user_waypoints: None,
         }
@@ -115,6 +119,10 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageErr
             }
             "--instants" => {
                 arguments.instants = true;
+                continue;
+            }
+            "--metric" => {
+                arguments.metric = true;
                 continue;
             }
             "--engine-hours" | "--user-waypoints" => {
