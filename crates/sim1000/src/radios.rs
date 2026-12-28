@@ -132,8 +132,8 @@ impl Side {
         }
     }
 
-    /// One radio, and the colour of what is active in it. A radio that is lost is crossed out and has
-    /// none.
+    /// One radio, and the colour of what is active in it. A radio that has neither frequency is crossed
+    /// out as a whole; when only one field is unknown or out of range, only that field is crossed out.
     fn radio<R>(
         &self,
         canvas: &mut Canvas<'_>,
@@ -142,26 +142,38 @@ impl Side {
         sign: Option<&str>,
     ) -> Option<Rgba8> {
         let y = row(which);
-        let fits = |one: &Frequencies| [one.active, one.standby].into_iter().all(has_room);
-        let Some(frequencies) = frequencies.filter(fits) else {
+        let active = frequencies.and_then(|one| one.active.filter(|&khz| has_room(khz)));
+        let standby = frequencies.and_then(|one| one.standby.filter(|&khz| has_room(khz)));
+        if active.is_none() && standby.is_none() {
             let [left, right] = self.lost;
             let field = Rect::new(left, y - 12.8, right - left, 24.0);
             LOST.field(canvas, field);
             LOST.cross(canvas, field);
             return None;
-        };
+        }
         let selected = radios.selected == Some(which);
         let colour = if selected { GREEN } else { WHITE };
-        self.frequency(canvas, [self.active, y], frequencies.active, colour);
+        match active {
+            Some(khz) => self.frequency(canvas, [self.active, y], khz, colour),
+            None => {
+                let field = Rect::new(self.active - self.tuning[1], y - 12.8, self.tuning[1], 24.0);
+                LOST.field(canvas, field);
+                LOST.cross(canvas, field);
+            }
+        }
         let tuned = radios.tuned == which;
         let volume = radios.volume.filter(|_| tuned);
         if let Some(volume) = volume {
             self.volume(canvas, y, volume);
-        } else {
+        } else if let Some(khz) = standby {
             let colour = if tuned { WHITE } else { IDLE };
-            self.frequency(canvas, [self.standby, y], frequencies.standby, colour);
+            self.frequency(canvas, [self.standby, y], khz, colour);
+        } else {
+            let field = Rect::new(self.tuning[0], y - 12.8, self.tuning[1], 24.0);
+            LOST.field(canvas, field);
+            LOST.cross(canvas, field);
         }
-        let changes = tuned && volume.is_none();
+        let changes = tuned && volume.is_none() && standby.is_some();
         if changes {
             let [left, width] = self.tuning;
             let field = Rect::new(left, y - TUNING / 2.0, width, TUNING);
@@ -169,10 +181,10 @@ impl Side {
         }
         match sign {
             Some(sign) => canvas.text(pt(self.sign, y + 2.0), SMALL, sign),
-            None if changes => exchange(canvas, [self.sign, y + 0.8]),
+            None if changes && active.is_some() => exchange(canvas, [self.sign, y + 0.8]),
             None => {}
         }
-        Some(colour)
+        active.map(|_| colour)
     }
 
     /// A frequency in megahertz, whose last figure ends at `right`.

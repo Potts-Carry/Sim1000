@@ -88,7 +88,10 @@ pub(crate) fn answering() -> TransponderStatus {
 
 /// Two radios with these frequencies on standby and active, the first of which is tuned.
 pub(crate) fn tuned<R: Default + Tunable>([standby, active]: [u32; 2]) -> Radios<R> {
-    let frequencies = Frequencies { active, standby };
+    let frequencies = Frequencies {
+        active: Some(active),
+        standby: Some(standby),
+    };
     Radios {
         first: R::on(frequencies),
         second: R::on(frequencies),
