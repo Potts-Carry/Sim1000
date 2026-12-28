@@ -2,7 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
-use avionics_base::readings::Readings;
+use avionics_base::navdata::{EmptyNavDb, NavPoint, PlaceName, PointKind, Region};
+use avionics_base::readings::{Bearing, Readings};
 use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::Time;
 use sim_glass::Rgba8;
@@ -13,7 +14,8 @@ use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_list::PlanList;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
-use sim1000_avionics::user_points::{Comment, UserPoints};
+use sim1000_avionics::user_points::{Comment, UserPoint, UserPoints};
+use sim1000_avionics::waypoint::Found;
 
 use super::*;
 use crate::colours::{BLACK, WHITE};
@@ -39,7 +41,7 @@ fn activate() -> PlanOption {
         act,
     });
     let handed = HandedOver::new(Events::new().last(), &Readings::NONE);
-    deck.step(Time::START, handed, &hands).unwrap();
+    deck.step(Time::START, handed, &hands, &EmptyNavDb).unwrap();
     PlanOption::Activate(deck.navigation().plan().legs()[0].id())
 }
 
@@ -82,14 +84,17 @@ fn all(seen: &[Seen], colour: Rgba8) -> Vec<String> {
     texts.map(|(word, _)| word).collect()
 }
 
-fn entered(is_dark: bool, point: Option<UserPoint>) -> [Vec<Seen>; 2] {
+fn entered(is_dark: bool, point: Option<&UserPoint>) -> [Vec<Seen>; 2] {
     both(PlanWindow::Entry {
         entry: Entry {
             letters: *b"BA N  ",
             place: 1,
         },
         is_dark,
-        point,
+        found: point.map(|point| Found {
+            waypoint: Waypoint::of_the_crew(point),
+            has_others: false,
+        }),
         way: Ahead::default(),
     })
 }
@@ -106,7 +111,7 @@ fn a_name_is_entered_letter_by_letter_and_its_waypoint_comes() {
     };
     let place = ["N", "38\u{b0}15.00'", "W", "094\u{b0}06.00'"];
     // The one window has the place in the colour of what is entered, and the other in that of what is told.
-    for (seen, colour) in entered(false, Some(farm)).iter().zip([CYAN, WHITE]) {
+    for (seen, colour) in entered(false, Some(&farm)).iter().zip([CYAN, WHITE]) {
         let its = all(seen, colour);
         assert!(its.contains(&TITLE.to_owned()));
         assert!(its.windows(4).any(|four| four == place), "{its:?}");
@@ -124,6 +129,101 @@ fn a_name_is_entered_letter_by_letter_and_its_waypoint_comes() {
         let mut cyan = all(&seen, CYAN);
         cyan.retain(|word| word != TITLE);
         assert_eq!(cyan, letters);
+    }
+}
+
+/// An airport with a tower and a beacon of one name, of which the second is highlighted.
+fn alike() -> Duplicates {
+    let of = |kind, name: &str, region: &str, north| {
+        let point = NavPoint {
+            name: PlaceName::new(name).unwrap(),
+            region: Region::new(region).unwrap(),
+            towered: kind == PointKind::Airport,
+            ..NavPoint::new(self::name("IA"), kind, LatLon::new(north, -78.838_333))
+        };
+        Waypoint::of_the_database(&point, &EmptyNavDb)
+    };
+    let mut first = of(PointKind::Airport, "LOGAN CO", "IL", 40.0);
+    first.city = PlaceName::new("LINCOLN").unwrap();
+    let second = of(PointKind::Ndb, "KATHI", "NY", 43.109_17);
+    Duplicates {
+        ident: name("IA"),
+        near: LatLon::new(0.0, 0.0),
+        lines: [Some(first), Some(second), None, None],
+        above: 0,
+        all: 2,
+        selected: 1,
+    }
+}
+
+/// Each has a line with what it is and where. Of the highlighted one there is all that is known.
+///
+/// [2: WPT-007]
+#[test]
+fn the_waypoints_of_one_name_stand_below_one_another() {
+    let way = Ahead {
+        distance_nm: Some(764.8),
+        bearing: Some(Bearing(66.0)),
+    };
+    let window = PlanWindow::Duplicates { all: alike(), way };
+    let told = [
+        "KATHI",
+        "N",
+        "43\u{b0}06.55'",
+        "W",
+        "078\u{b0}50.30'",
+        "066\u{b0}",
+        "765",
+        "NM",
+    ];
+    for (seen, title) in both(window).iter().zip([CYAN, WHITE]) {
+        assert!(all(seen, title).iter().any(|word| word == DUPLICATES));
+        let white = all(seen, WHITE);
+        let kinds = white
+            .iter()
+            .filter(|word| ["APT", "NDB"].contains(&word.as_str()));
+        assert_eq!(kinds.collect::<Vec<_>>(), ["APT", "NDB"]);
+        assert!(white.iter().any(|word| word == "IA"));
+        assert!(
+            white.windows(told.len()).any(|words| words == told),
+            "{white:?}"
+        );
+        assert_eq!(all(seen, BLACK), ["NY"]);
+        assert!(all(seen, CYAN).iter().any(|word| word == "IL"));
+        let foot = white.join(" ");
+        assert!(
+            foot.contains("Press \"ENT\" to select duplicate or \"CLR\" to cancel"),
+            "{foot}"
+        );
+    }
+    let first = Duplicates {
+        selected: 0,
+        ..alike()
+    };
+    for seen in both(PlanWindow::Duplicates { all: first, way }) {
+        assert_eq!(all(&seen, BLACK), ["IL"]);
+        let white = all(&seen, WHITE);
+        assert!(
+            white
+                .windows(2)
+                .any(|two| two == ["LINCOLN IL", "LOGAN CO"]),
+            "{white:?}"
+        );
+    }
+}
+
+/// Of a list that goes on above the window the highlight is on the line that has it.
+#[test]
+fn the_highlight_is_where_the_list_has_been_moved_to() {
+    let moved = Duplicates {
+        above: 3,
+        all: 5,
+        selected: 4,
+        ..alike()
+    };
+    let way = Ahead::default();
+    for seen in both(PlanWindow::Duplicates { all: moved, way }) {
+        assert_eq!(all(&seen, BLACK), ["NY"]);
     }
 }
 

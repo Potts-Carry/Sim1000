@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::pages::Group;
+use avionics_base::navdata::EmptyNavDb;
 
 /// [2: SYS-034]
 #[test]
@@ -52,7 +53,7 @@ fn mfd_clear_hold_reads_same_step_release_before_timeout() {
             })
             .collect();
         let handed = HandedOver::new(Events::new().last(), &Readings::NONE);
-        deck.step(now, handed, &hands).unwrap();
+        deck.step(now, handed, &hands, &EmptyNavDb).unwrap();
         deck.multi_function_display().unwrap().unit.shown().group
     };
     let start_hold = || {

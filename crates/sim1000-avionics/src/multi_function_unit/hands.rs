@@ -7,7 +7,7 @@ use avionics_base::time::Time;
 use avionics_plan::Here;
 
 use super::{MultiFunctionUnit, USER_POINTS, UTILITY};
-use crate::deck::DeckError;
+use crate::deck::{DeckError, Given};
 use crate::engine_strip::Counted;
 use crate::menu::Menu;
 use crate::plan_work::{ACTIVE_PLAN, PlanOption};
@@ -47,7 +47,8 @@ impl MultiFunctionUnit {
     }
 
     /// Confirms: the option that is highlighted, whose menu closes, or what is entered at the cursor.
-    pub(super) fn enter(&mut self, now: Time, readings: &Readings<'_>, counted: &mut Counted) {
+    pub(super) fn enter(&mut self, given: Given<'_>, counted: &mut Counted) {
+        let Given { now, readings, .. } = given;
         let (at, on_ground) = (here(readings, now), is_on_ground(readings, now));
         if let Some(menu) = &self.shown.menu {
             let chosen = menu.chosen();
@@ -71,8 +72,8 @@ impl MultiFunctionUnit {
         } else if let Some(cursor) = &mut self.cursor {
             cursor.enter(&mut counted.utility);
         } else if self.plan.is_working() {
-            self.plan
-                .enter(&mut counted.points, &mut counted.plan, Here { at });
+            let (points, plan) = (&mut counted.points, &mut counted.plan);
+            self.plan.enter(points, plan, given.database, Here { at });
         } else {
             self.user.enter(&mut counted.points, at, on_ground);
         }
@@ -81,7 +82,7 @@ impl MultiFunctionUnit {
     pub(super) fn turn_large(
         &mut self,
         clicks: i8,
-        now: Time,
+        given: Given<'_>,
         counted: &Counted,
     ) -> Result<(), DeckError> {
         match &mut self.cursor {
@@ -94,17 +95,21 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             _ if self.plan.is_working() && self.shown.menu.is_none() => {
-                self.plan.large(clicks, counted.plan.navigation());
+                self.plan.large(
+                    clicks,
+                    counted.plan.navigation(),
+                    given.index(&counted.points),
+                );
                 Ok(())
             }
-            _ => self.turn(clicks, now, Self::go_to_group),
+            _ => self.turn(clicks, given.now, Self::go_to_group),
         }
     }
 
     pub(super) fn turn_small(
         &mut self,
         clicks: i8,
-        now: Time,
+        given: Given<'_>,
         counted: &Counted,
     ) -> Result<(), DeckError> {
         match &mut self.cursor {
@@ -117,10 +122,14 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             _ if self.plan.is_working() && self.shown.menu.is_none() => {
-                self.plan.small(clicks, counted.plan.navigation());
+                self.plan.small(
+                    clicks,
+                    counted.plan.navigation(),
+                    given.index(&counted.points),
+                );
                 Ok(())
             }
-            _ => self.turn(clicks, now, Self::go_to_page),
+            _ => self.turn(clicks, given.now, Self::go_to_page),
         }
     }
 

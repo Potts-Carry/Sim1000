@@ -2,22 +2,25 @@
 // Copyright (C) 2026 Fang Luo
 //! What stands over the flight plan while the crew enters something, alike on both displays.
 
-use sim_glass::{Canvas, FaceId, Point, Rect, Text, pt};
+use sim_glass::{Align, Canvas, FaceId, Point, Rect, Text, pt};
+use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_work::{PlanFault, PlanOption, PlanQuestion, PlanWindow};
 use sim1000_avionics::user_page::Entry;
-use sim1000_avionics::user_points::UserPoint;
+use sim1000_avionics::waypoint::{Duplicates, Waypoint};
 
-use crate::colours::CYAN;
+use crate::colours::{BLACK, CYAN, WHITE};
 use crate::entry;
-use crate::multi_function_display::user_page::ORANGE;
+use crate::plan_list::distance;
 use crate::question::{self, Answers};
+use crate::{place, waypoint_sign};
 
 /// What the window is called in which a name is entered.
 pub(crate) const TITLE: &str = "Waypoint Information";
 
 pub(crate) const VALUE: Text = Text::new(FaceId::Regular, 15.0, CYAN);
-/// How large the sign of the waypoint is, as in 02177-03b#fig-5-33.
-const SIGN: f32 = 7.0;
+
+/// What the window is called that has the waypoints of one name.
+pub(crate) const DUPLICATES: &str = "Duplicate Waypoints";
 
 /// Where a display has what belongs to a waypoint.
 #[derive(Debug, Clone, Copy)]
@@ -25,44 +28,125 @@ pub(crate) struct Places {
     /// The left end of every line, and how much room a line has.
     pub(crate) left: f32,
     pub(crate) width: f32,
-    /// The middle of the lines with the name and the comment.
-    pub(crate) lines: [f32; 2],
+    /// The middle of the lines with the identifier, the name of the facility and the city.
+    pub(crate) lines: [f32; 3],
     /// The middle of the sign of the waypoint.
     pub(crate) sign: Point,
     /// The letters, and the room of each while the name is entered.
     pub(crate) letters: (Text, [f32; 2]),
 }
 
-/// Draws the name that is being entered, and the waypoint of the crew that has it.
+/// Where a display has the waypoints of one name.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Lines {
+    /// The middle of the first line, and from one to the next.
+    pub(crate) first: f32,
+    pub(crate) pitch: f32,
+    /// The left end of what each waypoint is, the middle of its sign, and the left end of its region.
+    pub(crate) kind: f32,
+    pub(crate) sign: f32,
+    pub(crate) region: f32,
+    /// The size of the ground of the one that is highlighted.
+    pub(crate) lit: [f32; 2],
+    pub(crate) letters: Text,
+    /// Where the city, the name of the facility, the latitude and the longitude of that one begin.
+    pub(crate) told: [Point; 4],
+    /// Where the bearing and the distance to it begin.
+    pub(crate) way: [Point; 2],
+    /// The letters of the unit of the distance.
+    pub(crate) unit: Text,
+}
+
+/// Draws the waypoints of one name, and what there is to tell of the one that is highlighted.
+pub(crate) fn duplicates(canvas: &mut Canvas<'_>, places: &Lines, all: &Duplicates, way: &Ahead) {
+    let letters = places.letters.coloured(WHITE).left();
+    for (line, waypoint) in all.lines.iter().flatten().enumerate() {
+        let y = places.first + places.pitch * line as f32;
+        canvas.text(
+            pt(places.kind, y),
+            letters,
+            waypoint_sign::word(waypoint.kind),
+        );
+        waypoint_sign::draw(canvas, pt(places.sign, y), waypoint);
+        let is_lit = all.above + line == all.selected;
+        let [wide, high] = places.lit;
+        if is_lit {
+            let ground = Rect::new(places.region - 1.0, y - high / 2.0, wide, high);
+            canvas.fill(ground, CYAN);
+        }
+        let colour = if is_lit { BLACK } else { CYAN };
+        let region = pt(places.region, y);
+        canvas.text_within(region, letters.coloured(colour), wide, &waypoint.region);
+    }
+    let Some(chosen) = all.chosen() else {
+        return;
+    };
+    let [city, name, lat, lon] = places.told;
+    let wide = places.region + places.lit[0] - places.kind;
+    canvas.text_within(city, letters, wide, &written_city(chosen));
+    canvas.text_within(name, letters, wide, &chosen.name);
+    place::draw(canvas, [lat, lon], letters, Some(chosen.at));
+    way_to(canvas, places.way, [letters, places.unit], way);
+}
+
+/// Draws the bearing and the distance of a waypoint, with lines for what is not known, as in the bar of the
+/// flight display.
+pub(crate) fn way_to(
+    canvas: &mut Canvas<'_>,
+    [bearing, far]: [Point; 2],
+    [figures, unit]: [Text; 2],
+    way: &Ahead,
+) {
+    let degrees = way
+        .bearing
+        .and_then(|bearing| glass_instruments::whole_degrees(bearing.0 as f32));
+    let degrees = degrees.map_or_else(
+        || "___\u{b0}".to_owned(),
+        |degrees| format!("{degrees:03}\u{b0}"),
+    );
+    canvas.text(bearing, figures.left(), &degrees);
+    let nm = way.distance_nm.map(distance);
+    let runs = [(figures, nm.as_deref().unwrap_or("__._")), (unit, "NM")];
+    canvas.runs(far, Align::Left, &runs);
+}
+
+/// The city with the state in which it lies, as in 02177-03b#fig-5-23. Nothing where there is no city.
+fn written_city(waypoint: &Waypoint) -> String {
+    if waypoint.city.is_empty() {
+        String::new()
+    } else {
+        format!("{} {}", &*waypoint.city, &*waypoint.region)
+            .trim_end()
+            .to_owned()
+    }
+}
+
+/// Draws the name that is being entered, and the waypoint that is found for it.
 pub(crate) fn waypoint(
     canvas: &mut Canvas<'_>,
     places: &Places,
     entry: Entry,
     is_dark: bool,
-    point: Option<&UserPoint>,
+    found: Option<&Waypoint>,
 ) {
     let Places {
         left,
         width,
-        lines: [name, comment],
+        lines: [ident, name, city],
         sign,
         letters,
     } = *places;
-    entry::draw(canvas, [left, name], letters, entry, is_dark);
-    let Some(point) = point else {
+    entry::draw(canvas, [left, ident], letters, entry, is_dark);
+    let Some(found) = found else {
         return;
     };
-    let sign = Rect::new(sign.x - SIGN / 2.0, sign.y - SIGN / 2.0, SIGN, SIGN);
-    canvas.fill(sign, ORANGE);
-    canvas.text_within(
-        pt(left, comment),
-        letters.0.left(),
-        width,
-        point.comment.as_str(),
-    );
+    waypoint_sign::draw(canvas, sign, found);
+    let words = letters.0.left();
+    canvas.text_within(pt(left, name), words, width, &found.name);
+    canvas.text_within(pt(left, city), words, width, &written_city(found));
 }
 
-/// Draws what is asked or said over `field`. While a name is entered that is nothing.
+/// Draws what is asked or said over `field`. While a waypoint is entered or chosen that is nothing.
 pub(crate) fn said(canvas: &mut Canvas<'_>, field: Rect, window: &PlanWindow) {
     let Some((words, answers)) = words(window) else {
         return;
@@ -73,7 +157,7 @@ pub(crate) fn said(canvas: &mut Canvas<'_>, field: Rect, window: &PlanWindow) {
 fn words(window: &PlanWindow) -> Option<([String; 2], Option<Answers>)> {
     let says = |words: [&str; 2]| (words.map(str::to_owned), None);
     Some(match window {
-        PlanWindow::Entry { .. } => return None,
+        PlanWindow::Entry { .. } | PlanWindow::Duplicates { .. } => return None,
         PlanWindow::Question { what, is_yes } => match what {
             PlanQuestion::Make(ident) => (
                 [

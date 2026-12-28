@@ -7,6 +7,7 @@ use std::string::String;
 use std::vec::Vec;
 
 use avionics_base::earth::LatLon;
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{Attitude, Message, Range, Reading, UnitKind};
 use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::STEP;
@@ -213,7 +214,8 @@ fn after(deck: &mut Deck, now: &mut Time, pitch: f64, acts: &[Act]) -> bool {
             act: *act,
         });
         let handed = HandedOver::new(Events::new().last(), &readings);
-        deck.step(*now, handed, hands.as_slice()).unwrap();
+        deck.step(*now, handed, hands.as_slice(), &EmptyNavDb)
+            .unwrap();
     }
     deck.flight_display().unwrap().unit.shown().plan().is_some()
 }
@@ -293,22 +295,13 @@ fn step_nav(deck: &mut Deck, now: &mut Time, acts: &[Act]) {
         })
         .collect();
     let handed = HandedOver::new(Events::new().last(), &readings);
-    deck.step(*now, handed, &hands).unwrap();
+    deck.step(*now, handed, &hands, &EmptyNavDb).unwrap();
 }
 
-fn enter_point(deck: &mut Deck, now: &mut Time, name: &str) {
-    const ORDER: &[u8; 37] = b" ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    let mut acts = Vec::new();
-    for (i, byte) in name.bytes().enumerate() {
-        acts.push(if i == 0 {
-            Act::SmallFms(1)
-        } else {
-            Act::LargeFms(1)
-        });
-        let pos = ORDER.iter().position(|&one| one == byte).unwrap() as i8;
-        acts.push(Act::SmallFms(pos));
-    }
-    acts.push(Act::Enter);
+/// Enters the first waypoint whose name begins with the letter so many clicks from the blank.
+fn enter_point(deck: &mut Deck, now: &mut Time, letter: i8) {
+    // One click more, which opens the entry.
+    let acts = [Act::SmallFms(letter.saturating_add(1)), Act::Enter];
     step_nav(deck, now, &acts);
 }
 
@@ -346,8 +339,8 @@ fn obs_mode_shows_course_in_active_plan_list_row() {
             .find_map(|(slot, key)| key.filter(|key| key.label == "OBS").map(|_| slot))
     };
     step_nav(&mut deck, &mut now, &[Act::FlightPlan]);
-    enter_point(&mut deck, &mut now, "AAAA");
-    enter_point(&mut deck, &mut now, "ONE");
+    enter_point(&mut deck, &mut now, 1);
+    enter_point(&mut deck, &mut now, 15);
     assert_eq!(
         deck.navigation()
             .active()
@@ -385,7 +378,7 @@ fn on_the_other_display_the_key_opens_the_page_and_goes_back() {
             act,
         }];
         let handed = HandedOver::new(Events::new().last(), &Readings::NONE);
-        deck.step(*now, handed, &hands).unwrap();
+        deck.step(*now, handed, &hands, &EmptyNavDb).unwrap();
         let shown = *deck.multi_function_display().unwrap().unit.shown();
         let has_plan = shown.plan.map(|plan| plan.all);
         (shown.page, has_plan, shown.menu.is_some())

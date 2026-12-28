@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use super::*;
+use avionics_base::navdata::EmptyNavDb;
 
 fn step_with_active(
     flight: &mut Flight,
@@ -56,7 +57,7 @@ fn step_with_active(
         })
         .collect();
     let handed = HandedOver::new(flight.events.last(), &readings);
-    flight.deck.step(now, handed, &hands).unwrap();
+    flight.deck.step(now, handed, &hands, &EmptyNavDb).unwrap();
     let shown = flight.deck.flight_display().unwrap().unit.shown();
     (shown.course, shown.glideslope)
 }
@@ -151,7 +152,7 @@ fn step_with_displays(flight: &mut Flight, pfd_volts: f64, mfd_volts: f64, hands
         ..Readings::NONE
     };
     let handed = HandedOver::new(flight.events.last(), &readings);
-    flight.deck.step(now, handed, hands).unwrap();
+    flight.deck.step(now, handed, hands, &EmptyNavDb).unwrap();
 }
 
 #[test]

@@ -144,7 +144,7 @@ impl Flight {
         let (now, deck, last) = (self.now, &mut self.deck, self.events.last());
         self.says.hand(self.at, now, |readings| {
             let handed = HandedOver::new(last, readings);
-            deck.step(now, handed, &hands).unwrap();
+            deck.step(now, handed, &hands, &EmptyNavDb).unwrap();
         });
     }
 

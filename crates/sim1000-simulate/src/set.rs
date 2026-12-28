@@ -7,6 +7,7 @@ use std::fmt;
 use std::rc::Rc;
 use std::time::Duration;
 
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::step::{EventNumber, Events, HandedOver, Happening, Of};
 use avionics_base::time::Time;
 use avionics_simulate::{Hands, Sensed, Sensors};
@@ -238,7 +239,7 @@ impl Set {
             let readings = sensed.readings();
             let handed = HandedOver::new(self.heard, &readings);
             let hands = std::mem::take(&mut self.hands);
-            let step = self.deck.step(now, handed, &hands);
+            let step = self.deck.step(now, handed, &hands, &EmptyNavDb);
             // A step that was not taken asks for nothing.
             if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {
                 self.hand_on();

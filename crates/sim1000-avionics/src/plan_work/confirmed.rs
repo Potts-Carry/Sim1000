@@ -2,19 +2,26 @@
 // Copyright (C) 2026 Fang Luo
 //! What becomes of it when the crew confirms what it has entered or chosen in the flight plan.
 
-use avionics_base::memory::Ident;
-use avionics_base::navdata::{NavPoint, PointKind};
+use avionics_base::navdata::NavDb;
 use avionics_plan::{Here, LegId, PlanCommand, PlanRefusal};
 
 use super::{PlanFault, PlanOption, PlanWork, Spot, Step};
 use crate::flight_plan::FlightPlan;
 use crate::plan_list::spots;
 use crate::user_points::{MakeError, UserPoints};
+use crate::waypoint::{Duplicates, Index, Waypoint};
 
 impl PlanWork {
     /// Confirms what is entered or highlighted, with the aircraft `here`. A waypoint of the crew that is not
     /// there is made first, where the aircraft is; while that is not known none is made, which is assumed.
-    pub(crate) fn enter(&mut self, points: &mut UserPoints, plan: &mut FlightPlan, here: Here) {
+    /// A waypoint is looked for in the `database` too. Of several with one name the crew chooses.
+    pub(crate) fn enter(
+        &mut self,
+        points: &mut UserPoints,
+        plan: &mut FlightPlan,
+        database: &dyn NavDb,
+        here: Here,
+    ) {
         if let Some(menu) = &self.menu {
             // It stays while nothing in it can be chosen.
             let (chosen, spot) = (menu.chosen(), self.spot(plan.navigation()));
@@ -28,18 +35,34 @@ impl PlanWork {
         self.lose_entry(plan.navigation());
         let spot = self.spot(plan.navigation());
         match core::mem::take(&mut self.step) {
-            Step::Entry(entry) => {
+            Step::Entry(entry, _) => {
                 let ident = entry.ident();
-                if points.get(ident).is_some() {
-                    self.insert(ident, spot, points, plan, here);
-                } else if !ident.is_empty() {
-                    self.step = Step::Make(ident, true);
+                let index = Index::new(points, database, here.at);
+                match index.duplicates(ident, 0, 0) {
+                    Some(all) if all.all > 1 => self.step = Step::Duplicates(all),
+                    Some(all) => self.insert(all.chosen(), spot, plan, here),
+                    None if ident.is_empty() => {}
+                    None => self.step = Step::Make(ident, true),
+                }
+            }
+            Step::Duplicates(all) => {
+                let index = Index::new(points, database, here.at);
+                // What was highlighted, or what is in its place now.
+                let now = index.turned(&all, 0);
+                let is_there = now.as_ref().and_then(Duplicates::chosen) == all.chosen();
+                if is_there {
+                    self.insert(all.chosen(), spot, plan, here);
+                } else if let Some(now) = now {
+                    self.step = Step::Duplicates(now);
                 }
             }
             Step::Make(ident, true) => {
                 if let Some(at) = here.at {
                     match points.try_make(ident, at) {
-                        Ok(()) => self.insert(ident, spot, points, plan, here),
+                        Ok(()) => {
+                            let made = points.get(ident).map(Waypoint::of_the_crew);
+                            self.insert(made.as_ref(), spot, plan, here);
+                        }
                         Err(MakeError::Full) => self.step = Step::Fault(PlanFault::UserPointsFull),
                         Err(MakeError::Exists) => {
                             self.step = Step::Fault(PlanFault::UserPointExists);
@@ -55,16 +78,15 @@ impl PlanWork {
         }
     }
 
-    /// Puts the waypoint of this name before the point at `spot`, where the cursor stays.
+    /// Puts this waypoint before the point at `spot`, where the cursor stays.
     fn insert(
         &mut self,
-        ident: Ident,
+        waypoint: Option<&Waypoint>,
         spot: Option<Spot>,
-        points: &UserPoints,
         plan: &mut FlightPlan,
         here: Here,
     ) {
-        let Some(point) = points.get(ident) else {
+        let Some(waypoint) = waypoint else {
             return;
         };
         // It stays also where the crew has not turned it yet, or it would be on the new point in an empty plan.
@@ -73,7 +95,7 @@ impl PlanWork {
             Some(Spot::Leg(id)) => Some(id),
             Some(Spot::Room) | None => None,
         };
-        let point = NavPoint::new(ident, PointKind::User, point.at);
+        let point = waypoint.point();
         self.carry_out(&PlanCommand::Insert { point, before }, plan, here);
         // A point that is refused adds no leg.
         let is_there = self.step == Step::Nothing;

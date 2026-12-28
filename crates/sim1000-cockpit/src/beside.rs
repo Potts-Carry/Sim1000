@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{self, Message, Range, Reading, Readings, UnitKind, Volts};
 use avionics_base::step::{Event, Events, HandedOver, Pacer, Steps};
 use avionics_base::time::Time;
@@ -296,7 +297,7 @@ impl<O: Observation> Beside<O> {
                 })
                 .chain(hands)
                 .collect();
-            let step = self.deck.step(now, handed, &all);
+            let step = self.deck.step(now, handed, &all, &EmptyNavDb);
             // A step that was not taken asks for nothing.
             if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {
                 self.asks.extend(self.deck.asks());

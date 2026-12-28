@@ -7,10 +7,11 @@
 
 use core::time::Duration;
 
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 
-use crate::deck::DeckError;
+use crate::deck::{DeckError, Given};
 use crate::engine_strip::{Counted, StripPage, is_dark};
 use crate::leaning::Leaning;
 use crate::multi_function_display::{Datum, MultiFunctionDisplay};
@@ -94,6 +95,8 @@ impl MultiFunctionUnit {
     /// Goes on to what the units say at `now`, after the crew has done `acts`, the first of them first.
     /// Softkeys change what is `counted`.
     ///
+    /// There is no database here: the [deck](crate::deck::Deck::step) is given one for both displays.
+    ///
     /// There is an error only when a table in the build cannot be used. Everything else is up to date
     /// then too.
     pub fn step(
@@ -104,8 +107,13 @@ impl MultiFunctionUnit {
         acts: impl IntoIterator<Item = Act>,
     ) -> Result<(), DeckError> {
         let mut went = self.begin_step(now);
+        let given = Given {
+            now,
+            readings,
+            database: &EmptyNavDb,
+        };
         for act in acts {
-            went = went.and(self.work_one(act, now, readings, counted));
+            went = went.and(self.work_one(act, given, counted));
         }
         self.finish_step(now, readings, counted, went)
     }
@@ -120,14 +128,14 @@ impl MultiFunctionUnit {
     pub(crate) fn work_one(
         &mut self,
         act: Act,
-        now: Time,
-        readings: &Readings<'_>,
+        given: Given<'_>,
         counted: &mut Counted,
     ) -> Result<(), DeckError> {
+        let Given { now, readings, .. } = given;
         match act {
             Act::Softkey(slot) => self.press(slot, now, counted),
-            Act::LargeFms(clicks) => self.turn_large(clicks, now, counted),
-            Act::SmallFms(clicks) => self.turn_small(clicks, now, counted),
+            Act::LargeFms(clicks) => self.turn_large(clicks, given, counted),
+            Act::SmallFms(clicks) => self.turn_small(clicks, given, counted),
             Act::Menu => self.open_menu(now, readings, counted),
             Act::Clear => {
                 self.clear(now, counted);
@@ -142,7 +150,7 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             Act::Enter => {
-                self.enter(now, readings, counted);
+                self.enter(given, counted);
                 Ok(())
             }
             Act::FlightPlan => self.turn_plan(now),

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{Quantity, Range, Reading, Readings};
 use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::{STEP, Time};
@@ -47,7 +48,7 @@ fn step(deck: &mut Deck, now: &mut Time, slots: &[u8]) {
     let hands: Vec<Hand> = slots.iter().map(press).collect();
     let events = Events::new();
     let handed = HandedOver::new(events.last(), &Readings::NONE);
-    deck.step(*now, handed, &hands).unwrap();
+    deck.step(*now, handed, &hands, &EmptyNavDb).unwrap();
 }
 
 /// The number, the first byte and the steps of what the cockpit is to show.

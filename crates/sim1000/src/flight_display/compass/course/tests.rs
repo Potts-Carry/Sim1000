@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{
     Bearing, Deflection, Failure, Heard, Message, NavSignal, Radio, Reading, Readings, UnitKind,
 };
@@ -272,7 +273,7 @@ fn beside_the_beam(beam: Deflection, heading: f64, selected: i8) -> Option<f32> 
             act,
         };
         let handed = HandedOver::new(EventNumber::default(), &readings);
-        deck.step(now, handed, &[hand]).unwrap();
+        deck.step(now, handed, &[hand], &EmptyNavDb).unwrap();
     }
     let course = deck.flight_display().unwrap().unit.shown().course;
     let seen = told(is(heading), course);

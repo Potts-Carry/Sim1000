@@ -3,6 +3,7 @@
 extern crate std;
 
 mod copy;
+mod kept;
 mod underway;
 
 use core::num::NonZeroU8;
@@ -11,6 +12,7 @@ use std::vec::Vec;
 
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{
     AltimeterSetting, Display as Report, Engine, Heading, Message, Range, Reading, UnitKind, Volts,
 };
@@ -20,7 +22,6 @@ use avionics_base::time::STEP;
 use super::*;
 use crate::flight_display::FlightDisplay;
 use crate::pages::Group;
-use crate::user_points::{Comment, UserPoint};
 
 /// Steps `deck` from the instant after `now`, `count` times, and gives the last instant.
 fn go_on(deck: &mut Deck, mut now: Time, count: u16, events: &Events) -> Time {
@@ -28,7 +29,7 @@ fn go_on(deck: &mut Deck, mut now: Time, count: u16, events: &Events) -> Time {
     for _ in 0..count {
         now = now.after(STEP);
         let handed = HandedOver::new(events.last(), &nothing);
-        deck.step(now, handed, &[]).unwrap();
+        deck.step(now, handed, &[], &EmptyNavDb).unwrap();
     }
     now
 }
@@ -72,7 +73,7 @@ fn with(deck: &mut Deck, now: &mut Time, supply: Reading<Volts>) -> Option<(&'st
         ..Readings::NONE
     };
     let handed = HandedOver::new(Events::new().last(), &readings);
-    deck.step(*now, handed, &[softkey(2)]).unwrap();
+    deck.step(*now, handed, &[softkey(2)], &EmptyNavDb).unwrap();
     let running = deck.flight_display();
     running.map(|_| (first_label(deck), steps(deck)))
 }
@@ -115,8 +116,13 @@ fn the_supply_of_another_display_is_not_that_of_this_one() {
         displays: &displays,
         ..Readings::NONE
     };
-    deck.step(now, HandedOver::new(Events::new().last(), &readings), &[])
-        .unwrap();
+    deck.step(
+        now,
+        HandedOver::new(Events::new().last(), &readings),
+        &[],
+        &EmptyNavDb,
+    )
+    .unwrap();
     assert!(deck.flight_display().is_some());
 }
 
@@ -151,8 +157,13 @@ fn each_display_has_its_own_supply_and_its_own_hands() {
         let later = now.after(STEP * u32::try_from(step).unwrap());
         // The key is pressed in the first step alone.
         let hands: &[Hand] = if step == 0 { &[hand] } else { &[] };
-        deck.step(later, HandedOver::new(events.last(), &readings), hands)
-            .unwrap();
+        deck.step(
+            later,
+            HandedOver::new(events.last(), &readings),
+            hands,
+            &EmptyNavDb,
+        )
+        .unwrap();
         let [left, right] = supplied.map(|volts| volts > 0.0);
         assert_eq!(deck.flight_display().is_some(), left);
         let running = deck.multi_function_display();
@@ -174,8 +185,13 @@ fn the_same_flight_comes_out_the_same_and_a_copy_goes_on_alike() {
     let fly = |deck: &mut Deck, from: Time| {
         let now = go_on(deck, from, 5, &events);
         let handed = HandedOver::new(events.last(), &nothing);
-        deck.step(now.after(STEP), handed, &[softkey(4), softkey(6)])
-            .unwrap();
+        deck.step(
+            now.after(STEP),
+            handed,
+            &[softkey(4), softkey(6)],
+            &EmptyNavDb,
+        )
+        .unwrap();
         now.after(STEP)
     };
     let (mut one, mut other) = (Deck::default(), Deck::default());
@@ -198,7 +214,7 @@ fn a_step_that_does_not_follow_changes_nothing() {
     let before = copy_of(&deck);
     let nothing = Readings::NONE;
     let handed = HandedOver::new(events.last(), &nothing);
-    let refused = deck.step(now, handed, &[softkey(2)]);
+    let refused = deck.step(now, handed, &[softkey(2)], &EmptyNavDb);
     assert!(matches!(refused, Err(DeckError::Step(_))));
     assert!(deck == *before);
 }
@@ -213,7 +229,12 @@ fn what_was_measured_before_an_event_is_not_taken() {
     deck.hear(&event).unwrap();
     let before = copy_of(&deck);
     let nothing = Readings::NONE;
-    let refused = deck.step(now.after(STEP), HandedOver::new(old, &nothing), &[]);
+    let refused = deck.step(
+        now.after(STEP),
+        HandedOver::new(old, &nothing),
+        &[],
+        &EmptyNavDb,
+    );
     assert!(matches!(refused, Err(DeckError::HandedOver(_))));
     assert!(deck == *before);
     go_on(&mut deck, now, 1, &events);
@@ -241,8 +262,13 @@ fn the_age_of_the_engine_goes_on_from_what_it_was() {
             engines: &engines,
             ..Readings::NONE
         };
-        deck.step(now, HandedOver::new(events.last(), &readings), &[])
-            .unwrap();
+        deck.step(
+            now,
+            HandedOver::new(events.last(), &readings),
+            &[],
+            &EmptyNavDb,
+        )
+        .unwrap();
         deck.engine_in_service()
     };
     let hour = Duration::from_secs(3_600);
@@ -283,7 +309,8 @@ fn a_hand_on_the_other_display_does_nothing_here() {
     let mut deck = Deck::default();
     let nothing = Readings::NONE;
     let handed = HandedOver::new(Events::new().last(), &nothing);
-    deck.step(Time::START.after(STEP), handed, &[hand]).unwrap();
+    deck.step(Time::START.after(STEP), handed, &[hand], &EmptyNavDb)
+        .unwrap();
     assert_eq!(first_label(&deck), "CAS");
 }
 
@@ -311,8 +338,13 @@ fn either_display_sets_the_altimeter_and_the_heading_while_it_has_power() {
             displays: &displays,
             ..Readings::NONE
         };
-        deck.step(now, HandedOver::new(events.last(), &readings), &hands)
-            .unwrap();
+        deck.step(
+            now,
+            HandedOver::new(events.last(), &readings),
+            &hands,
+            &EmptyNavDb,
+        )
+        .unwrap();
         assert_eq!(hundredths(&deck), after);
         let shown = deck.flight_display().unwrap().unit.shown();
         assert_eq!(shown.selected_heading, heading);
@@ -327,7 +359,8 @@ fn either_display_takes_a_finished_heading_and_altitude() {
         let mut selected = |act| {
             now = now.after(STEP);
             let handed = HandedOver::new(Events::new().last(), &Readings::NONE);
-            deck.step(now, handed, &[Hand { on, act }]).unwrap();
+            deck.step(now, handed, &[Hand { on, act }], &EmptyNavDb)
+                .unwrap();
             let shown = deck.flight_display().unwrap().unit.shown();
             (shown.selected_heading, shown.selected_altitude.feet)
         };
@@ -360,45 +393,11 @@ fn a_push_on_either_display_takes_the_present_heading() {
         let mut deck = Deck::default();
         let act = Act::PushHeading;
         let handed = HandedOver::new(Events::new().last(), &readings);
-        deck.step(now, handed, &[Hand { on, act }]).unwrap();
+        deck.step(now, handed, &[Hand { on, act }], &EmptyNavDb)
+            .unwrap();
         let shown = deck.flight_display().unwrap().unit.shown();
         assert_eq!(shown.selected_heading, 143, "{on:?}");
     }
-}
-
-/// [2: EIS-071]
-#[test]
-fn the_fuel_that_was_entered_outlives_the_power_of_its_display() {
-    let mut deck = Deck::default();
-    let events = Events::new();
-    let mut now = Time::START;
-    let mut with = |deck: &mut Deck, supply: f64, slots: &[u8]| {
-        now = now.after(STEP);
-        let report = Report {
-            supply: volts(supply),
-            ..Report::default()
-        };
-        let displays = [Message::measured(now, UnitKind::Display, 2, report)];
-        let readings = Readings {
-            displays: &displays,
-            ..Readings::NONE
-        };
-        let hands: std::vec::Vec<_> = slots
-            .iter()
-            .map(|slot| Hand {
-                on: Display::MultiFunction,
-                act: Act::Softkey(*slot),
-            })
-            .collect();
-        deck.step(now, HandedOver::new(events.last(), &readings), &hands)
-            .unwrap();
-        deck.multi_function_display().is_some()
-    };
-    // Engine, System, GAL REM, 53 GAL.
-    assert!(with(&mut deck, 28.0, &[1, 3, 8, 6]));
-    assert!(!with(&mut deck, 0.0, &[]));
-    assert!(with(&mut deck, 28.0, &[]));
-    assert_eq!(deck.counted.fuel.remaining(), 53.0);
 }
 
 /// After an event the time that a key was held is not known.
@@ -414,7 +413,7 @@ fn an_event_lets_the_key_go_that_takes_back() {
             let hands: Vec<_> = acts.iter().map(|act| Hand { on, act: *act }).collect();
             let nothing = Readings::NONE;
             let handed = HandedOver::new(events.last(), &nothing);
-            deck.step(now, handed, &hands).unwrap();
+            deck.step(now, handed, &hands, &EmptyNavDb).unwrap();
             now
         };
         let at = work(&mut deck, &events, STEP, &[Act::LargeFms(3), Act::Clear]);
@@ -437,62 +436,9 @@ fn either_display_selects_the_altitude() {
         let events = Events::new();
         let handed = HandedOver::new(events.last(), &Readings::NONE);
         let now = Time::START.after(STEP);
-        deck.step(now, handed, &acts.map(|act| Hand { on, act }))
+        deck.step(now, handed, &acts.map(|act| Hand { on, act }), &EmptyNavDb)
             .unwrap();
         let shown = deck.flight_display().unwrap().unit.shown();
         assert_eq!(shown.selected_altitude.feet, Some(2_800), "{on:?}");
     }
-}
-
-/// [2: WPT-063]
-#[test]
-fn a_new_deck_gets_the_waypoints_that_are_not_temporary() {
-    let mut points = UserPoints::default();
-    for (name, is_temporary) in [("A", false), ("B", true)] {
-        assert!(points.add(UserPoint {
-            ident: Ident::new(name).unwrap(),
-            at: LatLon::new(1.0, 2.0),
-            comment: Comment::new("HOME").unwrap(),
-            is_temporary,
-        }));
-    }
-    let first = points.all()[0];
-    // Its name is taken.
-    assert!(!points.add(first));
-    let mut deck = Deck::default();
-    deck.take_user_points(&points);
-    assert_eq!(deck.user_points().all(), [first]);
-}
-
-/// [2: FPL-202]
-#[test]
-fn the_plan_is_lost_when_both_displays_are_dark() {
-    let mut deck = Deck::default();
-    let two_points = &crate::flight_plan::tests::two_points;
-    deck.counted.plan.change(two_points).unwrap();
-    let mut now = Time::START;
-    let legs = |deck: &Deck| deck.navigation().plan().legs().len();
-    let mut supply = |deck: &mut Deck, [flight, multi_function]: [f64; 2]| {
-        now = now.after(STEP);
-        let one = |number, value| {
-            let report = Report {
-                supply: volts(value),
-                ..Report::default()
-            };
-            Message::measured(now, UnitKind::Display, number, report)
-        };
-        let displays = [one(1, flight), one(2, multi_function)];
-        let readings = Readings {
-            displays: &displays,
-            ..Readings::NONE
-        };
-        let handed = HandedOver::new(Events::new().last(), &readings);
-        deck.step(now, handed, &[]).unwrap();
-    };
-    for one_is_dark in [[24.0, 24.0], [0.0, 24.0], [24.0, 0.0]] {
-        supply(&mut deck, one_is_dark);
-        assert_eq!(legs(&deck), 4, "{one_is_dark:?}");
-    }
-    supply(&mut deck, [0.0, 0.0]);
-    assert_eq!(legs(&deck), 0);
 }

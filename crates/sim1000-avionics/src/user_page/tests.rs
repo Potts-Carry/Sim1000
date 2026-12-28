@@ -5,6 +5,7 @@ extern crate std;
 use std::string::String;
 use std::vec::Vec;
 
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{
     Airframe, Display as Report, Message, Position, Quantity, Range, Reading,
 };
@@ -293,7 +294,9 @@ impl Whole {
             act,
         });
         let handed = HandedOver::new(Events::new().last(), &readings);
-        self.0.step(now, handed, hand.as_slice()).unwrap();
+        self.0
+            .step(now, handed, hand.as_slice(), &EmptyNavDb)
+            .unwrap();
     }
 
     fn page(&self) -> Option<UserPage> {

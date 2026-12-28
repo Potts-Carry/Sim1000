@@ -23,6 +23,7 @@ mod scroll_bar;
 #[cfg(test)]
 mod seen;
 mod softkeys;
+mod waypoint_sign;
 
 pub use error::FaceError;
 pub use flight_display::FlightFace;

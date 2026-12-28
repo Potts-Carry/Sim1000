@@ -49,4 +49,5 @@ pub mod user_page;
 pub mod user_points;
 pub mod utility;
 pub mod voices;
+pub mod waypoint;
 pub mod wind_box;

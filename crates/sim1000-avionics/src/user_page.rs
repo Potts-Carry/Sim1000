@@ -94,6 +94,31 @@ impl Entry {
         *letter = ORDER.get(to as usize).copied().unwrap_or(BLANK);
     }
 
+    /// The letters up to the cursor, without blanks.
+    pub(crate) fn begun(&self) -> Ident {
+        let mut begun = *self;
+        for letter in begun.letters.iter_mut().skip(self.place.saturating_add(1)) {
+            *letter = BLANK;
+        }
+        begun.ident()
+    }
+
+    /// Whether there is no letter at the cursor.
+    pub(crate) fn has_ended(&self) -> bool {
+        self.letters.get(self.place) == Some(&BLANK)
+    }
+
+    /// Fills in the letters behind the cursor with the rest of `ident`, which begins with those up to there.
+    /// None: there are none.
+    pub(crate) fn complete(&mut self, ident: Option<Ident>) {
+        let begun = self.begun();
+        let rest = ident.filter(|_| !self.has_ended()).unwrap_or_default();
+        let mut rest = rest.as_str().bytes().skip(begun.len());
+        for letter in self.letters.iter_mut().skip(self.place.saturating_add(1)) {
+            *letter = rest.next().unwrap_or(BLANK);
+        }
+    }
+
     /// The name without its blanks.
     pub(crate) fn ident(&self) -> Ident {
         let mut joined = [BLANK; LETTERS];

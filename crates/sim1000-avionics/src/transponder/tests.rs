@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 extern crate std;
 
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{Display as Supply, Failure, Message, Range, Reading, Volts};
 use avionics_base::step::{Events, HandedOver, Happening, Of};
 use avionics_base::time::STEP;
@@ -110,7 +111,7 @@ impl Flight {
             ..Readings::NONE
         };
         let handed = HandedOver::new(self.events.last(), &readings);
-        self.deck.step(now, handed, hands).unwrap();
+        self.deck.step(now, handed, hands, &EmptyNavDb).unwrap();
         if let Some(squawk) = self.deck.squawks() {
             self.asked.push(squawk);
             if self.obeys {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::Transponder;
 use avionics_base::transponder::{Code, Mode};
 
@@ -30,8 +31,8 @@ fn a_copy_has_every_part_of_the_deck() {
         on: Display::Flight,
         act: Act::AltimeterSetting(1),
     };
-    deck.step(now, HandedOver::new(events.last(), &readings), &[turn])
-        .unwrap();
+    let handed = HandedOver::new(events.last(), &readings);
+    deck.step(now, handed, &[turn], &EmptyNavDb).unwrap();
     deck.set_engine_in_service(Duration::from_secs(60));
     deck.set_variation(Variation(|_| Some(2.0)));
     let mut points = Box::<UserPoints>::default();

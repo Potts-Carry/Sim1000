@@ -4,6 +4,7 @@
 
 use core::time::Duration;
 
+use avionics_base::navdata::NavDb;
 use avionics_base::readings::{Feet, PressureUnit, Readings, UnitKind};
 use avionics_base::step::{Clock, Event, Gate, HandedOver, Happening, OtherNumber, StepError};
 use avionics_base::time::Time;
@@ -24,7 +25,9 @@ use crate::softkeys::{Display, SoftkeysError};
 use crate::transponder;
 use crate::tuning::Tuning;
 use crate::unit::{self, Act, FlightUnit};
+use crate::user_page::here;
 use crate::user_points::UserPoints;
+use crate::waypoint::Index;
 
 /// What a hand does, and on which display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +36,21 @@ pub struct Hand {
     pub on: Display,
     /// What it does.
     pub act: Act,
+}
+
+/// What a step is given from outside. The deck keeps none of it.
+#[derive(Clone, Copy)]
+pub(crate) struct Given<'a> {
+    pub(crate) now: Time,
+    pub(crate) readings: &'a Readings<'a>,
+    pub(crate) database: &'a dyn NavDb,
+}
+
+impl<'a> Given<'a> {
+    /// Where the crew finds a waypoint, those nearest to the aircraft first.
+    pub(crate) fn index(&self, points: &'a UserPoints) -> Index<'a> {
+        Index::new(points, self.database, here(self.readings, self.now))
+    }
 }
 
 /// Why a step was not taken, or not wholly.
@@ -59,7 +77,7 @@ pub enum DeckError {
 }
 
 /// The units. A copy goes on as the original does, so a host that takes a flight back keeps copies. The
-/// flight plan and the waypoints of the crew make it large, some 150 kilobytes: keep it behind a pointer.
+/// flight plan and the waypoints of the crew make it large, some 160 kilobytes: keep it behind a pointer.
 /// Handed on by value it goes over the stack, so it is made there once, and all else is written where it
 /// lies: see [`copy_from`](Self::copy_from).
 #[derive(Debug, PartialEq, Default)]
@@ -149,8 +167,7 @@ fn dispatch_hands(
     tuning: &mut Tuning,
     counted: &mut Counted,
     hands: &[Hand],
-    now: Time,
-    readings: &Readings<'_>,
+    given: Given<'_>,
     left: &mut Option<(&mut FlightUnit, unit::FlightStep)>,
     right: &mut Option<(&mut MultiFunctionUnit, Result<(), DeckError>)>,
 ) {
@@ -163,7 +180,7 @@ fn dispatch_hands(
             continue;
         }
         if let Act::Radios(does) = hand.act {
-            tuning.work(hand.on, does, now);
+            tuning.work(hand.on, does, given.now);
             continue;
         }
         let to_flight = hand.on == Display::Flight
@@ -177,13 +194,13 @@ fn dispatch_hands(
             && let Some((unit, step)) = left.as_mut()
             && !is_in_vain(unit)
         {
-            unit.work_one(hand.act, now, readings, counted, step);
+            unit.work_one(hand.act, given, counted, step);
             tuning.go_by(unit.source());
         }
         if hand.on == Display::MultiFunction
             && let Some((unit, went)) = right.as_mut()
         {
-            *went = went.and(unit.work_one(hand.act, now, readings, counted));
+            *went = went.and(unit.work_one(hand.act, given, counted));
         }
     }
 }
@@ -274,7 +291,9 @@ impl Deck {
     }
 
     /// Goes on to `now`: with what the units of the aircraft say, handed over since the last event, and
-    /// with what the crew has done since the last step, the first of it first.
+    /// with what the crew has done since the last step, the first of it first. In the `database` it looks for
+    /// the waypoints that the crew enters; a flight plan has what it took from there and does not ask again.
+    /// The same flight needs the same database to go the same way.
     ///
     /// A display without power forgets what is its own and begins anew when the power is back. What a hand
     /// does on it is lost. The altimeter setting is that of the deck, and stays while either has power.
@@ -283,6 +302,7 @@ impl Deck {
         now: Time,
         handed: HandedOver<&Readings<'_>>,
         hands: &[Hand],
+        database: &dyn NavDb,
     ) -> Result<(), DeckError> {
         let readings = self.gate.take(handed)?;
         let tick = self.clock.tick(now)?;
@@ -291,13 +311,8 @@ impl Deck {
         self.counted.count(last, now, readings);
         let power = Display::ALL.map(|which| reach::has_power(readings, which.number(), now));
         let [flight, multi_function] = power;
-        if power == [false; 2] {
-            self.counted.plan.clear();
-            self.counted.points.lose_power();
-            self.altimeter = Altimeter::default();
-        }
-        if !flight && multi_function {
-            self.set_altimeter(hands);
+        if !flight {
+            self.go_without_flight_display(multi_function, hands);
         }
         let altitude = self.altitude(now, readings, flight);
         self.counted.plan.follow(now, readings, altitude);
@@ -330,8 +345,11 @@ impl Deck {
             &mut self.tuning,
             &mut self.counted,
             hands,
-            now,
-            readings,
+            Given {
+                now,
+                readings,
+                database,
+            },
             &mut left,
             &mut right,
         );
@@ -354,6 +372,18 @@ impl Deck {
             unit.tune(&self.tuning);
         }
         went
+    }
+
+    /// The altimeter setting is then in the hands of the other display, and without any the deck forgets what the crew
+    /// has entered.
+    fn go_without_flight_display(&mut self, has_other: bool, hands: &[Hand]) {
+        if has_other {
+            self.set_altimeter(hands);
+        } else {
+            self.counted.plan.clear();
+            self.counted.points.lose_power();
+            self.altimeter = Altimeter::default();
+        }
     }
 
     /// Does what `hands` do at the altimeter while the flight display is dark and the other one has power,

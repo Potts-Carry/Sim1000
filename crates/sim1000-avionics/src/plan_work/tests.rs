@@ -3,6 +3,7 @@
 extern crate std;
 
 mod displays;
+mod found;
 mod menu;
 
 use std::boxed::Box;
@@ -10,19 +11,21 @@ use std::string::String;
 use std::vec::Vec;
 
 use avionics_base::earth::LatLon;
-use avionics_base::navdata::PointKind;
+use avionics_base::navdata::{EmptyNavDb, NavDb, PointKind};
 use avionics_plan::PlanLeg;
 
 use super::*;
 use crate::flight_plan::LEGS;
 use crate::flight_plan::tests::two_points;
 use crate::plan_list::PlanList;
+use crate::user_points::UserPoints;
 
 /// The deck without its displays, and what one of them does.
 struct Tried {
     work: PlanWork,
     points: Box<UserPoints>,
     plan: Box<FlightPlan>,
+    database: Box<dyn NavDb>,
     here: Here,
 }
 
@@ -51,6 +54,7 @@ impl Tried {
             work,
             points,
             plan: Box::default(),
+            database: Box::new(EmptyNavDb),
             here: Here {
                 at: Some(LatLon::new(0.5, 0.0)),
             },
@@ -58,15 +62,18 @@ impl Tried {
     }
 
     fn large(&mut self, clicks: i8) {
-        self.work.large(clicks, self.plan.navigation());
+        let index = Index::new(&self.points, &*self.database, self.here.at);
+        self.work.large(clicks, self.plan.navigation(), index);
     }
 
     fn small(&mut self, clicks: i8) {
-        self.work.small(clicks, self.plan.navigation());
+        let index = Index::new(&self.points, &*self.database, self.here.at);
+        self.work.small(clicks, self.plan.navigation(), index);
     }
 
     fn enter(&mut self) {
-        self.work.enter(&mut self.points, &mut self.plan, self.here);
+        let (points, plan) = (&mut self.points, &mut self.plan);
+        self.work.enter(points, plan, &*self.database, self.here);
     }
 
     fn clear(&mut self) -> bool {
@@ -100,7 +107,7 @@ impl Tried {
     }
 
     fn window(&self) -> Option<PlanWindow> {
-        self.work.window(&self.points, NOWHERE, false)
+        self.work.window(NOWHERE, false)
     }
 
     fn asks(&self) -> Option<(PlanQuestion, bool)> {
@@ -223,19 +230,19 @@ fn a_waypoint_of_the_crew_comes_before_the_one_at_the_cursor() {
     let mut tried = Tried::new();
     tried.large(2);
     tried.small(1);
-    let Some(PlanWindow::Entry { entry, point, .. }) = tried.window() else {
+    let Some(PlanWindow::Entry { entry, found, .. }) = tried.window() else {
         panic!("{:?}", tried.window());
     };
-    assert_eq!((entry, point), (Entry::of(None), None));
-    // BARN, letter by letter.
-    for clicks in [2, 1, 18, 14] {
+    assert_eq!((entry, found), (Entry::of(None), None));
+    // The A behind the B brings the rest of BARN.
+    for clicks in [2, 1] {
         tried.small(clicks);
         tried.large(1);
     }
-    let Some(PlanWindow::Entry { point, .. }) = tried.window() else {
+    let Some(PlanWindow::Entry { found, .. }) = tried.window() else {
         panic!("{:?}", tried.window());
     };
-    assert_eq!(point.unwrap().ident, name("BARN"));
+    assert_eq!(found.unwrap().waypoint.ident, name("BARN"));
     tried.enter();
     assert_eq!(tried.window(), None);
     assert_eq!(tried.names(), ["AAAA", "ONE", "BARN", "TWO", "BBBB"]);
@@ -311,11 +318,7 @@ fn without_a_place_for_it_none_is_made() {
 fn the_way_to_the_waypoint_is_told_as_far_as_it_is_known() {
     let mut tried = Tried::new();
     tried.small(3);
-    let way = |tried: &Tried, at, east| match tried.work.window(
-        &tried.points,
-        (Here { at }, east),
-        false,
-    ) {
+    let way = |tried: &Tried, at, east| match tried.work.window((Here { at }, east), false) {
         Some(PlanWindow::Entry { way, .. }) => way,
         other => panic!("{other:?}"),
     };

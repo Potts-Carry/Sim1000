@@ -8,6 +8,7 @@
 //! Not here yet: the choice of another sensor, and most of what
 //! the softkeys do. Such a key is there and subdued, as one that does nothing now.
 
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{AltimeterSetting, Bearing, PressureUnit, Readings, UnitKind};
 use avionics_base::step::Tick;
 use avionics_base::time::Time;
@@ -18,7 +19,7 @@ use crate::airspeed_trend::AirspeedTrend;
 use crate::alerts_window::Alerts;
 use crate::altimeter::Altimeter;
 use crate::bearings::{self, Bearings};
-use crate::deck::DeckError;
+use crate::deck::{DeckError, Given};
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_display::{FlightDisplay, HeightUnit, Window};
 use crate::glideslope;
@@ -166,6 +167,8 @@ impl FlightUnit {
     /// What has come of the messages for a later time the crew reads and deletes here, and it sets the timer:
     /// both are `counted`, as is the flight plan.
     ///
+    /// There is no database here: the [deck](crate::deck::Deck::step) is given one for both displays.
+    ///
     /// There is an error only when a table in the build cannot be used. Everything else is up to date then
     /// too, and there are no softkeys or no menu.
     pub fn step(
@@ -176,8 +179,13 @@ impl FlightUnit {
         acts: impl IntoIterator<Item = Act>,
     ) -> Result<(), DeckError> {
         let mut step = self.begin_step(now);
+        let given = Given {
+            now,
+            readings,
+            database: &EmptyNavDb,
+        };
         for act in acts {
-            self.work_one(act, now, readings, counted, &mut step);
+            self.work_one(act, given, counted, &mut step);
         }
         self.finish_step(now, readings, counted, step)
     }
@@ -194,11 +202,11 @@ impl FlightUnit {
     pub(crate) fn work_one(
         &mut self,
         act: Act,
-        now: Time,
-        readings: &Readings<'_>,
+        given: Given<'_>,
         counted: &mut Counted,
         step: &mut FlightStep,
     ) {
+        let Given { now, readings, .. } = given;
         match act {
             Act::Softkey(slot) => {
                 step.keys = step.keys.and(self.press(slot, now, counted));
@@ -217,10 +225,10 @@ impl FlightUnit {
             Act::SmallAltitude(clicks) => self.turn_altitude(clicks, SMALL),
             Act::SelectAltitude(feet) => self.selected.select(feet),
             Act::LargeFms(_) | Act::SmallFms(_) | Act::PushFms => {
-                self.work_window(act, now, readings, counted);
+                self.work_window(act, given, counted);
             }
             Act::Enter | Act::Clear | Act::FlightPlan => {
-                self.work_window(act, now, readings, counted);
+                self.work_window(act, given, counted);
             }
             Act::Menu => step.menus = step.menus.and(self.open_menu(counted)),
             // There is no window yet in which this would do anything.
