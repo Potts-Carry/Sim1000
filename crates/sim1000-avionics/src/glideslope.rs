@@ -15,6 +15,11 @@ const TOWARDS: f64 = 107.0;
 pub enum Glideslope {
     /// How far the glideslope lies above the aircraft. One is the second dot.
     Above(f64),
+    /// At or beyond the scale stop on the given side.
+    AtStop {
+        /// True when the glideslope lies above the aircraft.
+        above: bool,
+    },
     /// None is received.
     Missing,
 }
@@ -31,9 +36,21 @@ pub(crate) fn beside(
     if !course.is_localizer || away > TOWARDS {
         return None;
     }
-    let heard = signal.filter(|signal| signal.hears_slope.known() == Some(true));
-    let above = heard.and_then(|signal| signal.slope.by.valid());
-    Some(above.map_or(Glideslope::Missing, |above| Glideslope::Above(above.0)))
+    let Some(slope) = signal
+        .filter(|signal| signal.hears_slope.known() == Some(true))
+        .map(|signal| signal.slope)
+    else {
+        return Some(Glideslope::Missing);
+    };
+    let Some(above) = slope.by.valid() else {
+        return Some(Glideslope::Missing);
+    };
+    if slope.is_least && above.0 != 0.0 {
+        return Some(Glideslope::AtStop {
+            above: above.0 > 0.0,
+        });
+    }
+    Some(Glideslope::Above(above.0))
 }
 
 #[cfg(test)]

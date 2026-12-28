@@ -73,3 +73,21 @@ fn a_localizer_without_a_glideslope_says_so() {
         assert_eq!(shown, Some(Glideslope::Missing), "{signal:?}");
     }
 }
+
+/// [2: PFD-245]
+#[test]
+fn a_glideslope_at_its_stop_reports_at_stop_unless_zero() {
+    for (raw, want) in [
+        (0.4, Glideslope::AtStop { above: true }),
+        (-0.4, Glideslope::AtStop { above: false }),
+        (0.0, Glideslope::Above(0.0)),
+    ] {
+        let mut signal = slope(raw);
+        signal.slope.is_least = true;
+        assert_eq!(
+            beside(&localizer(90), Some(signal), heading(90.0)),
+            Some(want),
+            "{raw}"
+        );
+    }
+}
