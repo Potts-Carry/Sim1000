@@ -20,6 +20,7 @@ pub mod flight_id;
 pub mod flight_plan;
 pub mod gauges;
 pub mod glideslope;
+pub mod integrity;
 mod leaning;
 pub mod menu;
 pub mod messages;

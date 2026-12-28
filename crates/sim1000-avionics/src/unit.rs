@@ -21,6 +21,7 @@ use crate::deck::DeckError;
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_display::{FlightDisplay, HeightUnit};
 use crate::glideslope;
+use crate::integrity::Watch;
 use crate::menu::MenusError;
 use crate::navigation_source::{Course, Courses, Source};
 use crate::navigation_status::NavigationStatus;
@@ -123,6 +124,7 @@ pub struct FlightUnit {
     references: References,
     transponder: Panel,
     wind: wind_box::Choice,
+    satellites: Watch,
 }
 
 impl FlightUnit {
@@ -149,6 +151,7 @@ impl FlightUnit {
             references: References::default(),
             transponder: Panel::default(),
             wind: wind_box::Choice::default(),
+            satellites: Watch::default(),
         }
     }
 
@@ -325,7 +328,11 @@ impl FlightUnit {
             at: here(readings, now),
         };
         let east = variation(readings, now).valid();
-        self.shown.navigation = NavigationStatus::of(&counted.plan, here, east);
+        let integrity = self.satellites.step(now, here.at.is_some());
+        self.shown.navigation = NavigationStatus {
+            integrity,
+            ..NavigationStatus::of(&counted.plan, here, east)
+        };
         if self.source() == Source::Satellites {
             self.shown.course = counted
                 .plan

@@ -11,6 +11,7 @@ use avionics_base::readings::{Bearing, Degrees};
 use avionics_plan::Here;
 
 use crate::flight_plan::{FlightPlan, Navigation};
+use crate::integrity::Integrity;
 
 /// What is flown now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,10 +42,13 @@ pub struct NavigationStatus {
     pub ahead: Ahead,
     /// Whether the position is only reckoned.
     pub dead_reckoning: bool,
+    /// What there is to say of the position from the satellites, beside the compass.
+    pub integrity: Integrity,
 }
 
 impl NavigationStatus {
-    /// What there is to say with the aircraft `here`, where magnetic north lies `east` of true north.
+    /// What there is to say with the aircraft `here`, where magnetic north lies `east` of true north. Of the
+    /// position it says nothing: that takes a memory, which the unit has.
     pub(crate) fn of(plan: &FlightPlan, here: Here, east: Option<Degrees>) -> Self {
         let navigation = plan.navigation();
         let figures = navigation.to_active(here).unwrap_or_default();
@@ -56,6 +60,7 @@ impl NavigationStatus {
                 bearing: bearing.map(|(deg, east)| Bearing(wrap_360(deg - east.0))),
             },
             dead_reckoning: false,
+            integrity: Integrity::default(),
         }
     }
 }

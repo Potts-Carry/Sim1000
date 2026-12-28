@@ -63,6 +63,9 @@ pub const RANGE_GREEN: Rgba8 = Rgba8::rgb(76, 131, 60);
 pub const RANGE_AMBER: Rgba8 = Rgba8::rgb(251, 216, 80);
 /// What is not certain.
 pub const AMBER: Rgba8 = Rgba8::rgb(250, 224, 74);
+/// The ground of the sign that the position from the satellites is there again, measured in
+/// 02177-03b#fig-2-52.
+pub const INTEGRITY: Rgba8 = Rgba8::rgb(55, 57, 54);
 /// A frequency that no knob changes now.
 pub const IDLE: Rgba8 = Rgba8::rgb(118, 116, 118);
 /// The names of the figures in a bar.
