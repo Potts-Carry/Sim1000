@@ -83,11 +83,13 @@ impl FlightPlan {
     ///
     /// The course that was shown stays the figure, and is told by the magnetic north of the waypoint from then
     /// on, so that the bar can move: 02177-03b#s2-1-obs-mode. One that the plan follows since the crew has
-    /// selected it is there already, and does not turn with the place of the aircraft.
+    /// selected it is there already, and does not turn with the place of the aircraft. In the turn onto the next
+    /// leg the course of that is shown.
     pub(crate) fn press(&mut self) {
         if self.held().is_none() {
             if let Some(shown) = self.own_course() {
-                self.go_by(self.given_course().unwrap_or(shown));
+                let given = self.given_course().filter(|_| !self.turns_onward());
+                self.go_by(given.unwrap_or(shown));
             }
             return;
         }
@@ -98,6 +100,8 @@ impl FlightPlan {
             // activated with its end behind, and there the plan stays.
             if let Some(waypoint) = waypoint {
                 self.take_up_at(waypoint);
+                self.take_up();
+                self.stay_before_a_round(here);
             }
         } else {
             // Behind the last leg there is nothing to go on to: a course of the crew ends, and a plan that waits
@@ -127,6 +131,23 @@ impl FlightPlan {
         };
         if let Some(course) = self.selected().and_then(|_| straight()) {
             self.go_by(course.degrees());
+        }
+    }
+
+    /// Goes back to the leg before, where the plan went on over legs that are behind to one that goes round the
+    /// point at which that leg ends, or climbs from there. The aircraft has not come to it: the plan stays on
+    /// the leg before until the aircraft comes to its end.
+    fn stay_before_a_round(&mut self, here: Here) {
+        let before = || {
+            let place = self.navigation.active_place()?;
+            let legs = self.navigation.plan().legs();
+            let (before, active) = (legs.get(place.checked_sub(1)?)?, legs.get(place)?);
+            let there = before.ends_at()?.at;
+            let leads_on = active.ends_at().is_some_and(|point| point.at != there);
+            (!leads_on).then(|| before.id())
+        };
+        if let Some(before) = before() {
+            carry_out(&mut self.navigation, &PlanCommand::Activate(before), &here).ok();
         }
     }
 

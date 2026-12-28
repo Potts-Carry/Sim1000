@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! The crew lets the plan go on far behind the waypoint that it was held at.
 
-use super::held::{approaches, course, hold, key, rounds};
+use avionics_base::legs::Path;
+
+use super::held::{approaches, course, hold, key, rounds, rounds_behind};
 use super::*;
 use crate::flight_plan::{Held, Variation};
 
@@ -100,4 +102,50 @@ fn a_hold_behind_the_waypoint_is_not_entered_from_afar() {
     hold(&mut flight);
     flight.step();
     assert_eq!((flight.goal(), course(&flight).held), ("DEPA", None));
+}
+
+/// Nor is it entered when more waypoints lie between, all of them behind.
+///
+/// [2: PFD-161 limit]
+#[test]
+fn a_hold_farther_on_is_not_entered_from_afar() {
+    let between = [fix("DEPX", 0.05), fix("DEPY", 0.07)];
+    for before in [&between[..1], &between] {
+        let mut flight = rounds_behind(before, Code::Hm);
+        flight.deck.set_variation(Variation(|_| Some(0.0)));
+        flight.says.east_deg = Some(0.0);
+        flight.step();
+        hold(&mut flight);
+        assert_eq!(flight.goal(), "DEPX");
+        flight.at = Some(LatLon::new(0.19, 0.0));
+        flight.step();
+        hold(&mut flight);
+        flight.step();
+        assert_eq!((flight.goal(), course(&flight).held), ("DEPA", None));
+        let path = flight
+            .deck
+            .navigation()
+            .active()
+            .unwrap()
+            .leg()
+            .leg()
+            .path();
+        assert!(!matches!(path, Path::Hold { .. }));
+    }
+}
+
+/// In the turn onto the next leg the course of that is shown, and that is the one that the crew takes over. It
+/// does not matter that the crew had selected one on the leg before.
+///
+/// [2: PFD-161]
+#[test]
+fn in_the_turn_the_course_that_is_shown_is_taken_over() {
+    let mut flight = held_at_one(&corner);
+    hold(&mut flight);
+    flight.fly_to_the_turn();
+    let shown = course(&flight).degrees;
+    assert_eq!(shown, Some(90));
+    hold(&mut flight);
+    let taken = course(&flight);
+    assert_eq!((taken.degrees, taken.held), (shown, Some(Held::ByCrew)));
 }

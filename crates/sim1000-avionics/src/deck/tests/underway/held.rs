@@ -377,6 +377,11 @@ fn at_the_missed_approach_point_the_plan_waits_for_the_crew() {
 
 /// North to DEPA and round there, with the inbound course to the north.
 pub(super) fn rounds(code: Code) -> Flight {
+    rounds_behind(&[], code)
+}
+
+/// The same with these waypoints before DEPA.
+pub(super) fn rounds_behind(before: &[NavPoint], code: Code) -> Flight {
     let there = fix("DEPA", 0.1);
     let given = Given {
         fix: Some(Fix {
@@ -393,7 +398,8 @@ pub(super) fn rounds(code: Code) -> Flight {
         point: Some(there.clone()),
     };
     let to = |point| ProcedureLeg::to(point, FixRole::Enroute);
-    let legs = [to(there), round, to(fix("DEPB", 0.3))];
+    let mut legs: Vec<_> = before.iter().cloned().map(to).collect();
+    legs.extend([to(there), round, to(fix("DEPB", 0.3))]);
     let departure = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
         two_points(plan, numbers)?;
         plan.load(made(ProcedureKind::Departure, "AAAA"), &legs, numbers)
