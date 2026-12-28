@@ -218,8 +218,13 @@ impl<O: Observation> Beside<O> {
         }
         self.is_aboard |= turn.seen.is_some();
         if self.is_aboard {
-            let room = MOST_HANDS.saturating_sub(self.changes.len());
-            self.changes.extend(turn.changes.into_iter().take(room));
+            for act in turn.changes {
+                if let Some(slot) = self.changes.iter_mut().find(|seen| same_dial(**seen, act)) {
+                    *slot = act;
+                } else if self.changes.len() < MOST_HANDS {
+                    self.changes.push(act);
+                }
+            }
         }
         self.step(turn.steps, turn.seen)
     }
@@ -291,6 +296,17 @@ impl<O: Observation> Beside<O> {
             self.last = seen;
         }
         result
+    }
+}
+
+/// Whether two simulator dial changes target the same last-write-wins dial.
+const fn same_dial(left: Act, right: Act) -> bool {
+    match (left, right) {
+        (Act::SelectAltimeter(_), Act::SelectAltimeter(_))
+        | (Act::SelectHeading(_), Act::SelectHeading(_))
+        | (Act::SelectAltitude(_), Act::SelectAltitude(_)) => true,
+        (Act::SelectCourse { nav: a, .. }, Act::SelectCourse { nav: b, .. }) => a == b,
+        _ => false,
     }
 }
 

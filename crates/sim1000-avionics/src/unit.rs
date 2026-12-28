@@ -48,11 +48,13 @@ pub enum Act {
     /// Turns the large ring of the knob for course and altimeter by so many clicks, to the right positive.
     AltimeterSetting(i8),
     /// Selects this altimeter setting as it is, for a simulator cockpit that reports finished values.
+    /// Clamped to the knob's range and retained as the canonical setting while shown in the active unit.
     SelectAltimeter(AltimeterSetting),
     /// Turns the small ring of the knob for course and altimeter by so many clicks of a degree, to the right
     /// positive.
     SelectedCourse(i8),
     /// Selects this magnetic course for a navigation radio (`1` or `2`), whole degrees `0..=360`.
+    /// Values with `degrees > 360` or `nav` outside `1..=2` change nothing; `0` and `360` are both north.
     SelectCourse {
         /// The navigation radio, counted from one.
         nav: u8,
