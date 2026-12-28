@@ -13,6 +13,8 @@ use crate::softkeys::Display;
 use crate::softkeys::levels::{Look, Softkey};
 use crate::unit::Act;
 
+mod vfr;
+
 /// The times of the requirements, in words of their own: a wrong one in the code is to be seen.
 const IDENTIFIES: Duration = Duration::from_secs(18);
 const REPLIES: Duration = Duration::from_millis(500);
@@ -199,8 +201,20 @@ fn visual_takes_its_code_at_once_and_gives_the_former_one_back() {
     flight.press(&[VFR]);
     assert_eq!(flight.codes(), [0o1200, 0o4521]);
     // Nobody knows a former code of one that begins with this one.
-    let mut flight = Flight::new();
-    flight.has.code = Reading::told(Code::VISUAL);
+    let mut flight = Flight {
+        deck: Deck::default(),
+        events: Events::new(),
+        now: Time::START,
+        has: readings::Transponder {
+            code: Reading::told(Code::VISUAL),
+            mode: Reading::told(Mode::Altitude),
+            ..readings::Transponder::default()
+        },
+        on_ground: Reading::told(false),
+        obeys: true,
+        volts: 28.0,
+        asked: Vec::new(),
+    };
     flight.press(&[]);
     flight.press(&[XPDR]);
     flight.press(&[VFR]);
