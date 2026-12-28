@@ -10,6 +10,7 @@ use sim1000_avionics::unit::Act;
 
 use super::*;
 
+mod flight_reset;
 mod held;
 mod new_flight;
 mod radios;
