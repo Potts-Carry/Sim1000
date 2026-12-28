@@ -119,6 +119,23 @@ impl<U> Place<U> {
     }
 }
 
+/// Either display sets the one altimeter and selects the one heading, altitude and course, which the
+/// unit of the flight display keeps.
+const fn is_shared_on_flight(act: Act) -> bool {
+    matches!(
+        act,
+        Act::AltimeterSetting(_)
+            | Act::SelectedCourse(_)
+            | Act::PushCourse
+            | Act::SelectedHeading(_)
+            | Act::PushHeading
+            | Act::SelectHeading(_)
+            | Act::LargeAltitude(_)
+            | Act::SmallAltitude(_)
+            | Act::SelectAltitude(_)
+    )
+}
+
 /// Whether the display of this number has power at `now`. Of one whose supply nobody knows it is not
 /// known that it has none.
 fn has_power(readings: &Readings<'_>, number: u8, now: Time) -> bool {
@@ -223,63 +240,59 @@ impl Deck {
         self.counted
             .utility
             .step(&tick, readings, flight || multi_function);
-        self.tune(now, readings, power, hands);
+        self.tuning.hear(now, readings, power);
         self.transponder.hear(now, readings);
-        // Either display sets the one altimeter and selects the one heading, altitude and course, which the
-        // unit of the flight display keeps.
-        let for_flight = |hand: &&Hand| match hand.on {
-            Display::Flight => true,
-            Display::MultiFunction => {
-                let is_shared = matches!(
-                    hand.act,
-                    Act::AltimeterSetting(_)
-                        | Act::SelectedCourse(_)
-                        | Act::PushCourse
-                        | Act::SelectedHeading(_)
-                        | Act::PushHeading
-                        | Act::SelectHeading(_)
-                        | Act::LargeAltitude(_)
-                        | Act::SmallAltitude(_)
-                        | Act::SelectAltitude(_)
-                );
-                multi_function && is_shared
+        let mut left = self.flight.next(flight, || FlightUnit::new(now)).map(|u| {
+            u.lend(self.transponder);
+            let step = u.begin_step(now);
+            (u, step)
+        });
+        let mut right = self
+            .multi_function
+            .next(multi_function, || MultiFunctionUnit::new(now))
+            .map(|u| {
+                let went = u.begin_step(now);
+                (u, went)
+            });
+        for hand in hands {
+            let works = match hand.on {
+                Display::Flight => flight,
+                Display::MultiFunction => multi_function,
+            };
+            if !works {
+                continue;
             }
-        };
+            if let Act::Radios(does) = hand.act {
+                self.tuning.work(hand.on, does, now);
+                continue;
+            }
+            let to_flight = hand.on == Display::Flight
+                || (hand.on == Display::MultiFunction && is_shared_on_flight(hand.act));
+            if to_flight && let Some((unit, step)) = &mut left {
+                unit.work_one(hand.act, now, readings, &mut self.counted, step);
+                self.tuning.go_by(unit.source());
+            }
+            if hand.on == Display::MultiFunction
+                && let Some((unit, went)) = &mut right
+            {
+                *went = went.and(unit.work_one(hand.act, now, readings, &mut self.counted));
+            }
+        }
         let mut went = Ok(());
-        if let Some(unit) = self.flight.next(flight, || FlightUnit::new(now)) {
-            let acts = hands.iter().filter(for_flight).map(|hand| hand.act);
-            unit.lend(self.transponder);
-            let step = unit.step(now, readings, &mut self.counted, acts);
+        if let Some((unit, step)) = left {
+            went = unit.finish_step(now, readings, &self.counted, step);
             unit.follow(&tick, readings);
             unit.show_plan(now, readings, &self.counted);
             self.transponder = unit.transponder();
             self.tuning.go_by(unit.source());
             unit.tune(&self.tuning);
-            went = step;
         }
-        let place = &mut self.multi_function;
-        if let Some(unit) = place.next(multi_function, || MultiFunctionUnit::new(now)) {
-            let on_it = hands
-                .iter()
-                .filter(|hand| hand.on == Display::MultiFunction);
-            went =
-                went.and(unit.step(now, readings, &mut self.counted, on_it.map(|hand| hand.act)));
+        if let Some((unit, mfd_went)) = right {
+            went = went.and(unit.finish_step(now, readings, &mut self.counted, mfd_went));
             unit.show_plan(now, readings, &self.counted);
             unit.tune(&self.tuning);
         }
         went
-    }
-
-    /// Tunes the radios by those `hands` whose display has `power`.
-    fn tune(&mut self, now: Time, readings: &Readings<'_>, power: [bool; 2], hands: &[Hand]) {
-        self.tuning.hear(now, readings, power);
-        for hand in hands {
-            let mut displays = Display::ALL.into_iter().zip(power);
-            let works = displays.any(|(which, power)| power && which == hand.on);
-            if let (Act::Radios(does), true) = (hand.act, works) {
-                self.tuning.work(hand.on, does, now);
-            }
-        }
     }
 
     /// What the last step asks of the radios. Only a hand on a knob or a transfer key makes it ask. A

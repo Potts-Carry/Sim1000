@@ -382,3 +382,55 @@ fn a_localizer_has_an_odd_tenth_below_112() {
     assert!(is_localizer(Some(Kilohertz(108_099.9))));
     assert!(!is_localizer(None));
 }
+
+/// Hands in one step execute in slice order: CDI then NAV transfer or push matches two steps,
+/// and push then CDI matches two steps.
+///
+/// [2: CNS-079] [2: PFD-121] [2: CNS-080]
+#[test]
+fn cdi_and_nav_radio_hands_execute_in_slice_order() {
+    let push = Act::Radios(crate::tuning::Hand::Push(crate::tuning::Kind::Nav));
+    let press = Act::Radios(crate::tuning::Hand::Press(crate::tuning::Kind::Nav));
+    let run = |start_on_nav2: bool, acts: &[Act], together: bool| {
+        let mut flight = Flight::new();
+        flight.work(&[]);
+        if start_on_nav2 {
+            flight.work(&[push]);
+        }
+        if together {
+            flight.work(acts);
+        } else {
+            for act in acts {
+                flight.work(&[*act]);
+            }
+        }
+        let asks: std::vec::Vec<_> = flight.deck.asks().map(|tune| tune.radio.number).collect();
+        (flight.radios()[0], asks)
+    };
+    let nav1 = (Which::First, Some(Which::First));
+    let nav2_box_nav1_sel = (Which::Second, Some(Which::First));
+    assert_eq!(
+        run(true, &[Act::Softkey(6), press], false),
+        (nav1, std::vec![1])
+    );
+    assert_eq!(
+        run(true, &[Act::Softkey(6), press], true),
+        (nav1, std::vec![1])
+    );
+    assert_eq!(
+        run(false, &[Act::Softkey(6), push], false),
+        (nav2_box_nav1_sel, std::vec![])
+    );
+    assert_eq!(
+        run(false, &[Act::Softkey(6), push], true),
+        (nav2_box_nav1_sel, std::vec![])
+    );
+    assert_eq!(
+        run(false, &[push, Act::Softkey(6)], false),
+        (nav1, std::vec![])
+    );
+    assert_eq!(
+        run(false, &[push, Act::Softkey(6)], true),
+        (nav1, std::vec![])
+    );
+}

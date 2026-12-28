@@ -105,41 +105,64 @@ impl MultiFunctionUnit {
         counted: &mut Counted,
         acts: impl IntoIterator<Item = Act>,
     ) -> Result<(), DeckError> {
+        let mut went = self.begin_step(now);
+        for act in acts {
+            went = went.and(self.work_one(act, now, readings, counted));
+        }
+        self.finish_step(now, readings, counted, went)
+    }
+
+    pub(crate) fn begin_step(&mut self, now: Time) -> Result<(), DeckError> {
         let mut went = self.begin(now);
         went = went.and(self.levels.advance(now).map_err(DeckError::from));
         self.close_window(now);
-        went = went.and(self.go_to_map(now));
-        for act in acts {
-            let done = match act {
-                Act::Softkey(slot) => self.press(slot, now, counted),
-                Act::LargeFms(clicks) => self.turn_large(clicks, now, counted),
-                Act::SmallFms(clicks) => self.turn_small(clicks, now, counted),
-                Act::Menu => self.open_menu(counted),
-                Act::Clear => {
-                    self.clear(now, counted);
-                    Ok(())
-                }
-                Act::ClearReleased => {
-                    self.let_go();
-                    Ok(())
-                }
-                Act::PushFms => {
-                    self.push();
-                    Ok(())
-                }
-                Act::Enter => {
-                    self.enter(now, readings, counted);
-                    Ok(())
-                }
-                Act::FlightPlan => self.turn_plan(now),
-                // The unit of the flight display takes the one, and the deck the other.
-                Act::AltimeterSetting(_) | Act::Radios(_) => Ok(()),
-                Act::SelectedHeading(_) | Act::PushHeading | Act::SelectHeading(_) => Ok(()),
-                Act::SelectedCourse(_) | Act::PushCourse => Ok(()),
-                Act::LargeAltitude(_) | Act::SmallAltitude(_) | Act::SelectAltitude(_) => Ok(()),
-            };
-            went = went.and(done);
+        went.and(self.go_to_map(now))
+    }
+
+    pub(crate) fn work_one(
+        &mut self,
+        act: Act,
+        now: Time,
+        readings: &Readings<'_>,
+        counted: &mut Counted,
+    ) -> Result<(), DeckError> {
+        match act {
+            Act::Softkey(slot) => self.press(slot, now, counted),
+            Act::LargeFms(clicks) => self.turn_large(clicks, now, counted),
+            Act::SmallFms(clicks) => self.turn_small(clicks, now, counted),
+            Act::Menu => self.open_menu(counted),
+            Act::Clear => {
+                self.clear(now, counted);
+                Ok(())
+            }
+            Act::ClearReleased => {
+                self.let_go();
+                Ok(())
+            }
+            Act::PushFms => {
+                self.push();
+                Ok(())
+            }
+            Act::Enter => {
+                self.enter(now, readings, counted);
+                Ok(())
+            }
+            Act::FlightPlan => self.turn_plan(now),
+            // The unit of the flight display takes the one, and the deck the other.
+            Act::AltimeterSetting(_) | Act::Radios(_) => Ok(()),
+            Act::SelectedHeading(_) | Act::PushHeading | Act::SelectHeading(_) => Ok(()),
+            Act::SelectedCourse(_) | Act::PushCourse => Ok(()),
+            Act::LargeAltitude(_) | Act::SmallAltitude(_) | Act::SelectAltitude(_) => Ok(()),
         }
+    }
+
+    pub(crate) fn finish_step(
+        &mut self,
+        now: Time,
+        readings: &Readings<'_>,
+        counted: &mut Counted,
+        mut went: Result<(), DeckError>,
+    ) -> Result<(), DeckError> {
         self.read(now, readings);
         let gauges = self.shown.engine.read(now, readings, counted);
         self.leaning.follow(&mut self.shown.engine);
