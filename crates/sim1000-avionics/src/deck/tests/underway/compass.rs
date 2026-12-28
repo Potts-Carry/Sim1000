@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use super::*;
-use crate::flight_plan::Phase;
+use crate::flight_plan::{FlightPlan, Phase};
 use crate::navigation_source::{Course, Leads};
 
 /// What the compass shows once the aircraft is `at` this place, so many degrees to the north and so many
@@ -108,27 +108,88 @@ fn without_an_active_leg_a_flight_is_enroute() {
 /// the flight until a position says otherwise.
 #[test]
 fn a_plan_that_is_new_begins_enroute() {
-    let mut flight = north();
-    assert_eq!(shown(&mut flight, 0.0, 0.0).phase, Some(Phase::Terminal));
-    flight.at = None;
-    flight.step();
-    let nowhere = Here::default();
-    let plan = &mut flight.deck.counted.plan;
-    plan.carry_out(&PlanCommand::Clear, nowhere).unwrap();
-    plan.change(&two_points).unwrap();
-    flight.activate(1);
     let phase = |flight: &mut Flight| {
         flight.step();
         let shown = flight.deck.flight_display().unwrap().unit.shown();
         shown.course.phase
     };
-    assert_eq!(phase(&mut flight), Some(Phase::Enroute));
+    let by_hand = |plan: &mut FlightPlan| {
+        let nowhere = Here::default();
+        plan.carry_out(&PlanCommand::Clear, nowhere).unwrap();
+    };
+    let without_power = |plan: &mut FlightPlan| plan.clear();
+    for clear in [by_hand, without_power] {
+        let mut flight = north();
+        assert_eq!(shown(&mut flight, 0.0, 0.0).phase, Some(Phase::Terminal));
+        flight.at = None;
+        flight.step();
+        let plan = &mut flight.deck.counted.plan;
+        clear(plan);
+        plan.change(&two_points).unwrap();
+        flight.activate(1);
+        assert_eq!(phase(&mut flight), Some(Phase::Enroute));
+    }
     let mut never_known = Flight::new(&[&two_points]);
     never_known.at = None;
     never_known.activate(1);
     assert_eq!(phase(&mut never_known), Some(Phase::Enroute));
     never_known.at = Some(LatLon::new(0.0, 0.0));
     assert_eq!(phase(&mut never_known), Some(Phase::Terminal));
+}
+
+/// The scale widens and narrows with the way that is flown along a plan. A new plan begins with that of its
+/// phase, however near the aircraft still is.
+#[test]
+fn a_plan_that_is_new_has_a_scale_of_its_own() {
+    let from_there = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
+        plan.set_origin(airport("CCCC", 0.5), numbers)?;
+        plan.set_destination(airport("BBBB", 4.0), numbers)?;
+        plan.add(fix("TWO", 2.0), numbers)
+    };
+    let mut flight = north();
+    for north_nm in [30.5, 31.8] {
+        shown(&mut flight, north_nm / 60.0, 1.0);
+    }
+    let wide = shown(&mut flight, 31.9 / 60.0, 1.0).deviation.unwrap();
+    assert!((wide + 0.5).abs() < 0.01, "{wide}");
+    flight.at = None;
+    flight.step();
+    flight.deck.counted.plan.clear();
+    flight.deck.counted.plan.change(&from_there).unwrap();
+    flight.activate(1);
+    let there = shown(&mut flight, 32.0 / 60.0, 1.0);
+    assert_eq!(there.phase, Some(Phase::Terminal));
+    let narrow = there.deviation.unwrap();
+    assert!((narrow + 1.0).abs() < 0.01, "{narrow}");
+}
+
+/// The phase needs a place and no direction. It stays when the place is lost after that.
+#[test]
+fn the_phase_of_an_aircraft_that_tells_no_direction_stays_too() {
+    let mut flight = Flight::new(&[&two_points]);
+    flight.says.track_deg = None;
+    flight.at = None;
+    flight.activate(1);
+    let phases = [None, Some(LatLon::new(0.0, 0.0)), None].map(|at| {
+        flight.at = at;
+        flight.step();
+        flight
+            .deck
+            .flight_display()
+            .unwrap()
+            .unit
+            .shown()
+            .course
+            .phase
+    });
+    assert_eq!(
+        phases,
+        [
+            Some(Phase::Enroute),
+            Some(Phase::Terminal),
+            Some(Phase::Terminal)
+        ]
+    );
 }
 
 /// Behind the waypoint from which it is flown.

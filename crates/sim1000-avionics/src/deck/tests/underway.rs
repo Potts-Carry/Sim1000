@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 mod activate_past_end;
 mod altitude_without_pfd;
+mod at_once;
 mod compass;
 mod data_bar;
 mod entered;
@@ -133,7 +134,11 @@ impl Flight {
 
     /// Takes a step in which this is done on the flight display.
     fn work(&mut self, acts: &[Act]) {
-        let on = Display::Flight;
+        self.work_on(Display::Flight, acts);
+    }
+
+    /// Takes a step in which this is done on `on`.
+    fn work_on(&mut self, on: Display, acts: &[Act]) {
         let hands: Vec<_> = acts.iter().map(|act| Hand { on, act: *act }).collect();
         self.now = self.now.after(STEP);
         let (now, deck, last) = (self.now, &mut self.deck, self.events.last());
