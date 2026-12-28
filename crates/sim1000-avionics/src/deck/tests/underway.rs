@@ -5,6 +5,7 @@ mod compass;
 mod held;
 mod phases;
 mod status_box;
+mod turned_round;
 
 use std::borrow::ToOwned;
 use std::string::String;

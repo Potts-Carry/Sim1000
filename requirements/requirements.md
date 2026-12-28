@@ -1585,6 +1585,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | FPL-217 | 02177-03b#s5-5-deleting-a-stored-flight-plan | Catalog: softkey `Delete`, `CLR` or page menu `Delete Flight Plan`: `Delete flight plan XX?`, `OK` highlighted | std | sourced | medium |
 | FPL-218 | 02177-03b#s5-5-stored-flight-plan-functions | Page menu `Delete All`: `Delete all flight plans?`, `OK` highlighted; not available in flight | std | sourced | medium |
 | FPL-219 | 02177-03b#s5-5-changing-a-flight-plan-comment-name | The comment (name) of a plan is edited in its field at the top of the list, on the PFD and the MFD | std | sourced | medium |
+| FPL-220 | 02177-03b#s5-5-inverting-the-active-flight-plan | After `Invert Flight Plan` the leg becomes active that leads back from the waypoint that was flown to; while no leg was active, the first one. A direct course to a point outside the plan goes on. | std | assumed | medium |
 | VNV-001 | 02177-03b#s5-5-direct-to-navigation | Vertical navigation uses barometric altitude, not GPS altitude, and serves cruise and descent | std | sourced | medium |
 | VNV-002 | 02177-03b#s5-5-flight-plan-waypoint-constraints | A VNV direct-to to the FAF, an FPA set by hand for the FAF, or an altitude set by hand at the FAF switches the Transition to Approach (TTA) off | std | sourced | medium |
 | VNV-003 | 02177-03b#s5-5-altitude-constraints | Altitude constraints come from the navigation database or from the pilot and belong to a waypoint of the plan | std | sourced | medium |

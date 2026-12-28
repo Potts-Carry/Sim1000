@@ -10,7 +10,7 @@ fn ident(name: &str) -> Ident {
 }
 
 /// What the box shows after another step.
-fn shown(flight: &mut Flight) -> NavigationStatus {
+pub(super) fn shown(flight: &mut Flight) -> NavigationStatus {
     flight.step();
     flight
         .deck
@@ -107,7 +107,7 @@ fn a_leg_to_no_waypoint_is_not_told_as_another_one() {
     assert_eq!(shown(&mut flight).leg, None);
 }
 
-fn east_leg() -> Flight {
+pub(super) fn east_leg() -> Flight {
     let mut flight = Flight::new(&[&corner]);
     flight.deck.set_variation(Variation(|_| Some(0.0)));
     flight.says.east_deg = Some(0.0);
@@ -175,12 +175,4 @@ fn edits_before_the_active_leg_keep_the_flown_leg_name_and_bracket() {
         bracket(&flight),
         Some((None, line_of(&flight, "TWO").unwrap()))
     );
-
-    let mut flight = east_leg();
-    flight
-        .deck
-        .counted
-        .plan
-        .command_at(&PlanCommand::Invert, here);
-    expect_between(&mut flight);
 }

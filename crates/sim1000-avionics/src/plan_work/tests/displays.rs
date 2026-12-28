@@ -340,12 +340,11 @@ fn a_leg_is_activated_on_either_display() {
     assert!(is_active(&flown));
 }
 
-/// Inverting a flight plan with no active leg activates its first non-origin leg, while inverting
-/// with an active leg keeps that flown leg.
+/// Without an active leg the first one of the way back becomes active, and with one the leg behind it.
 ///
-/// [2: FPL-199]
+/// [2: FPL-199] [2: FPL-220]
 #[test]
-fn inverting_a_plan_without_an_active_leg_activates_it_through_deck_step() {
+fn a_plan_that_is_turned_round_becomes_active() {
     let mut points = UserPoints::default();
     assert!(points.make(name("B"), LatLon::new(1.0, 0.0)));
     assert!(points.make(name("C"), LatLon::new(2.0, 0.0)));
@@ -376,7 +375,7 @@ fn inverting_a_plan_without_an_active_leg_activates_it_through_deck_step() {
     assert_eq!(names(&flown), ["C", "B"]);
     assert_eq!(flown.deck.navigation().active_place(), Some(0));
 
-    // Inverting again while C is active keeps C as the active leg.
+    // Turned round again, C is the last point: nothing leads back from there.
     flown.work(on, &[Act::Menu, Act::LargeFms(1), Act::Enter, Act::Enter]);
     assert_eq!(names(&flown), ["B", "C"]);
     let goal = flown.deck.navigation().active().unwrap().leg().ends_at();

@@ -9,8 +9,8 @@
 use avionics_base::command::carry_out;
 use avionics_base::earth::LatLon;
 use avionics_plan::{
-    ActiveRemoved, DestinationLeg, Here, Inverting, MissedApproach, Part, PlanCommand, PlanRefusal,
-    PlanRules, ProcedureAirport, TurnedAirway, UnitNumber,
+    ActiveRemoved, DestinationLeg, Here, Inverting, MissedApproach, Part, PlanCommand, PlanLeg,
+    PlanRefusal, PlanRules, ProcedureAirport, TurnedAirway, UnitNumber,
 };
 
 pub(crate) mod held;
@@ -125,19 +125,26 @@ impl FlightPlan {
         if outcome.plan_changed {
             self.changes = self.changes.wrapping_add(1);
         }
-        if matches!(command, PlanCommand::Invert) && self.navigation.active().is_none() {
-            let first = self
-                .navigation
-                .plan()
-                .legs()
-                .iter()
-                .find(|leg| leg.part() != Part::Origin)
-                .map(|leg| leg.id());
-            if let Some(id) = first {
-                let _refused = carry_out(&mut self.navigation, &PlanCommand::Activate(id), &here);
-            }
+        if matches!(command, PlanCommand::Invert) {
+            self.fly_back(here);
         }
         Ok(outcome.plan_changed)
+    }
+
+    /// Activates the plan that was turned round just now. The guide wants that for the way back to where
+    /// the flight began, and does not say with which leg: the one that leads back from the point that was
+    /// flown to, and the first one while none was. Basis: assumed.
+    fn fly_back(&mut self, here: Here) {
+        let legs = self.navigation.plan().legs();
+        let next = match (self.navigation.active_place(), self.navigation.active()) {
+            (Some(goal), _) => legs.get(goal.saturating_add(1)),
+            // Direct to a point outside the plan.
+            (None, Some(_)) => None,
+            (None, None) => legs.iter().find(|leg| leg.part() != Part::Origin),
+        };
+        if let Some(id) = next.map(PlanLeg::id) {
+            carry_out(&mut self.navigation, &PlanCommand::Activate(id), &here).ok();
+        }
     }
 
     /// Takes everything out, and flies no leg any more.
