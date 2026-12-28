@@ -378,7 +378,8 @@ impl FlightUnit {
         };
         if let Some(khz) = goes_to(shown.course.source) {
             shown.course.retune(khz);
-            shown.glideslope = glideslope::beside(&shown.course, None, shown.heading);
+            // Whether there is a glideslope is not known before the radio is there.
+            shown.glideslope = None;
         }
         for pointer in &mut shown.bearings {
             if let Some(its) = *pointer
@@ -424,6 +425,8 @@ impl FlightUnit {
     fn centre_course(&mut self, now: Time, readings: &Readings<'_>, counted: &mut Counted) {
         match self.source() {
             Source::Satellites => counted.plan.centre(),
+            // While the radio goes to another station there is no needle, and what it hears is the one before.
+            Source::Radio(_) if self.shown.course.deviation.is_none() => {}
             Source::Radio(_) => self.courses.centre(now, readings),
         }
     }

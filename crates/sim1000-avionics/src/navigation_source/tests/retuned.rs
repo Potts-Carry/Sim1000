@@ -76,3 +76,37 @@ fn a_glideslope_goes_with_the_frequency_of_its_localizer() {
     assert!(!shown.is_localizer);
     assert_eq!((shown.deviation, glideslope(&flight)), (None, None));
 }
+
+/// Before the radio is there nobody knows whether the localizer has a glideslope.
+///
+/// [2: PFD-060 invalid]
+#[test]
+fn no_glideslope_is_missed_before_the_localizer_is_heard() {
+    let mut flight = Flight::by(on_radial(VOR, 90.0));
+    flight.standby = LOCALIZER;
+    flight.heading = Some(90.0);
+    flight.work(&[]);
+    let shown = flight.work(&[TRANSFER]);
+    let glideslope = |flight: &Flight| {
+        let flight = flight.deck.flight_display().unwrap();
+        flight.unit.shown().glideslope
+    };
+    assert!(shown.is_localizer);
+    assert_eq!(glideslope(&flight), None);
+    // There it hears one without a glideslope.
+    (flight.tuned, flight.standby) = ([LOCALIZER, VOR], VOR);
+    flight.signals = Vec::from([(1, on_localizer(LOCALIZER, 90.0, 0.2))]);
+    flight.work(&[]);
+    assert_eq!(glideslope(&flight), Some(Glideslope::Missing));
+}
+
+/// The knob does not turn the course to a station whose needle is gone already.
+///
+/// [2: PFD-116 invalid]
+#[test]
+fn a_push_does_not_go_by_the_station_before() {
+    let mut flight = Flight::by(on_radial(VOR, 10.0));
+    let before = flight.work(&[]).degrees;
+    flight.work(&[TRANSFER]);
+    assert_eq!(flight.work(&[Act::PushCourse]).degrees, before);
+}

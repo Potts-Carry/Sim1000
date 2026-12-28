@@ -75,7 +75,6 @@ impl Bearings {
     }
 }
 
-/// What the active flight-plan leg says. Without an active waypoint there are dashes and no pointer.
 /// A pointer to a station from whose frequency its radio goes away to `khz`.
 pub(crate) fn retuned(khz: u32, pointer: Pointer) -> Option<Pointer> {
     (!is_localizer(Some(Kilohertz(f64::from(khz))))).then_some(Pointer {
@@ -85,6 +84,7 @@ pub(crate) fn retuned(khz: u32, pointer: Pointer) -> Option<Pointer> {
     })
 }
 
+/// What the active flight-plan leg says. Without an active waypoint there are dashes and no pointer.
 fn by_satellites(now: Time, readings: &Readings<'_>, plan: &FlightPlan) -> Pointer {
     let navigation = plan.navigation();
     let name = navigation
