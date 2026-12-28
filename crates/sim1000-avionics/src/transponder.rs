@@ -123,6 +123,14 @@ impl Shared {
                 within(now, *at, if is_there { ON_ITS_WAY } else { PATIENCE })
             })
         });
+        if let Some(says) = says
+            && says.code != Code::VISUAL
+            && self
+                .asked
+                .is_none_or(|(asked, _)| asked.code.is_none() || asked.code == Some(says.code))
+        {
+            self.before = Some(says.code);
+        }
         let answers = self.answers();
         let identifies = |since: &Time| answers && within(now, *since, IDENTIFIES);
         self.identifies = self.identifies.filter(identifies);
