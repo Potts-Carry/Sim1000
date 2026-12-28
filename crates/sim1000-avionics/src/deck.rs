@@ -5,13 +5,14 @@
 use core::time::Duration;
 
 use avionics_base::navdata::NavDb;
-use avionics_base::readings::{Feet, PressureUnit, Readings, UnitKind};
+use avionics_base::readings::{Feet, Readings, UnitKind};
 use avionics_base::step::{Clock, Event, Gate, HandedOver, Happening, OtherNumber, StepError};
 use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 
 use crate::altimeter::Altimeter;
+use crate::crew_alerts::CrewAlerts;
 use crate::engine_strip::Counted;
 use crate::flight_display::HeightUnit;
 use crate::flight_plan::{Navigation, Turns, Variation};
@@ -28,6 +29,8 @@ use crate::unit::{self, Act, FlightUnit};
 use crate::user_page::here;
 use crate::user_points::UserPoints;
 use crate::waypoint::Index;
+
+mod hands;
 
 /// What a hand does, and on which display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,7 +71,7 @@ pub enum DeckError {
     /// The step was taken, and the multi-function display may have another page than it should.
     #[error(transparent)]
     Pages(#[from] PagesError),
-    /// The step was taken, and no engine gauge flashes.
+    /// The step was taken, and no engine gauge flashes and no crew alert goes by one.
     #[error(transparent)]
     Gauges(#[from] GaugesError),
     /// The step was taken, and there is no page menu.
@@ -140,71 +143,6 @@ impl<U> Place<U> {
     fn running(&self) -> Option<Running<'_, U>> {
         let steps = self.steps;
         self.unit.as_ref().map(|unit| Running { unit, steps })
-    }
-}
-
-/// Either display sets the one altimeter and selects the one heading, altitude and course, for which the
-/// unit of the flight display works. While that is dark the deck sets the altimeter itself.
-const fn is_shared_on_flight(act: Act) -> bool {
-    matches!(
-        act,
-        Act::AltimeterSetting(_)
-            | Act::SelectAltimeter(_)
-            | Act::SelectedCourse(_)
-            | Act::SelectCourse { .. }
-            | Act::PushCourse
-            | Act::SelectedHeading(_)
-            | Act::PushHeading
-            | Act::SelectHeading(_)
-            | Act::LargeAltitude(_)
-            | Act::SmallAltitude(_)
-            | Act::SelectAltitude(_)
-    )
-}
-
-/// Runs `hands` in slice order against whichever displays have power.
-fn dispatch_hands(
-    tuning: &mut Tuning,
-    counted: &mut Counted,
-    hands: &[Hand],
-    given: Given<'_>,
-    left: &mut Option<(&mut FlightUnit, unit::FlightStep)>,
-    right: &mut Option<(&mut MultiFunctionUnit, Result<(), DeckError>)>,
-) {
-    for hand in hands {
-        let works = match hand.on {
-            Display::Flight => left.is_some(),
-            Display::MultiFunction => right.is_some(),
-        };
-        if !works {
-            continue;
-        }
-        if let Act::Radios(does) = hand.act {
-            tuning.work(hand.on, does, given.now);
-            continue;
-        }
-        let to_flight = hand.on == Display::Flight
-            || (hand.on == Display::MultiFunction && is_shared_on_flight(hand.act));
-        // The radio that is the source hears the station before while it goes to another one.
-        let goes_away =
-            |source| matches!(source, Source::Radio(which) if tuning.goes_to(which).is_some());
-        let is_in_vain =
-            |unit: &FlightUnit| matches!(hand.act, Act::PushCourse) && goes_away(unit.source());
-        if to_flight
-            && let Some((unit, step)) = left.as_mut()
-            && !is_in_vain(unit)
-        {
-            unit.work_one(hand.act, given, counted, step);
-            tuning.go_by(unit.source());
-        }
-        if hand.on == Display::MultiFunction
-            && let Some((unit, went)) = right.as_mut()
-        {
-            *went = went.and(unit.work_one(hand.act, given, counted));
-            if let Some((window, place)) = unit.take_loaded() {
-                tuning.load(window, place, given.now);
-            }
-        }
     }
 }
 
@@ -349,7 +287,7 @@ impl Deck {
             readings,
             database,
         };
-        dispatch_hands(
+        hands::dispatch(
             &mut self.tuning,
             &mut self.counted,
             hands,
@@ -358,9 +296,12 @@ impl Deck {
             &mut right,
         );
         self.tuning.finish(now, power);
-        let mut went = Ok(());
+        // After the hands: what the crew acknowledges is what it has seen.
+        let crew = &mut self.counted.crew;
+        let watched = crew.follow([last, now], readings, flight || multi_function);
+        let mut went = watched.map_err(DeckError::from);
         if let Some((unit, step)) = left {
-            went = unit.finish_step(now, readings, &self.counted, step);
+            went = went.and(unit.finish_step(now, readings, &self.counted, step));
             unit.follow(&tick, readings);
             unit.show_plan(given, &self.counted);
             self.transponder = unit.transponder();
@@ -387,19 +328,6 @@ impl Deck {
             self.counted.plan.clear();
             self.counted.points.lose_power();
             self.altimeter = Altimeter::default();
-        }
-    }
-
-    /// Does what `hands` do at the altimeter while the flight display is dark and the other one has power,
-    /// whose knob sets it too: 02177-03b#s1-2-pfd-mfd-controls. A finished setting stands for a knob of the
-    /// simulator, which is on neither bezel. A click is a hundredth of an inch, as on a flight display that
-    /// begins. Basis: assumed for the click.
-    fn set_altimeter(&mut self, hands: &[Hand]) {
-        for hand in hands {
-            let is_finished = matches!(hand.act, Act::SelectAltimeter(_));
-            if hand.on == Display::MultiFunction || is_finished {
-                self.altimeter.work(hand.act, PressureUnit::Inches);
-            }
         }
     }
 
@@ -460,6 +388,7 @@ impl Deck {
             unit.let_go();
         }
         self.transponder.forget();
+        self.counted.crew.alerts.forget();
         if let Some(unit) = &mut self.flight.unit {
             unit.forget();
         }
@@ -475,6 +404,12 @@ impl Deck {
     #[must_use]
     pub const fn navigation(&self) -> &Navigation {
         self.counted.plan.navigation()
+    }
+
+    /// The crew alerts. They are of the system and not of one display, and are gone when neither has power.
+    #[must_use]
+    pub const fn crew_alerts(&self) -> &CrewAlerts {
+        &self.counted.crew.alerts
     }
 
     /// The flight display, if it has power.

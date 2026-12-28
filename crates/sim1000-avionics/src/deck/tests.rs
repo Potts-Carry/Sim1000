@@ -3,6 +3,7 @@
 extern crate std;
 
 mod copy;
+mod crew_alerts;
 mod kept;
 mod underway;
 
