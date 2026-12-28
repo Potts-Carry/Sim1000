@@ -2593,6 +2593,7 @@ version = "0.1.0"
 dependencies = [
  "avionics-base",
  "avionics-xplane",
+ "cockpit-screen",
  "pollster",
  "sim-glass",
  "sim-glass-screen",
