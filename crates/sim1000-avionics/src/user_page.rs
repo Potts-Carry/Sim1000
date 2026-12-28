@@ -215,6 +215,17 @@ impl Work {
         self.fault = None;
     }
 
+    /// What is entered or asked and is not confirmed goes, and so does a notice, because something else opens
+    /// over the page. The cursor stays. Basis: assumed.
+    pub(crate) fn drop_unconfirmed(&mut self) {
+        let cursor = self.cursor.map(|cursor| WorkCursor {
+            entry: None,
+            ..cursor
+        });
+        self.leave();
+        self.cursor = cursor;
+    }
+
     /// Whether the knobs belong to the page.
     pub(crate) const fn has_cursor(&self) -> bool {
         self.cursor.is_some() || self.question.is_some() || self.fault.is_some()

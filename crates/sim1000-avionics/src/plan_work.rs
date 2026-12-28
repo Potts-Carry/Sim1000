@@ -113,6 +113,8 @@ pub enum PlanFault {
     UserPointExists,
     /// The database may have a waypoint with that identifier and cannot be read there, so none is made.
     DatabaseUnreadable,
+    /// Nobody knows where the aircraft is, from where a course would begin.
+    NoPosition,
     /// The plan does not allow it. The guide says so of a point that cannot be taken out; that it goes
     /// for one that cannot be put in too is assumed.
     Invalid,

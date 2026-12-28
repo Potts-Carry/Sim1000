@@ -118,6 +118,10 @@ impl Open {
             Origin::Plan(leg) => leg,
             Origin::Entered | Origin::Chosen => None,
         };
+        if around.here.at.is_none() {
+            self.over = Some(Over::Fault(PlanFault::NoPosition));
+            return true;
+        }
         let to = Destination {
             leg,
             point: waypoint.point(),

@@ -16,6 +16,7 @@ use crate::user_points::UserPoints;
 use crate::waypoint::tests::few;
 
 mod kept;
+mod worked;
 
 const BOTH: [Display; 2] = Display::ALL;
 
@@ -123,7 +124,7 @@ fn whole(name: &str, cursor: Cursor) -> (String, Cursor) {
 
 /// Pressed again the key closes it.
 ///
-/// [2: FPL-021] [2: SYS-037] [2: FPL-222]
+/// [2: FPL-021]
 #[test]
 fn its_key_opens_the_window_on_the_display_where_it_is_pressed() {
     for on in BOTH {
@@ -225,7 +226,7 @@ fn it_begins_with_the_waypoint_of_the_page() {
 /// The course begins where the aircraft was, on the great circle. Another one takes its place, and so does the same
 /// from another place.
 ///
-/// [2: FPL-022] [2: FPL-031] [2: FPL-036]
+/// [2: FPL-031] [2: FPL-036]
 #[test]
 fn the_second_time_it_is_confirmed_it_is_flown_from_here() {
     for on in BOTH {
@@ -266,13 +267,16 @@ fn the_second_time_it_is_confirmed_it_is_flown_from_here() {
     }
 }
 
-/// One of the database and one of the plan, both by their letters. The one outside the plan is the last.
+/// The one to which the plan leads now, and by their letters one of the database and another of the plan. The one
+/// outside the plan is the last.
 ///
-/// [2: FPL-025]
+/// [2: FPL-025] [2: SYS-037]
 #[test]
 fn a_waypoint_of_the_database_or_of_the_plan_is_entered() {
     for on in BOTH {
         let mut crew = Crew::along_the_corner(on);
+        crew.work(&[Act::DirectTo, Act::Enter, Act::Enter]);
+        assert_eq!(crew.goes(), (true, "ONE"));
         // K is the eleventh letter.
         crew.work(&[Act::DirectTo]);
         crew.letters(&[11]);

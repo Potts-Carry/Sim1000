@@ -69,19 +69,15 @@ pub(crate) fn draw(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWind
     button(canvas, hold, places.button, ("Hold?", false));
 }
 
-/// Draws the course: the figures that are entered, with the cursor on one of them, or else the bearing.
+/// Draws the course: the figures that are entered, with the cursor on one of them, or else those of the way
+/// straight there.
 fn course(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWindow) {
-    let shown = window
-        .way
-        .bearing
-        .and_then(|bearing| glass_instruments::whole_degrees(bearing.0 as f32));
-    let figures = match (&window.course, shown) {
+    let figures = match (&window.course, window.straight) {
         (Some(entry), _) => entry
             .figures
             .map(|figure| char::from(b'0'.saturating_add(figure))),
-        (None, Some(degrees)) => {
-            [100, 10, 1].map(|ten| char::from_digit(degrees as u32 / ten % 10, 10).unwrap_or('_'))
-        }
+        (None, Some(degrees)) => [100, 10, 1]
+            .map(|ten| char::from_digit(u32::from(degrees) / ten % 10, 10).unwrap_or('_')),
         (None, None) => ['_'; 3],
     };
     let is_here = window.cursor == Cursor::Course && !window.is_dark;

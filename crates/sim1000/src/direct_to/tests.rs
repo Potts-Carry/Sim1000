@@ -45,6 +45,7 @@ pub(crate) fn window() -> DirectWindow {
             distance_nm: Some(203.4),
             bearing: Some(Bearing(182.2)),
         },
+        straight: Some(177),
         course: None,
         over: None,
         menu: None,
@@ -83,12 +84,12 @@ fn has(seen: &[Seen], word: &str) -> bool {
     texts.any(|colour| all(seen, colour).iter().any(|it| it == word))
 }
 
-/// The course is the bearing while the crew has entered none.
+/// The course is that of the way straight there while the crew has entered none, and not the bearing.
 #[test]
 fn it_has_the_waypoint_the_way_there_and_the_course() {
     for seen in both(window()) {
         let cyan = joined(&seen, CYAN);
-        for part in ["LOGAN CO", "LINCOLN NE", "_____FT", "+0NM", "182\u{b0}"] {
+        for part in ["LOGAN CO", "LINCOLN NE", "_____FT", "+0NM", "177\u{b0}"] {
             assert!(cyan.contains(part), "{part} {cyan}");
         }
         // The whole identifier is under the cursor.
@@ -107,6 +108,7 @@ fn what_is_not_known_is_a_line() {
         search: Search::whole(None),
         found: None,
         way: Ahead::default(),
+        straight: None,
         ..window()
     };
     for seen in both(empty) {
@@ -153,7 +155,7 @@ fn the_cursor_stands_where_it_is() {
                 cursor: Cursor::Course,
                 ..base
             },
-            &["1", "8", "2"],
+            &["1", "7", "7"],
         ),
         (
             DirectWindow {
@@ -187,9 +189,9 @@ fn the_cursor_stands_where_it_is() {
     }
 }
 
-/// The figures of the crew stand where the bearing did, which still stands above them.
+/// The figures of the crew stand there then, and the bearing still stands above them.
 #[test]
-fn the_course_that_is_entered_takes_the_place_of_the_bearing() {
+fn the_course_that_is_entered_takes_the_place_of_the_other() {
     let entered = DirectWindow {
         cursor: Cursor::Activate,
         course: Some(CourseEntry {
@@ -201,7 +203,7 @@ fn the_course_that_is_entered_takes_the_place_of_the_bearing() {
     for seen in both(entered) {
         let cyan = joined(&seen, CYAN);
         assert!(
-            cyan.contains("095\u{b0}") && !cyan.contains("182"),
+            cyan.contains("095\u{b0}") && !cyan.contains("177"),
             "{cyan}"
         );
         assert!(joined(&seen, WHITE).contains("182\u{b0}"));
@@ -239,6 +241,7 @@ fn what_stands_over_the_window_takes_its_place() {
     let words = |window| both(window).map(|seen| all(&seen, WHITE));
     for (why, said) in [
         (PlanFault::Invalid, "Invalid flight plan modification"),
+        (PlanFault::NoPosition, "NO GPS POSITION"),
         (
             PlanFault::DatabaseUnreadable,
             "Navigation database cannot be read.",

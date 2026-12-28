@@ -56,6 +56,7 @@ impl MultiFunctionUnit {
         self.shown.menu = None;
         self.turned = None;
         self.plan.drop_unconfirmed();
+        self.user.drop_unconfirmed();
         self.direct.open(leg, page, &counted.plan, given.database);
     }
 

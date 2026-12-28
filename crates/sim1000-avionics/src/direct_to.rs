@@ -8,7 +8,6 @@
 use avionics_base::navdata::NavDb;
 use avionics_base::readings::Degrees;
 use avionics_plan::{Here, LegId};
-use avionics_systems::selected::SelectedHeading;
 
 use crate::deck::Given;
 use crate::engine_strip::Counted;
@@ -16,7 +15,7 @@ use crate::flight_plan::{Destination, FlightPlan};
 use crate::menu::{Menu, MenuOption};
 use crate::navigation_status::Ahead;
 use crate::plan_work::PlanFault;
-use crate::unit::{Act, variation};
+use crate::unit::Act;
 use crate::user_page::{Entry, here};
 use crate::user_points::UserPoints;
 use crate::waypoint::{Duplicates, Field, Found, Index, Search, Waypoint};
@@ -66,9 +65,11 @@ pub struct DirectWindow {
     pub search: Search,
     /// The waypoint.
     pub found: Option<Found>,
-    /// The way straight to it, or to the one that is highlighted among several. Its bearing is the course while
-    /// the crew has entered none.
+    /// The way straight to it, or to the one that is highlighted among several.
     pub way: Ahead,
+    /// The course with which that arrives there, in whole degrees from the magnetic north of the waypoint. It is
+    /// flown while the crew has entered none.
+    pub straight: Option<u16>,
     /// The course that the crew has entered.
     pub course: Option<CourseEntry>,
     /// What stands over it.
@@ -110,8 +111,6 @@ pub(crate) struct Around<'a> {
     pub(crate) plan: &'a mut FlightPlan,
     pub(crate) database: &'a dyn NavDb,
     pub(crate) here: Here,
-    /// How far magnetic north lies to the east of true north there.
-    pub(crate) east: Option<Degrees>,
 }
 
 impl<'a> Around<'a> {
@@ -125,7 +124,6 @@ impl<'a> Around<'a> {
             here: Here {
                 at: here(readings, now),
             },
-            east: variation(readings, now).valid(),
         }
     }
 
@@ -133,10 +131,9 @@ impl<'a> Around<'a> {
         Index::new(self.points, self.database, self.here.at)
     }
 
-    /// The great circle to the waypoint in whole degrees from magnetic north, as the window shows it.
+    /// The course of the great circle to the waypoint, as the window shows it.
     fn course_to(&self, found: Option<&Found>) -> Option<u16> {
-        let way = Ahead::straight(found?.waypoint.at, self.here, self.east);
-        SelectedHeading::next_to(way.bearing?).map(SelectedHeading::degrees)
+        self.plan.course_into(found?.waypoint.at, self.here.at?)
     }
 }
 
@@ -222,6 +219,7 @@ impl DirectTo {
             _ => open.found.map(|found| found.waypoint),
         };
         let way = to.map(|to| Ahead::straight(to.at, here, east));
+        let straight = || plan.course_into(to?.at, here.at?);
         let menu = open.has_menu.then(|| {
             let option = MenuOption {
                 label: CANCEL,
@@ -235,6 +233,7 @@ impl DirectTo {
             search: open.search,
             found: open.found,
             way: way.unwrap_or_default(),
+            straight: straight(),
             course: open.course,
             over: open.over,
             menu,

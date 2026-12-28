@@ -2,9 +2,11 @@
 // Copyright (C) 2026 Fang Luo
 //! A waypoint is flown to direct, whether it is in the plan or not.
 
-use avionics_base::earth::wrap_360;
+use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::navdata::NavPoint;
+use avionics_base::readings::Bearing;
 use avionics_plan::{Direct, Here, LegId, PlanCommand};
+use avionics_systems::selected::SelectedHeading;
 
 use super::FlightPlan;
 
@@ -45,6 +47,15 @@ impl FlightPlan {
     pub(crate) fn is_direct(&self) -> bool {
         let active = self.navigation.active();
         active.is_some_and(|active| active.direct().is_some()) && self.selected().is_none()
+    }
+
+    /// The course with which the great circle from the place `from` arrives at a waypoint, in whole degrees from
+    /// the magnetic north there, as a course of the crew counts. From far away it is another figure than the
+    /// bearing: 02177-03b#fig-5-38.
+    pub(crate) fn course_into(&self, waypoint: LatLon, from: LatLon) -> Option<u16> {
+        let back = waypoint.course_deg(from);
+        let magnetic = wrap_360(back + 180.0 - (self.variation.0)(waypoint)?);
+        SelectedHeading::next_to(Bearing(magnetic)).map(SelectedHeading::degrees)
     }
 
     /// Flies there from where the aircraft is `here`, on the great circle or on the `course` that the crew has

@@ -248,7 +248,7 @@ fn without_a_position_the_way_is_not_known() {
         crew.work(&[Act::Enter, Act::Enter]);
         assert_eq!(
             crew.window().unwrap().over,
-            Some(Over::Fault(PlanFault::Invalid))
+            Some(Over::Fault(PlanFault::NoPosition))
         );
         assert_eq!(crew.goes(), (false, "ONE"));
         crew.flight.at = Some(LatLon::new(0.03, 0.03));
