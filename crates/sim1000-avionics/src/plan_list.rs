@@ -191,10 +191,14 @@ impl<const LINES: usize> PlanList<LINES> {
         let plan = navigation.plan();
         let line_of = |place: usize| kinds(navigation).position(|kind| kind == Kind::Leg(place));
         let active = navigation.active_place().and_then(|place| {
-            let is_direct = navigation.active()?.direct().is_some();
-            let before = place.checked_sub(1).filter(|_| !is_direct);
+            let from = navigation.active()?.from_leg().and_then(|id| {
+                plan.legs()
+                    .iter()
+                    .position(|leg| leg.id() == id)
+                    .and_then(line_of)
+            });
             Some(ActiveLines {
-                from: before.and_then(line_of),
+                from,
                 to: line_of(place)?,
             })
         });

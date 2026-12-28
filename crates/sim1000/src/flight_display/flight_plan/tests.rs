@@ -198,6 +198,37 @@ fn the_bracket_goes_from_the_point_before_to_the_active_one() {
     assert_eq!(reach(&direct, MAGENTA), [top, foot]);
 }
 
+/// When the plan is inverted, the flown start leg can lie below the active line.
+///
+/// [2: FPL-047]
+#[test]
+fn the_bracket_runs_upward_when_its_start_lies_below_the_active_line() {
+    let [left, width, _] = PLACES.bracket;
+    let [_, half] = PLACES.head;
+    let plan = PlanList {
+        above: 0,
+        active: Some(ActiveLines {
+            from: Some(3),
+            to: 1,
+        }),
+        ..like_the_figure()
+    };
+    let seen = told(plan);
+    let top_middle = PLACES.first + PLACES.pitch;
+    let foot_middle = PLACES.first + 3.0 * PLACES.pitch;
+    assert_eq!(
+        reach(&seen, MAGENTA),
+        [top_middle - half, foot_middle + width / 2.0]
+    );
+    let stem = areas(&seen, MAGENTA).into_iter().find(|corners| {
+        corners.len() == 4
+            && (corners[0][0] - left).abs() < 0.01
+            && (corners[1][0] - (left + width)).abs() < 0.01
+            && corners[2][1] - corners[0][1] > PLACES.pitch
+    });
+    assert!(stem.is_some(), "expected positive-height vertical stem");
+}
+
 /// [2: FPL-044]
 #[test]
 fn the_thumb_goes_from_the_upper_to_the_lower_end_of_the_bar() {
