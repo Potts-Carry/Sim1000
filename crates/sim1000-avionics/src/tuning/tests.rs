@@ -11,6 +11,8 @@ use super::*;
 use crate::deck::{self, Deck};
 use crate::unit::Act;
 
+mod status;
+
 const LEFT: Display = Display::Flight;
 const RIGHT: Display = Display::MultiFunction;
 

@@ -117,7 +117,7 @@ fn talking_has_the_active_frequencies_at_the_left() {
     assert_eq!(rows(&seen, IDLE), [vec![], vec!["121.500"]]);
 }
 
-/// [2: CNS-050, CNS-074]
+/// [2: CNS-074]
 #[test]
 fn what_is_in_use_is_green_and_without_a_choice_nothing_is() {
     let (mut one, mut other) = (two_nav(), two_com());
@@ -148,7 +148,6 @@ fn the_box_and_the_arrow_stand_at_the_radio_that_is_tuned() {
     }
 }
 
-/// [2: CNS-054, CNS-055, CNS-056, CNS-075]
 #[test]
 fn a_sign_stands_in_the_place_of_the_arrow() {
     let signs = [
@@ -178,7 +177,6 @@ fn a_sign_stands_in_the_place_of_the_arrow() {
     assert_eq!(arrows(&seen, ROWS[0]), 0);
 }
 
-/// [2: CNS-059, CNS-078]
 #[test]
 fn the_volume_stands_in_the_place_of_the_frequency_on_standby() {
     let (mut one, mut two) = (two_nav(), two_com());
