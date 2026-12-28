@@ -129,6 +129,16 @@ fn the_setting_goes_over_to_the_unit_that_is_chosen() {
     assert_eq!(after(&acts).shown().height_unit, Default::default());
 }
 
+#[test]
+fn toggling_pressure_units_preserves_canonical_setting() {
+    for (clicks, expected) in [(0, 2_992), (-128, 2_600)] {
+        let mut acts = Vec::from([Act::AltimeterSetting(clicks); 9]);
+        // PFD Opt/Baro -> Baro -> HPA -> IN -> HPA -> IN.
+        acts.extend(keys(&[4, 6, 3, 2, 3, 2]));
+        assert_eq!(after(&acts).shown().altimeter, inches(expected), "{clicks}");
+    }
+}
+
 /// [2: SYS-198, PFD-044]
 #[test]
 fn the_standard_setting_goes_back_to_the_first_level() {

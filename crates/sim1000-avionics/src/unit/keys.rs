@@ -45,6 +45,7 @@ impl FlightUnit {
             INCHES_KEY => self.choose(PressureUnit::Inches),
             HECTOPASCALS_KEY => self.choose(PressureUnit::Hectopascals),
             STANDARD_KEY => {
+                self.altimeter = AltimeterSetting::Standard;
                 self.shown.altimeter = AltimeterSetting::Standard;
                 self.levels.close(now);
             }
