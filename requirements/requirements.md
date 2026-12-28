@@ -2800,6 +2800,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | ADD-305 | 02177-03b#activated | After the missed approach the approach is flown again with PROC, 'Activate Approach', ENT. | std | sourced | low |
 | ADD-306 | 02177-03b#activated | Another approach of the same airport: PROC, 'Select Approach', the approach, ENT, the transition, activate. | std | sourced | low |
 | ADD-307 | 02177-03b#activated | An approach at another airport: direct-to that airport first, then the approach. | std | sourced | low |
+| ADD-308 | 02177-03b#why-might-the-system-not-automatically-sequence-to-the-next | Activating a leg whose end is already behind the aircraft keeps that leg active until the aircraft crosses its end rather than skipping immediately to the next leg. | std | assumed | low |
 | ESP-001 | 02177-03b#s8-11 | Stability protection discourages flying past set attitude and airspeed limits by a servo force the pilot feels as resistance; it is no full envelope protection and does no recoveries. | std | sourced | high |
 | ESP-002 | 02177-03b#s8-11 | As long as the autopilot is engaged it does nothing. | std | sourced | high |
 | ESP-003 | 02177-03b#s8-11 | It works only above 200 feet AGL (from the GPS altitude) and is enabled by itself there. | std | sourced | high |
