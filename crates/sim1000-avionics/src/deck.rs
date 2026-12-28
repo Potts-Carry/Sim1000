@@ -276,8 +276,7 @@ impl Deck {
         self.counted
             .utility
             .step(&tick, readings, flight || multi_function);
-        let is_gap = tick.is_gap();
-        self.tuning.hear(now, readings, power, is_gap);
+        self.tuning.hear(now, readings, power);
         self.transponder.hear(now, readings);
         let mut left = self.flight.next(flight, || FlightUnit::new(now)).map(|u| {
             u.lend(self.transponder);
@@ -288,7 +287,7 @@ impl Deck {
             .multi_function
             .next(multi_function, || MultiFunctionUnit::new(now))
             .map(|u| {
-                let went = u.begin_step(now, is_gap);
+                let went = u.begin_step(now);
                 (u, went)
             });
         dispatch_hands(

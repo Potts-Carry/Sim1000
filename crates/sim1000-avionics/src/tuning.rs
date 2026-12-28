@@ -196,14 +196,8 @@ pub(crate) struct Tuning {
 }
 
 impl Tuning {
-    /// Goes on to what the radios say at `now`. A key is let go where a display has no `power` or after a gap.
-    pub(crate) fn hear(
-        &mut self,
-        now: Time,
-        readings: &Readings<'_>,
-        power: [bool; 2],
-        is_gap: bool,
-    ) {
+    /// Goes on to what the radios say at `now`. A key is let go where a display has no `power`.
+    pub(crate) fn hear(&mut self, now: Time, readings: &Readings<'_>, power: [bool; 2]) {
         for (pair, kind) in [
             (&mut self.com, UnitKind::Com),
             (&mut self.nav, UnitKind::Nav),
@@ -236,8 +230,6 @@ impl Tuning {
         for (held, power) in self.held.iter_mut().zip(power) {
             if !power {
                 *held = None;
-            } else if is_gap && held.is_some() {
-                *held = Some(now);
             }
         }
     }

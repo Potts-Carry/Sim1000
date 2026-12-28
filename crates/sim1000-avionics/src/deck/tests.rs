@@ -422,9 +422,7 @@ fn an_event_lets_the_key_go_that_takes_back() {
             deck.hear(&events.happen(at, Of::Deck, Happening::Rewind))
                 .unwrap();
         }
-        for _ in 0..(crate::multi_function_unit::HELD.as_micros() / STEP.as_micros()) {
-            work(&mut deck, &events, STEP, &[]);
-        }
+        work(&mut deck, &events, crate::multi_function_unit::HELD, &[]);
         let shown = deck.multi_function_display().unwrap().unit.shown();
         assert_eq!(shown.group == Group::Map, !happens);
     }

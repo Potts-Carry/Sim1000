@@ -105,20 +105,17 @@ impl MultiFunctionUnit {
         counted: &mut Counted,
         acts: impl IntoIterator<Item = Act>,
     ) -> Result<(), DeckError> {
-        let mut went = self.begin_step(now, false);
+        let mut went = self.begin_step(now);
         for act in acts {
             went = went.and(self.work_one(act, now, readings, counted));
         }
         self.finish_step(now, readings, counted, went)
     }
 
-    pub(crate) fn begin_step(&mut self, now: Time, is_gap: bool) -> Result<(), DeckError> {
+    pub(crate) fn begin_step(&mut self, now: Time) -> Result<(), DeckError> {
         let mut went = self.begin(now);
         went = went.and(self.levels.advance(now).map_err(DeckError::from));
         self.close_window(now);
-        if is_gap && self.clear_held.is_some() {
-            self.clear_held = Some(now);
-        }
         went
     }
 
