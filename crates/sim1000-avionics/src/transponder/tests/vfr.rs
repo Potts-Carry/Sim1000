@@ -104,3 +104,28 @@ fn refused_or_rewound_code_on_visual_does_not_overwrite_former_code() {
     rewound.press(&[BACK, VFR]);
     assert_eq!(rewound.codes(), [0o4521]);
 }
+
+/// The former code belongs to the flight in which it was set.
+///
+/// [2: CNS-132]
+#[test]
+fn a_new_flight_does_not_get_the_code_of_the_one_before() {
+    for begins in [false, true] {
+        let mut flight = Flight::new();
+        flight.press(&[XPDR, VFR]);
+        if begins {
+            flight.deck.new_flight();
+        }
+        flight.press(&[]);
+        flight.asked.clear();
+        flight.press(&[VFR]);
+        let former: &[u16] = if begins { &[] } else { &[0o4521] };
+        assert_eq!(flight.codes(), former);
+        // What the transponder has in the new flight is remembered as ever.
+        flight.has.code = Reading::told(code(0o6666));
+        flight.wait(PATIENCE);
+        flight.asked.clear();
+        flight.press(&[VFR, VFR]);
+        assert_eq!(flight.codes().last(), Some(&0o6666));
+    }
+}

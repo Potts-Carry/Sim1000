@@ -373,6 +373,7 @@ impl Deck {
 
     /// Resets flight-scoped state when a new flight begins, keeping power, engine hours, and user waypoints.
     pub fn new_flight(&mut self) {
+        self.transponder.new_flight();
         if let Some(unit) = &mut self.flight.unit {
             unit.new_flight();
         }
