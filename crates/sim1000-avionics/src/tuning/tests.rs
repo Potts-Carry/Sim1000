@@ -61,7 +61,16 @@ impl Flight {
         };
         let radios = self.radios.map(|(kind, number, [active, standby])| {
             let (active, standby) = (is(active), is(standby));
-            Message::measured(now, kind, number, Radio { active, standby })
+            Message::measured(
+                now,
+                kind,
+                number,
+                Radio {
+                    active,
+                    standby,
+                    ..Radio::default()
+                },
+            )
         });
         let supplies = [(1, self.volts[0]), (2, self.volts[1])].map(|(number, volts)| {
             let supply = Reading::<Volts>::measured(volts, Range::new(0.0, 40.0).unwrap());
@@ -349,6 +358,7 @@ fn a_frequency_is_named_by_whole_kilohertz() {
     let radio = |standby| Radio {
         active: Reading::measured(118_004.999_9, Range::new(1.0, 200_000.0).unwrap()),
         standby,
+        ..Radio::default()
     };
     let standby = Reading::measured(117_000.000_1, Range::new(1.0, 200_000.0).unwrap());
     assert_eq!(tuned(&radio(standby)), on(118_005, 117_000));

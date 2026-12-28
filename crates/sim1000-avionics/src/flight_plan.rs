@@ -10,7 +10,7 @@ use avionics_base::command::carry_out;
 use avionics_base::earth::LatLon;
 use avionics_plan::{
     ActiveRemoved, DestinationLeg, Here, Inverting, MissedApproach, PlanCommand, PlanRefusal,
-    PlanRules, ProcedureAirport, UnitNumber,
+    PlanRules, ProcedureAirport, TurnedAirway, UnitNumber,
 };
 
 pub(crate) mod held;
@@ -33,6 +33,7 @@ pub const RULES: PlanRules = PlanRules {
     // The guide says that the order is reversed, and nothing of procedures, which lead one way only.
     // Basis: assumed.
     inverting: Inverting::LeavesThemOut,
+    turned_airway: TurnedAirway::BecomesPoints,
     // A departure holds the origin. That an arrival and an approach hold the destination is assumed.
     procedure_airport: ProcedureAirport::AtTheEnd,
     // A new approach takes the place of the old one, and its missed approach goes with that. The guide says
