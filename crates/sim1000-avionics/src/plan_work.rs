@@ -159,6 +159,8 @@ pub(crate) struct PlanWork {
     has_cursor: bool,
     /// Where the crew has put the cursor. None before that, and where the plan has lost that leg.
     spot: Option<Spot>,
+    /// The line on which the entry was opened, which counts while there is one.
+    opened_at: Option<Spot>,
     step: Step,
     /// The menu of the window of the flight display. The other display has one for all its pages.
     menu: Option<Menu>,
@@ -257,7 +259,10 @@ impl PlanWork {
         let is_there = |spot: &Spot| spots(navigation).any(|one| one == *spot);
         let active = navigation.active_place();
         let active = active.and_then(|place| navigation.plan().legs().get(place));
-        self.spot
+        let is_entering = matches!(self.step, Step::Entry(_) | Step::Make(..));
+        let opened_at = self.opened_at.filter(|_| is_entering);
+        opened_at
+            .or(self.spot)
             .filter(is_there)
             .or_else(|| active.map(|leg| Spot::Leg(leg.id())))
             .or_else(|| spots(navigation).next())
@@ -284,7 +289,9 @@ impl PlanWork {
 
     /// Turns the small ring: it chooses the letter at the cursor of an entry. In the list the first click
     /// opens an empty entry and does nothing else. Basis of that: assumed, as with the window of the page groups.
-    pub(crate) fn small(&mut self, clicks: i8) {
+    ///
+    /// The entry belongs to the line on which it was opened, whichever leg becomes active meanwhile.
+    pub(crate) fn small(&mut self, clicks: i8, navigation: &Navigation) {
         if clicks == 0 || self.choose(clicks) || !self.has_cursor {
             return;
         }
@@ -293,6 +300,7 @@ impl PlanWork {
             Step::Nothing => {
                 let mut entry = Entry::of(None);
                 entry.turn(clicks.saturating_sub(clicks.signum()));
+                self.opened_at = self.spot(navigation);
                 self.step = Step::Entry(entry);
             }
             _ => {}
@@ -329,11 +337,12 @@ impl PlanWork {
             }
             return;
         }
+        let spot = self.spot(plan.navigation());
         match core::mem::take(&mut self.step) {
             Step::Entry(entry) => {
                 let ident = entry.ident();
                 if points.get(ident).is_some() {
-                    self.insert(ident, points, plan, here);
+                    self.insert(ident, spot, points, plan, here);
                 } else if !ident.is_empty() {
                     self.step = Step::Make(ident, true);
                 }
@@ -341,7 +350,7 @@ impl PlanWork {
             Step::Make(ident, true) => {
                 if let Some(at) = here.at {
                     match points.try_make(ident, at) {
-                        Ok(()) => self.insert(ident, points, plan, here),
+                        Ok(()) => self.insert(ident, spot, points, plan, here),
                         Err(MakeError::Full) => self.step = Step::Fault(PlanFault::UserPointsFull),
                         Err(MakeError::Exists) => {
                             self.step = Step::Fault(PlanFault::UserPointExists);
@@ -357,14 +366,21 @@ impl PlanWork {
         }
     }
 
-    /// Puts the waypoint of this name before the point at the cursor, which stays there.
-    fn insert(&mut self, ident: Ident, points: &UserPoints, plan: &mut FlightPlan, here: Here) {
+    /// Puts the waypoint of this name before the point at `spot`, where the cursor stays.
+    fn insert(
+        &mut self,
+        ident: Ident,
+        spot: Option<Spot>,
+        points: &UserPoints,
+        plan: &mut FlightPlan,
+        here: Here,
+    ) {
         let Some(point) = points.get(ident) else {
             return;
         };
         // It stays also where the crew has not turned it yet, or it would be on the new point in an empty plan.
-        self.spot = self.spot(plan.navigation());
-        let before = match self.spot {
+        self.spot = spot;
+        let before = match spot {
             Some(Spot::Leg(id)) => Some(id),
             Some(Spot::Room) | None => None,
         };

@@ -386,7 +386,7 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             _ if self.plan.is_working() && self.shown.menu.is_none() => {
-                self.plan.small(clicks);
+                self.plan.small(clicks, counted.plan.navigation());
                 Ok(())
             }
             _ => self.turn(clicks, now, Self::go_to_page),

@@ -286,7 +286,7 @@ impl FlightUnit {
                 self.alerts.turn(clicks, utility.messages());
             }
             Act::SmallFms(clicks) => {
-                self.plan.small(clicks);
+                self.plan.small(clicks, counted.plan.navigation());
                 self.references.turn(clicks, utility);
                 self.alerts.turn(clicks, utility.messages());
             }

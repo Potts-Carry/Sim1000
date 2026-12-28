@@ -18,7 +18,7 @@ impl Tried {
 #[test]
 fn the_menu_offers_what_can_be_done_with_the_plan() {
     let mut tried = Tried::new();
-    tried.work.small(1);
+    tried.small(1);
     tried.open_menu();
     // What was being entered is gone.
     assert_eq!(
@@ -40,7 +40,7 @@ fn the_menu_offers_what_can_be_done_with_the_plan() {
         (tried.chosen(), tried.at()),
         (Some("Invert Flight Plan"), String::from("AAAA"))
     );
-    tried.work.small(-1);
+    tried.small(-1);
     assert_eq!(tried.chosen(), Some("Delete Flight Plan"));
     // It closes alone.
     assert!(tried.clear());
