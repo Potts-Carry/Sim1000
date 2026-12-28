@@ -108,6 +108,29 @@ fn the_knob_turns_the_setting_and_the_altitude_goes_with_it() {
     }
 }
 
+/// The keys choose how the setting is displayed, and nothing else.
+///
+/// [2: SYS-196, SYS-197]
+#[test]
+fn the_unit_of_the_setting_does_not_move_the_altitude() {
+    for clicks in [0, 5, 7] {
+        let mut acts = Vec::from([Act::AltimeterSetting(clicks)]);
+        let altitude = altitude_of(&after(&acts));
+        for slot in [4, 6, 3, 2] {
+            acts.push(Act::Softkey(slot));
+            assert_eq!(altitude_of(&after(&acts)), altitude, "{clicks} {slot}");
+        }
+    }
+    // A click in the other unit is a setting of its own.
+    let mut acts = keys(&[4, 6, 3]);
+    acts.push(Act::AltimeterSetting(-3));
+    // By the law of the standard atmosphere, with 29.92 inches for its pressure.
+    let ratio = 1_010.0 / (29.92 * 33.8639_f64);
+    let lower = 145_366.45 * (ratio.powf(0.190_284) - 1.0);
+    let altitude = altitude_of(&after(&acts));
+    assert!((altitude - 4_000.0 - lower).abs() < 0.1, "{altitude}");
+}
+
 /// [2: SYS-196, SYS-197]
 #[test]
 fn the_setting_goes_over_to_the_unit_that_is_chosen() {
