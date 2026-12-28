@@ -198,8 +198,7 @@ impl<O: Observation> Beside<O> {
     ///
     /// Before the sensors have said anything there is no aircraft to be in, and the deck stays dark. What
     /// they said before the clock was set is forgotten: it may be of another flight. So is what the crew has
-    /// done and the deck has not taken yet. The dials of the simulator still stand where they stood, and a new
-    /// flight begins with them.
+    /// done and the deck has not taken yet. The dials of the simulator still stand where they stood.
     pub fn go_on(
         &mut self,
         listen: impl FnOnce(&mut Pacer, &mut Events) -> Turn<O>,
@@ -222,7 +221,6 @@ impl<O: Observation> Beside<O> {
         if turn.is_new_flight {
             self.last = None;
             self.deck.new_flight();
-            self.changes.clone_from(&self.dials);
         }
         self.is_aboard |= turn.seen.is_some();
         self.step(turn.steps, turn.seen)

@@ -111,10 +111,15 @@ fn a_dial_that_rests_does_not_take_the_setting_of_the_display_back() {
     assert_eq!(beside.left().unwrap().unit.shown().selected_heading, 251);
 }
 
+/// The display keeps its power from one flight to the next, and with it what the crew has set on it.
 #[test]
-fn a_new_flight_begins_with_the_dials_as_they_stand() {
+fn a_new_flight_does_not_turn_the_settings_of_the_crew_back() {
     let (mut beside, micros) = flying();
-    push_changes(&mut beside, false, vec![Act::SelectAltitude(8_500)]);
+    push_changes(&mut beside, false, vec![Act::SelectHeading(250)]);
+    beside.take(Hand {
+        on: Display::Flight,
+        act: Act::SelectedHeading(1),
+    });
     hear(&mut beside, micros + 20_000, 20_000);
     let begin = |pacer: &mut Pacer, _: &mut Events| Turn {
         clock_set: None,
@@ -125,6 +130,5 @@ fn a_new_flight_begins_with_the_dials_as_they_stand() {
     };
     beside.go_on(begin).unwrap();
     hear(&mut beside, micros + 40_000, 20_000);
-    let altitude = beside.left().unwrap().unit.shown().selected_altitude;
-    assert_eq!(altitude.feet, Some(8_500));
+    assert_eq!(beside.left().unwrap().unit.shown().selected_heading, 251);
 }
