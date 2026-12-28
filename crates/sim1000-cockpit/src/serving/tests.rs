@@ -15,6 +15,8 @@ use sim_glass::UnitFrame;
 use super::*;
 use crate::Turn;
 
+mod leave;
+
 /// A radio to talk with, and nothing else.
 struct Talks([Message<Radio>; 1]);
 

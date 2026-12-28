@@ -102,7 +102,10 @@ impl<O: Observation, C: Camera> Serving<O, C> {
                 }
                 Heard::Left(place) => {
                     info!(place = place.0, "a cockpit has gone");
-                    self.beside.leave();
+                    if let Some((_, which)) = PLACES.into_iter().find(|(known, _)| *known == place)
+                    {
+                        self.beside.leave(which);
+                    }
                 }
                 Heard::Refused { greeting, reason } => {
                     let place = greeting.place;

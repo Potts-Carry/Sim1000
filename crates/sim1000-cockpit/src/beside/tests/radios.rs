@@ -125,7 +125,36 @@ fn a_cockpit_that_ends_lets_its_keys_go() {
     talking.work(PRESS);
     assert_eq!(talking.asks(), 1, "it is held");
     talking.work(PRESS);
-    talking.0.leave();
+    talking.0.leave(Display::Flight);
+    assert_eq!(talking.asks(), 0);
+}
+
+#[test]
+fn leaving_one_display_keeps_keys_held_on_the_other() {
+    let mut talking = Talking::new();
+    let on = Display::MultiFunction;
+    talking.0.take(Hand {
+        on,
+        act: Act::Radios(PRESS),
+    });
+    talking.go_on(None);
+    talking.0.leave(Display::Flight);
+    talking.go_on(None);
+    talking.0.take(Hand {
+        on,
+        act: Act::Radios(RELEASE),
+    });
+    talking.go_on(None);
+    let [asked] = talking.0.asks() else {
+        panic!("{:?}", talking.0.asks());
+    };
+    assert!(asked.standby.is_some(), "right key stayed held");
+
+    talking.0.take(Hand {
+        on,
+        act: Act::Radios(PRESS),
+    });
+    talking.0.leave(on);
     assert_eq!(talking.asks(), 0);
 }
 

@@ -34,7 +34,8 @@ fn map_comes(lets_go: impl FnOnce(&mut Beside<Seen>)) -> bool {
 #[test]
 fn a_cockpit_that_ends_lets_the_key_go_that_takes_back() {
     assert!(map_comes(|_| {}));
-    assert!(!map_comes(Beside::leave));
+    assert!(!map_comes(|beside| beside.leave(Display::MultiFunction)));
+    assert!(map_comes(|beside| beside.leave(Display::Flight)));
 }
 
 /// However much there was to do in one step.
