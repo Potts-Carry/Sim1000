@@ -70,6 +70,15 @@ pub struct Course {
     pub held: Option<Held>,
 }
 
+impl Course {
+    /// Takes away what was heard on the frequency from which its radio goes away to `khz`.
+    pub(crate) fn retune(&mut self, khz: u32) {
+        self.is_localizer = is_localizer(Some(Kilohertz(f64::from(khz))));
+        self.deviation = None;
+        self.leads = None;
+    }
+}
+
 impl Default for Course {
     fn default() -> Self {
         Self {

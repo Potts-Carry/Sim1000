@@ -6,7 +6,7 @@
 
 use avionics_base::earth::wrap_360;
 use avionics_base::memory::Ident;
-use avionics_base::readings::{Heard, Readings};
+use avionics_base::readings::{Heard, Kilohertz, Readings};
 use avionics_base::time::Time;
 use avionics_plan::Here;
 
@@ -76,6 +76,15 @@ impl Bearings {
 }
 
 /// What the active flight-plan leg says. Without an active waypoint there are dashes and no pointer.
+/// A pointer to a station from whose frequency its radio goes away to `khz`.
+pub(crate) fn retuned(khz: u32, pointer: Pointer) -> Option<Pointer> {
+    (!is_localizer(Some(Kilohertz(f64::from(khz))))).then_some(Pointer {
+        name: Some(Name::Frequency(khz)),
+        to: None,
+        ..pointer
+    })
+}
+
 fn by_satellites(now: Time, readings: &Readings<'_>, plan: &FlightPlan) -> Pointer {
     let navigation = plan.navigation();
     let name = navigation

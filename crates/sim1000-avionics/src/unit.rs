@@ -16,7 +16,7 @@ use avionics_systems::selected::SelectedHeading;
 
 use crate::airspeed_trend::AirspeedTrend;
 use crate::alerts_window::Alerts;
-use crate::bearings::Bearings;
+use crate::bearings::{self, Bearings};
 use crate::deck::DeckError;
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_display::{FlightDisplay, HeightUnit};
@@ -371,6 +371,22 @@ impl FlightUnit {
     pub(crate) fn tune(&mut self, tuning: &Tuning) {
         let shown = &mut self.shown;
         tuning.show(&mut shown.navigation_radios, &mut shown.com_radios);
+        // A needle of the station before is not to stand beside the frequency of the next one.
+        let goes_to = |source| match source {
+            Source::Radio(which) => tuning.goes_to(which),
+            Source::Satellites => None,
+        };
+        if let Some(khz) = goes_to(shown.course.source) {
+            shown.course.retune(khz);
+            shown.glideslope = glideslope::beside(&shown.course, None, shown.heading);
+        }
+        for pointer in &mut shown.bearings {
+            if let Some(its) = *pointer
+                && let Some(khz) = goes_to(its.source)
+            {
+                *pointer = bearings::retuned(khz, its);
+            }
+        }
     }
 
     /// Takes over what the deck knows of the transponder.
