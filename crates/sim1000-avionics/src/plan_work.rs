@@ -205,6 +205,16 @@ impl PlanWork {
         is_told
     }
 
+    /// An entry goes with the line on which it was opened, once the other display has taken that out: its
+    /// waypoint has no place in the list any more. Basis: assumed.
+    pub(crate) fn lose_entry(&mut self, navigation: &Navigation) {
+        let is_entering = matches!(self.step, Step::Entry(_) | Step::Make(..));
+        let is_there = |line: Spot| spots(navigation).any(|spot| spot == line);
+        if is_entering && self.opened_at.is_some_and(|line| !is_there(line)) {
+            self.step = Step::Nothing;
+        }
+    }
+
     /// Whether the knobs belong to the list.
     pub(crate) const fn has_cursor(&self) -> bool {
         self.has_cursor
@@ -337,6 +347,8 @@ impl PlanWork {
             }
             return;
         }
+        // The other display may have been first in this step.
+        self.lose_entry(plan.navigation());
         let spot = self.spot(plan.navigation());
         match core::mem::take(&mut self.step) {
             Step::Entry(entry) => {

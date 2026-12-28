@@ -20,8 +20,16 @@ const ENTER_B: [Act; 2] = [Act::SmallFms(3), Act::Enter];
 
 impl Flown {
     fn new() -> Self {
+        Self::knowing(&["B"])
+    }
+
+    /// With waypoints of these names, one north of the other.
+    fn knowing(names: &[&str]) -> Self {
         let mut points = UserPoints::default();
-        assert!(points.make(name("B"), LatLon::new(1.6, 0.1)));
+        for (one, north) in names.iter().zip(0_u8..) {
+            let at = LatLon::new(1.6 + f64::from(north), 0.1);
+            assert!(points.make(name(one), at));
+        }
         let mut deck = Box::<Deck>::default();
         deck.take_user_points(&points);
         Self {
@@ -31,10 +39,15 @@ impl Flown {
     }
 
     fn work(&mut self, on: Display, acts: &[Act]) {
-        self.now = self.now.after(STEP);
         let hands: Vec<_> = acts.iter().map(|act| Hand { on, act: *act }).collect();
+        self.hands(&hands);
+    }
+
+    /// All of them in one step.
+    fn hands(&mut self, hands: &[Hand]) {
+        self.now = self.now.after(STEP);
         let handed = HandedOver::new(Events::new().last(), &Readings::NONE);
-        self.deck.step(self.now, handed, &hands).unwrap();
+        self.deck.step(self.now, handed, hands).unwrap();
     }
 
     fn points(&self) -> usize {
@@ -132,6 +145,46 @@ fn on_the_other_display_the_knob_is_pushed_first() {
     assert_eq!(flown.right(), [true, false, false]);
     flown.work(on, &[Act::SmallFms(2)]);
     assert_eq!(flown.right(), [false; 3]);
+}
+
+/// The waypoint would go in before the active leg otherwise, or before the first line without one, where nobody
+/// has put the cursor.
+///
+/// [2: FPL-088] [2: FPL-085]
+#[test]
+fn an_entry_goes_with_its_line_that_the_other_display_takes_out() {
+    let (left, right) = (Display::Flight, Display::MultiFunction);
+    let take_out = [
+        Act::LargeFms(-1),
+        Act::Clear,
+        Act::ClearReleased,
+        Act::Enter,
+    ];
+    for is_at_once in [false, true] {
+        for asked in [&[Act::SmallFms(2)][..], &[Act::SmallFms(5), Act::Enter]] {
+            let mut flown = Flown::knowing(&["A", "B", "C"]);
+            flown.work(left, &[Act::FlightPlan]);
+            for letter in [2, 3, 4] {
+                flown.work(left, &[Act::SmallFms(letter), Act::Enter]);
+            }
+            assert_eq!(flown.points(), 3);
+            // On the last of the three, a name that is known, and one that nobody knows.
+            flown.work(left, &[Act::LargeFms(-1)]);
+            flown.work(left, asked);
+            assert_eq!(flown.left(), [true; 3]);
+            flown.work(right, &[Act::FlightPlan, Act::PushFms, Act::LargeFms(3)]);
+            let taken = take_out.map(|act| Hand { on: right, act });
+            let sure = [Act::Enter, Act::Enter].map(|act| Hand { on: left, act });
+            if is_at_once {
+                flown.hands(&[&taken[..], &sure].concat());
+            } else {
+                flown.hands(&taken);
+                assert_eq!(flown.left(), [true, true, false]);
+                flown.hands(&sure);
+            }
+            assert_eq!((flown.left(), flown.points()), ([true, true, false], 2));
+        }
+    }
 }
 
 /// On the page the menu needs no cursor, and what it asks does not either.
