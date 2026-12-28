@@ -92,6 +92,28 @@ fn a_peak_is_found_when_the_exhaust_has_cooled_by_ten_degrees() {
     }
 }
 
+/// [2: EIS-076]
+#[test]
+fn a_new_flight_seeks_the_peaks_anew() {
+    let mut leaning = Leaning::default();
+    leaning.turn_assistance();
+    with(
+        &mut leaning,
+        THIRD.map(|exhaust| exhaust.map(|exhaust| exhaust + 100.0)),
+    );
+    assert_ne!(with(&mut leaning, THIRD).peaks, Some([None; 4]));
+    leaning.new_flight();
+    assert!(leaning.is_assisting());
+    let strip = with(&mut leaning, FIRST);
+    assert_eq!((selected(&strip), strip.peaks), (Some(1), Some([None; 4])));
+    // It does not turn it on, and a cylinder that was chosen stays.
+    let mut leaning = Leaning::default();
+    leaning.select_next(NonZeroU8::new(1));
+    leaning.new_flight();
+    assert!(!leaning.is_assisting());
+    assert_eq!(selected(&with(&mut leaning, THIRD)), Some(2));
+}
+
 /// [2: EIS-048 normal]
 #[test]
 fn the_assistance_ends_with_its_key_and_with_another_page() {

@@ -203,6 +203,11 @@ impl MultiFunctionUnit {
         }
     }
 
+    /// Forgets what was measured in the flight before.
+    pub(crate) fn new_flight(&mut self) {
+        self.leaning.new_flight();
+    }
+
     /// Shows what the radios are tuned to.
     pub(crate) fn tune(&mut self, tuning: &Tuning) {
         let shown = &mut self.shown;
@@ -226,8 +231,11 @@ impl MultiFunctionUnit {
         if let Some(entry) = Entry::of(key.label) {
             counted.fuel.enter(entry);
         }
+        // Time has closed the level with the key that ends the assistance, and its page is still there: the way
+        // back to that key is not to end it.
+        let is_way_back = self.leaning.is_assisting() && before == TOP;
         if let Kind::Level(to) = key.kind
-            && let Some(page) = page_after(before, to)
+            && let Some(page) = page_after(before, to).filter(|_| !is_way_back)
         {
             self.shown.engine.page = page;
             self.leaning.turn_to(page);
