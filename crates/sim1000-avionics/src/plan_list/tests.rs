@@ -248,6 +248,30 @@ fn the_key_opens_the_window_and_what_opens_another_closes_it() {
     assert!(!after(deck, now, 0.0, &[]));
 }
 
+/// [2: FPL-044]
+#[test]
+fn obs_mode_shows_course_in_active_plan_list_row() {
+    let mut plan = flying(Some(1));
+    let id = plan.navigation().plan().legs()[1].id();
+    let direct = avionics_plan::Direct {
+        course_deg: Some(100.0),
+        altitude: None,
+    };
+    plan.command_at(&PlanCommand::DirectTo { leg: id, direct }, HERE);
+    plan.command_at(&PlanCommand::Stop, HERE);
+    let list = list::<10>(&plan);
+    let active = list
+        .lines
+        .into_iter()
+        .flatten()
+        .find_map(|line| match line {
+            Line::Point(point) if point.stands == Stands::Active => Some(point),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(active.course, Some(89));
+}
+
 /// The page comes over every other one, also when a menu is open there, and goes back to it.
 ///
 /// [2: SYS-038] [2: FPL-041] [2: FPL-055]
