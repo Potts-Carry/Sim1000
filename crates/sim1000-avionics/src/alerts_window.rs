@@ -5,6 +5,7 @@
 //! Not here yet: every message but those that the crew has scheduled, and with that their order by weight
 //! and a list that is longer than its window.
 
+use crate::engine_strip::Counted;
 use crate::messages::{Came, MOST, Messages};
 use crate::softkeys::levels::{KeyState, Look, Row};
 
@@ -55,9 +56,11 @@ impl Alerts {
         }
     }
 
-    /// How the softkey stands. It is marked as long as there are messages, whether its window is open or not.
-    pub(crate) fn state(messages: &Messages) -> KeyState {
-        if messages.came().next().is_some() {
+    /// How the softkey stands. It is marked as long as there are messages or alerts for the crew, whether its
+    /// window is open or not.
+    pub(crate) fn state(counted: &Counted) -> KeyState {
+        let has_messages = counted.utility.messages().came().next().is_some();
+        if has_messages || counted.crew.alerts.all().next().is_some() {
             KeyState::Calls
         } else {
             KeyState::Ready

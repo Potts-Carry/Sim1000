@@ -83,6 +83,10 @@ ANN-334	the guide gives an alert for each tank and no limit; about 5 gallons for
 ANN-335	the guide names the alert and not its cause (looked at 02177-03b, 02177-03a, 02177-02a, 00352-00n and 00907-00b); that it tells of a battery that is used, and the amount, are ours
 ANN-336	the guide says that an alert is there until its cause is gone; the 5 seconds are ours and keep a value at its limit from ringing again and again; a voltage at the other limit is far from the first one, and both texts at once would contradict each other
 ANN-337	the guide says it of the alerts at the first power and not for how long that is; the sensors begin some seconds after the displays, and one that begins much later has something new to say; of a new flight, which only a simulator has, no guide says anything: it begins in an aircraft in another state, and the crew has not seen that come
+ANN-338	the guide shows a new advisory inverse and does not say what ends that; the softkey acknowledges everything else
+ANN-339	the guide orders the window by level first, so both kinds can alternate, and it speaks of one line; the pictures show one border only
+ANN-340	the guide does not say it; without it a new caution could come unseen
+ANN-341	the guide describes each label alone, and that a second press opens the window; the order follows the levels
 DBM-003	the table shows the text in a picture only; the meaning is our reading
 DBM-005	the guide says that data can be viewed until the disables date; that this text stands for that time is our reading
 WXR-111	the table says "Icing" where it describes these softkeys of the turbulence; read as turbulence

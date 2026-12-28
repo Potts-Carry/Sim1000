@@ -40,6 +40,10 @@ pub enum Look {
     Subdued,
     /// Dark letters on a light ground.
     Marked,
+    /// The colours of a warning.
+    Warning,
+    /// The colours of a caution.
+    Caution,
 }
 
 /// A softkey as it is shown.

@@ -8,6 +8,7 @@ use avionics_base::time::Time;
 use super::{Act, FlightUnit};
 use crate::alerts_window::{self, Alerts};
 use crate::bearings;
+use crate::crew_window;
 use crate::engine_strip::Counted;
 use crate::flight_plan::held;
 use crate::navigation_source::Source;
@@ -20,7 +21,6 @@ const METERS_KEY: &str = "Meters";
 const INCHES_KEY: &str = "IN";
 const HECTOPASCALS_KEY: &str = "HPA";
 const STANDARD_KEY: &str = "STD Baro";
-const MESSAGES_KEY: &str = "CAS";
 const SOURCE_KEY: &str = "CDI";
 
 impl FlightUnit {
@@ -41,6 +41,7 @@ impl FlightUnit {
             self.levels.close(now);
         }
         self.wind.press(self.levels.open(), key.label);
+        self.crew.press(key.label, &counted.crew.alerts);
         match key.label {
             INCHES_KEY => self.choose(PressureUnit::Inches),
             HECTOPASCALS_KEY => self.choose(PressureUnit::Hectopascals),
@@ -54,6 +55,7 @@ impl FlightUnit {
             SOURCE_KEY => self.courses.choose(),
             held::KEY => counted.plan.press(),
             label if bearings::KEYS.contains(&label) => self.bearings.press(label),
+            alerts_window::KEY if crew_window::acknowledge(&mut counted.crew.alerts) => {}
             alerts_window::KEY => {
                 self.references.close();
                 self.plan.leave();
@@ -89,6 +91,9 @@ impl FlightUnit {
         if let Some(state) = self.wind.state(self.levels.open(), key.label) {
             return state;
         }
+        if let Some(state) = self.crew.state(key.label, &counted.crew.alerts) {
+            return state;
+        }
         match (key.label, key.kind) {
             // Nothing that is an option is installed yet.
             _ if key.needs.is_some() => KeyState::Missing,
@@ -97,10 +102,8 @@ impl FlightUnit {
             (METERS_KEY, _) if self.shown.has_other_unit => KeyState::On,
             (STANDARD_KEY | SOURCE_KEY | METERS_KEY | speed_references::KEY, _) => KeyState::Ready,
             (label, _) if bearings::KEYS.contains(&label) => KeyState::Ready,
-            (alerts_window::KEY, _) => Alerts::state(counted.utility.messages()),
+            (alerts_window::KEY, _) => Alerts::state(counted),
             (held::KEY, _) => counted.plan.key(self.source() == Source::Satellites),
-            // It needs more messages than its window holds, and there are none.
-            (MESSAGES_KEY, _) => KeyState::Unavailable,
             (_, Kind::Level(_)) => KeyState::Ready,
             _ => KeyState::Unavailable,
         }
