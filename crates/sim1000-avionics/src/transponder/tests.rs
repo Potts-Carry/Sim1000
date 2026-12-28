@@ -13,6 +13,7 @@ use crate::softkeys::Display;
 use crate::softkeys::levels::{Look, Softkey};
 use crate::unit::Act;
 
+mod ident;
 mod vfr;
 
 /// The times of the requirements, in words of their own: a wrong one in the code is to be seen.

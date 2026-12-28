@@ -67,6 +67,17 @@ struct Fields {
     mode: Option<Mode>,
 }
 
+/// How the transponder identification indicator is driven.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum IdentState {
+    #[default]
+    Off,
+    Asked {
+        at: Time,
+    },
+    Told,
+}
+
 /// The transponder as both displays share it.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct Shared {
@@ -80,8 +91,8 @@ pub(crate) struct Shared {
     ident: bool,
     /// The code before that for flight under visual rules.
     before: Option<Code>,
-    /// Since when it identifies itself.
-    identifies: Option<Time>,
+    /// Whether it identifies itself, from a bezel press or the transponder's own report.
+    identifies: IdentState,
     /// When it replied last.
     replied: Option<Time>,
     on_ground: bool,
@@ -132,8 +143,17 @@ impl Shared {
             self.before = Some(says.code);
         }
         let answers = self.answers();
-        let identifies = |since: &Time| answers && within(now, *since, IDENTIFIES);
-        self.identifies = self.identifies.filter(identifies);
+        self.identifies = match (answers, its.identifying.known(), self.identifies) {
+            (false, _, _) => IdentState::Off,
+            (true, Some(true), _) => IdentState::Told,
+            (true, Some(false), IdentState::Asked { at }) if within(now, at, PATIENCE) => {
+                IdentState::Asked { at }
+            }
+            (true, None, IdentState::Asked { at }) if within(now, at, IDENTIFIES) => {
+                IdentState::Asked { at }
+            }
+            (true, Some(false) | None, _) => IdentState::Off,
+        };
         if its.replying.known() == Some(true) {
             self.replied = Some(now);
         }
@@ -181,7 +201,7 @@ impl Shared {
     /// Has it identify itself. The key is subdued while it does not answer.
     const fn identify(&mut self, now: Time) {
         self.ident = true;
-        self.identifies = Some(now);
+        self.identifies = IdentState::Asked { at: now };
     }
 
     /// Forgets what was asked for. The code before that for visual rules is the crew's and stays.
@@ -195,7 +215,7 @@ impl Shared {
             },
             ident: false,
             before: self.before,
-            identifies: None,
+            identifies: IdentState::Off,
             replied: None,
             on_ground: self.on_ground,
         };
@@ -355,7 +375,11 @@ impl Panel {
         Some(TransponderStatus {
             code: code.unwrap_or_else(|| set.code.digits().map(Some)),
             mode: set.mode,
-            identifies: answers && self.shared.identifies.is_some(),
+            identifies: answers
+                && matches!(
+                    self.shared.identifies,
+                    IdentState::Asked { .. } | IdentState::Told
+                ),
             replies: answers && self.shared.replied.is_some(),
             on_ground: self.shared.on_ground,
         })
