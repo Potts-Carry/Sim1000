@@ -59,8 +59,15 @@ impl Index<'_> {
         match (all.chosen(), asked.all) {
             (Some(shown), _) if now == Some(shown) => Confirmed::It(*shown),
             _ if asked.has_failed => Confirmed::Unreadable,
+            // Some of them have gone, and the database says that it cannot read all.
+            (_, now) if asked.may_have_more && now.is_none_or(|now| now.all < all.all) => {
+                Confirmed::Unreadable
+            }
             (_, Some(now)) => Confirmed::Several(now),
             (_, None) => Confirmed::Nobody,
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
