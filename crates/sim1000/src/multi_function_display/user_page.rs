@@ -156,8 +156,8 @@ fn list(canvas: &mut Canvas<'_>, shown: &UserPage, lit: Option<Cursor>) {
     }
 }
 
-/// The two lines of a question. That about deleting is assumed: the guide has a window for it and not
-/// its words.
+/// The two lines of a question. Those about deleting are assumed: the guide has a window for it and
+/// not its words.
 pub(super) fn words(question: &Question) -> [String; 2] {
     match question {
         Question::Make(ident) => [
@@ -167,6 +167,10 @@ pub(super) fn words(question: &Question) -> [String; 2] {
         Question::Delete(ident) => [
             "Are you sure you want to delete".to_owned(),
             format!("the user waypoint {}?", ident.as_str()),
+        ],
+        Question::DeleteAll => [
+            "Are you sure you want to delete".to_owned(),
+            "all user waypoints?".to_owned(),
         ],
     }
 }

@@ -140,6 +140,11 @@ impl UserPoints {
         }
     }
 
+    /// Deletes all of them.
+    pub(crate) fn delete_all(&mut self) {
+        self.0.retain(|_| false);
+    }
+
     /// Both displays are dark: the temporary ones go.
     pub(crate) fn lose_power(&mut self) {
         self.0.retain(|point| !point.is_temporary);

@@ -120,12 +120,13 @@ fn what_the_cursor_stands_on_is_dark_on_cyan() {
     assert!(all(&told(with_two(Some(dark)))[0], BLACK).is_empty());
 }
 
-/// [2: WPT-093] [2: WPT-101]
+/// [2: WPT-093]
 #[test]
 fn a_question_stands_over_the_page_with_its_answer() {
     for (question, end, is_yes, lit) in [
         (Question::Make(ident("HOME")), "HOME?", true, "Yes"),
         (Question::Delete(ident("HOME")), "HOME?", false, "No"),
+        (Question::DeleteAll, "all user waypoints?", true, "Yes"),
     ] {
         let page = UserPage {
             question: Some((question, is_yes)),
