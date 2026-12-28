@@ -47,6 +47,7 @@ fn with_two(cursor: Option<Cursor>) -> UserPage {
         all: 2,
         cursor,
         question: None,
+        fault: None,
     }
 }
 
@@ -156,4 +157,30 @@ fn a_longer_list_has_a_bar() {
     let [_, top, _, _] = BAR;
     assert_eq!(bar(0, LINES + 1), Some(top));
     assert!(bar(1, LINES + 1) > Some(top));
+}
+
+/// [2: WPT-104]
+#[test]
+fn a_creation_fault_stands_over_the_page_without_answers() {
+    for (fault, first, second) in [
+        (
+            UserFault::Full,
+            "User waypoint list is full.",
+            "Delete unnecessary waypoints.",
+        ),
+        (UserFault::Exists, "User waypoint already exists.", ""),
+    ] {
+        let page = UserPage {
+            fault: Some(fault),
+            ..with_two(None)
+        };
+        let scenes = told(page);
+        assert_eq!(scenes.len(), 2);
+        let white = all(&scenes[1], WHITE);
+        assert!(white.iter().any(|w| w == first), "{white:?}");
+        if !second.is_empty() {
+            assert!(white.iter().any(|w| w == second), "{white:?}");
+        }
+        assert!(all(&scenes[1], BLACK).is_empty());
+    }
 }

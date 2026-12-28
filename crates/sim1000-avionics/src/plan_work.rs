@@ -16,7 +16,7 @@ use crate::menu::{Menu, MenusError};
 use crate::pages::Group;
 use crate::plan_list::spots;
 use crate::user_page::Entry;
-use crate::user_points::{UserPoint, UserPoints};
+use crate::user_points::{MakeError, UserPoint, UserPoints};
 
 /// Where the cursor can stand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -105,6 +105,10 @@ pub enum PlanQuestion {
 pub enum PlanFault {
     /// It has as many points as it can have.
     Full,
+    /// All 1,000 user waypoint places are already taken.
+    UserPointsFull,
+    /// A user waypoint with that identifier already exists.
+    UserPointExists,
     /// The plan does not allow it. The guide says so of a point that cannot be taken out; that it goes
     /// for one that cannot be put in too is assumed.
     Invalid,
@@ -335,8 +339,15 @@ impl PlanWork {
                 }
             }
             Step::Make(ident, true) => {
-                if here.at.is_some_and(|here| points.make(ident, here)) {
-                    self.insert(ident, points, plan, here);
+                if let Some(at) = here.at {
+                    match points.try_make(ident, at) {
+                        Ok(()) => self.insert(ident, points, plan, here),
+                        Err(MakeError::Full) => self.step = Step::Fault(PlanFault::UserPointsFull),
+                        Err(MakeError::Exists) => {
+                            self.step = Step::Fault(PlanFault::UserPointExists);
+                        }
+                        Err(MakeError::Invalid) => self.step = Step::Fault(PlanFault::Invalid),
+                    }
                 }
             }
             Step::Remove(id, _, true) => self.remove(id, plan, here),

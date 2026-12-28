@@ -14,6 +14,8 @@ use crate::deck::{Deck, Hand};
 use crate::softkeys::Display;
 use crate::unit::Act;
 
+mod make_failure;
+
 const HERE: LatLon = LatLon::new(39.1, -94.6);
 
 /// The page with its waypoints, which the crew works with the aircraft at a place or at none.

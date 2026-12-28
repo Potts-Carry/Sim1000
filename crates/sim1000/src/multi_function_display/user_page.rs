@@ -10,7 +10,7 @@
 
 use avionics_base::memory::Ident;
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
-use sim1000_avionics::user_page::{Cursor, Field, Question, UserPage};
+use sim1000_avionics::user_page::{Cursor, Field, Question, UserFault, UserPage};
 
 use super::flight_plan::FIELD;
 use super::named_box::{self, EDGE, GROUND};
@@ -168,6 +168,17 @@ pub(super) fn words(question: &Question) -> [String; 2] {
             "Are you sure you want to delete".to_owned(),
             format!("the user waypoint {}?", ident.as_str()),
         ],
+    }
+}
+
+/// The two lines of a notice when creating a user waypoint fails. Basis: assumed.
+pub(super) fn fault_words(fault: UserFault) -> [&'static str; 2] {
+    match fault {
+        UserFault::Full => [
+            "User waypoint list is full.",
+            "Delete unnecessary waypoints.",
+        ],
+        UserFault::Exists => ["User waypoint already exists.", ""],
     }
 }
 

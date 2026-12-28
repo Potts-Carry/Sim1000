@@ -27,6 +27,17 @@ pub struct UserPoint {
     pub is_temporary: bool,
 }
 
+/// Why creating a user waypoint failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MakeError {
+    /// All [`MOST`] places are already occupied.
+    Full,
+    /// A waypoint with that identifier already exists.
+    Exists,
+    /// The identifier is empty or the coordinates are off the earth.
+    Invalid,
+}
+
 /// Fills the places that have no waypoint. Nothing shows it.
 const SPARE: UserPoint = UserPoint {
     ident: Ident::EMPTY,
@@ -79,9 +90,24 @@ impl UserPoints {
             .binary_search_by(|point| point.ident.as_str().cmp(name))
     }
 
-    /// Makes one. False where [`add`](Self::add) says so.
+    /// Makes one. False where [`try_make`](Self::try_make) returns an error.
+    #[cfg(test)]
     pub(crate) fn make(&mut self, ident: Ident, at: LatLon) -> bool {
-        self.add(UserPoint { ident, at, ..SPARE })
+        self.try_make(ident, at).is_ok()
+    }
+
+    /// Makes one, reporting whether the list is full, the name is taken, or the input is invalid.
+    pub(crate) fn try_make(&mut self, ident: Ident, at: LatLon) -> Result<(), MakeError> {
+        if ident.is_empty() || !at.is_on_earth() {
+            return Err(MakeError::Invalid);
+        }
+        match self.place(ident) {
+            Ok(_) => Err(MakeError::Exists),
+            Err(place) => self
+                .0
+                .insert(place, UserPoint { ident, at, ..SPARE })
+                .map_err(|_| MakeError::Full),
+        }
     }
 
     /// Adds one as it is, as a host does with those that it has kept. False: there is no room, it has no
