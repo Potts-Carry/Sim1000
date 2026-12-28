@@ -349,6 +349,13 @@ fn the_phase_of_the_flight_stands_beside_the_aircraft() {
         (Phase::Departure, "DPRT"),
         (Phase::Terminal, "TERM"),
         (Phase::Enroute, "ENR"),
+        (Phase::Approach(Approach::Lnav), "LNAV"),
+        (Phase::Approach(Approach::LnavPlusV), "LNAV+V"),
+        (Phase::Approach(Approach::Visual), "VISUAL"),
+        (Phase::Approach(Approach::LnavVnav), "L/VNAV"),
+        (Phase::Approach(Approach::Lp), "LP"),
+        (Phase::Approach(Approach::LpPlusV), "LP+V"),
+        (Phase::Approach(Approach::Lpv), "LPV"),
         (Phase::MissedApproach, "MAPR"),
     ] {
         let course = Course {
