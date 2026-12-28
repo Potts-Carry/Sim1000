@@ -153,3 +153,4 @@ PFD-261	the guide names the three formats and not the one at first; its figures 
 PFD-262	the guide shows the three forms and names neither where the wind comes from, nor its north, nor what is there at first or in a calm; no unit measures it, and an arrow without a wind would point somewhere
 PFD-263	the guide says how it is entered, and neither what stands there at first, nor the order of the letters, nor what becomes of half an entry; the list of what goes at an unusual attitude does not name the box
 CNS-197	the guide says that the key Back leads to the modes and that an entry ends after ten seconds; it does not say what becomes of the digits when their level is left, and an entry that nobody sees was not wanted
+ADD-308	the guide does not say what happens when a leg is activated with the aircraft already beyond its end; keeping the chosen leg active until crossed was chosen
