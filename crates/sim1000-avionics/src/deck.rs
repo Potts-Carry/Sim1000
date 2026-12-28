@@ -146,6 +146,42 @@ fn has_power(readings: &Readings<'_>, number: u8, now: Time) -> bool {
         .is_none_or(|supply| supply.0 >= LEAST_V)
 }
 
+/// Runs `hands` in slice order against whichever displays have power.
+fn dispatch_hands(
+    tuning: &mut Tuning,
+    counted: &mut Counted,
+    hands: &[Hand],
+    now: Time,
+    readings: &Readings<'_>,
+    left: &mut Option<(&mut FlightUnit, unit::FlightStep)>,
+    right: &mut Option<(&mut MultiFunctionUnit, Result<(), DeckError>)>,
+) {
+    for hand in hands {
+        let works = match hand.on {
+            Display::Flight => left.is_some(),
+            Display::MultiFunction => right.is_some(),
+        };
+        if !works {
+            continue;
+        }
+        if let Act::Radios(does) = hand.act {
+            tuning.work(hand.on, does, now);
+            continue;
+        }
+        let to_flight = hand.on == Display::Flight
+            || (hand.on == Display::MultiFunction && is_shared_on_flight(hand.act));
+        if to_flight && let Some((unit, step)) = left.as_mut() {
+            unit.work_one(hand.act, now, readings, counted, step);
+            tuning.go_by(unit.source());
+        }
+        if hand.on == Display::MultiFunction
+            && let Some((unit, went)) = right.as_mut()
+        {
+            *went = went.and(unit.work_one(hand.act, now, readings, counted));
+        }
+    }
+}
+
 impl Deck {
     /// Makes it a copy of `source`, which goes on as that does.
     pub fn copy_from(&mut self, source: &Self) {
@@ -240,7 +276,8 @@ impl Deck {
         self.counted
             .utility
             .step(&tick, readings, flight || multi_function);
-        self.tuning.hear(now, readings, power);
+        let is_gap = tick.is_gap();
+        self.tuning.hear(now, readings, power, is_gap);
         self.transponder.hear(now, readings);
         let mut left = self.flight.next(flight, || FlightUnit::new(now)).map(|u| {
             u.lend(self.transponder);
@@ -251,33 +288,19 @@ impl Deck {
             .multi_function
             .next(multi_function, || MultiFunctionUnit::new(now))
             .map(|u| {
-                let went = u.begin_step(now);
+                let went = u.begin_step(now, is_gap);
                 (u, went)
             });
-        for hand in hands {
-            let works = match hand.on {
-                Display::Flight => flight,
-                Display::MultiFunction => multi_function,
-            };
-            if !works {
-                continue;
-            }
-            if let Act::Radios(does) = hand.act {
-                self.tuning.work(hand.on, does, now);
-                continue;
-            }
-            let to_flight = hand.on == Display::Flight
-                || (hand.on == Display::MultiFunction && is_shared_on_flight(hand.act));
-            if to_flight && let Some((unit, step)) = &mut left {
-                unit.work_one(hand.act, now, readings, &mut self.counted, step);
-                self.tuning.go_by(unit.source());
-            }
-            if hand.on == Display::MultiFunction
-                && let Some((unit, went)) = &mut right
-            {
-                *went = went.and(unit.work_one(hand.act, now, readings, &mut self.counted));
-            }
-        }
+        dispatch_hands(
+            &mut self.tuning,
+            &mut self.counted,
+            hands,
+            now,
+            readings,
+            &mut left,
+            &mut right,
+        );
+        self.tuning.finish(now, power);
         let mut went = Ok(());
         if let Some((unit, step)) = left {
             went = unit.finish_step(now, readings, &self.counted, step);

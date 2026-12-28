@@ -105,18 +105,21 @@ impl MultiFunctionUnit {
         counted: &mut Counted,
         acts: impl IntoIterator<Item = Act>,
     ) -> Result<(), DeckError> {
-        let mut went = self.begin_step(now);
+        let mut went = self.begin_step(now, false);
         for act in acts {
             went = went.and(self.work_one(act, now, readings, counted));
         }
         self.finish_step(now, readings, counted, went)
     }
 
-    pub(crate) fn begin_step(&mut self, now: Time) -> Result<(), DeckError> {
+    pub(crate) fn begin_step(&mut self, now: Time, is_gap: bool) -> Result<(), DeckError> {
         let mut went = self.begin(now);
         went = went.and(self.levels.advance(now).map_err(DeckError::from));
         self.close_window(now);
-        went.and(self.go_to_map(now))
+        if is_gap && self.clear_held.is_some() {
+            self.clear_held = Some(now);
+        }
+        went
     }
 
     pub(crate) fn work_one(
@@ -163,6 +166,7 @@ impl MultiFunctionUnit {
         counted: &mut Counted,
         mut went: Result<(), DeckError>,
     ) -> Result<(), DeckError> {
+        went = went.and(self.go_to_map(now));
         self.read(now, readings);
         let gauges = self.shown.engine.read(now, readings, counted);
         self.leaning.follow(&mut self.shown.engine);
