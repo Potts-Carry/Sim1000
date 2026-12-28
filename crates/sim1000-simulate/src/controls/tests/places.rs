@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The aircraft of this deck has a place for each key and knob that the deck names, and for no other, as
-//! the simulator finds them.
+//! The aircraft of this deck has a place for each key and knob that the deck names, and besides them only
+//! for the switches of the aircraft itself, as the simulator finds them.
 
 use glam::DVec3;
+use sim_aircraft_systems::conventional::SwitchPanel;
 use sim_aircraft_systems::{
     Cockpit, Control, ControlId, ControlKind, Detent, Panel, Positions, Travel,
 };
@@ -22,6 +23,9 @@ fn list() -> String {
     let bytes = package.asset(CONTROLS_ASSET_PATH).unwrap();
     String::from_utf8(bytes.to_vec()).unwrap()
 }
+
+/// The switches of the electric system, which the simulator fits in an aircraft where it models that.
+const SWITCHES: [&str; 3] = ["elec.battery", "elec.alternator", "elec.avionics"];
 
 /// A control as the simulator has it for avionics: a key is out or in, a knob has no end.
 fn fitted(named: &PanelControl) -> Control {
@@ -66,7 +70,10 @@ struct Bench {
 
 impl Bench {
     fn new() -> Self {
-        let cockpit = cockpit();
+        Self::of(cockpit())
+    }
+
+    fn of(cockpit: Cockpit) -> Self {
         let scene = CockpitScene::from_json(&list(), &cockpit).unwrap();
         Self { cockpit, scene }
     }
@@ -92,8 +99,15 @@ impl Bench {
         };
         self.cockpit.carry_out(&mut positions, &action).unwrap();
         let poses = self.poses(&positions);
-        let (screen, part) = name.split_once('.').unwrap();
-        let end = format!("/{screen}_controls/{part}");
+        let end = match name {
+            "elec.battery" => "/MasterBattery".to_owned(),
+            "elec.alternator" => "/MasterAlternator".to_owned(),
+            "elec.avionics" => "/AvionicsSwitch".to_owned(),
+            _ => {
+                let (screen, part) = name.split_once('.').unwrap();
+                format!("/{screen}_controls/{part}")
+            }
+        };
         let mut poses = self.scene.prim_poses(&poses);
         let (_, pose) = poses.find(|(path, _)| path.ends_with(&end)).unwrap();
         pose.transform_point3(at)
@@ -118,12 +132,35 @@ fn every_control_of_the_deck_has_a_place_and_no_place_is_without_one() {
         assert!(bench.scene.reaches(bench.id(name)), "{name} has no place");
         assert!(bench.scene.contains_control(bench.id(name)), "{name}");
     }
-    assert!(
-        bench.scene.left_out().is_empty(),
-        "{:?}",
-        bench.scene.left_out()
-    );
+    // The simulator models no electric system in this aircraft.
+    assert_eq!(bench.scene.left_out(), SWITCHES);
     assert_eq!(bench.scene.control_count(), names.len());
+}
+
+/// Once the simulator fits them, a hand finds each switch and tips it.
+#[test]
+fn the_switches_of_the_aircraft_have_a_place_when_they_are_fitted() {
+    let mut cockpit = cockpit();
+    let own = SwitchPanel::new().cockpit().panels.clone();
+    cockpit.panels.splice(0..0, own);
+    let bench = Bench::of(cockpit);
+    assert!(bench.scene.left_out().is_empty());
+    let list = serde_json::from_str(&list()).unwrap();
+    let positions = bench.cockpit.at_rest();
+    let poses = bench.poses(&positions);
+    for name in SWITCHES {
+        let at = touched(&list, name).unwrap();
+        let ray = Ray {
+            origin: DVec3::new(at.x, -0.2, at.z),
+            direction: DVec3::Y,
+        };
+        let hit = bench.scene.pick(ray, &positions, &poses).unwrap();
+        assert_eq!(hit.control, bench.id(name), "{name}");
+        // Its upper end, which goes in when it is switched on.
+        let end = at + 0.015 * DVec3::Z;
+        let [off, on] = [0, 1].map(|to| bench.moved(name, end, name, ControlWork::ToDetent(to)));
+        assert!(on.y - off.y > 0.001, "{name}: {off} {on}");
+    }
 }
 
 /// The crew looks straight ahead at each key and knob, and finds that and no other.

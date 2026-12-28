@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use cockpit_screen::Shows;
 use sim_glass::UnitFrame;
-use sim_glass_screen::{Camera, Due, Offer, Shown, WaitingScreen, Went};
+use sim_glass_screen::{Camera, Offer, Shown, WaitingScreen, Went};
 use sim1000::{FaceError, FlightFace, MultiFunctionFace};
 use sim1000_avionics::deck::Running;
 use sim1000_avionics::flight_display::FlightDisplay;
@@ -74,55 +74,27 @@ fn has_what_one_flies_by(shown: &FlightDisplay) -> bool {
         && shown.altitude.valid().is_some()
 }
 
-/// The display that `F` draws, and its screen.
+/// Makes what the display that `F` draws has to show, for whatever screen.
 #[derive(Debug)]
-pub struct Pictures<F, E: Error + 'static> {
+pub struct Frames<F> {
     face: F,
-    screen: WaitingScreen<E>,
     /// The log has been told that there is no frame.
     told: bool,
 }
 
-impl<F: Face, E: Error + 'static> Pictures<F, E> {
-    /// A dark screen.
+impl<F: Face> Frames<F> {
+    /// Ready to draw.
     pub fn new() -> Result<Self, FaceError> {
         Ok(Self {
             face: F::ready()?,
-            screen: WaitingScreen::new(),
             told: false,
         })
     }
 
-    /// Shows what the display has to show, `size` pixels large, and has `camera` draw it if it is new.
-    /// Without power, without a frame and without a picture the screen is dark.
-    ///
-    /// `now` is any clock that goes on while the flight stands still.
-    pub fn draw<C: Camera<Error = E>>(
-        &mut self,
-        running: Option<Running<'_, F::Unit>>,
-        size: [u32; 2],
-        now: Duration,
-        camera: &mut C,
-    ) {
-        self.look(running, size, now);
-        self.draw_waiting(camera);
-    }
-
-    /// The first half of [`Self::draw`], for a host with several displays that does not draw them all at
-    /// once. It says how urgent it is to draw it. [`Self::draw_waiting`] does that; left out, the
-    /// picture that is there stands with its old count of steps, and the next look finds what is new then.
-    pub fn look(
-        &mut self,
-        running: Option<Running<'_, F::Unit>>,
-        size: [u32; 2],
-        now: Duration,
-    ) -> Due {
-        let offer = running.and_then(|running| self.offer(&running));
-        self.screen.look(offer, size, now)
-    }
-
-    /// What the display has to show; none without a frame, of which the log is told once.
-    fn offer(&mut self, running: &Running<'_, F::Unit>) -> Option<Offer> {
+    /// What the display has to show; none without power, and none without a frame, of which the log is told
+    /// once.
+    pub fn offer(&mut self, running: Option<Running<'_, F::Unit>>) -> Option<Offer> {
+        let running = running?;
         let frame = match self.face.frame_of(running.unit) {
             Ok(frame) => frame,
             Err(error) => {
@@ -139,19 +111,41 @@ impl<F: Face, E: Error + 'static> Pictures<F, E> {
             is_flown_by: F::is_flown_by(running.unit),
         })
     }
+}
 
-    /// Has `camera` draw what the last [look](Self::look) found, if it found something.
-    pub fn draw_waiting<C: Camera<Error = E>>(&mut self, camera: &mut C) {
+/// The display that `F` draws, and its screen.
+#[derive(Debug)]
+pub struct Pictures<F, E: Error + 'static> {
+    frames: Frames<F>,
+    screen: WaitingScreen<E>,
+}
+
+impl<F: Face, E: Error + 'static> Pictures<F, E> {
+    /// A dark screen.
+    pub fn new() -> Result<Self, FaceError> {
+        Ok(Self {
+            frames: Frames::new()?,
+            screen: WaitingScreen::new(),
+        })
+    }
+
+    /// Shows what the display has to show, `size` pixels large, and has `camera` draw it if it is new.
+    /// Without power, without a frame and without a picture the screen is dark.
+    ///
+    /// `now` is any clock that goes on while the flight stands still.
+    pub fn draw<C: Camera<Error = E>>(
+        &mut self,
+        running: Option<Running<'_, F::Unit>>,
+        size: [u32; 2],
+        now: Duration,
+        camera: &mut C,
+    ) {
+        let offer = self.frames.offer(running);
+        self.screen.look(offer, size, now);
         let went = self.screen.draw(camera);
         if let (Some(Went::Failed { news: true }), Some(why)) = (went, self.screen.failure()) {
             error!(error = why as &dyn Error, "{} is dark", F::NAME);
         }
-    }
-
-    /// Whether the picture has all that one flies by. One that waits for its turn does not pass for it.
-    #[must_use]
-    pub fn is_flown_by(&self) -> bool {
-        self.screen.is_flown_by()
     }
 
     /// The picture and its size, pixels; none when it is dark.

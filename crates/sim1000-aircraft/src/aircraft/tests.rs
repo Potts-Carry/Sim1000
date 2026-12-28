@@ -79,11 +79,12 @@ fn the_simulator_takes_the_aircraft_from_its_folder_beside_its_own() {
 }
 
 #[test]
-fn no_instrument_pack_is_named_and_the_rest_flies_as_before() {
+fn it_flies_as_the_simulators_and_has_its_letters_for_the_switches() {
     let made = LoadedSyspack::load(&Aircraft::of_the_simulator().unwrap().source()).unwrap();
     let base = sim_pack::builtin_c172s_package().unwrap();
-    assert!(base.instrument_pack().is_some());
-    assert!(made.instrument_pack().is_none());
+    // The simulator prints what is written in the cabin, and the card of the compass, from this pack.
+    assert!(made.instrument_pack().is_some());
+    assert_eq!(made.instrument_pack(), base.instrument_pack());
     let (made, base) = (made.manifest(), base.manifest());
     assert_eq!(made.dynamics, base.dynamics);
     assert_eq!(made.components, base.components);
@@ -92,6 +93,25 @@ fn no_instrument_pack_is_named_and_the_rest_flies_as_before() {
     for path in KEPT {
         assert_eq!(made.assets[path], base.assets[path]);
     }
+}
+
+/// All of the simulator's controls but these three belong to its avionics.
+#[test]
+fn the_switches_of_the_simulators_aircraft_are_where_they_were() {
+    let list = |package: &LoadedSyspack| -> Value {
+        serde_json::from_slice(package.asset(CONTROLS_FILE).unwrap()).unwrap()
+    };
+    let switches = |list: &Value| -> Vec<Value> {
+        let entries = list["controls"].as_array().unwrap().iter();
+        let of_the_aircraft = entries.filter(|entry| entry["avionics"] != true);
+        of_the_aircraft.cloned().collect()
+    };
+    let theirs = list(&sim_pack::builtin_c172s_package().unwrap());
+    let made = LoadedSyspack::load(&Aircraft::of_the_simulator().unwrap().source()).unwrap();
+    let ours = list(&made);
+    assert_eq!(switches(&ours).len(), 3);
+    assert_eq!(switches(&ours), switches(&theirs));
+    assert_eq!(ours["schema_version"], theirs["schema_version"]);
 }
 
 #[test]
@@ -157,6 +177,9 @@ fn a_changed_simulator_gives_a_reason_and_no_aircraft() {
     assert!(matches!(more, AircraftError::Unknown { path } if path == "fdm/engine.xml"));
     let less = refused(Base::new().without(CAMERA_VIEWS_ASSET));
     assert!(matches!(less, AircraftError::Missing { path } if path == CAMERA_VIEWS_ASSET));
+    let without_controls = Base::new().without(CONTROLS_FILE);
+    let less = refused(without_controls);
+    assert!(matches!(less, AircraftError::Missing { path } if path == CONTROLS_FILE));
     let bare = refused(Base::new().without(LIVERY_CATALOG_ASSET));
     assert!(matches!(bare, AircraftError::NoLiveries));
 

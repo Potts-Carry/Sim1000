@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 //! The keys and knobs on the bezels of the two displays: their shapes in the model, and the list from
-//! which the simulator learns where a hand finds each and how it moves.
+//! which the simulator learns where a hand finds each and how it moves. The list also has the switches of the
+//! simulator's cabin that are left in this one.
 //!
 //! A control is called `<screen>.<name>`, as the deck calls it. Only those that the deck names are here.
 //! Where they stand is measured from 02177-03b#fig-1-2, with the screen in its true size.
@@ -13,19 +14,22 @@ use serde_json::{Value, json};
 use super::mesh::{Edge, Mesh};
 use super::words::{self, WORDS};
 use super::{FRAME_FRONT, PLACES, Place, fixed};
-use crate::STANDBY_INSTRUMENT;
+use crate::{AircraftError, STANDBY_INSTRUMENT};
 
 /// The material of the keys and knobs.
 pub(super) const MATERIAL: &str = "MatTwoDisplaysKeys";
+/// The switches below the panel that belong to the aircraft and not to its avionics, as the simulator calls
+/// them. The simulator passes over them in an aircraft whose electric system it does not model.
+const SWITCHES: [&str; 3] = ["elec.battery", "elec.alternator", "elec.avionics"];
 /// Where the panel is in the model.
 const PANEL: &str = "/C172/Cabin/InstrumentPanel/TwoDisplays";
 
 /// The front of a key.
-const KEY_FRONT: f64 = 0.549;
+const KEY_FRONT: f64 = 0.661;
 /// The front of the large ring of a double knob.
-const LARGE_FRONT: f64 = 0.546;
+const LARGE_FRONT: f64 = 0.658;
 /// The front of a knob, and of the small ring.
-const KNOB_FRONT: f64 = 0.540;
+const KNOB_FRONT: f64 = 0.652;
 /// The radius of the heading knob, and of the large ring.
 const LARGE: f64 = 0.0088;
 /// The radius of a volume knob, and of the range knob.
@@ -320,14 +324,23 @@ pub(super) fn models() -> String {
         .collect()
 }
 
-/// The list of the places, as the simulator reads it.
-pub(crate) fn manifest() -> Value {
+/// The list of the places, as the simulator reads it. The switches stand in it as in `theirs`, the list of the
+/// simulator's own aircraft.
+pub(crate) fn manifest(theirs: &Value) -> Result<Value, AircraftError> {
+    let theirs = theirs.get("controls").and_then(Value::as_array);
+    let switch = |id| {
+        let mut entries = theirs.into_iter().flatten();
+        let entry = entries.find(|entry| entry.get("id").and_then(Value::as_str) == Some(id));
+        entry.cloned().ok_or(AircraftError::NoControl { id })
+    };
+    let switches = SWITCHES.map(switch).into_iter();
     let on_one = |display: &'static Place| {
         let parts = parts(display).into_iter();
         parts.flat_map(|part| part.entries(display.screen.name))
     };
-    let controls: Vec<Value> = displays().flat_map(on_one).collect();
-    json!({ "schema_version": 1, "controls": controls })
+    let ours = displays().flat_map(on_one).map(Ok);
+    let controls: Vec<Value> = ours.chain(switches).collect::<Result<_, _>>()?;
+    Ok(json!({ "schema_version": 1, "controls": controls }))
 }
 
 #[cfg(test)]

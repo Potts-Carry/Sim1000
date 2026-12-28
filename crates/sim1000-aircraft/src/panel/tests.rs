@@ -1,73 +1,74 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The panel covers what it has to, and its screens are where they can be seen.
+//! The frames stand on the sheet and cut through nothing there, and the screens are where they can be seen.
 
 use super::*;
 
-/// A dial or a radio of the simulator's panel: the middle, x and z, and how far it reaches from there
-/// to each side and up and down.
-type Thing = ([f64; 2], [f64; 2]);
+/// What stands on the sheet around the frames, measured in the model whose hashes `aircraft` has: left, right,
+/// bottom and top.
+const FITTINGS: [[f64; 4]; 17] = [
+    // The sockets for the shafts of the two wheels.
+    [-0.2549, -0.2091, 0.1903, 0.2361],
+    [0.2076, 0.2544, 0.1897, 0.2365],
+    // The washers of the screws around them.
+    [-0.2532, -0.2454, 0.1910, 0.1988],
+    [-0.2514, -0.2436, 0.2293, 0.2371],
+    [-0.2204, -0.2126, 0.1893, 0.1971],
+    [-0.2204, -0.2126, 0.2293, 0.2371],
+    [0.2147, 0.2225, 0.2342, 0.2420],
+    // Those of the screws that hold the sheet.
+    [-0.2483, -0.2361, 0.1371, 0.1495],
+    [-0.1224, -0.1102, 0.1372, 0.1497],
+    [-0.0129, -0.0006, 0.1367, 0.1491],
+    [-0.0108, 0.0014, 0.2430, 0.2554],
+    [-0.0156, -0.0034, 0.3380, 0.3504],
+    [0.1719, 0.1841, 0.3390, 0.3514],
+    [0.1721, 0.1843, 0.2181, 0.2305],
+    [0.1724, 0.1847, 0.2023, 0.2147],
+    // An outlet for power, with its screws.
+    [-0.0615, -0.0338, 0.1913, 0.2192],
+    // The hole for the cable of the pilot's wheel.
+    [-0.2434, -0.2246, 0.1697, 0.1886],
+];
+/// The sides of the sheet, its lower edge, and that of the glare shield before it.
+const SHEET_SIDES: [f64; 4] = [-0.491, 0.4978, 0.137, 0.4382];
+/// How far from the crew the front of the sheet and its back are behind the frames, at most and at least.
+const SHEET_FRONT: f64 = 0.6766;
+const SHEET_BACK: f64 = 0.678;
+/// The foremost point of what a frame covers.
+const FOREMOST: f64 = 0.6692;
 
-/// What stands on the simulator's panel, by the measures from which its model is made. The compass is
-/// not among them: it stands on the glare shield.
-fn things() -> Vec<Thing> {
-    let dial = |x: f64, z: f64, radius: f64| ([-0.232 + x, 0.222 + z], [radius + 0.002; 2]);
-    let (large, small) = (0.0397, 0.0286);
-    let mut things = vec![
-        dial(-0.095, 0.045, large),
-        dial(0.0, 0.045, large),
-        dial(0.095, 0.045, large),
-        dial(-0.095, -0.045, large),
-        dial(0.0, -0.045, large),
-        dial(0.095, -0.045, large),
-        dial(0.095, -0.135, large),
-        dial(-0.181, 0.017, small),
-        dial(-0.181, -0.052, small),
-        dial(-0.181, -0.121, small),
-        dial(-0.095, -0.128, small),
-    ];
-    things.extend([0.045, -0.045, -0.135].map(|z| dial(0.19, z, 0.042)));
-    // The radios in their rack.
-    things.push(([0.088, 0.186], [0.0825, 0.156]));
-    things
+/// Whether all of the first rectangle lies within the second.
+fn within([a, b, c, d]: [f64; 4], [left, right, bottom, top]: [f64; 4]) -> bool {
+    left <= a && b <= right && bottom <= c && d <= top
 }
 
-/// Whether the cover hides the place `x`, `z`.
-fn hidden(x: f64, z: f64) -> bool {
-    COVER
-        .iter()
-        .any(|[from, to, bottom]| (*from..=*to).contains(&x) && (*bottom..=top(x)).contains(&z))
+/// Whether two rectangles have nothing in common.
+fn apart([a, b, c, d]: [f64; 4], [left, right, bottom, top]: [f64; 4]) -> bool {
+    b < left || right < a || d < bottom || top < c
 }
 
 #[test]
-fn the_cover_hides_every_dial_and_radio() {
-    for ([x, z], [aside, up]) in things() {
-        for (u, v) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0), (0.0, 0.0)] {
-            let (x, z) = (x + u * aside, z + v * up);
-            assert!(hidden(x, z), "{x} {z} can be seen");
+fn a_frame_covers_what_stands_on_the_sheet_whole_or_leaves_it_free() {
+    for place in &PLACES {
+        let outer = place.outer();
+        for fitting in FITTINGS {
+            let whole = within(fitting, outer) || apart(fitting, outer);
+            assert!(whole, "{} cuts {fitting:?}", place.screen.name);
         }
     }
+    const { assert!(GLASS < FOREMOST) };
 }
 
 #[test]
-fn the_wheel_has_room_for_its_shaft() {
-    let ([x, z], radius) = ([-0.232, 0.049], 0.0265);
-    for (u, v) in [(0.0, 1.0), (-1.0, 0.0), (1.0, 0.0), (0.0, 0.0)] {
-        assert!(!hidden(x + u * radius, z + v * radius));
-    }
-}
-
-#[test]
-fn each_screen_with_its_frame_stands_on_the_cover_and_apart_from_the_others() {
+fn each_frame_stands_on_the_sheet_below_the_glare_shield_and_apart_from_the_others() {
+    const { assert!(SHEET_FRONT < BACK && BACK < SHEET_BACK) };
     for (at, place) in PLACES.iter().enumerate() {
-        let [left, right, bottom, top] = place.outer();
-        for (x, z) in [(left, bottom), (left, top), (right, bottom), (right, top)] {
-            assert!(hidden(x, z), "{} at {x} {z}", place.screen.name);
-        }
+        let outer = place.outer();
+        assert!(within(outer, SHEET_SIDES), "{}", place.screen.name);
         for other in PLACES.iter().skip(at + 1) {
-            let [from, to, low, high] = other.outer();
-            let apart = right < from || to < left || top < low || high < bottom;
-            assert!(apart, "{} and {}", place.screen.name, other.screen.name);
+            let both = (place.screen.name, other.screen.name);
+            assert!(apart(outer, other.outer()), "{both:?}");
         }
     }
 }
@@ -81,7 +82,7 @@ fn the_pilot_sees_the_first_line_of_a_screen_over_its_frame() {
 
 #[test]
 fn a_screen_has_the_shape_of_its_picture_and_looks_at_the_crew() {
-    let order = [FRAME_FRONT, GLASS, FRONT, BACK];
+    let order = [FRAME_FRONT, GLASS, BACK];
     assert!(order.is_sorted());
     for place in &PLACES {
         let [left, right, bottom, top] = place.sides();
@@ -105,30 +106,33 @@ fn a_screen_has_the_shape_of_its_picture_and_looks_at_the_crew() {
 
 #[test]
 fn every_face_of_a_slab_looks_outwards() {
-    for mesh in [cover(), frames()] {
-        assert_eq!(mesh.points.len(), mesh.normals.len());
-        assert_eq!(mesh.points.len(), 2 * mesh.triangles.len());
-        let mut corners = mesh.triangles.iter().flatten();
-        assert!(corners.all(|at| *at < mesh.points.len()));
-        for (points, normals) in mesh.points.chunks(24).zip(mesh.normals.chunks(24)) {
-            let middle =
-                [0, 1, 2].map(|axis| points.iter().map(|point| point[axis]).sum::<f64>() / 24.0);
-            for (point, normal) in points.iter().zip(normals) {
-                let outwards: f64 = (0..3).map(|i| (point[i] - middle[i]) * normal[i]).sum();
-                assert!(outwards > 0.0, "{point:?} {normal:?}");
-            }
+    let mesh = frames();
+    assert_eq!(mesh.points.len(), mesh.normals.len());
+    assert_eq!(mesh.points.len(), 2 * mesh.triangles.len());
+    let mut corners = mesh.triangles.iter().flatten();
+    assert!(corners.all(|at| *at < mesh.points.len()));
+    for (points, normals) in mesh.points.chunks(24).zip(mesh.normals.chunks(24)) {
+        let middle =
+            [0, 1, 2].map(|axis| points.iter().map(|point| point[axis]).sum::<f64>() / 24.0);
+        for (point, normal) in points.iter().zip(normals) {
+            let outwards: f64 = (0..3).map(|i| (point[i] - middle[i]) * normal[i]).sum();
+            assert!(outwards > 0.0, "{point:?} {normal:?}");
         }
     }
 }
 
 #[test]
-fn the_layer_switches_off_what_it_covers_and_closes_every_brace() {
+fn the_layer_takes_the_bare_sheet_alone_and_closes_every_brace() {
     let layer = layer();
     assert!(layer.starts_with("#usda 1.0\n"));
     assert!(layer.contains("subLayers = [@c172s_airframe.usda@, @c172.usdc@]"));
-    for name in ["Instruments", "Radios", "Placards"] {
-        let off = format!("over \"{name}\" (\n    active = false\n)");
-        assert!(layer.contains(&off), "{name}");
+    let sheet = "references = @n172sp_panel.usdc@</C172/Cabin/InstrumentPanel/Fascia>";
+    assert!(layer.contains(&format!("def \"Fascia\" (\n    prepend {sheet}\n)")));
+    assert_eq!(layer.matches("n172sp_panel").count(), 1);
+    // Without these the simulator draws the sheet white.
+    for (part, material) in [("Panel", "MatPanel"), ("Shroud", "MatShroud")] {
+        let bound = format!("    rel material:binding = </C172/Materials/{material}>\n");
+        assert!(layer.contains(&format!("over \"{part}\"\n{{\n{bound}}}\n")));
     }
     for place in &PLACES {
         let name = format!(

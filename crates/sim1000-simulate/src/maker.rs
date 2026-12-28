@@ -65,7 +65,7 @@ mod tests {
             })
         };
         assert!(fits(sim1000_aircraft::ID));
-        // The one with the dials.
+        // The one that it is made from.
         assert!(!fits("c172s"));
     }
 

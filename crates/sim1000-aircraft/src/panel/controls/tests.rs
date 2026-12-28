@@ -65,6 +65,33 @@ fn every_face_of_a_part_looks_outwards() {
     }
 }
 
+/// A list with the switches alone, and one more that nobody has asked for.
+fn switches() -> Value {
+    let mut ids = SWITCHES.to_vec();
+    ids.push("nav.obs");
+    let entries: Vec<Value> = ids
+        .iter()
+        .map(|id| json!({ "id": id, "panel": "electrics" }))
+        .collect();
+    json!({ "schema_version": 1, "controls": entries })
+}
+
+#[test]
+fn the_switches_are_taken_over_as_they_are_and_nothing_else() {
+    let mut theirs = switches();
+    let list = manifest(&theirs).unwrap();
+    let entries = list["controls"].as_array().unwrap();
+    let taken = entries.iter().filter(|entry| entry["avionics"] != true);
+    let given = theirs["controls"].as_array().unwrap().iter();
+    assert!(taken.eq(given.take(SWITCHES.len())));
+    theirs["controls"].as_array_mut().unwrap().remove(1);
+    let missing = manifest(&theirs).unwrap_err();
+    assert!(
+        matches!(missing, AircraftError::NoControl { id } if id == "elec.alternator"),
+        "{missing}"
+    );
+}
+
 #[test]
 fn the_list_moves_each_part_of_the_model_and_nothing_that_it_has_not() {
     let layer = layer();
@@ -79,7 +106,7 @@ fn the_list_moves_each_part_of_the_model_and_nothing_that_it_has_not() {
             assert!(in_model.insert(path), "{name} stands twice");
         }
     }
-    let list = manifest();
+    let list = manifest(&switches()).unwrap();
     // The words on the bezel itself stay where they are.
     for screen in ["flight_display", "multi_function_display"] {
         assert!(in_model.remove(&format!("{PANEL}/{screen}_controls/words")));
@@ -91,6 +118,7 @@ fn the_list_moves_each_part_of_the_model_and_nothing_that_it_has_not() {
         .filter_map(|entry| entry["prims"]["moving"].as_array())
         .flatten()
         .map(|path| path.as_str().unwrap())
+        .filter(|path| path.starts_with(PANEL))
         .collect();
     assert_eq!(moved.len(), in_model.len());
     assert!(moved.iter().all(|path| in_model.contains(*path)));

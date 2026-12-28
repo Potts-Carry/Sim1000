@@ -20,14 +20,9 @@ all="$(cargo tree --locked --workspace --all-features --target all -e all --pref
 # revision has to be looked at again. deny.toml names the same crates.
 indicate='(https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8):'
 without=' indicate-alerts indicate-frames indicate-instrument-analog indicate-instrument-descriptor indicate-instrument-feeder indicate-instrument-glyphs indicate-instrument-hmd indicate-instrument-hud indicate-instrument-panels indicate-instrument-raster indicate-instrument-registry indicate-instrument-scene indicate-instrument-state indicate-instrument-symbology indicate-instrument-volumes indicate-intent indicate-interaction indicate-sha256 '
-# These crates of the simulator name no licence, but its repository has the AGPL at its top. deny.toml
-# holds the hash of that file. This too is for one revision.
-simulate='(https://github.com/SokolySystems/Simulate?rev=092f16dd74e540660b857f6d0c895c1cd4ff925b#092f16dd):'
-at_the_top=' sim-apollo sim-atmosphere sim-core sim-devices sim-geo sim-indicate sim-pack sim-render sim-scenery sim-spacetime '
 # A crate whose manifest names no licence: what its files say is for a person to read.
 silent="$({ grep -E ': *(\(\*\))?$' <<< "$all" || true; } | sort -u |
-    awk -v indicate="$indicate" -v without="$without" -v simulate="$simulate" -v at_the_top="$at_the_top" \
-        '!($3 == indicate && index(without, " " $1 " ")) && !($3 == simulate && index(at_the_top, " " $1 " "))')"
+    awk -v indicate="$indicate" -v without="$without" '!($3 == indicate && index(without, " " $1 " "))')"
 if [ -n "$silent" ]; then
     echo "check-licenses: no licence in the manifest: $silent" >&2
     exit 1
@@ -47,6 +42,6 @@ command -v cargo-deny > /dev/null || {
     echo "check-licenses: cargo-deny is missing; cargo install --locked cargo-deny" >&2
     exit 1
 }
-# cargo-deny passes over an entry whose hash is not that of the file, and then reads the text for itself.
-# All that it says of this is a warning that the crate names no licence, so here that is an error.
+# Of a crate that names no licence and has no entry in deny.toml, cargo-deny reads the text for itself. All
+# that it says of this is a warning, so here that is an error.
 cargo deny --locked --all-features check --deny no-license-field licenses sources
