@@ -13,6 +13,7 @@ use avionics_simulate::{Hands, Sensed, Sensors};
 use sim_avionics_bay::Signal;
 use sim1000_avionics::deck::{Deck, DeckError, Hand};
 use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::tuning;
 use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_points::UserPoints;
 use sim1000_cockpit::variation;
@@ -20,8 +21,44 @@ use tracing::{error, info, warn};
 
 use crate::controls;
 
-/// So many hands count in one step, and the rest is lost. Basis: assumed.
-const MOST_HANDS: usize = 64;
+/// So many non-coalesceable hands count in one step, and the rest is lost. Release events keep
+/// headroom up to twice this cap so a burst cannot drop a key release. Basis: assumed.
+pub(crate) const MOST_HANDS: usize = 256;
+
+/// Combines consecutive same-sign additive turn acts on the same display when their sum fits in `i8`.
+fn merge_hand(prev: &mut Hand, next: Hand) -> bool {
+    if prev.on != next.on {
+        return false;
+    }
+    let add = |a: &mut i8, b: i8| {
+        let same_sign = (*a > 0 && b > 0) || (*a < 0 && b < 0);
+        let sum = same_sign.then(|| a.checked_add(b)).flatten()?;
+        *a = sum;
+        Some(())
+    };
+    let merged = match (&mut prev.act, next.act) {
+        (Act::AltimeterSetting(a), Act::AltimeterSetting(b))
+        | (Act::SelectedCourse(a), Act::SelectedCourse(b))
+        | (Act::SelectedHeading(a), Act::SelectedHeading(b))
+        | (Act::LargeAltitude(a), Act::LargeAltitude(b))
+        | (Act::SmallAltitude(a), Act::SmallAltitude(b)) => add(a, b),
+        (Act::Radios(tuning::Hand::Large(ka, a)), Act::Radios(tuning::Hand::Large(kb, b)))
+        | (Act::Radios(tuning::Hand::Small(ka, a)), Act::Radios(tuning::Hand::Small(kb, b)))
+            if *ka == kb =>
+        {
+            add(a, b)
+        }
+        _ => None,
+    };
+    merged.is_some()
+}
+
+const fn is_release(act: Act) -> bool {
+    matches!(
+        act,
+        Act::Radios(tuning::Hand::Release(_) | tuning::Hand::Gone) | Act::ClearReleased
+    )
+}
 
 /// A set of these avionics that has power. A copy goes on from the same moment.
 pub struct Set {
@@ -150,13 +187,30 @@ impl Set {
         self
     }
 
+    /// Appends one hand, coalescing consecutive same-sign additive turns and reserving headroom for releases.
+    fn push_hand(&mut self, hand: Hand) {
+        if let Some(last) = self.hands.last_mut()
+            && merge_hand(last, hand)
+        {
+            return;
+        }
+        let limit = if is_release(hand.act) {
+            MOST_HANDS.saturating_mul(2)
+        } else {
+            MOST_HANDS
+        };
+        if self.hands.len() < limit {
+            self.hands.push(hand);
+        }
+    }
+
     /// Takes the hands on the keys and knobs from how these stand at the next step, by the `values` of the
     /// signals.
     pub(crate) fn take_hands(&mut self, values: &[Option<f64>]) {
         let moved = self.controls.since_last(values);
-        let hands = moved.iter().filter_map(sim1000_cockpit::hand);
-        let room = MOST_HANDS.saturating_sub(self.hands.len());
-        self.hands.extend(hands.take(room));
+        for hand in moved.iter().filter_map(sim1000_cockpit::hand) {
+            self.push_hand(hand);
+        }
     }
 
     /// The hands that wait for the next step.
@@ -167,12 +221,10 @@ impl Set {
 
     /// Works a knob of the flight display with the next step.
     pub(crate) fn work(&mut self, act: Act) {
-        if self.hands.len() < MOST_HANDS {
-            self.hands.push(Hand {
-                on: Display::Flight,
-                act,
-            });
-        }
+        self.push_hand(Hand {
+            on: Display::Flight,
+            act,
+        });
     }
 
     /// Goes on to `now`, by the clock of the flight, with what is `sensed` then. When the last step of

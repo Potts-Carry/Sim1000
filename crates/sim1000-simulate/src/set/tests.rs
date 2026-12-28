@@ -110,10 +110,55 @@ fn a_step_that_does_not_follow_is_no_step() {
 #[test]
 fn more_hands_than_there_can_be_are_lost() {
     let mut set = Set::switched_on(Rc::default());
+    for _ in 0..(MOST_HANDS + 50) {
+        set.work(Act::Softkey(1));
+    }
+    assert_eq!(set.hands.len(), MOST_HANDS);
+}
+
+#[test]
+fn over_64_baro_clicks_and_trailing_release_are_preserved() {
+    let mut set = Set::switched_on(Rc::default());
+    fly(&mut set, 1);
     for _ in 0..100 {
         set.press(PanelKey::BaroUp);
     }
-    assert_eq!(set.hands.len(), MOST_HANDS);
+    assert_eq!(set.waiting().len(), 1);
+    fly(&mut set, 1);
+    let setting = shown(&set).altimeter;
+    assert_eq!(
+        setting,
+        AltimeterSetting::InchesOfMercury { hundredths: 3_092 }
+    );
+
+    // Opposite-sign turns do not coalesce into a zero-click act.
+    set.work(Act::AltimeterSetting(1));
+    set.work(Act::AltimeterSetting(-1));
+    assert_eq!(set.waiting().len(), 2);
+    fly(&mut set, 1);
+
+    // Trailing release acts keep headroom after a full burst of non-coalesceable hands.
+    for _ in 0..(MOST_HANDS + 10) {
+        set.work(Act::Softkey(1));
+    }
+    let com_release = Act::Radios(tuning::Hand::Release(tuning::Kind::Com));
+    set.work(Act::ClearReleased);
+    set.work(com_release);
+    assert_eq!(set.waiting().len(), MOST_HANDS + 2);
+    let tail = &set.waiting()[MOST_HANDS..];
+    assert_eq!(
+        tail,
+        &[
+            Hand {
+                on: Display::Flight,
+                act: Act::ClearReleased,
+            },
+            Hand {
+                on: Display::Flight,
+                act: com_release,
+            },
+        ]
+    );
 }
 
 /// Time that is taken back has not aged the engine.

@@ -233,11 +233,12 @@ fn an_idle_key_asks_nothing_of_the_deck() {
     }
 }
 
-/// Not even with all of them moved at once do more hands wait than there can be.
+/// Moving every control in the cockpit at once now stays within the per-step hand cap.
 #[test]
 fn more_hands_in_the_cockpit_than_there_can_be_are_lost() {
     let mut set = Set::switched_on(Rc::default()).with_controls(&told());
     set.take_hands(&vec![Some(1.0); told().len()]);
     assert!(named().len() > 64);
-    assert_eq!(set.waiting().len(), 64);
+    assert!(set.waiting().len() > 64);
+    assert!(set.waiting().len() <= crate::set::MOST_HANDS);
 }
