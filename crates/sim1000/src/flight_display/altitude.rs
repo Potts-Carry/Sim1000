@@ -189,9 +189,8 @@ pub(super) fn draw(
         |figure| format!("{:02}", figure.saturating_mul(unit.step)),
     );
     if let Some(minimum) = shown.minimum {
-        let there = (f64::from(minimum.feet) / unit.feet) as f32;
-        let y = tape.place(scales, altitude as f32, there);
-        minimum::bug(canvas, y, minimum.stage);
+        let of = |feet: f64| tape.place(scales, altitude as f32, (feet / unit.feet) as f32);
+        minimum::bug(canvas, minimum, of);
     }
     if shown.has_other_unit {
         other_unit::present(canvas, shown.unit, altitude * unit.feet);

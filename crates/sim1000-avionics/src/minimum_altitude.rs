@@ -2,8 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! The minimum altitude of an approach, which the crew sets, and how the aircraft stands to it.
 //!
-//! Not here yet: the altitude that is corrected for the temperature, the voice, and the activation of
-//! another approach, which sets it back.
+//! Not here yet: the voice, and the activation of another approach, which sets it back.
+
+use crate::temperature_compensation::DestinationAir;
 
 /// The highest that can be set, in feet. The lowest is zero.
 const HIGHEST: u16 = 16_000;
@@ -27,19 +28,58 @@ pub enum Stage {
 }
 
 /// A minimum altitude as it is shown.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct MinimumAltitude {
-    /// In feet.
+    /// What the crew has set, in feet.
     pub feet: u16,
+    /// What the temperature makes of it, if the crew wants that.
+    pub compensated: Option<Compensated>,
     /// How the aircraft stands to it.
     pub stage: Stage,
 }
 
-/// The setting of the crew. At first it is off, at zero feet.
+impl MinimumAltitude {
+    /// At which altitude it is told, in feet. None while something is missing for the compensated one: the
+    /// one that was set would be too low in cold air. Basis of that: assumed.
+    #[must_use]
+    pub const fn told_at(&self) -> Option<u16> {
+        match self.compensated {
+            Some(compensated) => compensated.feet,
+            None => Some(self.feet),
+        }
+    }
+}
+
+/// A minimum altitude that is corrected for the temperature.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Compensated {
+    /// The air by which it is corrected. None without an airport where the flight ends.
+    pub air: Option<DestinationAir>,
+    /// The corrected altitude in feet, once all that it needs is known.
+    pub feet: Option<u16>,
+}
+
+/// What the crew has chosen, in the order of the window from the left.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Kind {
+    /// There is none.
+    #[default]
+    Off,
+    /// As it was set.
+    Barometric,
+    /// Corrected for the temperature.
+    Compensated,
+}
+
+const KINDS: [Kind; 3] = [Kind::Off, Kind::Barometric, Kind::Compensated];
+
+/// The setting of the crew. At first it is off, at zero feet.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct Minimum {
-    is_on: bool,
+    kind: Kind,
     feet: u16,
+    /// What becomes of it in the air at the destination.
+    compensated: Compensated,
     /// The aircraft has been high enough above it.
     is_armed: bool,
     stage: Stage,
@@ -48,14 +88,24 @@ pub(crate) struct Minimum {
 impl Minimum {
     /// Whether there is one.
     pub(crate) const fn is_on(&self) -> bool {
-        self.is_on
+        !matches!(self.kind, Kind::Off)
     }
 
-    /// Switches it on or off. The figures stay. Basis of that: assumed.
-    pub(crate) fn switch(&mut self, is_on: bool) {
-        if self.is_on != is_on {
+    /// Whether it goes by the temperature.
+    pub(crate) const fn is_compensated(&self) -> bool {
+        matches!(self.kind, Kind::Compensated)
+    }
+
+    /// Chooses another kind, so many places to the right. The figures stay. Basis of that: assumed.
+    pub(crate) fn choose(&mut self, clicks: i8) {
+        let place = KINDS.iter().position(|kind| *kind == self.kind);
+        let to = place
+            .unwrap_or_default()
+            .saturating_add_signed(clicks.into());
+        let kind = KINDS.get(to).copied().unwrap_or(Kind::Compensated);
+        if self.kind != kind {
             *self = Self {
-                is_on,
+                kind,
                 feet: self.feet,
                 ..Self::default()
             };
@@ -69,7 +119,7 @@ impl Minimum {
         let feet = u16::try_from(to.max(0)).unwrap_or(HIGHEST).min(HIGHEST);
         if self.feet != feet {
             *self = Self {
-                is_on: self.is_on,
+                kind: self.kind,
                 feet,
                 ..Self::default()
             };
@@ -77,16 +127,26 @@ impl Minimum {
     }
 
     /// Goes on to this altitude in feet. While it is not known there is nothing to tell, and the aircraft
-    /// need not climb again afterwards. Basis of both: assumed.
-    pub(crate) fn step(&mut self, altitude: Option<f64>, on_ground: bool) {
+    /// need not climb again afterwards. Another `air` at the destination makes it another setting. Basis of
+    /// all: assumed.
+    pub(crate) fn step(
+        &mut self,
+        altitude: Option<f64>,
+        on_ground: bool,
+        air: Option<DestinationAir>,
+    ) {
         self.stage = Stage::Set;
-        if on_ground {
+        let feet = air.and_then(|air| air.compensated(self.feet));
+        let is_other = self.is_compensated() && self.compensated.feet != feet;
+        self.compensated = Compensated { air, feet };
+        if on_ground || is_other {
             self.is_armed = false;
         }
-        let Some(altitude) = altitude.filter(|_| self.is_on && !on_ground) else {
+        let told_at = self.shown().and_then(|shown| shown.told_at());
+        let (Some(altitude), Some(feet)) = (altitude.filter(|_| !on_ground), told_at) else {
             return;
         };
-        let above = altitude - f64::from(self.feet);
+        let above = altitude - f64::from(feet);
         self.is_armed |= above >= ARMED;
         if self.is_armed {
             self.stage = match above {
@@ -105,8 +165,11 @@ impl Minimum {
 
     /// What is shown of it, if there is one.
     pub(crate) fn shown(&self) -> Option<MinimumAltitude> {
-        let (feet, stage) = (self.feet, self.stage);
-        self.is_on.then_some(MinimumAltitude { feet, stage })
+        self.is_on().then_some(MinimumAltitude {
+            feet: self.feet,
+            compensated: self.is_compensated().then_some(self.compensated),
+            stage: self.stage,
+        })
     }
 }
 

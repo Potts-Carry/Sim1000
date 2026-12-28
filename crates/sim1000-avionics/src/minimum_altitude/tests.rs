@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_base::memory::Ident;
+
 use super::*;
 
 /// One at 1180 feet that has seen these altitudes in flight, and what it says of each.
 fn seen(altitudes: &[(f64, Stage)]) -> Minimum {
     let mut minimum = Minimum::default();
-    minimum.switch(true);
+    minimum.choose(1);
     minimum.turn(118);
     for (altitude, stage) in altitudes {
-        minimum.step(Some(*altitude), false);
+        minimum.step(Some(*altitude), false, None);
         let shown = minimum.shown().unwrap();
         assert_eq!((shown.feet, shown.stage), (1_180, *stage), "{altitude}");
     }
@@ -42,14 +44,14 @@ fn it_says_nothing_before_the_aircraft_was_high_enough_and_on_the_ground() {
     ]);
     // Neither below it nor high enough above it, as on a high field.
     for altitude in [1_100.0, 1_400.0] {
-        minimum.step(Some(altitude), true);
+        minimum.step(Some(altitude), true, None);
         assert_eq!(minimum.shown().unwrap().stage, Stage::Set);
     }
     // After the ground it must climb again.
-    minimum.step(Some(1_100.0), false);
+    minimum.step(Some(1_100.0), false, None);
     assert_eq!(minimum.shown().unwrap().stage, Stage::Set);
-    minimum.step(Some(1_400.0), false);
-    minimum.step(Some(1_100.0), false);
+    minimum.step(Some(1_400.0), false, None);
+    minimum.step(Some(1_100.0), false, None);
     assert_eq!(minimum.shown().unwrap().stage, Stage::Reached);
 }
 
@@ -57,23 +59,23 @@ fn it_says_nothing_before_the_aircraft_was_high_enough_and_on_the_ground() {
 #[test]
 fn another_setting_begins_anew_and_a_lost_altitude_does_not() {
     let mut minimum = seen(&[(2_000.0, Stage::Set), (1_200.0, Stage::Near)]);
-    minimum.step(None, false);
+    minimum.step(None, false, None);
     assert_eq!(minimum.shown().unwrap().stage, Stage::Set);
-    minimum.step(Some(1_200.0), false);
+    minimum.step(Some(1_200.0), false, None);
     assert_eq!(minimum.shown().unwrap().stage, Stage::Near);
     let before = minimum;
     minimum.turn(0);
-    minimum.switch(true);
+    minimum.choose(0);
     assert_eq!(minimum, before);
     minimum.turn(1);
-    minimum.step(Some(1_200.0), false);
+    minimum.step(Some(1_200.0), false, None);
     assert_eq!(minimum.shown().unwrap().stage, Stage::Set);
     let mut off = before;
-    off.switch(false);
-    off.step(Some(1_200.0), false);
+    off.choose(-1);
+    off.step(Some(1_200.0), false, None);
     assert_eq!(off.shown(), None);
-    off.switch(true);
-    off.step(Some(1_200.0), false);
+    off.choose(1);
+    off.step(Some(1_200.0), false, None);
     let shown = off.shown().unwrap();
     assert_eq!((shown.feet, shown.stage), (1_180, Stage::Set));
 }
@@ -83,7 +85,7 @@ fn another_setting_begins_anew_and_a_lost_altitude_does_not() {
 fn it_is_off_at_first_and_goes_from_zero_to_sixteen_thousand_feet() {
     let mut minimum = Minimum::default();
     assert_eq!((minimum.shown(), minimum.is_on()), (None, false));
-    minimum.switch(true);
+    minimum.choose(1);
     let mut feet = |clicks| {
         minimum.turn(clicks);
         minimum.shown().unwrap().feet
@@ -94,4 +96,90 @@ fn it_is_off_at_first_and_goes_from_zero_to_sixteen_thousand_feet() {
         feet(127);
     }
     assert_eq!([feet(75), feet(1), feet(1)], [15_990, 16_000, 16_000]);
+}
+
+/// The air at an airport 655.4 feet high.
+fn air(celsius: Option<i8>) -> Option<DestinationAir> {
+    Some(DestinationAir {
+        airport: Ident::new("KLSE").unwrap(),
+        elevation_ft: Some(655.4),
+        celsius,
+    })
+}
+
+/// One at 1200 feet that goes by the temperature, which makes 1295 feet of it at 29 degrees below zero.
+fn cold() -> Minimum {
+    let mut minimum = Minimum::default();
+    minimum.choose(2);
+    minimum.turn(120);
+    minimum
+}
+
+/// [2: PFD-188, PFD-195] [2: PFD-189, PFD-190, PFD-191, PFD-193] [2: PFD-265]
+#[test]
+fn in_cold_air_it_is_told_where_the_temperature_puts_it() {
+    let mut minimum = cold();
+    let mut stage = |altitude: f64| {
+        minimum.step(Some(altitude), false, air(Some(-29)));
+        let shown = minimum.shown().unwrap();
+        assert_eq!((shown.feet, shown.told_at()), (1_200, Some(1_295)));
+        let compensated = shown.compensated.unwrap();
+        assert_eq!(compensated.air, air(Some(-29)));
+        shown.stage
+    };
+    let altitudes = [
+        1_444.0, 1_290.0, 1_445.0, 1_396.0, 1_395.0, 1_296.0, 1_295.0,
+    ];
+    assert_eq!(
+        altitudes.map(&mut stage),
+        [
+            Stage::Set,
+            Stage::Set,
+            Stage::Set,
+            Stage::Set,
+            Stage::Near,
+            Stage::Near,
+            Stage::Reached,
+        ]
+    );
+}
+
+/// [2: PFD-265 invalid]
+#[test]
+fn without_a_temperature_or_an_airport_it_tells_nothing() {
+    for air in [None, air(None)] {
+        let mut minimum = cold();
+        for altitude in [5_000.0, 1_250.0, 1_100.0] {
+            minimum.step(Some(altitude), false, air);
+            let shown = minimum.shown().unwrap();
+            assert_eq!((shown.stage, shown.told_at()), (Stage::Set, None));
+            assert_eq!(shown.compensated, Some(Compensated { air, feet: None }));
+        }
+    }
+}
+
+/// [2: PFD-265]
+#[test]
+fn another_temperature_is_another_setting() {
+    let mut minimum = cold();
+    let mut stage = |altitude: f64, celsius: i8| {
+        minimum.step(Some(altitude), false, air(Some(celsius)));
+        minimum.shown().unwrap().stage
+    };
+    assert_eq!(stage(2_000.0, -29), Stage::Set);
+    assert_eq!(stage(1_300.0, -29), Stage::Near);
+    assert_eq!(stage(1_300.0, -28), Stage::Set);
+    assert_eq!(stage(1_200.0, -28), Stage::Set);
+    assert_eq!(stage(1_500.0, -28), Stage::Set);
+    assert_eq!(stage(1_200.0, -28), Stage::Reached);
+    // The one as it was set does not go by it.
+    minimum.choose(-1);
+    let mut stage = |altitude: f64, celsius: i8| {
+        minimum.step(Some(altitude), false, air(Some(celsius)));
+        let shown = minimum.shown().unwrap();
+        assert_eq!((shown.compensated, shown.told_at()), (None, Some(1_200)));
+        shown.stage
+    };
+    assert_eq!(stage(1_350.0, -28), Stage::Set);
+    assert_eq!(stage(1_201.0, 10), Stage::Near);
 }

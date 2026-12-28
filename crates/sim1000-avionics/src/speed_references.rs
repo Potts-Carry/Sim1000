@@ -11,6 +11,7 @@
 
 use crate::airspeed_ranges::OF_172S;
 use crate::flight_id::FlightId;
+use crate::flight_plan::FlightPlan;
 use crate::menu::Menu;
 use crate::minimum_altitude::Minimum;
 use crate::utility::{self, Cursor, Entry, Utility};
@@ -27,8 +28,8 @@ const DEFAULTS: &str = "Restore Defaults";
 pub const SPEEDS: usize = 4;
 
 /// What can be set in the window: three things of the timer, for each speed how high it is and whether it
-/// has its flag, the minimum altitude, whose figures can be set only while there is one, and last the
-/// identification of the flight. Basis of the figures: assumed.
+/// has its flag, the minimum altitude, whose figures can be set only while there is one, with the temperature if
+/// it goes by that, and last the identification of the flight. Basis of the figures: assumed.
 const OF_TIMER: usize = 3;
 const MINIMUM: usize = OF_TIMER + 2 * SPEEDS;
 
@@ -97,8 +98,21 @@ pub enum Field {
     Minimum,
     /// How high that is.
     MinimumFeet,
+    /// The temperature at the destination, by which it is corrected.
+    MinimumCelsius,
     /// The identification of the flight.
     FlightId,
+}
+
+/// What can be set of the minimum altitude, in the order of the window.
+const fn of_minimum(minimum: &Minimum) -> &'static [Field] {
+    if minimum.is_compensated() {
+        &[Field::Minimum, Field::MinimumFeet, Field::MinimumCelsius]
+    } else if minimum.is_on() {
+        &[Field::Minimum, Field::MinimumFeet]
+    } else {
+        &[Field::Minimum]
+    }
 }
 
 /// The window as it is shown.
@@ -113,7 +127,7 @@ pub struct ReferencesWindow {
 }
 
 /// The speeds, and the window, open or not.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct References {
     speeds: [Reference; SPEEDS],
     /// Where the cursor of the open window is: the fields from the top, and in a line from the left.
@@ -257,17 +271,13 @@ impl References {
         self.entry = None;
         if let Some(field) = &mut self.open {
             let to = field.saturating_add_signed(isize::from(clicks));
-            let last = if self.minimum.is_on() {
-                MINIMUM + 2
-            } else {
-                MINIMUM + 1
-            };
-            *field = to.min(last);
+            let of_minimum = of_minimum(&self.minimum).len();
+            *field = to.min(MINIMUM.saturating_add(of_minimum));
         }
     }
 
-    /// Turns the small ring, which sets what the cursor stands on.
-    pub(crate) fn turn(&mut self, clicks: i8, utility: &Utility) {
+    /// Turns the small ring, which sets what the cursor stands on. The temperature is that of the `plan`.
+    pub(crate) fn turn(&mut self, clicks: i8, utility: &Utility, plan: &mut FlightPlan) {
         if let Some(menu) = &mut self.menu {
             menu.turn(clicks);
             return;
@@ -278,8 +288,9 @@ impl References {
         };
         let line = match field {
             Field::Knots(line) | Field::Switch(line) => line,
-            Field::Minimum if clicks != 0 => return self.minimum.switch(clicks > 0),
+            Field::Minimum => return self.minimum.choose(clicks),
             Field::MinimumFeet => return self.minimum.turn(clicks),
+            Field::MinimumCelsius => return plan.turn_temperature(clicks),
             Field::FlightId => return self.flight_id.turn(clicks),
             _ => return,
         };
@@ -315,11 +326,9 @@ impl References {
         if let Some(field) = of_timer.get(place) {
             return Some(*field);
         }
-        match place.checked_sub(MINIMUM) {
-            Some(0) => return Some(Field::Minimum),
-            Some(1) if self.minimum.is_on() => return Some(Field::MinimumFeet),
-            Some(_) => return Some(Field::FlightId),
-            None => {}
+        if let Some(place) = place.checked_sub(MINIMUM) {
+            let field = of_minimum(&self.minimum).get(place).copied();
+            return Some(field.unwrap_or(Field::FlightId));
         }
         let place = place.saturating_sub(OF_TIMER);
         let line = place / 2;

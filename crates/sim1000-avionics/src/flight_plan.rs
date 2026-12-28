@@ -9,10 +9,13 @@
 use avionics_base::command::carry_out;
 use avionics_base::earth::LatLon;
 use avionics_base::memory::List;
+use avionics_base::navdata::NavPoint;
 use avionics_plan::{
     ActiveRemoved, DestinationLeg, Here, Inverting, LegId, MissedApproach, Part, PlanCommand,
     PlanLeg, PlanRefusal, PlanRules, ProcedureAirport, TurnedAirway, UnitNumber,
 };
+
+use crate::temperature_compensation::{DestinationAir, EnteredTemperature};
 
 mod direct;
 pub(crate) mod held;
@@ -90,6 +93,8 @@ pub(crate) struct FlightPlan {
     seen: Option<held::Seen>,
     /// The course that the crew has selected last.
     selected: Option<u16>,
+    /// What the crew has entered of the air at its end.
+    entered: EnteredTemperature,
 }
 
 impl Default for FlightPlan {
@@ -110,10 +115,33 @@ impl FlightPlan {
         phase: Some(phases::Phase::Enroute),
         seen: None,
         selected: None,
+        entered: EnteredTemperature::NONE,
     };
 
     pub(crate) const fn navigation(&self) -> &Navigation {
         &self.navigation
+    }
+
+    /// The airport where it ends: that of an arrival or an approach, or else its last point if that is one.
+    /// Basis of the last: assumed.
+    fn destination(&self) -> Option<&NavPoint> {
+        let plan = self.navigation.plan();
+        let last = || plan.legs().last()?.point().filter(|last| last.is_airport());
+        plan.destination().map(|end| &end.airport).or_else(last)
+    }
+
+    /// The air at its end.
+    pub(crate) fn destination_air(&self) -> Option<DestinationAir> {
+        Some(self.entered.at(self.destination()?))
+    }
+
+    /// Makes the air at its end so many degrees warmer. Without an airport there nothing can be entered.
+    pub(crate) fn turn_temperature(&mut self, clicks: i8) {
+        let mut entered = self.entered;
+        if let Some(airport) = self.destination() {
+            entered.turn(clicks, airport);
+        }
+        self.entered = entered;
     }
 
     /// How often a hand has changed it. It begins again after the last number.
@@ -197,6 +225,7 @@ impl FlightPlan {
 
     /// Takes everything out, and flies no leg any more.
     pub(crate) fn clear(&mut self) {
+        self.entered = EnteredTemperature::NONE;
         // It is refused when nothing is there, and that is as good.
         let _refused = carry_out(&mut self.navigation, &PlanCommand::Clear, &Here::default());
         self.settle(None);
