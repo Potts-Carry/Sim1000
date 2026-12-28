@@ -5,7 +5,7 @@
 //! The deck asks a radio for a frequency, and the radio says later what it has. Until then the deck shows
 //! what it has asked for and goes on from there, or fast clicks would all begin at the same old frequency.
 //!
-//! Both displays tune the same radios, so that this works when either of them has no power.
+//! Both displays tune the same radios. With a display that has no power the radios of its number are lost.
 //!
 //! Not here yet: the volume, and the channels of 8.33 kHz between those of 25.
 
@@ -18,8 +18,8 @@ use avionics_base::tuning::{Channels, Tune};
 
 use crate::navigation_source::{self, Source};
 use crate::radios::{ComRadio, ComSign, Frequencies, NavRadio, Radios, Which};
+use crate::reach;
 use crate::softkeys::Display;
-use crate::unit::told;
 
 /// The channel for an emergency, in kilohertz: 02177-03b#s4-2-quick-tuning-and-activating-121-500-mhz.
 const EMERGENCY: u32 = 121_500;
@@ -203,15 +203,13 @@ impl Tuning {
             (&mut self.nav, UnitKind::Nav),
         ] {
             for (radio, number) in pair.each().into_iter().zip([1, 2]) {
-                radio.hear(&told(readings.radios, kind, number, now), now);
+                radio.hear(&reach::radio(readings, kind, number, now), now);
             }
         }
-        let first_sel = told(readings.radios, UnitKind::Com, 1, now)
-            .selected_to_transmit
-            .known();
-        let second_sel = told(readings.radios, UnitKind::Com, 2, now)
-            .selected_to_transmit
-            .known();
+        let [first_sel, second_sel] = [1, 2].map(|number| {
+            let radio = reach::radio(readings, UnitKind::Com, number, now);
+            radio.selected_to_transmit.known()
+        });
         self.com_selected = match (first_sel, second_sel) {
             (Some(true), Some(true)) => None,
             (Some(true), _) => Some(Which::First),

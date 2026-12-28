@@ -4,7 +4,7 @@
 
 use core::time::Duration;
 
-use avionics_base::readings::{Readings, UnitKind};
+use avionics_base::readings::Readings;
 use avionics_base::step::{Clock, Event, Gate, HandedOver, Happening, OtherNumber, StepError};
 use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
@@ -17,14 +17,12 @@ use crate::gauges::GaugesError;
 use crate::menu::MenusError;
 use crate::multi_function_unit::MultiFunctionUnit;
 use crate::pages::PagesError;
+use crate::reach;
 use crate::softkeys::{Display, SoftkeysError};
 use crate::transponder;
 use crate::tuning::Tuning;
 use crate::unit::{self, Act, FlightUnit};
 use crate::user_points::UserPoints;
-
-/// From this voltage on a display works. Basis: assumed; no original that may be named here says it.
-const LEAST_V: f64 = 9.0;
 
 /// What a hand does, and on which display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,16 +135,6 @@ const fn is_shared_on_flight(act: Act) -> bool {
             | Act::SmallAltitude(_)
             | Act::SelectAltitude(_)
     )
-}
-
-/// Whether the display of this number has power at `now`. Of one whose supply nobody knows it is not
-/// known that it has none.
-fn has_power(readings: &Readings<'_>, number: u8, now: Time) -> bool {
-    let display = unit::told(readings.displays, UnitKind::Display, number, now);
-    display
-        .supply
-        .valid()
-        .is_none_or(|supply| supply.0 >= LEAST_V)
 }
 
 /// Runs `hands` in slice order against whichever displays have power.
@@ -284,7 +272,7 @@ impl Deck {
         self.paused = false;
         let last = self.last.replace(now).unwrap_or(now);
         self.counted.count(last, now, readings);
-        let power = Display::ALL.map(|which| has_power(readings, which.number(), now));
+        let power = Display::ALL.map(|which| reach::has_power(readings, which.number(), now));
         let [flight, multi_function] = power;
         if power == [false; 2] {
             self.counted.plan.clear();

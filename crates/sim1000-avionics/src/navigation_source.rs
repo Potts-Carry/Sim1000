@@ -12,7 +12,8 @@ use avionics_base::time::Time;
 
 use crate::flight_plan::{Held, Phase};
 use crate::radios::Which;
-use crate::unit::{once_round, told};
+use crate::reach;
+use crate::unit::once_round;
 
 /// How the needle moves along a radial, as in an indicator with a needle: ten degrees are the end of the
 /// scale. Basis: assumed.
@@ -195,12 +196,15 @@ const fn number(which: Which) -> u8 {
 }
 
 pub(crate) fn radio(readings: &Readings<'_>, which: Which, now: Time) -> Radio {
-    told(readings.radios, UnitKind::Nav, number(which), now)
+    reach::radio(readings, UnitKind::Nav, number(which), now)
 }
 
 /// What this radio hears on the frequency that it is tuned to. What it has heard on the one before says
-/// nothing.
+/// nothing, and neither does a radio that is not reached.
 pub(crate) fn heard(readings: &Readings<'_>, which: Which, now: Time) -> Option<NavSignal> {
+    if !reach::has_power(readings, number(which), now) {
+        return None;
+    }
     let tuned = radio(readings, which, now).active;
     let its = readings.signals.iter().filter(|told| {
         let unit = told.from().unit();
