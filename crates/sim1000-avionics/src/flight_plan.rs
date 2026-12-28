@@ -8,9 +8,10 @@
 
 use avionics_base::command::carry_out;
 use avionics_base::earth::LatLon;
+use avionics_base::memory::List;
 use avionics_plan::{
-    ActiveRemoved, DestinationLeg, Here, Inverting, MissedApproach, Part, PlanCommand, PlanLeg,
-    PlanRefusal, PlanRules, ProcedureAirport, TurnedAirway, UnitNumber,
+    ActiveRemoved, DestinationLeg, Here, Inverting, LegId, MissedApproach, Part, PlanCommand,
+    PlanLeg, PlanRefusal, PlanRules, ProcedureAirport, TurnedAirway, UnitNumber,
 };
 
 pub(crate) mod held;
@@ -121,29 +122,63 @@ impl FlightPlan {
         command: &PlanCommand,
         here: Here,
     ) -> Result<bool, PlanRefusal> {
+        let is_turned = matches!(command, PlanCommand::Invert);
+        if is_turned && self.navigation.active_place().is_some() && self.selected().is_some() {
+            // The way back begins with the leg that the aircraft is on, and not at the waypoint of the course
+            // that the crew has selected, which may be far behind.
+            self.press();
+        }
+        let behind = self.legs_behind().filter(|_| is_turned);
         let outcome = carry_out(&mut self.navigation, command, &here)?;
         if outcome.plan_changed {
             self.changes = self.changes.wrapping_add(1);
         }
-        if matches!(command, PlanCommand::Invert) {
-            self.fly_back(here);
+        if let Some(behind) = behind {
+            self.fly_back(&behind, here);
+        }
+        if is_turned || outcome.active_changed {
+            self.take_up();
         }
         Ok(outcome.plan_changed)
     }
 
-    /// Activates the plan that was turned round just now. The guide wants that for the way back to where
-    /// the flight began, and does not say with which leg: the one that leads back from the point that was
-    /// flown to, and the first one while none was. Basis: assumed.
-    fn fly_back(&mut self, here: Here) {
+    /// The legs that the flight has behind it: those before the one that is flown, and all of them while none
+    /// is. None on a direct course to a point outside the plan, which goes on whatever becomes of that.
+    fn legs_behind(&self) -> Option<List<LegId, LEGS>> {
         let legs = self.navigation.plan().legs();
-        let next = match (self.navigation.active_place(), self.navigation.active()) {
-            (Some(goal), _) => legs.get(goal.saturating_add(1)),
-            // Direct to a point outside the plan.
-            (None, Some(_)) => None,
-            (None, None) => legs.iter().find(|leg| leg.part() != Part::Origin),
+        let flown = match self.navigation.active_place() {
+            None if self.navigation.active().is_some() => return None,
+            flown => flown.unwrap_or(legs.len()),
         };
-        if let Some(id) = next.map(PlanLeg::id) {
-            carry_out(&mut self.navigation, &PlanCommand::Activate(id), &here).ok();
+        let mut behind = List::new();
+        for leg in legs.iter().take(flown) {
+            // It has as many places as the plan.
+            behind.push(leg.id()).ok()?;
+        }
+        Some(behind)
+    }
+
+    /// Activates the plan that was turned round just now, in which these legs lay `behind`. The guide wants that
+    /// for the way back to where the flight began, and does not say with which leg: the one to the last point
+    /// that lay behind in the plan and is still there, whichever way the aircraft was flying. Procedures are
+    /// left out, and to the new origin no leg leads. Basis: assumed.
+    fn fly_back(&mut self, behind: &List<LegId, LEGS>, here: Here) {
+        let legs = self.navigation.plan().legs();
+        let leads_back =
+            |leg: &PlanLeg| leg.part() != Part::Origin && behind.items().contains(&leg.id());
+        let Some(place) = legs.iter().position(leads_back) else {
+            return;
+        };
+        let Some(id) = legs.get(place).map(PlanLeg::id) else {
+            return;
+        };
+        let before = place.checked_sub(1).and_then(|before| legs.get(before));
+        let from = before.and_then(PlanLeg::known_end);
+        carry_out(&mut self.navigation, &PlanCommand::Activate(id), &here).ok();
+        // It begins at the point before it. From where the aircraft is, one that is over by now would be one
+        // that the crew has activated with its end behind, and there the plan stays.
+        if let Some(from) = from {
+            self.take_up_at(from);
         }
     }
 

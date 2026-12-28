@@ -273,14 +273,14 @@ impl FlightPlan {
     }
 
     /// Takes up the leg as it is now, so that its line is there with the next picture.
-    fn take_up(&mut self) {
+    pub(super) fn take_up(&mut self) {
         if let Some(seen) = self.seen {
             self.take_up_at(seen.moving.at);
         }
     }
 
     /// The same as if the aircraft were at this place.
-    fn take_up_at(&mut self, at: LatLon) {
+    pub(super) fn take_up_at(&mut self, at: LatLon) {
         if let Some(seen) = self.seen {
             let _outcome = self.navigation.step(&Moving { at, ..seen.moving });
         }
