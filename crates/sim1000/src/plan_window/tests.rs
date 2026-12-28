@@ -197,3 +197,29 @@ fn what_is_asked_and_said_stands_there_in_the_words_of_the_guide() {
         }
     }
 }
+
+/// [2: WPT-104]
+#[test]
+fn user_waypoint_creation_faults_stand_without_answers() {
+    for (fault, words) in [
+        (
+            PlanFault::UserPointsFull,
+            &[
+                "User waypoint list is full.",
+                "Delete unnecessary waypoints.",
+            ][..],
+        ),
+        (
+            PlanFault::UserPointExists,
+            &["User waypoint already exists."][..],
+        ),
+    ] {
+        for seen in both(PlanWindow::Fault(fault)) {
+            let white = all(&seen, WHITE);
+            for word in words {
+                assert!(white.iter().any(|one| one == word), "{word} in {white:?}");
+            }
+            assert!(all(&seen, BLACK).is_empty());
+        }
+    }
+}

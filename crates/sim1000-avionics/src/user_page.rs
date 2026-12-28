@@ -11,7 +11,7 @@ use avionics_base::readings::{Readings, UnitKind};
 use avionics_base::time::Time;
 
 use crate::unit::told;
-use crate::user_points::{LETTERS, UserPoint, UserPoints};
+use crate::user_points::{LETTERS, MakeError, UserPoint, UserPoints};
 
 /// How many lines of the list the page shows.
 pub const LINES: usize = 8;
@@ -40,6 +40,15 @@ pub enum Question {
     Make(Ident),
     /// Whether to delete it.
     Delete(Ident),
+}
+
+/// Why creating a user waypoint failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UserFault {
+    /// All 1,000 user waypoint places are already taken.
+    Full,
+    /// A user waypoint with that identifier already exists.
+    Exists,
 }
 
 /// The name that is being entered, blanks among its letters, and the one on which the cursor stands.
@@ -117,6 +126,8 @@ pub struct UserPage {
     pub cursor: Option<Cursor>,
     /// What is asked, and whether yes is highlighted.
     pub question: Option<(Question, bool)>,
+    /// Notice shown when creating a waypoint failed.
+    pub fault: Option<UserFault>,
 }
 
 /// Where the first satellite receiver has the aircraft.
@@ -130,18 +141,20 @@ pub(crate) struct Work {
     chosen: Option<Ident>,
     cursor: Option<Cursor>,
     question: Option<(Question, bool)>,
+    fault: Option<UserFault>,
 }
 
 impl Work {
-    /// The page was left: the cursor and a question go with it.
+    /// The page was left: the cursor, question, and any notice go with it.
     pub(crate) const fn leave(&mut self) {
         self.cursor = None;
         self.question = None;
+        self.fault = None;
     }
 
     /// Whether the knobs belong to the page.
     pub(crate) const fn has_cursor(&self) -> bool {
-        self.cursor.is_some() || self.question.is_some()
+        self.cursor.is_some() || self.question.is_some() || self.fault.is_some()
     }
 
     /// Pushes the knob: the cursor comes, or goes with whatever was not confirmed.
@@ -162,7 +175,7 @@ impl Work {
     /// Turns the large ring: to another letter of an entry, and otherwise to another field. Those of the
     /// list come last, one after the other.
     pub(crate) fn large(&mut self, clicks: i8, points: &UserPoints) {
-        if self.answer(clicks) {
+        if self.fault.is_some() || self.answer(clicks) {
             return;
         }
         let Some(cursor) = &mut self.cursor else {
@@ -189,7 +202,7 @@ impl Work {
     /// Turns the small ring: it chooses the letter at the cursor. An entry begins with the first letter of
     /// the chosen name. Basis of that: assumed.
     pub(crate) fn small(&mut self, clicks: i8) {
-        if clicks == 0 || self.answer(clicks) {
+        if clicks == 0 || self.fault.is_some() || self.answer(clicks) {
             return;
         }
         let first = Entry::of(self.chosen);
@@ -216,6 +229,9 @@ impl Work {
     /// Confirms what is highlighted, with the aircraft `here`. A new waypoint is where the aircraft is; while
     /// that is not known none is made, which is assumed.
     pub(crate) fn enter(&mut self, points: &mut UserPoints, here: Option<LatLon>) {
+        if self.fault.take().is_some() {
+            return;
+        }
         if let Some((question, is_yes)) = self.question.take() {
             if is_yes {
                 self.carry_out(question, points, here);
@@ -252,8 +268,13 @@ impl Work {
     fn carry_out(&mut self, question: Question, points: &mut UserPoints, here: Option<LatLon>) {
         match question {
             Question::Make(ident) => {
-                if here.is_some_and(|here| points.make(ident, here)) {
-                    self.chosen = Some(ident);
+                if let Some(at) = here {
+                    match points.try_make(ident, at) {
+                        Ok(()) => self.chosen = Some(ident),
+                        Err(MakeError::Full) => self.fault = Some(UserFault::Full),
+                        Err(MakeError::Exists) => self.fault = Some(UserFault::Exists),
+                        Err(MakeError::Invalid) => {}
+                    }
                 }
             }
             Question::Delete(ident) => {
@@ -264,9 +285,9 @@ impl Work {
         }
     }
 
-    /// Takes back: a question or what is entered goes. Otherwise it asks whether to delete the waypoint.
+    /// Takes back: a notice, question or what is entered goes. Otherwise it asks whether to delete the waypoint.
     pub(crate) fn clear(&mut self, points: &UserPoints) {
-        if self.question.take().is_some() {
+        if self.fault.take().is_some() || self.question.take().is_some() {
             return;
         }
         let point = self.point(points).map(|point| point.ident);
@@ -299,6 +320,7 @@ impl Work {
             all: all.len(),
             cursor: self.cursor.map(|cursor| Cursor { is_dark, ..cursor }),
             question: self.question,
+            fault: self.fault,
         }
     }
 }

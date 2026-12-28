@@ -97,6 +97,13 @@ fn words(window: &PlanWindow) -> Option<([String; 2], Option<Answers>)> {
         PlanWindow::Fault(PlanFault::Full) => {
             says(["Flight plan is full.", "Remove unnecessary waypoints."])
         }
+        PlanWindow::Fault(PlanFault::UserPointsFull) => says([
+            "User waypoint list is full.",
+            "Delete unnecessary waypoints.",
+        ]),
+        PlanWindow::Fault(PlanFault::UserPointExists) => {
+            says(["User waypoint already exists.", ""])
+        }
         PlanWindow::Modified => says(["Flight Plan Modified By Other User", ""]),
         PlanWindow::Fault(PlanFault::Invalid) => says(["Invalid flight plan modification", ""]),
     })

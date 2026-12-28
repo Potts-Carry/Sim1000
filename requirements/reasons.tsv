@@ -155,3 +155,4 @@ PFD-263	the guide says how it is entered, and neither what stands there at first
 CNS-197	the guide says that the key Back leads to the modes and that an entry ends after ten seconds; it does not say what becomes of the digits when their level is left, and an entry that nobody sees was not wanted
 CNS-198	the guide names SQ, RX and TX and does not say which wins when more than one is true, nor how to highlight both COM radios when both report selected for transmitting
 ADD-308	the guide does not say what happens when a leg is activated with the aircraft already beyond its end; keeping the chosen leg active until crossed was chosen
+WPT-104	the guide gives the 1,000-waypoint limit and the creation prompt but does not specify notice wording when the list is full or the waypoint was created concurrently on the other display

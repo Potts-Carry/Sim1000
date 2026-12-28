@@ -84,11 +84,8 @@ impl MultiFunctionFace {
                 Ok(())
             })
         });
-        let asked = shown.user.as_ref().and_then(|page| page.question);
-        let question = asked.map(|(question, is_yes)| {
-            let words = user_page::words(&question);
+        let question = user_notice(shown).map(|(words, answers)| {
             instrument(buffers, user_page::ASKED, |canvas| {
-                let answers = Some((["Yes", "No"], is_yes));
                 let words = words.each_ref().map(String::as_str);
                 question::draw(canvas, user_page::ASKED, words, answers);
                 Ok(())
@@ -113,6 +110,15 @@ impl MultiFunctionFace {
         let over = page.into_iter().chain(over).flatten();
         Ok(frame(edges.into_iter().chain(over)))
     }
+}
+
+fn user_notice(shown: &MultiFunctionDisplay) -> Option<([String; 2], Option<question::Answers>)> {
+    let page = shown.user.as_ref()?;
+    if let Some((question, is_yes)) = page.question {
+        return Some((user_page::words(&question), Some((["Yes", "No"], is_yes))));
+    }
+    page.fault
+        .map(|fault| (user_page::fault_words(fault).map(String::from), None))
 }
 
 #[cfg(test)]
