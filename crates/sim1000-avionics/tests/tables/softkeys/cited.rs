@@ -101,10 +101,12 @@ fn a_requirement_names_a_key_in_one_of_three_ways() {
 
 /// Requirements that name a key of another page without a word that says so, and the list of the keys
 /// with a bar, which is for all of them.
-const NOT_CITED: [&str; 8] = [
+const NOT_CITED: [&str; 10] = [
     "ADD-140", // IFR/VFR Charts
     "ASP-014", // Nearest Airspaces
     "ASP-021", // Nearest Airspaces
+    "FPL-181", // Flight Plan Catalog
+    "FPL-184", // Flight Plan Catalog
     "SYS-274", // Airport Information
     "SYS-433", // the list
     "WPT-026", // Airport Information

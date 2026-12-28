@@ -16,6 +16,7 @@ mod let_go;
 mod nearest_airports;
 mod phases;
 mod reckoned;
+mod setup_page;
 mod status_box;
 mod turned_round;
 mod waypoint_pages;

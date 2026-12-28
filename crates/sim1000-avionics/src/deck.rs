@@ -24,6 +24,7 @@ use crate::multi_function_unit::MultiFunctionUnit;
 use crate::navigation_source::Source;
 use crate::pages::PagesError;
 use crate::reach;
+use crate::setup::Setup;
 use crate::softkeys::{Display, SoftkeysError};
 use crate::system_messages::SystemMessages;
 use crate::transponder;
@@ -226,6 +227,17 @@ impl Deck {
     #[must_use]
     pub const fn user_points(&self) -> &UserPoints {
         &self.counted.points
+    }
+
+    /// Gives it what the crew has set on the pages for that, in place of its own.
+    pub const fn take_setup(&mut self, setup: Setup) {
+        self.counted.setup = setup;
+    }
+
+    /// What the crew has set on the pages for that. A host keeps it from one flight to the next.
+    #[must_use]
+    pub const fn setup(&self) -> &Setup {
+        &self.counted.setup
     }
 
     /// How long the engine has been in service. A host keeps it from one flight to the next.

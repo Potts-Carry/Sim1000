@@ -12,20 +12,22 @@ use crate::requirements::rows;
 mod cited;
 mod wording;
 
-/// The page to which most of the softkeys of its display belong.
+/// The pages whose softkeys the table has. To the first of a display most of its softkeys belong.
 const NAVIGATION_MAP: &str = "Map - Navigation Map";
+const SETUP: &str = "Aux - System Setup 1/2";
 
 /// Pages of the multi-function display with keys of their own beside those of the navigation map.
 const NEAREST_AIRPORTS: &str = "NRST - Nearest Airports";
 const NEAREST_VOR: &str = "NRST - Nearest VOR";
 
 /// Where a strip of softkeys can be seen.
-const PLACES: [(Display, &str); 5] = [
+const PLACES: [(Display, &str); 6] = [
     (Display::Flight, NORMAL),
     (Display::Flight, REVERSION),
     (Display::MultiFunction, NAVIGATION_MAP),
     (Display::MultiFunction, NEAREST_AIRPORTS),
     (Display::MultiFunction, NEAREST_VOR),
+    (Display::MultiFunction, SETUP),
 ];
 
 fn all() -> Vec<Key<'static>> {

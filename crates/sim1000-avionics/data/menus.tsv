@@ -3,7 +3,8 @@
 # a page without a line has no options. option: its label.
 # Not here: what needs equipment that no aircraft of ours has, and two options of the active flight plan that
 # the figure does not show, so that their place is not known: FPL-134 and FPL-147.
-# The place of those of the user waypoints is assumed: it is the order in which the guide names them.
+# The place of those of the user waypoints and of the setup is assumed: it is the order in which the guide
+# names them.
 # The sign of the direct-to that belongs to `VNV` is drawn.
 rows	group	page	option
 MAP-074 MAP-075	Map	Navigation Map	Map Settings
@@ -30,6 +31,9 @@ SYS-363	Aux	Utility	Reset Trip ODOM/AVG GS
 SYS-364	Aux	Utility	Reset Odometer
 SYS-365	Aux	Utility	Reset Maximum Speed
 SYS-366	Aux	Utility	Reset All
+SYS-310	Aux	System Setup 1/2	Restore Page Defaults
+SYS-330	Aux	System Setup 1/2	Import Crew Profile
+SYS-333	Aux	System Setup 1/2	Export Crew Profile
 FPL-153 FPL-124	FPL	Active Flight Plan	Activate Leg
 FPL-153	FPL	Active Flight Plan	Show Flight Plan Map
 FPL-153 FPL-111	FPL	Active Flight Plan	Load Airway

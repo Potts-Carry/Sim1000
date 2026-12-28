@@ -15,7 +15,29 @@ fn a_place_has_degrees_and_hundredths_of_minutes() {
         ),
         (0.0, 0.0, ["N00\u{b0}00.00'", "E000\u{b0}00.00'"]),
     ] {
-        let written = written(LatLon::new(lat_deg, lon_deg));
+        let at = LatLon::new(lat_deg, lon_deg);
+        let written = written(at, PositionFormat::Minutes);
+        assert_eq!(written.map(|line| line.concat()), expected);
+    }
+}
+
+#[test]
+fn it_has_tenths_of_seconds_in_the_other_format() {
+    for (lat_deg, lon_deg, expected) in [
+        (
+            37.822,
+            -97.413_333,
+            ["N37\u{b0}49'19.2\"", "W097\u{b0}24'48.0\""],
+        ),
+        // Never sixty seconds and never sixty minutes.
+        (
+            -38.999_99,
+            0.016_666,
+            ["S39\u{b0}00'00.0\"", "E000\u{b0}01'00.0\""],
+        ),
+    ] {
+        let at = LatLon::new(lat_deg, lon_deg);
+        let written = written(at, PositionFormat::Seconds);
         assert_eq!(written.map(|line| line.concat()), expected);
     }
 }

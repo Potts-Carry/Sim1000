@@ -14,6 +14,7 @@ use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Text, pt};
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_work::PlanWindow;
+use sim1000_avionics::setup::Units;
 use sim1000_avionics::waypoint::Duplicates;
 
 use super::menu::{EDGE, EDGE_WIDTH, GROUND, LIST_EDGE};
@@ -116,7 +117,7 @@ pub(super) fn field(window: &PlanWindow) -> Rect {
 }
 
 /// Draws the window over the page.
-pub(super) fn draw(canvas: &mut Canvas<'_>, window: &PlanWindow) {
+pub(super) fn draw(canvas: &mut Canvas<'_>, window: &PlanWindow, units: Units) {
     canvas.layer(LayerId::Annunciation);
     let (search, is_dark, found, way) = match window {
         PlanWindow::Entry {
@@ -126,7 +127,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &PlanWindow) {
             way,
         } => (search, *is_dark, found, *way),
         PlanWindow::Duplicates { all, way } => {
-            alike(canvas, all, *way);
+            alike(canvas, all, *way, units);
             return;
         }
         PlanWindow::Question { .. } | PlanWindow::Fault(_) | PlanWindow::Modified => {
@@ -151,7 +152,8 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &PlanWindow) {
     }
     plan_window::way_to(canvas, WAY_Y.map(|y| pt(figures, y)), [VALUE, UNIT], way);
     let ends = AT_Y.map(|y| pt(AT_X, y));
-    place::draw(canvas, ends, VALUE, waypoint.map(|waypoint| waypoint.at));
+    let at = waypoint.map(|waypoint| waypoint.at);
+    place::draw(canvas, ends, VALUE, (at, units.position));
     // Assumed: while the letters are the name of no waypoint there is none to accept.
     if let Some(found) = found {
         let region = pt(AT_X, REGION_Y);
@@ -166,14 +168,14 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &PlanWindow) {
 }
 
 /// Draws the window with the waypoints of one name.
-pub(super) fn alike(canvas: &mut Canvas<'_>, all: &Duplicates, way: Placed<Ahead>) {
+pub(super) fn alike(canvas: &mut Canvas<'_>, all: &Duplicates, way: Placed<Ahead>, units: Units) {
     ground(canvas, ALIKE);
     canvas.text(ALIKE_TITLE, VALUE, DUPLICATES);
     for (name, whole) in ALIKE_BOXES {
         named_box::draw_in(canvas, &BOX, name, ALIKE_NAME_X, whole);
     }
     canvas.text(ALIKE_IDENT, ALIKE_LETTERS.left(), &all.ident);
-    plan_window::duplicates(canvas, &ALIKE_LINES, all, way);
+    plan_window::duplicates(canvas, &ALIKE_LINES, all, way, units);
     for (y, words) in ALIKE_FOOT {
         canvas.text(pt(ALIKE_TITLE.x, ALIKE.y + y), VALUE, words);
     }

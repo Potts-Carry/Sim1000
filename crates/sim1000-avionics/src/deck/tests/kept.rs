@@ -3,6 +3,7 @@
 //! What the deck keeps when a display loses its power, and when a new deck begins.
 
 use super::*;
+use crate::setup::{Setup, TemperatureUnit};
 use crate::user_points::{Comment, UserPoint};
 
 /// [2: EIS-071]
@@ -43,6 +44,41 @@ fn the_fuel_that_was_entered_outlives_the_power_of_its_display() {
     assert!(!with(&mut deck, 0.0, &[]));
     assert!(with(&mut deck, 28.0, &[]));
     assert_eq!(deck.counted.fuel.remaining(), 53.0);
+}
+
+/// What the crew has set belongs to neither display, and it outlasts both. A host hands it to the next deck.
+#[test]
+fn what_was_set_up_outlives_the_power_of_the_displays_and_the_deck() {
+    let mut deck = Deck::default();
+    let mut set = Setup::default();
+    set.units.temperature = TemperatureUnit::Fahrenheit;
+    deck.take_setup(set);
+    let mut now = Time::START;
+    for supply in [[0.0, 24.0], [24.0, 0.0], [0.0, 0.0], [24.0, 24.0]] {
+        now = now.after(STEP);
+        let one = |number, value| {
+            let report = Report {
+                supply: volts(value),
+                ..Report::default()
+            };
+            Message::measured(now, UnitKind::Display, number, report)
+        };
+        let displays = [one(1, supply[0]), one(2, supply[1])];
+        let readings = Readings {
+            displays: &displays,
+            ..Readings::NONE
+        };
+        let handed = HandedOver::new(Events::new().last(), &readings);
+        deck.step(now, handed, &[], &EmptyNavDb).unwrap();
+        let left = deck.flight_display().map(|on| on.unit.shown().units);
+        let right = deck.multi_function_display();
+        let right = right.map(|on| on.unit.shown().units);
+        assert!(left.is_none_or(|units| units == set.units), "{supply:?}");
+        assert!(right.is_none_or(|units| units == set.units), "{supply:?}");
+    }
+    let mut next = Deck::default();
+    next.take_setup(*deck.setup());
+    assert_eq!(*next.setup(), set);
 }
 
 /// [2: WPT-063]

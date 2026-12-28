@@ -13,6 +13,7 @@ use crate::engine_strip::Counted;
 use crate::load_frequency::{LoadWindow, Place};
 use crate::menu::Menu;
 use crate::plan_work::{ACTIVE_PLAN, PlanOption};
+use crate::setup_page::{Part, RESTORE};
 use crate::unit::Act;
 use crate::user_page::{here, is_on_ground};
 use crate::utility::{Cursor, Reset};
@@ -93,6 +94,7 @@ impl MultiFunctionUnit {
         self.plan.drop_unconfirmed();
         self.user.drop_unconfirmed();
         self.waypoints.drop_unconfirmed();
+        self.setup.drop_unconfirmed();
         self.direct.open(leg, page, &counted.plan, given.database);
     }
 
@@ -107,6 +109,7 @@ impl MultiFunctionUnit {
         }
         self.user.clear(&counted.points);
         self.waypoints.clear();
+        self.setup.clear();
         self.plan.clear(counted.plan.navigation());
     }
 
@@ -123,6 +126,9 @@ impl MultiFunctionUnit {
         }
         self.waypoints.push();
         self.nearest.push();
+        if let Some(part) = Part::titled(self.shown.title) {
+            self.setup.push(part);
+        }
         self.cursor = match self.cursor {
             None if self.shown.page == UTILITY => Some(Cursor::default()),
             _ => None,
@@ -156,6 +162,10 @@ impl MultiFunctionUnit {
             if chosen.is_some_and(|label| self.nearest.go_to(label)) {
                 self.shown.menu = None;
             }
+            if chosen == Some(RESTORE) {
+                self.setup.ask();
+                self.shown.menu = None;
+            }
             let spot = self.plan.spot(counted.plan.navigation());
             if let Some(option) = chosen.and_then(|label| PlanOption::of(label, spot)) {
                 self.plan.ask(option);
@@ -163,6 +173,10 @@ impl MultiFunctionUnit {
             }
         } else if let Some(cursor) = &mut self.cursor {
             cursor.enter(&mut counted.utility);
+        } else if let Some(part) =
+            Part::titled(self.shown.title).filter(|_| self.setup.has_cursor())
+        {
+            self.setup.enter(part, &mut counted.setup);
         } else if self.plan.is_working() {
             let (points, plan) = (&mut counted.points, &mut counted.plan);
             self.plan.enter(points, plan, given.database, Here { at });
@@ -199,6 +213,10 @@ impl MultiFunctionUnit {
                 self.user.large(clicks, &counted.points);
                 Ok(())
             }
+            _ if self.setup.has_cursor() && self.shown.menu.is_none() => {
+                self.setup.large(clicks);
+                Ok(())
+            }
             _ if self.waypoints.has_cursor() && self.shown.menu.is_none() => {
                 self.waypoints
                     .large(clicks, given.index(&counted.points, &counted.plan));
@@ -233,6 +251,10 @@ impl MultiFunctionUnit {
             }
             _ if self.user.has_cursor() && self.shown.menu.is_none() => {
                 self.user.small(clicks);
+                Ok(())
+            }
+            _ if self.setup.has_cursor() && self.shown.menu.is_none() => {
+                self.setup.small(clicks, &counted.setup);
                 Ok(())
             }
             _ if self.waypoints.has_cursor() && self.shown.menu.is_none() => {
@@ -281,11 +303,13 @@ impl MultiFunctionUnit {
                 }
                 let option = PlanOption::of(label, spot);
                 Reset::of(label).is_some()
+                    || label == RESTORE
                     || option.is_some_and(|option| option.is_available(navigation))
             };
             self.shown.menu = Some(Menu::of(group, page, is_available)?);
             self.plan.drop_unconfirmed();
             self.waypoints.drop_unconfirmed();
+            self.setup.drop_unconfirmed();
             self.turned = None;
         }
         Ok(())

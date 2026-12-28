@@ -10,6 +10,7 @@
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::direct_to::{DirectWindow, Over};
 use sim1000_avionics::plan_work::PlanWindow;
+use sim1000_avionics::setup::Units;
 
 use super::menu;
 use super::named_box::{self, Look};
@@ -83,14 +84,14 @@ pub(super) fn field(window: &DirectWindow) -> Rect {
 }
 
 /// Draws the window over the page, or what stands over it.
-pub(super) fn draw(canvas: &mut Canvas<'_>, window: &DirectWindow) {
+pub(super) fn draw(canvas: &mut Canvas<'_>, window: &DirectWindow, units: Units) {
     if let Some(open) = &window.menu {
         menu::draw(canvas, open);
         return;
     }
     canvas.layer(LayerId::Annunciation);
     if let Some(Over::Duplicates(all)) = &window.over {
-        waypoint_window::alike(canvas, all, window.way);
+        waypoint_window::alike(canvas, all, window.way, units);
         return;
     }
     waypoint_window::ground(canvas, WINDOW);

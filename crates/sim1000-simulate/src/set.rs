@@ -13,6 +13,7 @@ use avionics_base::time::Time;
 use avionics_simulate::{Hands, Sensed, Sensors};
 use sim_avionics_bay::Signal;
 use sim1000_avionics::deck::{Deck, DeckError, Hand};
+use sim1000_avionics::setup::Setup;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::tuning;
 use sim1000_avionics::unit::Act;
@@ -96,6 +97,8 @@ pub(crate) struct Lasting {
     in_service: Cell<Duration>,
     /// The waypoints of the crew. None before the first step.
     points: Cell<Option<Box<UserPoints>>>,
+    /// What the crew has set on the pages for that.
+    setup: Cell<Setup>,
 }
 
 impl fmt::Debug for Lasting {
@@ -112,6 +115,7 @@ impl Lasting {
         let mut deck = Box::<Deck>::default();
         deck.set_engine_in_service(self.in_service.get());
         deck.set_variation(variation());
+        deck.take_setup(self.setup.get());
         let points = self.points.take();
         if let Some(points) = &points {
             deck.take_user_points(points);
@@ -123,6 +127,7 @@ impl Lasting {
     /// Notes what `deck` has. The waypoints are copied only when they have changed.
     fn note(&self, deck: &Deck) {
         self.in_service.set(deck.engine_in_service());
+        self.setup.set(*deck.setup());
         let mut points = self.points.take().unwrap_or_default();
         if *points != *deck.user_points() {
             (*points).clone_from(deck.user_points());

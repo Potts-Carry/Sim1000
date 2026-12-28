@@ -145,8 +145,8 @@ fn lower_right(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
     match &shown.window {
         Some(Window::Alerts(window)) => alerts::draw(canvas, window),
         Some(Window::References(window)) => references::draw(canvas, shown, window),
-        Some(Window::Plan(plan)) => plan_window::draw(canvas, plan),
-        Some(Window::Direct(window)) => direct_to::draw(canvas, window),
+        Some(Window::Plan(plan)) => plan_window::draw(canvas, plan, shown.units),
+        Some(Window::Direct(window)) => direct_to::draw(canvas, window, shown.units),
         Some(Window::Nearest(window)) => nearest_airports::draw(canvas, window),
         Some(Window::Airport(window)) => nearest_airports::airport(canvas, window),
         None if shown.is_unusual => {}

@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What the crew has set on the pages `Aux - System Setup`, for both displays.
+//!
+//! It is plain data. The deck keeps it whichever display has power, and whoever runs the deck can hand it
+//! to the next one. That it outlives a loss of power is assumed: the guide says only that it can be saved
+//! under the name of a crew.
+//!
+//! Not here yet: which north the angles count from, the grids among the formats of a position, the format of
+//! the time, the alerts at the transition altitude, the scale of the course from the satellites, the altimeter
+//! that shows heights above a field, and everything on the second page.
+
+/// The unit of the temperatures on the flight display. Those of the engine have their own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum TemperatureUnit {
+    /// Degrees Celsius.
+    #[default]
+    Celsius,
+    /// Degrees Fahrenheit.
+    Fahrenheit,
+}
+
+/// How a position is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum PositionFormat {
+    /// Degrees, minutes and hundredths of a minute.
+    #[default]
+    Minutes,
+    /// Degrees, minutes, seconds and tenths of a second.
+    Seconds,
+}
+
+/// The units in which the displays show what they know.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Units {
+    /// That of the temperatures.
+    pub temperature: TemperatureUnit,
+    /// How a position is written.
+    pub position: PositionFormat,
+}
+
+/// Everything that is set. The default is what the pages go back to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Setup {
+    /// The units of both displays.
+    pub units: Units,
+}

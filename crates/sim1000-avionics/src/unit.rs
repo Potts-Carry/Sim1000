@@ -285,6 +285,7 @@ impl FlightUnit {
         let messages = || self.alerts.window(messages).map(Window::Alerts);
         let references = self.references.window().map(Window::References);
         self.shown.window = references.or_else(messages);
+        self.shown.units = counted.setup.units;
         self.shown.clocks.timer = counted.utility.timer();
         self.shown.clocks.time_of_day = counted.utility.time_of_day();
         self.shown.settings.speeds = self.references.speeds();

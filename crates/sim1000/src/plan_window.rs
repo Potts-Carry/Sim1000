@@ -6,6 +6,7 @@ use sim_glass::{Align, Canvas, FaceId, Point, Rect, Text, pt};
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_work::{PlanFault, PlanOption, PlanQuestion, PlanWindow};
+use sim1000_avionics::setup::Units;
 use sim1000_avionics::waypoint::{Duplicates, Field, Search, Waypoint};
 
 use crate::colours::{BLACK, CYAN, WHITE};
@@ -66,6 +67,7 @@ pub(crate) fn duplicates(
     places: &Lines,
     all: &Duplicates,
     way: Placed<Ahead>,
+    units: Units,
 ) {
     let letters = places.letters.coloured(WHITE).left();
     for (line, waypoint) in all.lines.iter().flatten().enumerate() {
@@ -93,7 +95,12 @@ pub(crate) fn duplicates(
     let wide = places.region + places.lit[0] - places.kind;
     canvas.text_within(city, letters, wide, &written_city(chosen));
     canvas.text_within(name, letters, wide, &chosen.name);
-    place::draw(canvas, [lat, lon], letters, Some(chosen.at));
+    place::draw(
+        canvas,
+        [lat, lon],
+        letters,
+        (Some(chosen.at), units.position),
+    );
     way_to(canvas, places.way, [letters, places.unit], way);
 }
 

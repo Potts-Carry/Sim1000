@@ -46,6 +46,8 @@ pub mod radios;
 mod reach;
 pub mod scales;
 pub mod selected_altitude;
+pub mod setup;
+pub mod setup_page;
 pub mod softkeys;
 pub mod speed_references;
 pub mod system_messages;

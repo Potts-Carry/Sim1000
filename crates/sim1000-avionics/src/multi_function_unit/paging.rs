@@ -7,7 +7,7 @@ use avionics_base::time::Time;
 use super::{MultiFunctionUnit, is_installed};
 use crate::deck::DeckError;
 use crate::multi_function_display::PageNames;
-use crate::pages::{Group, PagesError, Title, pages};
+use crate::pages::{Group, PagesError, Title, pages, titles};
 use crate::softkeys::page_with_keys;
 
 impl MultiFunctionUnit {
@@ -61,6 +61,9 @@ impl MultiFunctionUnit {
             self.user.leave();
             self.plan.leave();
         }
+        if self.shown.title != to.title {
+            self.setup.leave();
+        }
         if self.shown.group != Group::FlightPlan && to.group == Group::FlightPlan {
             self.before_plan = self.first_title(self.shown.group, self.shown.page)?;
         }
@@ -77,6 +80,13 @@ impl MultiFunctionUnit {
         let is_it =
             |title: &Result<Title<'_>, _>| title.as_ref().map_or(true, |title| title.page == page);
         pages(group, is_installed)?.find(is_it).transpose()
+    }
+
+    /// The page with this title.
+    pub(super) fn titled(&self, title: &str) -> Result<Option<Title<'static>>, PagesError> {
+        let is_it =
+            |one: &Result<Title<'_>, _>| one.as_ref().map_or(true, |one| one.title == title);
+        titles()?.find(is_it).transpose()
     }
 
     /// The names of the pages of the group.

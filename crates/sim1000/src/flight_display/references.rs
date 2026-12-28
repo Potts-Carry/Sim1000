@@ -50,7 +50,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay, window: &Refe
         switch(canvas, y, set.is_on, cursor == Field::Switch(line));
         y += PITCH;
     }
-    minimum::draw(canvas, shown.settings.minimum, cursor);
+    minimum::draw(canvas, shown, cursor);
     let is_here = cursor == Field::FlightId;
     flight_id::in_window(canvas, &shown.settings.flight_id, is_here);
 }

@@ -12,6 +12,7 @@
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::navigation_status::Ahead;
+use sim1000_avionics::setup::Units;
 use sim1000_avionics::waypoint::Waypoint;
 use sim1000_avionics::waypoint_page::{Beside, Cursor, Facts, Sort, WaypointPage};
 
@@ -23,6 +24,8 @@ use crate::{place, placed, waypoint_sign};
 
 pub(super) mod airport;
 pub(super) mod navaid;
+
+pub(super) use navaid::written_variation;
 
 /// The right part of the page, beside the map.
 pub(super) const FIELD: Rect = user_page::FIELD;
@@ -60,7 +63,7 @@ const WAYPOINT: Places = Places {
 };
 
 /// Draws the page.
-pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage) {
+pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage, units: Units) {
     canvas.layer(LayerId::Annunciation);
     canvas.fill(FIELD, GROUND);
     let (name, foot) = match page.sort {
@@ -87,10 +90,10 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage) {
     let is_elsewhere = page.is_dark || page.cursor != Some(Cursor::Waypoint);
     plan_window::waypoint(canvas, &places, &page.search, is_elsewhere, shown);
     match page.sort {
-        Sort::Airport => airport::draw(canvas, page),
-        Sort::Intersection => intersection(canvas, shown, page.facts.as_ref()),
-        Sort::VisualPoint => visual_point(canvas, shown, page.way),
-        Sort::Ndb | Sort::Vor => navaid::draw(canvas, page),
+        Sort::Airport => airport::draw(canvas, page, units),
+        Sort::Intersection => intersection(canvas, shown, page.facts.as_ref(), units),
+        Sort::VisualPoint => visual_point(canvas, shown, page.way, units),
+        Sort::Ndb | Sort::Vor => navaid::draw(canvas, page, units),
     }
 }
 
@@ -101,19 +104,30 @@ pub(super) fn boxed(canvas: &mut Canvas<'_>, name: &str, [top, foot]: [f32; 2]) 
 }
 
 /// The region, and the latitude and the longitude below it.
-fn lies(canvas: &mut Canvas<'_>, waypoint: Option<&Waypoint>, [region, lat, lon]: [f32; 3]) {
+fn lies(
+    canvas: &mut Canvas<'_>,
+    waypoint: Option<&Waypoint>,
+    [region, lat, lon]: [f32; 3],
+    units: Units,
+) {
     if let Some(waypoint) = waypoint {
         let end = pt(TEXT_X, region);
         canvas.text_within(end, VALUE.left(), RIGHT_END - TEXT_X, &waypoint.region);
     }
     let ends = [lat, lon].map(|y| pt(PLACE_X, y));
-    place::draw(canvas, ends, VALUE, waypoint.map(|waypoint| waypoint.at));
+    let at = waypoint.map(|waypoint| waypoint.at);
+    place::draw(canvas, ends, VALUE, (at, units.position));
 }
 
 /// The intersection, and the VOR that is nearest to it.
-fn intersection(canvas: &mut Canvas<'_>, shown: Option<&Waypoint>, facts: Option<&Facts>) {
+fn intersection(
+    canvas: &mut Canvas<'_>,
+    shown: Option<&Waypoint>,
+    facts: Option<&Facts>,
+    units: Units,
+) {
     boxed(canvas, "Information", [146.9, 251.2]);
-    lies(canvas, shown, [170.7, 201.0, 225.1]);
+    lies(canvas, shown, [170.7, 201.0, 225.1], units);
     boxed(canvas, "Nearest VOR", [275.0, 380.0]);
     let nearest = match facts {
         Some(Facts::Intersection(nearest)) => nearest.as_ref(),
@@ -128,9 +142,14 @@ fn intersection(canvas: &mut Canvas<'_>, shown: Option<&Waypoint>, facts: Option
 }
 
 /// The visual reporting point, and the way to it.
-fn visual_point(canvas: &mut Canvas<'_>, shown: Option<&Waypoint>, way: Placed<Ahead>) {
+fn visual_point(
+    canvas: &mut Canvas<'_>,
+    shown: Option<&Waypoint>,
+    way: Placed<Ahead>,
+    units: Units,
+) {
     boxed(canvas, "Information", [178.2, 331.6]);
-    lies(canvas, shown, [199.7, 290.2, 314.3]);
+    lies(canvas, shown, [199.7, 290.2, 314.3], units);
     named_way(canvas, "BRG", [230.9, 260.6], way);
 }
 

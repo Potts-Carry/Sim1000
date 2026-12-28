@@ -5,12 +5,10 @@
 //! Places and sizes are derived: measured in 02177-03b#fig-2-31, which has the original size, to about half
 //! a unit. That of a value that is missing comes from the picture in 02177-03b#tab-1-1. The figure leaves the
 //! field of the difference empty; that it is written like the temperature is assumed.
-//!
-//! Not here yet: degrees Fahrenheit, which the setup page chooses.
 
-use avionics_base::readings::{Celsius, Reading};
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::setup::TemperatureUnit;
 
 use crate::colours::{LOST, WHITE};
 
@@ -44,23 +42,37 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
     for field in [OUTSIDE, STANDARD] {
         canvas.fill(Rect::new(field.right(), field.y, 1.0, field.h), RULE);
     }
-    let outside = figures(shown.outside.temperatures.outside, false);
-    one(canvas, OUTSIDE, "OAT", outside);
-    let above = figures(shown.outside.temperatures.above_standard, true);
-    one(canvas, STANDARD, "ISA", above);
+    let temperatures = shown.outside.temperatures;
+    let ([freezing, step], unit) = scale(shown.units.temperature);
+    let outside = temperatures.outside.valid();
+    let outside = outside.map(|outside| written(outside.0, [freezing, step]));
+    one(canvas, OUTSIDE, "OAT", (outside, unit));
+    // A difference has the larger steps of the other scale and not its other zero.
+    let above = temperatures.above_standard.valid();
+    let above = above.map(|above| format!("{:+}°", whole(above.0, [0.0, step])));
+    one(canvas, STANDARD, "ISA", (above, unit));
 }
 
-/// The whole degrees as they are written. Zero has no minus.
-fn figures(reading: Reading<Celsius>, has_plus: bool) -> Option<String> {
-    let degrees = reading.valid()?.0.round() as i32;
-    Some(if has_plus {
-        format!("{degrees:+}°")
-    } else {
-        format!("{degrees}°")
-    })
+/// What the scale of this unit has at the freezing point, how many degrees it has for one of Celsius, and its
+/// letter.
+pub(super) const fn scale(unit: TemperatureUnit) -> ([f64; 2], &'static str) {
+    match unit {
+        TemperatureUnit::Celsius => ([0.0, 1.0], "C"),
+        TemperatureUnit::Fahrenheit => ([32.0, 1.8], "F"),
+    }
 }
 
-fn one(canvas: &mut Canvas<'_>, field: Rect, name: &str, figures: Option<String>) {
+/// The whole degrees on this scale.
+fn whole(celsius: f64, [freezing, step]: [f64; 2]) -> i32 {
+    (celsius * step + freezing).round() as i32
+}
+
+/// The same as they are written. Zero has no minus.
+pub(super) fn written(celsius: f64, scale: [f64; 2]) -> String {
+    format!("{}°", whole(celsius, scale))
+}
+
+fn one(canvas: &mut Canvas<'_>, field: Rect, name: &str, (figures, unit): (Option<String>, &str)) {
     canvas.text(pt(field.x + NAME_X, NAME_Y), NAME, name);
     let Some(figures) = figures else {
         let room = Rect::new(field.x + ROOM.x, field.y + ROOM.y, ROOM.w, ROOM.h);
@@ -69,8 +81,8 @@ fn one(canvas: &mut Canvas<'_>, field: Rect, name: &str, figures: Option<String>
         return;
     };
     let end = field.x + END;
-    canvas.text(pt(end, UNIT_Y), UNIT, "C");
-    let end = end - canvas.width(UNIT, "C") - 0.5;
+    canvas.text(pt(end, UNIT_Y), UNIT, unit);
+    let end = end - canvas.width(UNIT, unit) - 0.5;
     canvas.text(pt(end, FIGURES_Y), FIGURES, &figures);
 }
 

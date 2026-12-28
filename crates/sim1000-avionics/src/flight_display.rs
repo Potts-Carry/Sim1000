@@ -26,6 +26,7 @@ use crate::nearest_window::{AirportWindow, NearestWindow};
 use crate::plan_list::PlanList;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::selected_altitude::SelectedAltitude;
+use crate::setup::Units;
 use crate::softkeys::levels::Row;
 use crate::speed_references::{Reference, ReferencesWindow, SPEEDS};
 use crate::temperatures::Temperatures;
@@ -133,6 +134,8 @@ pub struct FlightDisplay {
     pub true_airspeed: Reading<Knots>,
     /// The air outside.
     pub outside: Outside,
+    /// The units that the crew has set for both displays.
+    pub units: Units,
     /// The unit of altitude and vertical speed on the tape and the scale.
     pub height_unit: HeightUnit,
     /// Whether the altitude and the selected one are shown in the other unit too.
