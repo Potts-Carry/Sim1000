@@ -371,6 +371,7 @@ impl FlightUnit {
 
     /// Shows where the flight plan of the deck leads, and the plan itself if its window is open.
     pub(crate) fn show_plan(&mut self, now: Time, readings: &Readings<'_>, counted: &Counted) {
+        self.plan.lose_entry(counted.plan.navigation());
         let list = || PlanList::now(counted, readings, now, &self.plan);
         self.shown.plan = self.plan.has_cursor().then(list);
         let here = Here {
