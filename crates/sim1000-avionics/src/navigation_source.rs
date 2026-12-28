@@ -102,6 +102,8 @@ pub(crate) struct Courses {
     source: Source,
     first: u16,
     second: u16,
+    /// Last known localizer classification per NAV radio, kept when the active frequency is lost.
+    was_localizer: [bool; 2],
 }
 
 impl Default for Courses {
@@ -110,6 +112,7 @@ impl Default for Courses {
             source: Source::default(),
             first: FIRST_COURSE,
             second: FIRST_COURSE,
+            was_localizer: [false; 2],
         }
     }
 }
@@ -181,13 +184,26 @@ impl Courses {
     }
 
     /// The course as it is shown at `now`.
-    pub(crate) fn shown(mut self, now: Time, readings: &Readings<'_>) -> Course {
+    pub(crate) fn shown(&mut self, now: Time, readings: &Readings<'_>) -> Course {
+        for (slot, which) in self
+            .was_localizer
+            .iter_mut()
+            .zip([Which::First, Which::Second])
+        {
+            if let Some(frequency) = radio(readings, which, now).active.valid() {
+                *slot = is_localizer(Some(frequency));
+            }
+        }
         let source = self.source;
         let signal = self.signal(now, readings).unwrap_or_default();
         let Some((which, degrees)) = self.chosen() else {
             return Course::default();
         };
         let degrees = *degrees;
+        let was_localizer = match which {
+            Which::First => self.was_localizer[0],
+            Which::Second => self.was_localizer[1],
+        };
         let along = course::along(&signal, Degrees(f64::from(degrees)), RADIAL);
         // As in a mechanical indicator the beam alone moves the bar, whatever course is selected. So the
         // front course is to be selected on the back course too: 02177-03b#s7-4-backcourse-mode-bc.
@@ -197,7 +213,7 @@ impl Courses {
         };
         Course {
             source,
-            is_localizer: is_localizer(radio(readings, which, now).active.valid()),
+            is_localizer: was_localizer,
             degrees: Some(degrees),
             deviation: deflection.by.valid().map(|by| by.0),
             leads: match along.way {

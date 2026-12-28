@@ -3,7 +3,7 @@
 extern crate std;
 
 use avionics_base::readings::{
-    Deflection, Display as Supply, Fact, Heading, Message, Quantity, Range, Reading, Volts,
+    Deflection, Display as Supply, Fact, Failure, Heading, Message, Quantity, Range, Reading, Volts,
 };
 use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::STEP;
@@ -11,6 +11,8 @@ use std::vec::Vec;
 
 use super::*;
 use crate::deck::{Deck, Hand};
+
+mod failure;
 use crate::glideslope::Glideslope;
 use crate::softkeys::Display;
 use crate::unit::Act;
