@@ -100,8 +100,8 @@ fn what_is_lost_is_crossed_out_alone() {
         [63.8, 454.0],
         [154.5, 455.0],
         [719.0, 715.0],
-        [0.0, 713.5],
-        [100.0, 713.5],
+        [38.7, 717.5],
+        [138.7, 717.5],
     ];
     for (display, corner) in one.iter().zip(corners) {
         let [one] = crosses(display)[..] else {

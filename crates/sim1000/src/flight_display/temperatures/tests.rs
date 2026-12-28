@@ -33,9 +33,8 @@ fn words(seen: &[Seen]) -> Vec<String> {
 }
 
 fn is_crossed(seen: &[Seen], field: Rect) -> bool {
-    let [from, high] = ROOM;
-    let top = field.y + from;
-    crossed(seen, [field.x, top], [field.right(), top + high])
+    let [left, top] = [field.x + ROOM.x, field.y + ROOM.y];
+    crossed(seen, [left, top], [left + ROOM.w, top + ROOM.h])
 }
 
 /// [2: PFD-167 normal] [2: PFD-229 normal] [2: PFD-260]
@@ -60,20 +59,25 @@ fn each_temperature_has_its_name_whole_degrees_and_its_unit() {
 
 /// [2: SYS-091 invalid] [2: PFD-260]
 #[test]
-fn a_temperature_that_is_missing_is_crossed_out() {
+fn a_temperature_that_is_missing_is_crossed_out_beside_its_name() {
     let seen = told(is(5.0), Reading::no_data(), false);
-    assert_eq!(words(&seen), ["OAT", "C", "5°"]);
+    assert_eq!(words(&seen), ["OAT", "C", "5°", "ISA"]);
     assert!(!is_crossed(&seen, OUTSIDE) && is_crossed(&seen, STANDARD));
     let seen = told(Reading::no_data(), Reading::no_data(), false);
-    assert!(words(&seen).is_empty());
+    assert_eq!(words(&seen), ["OAT", "ISA"]);
     let crosses = lines(&seen, Rgba8::rgb(255, 0, 0), 1.5);
-    let begins = |at: f32| crosses.iter().filter(|[[x, _], _]| *x == at).count();
+    let begins = |at: f32| {
+        crosses
+            .iter()
+            .filter(|[[x, _], _]| (x - at).abs() < 0.01)
+            .count()
+    };
     assert_eq!(crosses.len(), 4, "{crosses:?}");
     let grounds = areas(&seen, LOST.tint);
     let begins_at: Vec<_> = grounds.iter().map(|corners| corners[0]).collect();
-    assert_eq!(begins_at, [[0.0, 713.5], [100.0, 713.5]]);
+    assert_eq!(begins_at, [[38.7, 717.5], [138.7, 717.5]]);
     // Each has a line from either of its upper corners.
-    assert_eq!([0.0, 99.0, 100.0, 199.0].map(begins), [1; 4]);
+    assert_eq!([38.7, 89.3, 138.7, 189.3].map(begins), [1; 4]);
 }
 
 /// [2: PFD-214] [2: PFD-260]
