@@ -130,3 +130,71 @@ fn nav2_localizer_seen_under_gps_is_retained_if_it_fails_before_selection() {
     assert_eq!(course.deviation, None);
     assert_eq!(gs, Some(Glideslope::Missing));
 }
+
+fn step_with_displays(flight: &mut Flight, pfd_volts: f64, mfd_volts: f64, hands: &[Hand]) {
+    flight.now = flight.now.after(STEP);
+    let now = flight.now;
+    let supply = |number, volts| {
+        Message::measured(
+            now,
+            UnitKind::Display,
+            number,
+            Supply {
+                supply: Reading::<Volts>::measured(volts, Range::new(0.0, 40.0).unwrap()),
+                ..Supply::default()
+            },
+        )
+    };
+    let displays = [supply(1, pfd_volts), supply(2, mfd_volts)];
+    let readings = Readings {
+        displays: &displays,
+        ..Readings::NONE
+    };
+    let handed = HandedOver::new(flight.events.last(), &readings);
+    flight.deck.step(now, handed, hands).unwrap();
+}
+
+#[test]
+fn pfd_power_loss_clears_selected_nav_radio_on_mfd() {
+    use crate::tuning;
+
+    let mut flight = Flight::new();
+    let pfd_cdi = Hand {
+        on: Display::Flight,
+        act: Act::Softkey(6),
+    };
+    let mfd_push_nav = Hand {
+        on: Display::MultiFunction,
+        act: Act::Radios(tuning::Hand::Push(tuning::Kind::Nav)),
+    };
+    let mfd_nav = |flight: &Flight| {
+        flight
+            .deck
+            .multi_function_display()
+            .unwrap()
+            .unit
+            .shown()
+            .navigation_radios
+    };
+
+    step_with_displays(&mut flight, 28.0, 28.0, &[pfd_cdi]);
+    assert_eq!(mfd_nav(&flight).selected, Some(Which::First));
+
+    step_with_displays(&mut flight, 0.0, 28.0, &[]);
+    assert!(flight.deck.flight_display().is_none());
+    assert_eq!(mfd_nav(&flight).selected, None);
+
+    step_with_displays(&mut flight, 28.0, 28.0, &[]);
+    assert_eq!(mfd_nav(&flight).selected, None);
+
+    step_with_displays(&mut flight, 28.0, 28.0, &[pfd_cdi, pfd_cdi]);
+    assert_eq!(mfd_nav(&flight).selected, Some(Which::Second));
+
+    step_with_displays(&mut flight, 0.0, 28.0, &[mfd_push_nav]);
+    assert_eq!(mfd_nav(&flight).selected, None);
+    assert_eq!(mfd_nav(&flight).tuned, Which::First);
+
+    step_with_displays(&mut flight, 28.0, 28.0, &[]);
+    assert_eq!(mfd_nav(&flight).selected, None);
+    assert_eq!(mfd_nav(&flight).tuned, Which::First);
+}
