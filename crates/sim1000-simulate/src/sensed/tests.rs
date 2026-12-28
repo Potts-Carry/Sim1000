@@ -287,3 +287,33 @@ fn a_set_steps_every_twenty_milliseconds_and_flies_nothing() {
     assert!(!set.take_autopilot());
     assert_eq!(set.units().standby, 0, "how the aircraft really moves");
 }
+
+#[test]
+fn both_com_radios_report_initial_frequencies_and_accept_tuning() {
+    let mut set = Set::switched_on(Rc::default());
+    fly(&mut set, 20, Some(LIES), Some(AIR));
+    let freqs = |set: &Set| {
+        let coms = shown(set).com_radios;
+        [coms.first.frequencies, coms.second.frequencies]
+            .map(|it| it.map(|pair| (pair.active, pair.standby)))
+    };
+    assert_eq!(freqs(&set), [Some((118_000, 118_000)); 2]);
+    for (number, khz) in [(1, 121_500.0), (2, 123_450.0)] {
+        tune(
+            set.sensors_mut(),
+            &Tune {
+                radio: Unit {
+                    kind: UnitKind::Com,
+                    number,
+                },
+                active: Some(Kilohertz(khz)),
+                standby: Some(Kilohertz(119_700.0)),
+            },
+        );
+    }
+    fly(&mut set, 40, Some(LIES), Some(AIR));
+    assert_eq!(
+        freqs(&set),
+        [Some((121_500, 119_700)), Some((123_450, 119_700))]
+    );
+}
