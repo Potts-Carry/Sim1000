@@ -118,6 +118,9 @@ fn go_on_blocking<S: Simulator, C: Camera>(
         for hand in pane.hands() {
             serving.beside().take(hand);
         }
+        if simulation == S::SILENT {
+            serving.beside().fall_silent();
+        }
         serving.go_on(|pacer, events| simulator.turn(&heard, pacer, events))?;
         let beside = serving.beside();
         kept.hours.go_on_blocking(beside.engine_in_service());

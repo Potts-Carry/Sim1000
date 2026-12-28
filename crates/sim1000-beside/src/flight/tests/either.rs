@@ -4,8 +4,9 @@
 
 use std::fmt::Display as Say;
 
-use avionics_base::readings::Readings;
+use avionics_base::readings::{Heading, Message, Range, Reading, Readings, State, UnitKind};
 use avionics_base::step::{Events, Pacer};
+use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 use sim1000_cockpit::{Observation, Turn};
@@ -19,13 +20,24 @@ enum Does {
     Waits,
 }
 
-/// Its sensors say nothing.
-struct Quiet;
+/// The nose points to the east.
+struct Seen([Message<Heading>; 1]);
 
-impl Observation for Quiet {
+impl Observation for Seen {
     fn readings(&self) -> Readings<'_> {
-        Readings::NONE
+        Readings {
+            heading: &self.0,
+            ..Readings::NONE
+        }
     }
+}
+
+fn seen(at: Time) -> Seen {
+    let heading = Heading {
+        magnetic: Reading::measured(90.0, Range::new(0.0, 360.0).unwrap()),
+        ..Heading::default()
+    };
+    Seen([Message::measured(at, UnitKind::Attitude, 1, heading)])
 }
 
 /// Does all of this, one a turn, and closes the pane with the last.
@@ -36,7 +48,7 @@ impl Simulator for Script<'_> {
     const SILENT: Does = Does::Nothing;
     type Simulation = Does;
     type Heard = Does;
-    type Seen = Quiet;
+    type Seen = Seen;
 
     fn turn_blocking(&mut self, _: Instant) -> Result<Does, FlightError> {
         let does = self.0.remove(0);
@@ -54,13 +66,15 @@ impl Simulator for Script<'_> {
         simulation == Does::Waits
     }
 
-    fn turn(&mut self, heard: &Does, pacer: &mut Pacer, _: &mut Events) -> Turn<Quiet> {
-        let passed = if *heard == Does::Flies { 20 } else { 0 };
+    fn turn(&mut self, heard: &Does, pacer: &mut Pacer, _: &mut Events) -> Turn<Seen> {
+        let passed = if *heard == Does::Waits { 0 } else { 20 };
+        let steps = pacer.frame(Duration::from_millis(passed));
+        let now = steps.clone().last();
         Turn {
-            steps: pacer.frame(Duration::from_millis(passed)),
+            steps,
             clock_set: None,
             is_new_flight: false,
-            seen: (*heard == Does::Flies).then_some(Quiet),
+            seen: now.filter(|_| *heard == Does::Flies).map(seen),
             changes: Vec::new(),
         }
     }
@@ -74,8 +88,9 @@ impl Simulator for Script<'_> {
     }
 }
 
-/// Whether the deck is paused after the simulator did all of this.
-fn is_paused_after(does: &[Does]) -> bool {
+/// Whether the deck is paused after the simulator did all of this, and what it knows of where the nose
+/// points.
+fn after(does: &[Does]) -> (bool, Option<State>) {
     let pane = Pane::new(&[]);
     let nobody = ([127, 0, 0, 1], 0).into();
     let mut serving = Serving::new(nobody, [Black, Black], || {}).unwrap();
@@ -85,7 +100,13 @@ fn is_paused_after(does: &[Does]) -> bool {
     };
     let script = Script(does.to_vec(), &pane);
     go_on_blocking(script, &mut serving, &mut kept, &pane, Pace::new(PICTURE)).unwrap();
-    serving.beside().is_paused()
+    let beside = serving.beside();
+    let heading = beside.left().map(|left| left.unit.shown().heading.state());
+    (beside.is_paused(), heading)
+}
+
+fn is_paused_after(does: &[Does]) -> bool {
+    after(does).0
 }
 
 /// The cockpit is told so, or it would take a picture that stands still for a failure.
@@ -96,4 +117,18 @@ fn the_deck_is_paused_for_as_long_as_the_simulator_is() {
     assert!(is_paused_after(&[Flies, Waits]));
     assert!(is_paused_after(&[Flies, Waits, Waits]));
     assert!(!is_paused_after(&[Flies, Waits, Flies, Flies]));
+}
+
+/// Time goes on while nobody hears the simulator, and the displays light again with it. What the sensors said
+/// before is not shown as if it were so still.
+///
+/// [2: SYS-082 failure]
+#[test]
+fn a_simulator_that_falls_silent_takes_its_values_along() {
+    use Does::{Flies, Nothing, Waits};
+    assert_eq!(after(&[Nothing]).1, None);
+    assert_eq!(after(&[Flies, Flies]).1, Some(State::Valid));
+    assert_eq!(after(&[Flies, Waits]).1, Some(State::Valid));
+    assert_eq!(after(&[Flies, Flies, Nothing]).1, Some(State::NoData));
+    assert_eq!(after(&[Flies, Nothing, Flies]).1, Some(State::Valid));
 }
