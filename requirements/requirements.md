@@ -789,7 +789,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | EIS-029 | 02177-03b#tab-3-1 | Softkey CYL SLCT: selects the next cylinder. | std | sourced | medium |
 | EIS-030 | 02177-03b#tab-3-1 | Softkey Assist: turns leaning assistance on and off. | std | sourced | medium |
 | EIS-031 | 02177-03b#tab-3-1 | Softkey System: shows the system page and its softkeys RST Fuel and GAL REM. | std | sourced | medium |
-| EIS-032 | 02177-03b#s3-1-engine-display | Softkey RST Fuel: sets fuel remaining to zero and fuel used to zero, every time (02177-03b#s3-1-resetting-the-fuel-totalizer); the pilot then chooses the load | std | sourced | medium |
+| EIS-032 | 02177-03b#s3-1-engine-display | Softkey RST Fuel: sets fuel remaining to zero and fuel used to zero, every time (02177-03b#s3-1-resetting-the-fuel-totalizer; the table of the softkeys says "to default" of the fuel remaining, and the procedure is followed); the pilot then chooses the load | std | sourced | medium |
 | EIS-033 | 02177-03b#tab-3-1 | Softkey GAL REM: shows the softkeys of the totalizer. | std | sourced | medium |
 | EIS-034 | 02177-03b#tab-3-1 | Softkey -10 GAL: 10 gallons less remaining. | std | sourced | medium |
 | EIS-035 | 02177-03b#tab-3-1 | Softkey -1 GAL: 1 gallon less remaining. | std | sourced | medium |
