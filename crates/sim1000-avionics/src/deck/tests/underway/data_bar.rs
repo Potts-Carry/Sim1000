@@ -11,7 +11,7 @@ use crate::multi_function_display::Datum;
 /// The desired track and the seconds to the waypoint.
 fn told(flight: &Flight) -> (Option<u16>, Option<u64>) {
     let unit = flight.deck.multi_function_display().unwrap().unit;
-    let [_, desired, _, time] = unit.shown().data;
+    let [_, desired, _, time] = unit.shown().data.measured().unwrap();
     let (Datum::DesiredTrack(desired), Datum::TimeEnroute(time)) = (desired, time) else {
         panic!("{desired:?} {time:?}");
     };

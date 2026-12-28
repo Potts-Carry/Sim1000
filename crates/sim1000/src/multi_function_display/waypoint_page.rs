@@ -10,6 +10,7 @@
 //! Not here yet: the map at the left, and the frequency of an ILS on the page of a VOR.
 
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
+use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::waypoint::Waypoint;
 use sim1000_avionics::waypoint_page::{Beside, Cursor, Facts, Sort, WaypointPage};
@@ -17,9 +18,8 @@ use sim1000_avionics::waypoint_page::{Beside, Cursor, Facts, Sort, WaypointPage}
 use super::named_box::{self, EDGE, GROUND, Look};
 use super::user_page;
 use crate::colours::{BLACK, CYAN, LABEL, WHITE};
-use crate::place;
 use crate::plan_window::{self, Places};
-use crate::waypoint_sign;
+use crate::{place, placed, waypoint_sign};
 
 mod airport;
 mod navaid;
@@ -89,7 +89,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage) {
     match page.sort {
         Sort::Airport => airport::draw(canvas, page),
         Sort::Intersection => intersection(canvas, shown, page.facts.as_ref()),
-        Sort::VisualPoint => visual_point(canvas, shown, &page.way),
+        Sort::VisualPoint => visual_point(canvas, shown, page.way),
         Sort::Ndb | Sort::Vor => navaid::draw(canvas, page),
     }
 }
@@ -120,7 +120,7 @@ fn intersection(canvas: &mut Canvas<'_>, shown: Option<&Waypoint>, facts: Option
         _ => None,
     };
     let way = nearest.map(|nearest| nearest.way).unwrap_or_default();
-    named_way(canvas, "RAD", [328.7, 359.4], &way);
+    named_way(canvas, "RAD", [328.7, 359.4], Placed::Measured(way));
     if let Some(Beside { waypoint, .. }) = nearest {
         canvas.text(pt(TEXT_X, 298.8), VALUE.left(), waypoint.ident.as_str());
         waypoint_sign::draw(canvas, pt(831.0, 298.8), waypoint);
@@ -128,21 +128,28 @@ fn intersection(canvas: &mut Canvas<'_>, shown: Option<&Waypoint>, facts: Option
 }
 
 /// The visual reporting point, and the way to it.
-fn visual_point(canvas: &mut Canvas<'_>, shown: Option<&Waypoint>, way: &Ahead) {
+fn visual_point(canvas: &mut Canvas<'_>, shown: Option<&Waypoint>, way: Placed<Ahead>) {
     boxed(canvas, "Information", [178.2, 331.6]);
     lies(canvas, shown, [199.7, 290.2, 314.3]);
     named_way(canvas, "BRG", [230.9, 260.6], way);
 }
 
 /// A direction and a distance, each with its name before it.
-fn named_way(canvas: &mut Canvas<'_>, direction: &str, [first, second]: [f32; 2], way: &Ahead) {
+fn named_way(
+    canvas: &mut Canvas<'_>,
+    direction: &str,
+    [first, second]: [f32; 2],
+    way: Placed<Ahead>,
+) {
     for (y, name) in [(first, direction), (second, "DIS")] {
         canvas.text(pt(TEXT_X, y), WORD.left(), name);
     }
-    let [degrees, nm] = plan_window::written_way(way);
-    canvas.text(pt(VALUE_END, first), VALUE.right(), &degrees);
+    let (way, colour) = placed::coloured(way, WHITE);
+    let [value, unit] = [VALUE, UNIT].map(|text| text.coloured(colour));
+    let [degrees, nm] = plan_window::written_way(&way);
+    canvas.text(pt(VALUE_END, first), value.right(), &degrees);
     let end = pt(VALUE_END, second);
-    canvas.runs(end, Align::Right, &[(VALUE, &nm), (UNIT, "NM")]);
+    canvas.runs(end, Align::Right, &[(value, &nm), (unit, "NM")]);
 }
 
 /// A frequency in its frame, or whatever stands in place of one.

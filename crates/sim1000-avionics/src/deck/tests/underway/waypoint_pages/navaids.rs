@@ -103,7 +103,7 @@ fn a_visual_point_has_the_way_to_it() {
     let page = crew.page();
     assert_eq!(page.facts, Some(Facts::VisualPoint));
     assert_eq!(&*page.waypoint.unwrap().name, "Old Mill");
-    let far = page.way.distance_nm.unwrap();
+    let far = page.way.either().distance_nm.unwrap();
     assert!((far - 30.0).abs() < 0.1, "{far}");
-    assert!((page.way.bearing.unwrap().0 - 80.0).abs() < 1e-6);
+    assert!((page.way.either().bearing.unwrap().0 - 80.0).abs() < 1e-6);
 }

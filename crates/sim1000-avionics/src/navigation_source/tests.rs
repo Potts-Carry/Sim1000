@@ -157,7 +157,7 @@ impl Flight {
 
     fn course(&self) -> Option<Course> {
         let flight = self.deck.flight_display()?;
-        Some(flight.unit.shown().course)
+        flight.unit.shown().course.measured()
     }
 
     /// The radio in the box and the one that is green, on both displays.

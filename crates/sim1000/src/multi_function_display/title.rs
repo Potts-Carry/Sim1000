@@ -13,6 +13,7 @@ use sim1000_avionics::multi_function_display::{Datum, MultiFunctionDisplay};
 
 use crate::bar::{self, FOOT};
 use crate::colours::{CYAN, LABEL, MAGENTA};
+use crate::placed;
 use crate::screen::SCREEN;
 
 /// The whole box.
@@ -37,10 +38,12 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &MultiFunctionDisplay) {
     canvas.layer(LayerId::Annunciation);
     bar::ground(canvas, [FIELD.x, FIELD.right()], SCREEN);
     let mut left = FIRST;
-    for datum in &shown.data {
+    let (data, colour) = placed::coloured(shown.data, MAGENTA);
+    let [value, small] = [FIGURES, UNIT].map(|text| text.coloured(colour));
+    for datum in &data {
         let (name, figures, unit) = written(datum);
         canvas.text(pt(left, Y + 1.0), NAME, name);
-        let runs = [(FIGURES, figures.as_str()), (UNIT, unit)];
+        let runs = [(value, figures.as_str()), (small, unit)];
         canvas.runs(pt(left + FIGURES_FROM, Y), Align::Left, &runs);
         left += PITCH;
     }

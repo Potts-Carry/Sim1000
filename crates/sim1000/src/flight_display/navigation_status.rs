@@ -13,7 +13,8 @@ use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::navigation_status::{Leg, NavigationStatus};
 
 use crate::bar::{self, FOOT};
-use crate::colours::{AMBER, BAR_LINE, LABEL, MAGENTA};
+use crate::colours::{BAR_LINE, LABEL, MAGENTA};
+use crate::placed;
 use crate::screen::SCREEN;
 
 /// The whole box.
@@ -88,14 +89,10 @@ fn direct(canvas: &mut Canvas<'_>, to: &str) {
 
 /// Distance and bearing. In the place of a figure that is not known there are lines.
 fn ahead(canvas: &mut Canvas<'_>, status: &NavigationStatus) {
-    let colour = if status.dead_reckoning {
-        AMBER
-    } else {
-        MAGENTA
-    };
+    let (ahead, colour) = placed::coloured(status.ahead, MAGENTA);
     let figures = FIGURES.coloured(colour);
-    let distance = status.ahead.distance_nm.and_then(distance);
-    let bearing = status.ahead.bearing;
+    let distance = ahead.distance_nm.and_then(distance);
+    let bearing = ahead.bearing;
     let bearing = bearing
         .and_then(|bearing| whole_degrees(bearing.0 as f32))
         .map(|degrees| format!("{degrees:03}"));
@@ -113,7 +110,7 @@ fn ahead(canvas: &mut Canvas<'_>, status: &NavigationStatus) {
 }
 
 /// The distance as it is read: assumed, PFD-238.
-fn distance(nm: f64) -> Option<String> {
+pub(super) fn distance(nm: f64) -> Option<String> {
     match nm {
         near if (0.0..99.95).contains(&near) => Some(format!("{near:.1}")),
         far if (99.95..9_999.5).contains(&far) => Some(format!("{far:.0}")),

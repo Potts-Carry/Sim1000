@@ -6,6 +6,7 @@
 use avionics_base::laws;
 use avionics_base::readings::{Bearing, Knots, Reading};
 
+use crate::dead_reckoning::Placed;
 use crate::softkeys::levels::KeyState;
 
 /// The level of its softkeys, and the key there that takes the box away.
@@ -48,7 +49,7 @@ pub struct WindBox {
     /// How the wind is written there.
     pub form: Form,
     /// The wind; nothing while it cannot be told.
-    pub wind: Option<Wind>,
+    pub wind: Option<Placed<Wind>>,
 }
 
 /// What the crew has chosen. At first there is no box. Basis: assumed.
@@ -84,11 +85,11 @@ impl Choice {
         (level == LEVEL).then_some(state)
     }
 
-    /// The box, when there is one, of an aircraft that flies so.
-    pub(crate) fn shown(self, flown: &Flown) -> Option<WindBox> {
+    /// The box, when there is one, of an aircraft that flies so. None: what it flies tells no wind.
+    pub(crate) fn shown(self, flown: Option<Placed<Flown>>) -> Option<WindBox> {
         self.0.map(|form| WindBox {
             form,
-            wind: flown.wind(),
+            wind: flown.and_then(|flown| flown.map(|flown| flown.wind()).transpose()),
         })
     }
 }

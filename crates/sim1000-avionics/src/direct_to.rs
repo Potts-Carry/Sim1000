@@ -5,18 +5,20 @@
 //! Not here yet: the altitude there and the distance before it, a hold there, the lists that the knob opens the
 //! other way round, and the map around the waypoint. Their fields are empty and the cursor passes over them.
 
+use avionics_base::earth::LatLon;
 use avionics_base::navdata::NavDb;
-use avionics_base::readings::Degrees;
 use avionics_plan::{Here, LegId};
 
+use crate::dead_reckoning::Placed;
 use crate::deck::Given;
 use crate::engine_strip::Counted;
+use crate::flight_plan::reckoned::Whereabouts;
 use crate::flight_plan::{Destination, FlightPlan};
 use crate::menu::{Menu, MenuOption};
 use crate::navigation_status::Ahead;
 use crate::plan_work::PlanFault;
 use crate::unit::Act;
-use crate::user_page::{Entry, here};
+use crate::user_page::Entry;
 use crate::user_points::UserPoints;
 use crate::waypoint::{Duplicates, Field, Found, Index, Search, Waypoint};
 
@@ -66,7 +68,7 @@ pub struct DirectWindow {
     /// The waypoint.
     pub found: Option<Found>,
     /// The way straight to it, or to the one that is highlighted among several.
-    pub way: Ahead,
+    pub way: Placed<Ahead>,
     /// The course with which that arrives there, in whole degrees from the magnetic north of the waypoint. It is
     /// flown while the crew has entered none.
     pub straight: Option<u16>,
@@ -116,14 +118,13 @@ pub(crate) struct Around<'a> {
 impl<'a> Around<'a> {
     /// What a deck has for the hands of this step.
     pub(crate) fn of(given: Given<'a>, counted: &'a mut Counted) -> Self {
-        let Given { now, readings, .. } = given;
+        let ground = counted.plan.whereabouts(given.now, given.readings);
+        let ground = ground.either();
         Self {
             points: &mut counted.points,
             plan: &mut counted.plan,
             database: given.database,
-            here: Here {
-                at: here(readings, now),
-            },
+            here: ground.here(),
         }
     }
 
@@ -206,11 +207,11 @@ impl DirectTo {
         }
     }
 
-    /// The window with the aircraft `here`, where magnetic north lies `east` of true north.
+    /// The window with the aircraft where `ground` has it.
     pub(crate) fn window(
         &self,
         plan: &FlightPlan,
-        (here, east): (Here, Option<Degrees>),
+        ground: &Placed<Whereabouts>,
         is_dark: bool,
     ) -> Option<DirectWindow> {
         let open = self.0.as_ref()?;
@@ -218,8 +219,11 @@ impl DirectTo {
             Some(Over::Duplicates(all)) => all.chosen().copied(),
             _ => open.found.map(|found| found.waypoint),
         };
-        let way = to.map(|to| Ahead::straight(to.at, here, east));
-        let straight = || plan.course_into(to?.at, here.at?);
+        let straight = |ground: &Whereabouts, to: LatLon| {
+            Ahead::straight(to, ground.here(), ground.east.valid())
+        };
+        let way = |ground: &Whereabouts| to.map(|to| straight(ground, to.at));
+        let course = || plan.course_into(to?.at, ground.as_ref().either().at?);
         let menu = open.has_menu.then(|| {
             let option = MenuOption {
                 label: CANCEL,
@@ -232,8 +236,8 @@ impl DirectTo {
             is_dark: is_dark && open.is_entering(),
             search: open.search,
             found: open.found,
-            way: way.unwrap_or_default(),
-            straight: straight(),
+            way: ground.as_ref().map(way).transpose().unwrap_or_default(),
+            straight: course(),
             course: open.course,
             over: open.over,
             menu,

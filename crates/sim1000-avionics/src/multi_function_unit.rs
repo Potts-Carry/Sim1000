@@ -10,14 +10,13 @@ use core::time::Duration;
 use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
-use avionics_plan::Here;
 
 use crate::deck::{DeckError, Given};
 use crate::direct_to::DirectTo;
 use crate::engine_strip::{Counted, StripPage, is_dark};
 use crate::leaning::Leaning;
 use crate::load_frequency::{LoadWindow, Place};
-use crate::multi_function_display::{Datum, MultiFunctionDisplay};
+use crate::multi_function_display::MultiFunctionDisplay;
 use crate::pages::{Group, Title};
 use crate::plan_list::PlanList;
 use crate::plan_work::{ACTIVE_PLAN, PlanWork};
@@ -25,8 +24,8 @@ use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, TOP};
 use crate::totalizer::Entry;
 use crate::tuning::Tuning;
-use crate::unit::{Act, track, variation};
-use crate::user_page::{Work, here};
+use crate::unit::Act;
+use crate::user_page::Work;
 use crate::utility::{Cursor, Utility, UtilityPage};
 use crate::waypoint_page;
 
@@ -193,7 +192,7 @@ impl MultiFunctionUnit {
         mut went: Result<(), DeckError>,
     ) -> Result<(), DeckError> {
         went = went.and(self.go_to_map(now));
-        self.read(now, readings);
+        self.shown.data = data_bar::read(self.shown.data, now, readings, &counted.plan);
         let gauges = self.shown.engine.read(now, readings, counted);
         self.leaning.follow(&mut self.shown.engine);
         went = went.and(gauges.map_err(DeckError::from));
@@ -214,19 +213,6 @@ impl MultiFunctionUnit {
             self.open(self.first(Group::Map)?, now)?;
         }
         Ok(())
-    }
-
-    fn read(&mut self, now: Time, readings: &Readings<'_>) {
-        let shown = &mut self.shown;
-        let (track, ground_speed) = track(readings, now);
-        for datum in &mut shown.data {
-            match datum {
-                Datum::GroundSpeed(speed) => *speed = ground_speed,
-                Datum::Track(shown) => *shown = track,
-                // Those are of the plan.
-                Datum::DesiredTrack(_) | Datum::TimeEnroute(_) => {}
-            }
-        }
     }
 
     /// Forgets what was measured in the flight before.
@@ -336,16 +322,11 @@ impl MultiFunctionUnit {
         if self.plan.notice(&counted.plan) {
             self.shown.menu = None;
         }
-        self.plan.renew(given.index(&counted.points));
+        self.plan.renew(given.index(&counted.points, &counted.plan));
         let list = || PlanList::now(counted, readings, now, &self.plan);
         self.shown.plan = (self.shown.page == ACTIVE_PLAN).then(list);
-        let here = Here {
-            at: here(readings, now),
-        };
-        let east = variation(readings, now).valid();
-        let direct = &self.direct;
-        self.shown.direct = direct.window(&counted.plan, (here, east), is_dark(now));
-        data_bar::follow(&mut self.shown.data, now, readings, &counted.plan);
+        let ground = counted.plan.whereabouts(now, readings);
+        self.shown.direct = self.direct.window(&counted.plan, &ground, is_dark(now));
     }
 
     /// What stands on the page with the timers, if it is open.

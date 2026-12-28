@@ -10,12 +10,14 @@
 //! What stands there while the plan stays on its leg is measured in #fig-2-16 and #fig-2-30.
 
 use sim_glass::{Align, Canvas, FaceId, Point, Rect, Rgba8, Text, pt};
+use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_plan::{Approach, Held, Phase};
 use sim1000_avionics::navigation_source::{Course, Deviation, Leads, Source};
 use sim1000_avionics::radios::Which;
 
 use super::{CENTRE, DEGREES, HDG, SELECTED};
-use crate::colours::{BOX as BOX_GROUND, FIGURES, GREEN, IN_POINTER, MAGENTA};
+use crate::colours::{AMBER, BOX as BOX_GROUND, FIGURES, GREEN, IN_POINTER, MAGENTA};
+use crate::placed;
 
 /// The box with the figures.
 const BOX: Rect = Rect::new(551.8, SELECTED.y, 88.5, SELECTED.h);
@@ -26,6 +28,8 @@ const NAME_AT: Point = pt(CENTRE.x - 44.0, CENTRE.y - 35.5);
 const PHASE_AT: Point = pt(CENTRE.x + 42.5, NAME_AT.y);
 /// That the plan stays on its leg stands below it.
 const HELD_AT: Point = pt(CENTRE.x + 36.5, CENTRE.y + 58.5);
+/// That the place is only reckoned stands on the other side: 02177-03b#fig-5-83.
+const RECKONED_AT: Point = pt(CENTRE.x - 37.0, HELD_AT.y);
 /// The distance beside the course: its name, its figures and its unit, one behind the other about here.
 const ACROSS_AT: Point = pt(CENTRE.x - 3.0, CENTRE.y + 36.5);
 const ACROSS: [f32; 3] = [12.0, 14.0, 10.0];
@@ -61,6 +65,14 @@ const fn colour(source: Source) -> Rgba8 {
     }
 }
 
+/// The course with the colour of its source, and with that of what the place of the aircraft says of it.
+fn of(course: &Placed<Course>) -> (&Course, [Rgba8; 2]) {
+    let (Placed::Measured(its) | Placed::Reckoned(its)) = course;
+    let colour = colour(its.source);
+    let (_, by_place) = placed::coloured(course.as_ref(), colour);
+    (its, [colour, by_place])
+}
+
 const fn name(course: &Course) -> &'static str {
     match (course.source, course.is_localizer) {
         (Source::Satellites, _) => "GPS",
@@ -73,8 +85,8 @@ const fn name(course: &Course) -> &'static str {
 
 /// The name of the source, and with the plan the phase of the flight and how far the aircraft is beside the
 /// course when the bar does not tell it. It says nothing of the heading and stays without one, as the box does.
-pub(super) fn named(canvas: &mut Canvas<'_>, course: &Course) {
-    let colour = colour(course.source);
+pub(super) fn named(canvas: &mut Canvas<'_>, course: &Placed<Course>) {
+    let (course, [colour, by_place]) = of(course);
     canvas.text(NAME_AT, NAME.coloured(colour), name(course));
     let phase = course.phase.map(|phase| match phase {
         Phase::Departure => "DPRT",
@@ -92,7 +104,7 @@ pub(super) fn named(canvas: &mut Canvas<'_>, course: &Course) {
         Phase::MissedApproach => "MAPR",
     });
     if let Some(phase) = phase {
-        canvas.text(PHASE_AT, NAME.coloured(colour), phase);
+        canvas.text(PHASE_AT, NAME.coloured(by_place), phase);
     }
     if let Some(held) = course.held {
         let word = match held {
@@ -110,10 +122,16 @@ pub(super) fn named(canvas: &mut Canvas<'_>, course: &Course) {
         Deviation::AtStop { .. } => true,
     });
     if let Some(distance) = course.across_nm.filter(|_| is_beyond).and_then(across) {
-        let [name, figures, unit] = ACROSS.map(|size| NAME.sized(size).coloured(colour));
+        let [name, figures, unit] = ACROSS.map(|size| NAME.sized(size).coloured(by_place));
         let runs = [(name, "XTK "), (figures, distance.as_str()), (unit, "NM")];
         canvas.runs(ACROSS_AT, Align::Centre, &runs);
     }
+}
+
+/// The sign that the place of the aircraft is only reckoned. It is there whatever the navigation goes by, as the
+/// sign of the satellites is, and at an unusual attitude too. Basis: assumed.
+pub(super) fn reckoned(canvas: &mut Canvas<'_>) {
+    canvas.text(RECKONED_AT, NAME.coloured(AMBER), "DR");
 }
 
 /// The distance beside the course, on whichever side. Below ten miles it has two places behind the point, as
@@ -127,14 +145,14 @@ fn across(nm: f64) -> Option<String> {
     }
 }
 
-/// The box with the figures.
-pub(super) fn boxed(canvas: &mut Canvas<'_>, course: &Course) {
-    let colour = colour(course.source);
+/// The box with the figures. A course that the crew has selected is no matter of the place, which is assumed.
+pub(super) fn boxed(canvas: &mut Canvas<'_>, course: &Placed<Course>) {
+    let (course, [colour, by_place]) = of(course);
     canvas.rounded(BOX, 5.0, Some(BOX_GROUND), None);
     let y = BOX.centre().y;
-    let label = match (course.source, course.held) {
-        (Source::Radio(_), _) | (Source::Satellites, Some(Held::ByCrew)) => "CRS",
-        (Source::Satellites, _) => "DTK",
+    let (label, colour) = match (course.source, course.held) {
+        (Source::Radio(_), _) | (Source::Satellites, Some(Held::ByCrew)) => ("CRS", colour),
+        (Source::Satellites, _) => ("DTK", by_place),
     };
     canvas.text(pt(BOX.x + 3.0, y), HDG, label);
     let degrees = course.degrees.map_or_else(
@@ -145,9 +163,13 @@ pub(super) fn boxed(canvas: &mut Canvas<'_>, course: &Course) {
     canvas.text(right, DEGREES.coloured(colour), &degrees);
 }
 
-/// The pointer and the scale, turned `angle` degrees to the right of the heading.
-pub(super) fn pointer(canvas: &mut Canvas<'_>, course: &Course, angle: f32) {
-    let colour = colour(course.source);
+/// The pointer and the scale, for a card whose upper end is at `heading`. There is none without a course.
+pub(super) fn pointer(canvas: &mut Canvas<'_>, course: &Placed<Course>, heading: f32) {
+    let (course, [colour, by_place]) = of(course);
+    let Some(degrees) = course.degrees else {
+        return;
+    };
+    let angle = f32::from(degrees) - heading;
     let is_double = course.source == Source::Radio(Which::Second);
     canvas.placed(CENTRE, angle.to_radians(), |canvas| {
         for dot in DOTS {
@@ -175,9 +197,9 @@ pub(super) fn pointer(canvas: &mut Canvas<'_>, course: &Course, angle: f32) {
                 Deviation::AtStop { right: false } => -STOP,
             };
             if is_double {
-                two(canvas, x, [-BAR, BAR], colour);
+                two(canvas, x, [-BAR, BAR], by_place);
             } else {
-                piece(canvas, x, [-BAR, BAR], colour);
+                piece(canvas, x, [-BAR, BAR], by_place);
             }
         }
     });

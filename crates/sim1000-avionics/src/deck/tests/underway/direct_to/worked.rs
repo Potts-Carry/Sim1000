@@ -139,7 +139,7 @@ fn the_course_counts_at_the_waypoint() {
         crew.flight.at = Some(LatLon::new(30.0, -20.0));
         crew.work(&[Act::DirectTo, Act::Enter]);
         let window = crew.window().unwrap();
-        let bearing = window.way.bearing.unwrap().0;
+        let bearing = window.way.either().bearing.unwrap().0;
         let straight = window.straight.unwrap();
         assert!(
             (bearing - f64::from(straight)).abs() > 5.0,
@@ -160,7 +160,7 @@ fn the_course_counts_at_the_waypoint() {
         assert!(off.abs() < 0.51, "{off}");
         // The line begins at the aircraft, where the compass has it on the bearing.
         let shown = crew.flight.deck.flight_display().unwrap().unit;
-        let here = f64::from(shown.shown().course.degrees.unwrap());
+        let here = f64::from(shown.shown().course.either().degrees.unwrap());
         assert!((here - bearing).abs() < 1.1, "{here} {bearing}");
     }
 }

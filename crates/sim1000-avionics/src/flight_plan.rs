@@ -21,10 +21,13 @@ mod approach;
 mod direct;
 pub(crate) mod held;
 pub(crate) mod phases;
+pub(crate) mod reckoned;
 pub(crate) mod underway;
 
+use crate::dead_reckoning::DeadReckoning;
 pub use approach::Approach;
 pub(crate) use direct::Destination;
+
 pub use held::Held;
 pub use phases::Phase;
 pub use underway::Turns;
@@ -99,6 +102,8 @@ pub(crate) struct FlightPlan {
     entered: EnteredTemperature,
     /// What is kept of the approach in it.
     approach: approach::OnApproach,
+    /// Where the aircraft is while the satellites do not tell it.
+    reckoning: DeadReckoning,
 }
 
 impl Default for FlightPlan {
@@ -121,6 +126,7 @@ impl FlightPlan {
         selected: None,
         entered: EnteredTemperature::NONE,
         approach: approach::OnApproach::NONE,
+        reckoning: DeadReckoning::NONE,
     };
 
     pub(crate) const fn navigation(&self) -> &Navigation {
@@ -158,12 +164,16 @@ impl FlightPlan {
         self.changes
     }
 
-    /// Does what a hand asks for, with the aircraft `here`. True: that changed the plan.
+    /// Does what a hand asks for, with the aircraft `here`, or where it is reckoned to be. True: that changed the
+    /// plan.
     pub(crate) fn carry_out(
         &mut self,
         command: &PlanCommand,
         here: Here,
     ) -> Result<bool, PlanRefusal> {
+        let here = Here {
+            at: here.at.or_else(|| self.reckoned().map(|(at, _)| at)),
+        };
         let is_turned = matches!(command, PlanCommand::Invert);
         if is_turned && self.navigation.active_place().is_some() && self.selected().is_some() {
             // The way back begins with the leg that the aircraft is on, and not at the waypoint of the course

@@ -151,7 +151,8 @@ fn it_begins_with_the_active_waypoint_or_empty() {
         assert_eq!(crew.stands(), whole("ONE", Cursor::Waypoint));
         let window = crew.window().unwrap();
         assert!(window.search.is_whole() && !window.is_dark);
-        let (way, nm) = (window.way, window.way.distance_nm.unwrap());
+        let way = window.way.measured().unwrap();
+        let nm = way.distance_nm.unwrap();
         assert!((nm - 6.0).abs() < 0.01, "{nm}");
         // Straight to the north, which the compass has ten degrees to its left.
         assert!((way.bearing.unwrap().0 - 350.0).abs() < 0.01);
@@ -246,7 +247,7 @@ fn the_second_time_it_is_confirmed_it_is_flown_from_here() {
         let there = LatLon::new(0.1, 0.0);
         let status = shown.shown().navigation;
         assert_eq!(status.leg, Some(Shown::Direct(Ident::new("ONE").unwrap())));
-        let course = shown.shown().course;
+        let course = shown.shown().course.measured().unwrap();
         assert!(course.deviation.unwrap().right().abs() < 1e-3);
         let want = from.course_deg(there) - EAST_DEG;
         assert!((f64::from(course.degrees.unwrap()) - want).abs() < 0.6);
@@ -256,7 +257,8 @@ fn the_second_time_it_is_confirmed_it_is_flown_from_here() {
         crew.work(&[]);
         let aside = |crew: &Crew| {
             let unit = crew.flight.deck.flight_display().unwrap().unit;
-            unit.shown().course.deviation.unwrap().right()
+            let course = unit.shown().course.measured().unwrap();
+            course.deviation.unwrap().right()
         };
         assert!(aside(&crew).abs() > 0.5, "{}", aside(&crew));
         crew.work(&[Act::DirectTo, Act::Enter, Act::Enter]);
@@ -319,7 +321,7 @@ fn of_several_with_one_name_the_crew_chooses_which_is_flown_to() {
                 panic!("{:?}", window.over);
             };
             // The way is that to the one that is highlighted.
-            let nm = window.way.distance_nm.unwrap();
+            let nm = window.way.measured().unwrap().distance_nm.unwrap();
             (all.chosen().unwrap().at.lat_deg, (nm / 60.0).round())
         };
         assert_eq!(highlighted(&crew), (2.0, 2.0));
@@ -371,7 +373,7 @@ fn a_course_that_is_entered_is_flown_instead_of_the_great_circle() {
         // Straight to the east for true north, and the aircraft is far to the right of that line.
         assert_eq!(crew.active().direct().unwrap().course_deg, Some(90.0));
         let shown = crew.flight.deck.flight_display().unwrap().unit;
-        let course = shown.shown().course;
+        let course = shown.shown().course.measured().unwrap();
         assert_eq!(course.degrees, Some(80));
         assert!((course.across_nm.unwrap() - 6.0).abs() < 0.05);
     }

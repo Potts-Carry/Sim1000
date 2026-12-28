@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::bearings::{Name, Pointer};
+use crate::dead_reckoning::Placed;
 use crate::tuning::{Hand as Radios, Kind};
 
 const TRANSFER: Act = Act::Radios(Radios::Press(Kind::Nav));
@@ -35,7 +36,7 @@ fn a_needle_does_not_stand_beside_a_frequency_that_it_is_not_of() {
     let shown = flight.press("Bearing 1");
     assert!(shown.deviation.is_some() && shown.leads.is_some());
     let before = first_pointer(&flight).unwrap();
-    assert_eq!(before.to, Some(190.0));
+    assert_eq!(before.to, Some(Placed::Measured(190.0)));
 
     let shown = flight.work(&[TRANSFER]);
     assert_eq!((shown.deviation, shown.leads), (None, None));

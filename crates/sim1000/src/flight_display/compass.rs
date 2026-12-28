@@ -17,8 +17,9 @@ mod integrity;
 
 use avionics_base::readings::{Bearing, DegreesPerSecond, Reading};
 use glass_instruments::{Arrowhead, Card, Letters, Tick, Trend, TurnScale, whole_degrees};
-use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Text, pt};
+use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Rgba8, Text, pt};
 use sim1000_avionics::bearings::Pointer;
+use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::integrity::Integrity;
 use sim1000_avionics::navigation_source::Course;
@@ -27,6 +28,7 @@ use sim1000_avionics::scales::Scale;
 use super::{NOSE, Scales};
 use crate::FaceError;
 use crate::colours::{BLACK, BOX as BOX_GROUND, CARD, CYAN, LOST, MAGENTA, POINTER, WHITE};
+use crate::placed;
 
 /// The middle of the card, under the nose.
 const CENTRE: Point = pt(NOSE.x, 581.0);
@@ -103,11 +105,13 @@ pub(super) struct Shown {
     heading: Reading<Bearing>,
     /// Whole degrees, as the crew has selected it.
     selected: u16,
-    track: Reading<Bearing>,
-    course: Course,
+    track: Placed<Reading<Bearing>>,
+    course: Placed<Course>,
     bearings: [Option<Pointer>; 2],
     turn: Reading<DegreesPerSecond>,
     integrity: Integrity,
+    /// Whether the way ahead goes by a place that is only reckoned.
+    is_reckoned: bool,
     /// Whether the boxes of heading and course and the band are there. They go at an unusual attitude, and
     /// the bug and the pointer stay.
     has_boxes: bool,
@@ -123,6 +127,7 @@ impl Shown {
             bearings: display.bearings,
             turn: display.attitude.turn,
             integrity: display.navigation.integrity,
+            is_reckoned: display.navigation.ahead.is_reckoned(),
             has_boxes: !display.is_unusual,
         }
     }
@@ -152,6 +157,9 @@ pub(super) fn draw(
     course::named(canvas, &shown.course);
     bearings::windows(canvas, &shown.bearings);
     integrity::draw(canvas, shown.integrity);
+    if shown.is_reckoned {
+        course::reckoned(canvas);
+    }
     let Some(heading) = heading else {
         aircraft(canvas);
         frame(canvas);
@@ -161,13 +169,12 @@ pub(super) fn draw(
     };
     ROSE.draw_letters(canvas, scales, heading)?;
     bearings::pointers(canvas, &shown.bearings, heading);
-    if let Some(degrees) = shown.course.degrees {
-        course::pointer(canvas, &shown.course, f32::from(degrees) - heading);
-    }
+    course::pointer(canvas, &shown.course, heading);
     aircraft(canvas);
     canvas.layer(LayerId::Guidance);
-    if let Some(track) = shown.track.valid() {
-        diamond(canvas, track.0 as f32 - heading);
+    let (track, colour) = placed::coloured(shown.track, MAGENTA);
+    if let Some(track) = track.valid() {
+        diamond(canvas, track.0 as f32 - heading, colour);
     }
     // Assumed: without a rate there is no arc, as in straight flight. The scale has nothing else for it.
     if let Some(turn) = shown.turn.valid() {
@@ -196,7 +203,7 @@ fn frame(canvas: &mut Canvas<'_>) {
 }
 
 /// The track, `angle` degrees to the right of the heading.
-fn diamond(canvas: &mut Canvas<'_>, angle: f32) {
+fn diamond(canvas: &mut Canvas<'_>, angle: f32, colour: Rgba8) {
     let [long, wide] = DIAMOND;
     canvas.placed(CENTRE, angle.to_radians(), |canvas| {
         let corners = [
@@ -205,7 +212,7 @@ fn diamond(canvas: &mut Canvas<'_>, angle: f32) {
             pt(0.0, -RADIUS + long),
             pt(-wide, -RADIUS),
         ];
-        canvas.polygon(&corners, MAGENTA);
+        canvas.polygon(&corners, colour);
     });
 }
 

@@ -239,7 +239,7 @@ fn without_a_position_the_way_is_not_known() {
         let mut crew = Crew::along_the_corner(on);
         crew.flight.at = None;
         crew.work(&[Act::DirectTo]);
-        let way = crew.window().unwrap().way;
+        let way = crew.window().unwrap().way.measured().unwrap();
         assert_eq!((way.distance_nm, way.bearing), (None, None));
         // The figures of a course begin with noughts then.
         crew.work(&[Act::LargeFms(3), Act::SmallFms(1)]);

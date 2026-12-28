@@ -51,7 +51,7 @@ fn the_way_back_begins_with_the_leg_that_is_flown() {
     assert_eq!(order(&flight), ["BBBB", "TWO", "ONE", "AAAA"]);
     assert_eq!(shown(&mut flight).leg, between("TWO", "ONE"));
     let display = flight.deck.flight_display().unwrap().unit.shown();
-    assert_eq!(display.course.degrees, Some(270));
+    assert_eq!(display.course.measured().unwrap().degrees, Some(270));
     let passed = flight.fly(7.0);
     assert_eq!(names(&passed), ["AAAA"]);
 }
@@ -124,7 +124,7 @@ fn a_leg_back_that_lies_behind_is_not_waited_for() {
     turn_round(&mut flight);
     assert_eq!(flight.goal(), "ONE");
     let display = flight.deck.flight_display().unwrap().unit.shown();
-    assert!(display.course.across_nm.is_some());
+    assert!(display.course.measured().unwrap().across_nm.is_some());
     assert_eq!(shown(&mut flight).leg, between("TWO", "ONE"));
 }
 

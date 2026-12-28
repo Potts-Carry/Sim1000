@@ -90,7 +90,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &DirectWindow) {
     }
     canvas.layer(LayerId::Annunciation);
     if let Some(Over::Duplicates(all)) = &window.over {
-        waypoint_window::alike(canvas, all, &window.way);
+        waypoint_window::alike(canvas, all, window.way);
         return;
     }
     waypoint_window::ground(canvas, WINDOW);

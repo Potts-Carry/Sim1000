@@ -17,7 +17,7 @@ use crate::crew_alerts::CrewAlerts;
 use crate::crew_alerts::causes::Watched;
 use crate::engine_strip::Counted;
 use crate::flight_display::HeightUnit;
-use crate::flight_plan::{Navigation, Turns, Variation};
+use crate::flight_plan::{FlightPlan, Navigation, Turns, Variation};
 use crate::gauges::GaugesError;
 use crate::menu::MenusError;
 use crate::multi_function_unit::MultiFunctionUnit;
@@ -29,7 +29,6 @@ use crate::system_messages::SystemMessages;
 use crate::transponder;
 use crate::tuning::Tuning;
 use crate::unit::{self, Act, FlightUnit};
-use crate::user_page::here;
 use crate::user_points::UserPoints;
 use crate::waypoint::Index;
 
@@ -53,9 +52,10 @@ pub(crate) struct Given<'a> {
 }
 
 impl<'a> Given<'a> {
-    /// Where the crew finds a waypoint, those nearest to the aircraft first.
-    pub(crate) fn index(&self, points: &'a UserPoints) -> Index<'a> {
-        Index::new(points, self.database, here(self.readings, self.now))
+    /// Where the crew finds a waypoint, those nearest to the aircraft first that flies this `plan`.
+    pub(crate) fn index(&self, points: &'a UserPoints, plan: &FlightPlan) -> Index<'a> {
+        let ground = plan.whereabouts(self.now, self.readings).either();
+        Index::new(points, self.database, ground.at)
     }
 }
 
@@ -378,9 +378,16 @@ impl Deck {
         self.paused
     }
 
+    /// Whether the place of the aircraft is only reckoned, because no satellites tell it.
+    #[must_use]
+    pub fn is_reckoning(&self) -> bool {
+        self.counted.plan.is_reckoning()
+    }
+
     /// Resets flight-scoped state when a new flight begins, keeping power, engine hours, and user waypoints. The
     /// crew alerts are watched as after new power: ANN-337.
     pub fn new_flight(&mut self) {
+        self.counted.plan.new_flight();
         self.transponder.new_flight();
         self.counted.crew = Watched::default();
         if let Some(unit) = &mut self.flight.unit {
@@ -410,6 +417,7 @@ impl Deck {
         if event.what == Happening::ClockSet {
             self.clock = Clock::new();
             self.last = None;
+            self.counted.plan.hear_clock_set();
         }
         Ok(())
     }

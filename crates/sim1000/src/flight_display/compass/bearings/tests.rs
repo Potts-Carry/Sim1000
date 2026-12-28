@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::{Bearing, Reading};
+use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_display::FlightDisplay;
 
 use super::*;
@@ -15,11 +16,12 @@ fn told(heading: Reading<Bearing>, bearings: [Option<Pointer>; 2]) -> Vec<Seen> 
     instrument(&display, 5)
 }
 
-const fn pointer(which: Which, name: Option<Name>, to: Option<f64>) -> Option<Pointer> {
+fn pointer(which: Which, name: Option<Name>, to: Option<f64>) -> Option<Pointer> {
     Some(Pointer {
         source: Source::Radio(which),
         name,
-        to,
+        to: to.map(Placed::Measured),
+        distance_nm: None,
     })
 }
 
@@ -103,6 +105,7 @@ fn without_a_bearing_dashes_stand_in_the_window_and_there_is_no_pointer() {
         source: Source::Satellites,
         name: None,
         to: None,
+        distance_nm: None,
     };
     let seen = told(is(0.0), [Some(gps), None]);
     assert!(places(&seen).is_empty());
@@ -120,4 +123,34 @@ fn without_a_heading_the_window_stays_and_the_pointer_goes() {
     assert!(texts(&seen, WHITE).iter().any(|(text, _)| text == "113.90"));
     let seen = told(is(0.0), [None; 2]);
     assert_eq!(rings(&seen), 0);
+}
+
+/// Above the bearing, at the same end of it, and only where it is known.
+#[test]
+fn the_distance_to_the_waypoint_stands_in_the_upper_line() {
+    let to = |nm: f64| {
+        Some(Pointer {
+            source: Source::Satellites,
+            name: None,
+            to: None,
+            distance_nm: Some(Placed::Measured(nm)),
+        })
+    };
+    let above = |bearings| {
+        let mut all = texts(&told(is(0.0), bearings), MAGENTA);
+        all.retain(|(_, [_, y])| (690.0..712.0).contains(y));
+        all
+    };
+    for (nm, figures) in [(22.94, "22.9"), (0.0, "0.0"), (148.2, "148")] {
+        for (both, on_the_left) in [([to(nm), None], true), ([None, to(nm)], false)] {
+            let seen = above(both);
+            let [(its, [x, _]), (unit, [after, _])] = &seen[..] else {
+                panic!("{seen:?}");
+            };
+            assert_eq!((its.as_str(), unit.as_str()), (figures, "NM"));
+            assert!(x < after && (*after < 460.0) == on_the_left);
+        }
+    }
+    let station = pointer(Which::First, None, Some(90.0));
+    assert!(above([station, None]).is_empty());
 }

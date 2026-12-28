@@ -97,10 +97,10 @@ fn page(sort: Sort, waypoint: Waypoint, facts: Facts) -> WaypointPage {
         search: Search::whole(Some(waypoint.ident)),
         facts: Some(facts),
         offset: Some(WrittenOffset::new("UTC-6").unwrap()),
-        way: Ahead {
+        way: Placed::Measured(Ahead {
             distance_nm: Some(7.8),
             bearing: Some(Bearing(116.0)),
-        },
+        }),
         cursor: None,
         is_dark: false,
         duplicates: None,

@@ -8,6 +8,7 @@
 
 use avionics_base::navdata::{NavPoint, PointKind, WrittenOffset};
 
+use crate::dead_reckoning::Placed;
 use crate::flight_plan::FlightPlan;
 use crate::navigation_status::Ahead;
 use crate::waypoint::{Duplicates, Field, Search, Waypoint};
@@ -107,7 +108,7 @@ pub struct WaypointPage {
     /// How far the clocks at an airport are from coordinated universal time today, where that is known.
     pub offset: Option<WrittenOffset>,
     /// The way to it from the aircraft, or to the one that is highlighted among several.
-    pub way: Ahead,
+    pub way: Placed<Ahead>,
     /// The cursor, while it is on.
     pub cursor: Option<Cursor>,
     /// It is in the dark half of its flashing.

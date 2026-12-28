@@ -164,7 +164,7 @@ impl MultiFunctionUnit {
         } else if let Some(khz) = self.waypoints.frequency() {
             self.shown.load = LoadWindow::of(khz);
         } else if self.waypoints.is_to_enter() {
-            let index = given.index(&counted.points);
+            let index = given.index(&counted.points, &counted.plan);
             self.waypoints.enter(index, &counted.plan);
         } else {
             self.user.enter(&mut counted.points, at, on_ground);
@@ -187,14 +187,15 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             _ if self.waypoints.has_cursor() && self.shown.menu.is_none() => {
-                self.waypoints.large(clicks, given.index(&counted.points));
+                self.waypoints
+                    .large(clicks, given.index(&counted.points, &counted.plan));
                 Ok(())
             }
             _ if self.plan.is_working() && self.shown.menu.is_none() => {
                 self.plan.large(
                     clicks,
                     counted.plan.navigation(),
-                    given.index(&counted.points),
+                    given.index(&counted.points, &counted.plan),
                 );
                 Ok(())
             }
@@ -218,7 +219,7 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             _ if self.waypoints.has_cursor() && self.shown.menu.is_none() => {
-                let index = given.index(&counted.points);
+                let index = given.index(&counted.points, &counted.plan);
                 self.waypoints
                     .small(clicks, index, &counted.plan, given.database);
                 Ok(())
@@ -227,7 +228,7 @@ impl MultiFunctionUnit {
                 self.plan.small(
                     clicks,
                     counted.plan.navigation(),
-                    given.index(&counted.points),
+                    given.index(&counted.points, &counted.plan),
                 );
                 Ok(())
             }

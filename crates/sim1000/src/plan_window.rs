@@ -3,6 +3,7 @@
 //! What stands over the flight plan while the crew enters something, alike on both displays.
 
 use sim_glass::{Align, Canvas, FaceId, Point, Rect, Text, pt};
+use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_work::{PlanFault, PlanOption, PlanQuestion, PlanWindow};
 use sim1000_avionics::waypoint::{Duplicates, Field, Search, Waypoint};
@@ -11,7 +12,7 @@ use crate::colours::{BLACK, CYAN, WHITE};
 use crate::entry;
 use crate::plan_list::distance;
 use crate::question::{self, Answers};
-use crate::{place, waypoint_sign};
+use crate::{place, placed, waypoint_sign};
 
 /// What the window is called in which a name is entered.
 pub(crate) const TITLE: &str = "Waypoint Information";
@@ -60,7 +61,12 @@ pub(crate) struct Lines {
 }
 
 /// Draws the waypoints of one name, and what there is to tell of the one that is highlighted.
-pub(crate) fn duplicates(canvas: &mut Canvas<'_>, places: &Lines, all: &Duplicates, way: &Ahead) {
+pub(crate) fn duplicates(
+    canvas: &mut Canvas<'_>,
+    places: &Lines,
+    all: &Duplicates,
+    way: Placed<Ahead>,
+) {
     let letters = places.letters.coloured(WHITE).left();
     for (line, waypoint) in all.lines.iter().flatten().enumerate() {
         let y = places.first + places.pitch * line as f32;
@@ -96,10 +102,12 @@ pub(crate) fn duplicates(canvas: &mut Canvas<'_>, places: &Lines, all: &Duplicat
 pub(crate) fn way_to(
     canvas: &mut Canvas<'_>,
     [bearing, far]: [Point; 2],
-    [figures, unit]: [Text; 2],
-    way: &Ahead,
+    letters: [Text; 2],
+    way: Placed<Ahead>,
 ) {
-    let [degrees, nm] = written_way(way);
+    let (way, colour) = placed::coloured(way, WHITE);
+    let [figures, unit] = letters.map(|text| text.coloured(colour));
+    let [degrees, nm] = written_way(&way);
     canvas.text(bearing, figures.left(), &degrees);
     canvas.runs(far, Align::Left, &[(figures, &nm), (unit, "NM")]);
 }

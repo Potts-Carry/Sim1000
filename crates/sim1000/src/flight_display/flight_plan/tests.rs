@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 use avionics_base::memory::Ident;
 use sim_glass::{Faces, Rgba8};
+use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::plan_list::{ActiveLines, Line, ListCursor, Point, Stands};
 
@@ -27,7 +28,7 @@ pub(crate) fn point(
         ident: ident(name),
         stands,
         course,
-        distance_nm,
+        distance_nm: distance_nm.map(Placed::Measured),
     }))
 }
 

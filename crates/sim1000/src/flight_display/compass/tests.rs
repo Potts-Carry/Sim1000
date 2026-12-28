@@ -15,7 +15,7 @@ fn by_radio() -> FlightDisplay {
         ..Course::default()
     };
     FlightDisplay {
-        course,
+        course: Placed::Measured(course),
         ..FlightDisplay::default()
     }
 }
@@ -23,7 +23,7 @@ fn by_radio() -> FlightDisplay {
 fn told(heading: Reading<Bearing>, track: Reading<Bearing>, turn: f64) -> Vec<Seen> {
     let display = FlightDisplay {
         heading,
-        track,
+        track: Placed::Measured(track),
         attitude: Attitude {
             turn: is(turn),
             ..Attitude::default()

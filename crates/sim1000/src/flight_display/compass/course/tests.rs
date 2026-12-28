@@ -21,7 +21,7 @@ const SECOND: Source = Source::Radio(Which::Second);
 fn told(heading: Reading<Bearing>, course: Course) -> Vec<Seen> {
     let display = FlightDisplay {
         heading,
-        course,
+        course: Placed::Measured(course),
         ..FlightDisplay::default()
     };
     instrument(&display, 5)
@@ -276,7 +276,7 @@ fn beside_the_beam(beam: Deflection, heading: f64, selected: i8) -> Option<f32> 
         deck.step(now, handed, &[hand], &EmptyNavDb).unwrap();
     }
     let course = deck.flight_display().unwrap().unit.shown().course;
-    let seen = told(is(heading), course);
+    let seen = told(is(heading), course.measured().unwrap());
     let middles = areas(&seen, GREEN).into_iter().filter_map(|corners| {
         let [a, _, c, _] = corners[..] else {
             return None;

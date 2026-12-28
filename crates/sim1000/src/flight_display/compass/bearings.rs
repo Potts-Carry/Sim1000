@@ -6,13 +6,15 @@
 //! Places, sizes and colours are derived: measured in 02177-03b#fig-2-21, which has the original size, to
 //! about half a unit.
 
-use sim_glass::{Canvas, FaceId, Rgba8, Text, pt};
+use sim_glass::{Align, Canvas, FaceId, Rgba8, Text, pt};
 use sim1000_avionics::bearings::{Name, Pointer};
 use sim1000_avionics::navigation_source::Source;
 use sim1000_avionics::radios::Which;
 
 use super::CENTRE;
 use crate::colours::{CYAN, FIGURES, MAGENTA, WHITE};
+use crate::flight_display::navigation_status::distance;
+use crate::placed;
 
 /// The colour of the pointers, which is darker than that of the letters.
 const LINES: Rgba8 = Rgba8::rgb(41, 165, 150);
@@ -38,6 +40,9 @@ const SMALL_LINE: f32 = 727.2;
 const EDGES: [f32; 2] = [422.0, 500.0];
 const SIGN: f32 = 18.0;
 const SPACE: f32 = 5.5;
+/// The upper line: its middle, and where the distance ends that is nearer to the compass.
+const UPPER: f32 = 700.3;
+const DISTANCES: [f32; 2] = [348.5, 572.5];
 const SOURCE: Text = Text::new(FaceId::Regular, 11.8, CYAN);
 const NAME: Text = Text::new(FaceId::Regular, 14.7, WHITE);
 
@@ -51,17 +56,18 @@ pub(super) fn pointers(canvas: &mut Canvas<'_>, shown: &[Option<Pointer>; 2], he
         let Some(to) = one.and_then(|one| one.to) else {
             continue;
         };
+        let (to, colour) = placed::coloured(to, LINES);
         let angle = (to as f32 - heading).to_radians();
-        canvas.placed(CENTRE, angle, |canvas| pointer(canvas, is_double));
+        canvas.placed(CENTRE, angle, |canvas| pointer(canvas, is_double, colour));
     }
     canvas.ring(CENTRE, RING, 1.3, FIGURES);
 }
 
 /// A pointer that shows straight up.
-fn pointer(canvas: &mut Canvas<'_>, is_double: bool) {
+fn pointer(canvas: &mut Canvas<'_>, is_double: bool, colour: Rgba8) {
     let mut line = |points: &[[f32; 2]]| {
         let points: Vec<_> = points.iter().map(|[x, along]| pt(*x, -along)).collect();
-        canvas.path(&points, WIDTH, LINES);
+        canvas.path(&points, WIDTH, colour);
     };
     line(&[[-ASIDE, WINGS], [0.0, MEET], [ASIDE, WINGS]]);
     if is_double {
@@ -83,13 +89,26 @@ fn pointer(canvas: &mut Canvas<'_>, is_double: bool) {
     }
 }
 
-/// Draws the windows. They say nothing of the heading and stay without one.
+/// Draws the windows. They say nothing of the heading and stay without one. Where no distance is known nothing
+/// stands in its place. Basis: assumed.
 pub(super) fn windows(canvas: &mut Canvas<'_>, shown: &[Option<Pointer>; 2]) {
     let sides = EDGES.into_iter().zip([-1.0, 1.0]);
-    for ((one, (edge, way)), is_double) in shown.iter().zip(sides).zip([false, true]) {
+    let sides = sides.zip(DISTANCES);
+    for ((one, ((edge, way), upper)), is_double) in shown.iter().zip(sides).zip([false, true]) {
         let Some(one) = one else {
             continue;
         };
+        if let Some(nm) = one.distance_nm {
+            let (nm, colour) = placed::coloured(nm, MAGENTA);
+            let figures = NAME.coloured(colour);
+            let align = if way < 0.0 { Align::Right } else { Align::Left };
+            let nm = distance(nm).unwrap_or_default();
+            canvas.runs(
+                pt(upper, UPPER),
+                align,
+                &[(figures, nm.as_str()), (figures.sized(11.8), "NM")],
+            );
+        }
         sign(canvas, edge, way, is_double);
         let mut next = edge + way * (SIGN + SPACE / 2.0);
         for (style, y, word) in words(one) {
@@ -119,7 +138,9 @@ fn words(shown: &Pointer) -> [(Text, f32, String); 3] {
         }
         None => "---".into(),
     };
-    let to = match shown.to.map(|to| (to + 0.5) as u16 % 360) {
+    let to = shown.to.map(|to| placed::coloured(to, MAGENTA));
+    let (to, colour) = to.map_or((None, MAGENTA), |(to, colour)| (Some(to), colour));
+    let to = match to.map(|to| (to + 0.5) as u16 % 360) {
         // The way straight to the north.
         Some(0) => "360\u{b0}".into(),
         Some(degrees) => format!("{degrees:03}\u{b0}"),
@@ -128,7 +149,7 @@ fn words(shown: &Pointer) -> [(Text, f32, String); 3] {
     [
         (SOURCE, SMALL_LINE, source.into()),
         (NAME, LINE, name),
-        (NAME.coloured(MAGENTA), LINE, to),
+        (NAME.coloured(colour), LINE, to),
     ]
 }
 

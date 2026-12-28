@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use super::*;
+use crate::dead_reckoning::Placed;
 use crate::flight_plan::{FlightPlan, Phase};
 use crate::navigation_source::{Course, Leads};
 
@@ -9,7 +10,15 @@ use crate::navigation_source::{Course, Leads};
 fn shown(flight: &mut Flight, north_deg: f64, east_nm: f64) -> Course {
     flight.at = Some(LatLon::new(north_deg, 0.0).moved(90.0, east_nm));
     flight.step();
-    flight.deck.flight_display().unwrap().unit.shown().course
+    flight
+        .deck
+        .flight_display()
+        .unwrap()
+        .unit
+        .shown()
+        .course
+        .measured()
+        .unwrap()
 }
 
 /// North along a leg of 60 miles from AAAA, 240 miles before BBBB.
@@ -79,7 +88,15 @@ fn without_a_place_there_is_neither_bar_nor_figure() {
     assert_eq!(phase, Some(Phase::Terminal));
     flight.at = None;
     flight.step();
-    let course = flight.deck.flight_display().unwrap().unit.shown().course;
+    let course = flight
+        .deck
+        .flight_display()
+        .unwrap()
+        .unit
+        .shown()
+        .course
+        .measured()
+        .unwrap();
     let nothing = Course {
         degrees: None,
         phase,
@@ -99,7 +116,15 @@ fn without_an_active_leg_a_flight_is_enroute() {
     for at in [flight.at, None] {
         flight.at = at;
         flight.step();
-        let course = flight.deck.flight_display().unwrap().unit.shown().course;
+        let course = flight
+            .deck
+            .flight_display()
+            .unwrap()
+            .unit
+            .shown()
+            .course
+            .measured()
+            .unwrap();
         assert_eq!(course, enroute);
     }
 }
@@ -111,7 +136,7 @@ fn a_plan_that_is_new_begins_enroute() {
     let phase = |flight: &mut Flight| {
         flight.step();
         let shown = flight.deck.flight_display().unwrap().unit.shown();
-        shown.course.phase
+        shown.course.measured().unwrap().phase
     };
     let by_hand = |plan: &mut FlightPlan| {
         let nowhere = Here::default();
@@ -183,6 +208,8 @@ fn the_phase_of_an_aircraft_that_tells_no_direction_stays_too() {
             .unit
             .shown()
             .course
+            .measured()
+            .unwrap()
             .phase
     });
     assert_eq!(
@@ -201,7 +228,15 @@ fn a_leg_that_leads_away_is_from_its_waypoint() {
     let mut flight = departs(Code::Fm);
     flight.fly(8.0);
     flight.step();
-    let course = flight.deck.flight_display().unwrap().unit.shown().course;
+    let course = flight
+        .deck
+        .flight_display()
+        .unwrap()
+        .unit
+        .shown()
+        .course
+        .measured()
+        .unwrap();
     assert_eq!(course.leads, Some(Leads::From));
 }
 
@@ -229,34 +264,37 @@ fn select_gps_bearing_one(flight: &mut Flight) {
 fn gps_bearing_window_tracks_active_waypoint() {
     use crate::bearings::{Name, Pointer};
     use crate::navigation_source::Source;
+    use crate::navigation_status::Ahead;
 
     let mut flight = north();
     select_gps_bearing_one(&mut flight);
     let shown = flight.deck.flight_display().unwrap().unit.shown();
     let one = Some(Name::Letters(Ident::new("ONE").unwrap()));
+    let Ahead {
+        bearing,
+        distance_nm,
+    } = shown.navigation.ahead.measured().unwrap();
     assert_eq!(
         shown.bearings[0],
         Some(Pointer {
             source: Source::Satellites,
             name: one,
-            to: shown.navigation.ahead.bearing.map(|bearing| bearing.0),
+            to: bearing.map(|bearing| Placed::Measured(bearing.0)),
+            distance_nm: distance_nm.map(Placed::Measured),
         })
     );
     assert!(shown.bearings[0].unwrap().to.is_some());
+    assert!(distance_nm.is_some());
 
-    // Without position or magnetic variation, the waypoint name remains and bearing drops out.
+    // Without position or magnetic variation, the waypoint name remains and bearing drops out. The distance
+    // needs the position alone.
     for (at, east) in [(None, Some(-10.0)), (Some(LatLon::new(0.1, 0.0)), None)] {
         flight.at = at;
         flight.says.east_deg = east;
         flight.step();
-        assert_eq!(
-            flight.deck.flight_display().unwrap().unit.shown().bearings[0],
-            Some(Pointer {
-                source: Source::Satellites,
-                name: one,
-                to: None,
-            })
-        );
+        let shown = flight.deck.flight_display().unwrap().unit.shown().bearings[0].unwrap();
+        assert_eq!((shown.name, shown.to), (one, None));
+        assert_eq!(shown.distance_nm.is_some(), at.is_some());
     }
 }
 
@@ -270,6 +308,7 @@ fn gps_bearing_window_blanks_without_active_waypoint() {
         source: Source::Satellites,
         name: None,
         to: None,
+        distance_nm: None,
     });
 
     let mut idle = Flight::new(&[&two_points]);

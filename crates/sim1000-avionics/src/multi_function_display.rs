@@ -8,6 +8,7 @@ use core::time::Duration;
 
 use avionics_base::readings::{Bearing, Knots, Reading};
 
+use crate::dead_reckoning::Placed;
 use crate::direct_to::DirectWindow;
 use crate::engine_strip::EngineStrip;
 use crate::load_frequency::LoadWindow;
@@ -53,7 +54,7 @@ pub struct MultiFunctionDisplay {
     /// The strip at the left, which every page has.
     pub engine: EngineStrip,
     /// The fields of the data bar from the left.
-    pub data: [Datum; 4],
+    pub data: Placed<[Datum; 4]>,
     /// The group of the page.
     pub group: Group,
     /// The page, as the window of the page groups lists it.
@@ -86,12 +87,12 @@ impl Default for MultiFunctionDisplay {
             navigation_radios: Radios::default(),
             com_radios: Radios::default(),
             engine: EngineStrip::default(),
-            data: [
+            data: Placed::Measured([
                 Datum::GroundSpeed(Reading::default()),
                 Datum::DesiredTrack(None),
                 Datum::Track(Reading::default()),
                 Datum::TimeEnroute(None),
-            ],
+            ]),
             group: Group::Map,
             page: "",
             title: "",

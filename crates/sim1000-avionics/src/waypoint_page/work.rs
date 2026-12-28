@@ -6,7 +6,6 @@ use avionics_base::earth::LatLon;
 use avionics_base::navdata::{NavDb, RunwayLights, WrittenOffset};
 use avionics_base::readings::{Readings, UnitKind};
 use avionics_base::time::Time;
-use avionics_plan::Here;
 
 use super::facts::{Part, facts, nearest_airport};
 use super::{
@@ -15,9 +14,9 @@ use super::{
 use crate::deck::Given;
 use crate::engine_strip::{is_dark, is_turning};
 use crate::flight_plan::FlightPlan;
+use crate::flight_plan::reckoned::Whereabouts;
 use crate::navigation_status::Ahead;
-use crate::unit::{told, variation};
-use crate::user_page::here;
+use crate::unit::told;
 use crate::waypoint::{Confirmed, Duplicates, Field, Found, Index, Search, Waypoint};
 
 mod knobs;
@@ -323,7 +322,8 @@ impl Work {
                 is_to_tell: false,
             });
         }
-        let at = here(readings, now).filter(|_| sort == Sort::Airport && is_turning(readings, now));
+        let at = plan.whereabouts(now, readings).either().at;
+        let at = at.filter(|_| sort == Sort::Airport && is_turning(readings, now));
         if let Some(at) = at.filter(|at| self.is_to_ask(*at)) {
             // Once is enough while a page is open.
             let is_first = self.asked_at.replace(at).is_none();
@@ -391,17 +391,17 @@ impl Work {
         };
         let highlighted = self.duplicates.as_ref().and_then(Duplicates::chosen);
         let to = highlighted.copied().or(waypoint);
-        let here = Here {
-            at: here(readings, now),
+        let straight = |ground: Whereabouts| {
+            to.map(|to| Ahead::straight(to.at, ground.here(), ground.east.valid()))
         };
-        let east = variation(readings, now).valid();
+        let way = plan.whereabouts(now, readings).map(straight);
         Some(WaypointPage {
             sort: open.sort,
             waypoint,
             search: entered.map_or_else(whole, |entered| entered.search),
             facts: open.facts,
             offset: open.offset(readings, now),
-            way: to.map_or_else(Ahead::default, |to| Ahead::straight(to.at, here, east)),
+            way: way.transpose().unwrap_or_default(),
             cursor: self.cursor.map(|cursor| cursor.at),
             is_dark: is_dark(now),
             duplicates: self.duplicates,

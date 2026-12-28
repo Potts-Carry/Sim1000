@@ -47,16 +47,12 @@ fn paused_dial_changes_coalesce_per_dial_and_preserve_final_values() {
 
     beside.take(softkey(6));
     hear(&mut beside, micros + 40_000, 20_000);
-    assert_eq!(
-        beside.left().unwrap().unit.shown().course.degrees,
-        Some(222)
-    );
+    let course = beside.left().unwrap().unit.shown().course;
+    assert_eq!(course.measured().unwrap().degrees, Some(222));
     beside.take(softkey(6));
     hear(&mut beside, micros + 60_000, 20_000);
-    assert_eq!(
-        beside.left().unwrap().unit.shown().course.degrees,
-        Some(360)
-    );
+    let course = beside.left().unwrap().unit.shown().course;
+    assert_eq!(course.measured().unwrap().degrees, Some(360));
 }
 
 /// The simulator tells a dial once. Where it stands does not depend on the clock.

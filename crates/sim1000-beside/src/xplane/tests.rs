@@ -370,7 +370,8 @@ fn xplane_dial_changes_update_altimeter_heading_altitude_and_both_courses() {
             act: Act::Softkey(slot),
         });
         step_xplane(&mut stand_in, &mut xplane, &mut sensors, &mut beside);
-        assert_eq!(beside.left().unwrap().unit.shown().course.degrees, want);
+        let course = beside.left().unwrap().unit.shown().course;
+        assert_eq!(course.measured().unwrap().degrees, want);
     }
 
     // Switch to HPA and confirm subsequent X-Plane IN altimeter updates display in HPA.
