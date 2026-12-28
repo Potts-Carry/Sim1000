@@ -105,6 +105,7 @@ fn the_plan_is_inverted_when_the_crew_confirms_it() {
             ["BBBB", "TWO", "ONE", "AAAA"].map(String::from).to_vec()
         )
     );
+    assert_eq!(tried.active(), Some(1));
 }
 
 /// No leg is flown any more either.

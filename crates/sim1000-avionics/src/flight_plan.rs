@@ -9,7 +9,7 @@
 use avionics_base::command::carry_out;
 use avionics_base::earth::LatLon;
 use avionics_plan::{
-    ActiveRemoved, DestinationLeg, Here, Inverting, MissedApproach, PlanCommand, PlanRefusal,
+    ActiveRemoved, DestinationLeg, Here, Inverting, MissedApproach, Part, PlanCommand, PlanRefusal,
     PlanRules, ProcedureAirport, TurnedAirway, UnitNumber,
 };
 
@@ -124,6 +124,18 @@ impl FlightPlan {
         let outcome = carry_out(&mut self.navigation, command, &here)?;
         if outcome.plan_changed {
             self.changes = self.changes.wrapping_add(1);
+        }
+        if matches!(command, PlanCommand::Invert) && self.navigation.active().is_none() {
+            let first = self
+                .navigation
+                .plan()
+                .legs()
+                .iter()
+                .find(|leg| leg.part() != Part::Origin)
+                .map(|leg| leg.id());
+            if let Some(id) = first {
+                let _refused = carry_out(&mut self.navigation, &PlanCommand::Activate(id), &here);
+            }
         }
         Ok(outcome.plan_changed)
     }

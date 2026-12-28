@@ -136,7 +136,7 @@ fn on_the_other_display_the_knob_is_pushed_first() {
 
 /// On the page the menu needs no cursor, and what it asks does not either.
 ///
-/// [2: FPL-203] [2: FPL-199]
+/// [2: FPL-203]
 #[test]
 fn on_the_page_the_menu_works_without_a_cursor() {
     let mut flown = Flown::new();
@@ -338,4 +338,47 @@ fn a_leg_is_activated_on_either_display() {
     let all = [Act::LargeFms(-9), Act::Menu, Act::Enter, Act::Enter];
     flown.work(right, &all);
     assert!(is_active(&flown));
+}
+
+/// Inverting a flight plan with no active leg activates its first non-origin leg, while inverting
+/// with an active leg keeps that flown leg.
+///
+/// [2: FPL-199]
+#[test]
+fn inverting_a_plan_without_an_active_leg_activates_it_through_deck_step() {
+    let mut points = UserPoints::default();
+    assert!(points.make(name("B"), LatLon::new(1.0, 0.0)));
+    assert!(points.make(name("C"), LatLon::new(2.0, 0.0)));
+    let mut deck = Box::<Deck>::default();
+    deck.take_user_points(&points);
+    let mut flown = Flown {
+        deck,
+        now: Time::START,
+    };
+    let on = Display::MultiFunction;
+    flown.work(on, &[Act::FlightPlan, Act::PushFms]);
+    flown.work(on, &ENTER_B);
+    flown.work(on, &[Act::SmallFms(4), Act::Enter]);
+    assert_eq!(flown.deck.navigation().active(), None);
+    // Without a cursor, Menu opens on Delete (0) -> Invert (1).
+    flown.work(on, &[Act::PushFms, Act::Menu, Act::LargeFms(1)]);
+    flown.work(on, &[Act::Enter, Act::Enter]);
+    fn names(flown: &Flown) -> Vec<&str> {
+        flown
+            .deck
+            .navigation()
+            .plan()
+            .legs()
+            .iter()
+            .map(|leg| leg.point().unwrap().ident.as_str())
+            .collect()
+    }
+    assert_eq!(names(&flown), ["C", "B"]);
+    assert_eq!(flown.deck.navigation().active_place(), Some(0));
+
+    // Inverting again while C is active keeps C as the active leg.
+    flown.work(on, &[Act::Menu, Act::LargeFms(1), Act::Enter, Act::Enter]);
+    assert_eq!(names(&flown), ["B", "C"]);
+    let goal = flown.deck.navigation().active().unwrap().leg().ends_at();
+    assert_eq!(goal.unwrap().ident.as_str(), "C");
 }
