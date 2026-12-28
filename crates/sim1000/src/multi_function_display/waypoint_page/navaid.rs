@@ -5,7 +5,7 @@
 use avionics_base::navdata::{NavaidKind, StationClass};
 use sim_glass::{Canvas, Rect, pt};
 use sim1000_avionics::waypoint::Waypoint;
-use sim1000_avionics::waypoint_page::{Beside, Facts, Sort, WaypointPage};
+use sim1000_avionics::waypoint_page::{Beside, Cursor, Facts, Sort, WaypointPage};
 
 use super::{BEHIND_X, RIGHT_END, SIGN_X, TEXT_X, UNIT, VALUE, boxed, framed, lies};
 use crate::plan_window;
@@ -52,7 +52,8 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage) {
     if let Some(khz) = shown.and_then(Waypoint::khz) {
         if sort == Sort::Vor {
             let word = format!("{}.{:02}", khz / 1_000, khz % 1_000 / 10);
-            framed(canvas, FRAME, &word, false);
+            let is_lit = matches!(page.cursor, Some(Cursor::Frequency(_))) && !page.is_dark;
+            framed(canvas, FRAME, &word, is_lit);
         } else {
             // That of a beacon is told in kilohertz, and goes to no radio.
             let line = pt(TEXT_X, FREQUENCY_Y);

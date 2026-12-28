@@ -10,6 +10,7 @@ use super::{MultiFunctionUnit, USER_POINTS, UTILITY};
 use crate::deck::{DeckError, Given};
 use crate::direct_to::Around;
 use crate::engine_strip::Counted;
+use crate::load_frequency::{LoadWindow, Place};
 use crate::menu::Menu;
 use crate::plan_work::{ACTIVE_PLAN, PlanOption};
 use crate::unit::Act;
@@ -19,6 +20,35 @@ use crate::waypoint::Waypoint;
 use crate::waypoint_page::VIEW_DESTINATION;
 
 impl MultiFunctionUnit {
+    /// Works the window that loads a frequency while it is open. Any other key closes it and does what it does
+    /// without the window, which is assumed. False: the hand is for something else.
+    pub(super) fn work_load(&mut self, act: Act, now: Time) -> bool {
+        let Some(window) = &mut self.shown.load else {
+            return false;
+        };
+        match act {
+            Act::LargeFms(clicks) | Act::SmallFms(clicks) => {
+                window.turn(clicks);
+                return true;
+            }
+            Act::Enter => self.loaded = window.chosen().map(|place| (*window, place)),
+            Act::PushFms => {}
+            Act::Clear => self.clear_held = Some(now),
+            Act::Menu | Act::DirectTo | Act::FlightPlan => {
+                self.shown.load = None;
+                return false;
+            }
+            _ => return false,
+        }
+        self.shown.load = None;
+        true
+    }
+
+    /// What the crew has just loaded, once.
+    pub(crate) const fn take_loaded(&mut self) -> Option<(LoadWindow, Place)> {
+        self.loaded.take()
+    }
+
     /// Works the window for a direct course: its key opens and closes it, and while it is open it has the knob for
     /// the pages and the keys beside that. False: the hand is for something else.
     pub(super) fn work_direct(
@@ -130,6 +160,8 @@ impl MultiFunctionUnit {
         } else if self.plan.is_working() {
             let (points, plan) = (&mut counted.points, &mut counted.plan);
             self.plan.enter(points, plan, given.database, Here { at });
+        } else if let Some(khz) = self.waypoints.frequency() {
+            self.shown.load = LoadWindow::of(khz);
         } else if self.waypoints.is_to_enter() {
             let index = given.index(&counted.points);
             self.waypoints.enter(index, &counted.plan);

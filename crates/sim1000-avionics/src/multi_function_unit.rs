@@ -16,6 +16,7 @@ use crate::deck::{DeckError, Given};
 use crate::direct_to::DirectTo;
 use crate::engine_strip::{Counted, StripPage, is_dark};
 use crate::leaning::Leaning;
+use crate::load_frequency::{LoadWindow, Place};
 use crate::multi_function_display::{Datum, MultiFunctionDisplay};
 use crate::pages::{Group, Title};
 use crate::plan_list::PlanList;
@@ -72,6 +73,8 @@ pub struct MultiFunctionUnit {
     plan: PlanWork,
     /// The window for a direct course, over whichever page is open.
     direct: DirectTo,
+    /// The frequency that the crew has just loaded, and into which field, until the deck takes it.
+    loaded: Option<(LoadWindow, Place)>,
     /// The page from which the crew came to those of the flight plan.
     before_plan: Option<Title<'static>>,
 }
@@ -91,6 +94,7 @@ impl MultiFunctionUnit {
             waypoints: waypoint_page::Work::default(),
             plan: PlanWork::default(),
             direct: DirectTo::default(),
+            loaded: None,
             before_plan: None,
         }
     }
@@ -144,7 +148,7 @@ impl MultiFunctionUnit {
         // The act before may have opened the page.
         self.waypoints
             .follow(self.shown.title, given, &counted.plan);
-        if self.work_direct(act, given, counted) {
+        if self.work_load(act, now) || self.work_direct(act, given, counted) {
             return Ok(());
         }
         match act {
@@ -307,6 +311,7 @@ impl MultiFunctionUnit {
     fn go_to_first(&mut self, group: Group, now: Time) -> Result<(), DeckError> {
         self.shown.menu = None;
         self.turned = None;
+        self.shown.load = None;
         self.direct.close();
         self.open(self.first(group)?, now)
     }

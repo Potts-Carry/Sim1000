@@ -24,6 +24,7 @@ pub mod gauges;
 pub mod glideslope;
 pub mod integrity;
 mod leaning;
+pub mod load_frequency;
 pub mod menu;
 pub mod messages;
 pub mod minimum_altitude;

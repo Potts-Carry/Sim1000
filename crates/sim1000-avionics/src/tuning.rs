@@ -16,6 +16,7 @@ use avionics_base::readings::{Kilohertz, Radio, Readings, Unit, UnitKind};
 use avionics_base::time::Time;
 use avionics_base::tuning::{Channels, Tune};
 
+use crate::load_frequency::{LoadWindow, Place};
 use crate::navigation_source::{self, Source};
 use crate::radios::{ComRadio, ComSign, Frequencies, NavRadio, Radios, Which};
 use crate::reach;
@@ -39,6 +40,17 @@ pub enum Kind {
     Com,
     /// To navigate by.
     Nav,
+}
+
+impl Kind {
+    /// Which kind can be tuned to so many kilohertz. Basis of the limits: CNS-058 and the channels of a VOR.
+    pub(crate) const fn of(khz: u32) -> Option<Self> {
+        match khz {
+            108_000..=117_950 => Some(Self::Nav),
+            118_000..=136_990 => Some(Self::Com),
+            _ => None,
+        }
+    }
 }
 
 /// What a hand does to the radios.
@@ -177,11 +189,15 @@ struct Pair {
 }
 
 impl Pair {
-    const fn boxed(&mut self) -> &mut Tuned {
-        match self.boxed {
+    const fn radio(&mut self, which: Which) -> &mut Tuned {
+        match which {
             Which::First => &mut self.first,
             Which::Second => &mut self.second,
         }
+    }
+
+    const fn boxed(&mut self) -> &mut Tuned {
+        self.radio(self.boxed)
     }
 
     fn turn(&mut self, now: Time, to: impl FnOnce(u32) -> u32) {
@@ -297,6 +313,26 @@ impl Tuning {
             Hand::Release(Kind::Nav) => {}
             Hand::Gone => *held = None,
         }
+    }
+
+    /// Puts a frequency into a field. The one that was active goes into the standby field, as with the frequency of
+    /// an approach: CNS-088. Basis for any other frequency: assumed.
+    pub(crate) fn load(&mut self, window: LoadWindow, place: Place, now: Time) {
+        let khz = Some(window.khz);
+        let (pair, _) = self.pair(window.kind);
+        pair.radio(place.radio).ask(now, |has| {
+            if place.is_active {
+                Fields {
+                    active: khz,
+                    standby: has.active,
+                }
+            } else {
+                Fields {
+                    active: None,
+                    standby: khz,
+                }
+            }
+        });
     }
 
     /// The frequency that this radio to navigate by was asked to go to, until it says that it has it.
