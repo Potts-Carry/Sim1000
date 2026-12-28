@@ -525,7 +525,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | PFD-094 | 02177-03b#s2-1-enabling-disabling-the-hsi-map-on-the-pfd | Selected heading: cyan bug on the card and cyan figures in the HDG box at the upper left. | std | sourced | high |
 | PFD-095 | 02177-03b#s2-1-enabling-disabling-the-hsi-map-on-the-pfd | Upper right box: DTK in magenta with GPS as source and OBS off. | std | sourced | high |
 | PFD-096 | 02177-03b#fig-4-1, 02177-03b#s2-1-course-deviation-indicator-cdi | Upper right box: CRS in green, the colour of the source, with VOR or LOC. | std | derived | high |
-| PFD-097 | 02177-03b#s2-1-enabling-disabling-the-hsi-map-on-the-pfd | Upper right box: CRS in magenta with GPS and OBS on (so in the text; 02177-03b#fig-2-18 has it in cyan beside a magenta pointer). | std | sourced | high |
+| PFD-097 | 02177-03b#s2-1-enabling-disabling-the-hsi-map-on-the-pfd, 02177-03b#fig-2-18 | Upper right box: CRS in magenta with GPS and OBS on (so in the text; Figure 2-18 has it in cyan beside a magenta pointer). | std | sourced | high |
 | PFD-098 | 02177-03b#s2-1-enabling-disabling-the-hsi-map-on-the-pfd | The boxes HDG (upper left) and DTK or CRS (upper right) are shown all the time (Figures 2-1 and 2-2). | std | sourced | high |
 | PFD-099 | 02177-03b#s2-1-adjusting-the-selected-course | With an approach loaded that is referenced to true north, an alert asks at the right moment for the navigation angle to be changed to True. | std | sourced | high |
 | PFD-100 | 02177-03b#s2-1-changing-the-navigation-angle-true-magnetic-setting | Navigation angle True: headings and courses carry the letter T after the degree sign ("180°T"). | std | sourced | high |
