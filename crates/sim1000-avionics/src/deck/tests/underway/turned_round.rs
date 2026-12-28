@@ -67,6 +67,21 @@ fn on_the_first_leg_it_leads_straight_back() {
     assert_eq!(shown(&mut flight).leg, between("ONE", "AAAA"));
 }
 
+/// On the way to the first point none lies behind, and the flight goes on to it.
+///
+/// [2: FPL-220 limit]
+#[test]
+fn on_the_way_to_the_first_point_nothing_leads_back() {
+    let mut flight = Flight::new(&[&|plan, numbers| {
+        plan.add(fix("ONE", 1.0), numbers)?;
+        plan.add(fix("TWO", 2.0), numbers)
+    }]);
+    flight.activate(0);
+    turn_round(&mut flight);
+    assert_eq!(order(&flight), ["TWO", "ONE"]);
+    assert_eq!(flight.goal(), "ONE");
+}
+
 /// The destination is the origin of the way back, to which no leg leads.
 ///
 /// [2: FPL-220 limit]

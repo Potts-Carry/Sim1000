@@ -160,3 +160,4 @@ CNS-200	the guide does not specify single-field failure when only standby or act
 ADD-308	the guide does not say what happens when a leg is activated with the aircraft already beyond its end; keeping the chosen leg active until crossed was chosen
 WPT-104	the guide gives the 1,000-waypoint limit and the creation prompt but does not specify notice wording when the list is full or the waypoint was created concurrently on the other display
 FPL-220	the guide says that the plan is inverted and activated, for the way back to the original departure point, and does not say which leg is active then
+FPL-221	the guide says that changes of the active flight plan affect navigation as soon as they are entered, and does not say when the first leg of a plan that is entered by hand becomes active

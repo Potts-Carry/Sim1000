@@ -348,11 +348,6 @@ fn obs_mode_shows_course_in_active_plan_list_row() {
     step_nav(&mut deck, &mut now, &[Act::FlightPlan]);
     enter_point(&mut deck, &mut now, "AAAA");
     enter_point(&mut deck, &mut now, "ONE");
-    step_nav(
-        &mut deck,
-        &mut now,
-        &[Act::LargeFms(-1), Act::Menu, Act::Enter, Act::Enter],
-    );
     assert_eq!(
         deck.navigation()
             .active()
