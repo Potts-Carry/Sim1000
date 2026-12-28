@@ -18,7 +18,7 @@ fn slot(flight: &Flight, labels: &[&str]) -> (u8, Softkey) {
 }
 
 /// The label of the key that holds the plan, how it looks, and its bar.
-fn key(flight: &Flight) -> (&'static str, Look, Option<bool>) {
+pub(super) fn key(flight: &Flight) -> (&'static str, Look, Option<bool>) {
     let (_, key) = slot(flight, &["OBS", "SUSP"]);
     (key.label, key.look, key.bar)
 }
@@ -33,11 +33,11 @@ fn press(flight: &mut Flight, labels: &[&str]) {
     flight.work(&[Act::Softkey(slot)]);
 }
 
-fn hold(flight: &mut Flight) {
+pub(super) fn hold(flight: &mut Flight) {
     press(flight, &["OBS", "SUSP"]);
 }
 
-fn course(flight: &Flight) -> Course {
+pub(super) fn course(flight: &Flight) -> Course {
     flight.deck.flight_display().unwrap().unit.shown().course
 }
 
@@ -334,7 +334,7 @@ fn a_radio_as_the_source_has_its_own_course() {
 }
 
 /// North over the final approach fix FAF and the missed approach point MAP to MISS, six miles each.
-fn approaches(plan: &mut Plan<LEGS>, numbers: &mut Numbers) -> Result<(), PlanRefusal> {
+pub(super) fn approaches(plan: &mut Plan<LEGS>, numbers: &mut Numbers) -> Result<(), PlanRefusal> {
     let to = |ident, north, role| ProcedureLeg::to(fix(ident, north), role);
     let legs = [
         to("FAF", 0.1, FixRole::Final),

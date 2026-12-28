@@ -11,7 +11,7 @@ use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::legs::{Moving, Path, Segment};
 use avionics_base::navdata::FixRole;
 use avionics_base::readings::{Bearing, Degrees};
-use avionics_plan::{ActiveLeg, Direct, Guidance, Here, Part, PlanCommand, PlanLeg, Waits};
+use avionics_plan::{ActiveLeg, Direct, Guidance, Here, LegId, Part, PlanCommand, Waits};
 use avionics_systems::selected::SelectedHeading;
 
 use super::FlightPlan;
@@ -82,20 +82,25 @@ impl FlightPlan {
     /// Presses the softkey: a plan that is held goes on, and another one stops.
     ///
     /// The course that was shown stays the figure, and is told by the magnetic north of the waypoint from then
-    /// on, so that the bar can move: 02177-03b#s2-1-obs-mode.
+    /// on, so that the bar can move: 02177-03b#s2-1-obs-mode. One that the plan follows since the crew has
+    /// selected it is there already, and does not turn with the place of the aircraft.
     pub(crate) fn press(&mut self) {
         if self.held().is_none() {
-            if let Some(degrees) = self.own_course() {
-                self.go_by(degrees);
+            if let Some(shown) = self.own_course() {
+                self.go_by(self.given_course().unwrap_or(shown));
             }
             return;
         }
         let here = self.here();
-        let command = self
-            .behind_the_waypoint(here)
-            .map_or(PlanCommand::GoOn, |leg| PlanCommand::Activate(leg.id()));
-        // Behind the last leg there is nothing to go on to, and it stays held.
-        let _refused = carry_out(&mut self.navigation, &command, &here);
+        if let Some((leg, waypoint)) = self.behind_the_waypoint(here) {
+            carry_out(&mut self.navigation, &PlanCommand::Activate(leg), &here).ok();
+            // It begins at the waypoint. From here a leg that is over by now would be one that the crew has
+            // activated with its end behind, and there the plan stays.
+            self.take_up_at(waypoint);
+        } else {
+            // Behind the last leg there is nothing to go on to, and it stays held.
+            carry_out(&mut self.navigation, &PlanCommand::GoOn, &here).ok();
+        }
         self.take_up();
     }
 
@@ -122,13 +127,18 @@ impl FlightPlan {
         }
     }
 
-    /// The leg that follows, when the course that the crew has selected leads away from its waypoint.
-    fn behind_the_waypoint(&self, here: Here) -> Option<&PlanLeg> {
+    /// The leg that follows and where it begins, when the course that the crew has selected leads away from its
+    /// waypoint.
+    fn behind_the_waypoint(&self, here: Here) -> Option<(LegId, LatLon)> {
         self.selected()?;
         let is_behind = !self.along_selected(here.at?)?.is_to;
-        let legs = self.navigation.plan().legs();
-        legs.get(self.navigation.next_place()?)
-            .filter(|_| is_behind)
+        let waypoint = self.navigation.active()?.leg().ends_at()?.at;
+        let next = self
+            .navigation
+            .plan()
+            .legs()
+            .get(self.navigation.next_place()?)?;
+        is_behind.then(|| (next.id(), waypoint))
     }
 
     /// How an aircraft `at` this place lies to a course that the crew has selected, which is the straight line
@@ -184,6 +194,14 @@ impl FlightPlan {
         self.course(Some(seen.moving.at), seen.east)?.degrees
     }
 
+    /// The course at its waypoint with which that is flown to direct, from the magnetic north there.
+    fn given_course(&self) -> Option<u16> {
+        let active = self.navigation.active()?;
+        let east = (self.variation.0)(active.leg().ends_at()?.at)?;
+        let magnetic = Bearing(wrap_360(active.direct()?.course_deg? - east));
+        SelectedHeading::next_to(magnetic).map(SelectedHeading::degrees)
+    }
+
     /// The course is not for the crew to select: that of the final approach, and that of a hold.
     fn is_fixed(&self, active: &ActiveLeg) -> bool {
         let leg = active.leg();
@@ -231,7 +249,14 @@ impl FlightPlan {
     /// Takes up the leg as it is now, so that its line is there with the next picture.
     fn take_up(&mut self) {
         if let Some(seen) = self.seen {
-            let _outcome = self.navigation.step(&seen.moving);
+            self.take_up_at(seen.moving.at);
+        }
+    }
+
+    /// The same as if the aircraft were at this place.
+    fn take_up_at(&mut self, at: LatLon) {
+        if let Some(seen) = self.seen {
+            let _outcome = self.navigation.step(&Moving { at, ..seen.moving });
         }
     }
 
