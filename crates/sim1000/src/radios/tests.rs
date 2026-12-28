@@ -29,8 +29,8 @@ fn two_nav() -> Radios<NavRadio> {
     let mut radios: Radios<NavRadio> = tuned([117_000, 110_800]);
     radios.first.station = Ident::new("ESL").unwrap();
     radios.second.frequencies = Some(Frequencies {
-        active: 114_300,
-        standby: 117_950,
+        active: Some(114_300),
+        standby: Some(117_950),
     });
     radios.second.station = Ident::new("LDN").unwrap();
     radios
@@ -40,8 +40,8 @@ fn two_nav() -> Radios<NavRadio> {
 fn two_com() -> Radios<ComRadio> {
     let mut radios: Radios<ComRadio> = tuned([136_975, 119_800]);
     radios.second.frequencies = Some(Frequencies {
-        active: 118_005,
-        standby: 121_500,
+        active: Some(118_005),
+        standby: Some(121_500),
     });
     radios
 }
@@ -215,18 +215,63 @@ fn a_radio_that_is_lost_is_crossed_out_and_the_other_stays() {
 #[test]
 fn a_frequency_for_which_there_is_no_room_is_lost() {
     for khz in [0, 99_999, 1_000_000, u32::MAX] {
-        for (active, standby) in [(khz, 121_500), (121_500, khz)] {
+        // Both out of room crosses out the whole row.
+        let mut radios = two_com();
+        radios.first.frequencies = Some(Frequencies {
+            active: Some(khz),
+            standby: Some(khz),
+        });
+        assert_eq!(rows(&com(radios), WHITE)[0], ["1"], "{khz}");
+        // Only one out of room crosses out only that field.
+        for (active, standby, kept) in [(khz, 121_500, "121.500"), (121_500, khz, "121.500")] {
             let mut radios = two_com();
-            radios.first.frequencies = Some(Frequencies { active, standby });
-            assert_eq!(rows(&com(radios), WHITE)[0], ["1"], "{khz}");
+            radios.first.frequencies = Some(Frequencies {
+                active: Some(active),
+                standby: Some(standby),
+            });
+            let seen = com(radios);
+            assert_eq!(rows(&seen, WHITE)[0], [kept, "1"], "{khz}");
+            assert_eq!(lines(&seen, LOST.cross, LOST.width).len(), 2, "{khz}");
         }
     }
     for khz in [100_000, 999_999] {
         let mut radios = two_com();
         radios.first.frequencies = Some(Frequencies {
-            active: khz,
-            standby: khz,
+            active: Some(khz),
+            standby: Some(khz),
         });
         assert_eq!(rows(&com(radios), WHITE)[0].len(), 3, "{khz}");
     }
+}
+
+/// [2: CNS-200]
+#[test]
+fn only_the_unknown_frequency_field_is_crossed_out() {
+    let mut radios = two_com();
+    radios.first.frequencies = Some(Frequencies {
+        active: Some(119_800),
+        standby: None,
+    });
+    let seen = com(radios);
+    assert_eq!(rows(&seen, WHITE)[0], ["119.800", "1"]);
+    assert_eq!(arrows(&seen, ROWS[0]), 0);
+    assert!(tuning(&seen).is_empty());
+    let [[from, to], _] = lines(&seen, LOST.cross, LOST.width)[..] else {
+        panic!("expected standby cross-out");
+    };
+    assert!(from[0] > 900.0 && to[0] < 995.0, "{from:?}..{to:?}");
+
+    let mut radios = two_com();
+    radios.first.frequencies = Some(Frequencies {
+        active: None,
+        standby: Some(136_975),
+    });
+    let seen = com(radios);
+    assert_eq!(rows(&seen, WHITE)[0], ["136.975", "1"]);
+    assert_eq!(arrows(&seen, ROWS[0]), 0);
+    assert_eq!(tuning(&seen).len(), 1);
+    let [[from, to], _] = lines(&seen, LOST.cross, LOST.width)[..] else {
+        panic!("expected active cross-out");
+    };
+    assert!(from[0] > 790.0 && to[0] < 885.0, "{from:?}..{to:?}");
 }

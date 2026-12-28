@@ -87,8 +87,8 @@ fn distance(sensed: &Sensed) -> Dme {
 /// What the flight display shows of the two.
 fn shows(set: &Set) -> [Option<[u32; 2]>; 2] {
     let radios = shown(set).navigation_radios;
-    let both = |it: Frequencies| [it.active, it.standby];
-    [radios.first, radios.second].map(|radio| radio.frequencies.map(both))
+    let both = |it: Frequencies| Some([it.active?, it.standby?]);
+    [radios.first, radios.second].map(|radio| radio.frequencies.and_then(both))
 }
 
 #[test]

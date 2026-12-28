@@ -13,6 +13,7 @@ use crate::unit::Act;
 
 mod dark;
 mod hold;
+mod partial;
 mod status;
 
 const LEFT: Display = Display::Flight;
@@ -131,7 +132,10 @@ impl Flight {
 }
 
 fn on(active: u32, standby: u32) -> Option<Frequencies> {
-    Some(Frequencies { active, standby })
+    Some(Frequencies {
+        active: Some(active),
+        standby: Some(standby),
+    })
 }
 
 /// [2: SYS-021 normal] [2: SYS-030 normal] [2: CNS-007] [2: CNS-011]
@@ -353,6 +357,18 @@ fn a_frequency_is_named_by_whole_kilohertz() {
         ..Radio::default()
     };
     let standby = Reading::measured(117_000.000_1, Range::new(1.0, 200_000.0).unwrap());
-    assert_eq!(tuned(&radio(standby)), on(118_005, 117_000));
-    assert_eq!(tuned(&radio(Reading::no_data())), None);
+    assert_eq!(
+        tuned(&radio(standby)),
+        Fields {
+            active: Some(118_005),
+            standby: Some(117_000),
+        }
+    );
+    assert_eq!(
+        tuned(&radio(Reading::no_data())),
+        Fields {
+            active: Some(118_005),
+            standby: None,
+        }
+    );
 }

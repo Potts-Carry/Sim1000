@@ -69,7 +69,7 @@ struct Fields {
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct Tuned {
     /// What the radio says that it has.
-    says: Option<Frequencies>,
+    says: Fields,
     /// What it was asked for and has not said yet, and when it was asked last.
     asked: Option<(Fields, Time)>,
     /// What it is asked for in this step.
@@ -87,35 +87,43 @@ struct Tuned {
 }
 
 impl Tuned {
-    /// What it has or will have.
+    /// What it has or will have. None when neither frequency is known (or the radio cannot be reached).
     fn frequencies(&self) -> Option<Frequencies> {
-        let says = self.says?;
+        if self.says == Fields::default() {
+            return None;
+        }
         let (asked, _) = self.asked.unwrap_or_default();
         Some(Frequencies {
-            active: asked.active.unwrap_or(says.active),
-            standby: asked.standby.unwrap_or(says.standby),
+            active: asked.active.or(self.says.active),
+            standby: asked.standby.or(self.says.standby),
         })
     }
 
     /// The letters beside its active frequency. Those of the station that it goes away from are gone at once.
     fn station(&self) -> Ident {
-        let active = self.frequencies().map(|frequencies| frequencies.active);
+        let active = self
+            .frequencies()
+            .and_then(|frequencies| frequencies.active);
         let its = self.station.filter(|(khz, _)| Some(*khz) == active);
         its.map(|(_, letters)| letters).unwrap_or_default()
     }
 
-    /// Hears what the radio says at `now`. One that does not know what it has gets nothing either.
+    /// Hears what the radio says at `now`. One that does not know either field gets nothing either.
     fn hear(&mut self, radio: &Radio, now: Time) {
         let says = tuned(radio);
         self.says = says;
         self.asks = Fields::default();
         self.asked = self.asked.filter(|(asked, at)| {
             let since = now.since(*at).unwrap_or(PATIENCE);
-            says.is_some_and(|says| {
-                let is_there = asked.active.is_none_or(|active| active == says.active)
-                    && asked.standby.is_none_or(|standby| standby == says.standby);
+            says != Fields::default() && {
+                let is_there = asked
+                    .active
+                    .is_none_or(|active| Some(active) == says.active)
+                    && asked
+                        .standby
+                        .is_none_or(|standby| Some(standby) == says.standby);
                 since < if is_there { ON_ITS_WAY } else { PATIENCE }
-            })
+            }
         });
         self.sign = com_sign(radio);
         self.heard = radio.ident_audio.known() == Some(true);
@@ -138,6 +146,9 @@ impl Tuned {
             return;
         };
         let new = change(has);
+        if new == Fields::default() {
+            return;
+        }
         let over = |old: Fields| Fields {
             active: new.active.or(old.active),
             standby: new.standby.or(old.standby),
@@ -147,9 +158,12 @@ impl Tuned {
     }
 
     fn transfer(&mut self, now: Time) {
-        self.ask(now, |has| Fields {
-            active: Some(has.standby),
-            standby: Some(has.active),
+        self.ask(now, |has| match (has.active, has.standby) {
+            (Some(active), Some(standby)) => Fields {
+                active: Some(standby),
+                standby: Some(active),
+            },
+            _ => Fields::default(),
         });
     }
 }
@@ -173,7 +187,7 @@ impl Pair {
     fn turn(&mut self, now: Time, to: impl FnOnce(u32) -> u32) {
         self.boxed().ask(now, |has| Fields {
             active: None,
-            standby: Some(to(has.standby)),
+            standby: has.standby.map(to),
         });
     }
 
@@ -291,8 +305,8 @@ impl Tuning {
             Which::First => &self.nav.first,
             Which::Second => &self.nav.second,
         };
-        let (says, shown) = (radio.says?, radio.frequencies()?);
-        (shown.active != says.active).then_some(shown.active)
+        let shown = radio.frequencies()?.active?;
+        (Some(shown) != radio.says.active).then_some(shown)
     }
 
     /// Hears what the navigation goes by. A radio that this goes over to gets the box.
@@ -400,11 +414,12 @@ fn percent(radio: &Radio) -> Option<u8> {
         .then(|| (value + 0.5).clamp(0.0, 100.0) as u8)
 }
 
-/// What a radio is tuned to, when both of its frequencies are known.
-fn tuned(radio: &Radio) -> Option<Frequencies> {
-    let (active, standby) = (radio.active.valid()?, radio.standby.valid()?);
-    let [active, standby] = [active, standby].map(whole);
-    Some(Frequencies { active, standby })
+/// What a radio is tuned to in each field, independently.
+fn tuned(radio: &Radio) -> Fields {
+    Fields {
+        active: radio.active.valid().map(whole),
+        standby: radio.standby.valid().map(whole),
+    }
 }
 
 /// A whole number in kilohertz, which a frequency is but for how the host has reckoned it.

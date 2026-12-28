@@ -17,10 +17,10 @@ pub enum Which {
 /// What a radio is tuned to, in kilohertz as the channel is named: 118.005 is 118005.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Frequencies {
-    /// The one it works on.
-    pub active: u32,
-    /// The one that the transfer key puts in its place.
-    pub standby: u32,
+    /// The one it works on. None when unknown.
+    pub active: Option<u32>,
+    /// The one that the transfer key puts in its place. None when unknown.
+    pub standby: Option<u32>,
 }
 
 /// The radios of a kind. The default is two that have told nothing yet.

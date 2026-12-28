@@ -295,7 +295,7 @@ fn both_com_radios_report_initial_frequencies_and_accept_tuning() {
     let freqs = |set: &Set| {
         let coms = shown(set).com_radios;
         [coms.first.frequencies, coms.second.frequencies]
-            .map(|it| it.map(|pair| (pair.active, pair.standby)))
+            .map(|it| it.and_then(|pair| Some((pair.active?, pair.standby?))))
     };
     assert_eq!(freqs(&set), [Some((118_000, 118_000)); 2]);
     for (number, khz) in [(1, 121_500.0), (2, 123_450.0)] {
