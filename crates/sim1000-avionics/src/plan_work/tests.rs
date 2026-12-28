@@ -213,7 +213,7 @@ fn a_leg_that_becomes_active_does_not_move_an_entry() {
 /// The first click opens an empty entry. The new point comes above the cursor, which stays where it is, so
 /// that the next one follows.
 ///
-/// [2: FPL-094 normal] [2: FPL-088] [2: FPL-085]
+/// [2: FPL-088] [2: FPL-085]
 #[test]
 fn a_waypoint_of_the_crew_comes_before_the_one_at_the_cursor() {
     let mut tried = Tried::new();

@@ -172,8 +172,6 @@ impl Tried {
 }
 
 /// The question is about the leg at the cursor, and nothing but its first answer activates that.
-///
-/// [2: FPL-124]
 #[test]
 fn a_leg_is_activated_when_the_crew_confirms_it() {
     let mut tried = Tried::new();
@@ -248,8 +246,6 @@ fn only_a_leg_that_is_still_ahead_can_be_activated() {
 }
 
 /// Another one is not activated in its place, although the cursor goes to one.
-///
-/// [2: FPL-124 failure]
 #[test]
 fn a_leg_that_the_other_display_took_out_is_not_activated() {
     let mut tried = Tried::new();

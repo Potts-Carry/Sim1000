@@ -51,7 +51,7 @@ fn with_two(cursor: Option<Cursor>) -> UserPage {
     }
 }
 
-/// [2: WPT-055] [2: WPT-068] [2: WPT-085]
+/// [2: WPT-085]
 #[test]
 fn the_page_has_the_waypoint_with_its_place_and_the_list() {
     let [seen] = &told(with_two(None))[..] else {

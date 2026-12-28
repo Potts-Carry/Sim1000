@@ -11,7 +11,7 @@ fn map(is_available: fn(&str) -> bool) -> Menu {
     Menu::of(group, page, is_available).unwrap()
 }
 
-/// [2: SYS-261, SYS-262] [2: MAP-074]
+/// [2: SYS-261, SYS-262]
 #[test]
 fn the_knob_passes_over_what_is_not_available_and_stops_at_the_ends() {
     let mut menu = map(|label| label != "Declutter (Current Detail All)" && label != "Show VSD");
