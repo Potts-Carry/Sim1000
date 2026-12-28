@@ -97,6 +97,12 @@ impl Minimum {
         }
     }
 
+    /// Disarms the setting when a new flight begins; the configured altitude and switch stay.
+    pub(crate) const fn new_flight(&mut self) {
+        self.is_armed = false;
+        self.stage = Stage::Set;
+    }
+
     /// What is shown of it, if there is one.
     pub(crate) fn shown(&self) -> Option<MinimumAltitude> {
         let (feet, stage) = (self.feet, self.stage);

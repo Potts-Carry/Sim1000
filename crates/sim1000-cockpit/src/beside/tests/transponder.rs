@@ -35,6 +35,7 @@ fn frame(beside: &mut Beside<Set>, millis: u64) -> Vec<Squawk> {
         let set = |at| Set([Message::measured(at, UnitKind::Transponder, 1, transponder)]);
         Turn {
             clock_set: None,
+            is_new_flight: false,
             steps,
             seen: at.map(set),
         }
@@ -94,6 +95,7 @@ fn a_step_that_is_refused_asks_for_nothing_again() {
     assert_eq!(frame(&mut beside, 20).len(), 1);
     let turn = |_: &mut Pacer, _: &mut Events| Turn {
         clock_set: None,
+        is_new_flight: false,
         steps: Pacer::new(0).frame(Duration::from_millis(20)),
         seen: None,
     };
@@ -111,6 +113,7 @@ fn a_hand_that_waits_sets_no_transponder_in_another_flight() {
     }
     let turn = |pacer: &mut Pacer, events: &mut Events| Turn {
         clock_set: Some(pacer.set_clock(0, events)),
+        is_new_flight: false,
         steps: pacer.frame(Duration::ZERO),
         seen: None,
     };

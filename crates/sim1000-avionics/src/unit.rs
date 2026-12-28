@@ -338,6 +338,14 @@ impl FlightUnit {
         self.transponder.shared
     }
 
+    /// Resets flight-scoped minimum arming and altitude alerter state when a new flight begins.
+    pub(crate) fn new_flight(&mut self) {
+        self.references.minimum.new_flight();
+        self.selected.new_flight();
+        self.shown.settings.minimum = self.references.minimum.shown();
+        self.shown.selected_altitude = self.selected.shown(Time::START);
+    }
+
     /// Forgets what the crew has begun and not finished.
     pub(crate) const fn forget(&mut self) {
         self.transponder.forget();

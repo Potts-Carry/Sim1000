@@ -235,3 +235,42 @@ fn a_pause_and_a_replay_are_wanted_and_a_silence_is_not() {
         assert_eq!(Aircraft::is_paused(simulation), is_paused, "{simulation:?}");
     }
 }
+
+#[test]
+fn turn_forwards_is_new_flight_from_xplane() {
+    let mut stand_in = StandIn::start().unwrap();
+    stand_in.clock_s = 10.0;
+    let mut xplane = XPlane::open(stand_in.address(), fitted().unwrap()).unwrap();
+    let mut sensors = Sensors::new(fitted().unwrap());
+    let (mut pacer, mut events) = (Pacer::new(0), Events::new());
+    let mut seen_flags = Vec::new();
+    let mut got_record = false;
+    for _ in 0..200 {
+        stand_in.take().unwrap();
+        stand_in.fly(0.02);
+        stand_in.send().unwrap();
+        let heard = xplane.turn_blocking(Instant::now()).unwrap();
+        let made = turn(&heard, &mut sensors)(&mut pacer, &mut events);
+        seen_flags.push(made.is_new_flight);
+        if heard.record.is_some() {
+            got_record = true;
+            break;
+        }
+    }
+    assert!(got_record);
+    assert!(seen_flags.iter().all(|flag| !flag));
+    stand_in.clock_s = 0.5;
+    let mut got_new = false;
+    for _ in 0..200 {
+        stand_in.take().unwrap();
+        stand_in.fly(0.02);
+        stand_in.send().unwrap();
+        let heard = xplane.turn_blocking(Instant::now()).unwrap();
+        let made = turn(&heard, &mut sensors)(&mut pacer, &mut events);
+        if made.is_new_flight {
+            got_new = true;
+            break;
+        }
+    }
+    assert!(got_new);
+}

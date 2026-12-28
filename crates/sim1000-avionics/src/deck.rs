@@ -308,6 +308,13 @@ impl Deck {
         self.paused
     }
 
+    /// Resets flight-scoped state when a new flight begins, keeping power, engine hours, and user waypoints.
+    pub fn new_flight(&mut self) {
+        if let Some(unit) = &mut self.flight.unit {
+            unit.new_flight();
+        }
+    }
+
     /// Hears of an event. What was measured before it is no longer taken.
     pub fn hear(&mut self, event: &Event) -> Result<(), OtherNumber> {
         self.gate.hear(event)?;
