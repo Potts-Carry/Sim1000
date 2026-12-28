@@ -139,12 +139,10 @@ impl<O: Observation> Beside<O> {
         }
     }
 
-    /// Hears that a cockpit has ended, and with it the hands on its keys.
-    pub fn leave(&mut self) {
-        for on in Display::ALL {
-            for act in [Act::Radios(tuning::Hand::Gone), Act::ClearReleased] {
-                self.take(Hand { on, act });
-            }
+    /// Hears that a cockpit on `on` has ended, and with it the hands on its keys.
+    pub fn leave(&mut self, on: Display) {
+        for act in [Act::Radios(tuning::Hand::Gone), Act::ClearReleased] {
+            self.take(Hand { on, act });
         }
     }
 
