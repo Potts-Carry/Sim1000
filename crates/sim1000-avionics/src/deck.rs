@@ -4,12 +4,13 @@
 
 use core::time::Duration;
 
-use avionics_base::readings::{AltimeterSetting, Feet, PressureUnit, Readings, UnitKind};
+use avionics_base::readings::{Feet, PressureUnit, Readings, UnitKind};
 use avionics_base::step::{Clock, Event, Gate, HandedOver, Happening, OtherNumber, StepError};
 use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 
+use crate::altimeter::Altimeter;
 use crate::engine_strip::Counted;
 use crate::flight_display::HeightUnit;
 use crate::flight_plan::{Navigation, Turns, Variation};
@@ -75,8 +76,9 @@ pub struct Deck {
     last: Option<Time>,
     /// Installation unit for altitude and vertical speed; outlasts flight display power cycles.
     height_unit: HeightUnit,
-    /// Last canonical altimeter setting from the flight display, used while only the MFD has power.
-    altimeter: Option<AltimeterSetting>,
+    /// The altimeter setting, one for both displays. It outlives a loss of power of the flight display alone,
+    /// and is forgotten when both are dark. Basis: assumed for both.
+    altimeter: Altimeter,
 }
 
 /// Where a display is built in.
@@ -123,8 +125,8 @@ impl<U> Place<U> {
     }
 }
 
-/// Either display sets the one altimeter and selects the one heading, altitude and course, which the
-/// unit of the flight display keeps.
+/// Either display sets the one altimeter and selects the one heading, altitude and course, for which the
+/// unit of the flight display works. While that is dark the deck sets the altimeter itself.
 const fn is_shared_on_flight(act: Act) -> bool {
     matches!(
         act,
@@ -274,8 +276,8 @@ impl Deck {
     /// Goes on to `now`: with what the units of the aircraft say, handed over since the last event, and
     /// with what the crew has done since the last step, the first of it first.
     ///
-    /// A display without power forgets everything and begins anew when the power is back. What a hand
-    /// does on it is lost.
+    /// A display without power forgets what is its own and begins anew when the power is back. What a hand
+    /// does on it is lost. The altimeter setting is that of the deck, and stays while either has power.
     pub fn step(
         &mut self,
         now: Time,
@@ -292,9 +294,12 @@ impl Deck {
         if power == [false; 2] {
             self.counted.plan.clear();
             self.counted.points.lose_power();
-            self.altimeter = None;
+            self.altimeter = Altimeter::default();
         }
-        let altitude = self.altitude(now, readings, power);
+        if !flight && multi_function {
+            self.set_altimeter(hands);
+        }
+        let altitude = self.altitude(now, readings, flight);
         self.counted.plan.follow(now, readings, altitude);
         self.counted
             .utility
@@ -310,7 +315,7 @@ impl Deck {
                 unit
             })
             .map(|u| {
-                u.lend(self.transponder);
+                u.lend(self.transponder, self.altimeter);
                 let step = u.begin_step(now);
                 (u, step)
             });
@@ -334,10 +339,10 @@ impl Deck {
         let mut went = Ok(());
         if let Some((unit, step)) = left {
             went = unit.finish_step(now, readings, &self.counted, step);
-            self.altimeter = Some(unit.altimeter());
             unit.follow(&tick, readings);
             unit.show_plan(now, readings, &self.counted);
             self.transponder = unit.transponder();
+            self.altimeter = unit.altimeter();
             self.tuning.go_by(unit.source());
             unit.tune(&self.tuning);
         }
@@ -349,24 +354,28 @@ impl Deck {
         went
     }
 
-    /// Barometric altitude for flight-plan sequencing; derives it from raw air data with the last
-    /// flight-display setting only while the multi-function display runs alone.
-    fn altitude(&self, now: Time, readings: &Readings<'_>, power: [bool; 2]) -> Option<Feet> {
-        let [flight, multi_function] = power;
+    /// Does what `hands` do at the altimeter while the flight display is dark and the other one has power,
+    /// whose knob sets it too: 02177-03b#s1-2-pfd-mfd-controls. A finished setting stands for a knob of the
+    /// simulator, which is on neither bezel. A click is a hundredth of an inch, as on a flight display that
+    /// begins. Basis: assumed for the click.
+    fn set_altimeter(&mut self, hands: &[Hand]) {
+        for hand in hands {
+            let is_finished = matches!(hand.act, Act::SelectAltimeter(_));
+            if hand.on == Display::MultiFunction || is_finished {
+                self.altimeter.work(hand.act, PressureUnit::Inches);
+            }
+        }
+    }
+
+    /// What the altimeter shows, by which a leg ends: what the `flight` display has shown last, if that has
+    /// power, so that no leg ends by an altitude the crew has not seen there. While it is dark the altitude
+    /// comes from the air data by the setting of the deck.
+    fn altitude(&self, now: Time, readings: &Readings<'_>, flight: bool) -> Option<Feet> {
         if flight {
-            return self
-                .flight
-                .unit
-                .as_ref()
-                .and_then(|unit| unit.shown().altitude.valid());
+            return self.flight.unit.as_ref()?.shown().altitude.valid();
         }
-        if !multi_function {
-            return None;
-        }
-        let standard = AltimeterSetting::Standard.turned(0, PressureUnit::Inches);
-        let setting = self.altimeter.unwrap_or(standard);
         let air = unit::told(readings.air, UnitKind::AirData, 1, now);
-        unit::altitude(air.pressure_altitude, setting).valid()
+        unit::altitude(air.pressure_altitude, self.altimeter.setting()).valid()
     }
 
     /// What the last step asks of the radios. Only a hand on a knob or a transfer key makes it ask. A

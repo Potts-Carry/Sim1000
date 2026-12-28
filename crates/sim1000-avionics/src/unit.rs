@@ -16,6 +16,7 @@ use avionics_systems::selected::SelectedHeading;
 
 use crate::airspeed_trend::AirspeedTrend;
 use crate::alerts_window::Alerts;
+use crate::altimeter::Altimeter;
 use crate::bearings::{self, Bearings};
 use crate::deck::DeckError;
 use crate::engine_strip::{Counted, is_dark};
@@ -111,8 +112,8 @@ pub struct FlightUnit {
     levels: Levels,
     /// It stays while the setting is that of the standard atmosphere.
     pressure: PressureUnit,
-    /// Canonical altimeter setting retained across pressure-unit toggles to avoid rounding drift.
-    altimeter: AltimeterSetting,
+    /// The deck lends it for each step.
+    altimeter: Altimeter,
     alerts: Alerts,
     /// What the crew does with the flight plan. Its cursor is on for as long as its window is open.
     plan: PlanWork,
@@ -131,10 +132,10 @@ impl FlightUnit {
     /// A unit that gets its power `now`. It knows nothing yet.
     #[must_use]
     pub fn new(now: Time) -> Self {
-        let altimeter = AltimeterSetting::Standard.turned(0, PressureUnit::Inches);
+        let altimeter = Altimeter::default();
         Self {
             shown: FlightDisplay {
-                altimeter,
+                altimeter: altimeter.setting(),
                 selected_heading: SelectedHeading::NORTH.degrees(),
                 ..FlightDisplay::default()
             },
@@ -159,10 +160,6 @@ impl FlightUnit {
     #[must_use]
     pub const fn shown(&self) -> &FlightDisplay {
         &self.shown
-    }
-
-    pub(crate) const fn altimeter(&self) -> AltimeterSetting {
-        self.altimeter
     }
 
     /// Goes on to what the units say at `now`, after the crew has done `acts`, the first of them first.
@@ -206,22 +203,9 @@ impl FlightUnit {
             Act::Softkey(slot) => {
                 step.keys = step.keys.and(self.press(slot, now, counted));
             }
-            Act::AltimeterSetting(clicks) => {
-                self.altimeter = self.altimeter.turned(clicks, self.pressure);
-                self.shown.altimeter = self.altimeter;
-            }
-            Act::SelectAltimeter(setting) => {
-                let clamped = match setting {
-                    AltimeterSetting::Standard => AltimeterSetting::Standard,
-                    AltimeterSetting::InchesOfMercury { .. } => {
-                        setting.turned(0, PressureUnit::Inches)
-                    }
-                    AltimeterSetting::Hectopascals { .. } => {
-                        setting.turned(0, PressureUnit::Hectopascals)
-                    }
-                };
-                self.altimeter = clamped;
-                self.shown.altimeter = clamped.in_unit(self.pressure);
+            Act::AltimeterSetting(_) | Act::SelectAltimeter(_) => {
+                self.altimeter.work(act, self.pressure);
+                self.show_setting();
             }
             Act::SelectedCourse(clicks) => self.turn_course(clicks, counted),
             Act::SelectCourse { nav, degrees } => self.courses.select(nav, degrees),
@@ -291,7 +275,7 @@ impl FlightUnit {
         shown.airspeed = air.airspeed;
         shown.vertical_speed = air.vertical_speed;
         // By the setting as it was made: the one that is shown is rounded to the unit that is chosen.
-        shown.altitude = altitude(air.pressure_altitude, self.altimeter);
+        shown.altitude = altitude(air.pressure_altitude, self.altimeter.setting());
         (shown.track, shown.ground_speed) = track(readings, now);
         shown.true_airspeed = true_airspeed(&air);
         shown.outside.temperatures = Temperatures::of(&air);
@@ -378,14 +362,21 @@ impl FlightUnit {
         }
     }
 
-    /// Takes over what the deck knows of the transponder.
-    pub(crate) const fn lend(&mut self, transponder: transponder::Shared) {
+    /// Takes over what the deck knows of the transponder, and its altimeter setting.
+    pub(crate) fn lend(&mut self, transponder: transponder::Shared, altimeter: Altimeter) {
         self.transponder.shared = transponder;
+        self.altimeter = altimeter;
+        self.show_setting();
     }
 
-    /// Gives it back, with what the crew has done here.
+    /// Gives the transponder back, with what the crew has done here.
     pub(crate) const fn transponder(&self) -> transponder::Shared {
         self.transponder.shared
+    }
+
+    /// Gives the altimeter setting back in the same way.
+    pub(crate) const fn altimeter(&self) -> Altimeter {
+        self.altimeter
     }
 
     /// Resets flight-scoped minimum arming and altitude alerter state when a new flight begins.
@@ -420,7 +411,11 @@ impl FlightUnit {
     /// Goes over to another unit for the setting.
     fn choose(&mut self, unit: PressureUnit) {
         self.pressure = unit;
-        self.shown.altimeter = self.altimeter.in_unit(unit);
+        self.show_setting();
+    }
+
+    fn show_setting(&mut self) {
+        self.shown.altimeter = self.altimeter.setting().in_unit(self.pressure);
     }
 
     /// Makes the present heading the selected one. Without a heading that stays as it is.

@@ -11,6 +11,7 @@ pub mod airspeed_ranges;
 mod airspeed_trend;
 pub mod alerts;
 pub mod alerts_window;
+mod altimeter;
 pub mod bearings;
 pub mod controls;
 pub mod deck;

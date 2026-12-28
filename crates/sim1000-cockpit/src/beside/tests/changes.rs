@@ -111,6 +111,49 @@ fn a_dial_that_rests_does_not_take_the_setting_of_the_display_back() {
     assert_eq!(beside.left().unwrap().unit.shown().selected_heading, 251);
 }
 
+/// The deck keeps the altimeter setting while either display has power, and the knob of the other one turns it.
+#[test]
+fn a_dial_that_rests_does_not_take_the_altimeter_setting_back_in_the_dark() {
+    let (mut beside, mut micros) = flying();
+    let turned = |hundredths| {
+        let setting = AltimeterSetting::InchesOfMercury { hundredths };
+        vec![Act::SelectAltimeter(setting)]
+    };
+    let mut go_on = |beside: &mut Beside<Seen>, [left, right]: [bool; 2]| {
+        beside.supply(Display::Flight, Power::Switched(left));
+        beside.supply(Display::MultiFunction, Power::Switched(right));
+        for _ in 0..3 {
+            micros += 20_000;
+            hear(beside, micros, 20_000);
+        }
+    };
+    push_changes(&mut beside, false, turned(3_000));
+    go_on(&mut beside, [true, true]);
+    go_on(&mut beside, [false, true]);
+    beside.take(Hand {
+        on: Display::MultiFunction,
+        act: Act::AltimeterSetting(5),
+    });
+    go_on(&mut beside, [false, true]);
+    go_on(&mut beside, [true, true]);
+    assert_eq!(hundredths(&beside), 3_005);
+    // One that is turned in the dark counts.
+    go_on(&mut beside, [false, true]);
+    push_changes(&mut beside, false, turned(2_950));
+    go_on(&mut beside, [false, true]);
+    beside.take(Hand {
+        on: Display::MultiFunction,
+        act: Act::AltimeterSetting(1),
+    });
+    go_on(&mut beside, [true, true]);
+    assert_eq!(hundredths(&beside), 2_951);
+    // With both dark the deck forgets the setting and begins as the cockpit is set.
+    go_on(&mut beside, [false, false]);
+    go_on(&mut beside, [false, true]);
+    go_on(&mut beside, [true, true]);
+    assert_eq!(hundredths(&beside), 2_950);
+}
+
 /// The display keeps its power from one flight to the next, and with it what the crew has set on it.
 #[test]
 fn a_new_flight_does_not_turn_the_settings_of_the_crew_back() {
