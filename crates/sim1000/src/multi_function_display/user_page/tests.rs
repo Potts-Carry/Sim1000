@@ -129,6 +129,8 @@ fn the_page_is_as_large_as_in_the_figures() {
 #[test]
 fn a_long_comment_keeps_its_size_in_the_list() {
     let long = "WIDE MEADOW BY THE WATERS";
+    // One letter more is refused.
+    assert!(Comment::new(&format!("{long}S")).is_err());
     let mut page = with_two(None);
     let longest = UserPoint {
         comment: Comment::new(long).unwrap(),
