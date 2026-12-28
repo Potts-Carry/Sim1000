@@ -16,6 +16,7 @@ use crate::flight_plan::{Navigation, Turns, Variation};
 use crate::gauges::GaugesError;
 use crate::menu::MenusError;
 use crate::multi_function_unit::MultiFunctionUnit;
+use crate::navigation_source::Source;
 use crate::pages::PagesError;
 use crate::softkeys::{Display, SoftkeysError};
 use crate::transponder;
@@ -173,7 +174,15 @@ fn dispatch_hands(
         }
         let to_flight = hand.on == Display::Flight
             || (hand.on == Display::MultiFunction && is_shared_on_flight(hand.act));
-        if to_flight && let Some((unit, step)) = left.as_mut() {
+        // The radio that is the source hears the station before while it goes to another one.
+        let goes_away =
+            |source| matches!(source, Source::Radio(which) if tuning.goes_to(which).is_some());
+        let is_in_vain =
+            |unit: &FlightUnit| matches!(hand.act, Act::PushCourse) && goes_away(unit.source());
+        if to_flight
+            && let Some((unit, step)) = left.as_mut()
+            && !is_in_vain(unit)
+        {
             unit.work_one(hand.act, now, readings, counted, step);
             tuning.go_by(unit.source());
         }

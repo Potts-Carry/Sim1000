@@ -77,11 +77,12 @@ fn a_glideslope_goes_with_the_frequency_of_its_localizer() {
     assert_eq!((shown.deviation, glideslope(&flight)), (None, None));
 }
 
-/// Before the radio is there nobody knows whether the localizer has a glideslope.
+/// The scale is there with the frequency of the localizer, and without a diamond until a glideslope is heard.
+/// It says so the whole time: on the way of the radio, and while that has the frequency and hears nothing yet.
 ///
 /// [2: PFD-060 invalid]
 #[test]
-fn no_glideslope_is_missed_before_the_localizer_is_heard() {
+fn no_glideslope_is_there_before_the_localizer_is_heard() {
     let mut flight = Flight::by(on_radial(VOR, 90.0));
     flight.standby = LOCALIZER;
     flight.heading = Some(90.0);
@@ -92,21 +93,49 @@ fn no_glideslope_is_missed_before_the_localizer_is_heard() {
         flight.unit.shown().glideslope
     };
     assert!(shown.is_localizer);
-    assert_eq!(glideslope(&flight), None);
-    // There it hears one without a glideslope.
+    assert_eq!(glideslope(&flight), Some(Glideslope::Missing));
     (flight.tuned, flight.standby) = ([LOCALIZER, VOR], VOR);
-    flight.signals = Vec::from([(1, on_localizer(LOCALIZER, 90.0, 0.2))]);
+    let silent = NavSignal {
+        khz: is(LOCALIZER),
+        is_on: yes(true),
+        ..NavSignal::default()
+    };
+    flight.signals = Vec::from([(1, silent)]);
     flight.work(&[]);
     assert_eq!(glideslope(&flight), Some(Glideslope::Missing));
+    let sloping = NavSignal {
+        hears_slope: yes(true),
+        slope: Deflection {
+            by: is(0.4),
+            is_least: false,
+        },
+        ..on_localizer(LOCALIZER, 90.0, 0.2)
+    };
+    flight.signals = Vec::from([(1, sloping)]);
+    flight.work(&[]);
+    assert_eq!(glideslope(&flight), Some(Glideslope::Above(0.4)));
 }
 
-/// The knob does not turn the course to a station whose needle is gone already.
+/// The knob does not turn the course to a station whose needle is gone already, nor in the step in which it
+/// goes.
 ///
 /// [2: PFD-116 invalid]
 #[test]
 fn a_push_does_not_go_by_the_station_before() {
-    let mut flight = Flight::by(on_radial(VOR, 10.0));
-    let before = flight.work(&[]).degrees;
-    flight.work(&[TRANSFER]);
-    assert_eq!(flight.work(&[Act::PushCourse]).degrees, before);
+    for together in [false, true] {
+        let mut flight = Flight::by(on_radial(VOR, 10.0));
+        let before = flight.work(&[]).degrees;
+        if together {
+            flight.work(&[TRANSFER, Act::PushCourse]);
+        } else {
+            flight.work(&[TRANSFER]);
+            flight.work(&[Act::PushCourse]);
+        }
+        assert_eq!(flight.course().unwrap().degrees, before, "{together}");
+        // It counts once the radio stays where it was.
+        for _ in 0..60 {
+            flight.work(&[]);
+        }
+        assert_ne!(flight.work(&[Act::PushCourse]).degrees, before);
+    }
 }
