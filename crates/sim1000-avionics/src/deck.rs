@@ -376,6 +376,9 @@ impl Deck {
         if let Some(unit) = &mut self.flight.unit {
             unit.new_flight();
         }
+        if let Some(unit) = &mut self.multi_function.unit {
+            unit.new_flight();
+        }
     }
 
     /// Hears of an event. What was measured before it is no longer taken.

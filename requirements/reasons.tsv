@@ -114,7 +114,7 @@ EIS-068	the figure prints whole gallons and the guide does not say how they are 
 EIS-069	the guide does not say what the keys do beyond an empty or a full load; 53 gallons is the highest load that a key enters
 EIS-070	the guide does not say it; both are counted from the flow, and figures that stand still would look sound. When the flow is known again they go on from where they stood: what was burnt in between is missing, so that GAL Used is too low and GAL REM too high until the crew enters the load anew
 EIS-071	the guide does not say where the count is kept; it is taken to be in the unit that hears the sensors
-EIS-072	the guide says that the softkeys go back by themselves, and that the key Back brings the page of the engine; it does not say what the page does without a press. Monitoring of a cylinder goes on until another page is chosen, which it could not if 45 seconds closed its page
+EIS-072	the guide says that the softkeys go back by themselves, and that the key Back brings the page of the engine; it does not say what the page does without a press. Monitoring of a cylinder goes on until another page is chosen, which it could not if 45 seconds closed its page. Of the key Engine during the assistance it says nothing; after 90 seconds no other key leads back to the one that ends it
 EIS-074	no original shows the leaning page whole; it has what both other pages have but for the oil, whose place the graphs take
 EIS-075	the figures have no scale; with these ends and parts the columns of figures 3-11 and 3-12 end at the temperatures printed under them
 EIS-076	the guide does not say when a peak is found; a smaller step would take an unsteady reading for one

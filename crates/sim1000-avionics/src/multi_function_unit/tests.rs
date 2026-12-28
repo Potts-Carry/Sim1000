@@ -273,6 +273,37 @@ fn the_keys_for_leaning_select_a_cylinder_and_turn_the_assistance() {
     }
 }
 
+/// [2: EIS-048] [2: EIS-072]
+#[test]
+fn the_keys_of_a_running_assistance_are_found_again_after_time_has_closed_them() {
+    for is_ended_by_key in [true, false] {
+        let mut tried = Tried::new();
+        let strip = |tried: &Tried| tried.unit.shown().engine;
+        tried.after(STEP, &[1, 2, 8].map(Act::Softkey));
+        for _ in 0..2 {
+            tried.after(LEVEL_TIME, &[]);
+        }
+        assert!(tried.labels().contains(&"Map Opt"));
+        // The key of the engine opens its level, and the next one that for leaning.
+        for slot in [1, 2] {
+            tried.after(STEP, &[Act::Softkey(slot)]);
+            assert_eq!(strip(&tried).page, StripPage::Lean, "{slot}");
+            assert!(strip(&tried).peaks.is_some(), "{slot}");
+        }
+        let assistance = tried.unit.shown().softkeys[7].unwrap();
+        assert_eq!((assistance.label, assistance.bar), ("Assist", Some(true)));
+        let end = if is_ended_by_key { 8 } else { 11 };
+        tried.after(STEP, &[Act::Softkey(end)]);
+        assert_eq!(strip(&tried).peaks, None);
+        // Without the assistance the key of the engine brings the page of the engine.
+        for _ in 0..2 {
+            tried.after(LEVEL_TIME, &[]);
+        }
+        tried.after(STEP, &[Act::Softkey(1)]);
+        assert_eq!(strip(&tried).page, StripPage::Engine);
+    }
+}
+
 /// [2: EIS-044 limit]
 #[test]
 fn no_cylinder_can_be_selected_while_a_value_is_a_caution_or_a_warning() {

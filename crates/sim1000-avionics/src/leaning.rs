@@ -63,6 +63,16 @@ impl Leaning {
         };
     }
 
+    /// What was the hottest in the flight before is no peak of this one.
+    pub(crate) fn new_flight(&mut self) {
+        if self.is_assisting() {
+            *self = Self {
+                chosen: None,
+                assistance: Some(OfCylinders::default()),
+            };
+        }
+    }
+
     /// The strip goes to this page, and every other one than that for leaning ends the assistance.
     pub(crate) fn turn_to(&mut self, page: StripPage) {
         if page != StripPage::Lean && self.is_assisting() {
