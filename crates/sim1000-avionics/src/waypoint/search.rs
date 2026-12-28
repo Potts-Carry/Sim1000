@@ -10,6 +10,7 @@
 use core::cmp::Ordering;
 use core::ops::ControlFlow;
 
+use avionics_base::earth::LatLon;
 use avionics_base::memory::Name;
 use avionics_base::navdata::{Airport, NavDbError, NavPoint, PlaceName, PointKind};
 
@@ -34,7 +35,7 @@ pub enum Field {
 }
 
 /// What the crew has entered to find a waypoint.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Search {
     /// The field with the cursor.
     pub field: Field,
@@ -48,6 +49,9 @@ pub struct Search {
     /// How many have the name that was found, and which of them this is.
     alike: usize,
     chosen: usize,
+    /// Where the aircraft was when that name was found. The nearest to it is the first of them, and they keep
+    /// their places while the aircraft moves on.
+    near: Option<LatLon>,
 }
 
 /// A waypoint found by the name of its facility or by its city.
@@ -69,6 +73,7 @@ impl Search {
             by: Field::Ident,
             alike: 0,
             chosen: 0,
+            near: None,
         }
     }
 
@@ -111,8 +116,10 @@ impl Search {
             Field::Facility | Field::City => {
                 let shown = found.map(|found| shown_in(self.field, &found.waypoint));
                 let more = shown.as_ref().and_then(|text| {
-                    let len = self.words.len();
-                    text.get(..len.saturating_add(1)).filter(|_| len > 0)
+                    let begun = self.words.len();
+                    let next = text.get(begun..)?.chars().next()?;
+                    let end = begun.saturating_add(next.len_utf8());
+                    text.get(..end).filter(|_| begun > 0)
                 });
                 // The letters are shown as the database writes them, and are taken over like that.
                 if let Some(words) = more.and_then(|more| Name::new(more).ok()) {
@@ -171,9 +178,11 @@ impl Search {
         };
         if left != 0 {
             self.chosen = 0;
+            self.near = Some(index.near);
             self.words = turned(&self.words, left);
         }
-        let called = index.called(&self.words, self.field, self.chosen);
+        let near = self.near.unwrap_or(index.near);
+        let called = Index { near, ..index }.called(&self.words, self.field, self.chosen);
         let called = called.unwrap_or_default();
         let ident = called.as_ref().map(|called| called.waypoint.ident);
         self.ident = Entry::of(ident);

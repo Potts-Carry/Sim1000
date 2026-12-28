@@ -41,6 +41,7 @@ struct Tried {
     points: UserPoints,
     search: Search,
     found: Option<Found>,
+    here: Option<LatLon>,
 }
 
 impl Tried {
@@ -50,6 +51,7 @@ impl Tried {
             points: UserPoints::default(),
             search: Search::of(Entry::of(None)),
             found: None,
+            here: Some(LatLon::new(0.0, 0.0)),
         }
     }
 
@@ -59,8 +61,7 @@ impl Tried {
 
     /// Turns the small ring, and gives what is entered of a name and the waypoint found.
     fn small(&mut self, clicks: i8) -> (String, Option<String>) {
-        let here = Some(LatLon::new(0.0, 0.0));
-        let index = Index::new(&self.points, &self.database, here);
+        let index = Index::new(&self.points, &self.database, self.here);
         self.found = self.search.turn(clicks, index);
         self.shown()
     }
@@ -134,6 +135,53 @@ fn the_small_ring_goes_through_those_with_the_same_name() {
     assert_eq!(tried.small(8), is("LI", "KAAA"));
     assert_eq!(tried.small(1), is("LI", "KLNK"));
     assert_eq!(tried.small(1), ("LJ".into(), None));
+}
+
+/// The aircraft passes between them, or nobody knows any more where it is, while the crew turns the ring. Each of
+/// them comes, and none twice.
+///
+/// [2: WPT-008 failure]
+#[test]
+fn those_with_the_same_name_keep_their_places() {
+    for elsewhere in [Some(LatLon::new(6.0, 0.0)), None] {
+        let mut tried = Tried::new();
+        // South, north and far have one city.
+        let one = |(ident, north)| (point(ident, PointKind::Airport, north), "Lyon");
+        tried.database = Few([("KSOU", 1.0), ("KNOR", 3.0), ("KFAR", 5.0)]
+            .map(one)
+            .into());
+        tried.here = Some(LatLon::new(1.5, 0.0));
+        tried.large(2);
+        assert_eq!(tried.small(L), is("L", "KSOU"));
+        tried.here = elsewhere;
+        assert_eq!(tried.small(1), is("L", "KNOR"));
+        assert_eq!(tried.small(1), is("L", "KFAR"));
+        assert_eq!(tried.small(-1), is("L", "KNOR"));
+        // Another letter counts from where the aircraft is then.
+        tried.small(-2);
+        let nearest = if elsewhere.is_some() { "KFAR" } else { "KSOU" };
+        assert_eq!(tried.small(1), is("L", nearest));
+    }
+}
+
+/// The letters are taken over as the database writes them, also those that the ring does not have.
+#[test]
+fn a_name_with_other_letters_is_gone_along() {
+    let mut tried = Tried::new();
+    let city = |ident, city| (point(ident, PointKind::Airport, 1.0), city);
+    tried.database = Few(std::vec![
+        city("SBSP", "S\u{e3}o Paulo"),
+        city("SBSV", "S\u{e3}o Vicente"),
+    ]);
+    tried.large(2);
+    assert_eq!(tried.small(19), is("S", "SBSP"));
+    tried.large(1);
+    assert_eq!(tried.shown(), is("S\u{e3}", "SBSP"));
+    tried.large(3);
+    assert_eq!(tried.shown(), is("S\u{e3}o P", "SBSP"));
+    assert_eq!(tried.small(6), is("S\u{e3}o V", "SBSV"));
+    tried.large(-3);
+    assert_eq!(tried.shown(), is("S\u{e3}", "SBSV"));
 }
 
 /// Fewer letters can have another first name than the one that is shown.
