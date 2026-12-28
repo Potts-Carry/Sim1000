@@ -80,6 +80,8 @@ fn without_the_elevation_or_the_temperature_there_is_none() {
         DestinationAir { celsius, ..known },
         air(f64::NAN, -29),
         air(f64::INFINITY, -29),
+        air(-2_001.0, -29),
+        air(20_001.0, -29),
     ] {
         assert_eq!(unknown.compensated(1_200), None, "{unknown:?}");
     }

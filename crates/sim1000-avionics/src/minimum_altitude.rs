@@ -127,8 +127,8 @@ impl Minimum {
     }
 
     /// Goes on to this altitude in feet. While it is not known there is nothing to tell, and the aircraft
-    /// need not climb again afterwards. Another `air` at the destination makes it another setting. Basis of
-    /// all: assumed.
+    /// need not climb again afterwards. Nor need it when the `air` at the destination is another: on the way
+    /// down to the runway a warning that was ready must not be lost by that. Basis of all: assumed.
     pub(crate) fn step(
         &mut self,
         altitude: Option<f64>,
@@ -137,9 +137,8 @@ impl Minimum {
     ) {
         self.stage = Stage::Set;
         let feet = air.and_then(|air| air.compensated(self.feet));
-        let is_other = self.is_compensated() && self.compensated.feet != feet;
         self.compensated = Compensated { air, feet };
-        if on_ground || is_other {
+        if on_ground {
             self.is_armed = false;
         }
         let told_at = self.shown().and_then(|shown| shown.told_at());

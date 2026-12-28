@@ -15,6 +15,8 @@ const LIMIT_C: i8 = 59;
 const SEA_C: f64 = 15.0;
 const LAPSE_C_FT: f64 = 0.001_981_2;
 const FREEZING_K: f64 = 273.15;
+/// No airport lies lower or higher than so many feet. A database that says so of one is wrong.
+const LAND_FT: core::ops::RangeInclusive<f64> = -2_000.0..=20_000.0;
 
 /// The air at the airport where the flight ends, as far as it is known.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -37,7 +39,7 @@ impl DestinationAir {
     /// lies between 6187.1 and 6190.3 feet and the other between 655.2 and 660.7.
     #[must_use]
     pub fn compensated(&self, feet: u16) -> Option<u16> {
-        let elevation_ft = self.elevation_ft.filter(|feet| feet.is_finite())?;
+        let elevation_ft = self.elevation_ft.filter(|feet| LAND_FT.contains(feet))?;
         let celsius = f64::from(self.celsius?);
         let colder = SEA_C - LAPSE_C_FT * elevation_ft - celsius;
         let above = f64::from(feet) - elevation_ft;

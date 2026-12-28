@@ -122,11 +122,15 @@ impl FlightPlan {
         &self.navigation
     }
 
-    /// The airport where it ends: that of an arrival or an approach, or else its last point if that is one.
-    /// Basis of the last: assumed.
+    /// The airport where it ends: that of an arrival or an approach, or else the last one in it, also with other
+    /// points behind it, as with the phases of flight. An airport that others follow is that of departure where
+    /// the plan begins with it. Basis of all but the first: assumed.
     fn destination(&self) -> Option<&NavPoint> {
         let plan = self.navigation.plan();
-        let last = || plan.legs().last()?.point().filter(|last| last.is_airport());
+        let legs = plan.legs();
+        let first_landing = usize::from(legs.len() > 1);
+        let mut landing = legs.iter().skip(first_landing).rev();
+        let last = || landing.find_map(|leg| leg.point().filter(|point| point.is_airport()));
         plan.destination().map(|end| &end.airport).or_else(last)
     }
 

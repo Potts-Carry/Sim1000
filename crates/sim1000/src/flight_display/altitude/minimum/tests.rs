@@ -103,7 +103,7 @@ fn corrected(feet: Option<u16>, stage: Stage) -> Vec<Seen> {
     drawn(is(1_240.0), minimum, false)
 }
 
-/// [2: PFD-188] [2: PFD-190, PFD-191]
+/// [2: PFD-188] [2: PFD-189, PFD-190, PFD-191]
 #[test]
 fn one_that_the_temperature_corrects_has_its_own_name_and_colour() {
     for (stage, colour) in [

@@ -115,7 +115,7 @@ fn cold() -> Minimum {
     minimum
 }
 
-/// [2: PFD-188, PFD-195] [2: PFD-189, PFD-190, PFD-191, PFD-193] [2: PFD-265]
+/// [2: PFD-195] [2: PFD-190, PFD-191, PFD-193] [2: PFD-265]
 #[test]
 fn in_cold_air_it_is_told_where_the_temperature_puts_it() {
     let mut minimum = cold();
@@ -160,17 +160,17 @@ fn without_a_temperature_or_an_airport_it_tells_nothing() {
 
 /// [2: PFD-265]
 #[test]
-fn another_temperature_is_another_setting() {
+fn another_temperature_moves_it_and_leaves_the_warning_ready() {
     let mut minimum = cold();
     let mut stage = |altitude: f64, celsius: i8| {
         minimum.step(Some(altitude), false, air(Some(celsius)));
         minimum.shown().unwrap().stage
     };
     assert_eq!(stage(2_000.0, -29), Stage::Set);
-    assert_eq!(stage(1_300.0, -29), Stage::Near);
-    assert_eq!(stage(1_300.0, -28), Stage::Set);
-    assert_eq!(stage(1_200.0, -28), Stage::Set);
-    assert_eq!(stage(1_500.0, -28), Stage::Set);
+    // 1295 feet, 1298 and 1291.
+    assert_eq!(stage(1_297.0, -29), Stage::Near);
+    assert_eq!(stage(1_297.0, -30), Stage::Reached);
+    assert_eq!(stage(1_297.0, -28), Stage::Near);
     assert_eq!(stage(1_200.0, -28), Stage::Reached);
     // The one as it was set does not go by it.
     minimum.choose(-1);

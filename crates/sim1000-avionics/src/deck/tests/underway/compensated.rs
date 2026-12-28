@@ -42,7 +42,7 @@ fn made(flight: &Flight) -> (Option<(String, Option<i8>)>, Option<u16>) {
     (air, compensated.feet)
 }
 
-/// [2: PFD-195, PFD-197] [2: PFD-188] [2: PFD-265]
+/// [2: PFD-195, PFD-197] [2: PFD-265]
 #[test]
 fn the_crew_enters_the_temperature_at_the_destination() {
     let mut flight = Flight::new(&[&there]);
@@ -85,12 +85,56 @@ fn at_another_destination_the_temperature_is_not_known() {
     assert_eq!((air, feet), (Some(("KCCC".to_owned(), None)), None));
 }
 
+/// The airport of an arrival or an approach comes before the last point. What was entered goes with the plan.
+///
+/// [2: PFD-265]
+#[test]
+fn the_destination_of_the_plan_comes_first() {
+    let mut flight = Flight::new(&[&there]);
+    let to = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
+        plan.set_destination(Some(PlanEnd::at(high("KEND", 2.0))), numbers)
+    };
+    flight.deck.counted.plan.change(&to).unwrap();
+    flight.work(&TO_THE_TEMPERATURE);
+    flight.work(&[Act::SmallFms(-29)]);
+    let air = |flight: &Flight| made(flight).0.unwrap();
+    assert_eq!(air(&flight), ("KEND".to_owned(), Some(-29)));
+    flight.deck.counted.plan.clear();
+    flight.deck.counted.plan.change(&to).unwrap();
+    flight.step();
+    assert_eq!(air(&flight), ("KEND".to_owned(), None));
+}
+
+/// A point behind the airport changes nothing on the way down, and the warning still comes.
+///
+/// [2: PFD-265]
+#[test]
+fn a_point_behind_the_airport_takes_no_warning_away() {
+    let mut flight = Flight::new(&[&there]);
+    flight.says.altitude_ft = Some(3_000.0);
+    flight.work(&TO_THE_TEMPERATURE);
+    flight.work(&[Act::SmallFms(-29)]);
+    flight.says.altitude_ft = Some(1_400.0);
+    flight.step();
+    let more = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| plan.add(fix("FIX", 1.0), numbers);
+    flight.deck.counted.plan.change(&more).unwrap();
+    flight.work(&[Act::SmallFms(-1)]);
+    let at = Some(("KBBB".to_owned(), Some(-30)));
+    assert_eq!((made(&flight).0, shown(&flight).stage), (at, Stage::Set));
+    flight.says.altitude_ft = Some(1_250.0);
+    flight.step();
+    assert_eq!(shown(&flight).stage, Stage::Reached);
+}
+
+/// An airport that a plan begins with is not its end.
+///
 /// [2: PFD-265 invalid]
 #[test]
 fn a_plan_that_ends_at_no_airport_has_no_temperature() {
     let to_a_fix =
         |plan: &mut Plan<LEGS>, numbers: &mut Numbers| plan.add(fix("FIX", 1.0), numbers);
-    let plans: [&[Change<'_>]; 2] = [&[], &[&there, &to_a_fix]];
+    let from = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| plan.add(high("KAAA", 0.0), numbers);
+    let plans: [&[Change<'_>]; 2] = [&[], &[&from, &to_a_fix]];
     for plan in plans {
         let mut flight = Flight::new(plan);
         flight.work(&TO_THE_TEMPERATURE);
