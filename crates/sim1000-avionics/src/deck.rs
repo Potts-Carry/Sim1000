@@ -340,6 +340,8 @@ impl Deck {
             self.transponder = unit.transponder();
             self.tuning.go_by(unit.source());
             unit.tune(&self.tuning);
+        } else {
+            self.tuning.go_by(Source::Satellites);
         }
         if let Some((unit, mfd_went)) = right {
             went = went.and(unit.finish_step(now, readings, &mut self.counted, mfd_went));
