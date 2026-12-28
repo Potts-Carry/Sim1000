@@ -22,7 +22,7 @@ use crate::engine_strip::{Counted, is_dark};
 use crate::flight_display::{FlightDisplay, HeightUnit};
 use crate::glideslope;
 use crate::menu::MenusError;
-use crate::navigation_source::{Courses, Source};
+use crate::navigation_source::{Course, Courses, Source};
 use crate::navigation_status::NavigationStatus;
 use crate::plan_list::PlanList;
 use crate::plan_work::PlanWork;
@@ -380,7 +380,10 @@ impl FlightUnit {
         let east = variation(readings, now).valid();
         self.shown.navigation = NavigationStatus::of(&counted.plan, here, east);
         if self.source() == Source::Satellites {
-            self.shown.course = counted.plan.course(here.at, east).unwrap_or_default();
+            self.shown.course = counted
+                .plan
+                .course(here.at, east)
+                .unwrap_or_else(Course::without_a_leg);
         }
     }
 

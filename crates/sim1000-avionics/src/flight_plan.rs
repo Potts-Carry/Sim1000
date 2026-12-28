@@ -82,6 +82,8 @@ pub(crate) struct FlightPlan {
     pub(crate) turns: Turns,
     /// The scale of the deviation, once the plan has been flown.
     scale: Option<phases::CourseScale>,
+    /// The phase of the flight where its place was known last. None is one that is not here yet.
+    phase: Option<phases::Phase>,
     /// The aircraft at the last step. None without a place, or a direction in which it moves.
     seen: Option<held::Seen>,
     /// The course that the crew has selected last.
@@ -103,6 +105,7 @@ impl FlightPlan {
         variation: Variation::NOWHERE,
         turns: Turns::USUAL,
         scale: None,
+        phase: Some(phases::Phase::Enroute),
         seen: None,
         selected: None,
     };
@@ -139,6 +142,7 @@ impl FlightPlan {
         if is_turned || outcome.active_changed {
             self.take_up();
         }
+        self.phase = self.phase_at(None);
         Ok(outcome.plan_changed)
     }
 
@@ -186,6 +190,7 @@ impl FlightPlan {
     pub(crate) fn clear(&mut self) {
         // It is refused when nothing is there, and that is as good.
         let _refused = carry_out(&mut self.navigation, &PlanCommand::Clear, &Here::default());
+        self.phase = self.phase_at(None);
     }
 }
 

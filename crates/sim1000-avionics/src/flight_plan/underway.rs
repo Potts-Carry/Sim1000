@@ -55,10 +55,21 @@ impl FlightPlan {
         if let Some(moving) = moving {
             let _outcome = self.navigation.step(&moving);
             // Assumed: on an approach the scale is that near an airport until its own is here.
-            let phase = Phase::of(&self.navigation, moving.at).unwrap_or(Phase::Terminal);
+            self.phase = self.phase_at(Some(moving.at));
+            let phase = self.phase.unwrap_or(Phase::Terminal);
             let scale = CourseScale::next(self.scale, moving.at, phase);
             self.scale = self.navigation.active().map(|_| scale);
         }
+    }
+
+    /// The phase of the flight with the aircraft `at` this place. While none is known the last one stays, as in
+    /// 02177-03b#tab-1-1 and #fig-5-83. Without a leg the flight is enroute, and so it is assumed to be until a
+    /// place says otherwise.
+    pub(super) fn phase_at(&self, at: Option<LatLon>) -> Option<Phase> {
+        if self.navigation.active().is_none() {
+            return Some(Phase::Enroute);
+        }
+        at.map_or(self.phase, |at| Phase::of(&self.navigation, at))
     }
 
     /// The course along the active leg with the aircraft `at` this place, where magnetic north lies `east` of
@@ -87,7 +98,7 @@ impl FlightPlan {
                 }
             }),
             across_nm,
-            phase: at.and_then(|at| Phase::of(&self.navigation, at)),
+            phase: self.phase_at(at),
             is_heading: matches!(path, Path::Heading { .. }),
             held: self.held(),
             ..Course::default()
