@@ -11,7 +11,7 @@ use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::legs::{Moving, Path, Segment};
 use avionics_base::navdata::FixRole;
 use avionics_base::readings::{Bearing, Degrees};
-use avionics_plan::{ActiveLeg, Direct, Guidance, Here, Part, PlanCommand, PlanLeg, Waits};
+use avionics_plan::{ActiveLeg, Direct, Guidance, Here, LegId, Part, PlanCommand, Waits};
 use avionics_systems::selected::SelectedHeading;
 
 use super::FlightPlan;
@@ -82,20 +82,32 @@ impl FlightPlan {
     /// Presses the softkey: a plan that is held goes on, and another one stops.
     ///
     /// The course that was shown stays the figure, and is told by the magnetic north of the waypoint from then
-    /// on, so that the bar can move: 02177-03b#s2-1-obs-mode.
+    /// on, so that the bar can move: 02177-03b#s2-1-obs-mode. One that the plan follows since the crew has
+    /// selected it is there already, and does not turn with the place of the aircraft. In the turn onto the next
+    /// leg the course of that is shown.
     pub(crate) fn press(&mut self) {
         if self.held().is_none() {
-            if let Some(degrees) = self.own_course() {
-                self.go_by(degrees);
+            if let Some(shown) = self.own_course() {
+                let given = self.given_course().filter(|_| !self.turns_onward());
+                self.go_by(given.unwrap_or(shown));
             }
             return;
         }
         let here = self.here();
-        let command = self
-            .behind_the_waypoint(here)
-            .map_or(PlanCommand::GoOn, |leg| PlanCommand::Activate(leg.id()));
-        // Behind the last leg there is nothing to go on to, and it stays held.
-        let _refused = carry_out(&mut self.navigation, &command, &here);
+        if let Some((leg, waypoint)) = self.behind_the_waypoint(here) {
+            carry_out(&mut self.navigation, &PlanCommand::Activate(leg), &here).ok();
+            // It begins at the waypoint. From here a leg that is over by now would be one that the crew has
+            // activated with its end behind, and there the plan stays.
+            if let Some(waypoint) = waypoint {
+                self.take_up_at(waypoint);
+                self.take_up();
+                self.begin_here(here);
+            }
+        } else {
+            // Behind the last leg there is nothing to go on to: a course of the crew ends, and a plan that waits
+            // stays there.
+            carry_out(&mut self.navigation, &PlanCommand::GoOn, &here).ok();
+        }
         self.take_up();
     }
 
@@ -122,13 +134,37 @@ impl FlightPlan {
         }
     }
 
-    /// The leg that follows, when the course that the crew has selected leads away from its waypoint.
-    fn behind_the_waypoint(&self, here: Here) -> Option<&PlanLeg> {
+    /// Begins the active leg anew where the aircraft is, when the plan has come to it over legs that are behind
+    /// and it leads to no other point than the one before. So it is as when the crew lets go at that point: a
+    /// hold is flown to before it is entered, and a climb goes on from here.
+    fn begin_here(&mut self, here: Here) {
+        let round = || {
+            let place = self.navigation.active_place()?;
+            let legs = self.navigation.plan().legs();
+            let (before, active) = (legs.get(place.checked_sub(1)?)?, legs.get(place)?);
+            let there = before.ends_at()?.at;
+            let leads_on = active.ends_at().is_some_and(|point| point.at != there);
+            (!leads_on).then(|| active.id())
+        };
+        if let Some(round) = round() {
+            carry_out(&mut self.navigation, &PlanCommand::Activate(round), &here).ok();
+        }
+    }
+
+    /// The leg that follows, when the course that the crew has selected leads away from its waypoint, and where
+    /// that leg begins if it leads to another point. One that goes round its waypoint, or up to an altitude, is
+    /// not flown before the aircraft comes to it.
+    fn behind_the_waypoint(&self, here: Here) -> Option<(LegId, Option<LatLon>)> {
         self.selected()?;
         let is_behind = !self.along_selected(here.at?)?.is_to;
-        let legs = self.navigation.plan().legs();
-        legs.get(self.navigation.next_place()?)
-            .filter(|_| is_behind)
+        let waypoint = self.navigation.active()?.leg().ends_at()?.at;
+        let next = self
+            .navigation
+            .plan()
+            .legs()
+            .get(self.navigation.next_place()?)?;
+        let leads_on = next.ends_at().is_some_and(|point| point.at != waypoint);
+        is_behind.then(|| (next.id(), leads_on.then_some(waypoint)))
     }
 
     /// How an aircraft `at` this place lies to a course that the crew has selected, which is the straight line
@@ -184,6 +220,14 @@ impl FlightPlan {
         self.course(Some(seen.moving.at), seen.east)?.degrees
     }
 
+    /// The course at its waypoint with which that is flown to direct, from the magnetic north there.
+    fn given_course(&self) -> Option<u16> {
+        let active = self.navigation.active()?;
+        let east = (self.variation.0)(active.leg().ends_at()?.at)?;
+        let magnetic = Bearing(wrap_360(active.direct()?.course_deg? - east));
+        SelectedHeading::next_to(magnetic).map(SelectedHeading::degrees)
+    }
+
     /// The course is not for the crew to select: that of the final approach, and that of a hold.
     fn is_fixed(&self, active: &ActiveLeg) -> bool {
         let leg = active.leg();
@@ -231,7 +275,14 @@ impl FlightPlan {
     /// Takes up the leg as it is now, so that its line is there with the next picture.
     fn take_up(&mut self) {
         if let Some(seen) = self.seen {
-            let _outcome = self.navigation.step(&seen.moving);
+            self.take_up_at(seen.moving.at);
+        }
+    }
+
+    /// The same as if the aircraft were at this place.
+    fn take_up_at(&mut self, at: LatLon) {
+        if let Some(seen) = self.seen {
+            let _outcome = self.navigation.step(&Moving { at, ..seen.moving });
         }
     }
 

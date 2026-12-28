@@ -18,7 +18,7 @@ fn slot(flight: &Flight, labels: &[&str]) -> (u8, Softkey) {
 }
 
 /// The label of the key that holds the plan, how it looks, and its bar.
-fn key(flight: &Flight) -> (&'static str, Look, Option<bool>) {
+pub(super) fn key(flight: &Flight) -> (&'static str, Look, Option<bool>) {
     let (_, key) = slot(flight, &["OBS", "SUSP"]);
     (key.label, key.look, key.bar)
 }
@@ -33,11 +33,11 @@ fn press(flight: &mut Flight, labels: &[&str]) {
     flight.work(&[Act::Softkey(slot)]);
 }
 
-fn hold(flight: &mut Flight) {
+pub(super) fn hold(flight: &mut Flight) {
     press(flight, &["OBS", "SUSP"]);
 }
 
-fn course(flight: &Flight) -> Course {
+pub(super) fn course(flight: &Flight) -> Course {
     flight.deck.flight_display().unwrap().unit.shown().course
 }
 
@@ -334,7 +334,7 @@ fn a_radio_as_the_source_has_its_own_course() {
 }
 
 /// North over the final approach fix FAF and the missed approach point MAP to MISS, six miles each.
-fn approaches(plan: &mut Plan<LEGS>, numbers: &mut Numbers) -> Result<(), PlanRefusal> {
+pub(super) fn approaches(plan: &mut Plan<LEGS>, numbers: &mut Numbers) -> Result<(), PlanRefusal> {
     let to = |ident, north, role| ProcedureLeg::to(fix(ident, north), role);
     let legs = [
         to("FAF", 0.1, FixRole::Final),
@@ -376,7 +376,12 @@ fn at_the_missed_approach_point_the_plan_waits_for_the_crew() {
 }
 
 /// North to DEPA and round there, with the inbound course to the north.
-fn rounds(code: Code) -> Flight {
+pub(super) fn rounds(code: Code) -> Flight {
+    rounds_behind(&[], code)
+}
+
+/// The same with these waypoints before DEPA.
+pub(super) fn rounds_behind(before: &[NavPoint], code: Code) -> Flight {
     let there = fix("DEPA", 0.1);
     let given = Given {
         fix: Some(Fix {
@@ -393,7 +398,8 @@ fn rounds(code: Code) -> Flight {
         point: Some(there.clone()),
     };
     let to = |point| ProcedureLeg::to(point, FixRole::Enroute);
-    let legs = [to(there), round, to(fix("DEPB", 0.3))];
+    let mut legs: Vec<_> = before.iter().cloned().map(to).collect();
+    legs.extend([to(there), round, to(fix("DEPB", 0.3))]);
     let departure = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
         two_points(plan, numbers)?;
         plan.load(made(ProcedureKind::Departure, "AAAA"), &legs, numbers)
