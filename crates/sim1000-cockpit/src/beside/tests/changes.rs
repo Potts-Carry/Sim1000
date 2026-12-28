@@ -59,11 +59,76 @@ fn paused_dial_changes_coalesce_per_dial_and_preserve_final_values() {
     );
 }
 
+/// The simulator tells a dial once. Where it stands does not depend on the clock.
 #[test]
-fn clock_set_clears_pending_dial_changes() {
+fn a_dial_that_was_turned_before_the_clock_was_set_still_counts() {
     let (mut beside, micros) = flying();
     push_changes(&mut beside, false, vec![Act::SelectHeading(250)]);
     push_changes(&mut beside, true, Vec::new());
     hear(&mut beside, micros + 20_000, 20_000);
-    assert_eq!(beside.left().unwrap().unit.shown().selected_heading, 360);
+    assert_eq!(beside.left().unwrap().unit.shown().selected_heading, 250);
+}
+
+/// A display that gets power back has forgotten its settings, and the simulator tells none of them again.
+#[test]
+fn a_flight_display_that_gets_power_begins_as_the_cockpit_is_set() {
+    let (mut beside, mut micros) = flying();
+    push_changes(
+        &mut beside,
+        false,
+        vec![Act::SelectHeading(250), Act::SelectAltitude(8_500)],
+    );
+    let mut go_on = |beside: &mut Beside<Seen>| {
+        micros += 20_000;
+        hear(beside, micros, 20_000);
+    };
+    go_on(&mut beside);
+    beside.supply(Display::Flight, Power::Switched(false));
+    go_on(&mut beside);
+    assert!(beside.left().is_none());
+    push_changes(&mut beside, false, vec![Act::SelectHeading(90)]);
+    go_on(&mut beside);
+    beside.supply(Display::Flight, Power::Switched(true));
+    go_on(&mut beside);
+    let shown = *beside.left().unwrap().unit.shown();
+    assert_eq!(shown.selected_heading, 90);
+    assert_eq!(shown.selected_altitude.feet, Some(8_500));
+}
+
+/// What the crew turns on the display itself is not turned back.
+#[test]
+fn a_dial_that_rests_does_not_take_the_setting_of_the_display_back() {
+    let (mut beside, micros) = flying();
+    push_changes(&mut beside, false, vec![Act::SelectHeading(250)]);
+    hear(&mut beside, micros + 20_000, 20_000);
+    beside.take(Hand {
+        on: Display::Flight,
+        act: Act::SelectedHeading(1),
+    });
+    for step in 2..5 {
+        hear(&mut beside, micros + step * 20_000, 20_000);
+    }
+    assert_eq!(beside.left().unwrap().unit.shown().selected_heading, 251);
+}
+
+/// The display keeps its power from one flight to the next, and with it what the crew has set on it.
+#[test]
+fn a_new_flight_does_not_turn_the_settings_of_the_crew_back() {
+    let (mut beside, micros) = flying();
+    push_changes(&mut beside, false, vec![Act::SelectHeading(250)]);
+    beside.take(Hand {
+        on: Display::Flight,
+        act: Act::SelectedHeading(1),
+    });
+    hear(&mut beside, micros + 20_000, 20_000);
+    let begin = |pacer: &mut Pacer, _: &mut Events| Turn {
+        clock_set: None,
+        is_new_flight: true,
+        steps: pacer.frame(Duration::ZERO),
+        seen: None,
+        changes: Vec::new(),
+    };
+    beside.go_on(begin).unwrap();
+    hear(&mut beside, micros + 40_000, 20_000);
+    assert_eq!(beside.left().unwrap().unit.shown().selected_heading, 251);
 }
