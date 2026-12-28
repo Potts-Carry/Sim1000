@@ -284,7 +284,9 @@ impl PlanWork {
 
     /// Turns the small ring: it chooses the letter at the cursor of an entry. In the list the first click
     /// opens an empty entry and does nothing else. Basis of that: assumed, as with the window of the page groups.
-    pub(crate) fn small(&mut self, clicks: i8) {
+    ///
+    /// The entry belongs to the line on which it was opened, whichever leg becomes active meanwhile.
+    pub(crate) fn small(&mut self, clicks: i8, navigation: &Navigation) {
         if clicks == 0 || self.choose(clicks) || !self.has_cursor {
             return;
         }
@@ -293,6 +295,7 @@ impl PlanWork {
             Step::Nothing => {
                 let mut entry = Entry::of(None);
                 entry.turn(clicks.saturating_sub(clicks.signum()));
+                self.spot = self.spot(navigation);
                 self.step = Step::Entry(entry);
             }
             _ => {}
