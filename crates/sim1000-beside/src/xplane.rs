@@ -114,6 +114,7 @@ fn fitted() -> Option<Installation> {
         dme: Some(DISTANCES),
         markers: true,
         letters: true,
+        audio: true,
         buses: 2,
         powerplant: powerplant()?,
         supplies: SUPPLIES,

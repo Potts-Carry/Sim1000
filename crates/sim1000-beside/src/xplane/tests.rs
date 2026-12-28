@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use avionics_base::readings::{Dme, Heard, Markers, Message, NavSignal, Told};
 use avionics_xplane::{StandIn, XPlane};
 use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::radios::{ComSign, Which};
 use sim1000_cockpit::Beside;
 
 use super::*;
@@ -203,6 +204,43 @@ fn the_letters_of_the_stations_come_to_the_display() {
     let radios = shown_with(&stations()).navigation_radios;
     let letters = [radios.first, radios.second].map(|radio| radio.station);
     assert_eq!(letters.each_ref().map(|letters| &**letters), ["ENO", "MXE"]);
+}
+
+/// Which radio is selected, which one transmits or receives and what is heard stands on X-Plane's audio panel.
+#[test]
+fn the_audio_panel_of_xplane_gives_the_radios_their_signs() {
+    let signs = |set: &[(&str, f32)]| {
+        let set: Vec<_> = (set.iter())
+            .map(|(path, value)| (format!("sim/{path}"), *value))
+            .collect();
+        let shown = shown_with(&set);
+        let coms = shown.com_radios;
+        let navs = shown.navigation_radios;
+        (
+            coms.selected,
+            [coms.first.sign, coms.second.sign],
+            [navs.first.heard, navs.second.heard],
+        )
+    };
+    let panel = "cockpit2/radios/actuators";
+    let selection = format!("{panel}/audio_com_selection");
+    let second_heard = format!("{panel}/audio_selection_nav2");
+    assert_eq!(
+        signs(&[
+            (&selection, 6.0),
+            ("atc/com1_tx", 1.0),
+            ("atc/com2_rx", 1.0)
+        ]),
+        (
+            Some(Which::First),
+            [Some(ComSign::Transmitting), Some(ComSign::Receiving)],
+            [false; 2]
+        )
+    );
+    assert_eq!(
+        signs(&[(&selection, 7.0), (&second_heard, 1.0)]),
+        (Some(Which::Second), [None; 2], [false, true])
+    );
 }
 
 /// The first radio has the second bus too.
