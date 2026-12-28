@@ -131,9 +131,11 @@ fn go_on_blocking<S: Simulator, C: Camera>(
         let beside = serving.beside();
         journal.note(beside.left(), beside.right());
         if pace.is_due(Instant::now(), serving.beside().has_acted()) {
-            serving.show(begun.elapsed());
+            let now = begun.elapsed();
+            let is_paused = serving.beside().is_paused();
+            serving.show(now);
             for which in Display::ALL {
-                pane.show(which, serving.picture(which));
+                pane.show(which, serving.picture(which), is_paused, now);
             }
         }
         for line in serving.instants() {

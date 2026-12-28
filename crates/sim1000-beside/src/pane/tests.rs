@@ -8,11 +8,15 @@ use super::*;
 const LEFT: Display = Display::Flight;
 
 const fn shown(number: u64, rgba: &[u8]) -> Shown<'_> {
+    shown_at(number, 0, rgba)
+}
+
+const fn shown_at(number: u64, steps: u64, rgba: &[u8]) -> Shown<'_> {
     Shown::Picture {
         size: [1, 1],
         rgba,
         number,
-        steps: 0,
+        steps,
     }
 }
 
@@ -26,26 +30,26 @@ fn picture(rgba: &[u8]) -> News {
 #[test]
 fn the_window_gets_the_newest_picture_once() {
     let pane = Pane::new(&[LEFT]);
-    pane.show(LEFT, Shown::Dark);
+    pane.show(LEFT, Shown::Dark, false, Duration::ZERO);
     assert_eq!(pane.news(LEFT), News::Same);
-    pane.show(LEFT, shown(1, &[1; 4]));
-    pane.show(LEFT, shown(2, &[2; 4]));
+    pane.show(LEFT, shown(1, &[1; 4]), false, Duration::ZERO);
+    pane.show(LEFT, shown(2, &[2; 4]), false, Duration::ZERO);
     assert_eq!(pane.news(LEFT), picture(&[2; 4]));
-    pane.show(LEFT, shown(2, &[2; 4]));
+    pane.show(LEFT, shown(2, &[2; 4]), false, Duration::ZERO);
     assert_eq!(pane.news(LEFT), News::Same);
-    pane.show(LEFT, Shown::Dark);
-    pane.show(LEFT, Shown::Dark);
+    pane.show(LEFT, Shown::Dark, false, Duration::ZERO);
+    pane.show(LEFT, Shown::Dark, false, Duration::ZERO);
     assert_eq!(pane.news(LEFT), News::Dark);
     assert_eq!(pane.news(LEFT), News::Same);
     // The same picture again, after the dark.
-    pane.show(LEFT, shown(2, &[2; 4]));
+    pane.show(LEFT, shown(2, &[2; 4]), false, Duration::ZERO);
     assert_eq!(pane.news(LEFT), picture(&[2; 4]));
 }
 
 #[test]
 fn without_a_window_nothing_is_kept() {
     let pane = Pane::new(&[Display::MultiFunction]);
-    pane.show(LEFT, shown(1, &[1; 4]));
+    pane.show(LEFT, shown(1, &[1; 4]), false, Duration::ZERO);
     assert_eq!(pane.news(LEFT), News::Same);
 }
 
@@ -67,8 +71,59 @@ fn what_the_crew_does_is_fetched_once() {
 #[test]
 fn each_window_gets_its_own_picture() {
     let pane = Pane::new(&Display::ALL);
-    pane.show(LEFT, shown(1, &[1; 4]));
-    pane.show(Display::MultiFunction, shown(1, &[2; 4]));
+    pane.show(LEFT, shown(1, &[1; 4]), false, Duration::ZERO);
+    pane.show(
+        Display::MultiFunction,
+        shown(1, &[2; 4]),
+        false,
+        Duration::ZERO,
+    );
     assert_eq!(pane.news(Display::MultiFunction), picture(&[2; 4]));
     assert_eq!(pane.news(LEFT), picture(&[1; 4]));
+}
+
+#[test]
+fn stale_picture_goes_dark_unless_paused_or_advancing() {
+    let pane = Pane::new(&[LEFT]);
+    pane.show(LEFT, shown_at(1, 10, &[1; 4]), false, Duration::ZERO);
+    assert_eq!(pane.news(LEFT), picture(&[1; 4]));
+
+    // Still live just before STALE.
+    pane.show(
+        LEFT,
+        shown_at(1, 10, &[1; 4]),
+        false,
+        STALE - Duration::from_millis(1),
+    );
+    assert_eq!(pane.news(LEFT), News::Same);
+
+    // At STALE with unchanged steps, it goes dark once and stays dark.
+    pane.show(LEFT, shown_at(1, 10, &[1; 4]), false, STALE);
+    assert_eq!(pane.news(LEFT), News::Dark);
+    pane.show(
+        LEFT,
+        shown_at(1, 10, &[1; 4]),
+        false,
+        STALE + Duration::from_secs(1),
+    );
+    assert_eq!(pane.news(LEFT), News::Same);
+
+    // Advancing steps re-lights the window.
+    let later = STALE + Duration::from_secs(1);
+    pane.show(LEFT, shown_at(2, 11, &[2; 4]), false, later);
+    assert_eq!(pane.news(LEFT), picture(&[2; 4]));
+
+    // While paused, unchanged steps stay lit past STALE, and unpausing measures from the pause.
+    let paused_at = later + STALE;
+    pane.show(LEFT, shown_at(2, 11, &[2; 4]), true, paused_at);
+    assert_eq!(pane.news(LEFT), News::Same);
+    pane.show(
+        LEFT,
+        shown_at(2, 11, &[2; 4]),
+        false,
+        paused_at + STALE - Duration::from_millis(1),
+    );
+    assert_eq!(pane.news(LEFT), News::Same);
+    pane.show(LEFT, shown_at(2, 11, &[2; 4]), false, paused_at + STALE);
+    assert_eq!(pane.news(LEFT), News::Dark);
 }

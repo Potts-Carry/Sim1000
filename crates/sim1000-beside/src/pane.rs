@@ -3,7 +3,9 @@
 //! What the flight and the windows beside it hand to each other.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
+use cockpit_screen::STALE;
 use sim_glass_screen::Shown;
 use sim1000_avionics::deck::Hand;
 use sim1000_avionics::softkeys::Display;
@@ -35,6 +37,10 @@ struct Glass {
     has_window: bool,
     /// The number of the picture that was put here last; none while the display is dark.
     number: Option<u64>,
+    /// The step count of the last picture seen.
+    steps: Option<u64>,
+    /// When the current step count was last vouched for (or seen while paused).
+    vouched_at: Option<Duration>,
     news: Option<News>,
 }
 
@@ -77,8 +83,9 @@ impl Pane {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Leaves what a display shows, if it is something else than before.
-    pub fn show(&self, which: Display, shown: Shown<'_>) {
+    /// Leaves what a display shows at `now`, if it is something else than before, and blanks a picture whose
+    /// step count has stopped advancing for [`STALE`] while not paused.
+    pub fn show(&self, which: Display, shown: Shown<'_>, is_paused: bool, now: Duration) {
         let mut shared = self.shared();
         let glass = shared.glass(which);
         if !glass.has_window {
@@ -86,14 +93,31 @@ impl Pane {
         }
         match shown {
             Shown::Dark => {
+                glass.steps = None;
+                glass.vouched_at = None;
                 if glass.number.take().is_some() {
                     glass.news = Some(News::Dark);
                 }
             }
             Shown::Picture {
-                size, rgba, number, ..
+                size,
+                rgba,
+                number,
+                steps,
             } => {
-                if glass.number.replace(number) != Some(number) {
+                if is_paused || glass.steps != Some(steps) {
+                    glass.steps = Some(steps);
+                    glass.vouched_at = Some(now);
+                }
+                let stale = !is_paused
+                    && glass
+                        .vouched_at
+                        .is_some_and(|at| now.saturating_sub(at) >= STALE);
+                if stale {
+                    if glass.number.take().is_some() {
+                        glass.news = Some(News::Dark);
+                    }
+                } else if glass.number.replace(number) != Some(number) {
                     glass.news = Some(News::Picture(Picture {
                         size,
                         rgba: rgba.to_vec(),
