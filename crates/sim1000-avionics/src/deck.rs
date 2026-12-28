@@ -4,7 +4,7 @@
 
 use core::time::Duration;
 
-use avionics_base::readings::{AltimeterSetting, Feet, Readings, UnitKind};
+use avionics_base::readings::{AltimeterSetting, Feet, PressureUnit, Readings, UnitKind};
 use avionics_base::step::{Clock, Event, Gate, HandedOver, Happening, OtherNumber, StepError};
 use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
@@ -294,7 +294,7 @@ impl Deck {
             self.counted.points.lose_power();
             self.altimeter = None;
         }
-        let altitude = self.altitude(now, readings);
+        let altitude = self.altitude(now, readings, power);
         self.counted.plan.follow(now, readings, altitude);
         self.counted
             .utility
@@ -349,15 +349,22 @@ impl Deck {
         went
     }
 
-    /// Barometric altitude from raw air data using the flight display's current or last setting.
-    fn altitude(&self, now: Time, readings: &Readings<'_>) -> Option<Feet> {
-        let setting = self
-            .flight
-            .unit
-            .as_ref()
-            .map(FlightUnit::altimeter)
-            .or(self.altimeter)
-            .unwrap_or(AltimeterSetting::InchesOfMercury { hundredths: 2_992 });
+    /// Barometric altitude for flight-plan sequencing; derives it from raw air data with the last
+    /// flight-display setting only while the multi-function display runs alone.
+    fn altitude(&self, now: Time, readings: &Readings<'_>, power: [bool; 2]) -> Option<Feet> {
+        let [flight, multi_function] = power;
+        if flight {
+            return self
+                .flight
+                .unit
+                .as_ref()
+                .and_then(|unit| unit.shown().altitude.valid());
+        }
+        if !multi_function {
+            return None;
+        }
+        let standard = AltimeterSetting::Standard.turned(0, PressureUnit::Inches);
+        let setting = self.altimeter.unwrap_or(standard);
         let air = unit::told(readings.air, UnitKind::AirData, 1, now);
         unit::altitude(air.pressure_altitude, setting).valid()
     }
