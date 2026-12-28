@@ -144,10 +144,13 @@ impl FlightPlan {
             return None;
         }
         let place = at.about(there, course_deg);
-        let abeam = at.moved(course_deg - 90.0, place.across_nm);
         let is_to = place.along_nm < 0.0;
         let shown_deg = if place.along_nm < -NEAR_NM {
+            let abeam = there.moved(wrap_360(course_deg + 180.0), -place.along_nm);
             abeam.course_deg(there)
+        } else if place.along_nm > NEAR_NM {
+            let abeam = there.moved(course_deg, place.along_nm);
+            wrap_360(abeam.course_deg(there) + 180.0)
         } else {
             course_deg
         };

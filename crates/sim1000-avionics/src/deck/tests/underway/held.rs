@@ -440,3 +440,39 @@ fn a_leg_that_ends_at_an_altitude_does_not_wait() {
     assert_eq!(flight.deck.navigation().waits(), Some(Waits::ForAltitude));
     assert_eq!(key(&flight), NOT_NOW);
 }
+
+#[test]
+fn obs_course_beyond_waypoint_includes_meridian_convergence() {
+    let there = LatLon::new(60.0, 0.0);
+    let east = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
+        plan.set_origin(airport("AAAA", 60.0), numbers)?;
+        plan.add(NavPoint::new(ident("ONE"), PointKind::Fix, there), numbers)
+    };
+    let mut flight = Flight::new(&[&east]);
+    flight.deck.set_variation(Variation(|_| Some(0.0)));
+    flight.says.east_deg = Some(0.0);
+    flight.at = Some(there.moved(270.0, 10.0));
+    flight.says.track_deg = Some(90.0);
+    flight.activate(1);
+    flight.step();
+    hold(&mut flight);
+    assert_eq!(course(&flight).degrees, Some(90));
+    // 50 NM east of 60 N converges by ~1.44 deg.
+    flight.at = Some(there.moved(90.0, 50.0));
+    flight.step();
+    hold(&mut flight);
+    let beyond = course(&flight);
+    assert_eq!(
+        (beyond.held, beyond.leads, beyond.degrees),
+        (None, Some(Leads::From), Some(91))
+    );
+    // 50 NM west of 60 N also uses the great-circle course at the abeam point.
+    flight.at = Some(there.moved(270.0, 50.0));
+    flight.step();
+    let before = course(&flight);
+    assert_eq!((before.leads, before.degrees), (Some(Leads::To), Some(89)));
+    // Within NEAR_NM, keeps the selected course.
+    flight.at = Some(there.moved(90.0, 0.05));
+    flight.step();
+    assert_eq!(course(&flight).degrees, Some(90));
+}
