@@ -96,9 +96,12 @@ impl FlightPlan {
             carry_out(&mut self.navigation, &PlanCommand::Activate(leg), &here).ok();
             // It begins at the waypoint. From here a leg that is over by now would be one that the crew has
             // activated with its end behind, and there the plan stays.
-            self.take_up_at(waypoint);
+            if let Some(waypoint) = waypoint {
+                self.take_up_at(waypoint);
+            }
         } else {
-            // Behind the last leg there is nothing to go on to, and it stays held.
+            // Behind the last leg there is nothing to go on to: a course of the crew ends, and a plan that waits
+            // stays there.
             carry_out(&mut self.navigation, &PlanCommand::GoOn, &here).ok();
         }
         self.take_up();
@@ -127,9 +130,10 @@ impl FlightPlan {
         }
     }
 
-    /// The leg that follows and where it begins, when the course that the crew has selected leads away from its
-    /// waypoint.
-    fn behind_the_waypoint(&self, here: Here) -> Option<(LegId, LatLon)> {
+    /// The leg that follows, when the course that the crew has selected leads away from its waypoint, and where
+    /// that leg begins if it leads to another point. One that goes round its waypoint, or up to an altitude, is
+    /// not flown before the aircraft comes to it.
+    fn behind_the_waypoint(&self, here: Here) -> Option<(LegId, Option<LatLon>)> {
         self.selected()?;
         let is_behind = !self.along_selected(here.at?)?.is_to;
         let waypoint = self.navigation.active()?.leg().ends_at()?.at;
@@ -138,7 +142,8 @@ impl FlightPlan {
             .plan()
             .legs()
             .get(self.navigation.next_place()?)?;
-        is_behind.then(|| (next.id(), waypoint))
+        let leads_on = next.ends_at().is_some_and(|point| point.at != waypoint);
+        is_behind.then(|| (next.id(), leads_on.then_some(waypoint)))
     }
 
     /// How an aircraft `at` this place lies to a course that the crew has selected, which is the straight line

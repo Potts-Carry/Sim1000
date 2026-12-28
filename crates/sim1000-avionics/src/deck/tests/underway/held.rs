@@ -376,7 +376,7 @@ fn at_the_missed_approach_point_the_plan_waits_for_the_crew() {
 }
 
 /// North to DEPA and round there, with the inbound course to the north.
-fn rounds(code: Code) -> Flight {
+pub(super) fn rounds(code: Code) -> Flight {
     let there = fix("DEPA", 0.1);
     let given = Given {
         fix: Some(Fix {

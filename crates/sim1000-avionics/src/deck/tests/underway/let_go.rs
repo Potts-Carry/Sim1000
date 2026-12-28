@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The crew lets the plan go on far behind the waypoint that it was held at.
 
-use super::held::{approaches, course, hold, key};
+use super::held::{approaches, course, hold, key, rounds};
 use super::*;
 use crate::flight_plan::{Held, Variation};
 
@@ -52,7 +52,7 @@ fn behind_the_missed_approach_point_the_plan_waits_there() {
 /// Fifty miles to the east of the last waypoint, so far north that the direction of the course is another one
 /// there. The key turns neither the figure nor the line, however often it is pressed.
 ///
-/// [2: PFD-161] [2: SYS-199]
+/// [2: PFD-161]
 #[test]
 fn the_key_alone_does_not_turn_the_course() {
     let there = LatLon::new(60.0, 0.0);
@@ -81,4 +81,23 @@ fn the_key_alone_does_not_turn_the_course() {
         assert_eq!((shown.degrees, shown.held), (selected, Some(Held::ByCrew)));
         assert!((shown.across_nm.unwrap() - across_nm).abs() < 0.01);
     }
+}
+
+/// The leg that follows goes round the waypoint. The aircraft has not come to that yet, however far beyond the
+/// waypoint it is.
+///
+/// [2: PFD-161 limit]
+#[test]
+fn a_hold_behind_the_waypoint_is_not_entered_from_afar() {
+    let mut flight = rounds(Code::Hm);
+    flight.deck.set_variation(Variation(|_| Some(0.0)));
+    flight.says.east_deg = Some(0.0);
+    flight.step();
+    hold(&mut flight);
+    assert_eq!(course(&flight).held, Some(Held::ByCrew));
+    flight.at = Some(LatLon::new(0.19, 0.0));
+    flight.step();
+    hold(&mut flight);
+    flight.step();
+    assert_eq!((flight.goal(), course(&flight).held), ("DEPA", None));
 }
