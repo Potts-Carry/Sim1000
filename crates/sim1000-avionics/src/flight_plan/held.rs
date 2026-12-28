@@ -101,7 +101,7 @@ impl FlightPlan {
             if let Some(waypoint) = waypoint {
                 self.take_up_at(waypoint);
                 self.take_up();
-                self.stay_before_a_round(here);
+                self.begin_here(here);
             }
         } else {
             // Behind the last leg there is nothing to go on to: a course of the crew ends, and a plan that waits
@@ -134,20 +134,20 @@ impl FlightPlan {
         }
     }
 
-    /// Goes back to the leg before, where the plan went on over legs that are behind to one that goes round the
-    /// point at which that leg ends, or climbs from there. The aircraft has not come to it: the plan stays on
-    /// the leg before until the aircraft comes to its end.
-    fn stay_before_a_round(&mut self, here: Here) {
-        let before = || {
+    /// Begins the active leg anew where the aircraft is, when the plan has come to it over legs that are behind
+    /// and it leads to no other point than the one before. So it is as when the crew lets go at that point: a
+    /// hold is flown to before it is entered, and a climb goes on from here.
+    fn begin_here(&mut self, here: Here) {
+        let round = || {
             let place = self.navigation.active_place()?;
             let legs = self.navigation.plan().legs();
             let (before, active) = (legs.get(place.checked_sub(1)?)?, legs.get(place)?);
             let there = before.ends_at()?.at;
             let leads_on = active.ends_at().is_some_and(|point| point.at != there);
-            (!leads_on).then(|| before.id())
+            (!leads_on).then(|| active.id())
         };
-        if let Some(before) = before() {
-            carry_out(&mut self.navigation, &PlanCommand::Activate(before), &here).ok();
+        if let Some(round) = round() {
+            carry_out(&mut self.navigation, &PlanCommand::Activate(round), &here).ok();
         }
     }
 

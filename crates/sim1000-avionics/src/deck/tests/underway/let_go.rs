@@ -2,8 +2,6 @@
 // Copyright (C) 2026 Fang Luo
 //! The crew lets the plan go on far behind the waypoint that it was held at.
 
-use avionics_base::legs::Path;
-
 use super::held::{approaches, course, hold, key, rounds, rounds_behind};
 use super::*;
 use crate::flight_plan::{Held, Variation};
@@ -104,33 +102,32 @@ fn a_hold_behind_the_waypoint_is_not_entered_from_afar() {
     assert_eq!((flight.goal(), course(&flight).held), ("DEPA", None));
 }
 
-/// Nor is it entered when more waypoints lie between, all of them behind.
+/// More waypoints can lie between, all of them behind. It does not matter at which one the crew had selected
+/// the course: the hold is flown to, and the course from the last waypoint is flown on.
 ///
 /// [2: PFD-161 limit]
 #[test]
-fn a_hold_farther_on_is_not_entered_from_afar() {
+fn a_leg_farther_on_begins_as_the_one_behind_the_waypoint() {
     let between = [fix("DEPX", 0.05), fix("DEPY", 0.07)];
-    for before in [&between[..1], &between] {
-        let mut flight = rounds_behind(before, Code::Hm);
-        flight.deck.set_variation(Variation(|_| Some(0.0)));
-        flight.says.east_deg = Some(0.0);
-        flight.step();
-        hold(&mut flight);
-        assert_eq!(flight.goal(), "DEPX");
-        flight.at = Some(LatLon::new(0.19, 0.0));
-        flight.step();
-        hold(&mut flight);
-        flight.step();
-        assert_eq!((flight.goal(), course(&flight).held), ("DEPA", None));
-        let path = flight
-            .deck
-            .navigation()
-            .active()
-            .unwrap()
-            .leg()
-            .leg()
-            .path();
-        assert!(!matches!(path, Path::Hold { .. }));
+    for (code, held) in [(Code::Hm, None), (Code::Fm, Some(Held::ByPlan))] {
+        let shown = [&between[..0], &between[..1], &between].map(|before| {
+            let mut flight = rounds_behind(before, code);
+            flight.deck.set_variation(Variation(|_| Some(0.0)));
+            flight.says.east_deg = Some(0.0);
+            flight.step();
+            hold(&mut flight);
+            assert_eq!(course(&flight).held, Some(Held::ByCrew));
+            flight.at = Some(LatLon::new(0.19, 0.0));
+            flight.step();
+            hold(&mut flight);
+            flight.step();
+            let navigation = flight.deck.navigation();
+            let place = navigation.active_place().unwrap();
+            assert_eq!(place, before.len() + 2, "{code:?}");
+            course(&flight)
+        });
+        assert_eq!(shown[0].held, held);
+        assert_eq!(shown, [shown[0]; 3], "{code:?}");
     }
 }
 
