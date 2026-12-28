@@ -2,10 +2,10 @@
 // Copyright (C) 2026 Fang Luo
 //! An aircraft for the simulator with the screens of this flight deck.
 //!
-//! The simulator brings a light single with mechanical dials. [`Aircraft::of_the_simulator`] takes
-//! that one out of the simulator's own library, puts a panel with three [screens](Screen) in front of
-//! the dials, and [writes](Aircraft::write_into) the result into a folder that the simulator reads at
-//! start. So this repository holds nothing of the simulator's aircraft but the licence notice of its
+//! The simulator brings a light single with a panel for each of its liveries.
+//! [`Aircraft::of_the_simulator`] takes that one out of the simulator's own library, puts three
+//! [screens](Screen) on a panel without instruments, and [writes](Aircraft::write_into) the result into a
+//! folder that the simulator reads at start. So this repository holds nothing of the simulator's aircraft but the licence notice of its
 //! airframe, and the aircraft always fits the simulator that it is built with.
 
 mod aircraft;

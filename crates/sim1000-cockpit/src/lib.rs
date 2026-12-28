@@ -16,6 +16,6 @@ mod variation;
 
 pub use beside::{Beside, NOMINAL_V, Observation, Turn};
 pub use hands::hand;
-pub use pictures::{Face, Pictures};
+pub use pictures::{Face, Frames, Pictures};
 pub use serving::{OWN_SIZE, Serving, ServingError};
 pub use variation::variation;

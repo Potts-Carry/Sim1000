@@ -45,19 +45,6 @@ pub(crate) fn run_engine(set: &mut dyn InstalledAvionics, millis: u64, rpm: f64)
     step_with(set, now, None, None, None, &with_engine(rpm));
 }
 
-/// Steps `set` at `millis` with two units that measure then and an engine that turns at `rpm`.
-pub(crate) fn fly_with_engine(
-    set: &mut Set,
-    millis: u64,
-    (lies, air): (Attitude, AirData),
-    rpm: f64,
-) {
-    let now = at(millis);
-    let lies = StampedReading::new(lies, now, SourceValidity::Valid);
-    let air = StampedReading::new(air, now, SourceValidity::Valid);
-    step_with(set, now, Some(lies), Some(air), None, &with_engine(rpm));
-}
-
 fn at(millis: u64) -> SimInstant {
     SimInstant::from_ticks_u128(u128::from(TICKS_PER_SECOND) / 1_000 * u128::from(millis))
 }

@@ -27,7 +27,13 @@ pub enum AircraftError {
         /// The file, within the package.
         path: String,
     },
-    /// The drawn model is another than the one whose dials the panel covers.
+    /// The simulator's list of controls lacks one that this aircraft takes over.
+    #[error("the simulator's light single has no control {id}")]
+    NoControl {
+        /// What the simulator calls it.
+        id: &'static str,
+    },
+    /// The drawn model is another than the one that the screens were fitted into.
     #[error(
         "the panel was made for another model of the light single: {path} has the hash {found}"
     )]

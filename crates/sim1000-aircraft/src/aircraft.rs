@@ -31,23 +31,35 @@ pub(crate) const MODEL_ROOT: &str = "usd/two_displays.usda";
 pub(crate) const EQUIPMENT: &str = "usd/c172s_airframe.usda";
 /// The simulator's airframe.
 pub(crate) const AIRFRAME: &str = "usd/c172.usdc";
-/// The simulator's cabin, with the dials.
+/// The paint of the simulator's aircraft and what is fitted on its outside.
+const SKIN: &str = "usd/c172s_skin.usdc";
+/// The simulator's cabin, with the switches below the panel and the glare shield above it.
 const CABIN: &str = "usd/c172s_detail.usdc";
+/// The panel of one of the simulator's liveries, whose bare sheet the screens stand on.
+pub(crate) const SHEET: &str = "usd/n172sp_panel.usdc";
 
-/// The model that the panel was made for: each file with its SHA-256. In another one the dials may
-/// stand elsewhere or have other names, and the panel would not cover them.
-const MODEL: [(&str, &str); 3] = [
+/// The model that the panel was made for: each file with its SHA-256. In another one the sheet and what is
+/// screwed to it may stand elsewhere, and cut through the frames of the screens.
+const MODEL: [(&str, &str); 5] = [
     (
         AIRFRAME,
         "f5904a4344cc7db3154861c291656384f277644c807c91535f703ea485a32b68",
     ),
     (
         EQUIPMENT,
-        "14635c91743150112bc56b401a49e999bdeb31d091204ca6f425b42fb2a63d38",
+        "7476c0dbcf07e3bfa54c99f44099200a1bc68de3faefeb82a641ec6f2b6ba58c",
+    ),
+    (
+        SKIN,
+        "b476826072890a8a9c9a0afeafa4a12f934fe0b008bfcc9116893b1ae2409d75",
     ),
     (
         CABIN,
-        "ef182e3ec0687a603aede0ffbcb73932b5f81bcb099e4174c2a307d791d0349d",
+        "85f4aafb3dc50fbedbd5d856d83122a3c75eb3ae138986be5a3b2c87bbab04ed",
+    ),
+    (
+        SHEET,
+        "4c2be7479390f6ee37b1d1315f4ba1753cc87f751c9e9d06b237c467dafafb01",
     ),
 ];
 
@@ -63,6 +75,8 @@ const KEPT: [&str; 6] = [
 
 /// Where the simulator looks for the places of the controls that a hand can work.
 const CONTROLS_FILE: &str = "cockpit/controls.json";
+/// What locks the controls of a parked aircraft. No layer of the simulator's model has it.
+const PARKED: &str = "usd/c172s_parked.usdc";
 
 /// Where the notice of the airframe's licence stands in the package.
 const AIRFRAME_NOTICE_FILE: &str = "notices/airframe.txt";
@@ -71,7 +85,7 @@ const AIRFRAME_NOTICE: &str = include_str!("../notices/airframe.txt");
 /// Where it is said what the package was made from.
 const ORIGIN_FILE: &str = "notices/origin.txt";
 /// The revision of the simulator that this crate is built with.
-const SIMULATOR_REVISION: &str = "092f16dd74e540660b857f6d0c895c1cd4ff925b";
+const SIMULATOR_REVISION: &str = "32648c28e76498c2acf5a6ba742a9186ad487310";
 
 /// An aircraft package that the simulator can load.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -94,14 +108,15 @@ impl Aircraft {
         let liveries = base.asset(LIVERY_CATALOG_ASSET);
         let liveries: Value = serde_json::from_slice(liveries.ok_or(AircraftError::NoLiveries)?)?;
         let own_liveries = livery::catalog(&liveries).ok_or(AircraftError::NoLiveries)?;
+        let controls = base
+            .asset(CONTROLS_FILE)
+            .ok_or_else(missing(CONTROLS_FILE))?;
+        let controls = panel::manifest(&serde_json::from_slice(controls)?)?;
 
         let mut files = kept_files(&base, &livery::texts(&liveries))?;
         for (path, bytes) in [
             (MODEL_ROOT, panel::layer().into_bytes()),
-            (
-                CONTROLS_FILE,
-                serde_json::to_vec_pretty(&panel::manifest())?,
-            ),
+            (CONTROLS_FILE, serde_json::to_vec_pretty(&controls)?),
             (
                 LIVERY_CATALOG_ASSET,
                 serde_json::to_vec_pretty(&own_liveries)?,
@@ -118,8 +133,6 @@ impl Aircraft {
         ID.clone_into(&mut manifest.id);
         NAME.clone_into(&mut manifest.name);
         env!("CARGO_PKG_VERSION").clone_into(&mut manifest.version);
-        // With an instrument pack the simulator refuses live screens.
-        manifest.instrument_pack = None;
         manifest.assets = files
             .iter()
             .map(|(path, bytes)| (path.clone(), digest(bytes)))
@@ -163,22 +176,22 @@ impl Aircraft {
     }
 }
 
-/// The files of `base` that the aircraft keeps. Those that its list of liveries names among its
-/// `texts` are left out, and anything beyond that is an error.
+/// The files of `base` that the aircraft keeps. Left out are [`PARKED`], the list of the controls, which has
+/// one of our own in its place, and the files that the list of liveries names among its `texts`. Anything
+/// beyond that is an error.
 fn kept_files(
     base: &LoadedSyspack,
     texts: &[&str],
 ) -> Result<BTreeMap<String, Vec<u8>>, AircraftError> {
     let mut files = BTreeMap::new();
     for path in MODEL.map(|(path, _)| path).into_iter().chain(KEPT) {
-        let bytes = base.asset(path).ok_or_else(|| AircraftError::Missing {
-            path: path.to_owned(),
-        })?;
+        let bytes = base.asset(path).ok_or_else(missing(path))?;
         files.insert(path.to_owned(), bytes.to_vec());
     }
     for (path, stated) in &base.manifest().assets {
-        let livery = path == LIVERY_CATALOG_ASSET || texts.contains(&path.as_str());
-        if !livery && !files.contains_key(path) {
+        let left_out = [PARKED, CONTROLS_FILE, LIVERY_CATALOG_ASSET].contains(&path.as_str())
+            || texts.contains(&path.as_str());
+        if !left_out && !files.contains_key(path) {
             return Err(AircraftError::Unknown { path: path.clone() });
         }
         let known = MODEL.iter().find(|(name, _)| name == path);
@@ -207,13 +220,21 @@ fn origin() -> String {
         "Made by sim1000-aircraft {} from the light single of the simulator Simulate,\n\
          https://github.com/SokolySystems/Simulate at revision\n\
          {SIMULATOR_REVISION}.\n\n\
-         Changed: a panel with three screens, keys and knobs stands in front of the dials, which are\n\
-         switched off;\n\
-         the liveries are replaced by a plain one; the name and the list of files are new.\n\n\
+         Changed: on the sheet of the panel stand three screens with keys and knobs, and no dials or\n\
+         radios;\n\
+         the liveries are replaced by a plain one; the name, the list of the controls and that of the\n\
+         files are new.\n\n\
          Licence: AGPL-3.0-or-later, as that of the simulator, https://www.gnu.org/licenses/agpl-3.0.\n\
          {AIRFRAME} has a licence of its own, see {AIRFRAME_NOTICE_FILE}.\n",
         env!("CARGO_PKG_VERSION"),
     )
+}
+
+/// The error for a file that the simulator's aircraft lacks.
+fn missing(path: &str) -> impl FnOnce() -> AircraftError {
+    || AircraftError::Missing {
+        path: path.to_owned(),
+    }
 }
 
 /// The error for a file or folder that could not be written.

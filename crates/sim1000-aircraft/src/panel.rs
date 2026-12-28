@@ -2,10 +2,11 @@
 // Copyright (C) 2026 Fang Luo
 //! The panel with the screens, as a layer over the simulator's model.
 //!
-//! Lengths are metres in the frame of that model: x to the right, y forward, z up. The dials and radios
-//! that it switches off leave their cases behind, which are one piece with the rest of the panel, so a
-//! cover stands in front of them. The keys and knobs on the bezels of the displays are parts of their own,
-//! which the simulator moves.
+//! Lengths are metres in the frame of that model: x to the right, y forward, z up. Below this layer the
+//! cabin has everything but the sheet of its panel and what stands on that, which each livery of the
+//! simulator brings along. Ours takes the sheet of one of them, which has no holes for instruments, and
+//! nothing else of it. The keys and knobs on the bezels of the displays are parts of their own, which the
+//! simulator moves.
 
 mod controls;
 mod mesh;
@@ -13,17 +14,15 @@ mod mesh;
 mod tests;
 mod words;
 
-use crate::aircraft::{AIRFRAME, EQUIPMENT};
+use crate::aircraft::{AIRFRAME, EQUIPMENT, SHEET};
 use crate::{FLIGHT_DISPLAY, MULTI_FUNCTION_DISPLAY, STANDBY_INSTRUMENT, Screen};
 pub(crate) use controls::manifest;
 use mesh::{Edge, Mesh};
 
-/// The front of the cover, some millimetres nearer to the crew than the foremost knob behind it.
-const FRONT: f64 = 0.556;
-/// Its back, at the simulator's panel.
-const BACK: f64 = 0.606;
-/// The front of the frames around the screens.
-const FRAME_FRONT: f64 = 0.552;
+/// The front of the frames around the screens, nearer to the crew than any screw behind them.
+const FRAME_FRONT: f64 = 0.664;
+/// Their back, within the sheet, which leans and has folds.
+const BACK: f64 = 0.677;
 /// How far a frame reaches beyond its screen: to the left, to the right, below and above. That of the
 /// standby instrument is the same all round.
 const FRAME: [f64; 4] = [0.012; 4];
@@ -32,28 +31,7 @@ const FRAME: [f64; 4] = [0.012; 4];
 const BEZEL: [f64; 4] = [0.0395, 0.0395, 0.02, 0.0105];
 /// The screens, close behind the front of their frames: those who sit above look over the upper edge, and
 /// a screen that lay deeper would lose its first line there.
-const GLASS: f64 = 0.5523;
-/// The upper edge of the simulator's panel, x and z from left to right. The glare shield follows it.
-const TOP: [[f64; 2]; 8] = [
-    [-0.473, 0.243],
-    [-0.438, 0.296],
-    [-0.369, 0.328],
-    [-0.258, 0.354],
-    [-0.144, 0.364],
-    [0.0, 0.368],
-    [0.144, 0.364],
-    [0.258, 0.354],
-];
-/// How far the cover stays below that edge.
-const BELOW_TOP: f64 = 0.006;
-/// The parts of the cover from left to right: from x, to x, and the lower edge. The one in the middle
-/// leaves room for the shaft of the pilot's wheel.
-const COVER: [[f64; 3]; 3] = [
-    [-0.455, -0.262, 0.06],
-    [-0.262, -0.202, 0.08],
-    [-0.202, 0.21, 0.028],
-];
-
+const GLASS: f64 = 0.6643;
 /// A screen and where it is.
 struct Place {
     screen: Screen,
@@ -65,23 +43,25 @@ struct Place {
     frame: [f64; 4],
 }
 
-/// Where the screens are.
+/// Where the screens are: a frame covers a screw of the sheet whole or leaves it free. The two displays stand
+/// below the edge of the glare shield, and the standby instrument between the shaft of the pilot's wheel and
+/// its right grip, where the crew sees it.
 const PLACES: [Place; 3] = [
     Place {
         screen: FLIGHT_DISPLAY,
-        middle: [-0.232, 0.227],
+        middle: [-0.232, 0.341],
         width: 0.2112,
         frame: BEZEL,
     },
     Place {
         screen: MULTI_FUNCTION_DISPLAY,
-        middle: [0.0612, 0.227],
+        middle: [0.0612, 0.341],
         width: 0.2112,
         frame: BEZEL,
     },
     Place {
         screen: STANDBY_INSTRUMENT,
-        middle: [-0.0937, 0.078],
+        middle: [-0.151, 0.1851],
         width: 0.072,
         frame: FRAME,
     },
@@ -110,37 +90,6 @@ impl Place {
     }
 }
 
-/// The height at which the cover ends at `x`.
-fn top(x: f64) -> f64 {
-    let next = TOP.iter().skip(1);
-    let height = TOP.iter().zip(next).find_map(|(&[x0, z0], &[x1, z1])| {
-        (x0..=x1)
-            .contains(&x)
-            .then_some(z0 + (z1 - z0) * (x - x0) / (x1 - x0))
-    });
-    // The cover does not reach beyond the edge, so there is a height for each of its places.
-    height.unwrap_or(0.0) - BELOW_TOP
-}
-
-/// The cover, in slabs between the bends of its edges.
-fn cover() -> Mesh {
-    let mut mesh = Mesh::default();
-    for [from, to, bottom] in COVER {
-        let edge = |x| Edge {
-            x,
-            bottom,
-            top: top(x),
-        };
-        let bends = TOP.iter().map(|[x, _]| *x);
-        let mut left = from;
-        for right in bends.filter(|x| from < *x && *x < to).chain([to]) {
-            mesh.slab([edge(left), edge(right)], [FRONT, BACK]);
-            left = right;
-        }
-    }
-    mesh
-}
-
 /// The frames around the screens.
 fn frames() -> Mesh {
     let mut mesh = Mesh::default();
@@ -153,7 +102,7 @@ fn frames() -> Mesh {
             ([outer_left, left], [bottom, top]),
             ([right, outer_right], [bottom, top]),
         ] {
-            mesh.slab(sides.map(|x| Edge { x, bottom, top }), [FRAME_FRONT, FRONT]);
+            mesh.slab(sides.map(|x| Edge { x, bottom, top }), [FRAME_FRONT, BACK]);
         }
     }
     mesh
@@ -229,18 +178,20 @@ fn material(name: &str, gray: f64, roughness: f64) -> String {
     )
 }
 
-/// The layer: the simulator's model with the dials, radios and placards switched off, and the panel.
+/// The layer: the simulator's model with a bare sheet for a panel, and the screens on it.
+///
+/// What a layer refers to brings no material from outside of itself, so the sheet gets those of the cabin,
+/// which have the same names.
 pub(crate) fn layer() -> String {
-    let [equipment, airframe] = [EQUIPMENT, AIRFRAME].map(|path| path.trim_start_matches("usd/"));
+    let [equipment, airframe, sheet] =
+        [EQUIPMENT, AIRFRAME, SHEET].map(|path| path.trim_start_matches("usd/"));
     let materials = [
-        material("MatTwoDisplaysCover", 0.16, 0.6),
         material("MatTwoDisplaysFrame", 0.03, 0.45),
         material("MatTwoDisplaysGlass", 0.005, 0.1),
         material(controls::MATERIAL, 0.09, 0.5),
         material(words::MATERIAL, 0.75, 0.6),
     ]
     .concat();
-    let cover = fixed("Cover", "MatTwoDisplaysCover", &cover());
     let frames = fixed("Frames", "MatTwoDisplaysFrame", &frames());
     let screens: String = PLACES.iter().map(screen).collect();
     let controls = controls::models();
@@ -262,24 +213,22 @@ over "Cabin"
 {{
 over "InstrumentPanel"
 {{
-over "Instruments" (
-    active = false
+def "Fascia" (
+    prepend references = @{sheet}@</C172/Cabin/InstrumentPanel/Fascia>
 )
 {{
+over "Panel"
+{{
+    rel material:binding = </C172/Materials/MatPanel>
 }}
-over "Radios" (
-    active = false
-)
+over "Shroud"
 {{
+    rel material:binding = </C172/Materials/MatShroud>
 }}
-over "Placards" (
-    active = false
-)
-{{
 }}
 def Xform "TwoDisplays"
 {{
-{cover}{frames}{screens}{controls}}}
+{frames}{screens}{controls}}}
 }}
 }}
 }}

@@ -10,25 +10,23 @@ publish.workspace = true
 
 [dependencies]
 avionics-base = { workspace = true }
+avionics-screens = { workspace = true }
 avionics-simulate = { workspace = true }
 cockpit-link = { workspace = true }
-pollster = "0.4"
 sim-avionics-bay = { workspace = true }
 sim-avionics-panel = { workspace = true }
 sim-core = { workspace = true }
-sim-glass = { workspace = true }
 sim-glass-screen = { workspace = true }
-sim-glass-view = { workspace = true }
 sim-render = { workspace = true }
 sim1000 = { path = "../sim1000" }
 sim1000-avionics = { path = "../sim1000-avionics" }
 sim1000-cockpit = { path = "../sim1000-cockpit" }
-thiserror = "2"
 tracing = "0.1.44"
 wgpu = "30.0.1"
 
 [dev-dependencies]
 glam = "0.33"
+pollster = "0.4"
 serde_json = "1"
 sim-aircraft-systems = { workspace = true }
 sim-atmosphere = { workspace = true }
