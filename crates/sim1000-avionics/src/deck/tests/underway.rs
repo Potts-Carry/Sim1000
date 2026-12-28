@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 mod activate_past_end;
 mod compass;
+mod data_bar;
 mod held;
 mod let_go;
 mod phases;

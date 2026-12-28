@@ -22,9 +22,9 @@ fn with(speed: Reading<Knots>, track: f64) -> MultiFunctionDisplay {
     MultiFunctionDisplay {
         data: [
             Datum::GroundSpeed(speed),
-            Datum::DesiredTrack(Reading::default()),
+            Datum::DesiredTrack(None),
             Datum::Track(is(track)),
-            Datum::TimeEnroute,
+            Datum::TimeEnroute(None),
         ],
         ..MultiFunctionDisplay::default()
     }
@@ -44,6 +44,34 @@ fn four_fields_stand_from_left_to_right_with_lines_for_what_is_not_known() {
     let [_, figures, _] = told(&MultiFunctionDisplay::default());
     let unknown = ["___", "KT", "___\u{b0}", "___\u{b0}", "__:__"];
     assert_eq!(words(&figures), unknown);
+}
+
+/// As in 02177-03b#fig-5-5. The largest unit has two figures.
+///
+/// [2: MAP-045, MAP-050]
+#[test]
+fn course_and_time_of_the_leg_stand_in_their_fields() {
+    let figures = |course: u16, seconds: u64| {
+        let mut shown = with(is(260.0), 288.0);
+        shown.data[1] = Datum::DesiredTrack(Some(course));
+        shown.data[3] = Datum::TimeEnroute(Some(Duration::from_secs(seconds)));
+        let [_, figures, _] = told(&shown);
+        words(&figures).join(" ")
+    };
+    assert_eq!(figures(288, 98), "260 KT 288\u{b0} 288\u{b0} 01:38");
+    for (seconds, time) in [
+        (0, "00:00"),
+        (3_599, "59:59"),
+        (3_600, "01+00"),
+        (3_779, "01+02"),
+        (359_999, "99+59"),
+    ] {
+        let all = figures(5, seconds);
+        assert!(
+            all.ends_with(&format!("005\u{b0} 288\u{b0} {time}")),
+            "{all}"
+        );
+    }
 }
 
 #[test]

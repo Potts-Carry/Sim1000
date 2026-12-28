@@ -198,7 +198,8 @@ impl MultiFunctionUnit {
             match datum {
                 Datum::GroundSpeed(speed) => *speed = ground_speed,
                 Datum::Track(shown) => *shown = track,
-                Datum::DesiredTrack(_) | Datum::TimeEnroute => {}
+                // Those are of the plan.
+                Datum::DesiredTrack(_) | Datum::TimeEnroute(_) => {}
             }
         }
     }
@@ -298,6 +299,7 @@ impl MultiFunctionUnit {
         }
         let list = || PlanList::now(counted, readings, now, &self.plan);
         self.shown.plan = (self.shown.page == ACTIVE_PLAN).then(list);
+        data_bar::follow(&mut self.shown.data, now, readings, &counted.plan);
     }
 
     /// Presses the key that takes back: a menu closes, and otherwise what is entered at the cursor goes.
@@ -463,6 +465,7 @@ const fn is_installed(_option: &str) -> bool {
     false
 }
 
+mod data_bar;
 mod paging;
 #[cfg(test)]
 mod tests;

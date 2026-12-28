@@ -5,6 +5,8 @@
 //! Places and sizes are derived: measured in 02177-03b#fig-5-3 and #fig-5-5, in which a pixel is a unit,
 //! to about half a unit.
 
+use std::time::Duration;
+
 use glass_instruments::whole_degrees;
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::multi_function_display::{Datum, MultiFunctionDisplay};
@@ -53,8 +55,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &MultiFunctionDisplay) {
 /// The name of a field, its figures and their unit. In the place of figures that are not known there
 /// are lines.
 fn written(datum: &Datum) -> (&'static str, String, &'static str) {
-    let degrees = |bearing: Option<f64>| {
-        let degrees = bearing.and_then(|bearing| whole_degrees(bearing as f32));
+    let degrees = |degrees: Option<u16>| {
         degrees.map_or_else(
             || "___\u{b0}".to_owned(),
             |degrees| format!("{degrees:03}\u{b0}"),
@@ -67,9 +68,31 @@ fn written(datum: &Datum) -> (&'static str, String, &'static str) {
             let figures = known.map_or_else(|| "___".to_owned(), |knots| format!("{knots:.0}"));
             ("GS", figures, "KT")
         }
-        Datum::DesiredTrack(track) => ("DTK", degrees(track.valid().map(|track| track.0)), ""),
-        Datum::Track(track) => ("TRK", degrees(track.valid().map(|track| track.0)), ""),
-        Datum::TimeEnroute => ("ETE", "__:__".to_owned(), ""),
+        Datum::DesiredTrack(course) => ("DTK", degrees(*course), ""),
+        Datum::Track(track) => {
+            let known = track.valid();
+            (
+                "TRK",
+                degrees(known.and_then(|track| whole_degrees(track.0 as f32))),
+                "",
+            )
+        }
+        Datum::TimeEnroute(time) => {
+            let figures = time.map_or_else(|| "__:__".to_owned(), hours_or_minutes);
+            ("ETE", figures, "")
+        }
+    }
+}
+
+/// Hours and minutes, and below an hour minutes and seconds. The guide says so of the page for planning a trip,
+/// 02177-03b#s5-7-trip-statistics; that it is the same here is assumed, and that nothing is rounded up.
+fn hours_or_minutes(time: Duration) -> String {
+    let seconds = time.as_secs();
+    let (minutes, hours) = (seconds / 60, seconds / 3_600);
+    if hours == 0 {
+        format!("{minutes:02}:{:02}", seconds % 60)
+    } else {
+        format!("{hours:02}+{:02}", minutes % 60)
     }
 }
 

@@ -4,6 +4,8 @@
 //!
 //! As with the flight display, its unit works this out, and whoever draws the screen has this alone.
 
+use core::time::Duration;
+
 use avionics_base::readings::{Bearing, Knots, Reading};
 
 use crate::engine_strip::EngineStrip;
@@ -26,12 +28,12 @@ pub const PLAN_LINES: usize = 10;
 pub enum Datum {
     /// The speed over the ground.
     GroundSpeed(Reading<Knots>),
-    /// The track that leads along the plan, from magnetic north.
-    DesiredTrack(Reading<Bearing>),
+    /// The course of the active leg in whole degrees from 1 to 360 from magnetic north, as the compass has it.
+    DesiredTrack(Option<u16>),
     /// The track over the ground, from magnetic north.
     Track(Reading<Bearing>),
-    /// The time to the next waypoint. Nothing here knows a plan yet, so it is never known.
-    TimeEnroute,
+    /// The time to the end of the active leg.
+    TimeEnroute(Option<Duration>),
 }
 
 /// The names of the pages in the group that is chosen, from the top.
@@ -77,9 +79,9 @@ impl Default for MultiFunctionDisplay {
             engine: EngineStrip::default(),
             data: [
                 Datum::GroundSpeed(Reading::default()),
-                Datum::DesiredTrack(Reading::default()),
+                Datum::DesiredTrack(None),
                 Datum::Track(Reading::default()),
-                Datum::TimeEnroute,
+                Datum::TimeEnroute(None),
             ],
             group: Group::Map,
             page: "",
