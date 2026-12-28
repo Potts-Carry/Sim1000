@@ -123,10 +123,13 @@ impl Shared {
                 within(now, *at, if is_there { ON_ITS_WAY } else { PATIENCE })
             })
         });
-        if let Some(set) = self.set()
-            && set.code != Code::VISUAL
+        if let Some(says) = says
+            && says.code != Code::VISUAL
+            && self
+                .asked
+                .is_none_or(|(asked, _)| asked.code.is_none() || asked.code == Some(says.code))
         {
-            self.before = Some(set.code);
+            self.before = Some(says.code);
         }
         let answers = self.answers();
         let identifies = |since: &Time| answers && within(now, *since, IDENTIFIES);
@@ -153,9 +156,6 @@ impl Shared {
     }
 
     fn ask_code(&mut self, now: Time, code: Code) {
-        if code != Code::VISUAL {
-            self.before = Some(code);
-        }
         let code = Some(code);
         self.ask(now, Fields { code, mode: None });
     }

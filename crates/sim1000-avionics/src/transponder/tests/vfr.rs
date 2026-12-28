@@ -54,3 +54,53 @@ fn visual_tracks_pending_code_and_reverts_when_transponder_refuses() {
     flight.press(&[VFR]);
     assert_eq!(flight.codes(), [0o4521]);
 }
+
+/// Refusing a newly entered code while the transponder reports 1200 (with or without a prior
+/// code), or rewinding before confirmation, must not overwrite the remembered non-visual code.
+///
+/// [2: CNS-132]
+#[test]
+fn refused_or_rewound_code_on_visual_does_not_overwrite_former_code() {
+    let mut fresh = Flight {
+        deck: Deck::default(),
+        events: Events::new(),
+        now: Time::START,
+        has: readings::Transponder {
+            code: Reading::told(Code::VISUAL),
+            mode: Reading::told(Mode::Altitude),
+            ..readings::Transponder::default()
+        },
+        on_ground: Reading::told(false),
+        obeys: false,
+        volts: 28.0,
+        asked: Vec::new(),
+    };
+    fresh.press(&[]);
+    fresh.digits(&[5, 5, 5, 5]);
+    fresh.wait(TAKES_EFFECT + PATIENCE + STEP);
+    fresh.asked.clear();
+    fresh.press(&[BACK, VFR]);
+    assert_eq!(fresh.asked, []);
+
+    let mut prior = Flight::new();
+    prior.press(&[XPDR, VFR]);
+    prior.obeys = false;
+    prior.press(&[CODE, digit(5), digit(5), digit(5), digit(5)]);
+    prior.wait(TAKES_EFFECT + PATIENCE + STEP);
+    prior.asked.clear();
+    prior.press(&[BACK, VFR]);
+    assert_eq!(prior.codes(), [0o4521]);
+
+    let mut rewound = Flight::new();
+    rewound.press(&[XPDR, VFR]);
+    rewound.obeys = false;
+    rewound.press(&[CODE, digit(5), digit(5), digit(5), digit(5)]);
+    rewound.wait(TAKES_EFFECT);
+    let event = rewound
+        .events
+        .happen(rewound.now, Of::Deck, Happening::Rewind);
+    rewound.deck.hear(&event).unwrap();
+    rewound.asked.clear();
+    rewound.press(&[BACK, VFR]);
+    assert_eq!(rewound.codes(), [0o4521]);
+}
