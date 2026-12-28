@@ -275,52 +275,6 @@ impl FlightUnit {
         self.plan.open_menu(counted.plan.navigation())
     }
 
-    /// Works the window that is open at the lower right, of which there is one at a time or none: the others
-    /// do nothing then.
-    fn work_window(&mut self, act: Act, now: Time, readings: &Readings<'_>, counted: &mut Counted) {
-        let utility = &mut counted.utility;
-        match act {
-            Act::LargeFms(clicks) => {
-                self.plan.large(clicks, counted.plan.navigation());
-                self.references.go(clicks, utility);
-                self.alerts.turn(clicks, utility.messages());
-            }
-            Act::SmallFms(clicks) => {
-                self.plan.small(clicks, counted.plan.navigation());
-                self.references.turn(clicks, utility);
-                self.alerts.turn(clicks, utility.messages());
-            }
-            Act::Enter => {
-                self.references.enter(utility);
-                let here = Here {
-                    at: here(readings, now),
-                };
-                self.plan
-                    .enter(&mut counted.points, &mut counted.plan, here);
-            }
-            // That it closes the one of the plan where it has nothing else to do there is assumed.
-            Act::Clear => {
-                self.references.clear();
-                if !self.plan.clear(counted.plan.navigation()) {
-                    self.plan.leave();
-                }
-            }
-            // Pressed again it closes the window. Basis: assumed, as with the softkeys of the others.
-            Act::FlightPlan => {
-                let opens = !self.plan.has_cursor() && !self.shown.is_unusual;
-                self.close_windows();
-                if opens {
-                    self.plan.open();
-                }
-            }
-            Act::PushFms => {
-                self.references.close_menu();
-                self.plan.close_menu();
-            }
-            _ => {}
-        }
-    }
-
     fn read(&mut self, now: Time, readings: &Readings<'_>, plan: &crate::flight_plan::FlightPlan) {
         let shown = &mut self.shown;
         shown.attitude = first(readings.attitude, UnitKind::Attitude, now);
@@ -360,13 +314,6 @@ impl FlightUnit {
     /// Goes on with what needs to see every step of the deck.
     pub(crate) fn follow(&mut self, tick: &Tick, readings: &Readings<'_>) {
         self.shown.airspeed_trend = self.trend.step(tick, readings.air);
-    }
-
-    /// Closes whichever window of the lower right corner is open.
-    fn close_windows(&mut self) {
-        self.alerts.close();
-        self.references.close();
-        self.plan.leave();
     }
 
     /// Shows where the flight plan of the deck leads, and the plan itself if its window is open.
@@ -490,3 +437,4 @@ mod keys;
 mod readout;
 #[cfg(test)]
 mod tests;
+mod windows;
