@@ -161,7 +161,7 @@ fn leg(canvas: &mut Canvas<'_>, places: &Places, y: f32, point: &Point, is_lit: 
 }
 
 /// A distance in nautical miles: with tenths below a hundred.
-fn distance(nm: f64) -> String {
+pub(crate) fn distance(nm: f64) -> String {
     // What would be rounded to a hundred has no tenths either.
     if nm < 99.95 {
         format!("{nm:.1}")

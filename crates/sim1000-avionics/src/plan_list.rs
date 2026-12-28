@@ -16,6 +16,7 @@ use crate::engine_strip::{Counted, is_dark};
 use crate::flight_plan::{FlightPlan, Navigation, Variation};
 use crate::menu::Menu;
 use crate::plan_work::{PlanWindow, PlanWork, Spot};
+use crate::unit::variation;
 use crate::user_page::here;
 
 /// How the leg to a point is flown.
@@ -176,8 +177,9 @@ impl<const LINES: usize> PlanList<LINES> {
             at: here(readings, now),
         };
         let (cursor, is_dark) = (work.spot(counted.plan.navigation()), is_dark(now));
+        let east = variation(readings, now).valid();
         Self {
-            window: work.window(&counted.points, is_dark),
+            window: work.window(&counted.points, (here, east), is_dark),
             menu: work.menu(),
             ..Self::of(&counted.plan, here, cursor, is_dark)
         }

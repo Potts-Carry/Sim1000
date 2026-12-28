@@ -4,7 +4,7 @@
 //!
 //! Not here yet: the kinds of legs that have a symbol of their own, and the messages of the flight plan.
 
-use avionics_base::earth::wrap_360;
+use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::legs::Path;
 use avionics_base::memory::Ident;
 use avionics_base::readings::{Bearing, Degrees};
@@ -32,6 +32,22 @@ pub struct Ahead {
     pub bearing: Option<Bearing>,
 }
 
+impl Ahead {
+    /// Straight to a `place` with the aircraft `here`, where magnetic north lies `east` of true north.
+    pub(crate) fn straight(place: LatLon, here: Here, east: Option<Degrees>) -> Self {
+        let bearing = here.at.map(|at| at.course_deg(place)).zip(east);
+        Self {
+            distance_nm: here.at.map(|at| at.distance_nm(place)),
+            bearing: bearing.map(|(deg, east)| from_magnetic(deg, east)),
+        }
+    }
+}
+
+/// A bearing from true north as one from magnetic north.
+fn from_magnetic(deg: f64, east: Degrees) -> Bearing {
+    Bearing(wrap_360(deg - east.0))
+}
+
 /// What the box shows. The default is a flight without a plan.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct NavigationStatus {
@@ -53,7 +69,7 @@ impl NavigationStatus {
             leg: selected(plan).or_else(|| leg(navigation)),
             ahead: Ahead {
                 distance_nm: figures.nm,
-                bearing: bearing.map(|(deg, east)| Bearing(wrap_360(deg - east.0))),
+                bearing: bearing.map(|(deg, east)| from_magnetic(deg, east)),
             },
             dead_reckoning: false,
         }
