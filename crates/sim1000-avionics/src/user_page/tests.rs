@@ -5,7 +5,9 @@ extern crate std;
 use std::string::String;
 use std::vec::Vec;
 
-use avionics_base::readings::{Display as Report, Message, Position, Quantity, Range, Reading};
+use avionics_base::readings::{
+    Airframe, Display as Report, Message, Position, Quantity, Range, Reading,
+};
 use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::STEP;
 
@@ -16,6 +18,7 @@ use crate::unit::Act;
 
 mod cursor_ident;
 mod make_failure;
+mod offers;
 
 const HERE: LatLon = LatLon::new(39.1, -94.6);
 
@@ -24,6 +27,7 @@ struct Tried {
     work: Work,
     points: UserPoints,
     here: Option<LatLon>,
+    is_on_ground: bool,
 }
 
 fn ident(name: &str) -> Ident {
@@ -39,12 +43,17 @@ impl Tried {
         }
         let mut work = Work::default();
         work.push();
-        let here = Some(HERE);
-        Self { work, points, here }
+        Self {
+            work,
+            points,
+            here: Some(HERE),
+            is_on_ground: true,
+        }
     }
 
     fn enter(&mut self) {
-        self.work.enter(&mut self.points, self.here);
+        self.work
+            .enter(&mut self.points, self.here, self.is_on_ground);
     }
 
     fn large(&mut self, clicks: i8) {
@@ -179,7 +188,6 @@ fn a_waypoint_can_be_chosen_from_the_list() {
     assert_eq!(tried.chosen().as_deref(), Some("C"));
 }
 
-/// [2: WPT-101]
 #[test]
 fn the_key_that_takes_back_asks_and_deletes() {
     let mut tried = Tried::with(&["A", "B", "C"]);
@@ -245,8 +253,17 @@ struct Whole(Deck, Time);
 impl Whole {
     /// One step with this supply of both displays, in which the crew does `act`.
     fn step(&mut self, volts: f64, act: Option<Act>) {
+        self.step_told(volts, act, Reading::no_data());
+    }
+
+    /// The same, in which the airframe tells whether it stands `on_ground`.
+    fn step_told(&mut self, volts: f64, act: Option<Act>, on_ground: Reading<bool>) {
         let now = self.1.after(STEP);
         self.1 = now;
+        let airframe = Airframe {
+            on_ground,
+            ..Airframe::default()
+        };
         let place = Position {
             latitude: number(HERE.lat_deg),
             longitude: number(HERE.lon_deg),
@@ -268,6 +285,7 @@ impl Whole {
         let readings = Readings {
             position: &position,
             displays: &displays,
+            airframe: Some(Message::measured(now, UnitKind::Airframe, 1, airframe)),
             ..Readings::NONE
         };
         let hand = act.map(|act| Hand {

@@ -3,6 +3,7 @@
 # a page without a line has no options. option: its label.
 # Not here: what needs equipment that no aircraft of ours has, and two options of the active flight plan that
 # the figure does not show, so that their place is not known: FPL-134 and FPL-147.
+# The place of those of the user waypoints is assumed: it is the order in which the guide names them.
 # The sign of the direct-to that belongs to `VNV` is drawn.
 rows	group	page	option
 MAP-074 MAP-075	Map	Navigation Map	Map Settings
@@ -10,6 +11,10 @@ MAP-075 MAP-195	Map	Navigation Map	Declutter (Current Detail All)
 MAP-075 MAP-108	Map	Navigation Map	Measure Bearing/Distance
 MAP-075 SYS-308	Map	Navigation Map	Chart Mode On
 MAP-075	Map	Navigation Map	Show VSD
+WPT-092	WPT	User Waypoint Information	Create New User Waypoint
+WPT-100	WPT	User Waypoint Information	Waypoint Setup
+WPT-101	WPT	User Waypoint Information	Delete User Waypoint
+WPT-102	WPT	User Waypoint Information	Delete All User Waypoints
 SYS-359	Aux	Utility	Reset Flight Timer
 SYS-361	Aux	Utility	Reset Departure Time
 SYS-363	Aux	Utility	Reset Trip ODOM/AVG GS

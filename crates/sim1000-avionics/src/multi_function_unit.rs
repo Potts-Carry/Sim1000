@@ -24,7 +24,7 @@ use crate::softkeys::{Display, Key, Kind, TOP};
 use crate::totalizer::Entry;
 use crate::tuning::Tuning;
 use crate::unit::{Act, track};
-use crate::user_page::{Work, here};
+use crate::user_page::{Work, here, is_on_ground};
 use crate::utility::{Cursor, Reset, Utility, UtilityPage};
 
 /// How long the window of the page groups stays after the last click. The crew will choose from two to
@@ -130,7 +130,7 @@ impl MultiFunctionUnit {
             Act::Softkey(slot) => self.press(slot, now, counted),
             Act::LargeFms(clicks) => self.turn_large(clicks, now, counted),
             Act::SmallFms(clicks) => self.turn_small(clicks, now, counted),
-            Act::Menu => self.open_menu(counted),
+            Act::Menu => self.open_menu(now, readings, counted),
             Act::Clear => {
                 self.clear(now, counted);
                 Ok(())
@@ -343,8 +343,17 @@ impl MultiFunctionUnit {
 
     /// Confirms: the option that is highlighted, whose menu closes, or what is entered at the cursor.
     fn enter(&mut self, now: Time, readings: &Readings<'_>, counted: &mut Counted) {
+        let (at, on_ground) = (here(readings, now), is_on_ground(readings, now));
         if let Some(menu) = &self.shown.menu {
             let chosen = menu.chosen();
+            if self.shown.page == USER_POINTS {
+                let offer = |label| self.user.offers(label, &counted.points, on_ground);
+                if let Some(offer) = chosen.and_then(offer) {
+                    self.user.take(offer);
+                    self.shown.menu = None;
+                }
+                return;
+            }
             if let Some(reset) = chosen.and_then(Reset::of) {
                 counted.utility.reset(reset, now);
                 self.shown.menu = None;
@@ -357,13 +366,10 @@ impl MultiFunctionUnit {
         } else if let Some(cursor) = &mut self.cursor {
             cursor.enter(&mut counted.utility);
         } else if self.plan.is_working() {
-            let here = Here {
-                at: here(readings, now),
-            };
             self.plan
-                .enter(&mut counted.points, &mut counted.plan, here);
+                .enter(&mut counted.points, &mut counted.plan, Here { at });
         } else {
-            self.user.enter(&mut counted.points, here(readings, now));
+            self.user.enter(&mut counted.points, at, on_ground);
         }
     }
 
@@ -411,12 +417,24 @@ impl MultiFunctionUnit {
     }
 
     /// Opens the menu of the page. One that is open stays as it is.
-    fn open_menu(&mut self, counted: &Counted) -> Result<(), DeckError> {
+    fn open_menu(
+        &mut self,
+        now: Time,
+        readings: &Readings<'_>,
+        counted: &Counted,
+    ) -> Result<(), DeckError> {
         if self.shown.menu.is_none() {
             let (group, page) = (self.shown.group.name(), self.shown.page);
             let navigation = counted.plan.navigation();
             let spot = self.plan.spot(navigation);
+            let on_ground = is_on_ground(readings, now);
             let is_available = |label: &str| {
+                if page == USER_POINTS {
+                    return self
+                        .user
+                        .offers(label, &counted.points, on_ground)
+                        .is_some();
+                }
                 let option = PlanOption::of(label, spot);
                 Reset::of(label).is_some()
                     || option.is_some_and(|option| option.is_available(navigation))

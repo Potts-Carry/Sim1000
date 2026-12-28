@@ -3,15 +3,19 @@
 //! The page with the waypoints that the crew has made: what is chosen and entered there.
 //!
 //! Not here yet: the entry of a place and of a comment, another name for one that is there, the kinds of
-//! reference that need a waypoint of a database, the softkeys and the menu.
+//! reference that need a waypoint of a database, and the softkeys.
 
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
 use avionics_base::readings::{Readings, UnitKind};
 use avionics_base::time::Time;
 
+pub(crate) use offers::is_on_ground;
+
 use crate::unit::told;
 use crate::user_points::{LETTERS, MakeError, UserPoint, UserPoints};
+
+mod offers;
 
 /// How many lines of the list the page shows.
 pub const LINES: usize = 8;
@@ -40,6 +44,8 @@ pub enum Question {
     Make(Ident),
     /// Whether to delete it.
     Delete(Ident),
+    /// Whether to delete all of them.
+    DeleteAll,
 }
 
 /// Why creating a user waypoint failed.
@@ -147,6 +153,8 @@ enum WorkField {
 struct WorkCursor {
     field: WorkField,
     entry: Option<Entry>,
+    /// The entry was begun with the option for a new waypoint, of which nothing more is asked.
+    is_new: bool,
 }
 
 fn resolve_listed(points: &UserPoints, ident: Ident) -> Option<usize> {
@@ -249,6 +257,7 @@ impl Work {
         if let Some(cursor) = &mut self.cursor
             && cursor.field == WorkField::Name
         {
+            cursor.is_new &= cursor.entry.is_some();
             cursor.entry.get_or_insert(first).turn(clicks);
         }
     }
@@ -267,13 +276,19 @@ impl Work {
     }
 
     /// Confirms what is highlighted, with the aircraft `here`. A new waypoint is where the aircraft is; while
-    /// that is not known none is made, which is assumed.
-    pub(crate) fn enter(&mut self, points: &mut UserPoints, here: Option<LatLon>) {
+    /// that is not known none is made, which is assumed. All of them are deleted only while the aircraft
+    /// `is_on_ground` still.
+    pub(crate) fn enter(
+        &mut self,
+        points: &mut UserPoints,
+        here: Option<LatLon>,
+        is_on_ground: bool,
+    ) {
         if self.fault.take().is_some() {
             return;
         }
         if let Some((question, is_yes)) = self.question.take() {
-            if is_yes {
+            if is_yes && (is_on_ground || question != Question::DeleteAll) {
                 self.carry_out(question, points, here);
             }
             return;
@@ -286,9 +301,18 @@ impl Work {
             (WorkField::Name, Some(entry)) => {
                 let ident = entry.ident();
                 if points.get(ident).is_some() {
-                    self.chosen = Some(ident);
+                    if cursor.is_new {
+                        self.fault = Some(UserFault::Exists);
+                    } else {
+                        self.chosen = Some(ident);
+                    }
                 } else if !ident.is_empty() {
-                    self.question = Some((Question::Make(ident), true));
+                    let question = Question::Make(ident);
+                    if cursor.is_new {
+                        self.carry_out(question, points, here);
+                    } else {
+                        self.question = Some((question, true));
+                    }
                 }
             }
             (WorkField::Name, None) => {}
@@ -320,6 +344,10 @@ impl Work {
             Question::Delete(ident) => {
                 points.delete(ident);
                 // The cursor may have stood on the last one.
+                self.large(0, points);
+            }
+            Question::DeleteAll => {
+                points.delete_all();
                 self.large(0, points);
             }
         }
