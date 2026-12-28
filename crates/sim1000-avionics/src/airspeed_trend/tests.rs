@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 extern crate std;
 
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{Range, Reading, Readings};
 use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::Time;
@@ -38,7 +39,7 @@ fn shown(steps: u64, said: impl Fn(u64) -> Vec<Message<AirData>>) -> Vec<Option<
             ..Readings::NONE
         };
         let handed = HandedOver::new(events.last(), &readings);
-        deck.step(at(millis), handed, &[]).unwrap();
+        deck.step(at(millis), handed, &[], &EmptyNavDb).unwrap();
         let flight = deck.flight_display().unwrap();
         out.push(flight.unit.shown().airspeed_trend.map(|knots| knots.0));
     }

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! End-to-end checks for installation height units driven through `Deck::step` and rendered by `FlightFace`.
 
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{
     self, AirData, Feet, FeetPerMinute, Message, Range, Reading, Readings, UnitKind, Volts,
 };
@@ -70,7 +71,9 @@ impl Rig {
             })
             .collect();
         let handed = HandedOver::new(Events::new().last(), &readings);
-        self.deck.step(self.now, handed, &hands).unwrap();
+        self.deck
+            .step(self.now, handed, &hands, &EmptyNavDb)
+            .unwrap();
     }
 
     fn shown(&self) -> FlightDisplay {

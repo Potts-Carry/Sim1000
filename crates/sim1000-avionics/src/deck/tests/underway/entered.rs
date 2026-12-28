@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::Bearing;
 
 use super::*;
@@ -17,7 +18,9 @@ fn the_window_of_a_waypoint_has_the_way_there_from_the_aircraft() {
     let way = |flight: &Flight| {
         let shown = flight.deck.multi_function_display().unwrap().unit.shown();
         match shown.plan.unwrap().window {
-            Some(PlanWindow::Entry { point, way, .. }) => (point.map(|point| point.at), way),
+            Some(PlanWindow::Entry { found, way, .. }) => {
+                (found.map(|found| found.waypoint.at), way)
+            }
             other => panic!("{other:?}"),
         }
     };
@@ -27,7 +30,7 @@ fn the_window_of_a_waypoint_has_the_way_there_from_the_aircraft() {
     let (now, deck) = (flight.now, &mut flight.deck);
     flight.says.hand(flight.at, now, |readings| {
         let handed = HandedOver::new(Events::new().last(), readings);
-        deck.step(now, handed, &hands).unwrap();
+        deck.step(now, handed, &hands, &EmptyNavDb).unwrap();
     });
     let (at, there) = way(&flight);
     assert_eq!(at, Some(LatLon::new(0.5, 0.0)));

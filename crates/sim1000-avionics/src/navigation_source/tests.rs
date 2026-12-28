@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 extern crate std;
 
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{
     Deflection, Display as Supply, Fact, Failure, Heading, Message, Quantity, Range, Reading, Volts,
 };
@@ -150,7 +151,7 @@ impl Flight {
         };
         let hands: Vec<_> = acts.iter().map(|act| Hand { on, act: *act }).collect();
         let handed = HandedOver::new(self.events.last(), &readings);
-        self.deck.step(now, handed, &hands).unwrap();
+        self.deck.step(now, handed, &hands, &EmptyNavDb).unwrap();
         self.course().unwrap_or_default()
     }
 

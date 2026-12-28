@@ -48,7 +48,7 @@ fn step(flight: &mut Flight, feet: Option<f64>, power: [f64; 2], hands: &[Hand])
             ..*base
         };
         let handed = HandedOver::new(last, &readings);
-        deck.step(now, handed, hands).unwrap();
+        deck.step(now, handed, hands, &EmptyNavDb).unwrap();
     });
 }
 

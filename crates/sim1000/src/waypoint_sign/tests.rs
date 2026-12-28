@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+use avionics_base::earth::LatLon;
+use avionics_base::memory::Ident;
+use avionics_base::navdata::{EmptyNavDb, NavPoint};
+use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
+use sim1000_avionics::navigation_status::Ahead;
+use sim1000_avionics::plan_list::PlanList;
+use sim1000_avionics::plan_work::PlanWindow;
+use sim1000_avionics::user_page::Entry;
+use sim1000_avionics::waypoint::Found;
+
+use super::*;
+use crate::seen::{Seen, Shape, right};
+
+fn of(kind: PointKind) -> Waypoint {
+    let point = NavPoint::new(Ident::new("ABC").unwrap(), kind, LatLon::new(1.0, 1.0));
+    Waypoint::of_the_database(&point, &EmptyNavDb)
+}
+
+/// An airport whose longest runway has so many feet.
+fn airport(ft: f64, is_towered: bool) -> Waypoint {
+    let mut point = NavPoint::new(
+        Ident::new("ABC").unwrap(),
+        PointKind::Airport,
+        LatLon::new(1.0, 1.0),
+    );
+    point.longest_runway_ft = Some(ft);
+    point.towered = is_towered;
+    Waypoint::of_the_database(&point, &EmptyNavDb)
+}
+
+/// The window in which this waypoint has been found, with the names of its boxes and their edges left out.
+fn window(waypoint: Option<Waypoint>) -> Vec<Seen> {
+    let list = PlanList {
+        ends: [None, None],
+        lines: [None; _],
+        above: 0,
+        all: 0,
+        active: None,
+        cursor: None,
+        window: Some(PlanWindow::Entry {
+            entry: Entry {
+                letters: *b"ABC   ",
+                place: 0,
+            },
+            is_dark: true,
+            found: waypoint.map(|waypoint| Found {
+                waypoint,
+                has_others: false,
+            }),
+            way: Ahead::default(),
+        }),
+        menu: None,
+    };
+    let display = MultiFunctionDisplay {
+        plan: Some(list),
+        ..MultiFunctionDisplay::default()
+    };
+    right(&display).pop().unwrap()
+}
+
+/// What only the waypoint brings, beside letters.
+fn sign(waypoint: Waypoint) -> Vec<Seen> {
+    let without = window(None);
+    let mut seen = window(Some(waypoint));
+    seen.retain(|one| !without.contains(one) && !matches!(one.shape, Shape::Text(..)));
+    seen
+}
+
+fn colours(seen: &[Seen]) -> Vec<Rgba8> {
+    let mut colours: Vec<_> = seen.iter().map(|one| one.colour).collect();
+    colours.dedup();
+    colours
+}
+
+/// The way across it in the table is 17 units.
+#[test]
+fn a_visual_point_is_a_triangle_in_a_ring_of_dashes() {
+    let seen = sign(of(PointKind::VisualPoint));
+    let dashes = |one: &&Seen| matches!(&one.shape, Shape::Line(ends, _) if ends.len() == 2);
+    assert_eq!(seen.iter().filter(dashes).count(), 8);
+    let corners = |one: &Seen| match &one.shape {
+        Shape::Area(corners) => corners.clone(),
+        _ => Vec::new(),
+    };
+    let inside: Vec<_> = seen.iter().flat_map(corners).collect();
+    let ends = |one: &Seen| match &one.shape {
+        Shape::Line(ends, _) if ends.len() == 2 => ends.clone(),
+        _ => Vec::new(),
+    };
+    let ring: Vec<_> = seen.iter().flat_map(ends).collect();
+    let width = |points: &[[f32; 2]]| {
+        let x = points.iter().map(|[x, _]| *x);
+        x.clone().fold(f32::MIN, f32::max) - x.fold(f32::MAX, f32::min)
+    };
+    assert_eq!(inside.len(), 3);
+    assert!((width(&ring) + DASH - 17.0).abs() < 1.0, "{}", width(&ring));
+    assert!(width(&inside) < width(&ring) - 3.0);
+}
+
+/// Blue is one with a tower.
+#[test]
+fn an_airport_tells_its_tower_its_size_and_its_services() {
+    assert_eq!(colours(&sign(airport(9_000.0, true))), [BLUE, WHITE]);
+    let large = sign(airport(9_000.0, false));
+    assert_eq!(colours(&large), [PURPLE, WHITE]);
+    // A ring has nothing in its middle.
+    let small = sign(airport(3_000.0, false));
+    assert_eq!(colours(&small), [PURPLE]);
+    let mut served = airport(3_000.0, false);
+    served.has_services = true;
+    let served = sign(served);
+    assert_eq!(served.len(), small.len() + 4);
+    assert_eq!(colours(&served), [PURPLE]);
+}
+
+#[test]
+fn every_kind_of_waypoint_has_its_colour() {
+    for (kind, colour) in [
+        (PointKind::Vor, &[CYAN][..]),
+        (PointKind::Ndb, &[PURPLE]),
+        (PointKind::User, &[ORANGE]),
+        (PointKind::Fix, &[CYAN, BLACK]),
+        (PointKind::VisualPoint, &[ORANGE, BLACK]),
+        (PointKind::City, &[]),
+    ] {
+        assert_eq!(colours(&sign(of(kind))), colour, "{kind:?}");
+    }
+}

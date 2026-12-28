@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 extern crate std;
 
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{Display as Supply, Message, Range, Reading, Volts};
 use avionics_base::step::{Events, HandedOver, Happening, Of};
 use avionics_base::time::STEP;
@@ -98,7 +99,7 @@ impl Flight {
             })
             .collect();
         let handed = HandedOver::new(self.events.last(), &readings);
-        self.deck.step(now, handed, &hands).unwrap();
+        self.deck.step(now, handed, &hands, &EmptyNavDb).unwrap();
         let khz = |khz: Option<Kilohertz>| khz.map(|khz| khz.0 as u32);
         let asks = self.deck.asks();
         let asks = asks.map(|tune| {

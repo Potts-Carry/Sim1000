@@ -3,9 +3,10 @@
 //! The window of the flight plan, and what the crew enters or is asked there.
 //!
 //! The lines of the waypoint are derived: measured in 02177-03b#fig-5-39, which has the window of the direct-to
-//! and as many pixels as the window has units. Where the latitude and the longitude stand is assumed.
+//! and as many pixels as the window has units. Where the latitude and the longitude stand is assumed, and so is all
+//! of the window with the waypoints of one name, which the guide shows on the other display only.
 
-use sim_glass::{Canvas, Rect, pt};
+use sim_glass::{Canvas, FaceId, Rect, Text, pt};
 use sim1000_avionics::flight_display::PLAN_LINES;
 use sim1000_avionics::plan_list::PlanList;
 use sim1000_avionics::plan_work::PlanWindow;
@@ -13,14 +14,15 @@ use sim1000_avionics::plan_work::PlanWindow;
 use super::corner::{self, EDGE_WIDTH, FIELD};
 use super::{flight_plan, menu};
 use crate::colours::WHITE;
-use crate::plan_window::{self, Places, TITLE, VALUE};
+use crate::plan_window::{self, DUPLICATES, Lines, Places, TITLE, VALUE};
 use crate::{entry, place, question};
 
 const RULE: f32 = FIELD.y + 105.0;
+const ALIKE_RULE: f32 = FIELD.y + 126.0;
 const PLACES: Places = Places {
     left: FIELD.x + 8.5,
     width: FIELD.w - 17.0,
-    lines: [FIELD.y + 36.0, FIELD.y + 64.0],
+    lines: [FIELD.y + 36.0, FIELD.y + 64.0, FIELD.y + 92.0],
     sign: pt(FIELD.x + 111.0, FIELD.y + 36.0),
     letters: (VALUE, entry::LARGE_ROOM),
 };
@@ -33,31 +35,67 @@ const ASKED: Rect = Rect::new(
     question::HIGH,
 );
 
+const ALIKE_LETTERS: Text = Text::new(FaceId::Regular, 12.0, WHITE);
+const ALIKE: Lines = Lines {
+    first: FIELD.y + 57.0,
+    pitch: 19.0,
+    kind: FIELD.x + 8.5,
+    sign: FIELD.x + 60.0,
+    region: FIELD.x + 86.0,
+    lit: [150.0, 17.0],
+    letters: ALIKE_LETTERS,
+    told: [
+        pt(FIELD.x + 8.5, FIELD.y + 138.0),
+        pt(FIELD.x + 8.5, FIELD.y + 155.0),
+        pt(FIELD.x + 8.5, FIELD.y + 172.0),
+        pt(FIELD.x + 8.5, FIELD.y + 189.0),
+    ],
+    way: [
+        pt(FIELD.x + 200.0, FIELD.y + 172.0),
+        pt(FIELD.x + 200.0, FIELD.y + 189.0),
+    ],
+    unit: ALIKE_LETTERS.sized(8.5),
+};
+const FOOT: Text = ALIKE_LETTERS.sized(9.0);
+
 /// Draws the plan, with what is asked or said over it. The entry of a waypoint takes its place.
 pub(super) fn draw(canvas: &mut Canvas<'_>, plan: &PlanList<PLAN_LINES>) {
     if let Some(open) = &plan.menu {
         menu::draw(canvas, open);
         return;
     }
-    let Some(PlanWindow::Entry {
-        entry,
-        is_dark,
-        point,
-        way: _,
-    }) = &plan.window
-    else {
-        flight_plan::draw(canvas, plan);
-        if let Some(window) = &plan.window {
-            plan_window::said(canvas, ASKED, window);
+    let rule = |y| Rect::new(FIELD.x + EDGE_WIDTH, y, FIELD.w - 2.0 * EDGE_WIDTH, 1.0);
+    match &plan.window {
+        Some(PlanWindow::Entry {
+            entry,
+            is_dark,
+            found,
+            way: _,
+        }) => {
+            corner::draw(canvas, TITLE);
+            canvas.fill(rule(RULE), WHITE);
+            let found = found.as_ref().map(|found| &found.waypoint);
+            plan_window::waypoint(canvas, &PLACES, *entry, *is_dark, found);
+            if let Some(found) = found {
+                let ends = AT.map(|y| pt(PLACES.left, y));
+                place::draw(canvas, ends, VALUE, Some(found.at));
+            }
         }
-        return;
-    };
-    corner::draw(canvas, TITLE);
-    let rule = Rect::new(FIELD.x + EDGE_WIDTH, RULE, FIELD.w - 2.0 * EDGE_WIDTH, 1.0);
-    canvas.fill(rule, WHITE);
-    plan_window::waypoint(canvas, &PLACES, *entry, *is_dark, point.as_ref());
-    if let Some(point) = point {
-        let ends = AT.map(|y| pt(PLACES.left, y));
-        place::draw(canvas, ends, VALUE, Some(point.at));
+        Some(PlanWindow::Duplicates { all, way }) => {
+            corner::draw(canvas, DUPLICATES);
+            let ident = pt(PLACES.left, FIELD.y + 36.0);
+            canvas.text(ident, ALIKE_LETTERS.left(), &all.ident);
+            canvas.fill(rule(ALIKE_RULE), WHITE);
+            plan_window::duplicates(canvas, &ALIKE, all, way);
+            let foot = pt(FIELD.centre().x, FIELD.y + 208.0);
+            let words = "Press \"ENT\" to select duplicate or \"CLR\" to cancel";
+            canvas.text_within(foot, FOOT, FIELD.w - 14.0, words);
+        }
+        window => {
+            flight_plan::draw(canvas, plan);
+            if let Some(window) = window {
+                plan_window::said(canvas, ASKED, window);
+            }
+        }
     }
 }

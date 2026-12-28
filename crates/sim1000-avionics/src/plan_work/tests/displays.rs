@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::Readings;
 use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::{STEP, Time};
@@ -47,7 +48,9 @@ impl Flown {
     fn hands(&mut self, hands: &[Hand]) {
         self.now = self.now.after(STEP);
         let handed = HandedOver::new(Events::new().last(), &Readings::NONE);
-        self.deck.step(self.now, handed, hands).unwrap();
+        self.deck
+            .step(self.now, handed, hands, &EmptyNavDb)
+            .unwrap();
     }
 
     fn points(&self) -> usize {
@@ -350,7 +353,10 @@ fn a_change_in_the_same_step_is_told_too() {
     }]);
     hands.extend(ENTER_B.map(|act| Hand { on: right, act }));
     let handed = HandedOver::new(Events::new().last(), &Readings::NONE);
-    flown.deck.step(flown.now, handed, &hands).unwrap();
+    flown
+        .deck
+        .step(flown.now, handed, &hands, &EmptyNavDb)
+        .unwrap();
     assert_eq!((flown.points(), is_told(&flown)), (1, true));
 }
 

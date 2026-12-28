@@ -1,0 +1,403 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! A waypoint that the crew looks for by its identifier: one that it has made, or one of the database.
+//!
+//! A database that fails while it is asked has told nothing: what it gave before that need not be the first or
+//! the nearest, and the crew must not take it for that.
+//!
+//! Not here yet: the search by the name of the facility and by the city, and what the crew is told of a
+//! database whose time is over.
+
+use core::cmp::Ordering;
+use core::ops::ControlFlow;
+
+use avionics_base::earth::LatLon;
+use avionics_base::memory::Ident;
+use avionics_base::navdata::{
+    EmptyNavDb, NavDb, NavDbError, NavPoint, PlaceName, PointKind, Region,
+};
+
+use crate::user_page::Entry;
+use crate::user_points::{LETTERS, UserPoint, UserPoints};
+
+/// So many of the waypoints with one identifier the window shows at a time. Basis: assumed, by the room in
+/// 02177-03b#fig-5-24, where there are three and below them the height of one more.
+pub const LINES: usize = 4;
+
+/// An airport without a tower whose longest runway is shorter than this is a small one: 02177-03b#tab-5-3.
+const SMALL_FT: f64 = 5_000.0;
+
+/// A waypoint as a window shows it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Waypoint {
+    /// Its identifier.
+    pub ident: Ident,
+    /// What it is.
+    pub kind: PointKind,
+    /// Where it is.
+    pub at: LatLon,
+    /// The name of the facility, or what the crew has written about a waypoint of its own.
+    pub name: PlaceName,
+    /// The city that an airport serves.
+    pub city: PlaceName,
+    /// The state or country in which it lies.
+    pub region: Region,
+    /// An airport with a control tower.
+    pub is_towered: bool,
+    /// An airport with services. Basis: assumed, for one that sells fuel.
+    pub has_services: bool,
+    /// What the flight plan takes over beside that.
+    figures: Figures,
+}
+
+/// What a point of the database has in figures.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Figures {
+    elevation_ft: Option<f64>,
+    khz: Option<u32>,
+    longest_runway_ft: Option<f64>,
+}
+
+impl Waypoint {
+    /// One of the crew.
+    #[must_use]
+    pub fn of_the_crew(point: &UserPoint) -> Self {
+        Self {
+            ident: point.ident,
+            kind: PointKind::User,
+            at: point.at,
+            // A comment is shorter than a name can be.
+            name: PlaceName::new(&point.comment).unwrap_or_default(),
+            city: PlaceName::EMPTY,
+            region: Region::EMPTY,
+            is_towered: false,
+            has_services: false,
+            figures: Figures::default(),
+        }
+    }
+
+    /// One of the database, of which that tells the city and the services too if it is an airport.
+    #[must_use]
+    pub fn of_the_database(point: &NavPoint, database: &dyn NavDb) -> Self {
+        let (mut city, mut has_services) = (PlaceName::EMPTY, false);
+        if point.kind == PointKind::Airport {
+            // Without the airport in it there is nothing more to show.
+            let _is_there = database.airport(&point.ident, &mut |airport| {
+                city = PlaceName::new(airport.city).unwrap_or_default();
+                has_services = airport.fuel == Some(true);
+            });
+        }
+        Self {
+            ident: point.ident,
+            kind: point.kind,
+            at: point.at,
+            name: point.name,
+            city,
+            region: point.region,
+            is_towered: point.towered,
+            has_services,
+            figures: Figures {
+                elevation_ft: point.elevation_ft,
+                khz: point.khz,
+                longest_runway_ft: point.longest_runway_ft,
+            },
+        }
+    }
+
+    /// Whether it is a small airport. One whose runways are not known is none.
+    #[must_use]
+    pub fn is_small_airport(&self) -> bool {
+        let is_short = self
+            .figures
+            .longest_runway_ft
+            .is_some_and(|ft| ft < SMALL_FT);
+        self.kind == PointKind::Airport && !self.is_towered && is_short
+    }
+
+    /// The same as a flight plan takes it.
+    pub(crate) fn point(&self) -> NavPoint {
+        NavPoint {
+            name: self.name,
+            region: self.region,
+            elevation_ft: self.figures.elevation_ft,
+            khz: self.figures.khz,
+            longest_runway_ft: self.figures.longest_runway_ft,
+            towered: self.is_towered,
+            ..NavPoint::new(self.ident, self.kind, self.at)
+        }
+    }
+}
+
+/// The waypoint that an entry has found.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Found {
+    /// The nearest one with this identifier.
+    pub waypoint: Waypoint,
+    /// There are others that have the same one.
+    pub has_others: bool,
+}
+
+/// Those that have one identifier, the nearest first.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Duplicates {
+    /// Their identifier.
+    pub ident: Ident,
+    /// Where the aircraft was when the crew asked for them. Those nearest to it come first, and no other
+    /// takes the place of the highlighted one because the aircraft moves on.
+    pub near: LatLon,
+    /// As many of them as the window shows.
+    pub lines: [Option<Waypoint>; LINES],
+    /// How many are above the first line.
+    pub above: usize,
+    /// How many there are.
+    pub all: usize,
+    /// The one that is highlighted, counted from the first of all.
+    pub selected: usize,
+}
+
+impl Duplicates {
+    /// The one that is highlighted.
+    #[must_use]
+    pub fn chosen(&self) -> Option<&Waypoint> {
+        let line = self.selected.checked_sub(self.above)?;
+        self.lines.get(line)?.as_ref()
+    }
+}
+
+/// Where a waypoint is looked for.
+#[derive(Clone, Copy)]
+pub(crate) struct Index<'a> {
+    points: &'a UserPoints,
+    database: &'a dyn NavDb,
+    near: LatLon,
+}
+
+impl<'a> Index<'a> {
+    /// With the aircraft `here`. While that is not known the nearest are those next to where the equator
+    /// crosses the first meridian, so that the order is always the same. Basis: assumed.
+    pub(crate) fn new(
+        points: &'a UserPoints,
+        database: &'a dyn NavDb,
+        here: Option<LatLon>,
+    ) -> Self {
+        let near = here.unwrap_or(LatLon::new(0.0, 0.0));
+        Self {
+            points,
+            database,
+            near,
+        }
+    }
+
+    /// Whether the crew has deleted or changed this waypoint of its own since it was found.
+    pub(crate) fn is_gone(&self, waypoint: &Waypoint) -> bool {
+        let is_own = waypoint.kind == PointKind::User;
+        let now = self.points.get(waypoint.ident).map(Waypoint::of_the_crew);
+        is_own && now.as_ref() != Some(waypoint)
+    }
+
+    /// Whether the crew has a waypoint of its own with this identifier.
+    pub(crate) fn has_own(&self, ident: Ident) -> bool {
+        self.points.get(ident).is_some()
+    }
+
+    /// Whether the database may have this identifier and not say so, because it cannot be read there.
+    pub(crate) fn may_have(&self, ident: Ident) -> bool {
+        let go_on = &mut |_: &NavPoint| ControlFlow::Continue(());
+        match self.database.named(&ident, self.near, usize::MAX, go_on) {
+            Ok(search) => search.left_out > 0,
+            Err(NavDbError::Missing | NavDbError::NotCovered) => false,
+            Err(NavDbError::Unreadable | NavDbError::TooLong | NavDbError::OtherEdition) => true,
+        }
+    }
+
+    /// The first identifier that begins so, in the order of the alphabet with the figures before it, and the
+    /// nearest waypoint that has it. Basis of the order: derived from 02177-03b#fig-5-23, where a nearer
+    /// airport also begins with the letters up to the cursor. One that has more letters than can be entered
+    /// is not found.
+    pub(crate) fn beginning(&self, letters: &str) -> Option<Found> {
+        if letters.is_empty() {
+            return None;
+        }
+        let mut first: Option<(NavPoint, bool)> = None;
+        let searched = self
+            .database
+            .starting_with(letters, self.near, usize::MAX, &mut |point| {
+                if point.ident.len() <= LETTERS && is_waypoint(point.kind) {
+                    let order = first
+                        .as_ref()
+                        .map(|(first, _)| point.ident.as_str().cmp(first.ident.as_str()));
+                    match order {
+                        None | Some(Ordering::Less) => first = Some((point.clone(), false)),
+                        Some(Ordering::Equal) => {
+                            if let Some((_, has_others)) = &mut first {
+                                *has_others = true;
+                            }
+                        }
+                        Some(Ordering::Greater) => {}
+                    }
+                }
+                ControlFlow::Continue(())
+            });
+        let first = first.filter(|_| searched.is_ok());
+        let of_the_crew = self.points.beginning(letters).map(Waypoint::of_the_crew);
+        let Some((point, has_others)) = first else {
+            return of_the_crew.map(|waypoint| Found {
+                waypoint,
+                has_others: false,
+            });
+        };
+        let of_the_database = || Waypoint::of_the_database(&point, self.database);
+        let Some(own) = of_the_crew else {
+            return Some(Found {
+                waypoint: of_the_database(),
+                has_others,
+            });
+        };
+        let order = own.ident.as_str().cmp(point.ident.as_str());
+        let is_nearer = own.at.distance_nm(self.near) <= point.at.distance_nm(self.near);
+        Some(match order {
+            Ordering::Less => Found {
+                waypoint: own,
+                has_others: false,
+            },
+            Ordering::Greater => Found {
+                waypoint: of_the_database(),
+                has_others,
+            },
+            Ordering::Equal => Found {
+                waypoint: if is_nearer { own } else { of_the_database() },
+                has_others: true,
+            },
+        })
+    }
+
+    /// The nearest one that is called just so.
+    pub(crate) fn exactly(&self, ident: Ident) -> Option<Found> {
+        let all = self.duplicates(ident, 0, 0)?;
+        Some(Found {
+            waypoint: *all.chosen()?,
+            has_others: all.all > 1,
+        })
+    }
+
+    /// What an entry has found, whose letters behind the cursor it fills in. With no letter at the cursor the
+    /// identifier has ended there.
+    pub(crate) fn follow(&self, entry: &mut Entry) -> Option<Found> {
+        let begun = entry.begun();
+        let found = if entry.has_ended() {
+            self.exactly(begun)
+        } else {
+            self.beginning(&begun)
+        };
+        entry.complete(found.map(|found| found.waypoint.ident));
+        found
+    }
+
+    /// All that are called `ident`, of which the one at the place `selected` is highlighted, or the last one
+    /// where there are fewer. None: there is none.
+    pub(crate) fn duplicates(
+        &self,
+        ident: Ident,
+        selected: usize,
+        above: usize,
+    ) -> Option<Duplicates> {
+        if ident.is_empty() {
+            return None;
+        }
+        let (index, all) = self.count(ident);
+        let selected = selected.min(all.checked_sub(1)?);
+        // The window follows the cursor and does not move without need.
+        let lowest = selected.saturating_sub(LINES.saturating_sub(1));
+        let above = above.clamp(lowest, selected);
+        let mut lines = [None; LINES];
+        let put = |place: usize, waypoint: &dyn Fn() -> Waypoint| {
+            let line = place.checked_sub(above).and_then(|at| lines.get_mut(at));
+            if let Some(line) = line {
+                *line = Some(waypoint());
+            }
+        };
+        // It has just been counted. Where it fails now, there are fewer lines.
+        index.each_named(ident, put).ok();
+        Some(Duplicates {
+            ident,
+            near: self.near,
+            lines,
+            above,
+            all,
+            selected,
+        })
+    }
+
+    /// The same ones as they are now, with the highlight so many places further on. None: there is none left.
+    pub(crate) fn turned(&self, all: &Duplicates, clicks: i8) -> Option<Duplicates> {
+        let selected = all.selected.saturating_add_signed(isize::from(clicks));
+        let then = Self {
+            near: all.near,
+            ..*self
+        };
+        then.duplicates(all.ident, selected, all.above)
+    }
+
+    /// How many are called `ident`, and where they are: in this index, or where its database fails in one without
+    /// a database.
+    fn count(&self, ident: Ident) -> (Self, usize) {
+        let mut all = 0;
+        match self.each_named(ident, |_, _| all = usize::saturating_add(all, 1)) {
+            Ok(()) => (*self, all),
+            Err(_) => {
+                let of_the_crew = Self {
+                    database: &EmptyNavDb,
+                    ..*self
+                };
+                (of_the_crew, usize::from(self.has_own(ident)))
+            }
+        }
+    }
+
+    /// Goes through all that are called `ident`, the nearest first, each with its place. The one of the crew is
+    /// among them also where the database fails.
+    fn each_named(
+        &self,
+        ident: Ident,
+        mut each: impl FnMut(usize, &dyn Fn() -> Waypoint),
+    ) -> Result<(), NavDbError> {
+        let own = self.points.get(ident);
+        let far = |at: LatLon| at.distance_nm(self.near);
+        let mut own = own.map(|point| (far(point.at), point));
+        let mut place = 0_usize;
+        let searched = self
+            .database
+            .named(&ident, self.near, usize::MAX, &mut |point| {
+                if !is_waypoint(point.kind) {
+                    return ControlFlow::Continue(());
+                }
+                if let Some((_, own)) = own.take_if(|(own, _)| *own <= far(point.at)) {
+                    each(place, &|| Waypoint::of_the_crew(own));
+                    place = place.saturating_add(1);
+                }
+                each(place, &|| Waypoint::of_the_database(point, self.database));
+                place = place.saturating_add(1);
+                ControlFlow::Continue(())
+            });
+        if let Some((_, own)) = own {
+            each(place, &|| Waypoint::of_the_crew(own));
+        }
+        searched.map(|_| ())
+    }
+}
+
+/// Whether a flight plan can lead over a point of this kind.
+const fn is_waypoint(kind: PointKind) -> bool {
+    match kind {
+        PointKind::Airport
+        | PointKind::Vor
+        | PointKind::Ndb
+        | PointKind::Fix
+        | PointKind::VisualPoint
+        | PointKind::User => true,
+        PointKind::Runway | PointKind::City | PointKind::Centre | PointKind::FlightService => false,
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests;

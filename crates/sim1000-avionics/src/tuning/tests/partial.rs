@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! Radios with one known frequency and one unknown frequency.
 
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::Failure;
 
 use super::*;
@@ -36,7 +37,7 @@ fn unknown_standby_keeps_active_visible_and_allows_emergency_hold() {
             })
             .collect();
         let handed = HandedOver::new(events.last(), &readings);
-        deck.step(now, handed, &hands).unwrap();
+        deck.step(now, handed, &hands, &EmptyNavDb).unwrap();
     };
     step(&mut deck, now, &[]);
     let shown = deck.flight_display().unwrap().unit.shown().com_radios.first;

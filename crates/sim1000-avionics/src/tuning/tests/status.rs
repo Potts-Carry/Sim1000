@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! Radio signs, selected transmitter highlighting, and temporary volume displays.
 
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::Percent;
 
 use super::*;
@@ -64,7 +65,7 @@ impl StatusFlight {
             })
             .collect();
         let handed = HandedOver::new(self.events.last(), &readings);
-        self.deck.step(now, handed, &hands).unwrap();
+        self.deck.step(now, handed, &hands, &EmptyNavDb).unwrap();
     }
 
     fn wait(&mut self, duration: Duration) {

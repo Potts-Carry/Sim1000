@@ -3,6 +3,7 @@
 //! Verifies the User Waypoint List cursor stays pinned to the waypoint identifier across concurrent edits.
 
 use super::std::boxed::Box;
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{Message, Position, Range, Reading, Readings, UnitKind};
 use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::{STEP, Time};
@@ -32,7 +33,7 @@ fn step_on(deck: &mut Deck, now: &mut Time, on: Display, act: Act) {
     };
     let hand = [Hand { on, act }];
     let handed = HandedOver::new(Events::new().last(), &readings);
-    deck.step(*now, handed, &hand).unwrap();
+    deck.step(*now, handed, &hand, &EmptyNavDb).unwrap();
 }
 
 #[test]

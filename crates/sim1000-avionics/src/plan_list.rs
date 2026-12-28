@@ -179,7 +179,7 @@ impl<const LINES: usize> PlanList<LINES> {
         let (cursor, is_dark) = (work.spot(counted.plan.navigation()), is_dark(now));
         let east = variation(readings, now).valid();
         Self {
-            window: work.window(&counted.points, (here, east), is_dark),
+            window: work.window((here, east), is_dark),
             menu: work.menu(),
             ..Self::of(&counted.plan, here, cursor, is_dark)
         }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{
     Deflection, Heading, Heard, Message, NavSignal, Radio, Reading, Readings, UnitKind,
 };
@@ -126,7 +127,7 @@ fn measured_no_further(by: f64) -> FlightDisplay {
     };
     let mut deck = Deck::default();
     let handed = HandedOver::new(EventNumber::default(), &readings);
-    deck.step(now, handed, &[hand]).unwrap();
+    deck.step(now, handed, &[hand], &EmptyNavDb).unwrap();
     *deck.flight_display().unwrap().unit.shown()
 }
 

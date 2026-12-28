@@ -77,10 +77,14 @@ impl Entry {
         Self { letters, place: 0 }
     }
 
-    /// Goes to another letter, and not beyond the first and the last.
+    /// Goes to another letter, and not beyond the first and the last. A blank ends the name, so it goes no
+    /// further than to the next one of those.
     pub(crate) fn go(&mut self, clicks: i8) {
         let to = self.place.saturating_add_signed(isize::from(clicks));
-        self.place = to.min(LETTERS.saturating_sub(1));
+        let behind = self.letters.iter().enumerate().skip(self.place);
+        let blank = behind.clone().find(|(_, letter)| **letter == BLANK);
+        let end = blank.map_or(LETTERS.saturating_sub(1), |(place, _)| place);
+        self.place = to.min(end);
     }
 
     /// Chooses another letter at the cursor.
@@ -92,6 +96,31 @@ impl Entry {
         let to = (from as isize).saturating_add(isize::from(clicks));
         let to = to.rem_euclid(ORDER.len() as isize);
         *letter = ORDER.get(to as usize).copied().unwrap_or(BLANK);
+    }
+
+    /// The letters up to the cursor, without blanks.
+    pub(crate) fn begun(&self) -> Ident {
+        let mut begun = *self;
+        for letter in begun.letters.iter_mut().skip(self.place.saturating_add(1)) {
+            *letter = BLANK;
+        }
+        begun.ident()
+    }
+
+    /// Whether there is no letter at the cursor.
+    pub(crate) fn has_ended(&self) -> bool {
+        self.letters.get(self.place) == Some(&BLANK)
+    }
+
+    /// Fills in the letters behind the cursor with the rest of `ident`, which begins with those up to there.
+    /// None: there are none.
+    pub(crate) fn complete(&mut self, ident: Option<Ident>) {
+        let begun = self.begun();
+        let rest = ident.filter(|_| !self.has_ended()).unwrap_or_default();
+        let mut rest = rest.as_str().bytes().skip(begun.len());
+        for letter in self.letters.iter_mut().skip(self.place.saturating_add(1)) {
+            *letter = rest.next().unwrap_or(BLANK);
+        }
     }
 
     /// The name without its blanks.

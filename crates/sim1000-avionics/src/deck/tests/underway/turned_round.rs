@@ -7,6 +7,7 @@ use super::status_box::{east_leg, shown};
 use super::*;
 use crate::flight_plan::{Held, Variation};
 use crate::navigation_status::Leg as Shown;
+use avionics_base::navdata::EmptyNavDb;
 
 /// Opens the page of the plan and takes `Invert Flight Plan` from its menu.
 fn turn_round(flight: &mut Flight) {
@@ -23,7 +24,7 @@ fn turn_round(flight: &mut Flight) {
     let (now, deck) = (flight.now, &mut flight.deck);
     flight.says.hand(flight.at, now, |readings| {
         let handed = HandedOver::new(Events::new().last(), readings);
-        deck.step(now, handed, &hands).unwrap();
+        deck.step(now, handed, &hands, &EmptyNavDb).unwrap();
     });
 }
 

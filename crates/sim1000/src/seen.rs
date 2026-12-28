@@ -25,6 +25,8 @@ pub(crate) enum Shape {
     Area(Vec<At>),
     /// An arc: its radius, its start clockwise from straight up and its sweep, in degrees.
     Arc(At, f32, [f32; 2]),
+    /// A filled circle: its middle and its radius.
+    Disc(At, f32),
     /// Letters: the text, the height of its capitals, and how it lies to its place.
     Text(String, At, f32, HAlign),
 }
@@ -210,7 +212,7 @@ fn read(scene: &[u8], origin: At, out: &mut Vec<Seen>) {
 fn in_window(one: &Seen, [left, top, right, foot]: [f32; 4]) -> bool {
     let (points, half) = match &one.shape {
         Shape::Line(points, _) | Shape::Area(points) => (points.clone(), 0.0),
-        Shape::Arc([x, y], radius, _) => (vec![[*x, *y]], *radius),
+        Shape::Arc([x, y], radius, _) | Shape::Disc([x, y], radius) => (vec![[*x, *y]], *radius),
         Shape::Text(_, at, size, _) => (vec![*at], size / 2.0),
     };
     let beyond = |axis: usize, low: f32, high: f32| {
@@ -263,7 +265,12 @@ fn show(command: &Cmd<'_>, now: &State) -> Option<Seen> {
             let shape = Shape::Arc(now.at([*cx, *cy]), *r, [start, sweep.to_degrees()]);
             (shape, stroke)
         }
-        // A ring; one that is filled is not looked at.
+        Cmd::Circle {
+            mode: PaintMode::Fill,
+            cx,
+            cy,
+            r,
+        } => (Shape::Disc(now.at([*cx, *cy]), *r), now.fill),
         Cmd::Circle {
             mode: PaintMode::Stroke,
             cx,

@@ -83,6 +83,14 @@ impl UserPoints {
         self.all().get(self.place(ident).ok()?)
     }
 
+    /// The first one whose name begins with these letters.
+    pub(crate) fn beginning(&self, letters: &str) -> Option<&UserPoint> {
+        let all = self.all();
+        let place = all.partition_point(|point| point.ident.as_str() < letters);
+        let point = all.get(place)?;
+        point.ident.starts_with(letters).then_some(point)
+    }
+
     /// Where the one with this name is, or would be.
     pub(crate) fn place(&self, ident: Ident) -> Result<usize, usize> {
         let name = ident.as_str();

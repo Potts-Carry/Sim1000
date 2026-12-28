@@ -119,7 +119,8 @@ fn the_knob_of_the_other_display_turns_it_too() {
     let (now, deck) = (flight.now, &mut flight.deck);
     flight.says.hand(flight.at, now, |readings| {
         let handed = HandedOver::new(Events::new().last(), readings);
-        deck.step(now, handed, &[Hand { on, act }]).unwrap();
+        deck.step(now, handed, &[Hand { on, act }], &EmptyNavDb)
+            .unwrap();
     });
     assert_eq!(course(&flight).degrees, Some(15));
 }
