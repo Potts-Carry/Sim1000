@@ -16,7 +16,7 @@ use crate::flight::FlightError;
 pub(crate) trait Simulator {
     /// Its name in the log.
     const NAME: &'static str;
-    /// It has said nothing yet.
+    /// It has said nothing yet, or nothing for so long that nobody knows what it does.
     const SILENT: Self::Simulation;
     /// What the simulation does.
     type Simulation: Debug + Copy + PartialEq;

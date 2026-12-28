@@ -229,6 +229,12 @@ impl<O: Observation> Beside<O> {
         self.step(turn.steps, turn.seen)
     }
 
+    /// Nobody hears the simulator any more. What its sensors said last is not for the time that goes on from
+    /// here.
+    pub fn fall_silent(&mut self) {
+        self.last = None;
+    }
+
     /// The simulator says that it is paused.
     pub const fn pause(&mut self) {
         self.deck.pause();
