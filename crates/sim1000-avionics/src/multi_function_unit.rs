@@ -152,7 +152,11 @@ impl MultiFunctionUnit {
             Act::AltimeterSetting(_) | Act::Radios(_) => Ok(()),
             Act::SelectedHeading(_) | Act::PushHeading | Act::SelectHeading(_) => Ok(()),
             Act::SelectedCourse(_) | Act::PushCourse => Ok(()),
-            Act::LargeAltitude(_) | Act::SmallAltitude(_) | Act::SelectAltitude(_) => Ok(()),
+            Act::SelectAltimeter(_)
+            | Act::SelectCourse { .. }
+            | Act::LargeAltitude(_)
+            | Act::SmallAltitude(_)
+            | Act::SelectAltitude(_) => Ok(()),
         }
     }
 

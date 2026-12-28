@@ -47,9 +47,18 @@ pub enum Act {
     Softkey(u8),
     /// Turns the large ring of the knob for course and altimeter by so many clicks, to the right positive.
     AltimeterSetting(i8),
+    /// Selects this altimeter setting as it is, for a simulator cockpit that reports finished values.
+    SelectAltimeter(AltimeterSetting),
     /// Turns the small ring of the knob for course and altimeter by so many clicks of a degree, to the right
     /// positive.
     SelectedCourse(i8),
+    /// Selects this magnetic course for a navigation radio (`1` or `2`), whole degrees `0..=360`.
+    SelectCourse {
+        /// The navigation radio, counted from one.
+        nav: u8,
+        /// Whole degrees from magnetic north (`0` and `360` are north).
+        degrees: u16,
+    },
     /// Pushes this knob.
     PushCourse,
     /// Turns the knob of the selected heading by so many clicks of a degree, to the right positive.
@@ -192,7 +201,21 @@ impl FlightUnit {
                 self.altimeter = self.altimeter.turned(clicks, self.pressure);
                 self.shown.altimeter = self.altimeter;
             }
+            Act::SelectAltimeter(setting) => {
+                let clamped = match setting {
+                    AltimeterSetting::Standard => AltimeterSetting::Standard,
+                    AltimeterSetting::InchesOfMercury { .. } => {
+                        setting.turned(0, PressureUnit::Inches)
+                    }
+                    AltimeterSetting::Hectopascals { .. } => {
+                        setting.turned(0, PressureUnit::Hectopascals)
+                    }
+                };
+                self.altimeter = clamped;
+                self.shown.altimeter = clamped.in_unit(self.pressure);
+            }
             Act::SelectedCourse(clicks) => self.turn_course(clicks, counted),
+            Act::SelectCourse { nav, degrees } => self.courses.select(nav, degrees),
             Act::PushCourse => self.centre_course(now, readings, counted),
             Act::SelectedHeading(clicks) => self.heading = self.heading.turned(clicks),
             Act::PushHeading => self.take_heading(now, readings),
