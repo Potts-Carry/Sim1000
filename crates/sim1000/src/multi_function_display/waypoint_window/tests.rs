@@ -10,6 +10,7 @@ use sim1000_avionics::user_page::Entry;
 use sim1000_avionics::user_points::{Comment, UserPoint};
 
 use super::*;
+use crate::multi_function_display::named_box::tests::boxes;
 use crate::seen::{Seen, right, texts};
 
 const FOOT: &str = "Press \"ENT\" to accept";
@@ -115,6 +116,17 @@ fn the_window_is_as_large_as_in_the_figure() {
     of(WHITE, "N", [140.0, 511.5]);
     of(WHITE, "W", [140.0, 530.5]);
     of(WHITE, FOOT, [143.5, 571.5]);
+    // At the right edge of the page, below its title.
+    near(WINDOW.x, 731.0);
+    near(WINDOW.y, 58.0);
+    let measured = [[36.5, 123.5], [143.5, 447.5], [467.5, 546.5]];
+    for ([left, top, right, foot], [from, to]) in boxes(&seen).zip(measured) {
+        near(left - WINDOW.x, 15.5);
+        near(right - WINDOW.x, 271.5);
+        near(top - WINDOW.y, from);
+        near(foot - WINDOW.y, to);
+    }
+    assert_eq!(boxes(&seen).count(), measured.len());
     let sizes = [VALUE, NAME, UNIT, NAMED].map(|style| style.size);
     assert_eq!(sizes, [12.0, 8.5, 8.5, 9.5]);
 }

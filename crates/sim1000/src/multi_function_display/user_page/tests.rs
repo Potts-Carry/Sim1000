@@ -7,7 +7,8 @@ use sim1000_avionics::user_page::{Entry, LINES};
 use sim1000_avionics::user_points::{Comment, UserPoint};
 
 use super::*;
-use crate::seen::{Seen, areas, right, texts};
+use crate::multi_function_display::named_box::tests::boxes;
+use crate::seen::{Seen, Shape, areas, right, texts};
 
 fn ident(name: &str) -> Ident {
     Ident::new(name).unwrap()
@@ -98,15 +99,70 @@ fn the_page_is_as_large_as_in_the_figures() {
     let [name, line] = place("BELA", CYAN);
     near(name, 751.0);
     near(line, below + SYMBOL_WIDE / 2.0);
+    near(line, 342.0);
+    let foots = boxes(seen).map(|[_, top, _, foot]| [top, foot]);
+    let measured = [
+        [73.0, 161.0],
+        [181.0, 218.0],
+        [238.0, 302.0],
+        [321.0, 583.0],
+    ];
+    for (is, to) in foots.zip(measured) {
+        near(is[0], to[0]);
+        near(is[1], to[1]);
+    }
+    assert_eq!(boxes(seen).count(), measured.len());
+    near(place("HOME", CYAN)[1], 200.7);
     near(place("HOME", WHITE)[0], 877.0);
     near(place("LAT/LON", CYAN)[0], 996.0);
-    for (style, size) in [(VALUE, 12.0), (WORD, 9.3), (LOOK.name, 9.5), (LISTED, 10.6)] {
-        near(style.size, size);
-    }
+    let sizes = [VALUE, WORD, LOOK.name, LISTED].map(|style| style.size);
+    assert_eq!(sizes, [12.0, 9.3, 9.5, 10.6]);
     // The widest name does not reach the symbol.
     let faces = Faces::load().unwrap();
     let widest = faces.width(VALUE.face, VALUE.size, "WWWWWW").unwrap();
     assert!(TEXT_X + widest < LISTED_SYMBOL, "{widest}");
+}
+
+/// The box above the list has the whole of the longest comment, and the list as much of it as has room.
+///
+/// [2: WPT-089 limit]
+#[test]
+fn a_long_comment_keeps_its_size_in_the_list() {
+    let long = "WIDE MEADOW BY THE WATERS";
+    let mut page = with_two(None);
+    let longest = UserPoint {
+        comment: Comment::new(long).unwrap(),
+        ..point("CARA", true)
+    };
+    page.point = Some(longest);
+    page.lines[1] = Some(longest);
+    let seen = &told(page)[0];
+    assert!(all(seen, CYAN).iter().any(|word| word == long));
+    let sizes = seen.iter().filter_map(|seen| match &seen.shape {
+        Shape::Text(word, at, size, _) if long.starts_with(word.as_str()) => {
+            (seen.colour == WHITE).then_some((word.len(), at[0], *size))
+        }
+        _ => None,
+    });
+    let &[(letters, left, size)] = &sizes.collect::<Vec<_>>()[..] else {
+        panic!("one line of the list has it");
+    };
+    let plain = seen.iter().find_map(|seen| match &seen.shape {
+        Shape::Text(word, _, size, _) if word == "HOME" => Some(*size),
+        _ => None,
+    });
+    assert_eq!(Some(size), plain);
+    let faces = Faces::load().unwrap();
+    let wide = |letters: usize| {
+        let word = &long[..letters];
+        faces.width(LISTED.face, LISTED.size, word).unwrap()
+    };
+    let [first, room] = LISTED_COMMENT;
+    assert!((left - first).abs() < 0.1);
+    assert!(
+        wide(letters) <= room && wide(letters + 1) > room,
+        "{letters}"
+    );
 }
 
 #[test]

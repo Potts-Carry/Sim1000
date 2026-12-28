@@ -63,7 +63,8 @@ const BAR: [f32; 4] = [1008.5, 337.4, 5.0, 230.0];
 
 const VALUE: Text = Text::new(FaceId::Regular, 12.0, CYAN);
 const WORD: Text = Text::new(FaceId::Regular, 9.3, LABEL);
-/// The comments in the list.
+/// The comments in the list. One that is longer than its room keeps its size and loses its end, since the box
+/// above has the whole of that under the cursor. Basis: assumed.
 const LISTED: Text = Text::new(FaceId::Regular, 10.6, WHITE).left();
 const LOOK: Look = Look {
     name: Text::new(FaceId::Regular, 9.5, WHITE).left(),
@@ -160,6 +161,16 @@ fn symbol(canvas: &mut Canvas<'_>, [left, y]: [f32; 2]) {
     canvas.fill(Rect::new(left, y - wide / 2.0, wide, wide), ORANGE);
 }
 
+/// The letters of `words`, from the first on, that have room in this width.
+fn beginning<'a>(canvas: &mut Canvas<'_>, style: Text, width: f32, words: &'a str) -> &'a str {
+    let ends = words
+        .char_indices()
+        .map(|(at, letter)| at + letter.len_utf8());
+    let parts = ends.filter_map(|end| words.get(..end));
+    let fitting = parts.take_while(|part| canvas.width(style, part) <= width);
+    fitting.last().unwrap_or("")
+}
+
 fn list(canvas: &mut Canvas<'_>, shown: &UserPage, lit: Option<Cursor>) {
     let mut y = FIRST;
     for (line, point) in shown.lines.iter().flatten().enumerate() {
@@ -168,7 +179,9 @@ fn list(canvas: &mut Canvas<'_>, shown: &UserPage, lit: Option<Cursor>) {
         choice(canvas, y, &Some(point.ident), is_lit);
         let [x, width] = LISTED_COMMENT;
         symbol(canvas, [LISTED_SYMBOL, y]);
-        canvas.text_within(pt(x, y), LISTED, width, point.comment.as_str());
+        let comment = point.comment.as_str();
+        let shown = beginning(canvas, LISTED, width, comment);
+        canvas.text(pt(x, y), LISTED, shown);
         y += PITCH;
     }
     let lines = shown.lines.len() as f32;
