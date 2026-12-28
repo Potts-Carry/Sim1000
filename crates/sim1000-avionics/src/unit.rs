@@ -99,6 +99,8 @@ pub struct FlightUnit {
     levels: Levels,
     /// It stays while the setting is that of the standard atmosphere.
     pressure: PressureUnit,
+    /// Canonical altimeter setting retained across pressure-unit toggles to avoid rounding drift.
+    altimeter: AltimeterSetting,
     alerts: Alerts,
     /// What the crew does with the flight plan. Its cursor is on for as long as its window is open.
     plan: PlanWork,
@@ -116,14 +118,16 @@ impl FlightUnit {
     /// A unit that gets its power `now`. It knows nothing yet.
     #[must_use]
     pub fn new(now: Time) -> Self {
+        let altimeter = AltimeterSetting::Standard.turned(0, PressureUnit::Inches);
         Self {
             shown: FlightDisplay {
-                altimeter: AltimeterSetting::Standard.turned(0, PressureUnit::Inches),
+                altimeter,
                 selected_heading: SelectedHeading::NORTH.degrees(),
                 ..FlightDisplay::default()
             },
             levels: Levels::new(Display::Flight, NORMAL, now),
             pressure: PressureUnit::Inches,
+            altimeter,
             alerts: Alerts::default(),
             plan: PlanWork::default(),
             selected: Alerter::default(),
@@ -185,7 +189,8 @@ impl FlightUnit {
                 step.keys = step.keys.and(self.press(slot, now, counted));
             }
             Act::AltimeterSetting(clicks) => {
-                self.shown.altimeter = self.shown.altimeter.turned(clicks, self.pressure);
+                self.altimeter = self.altimeter.turned(clicks, self.pressure);
+                self.shown.altimeter = self.altimeter;
             }
             Act::SelectedCourse(clicks) => self.turn_course(clicks, counted),
             Act::PushCourse => self.centre_course(now, readings, counted),
@@ -405,7 +410,7 @@ impl FlightUnit {
     /// Goes over to another unit for the setting.
     fn choose(&mut self, unit: PressureUnit) {
         self.pressure = unit;
-        self.shown.altimeter = self.shown.altimeter.in_unit(unit);
+        self.shown.altimeter = self.altimeter.in_unit(unit);
     }
 
     /// Makes the present heading the selected one. Without a heading that stays as it is.
