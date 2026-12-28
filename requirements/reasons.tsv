@@ -96,20 +96,20 @@ SYS-440	the guide gives the steps in this order and does not say what becomes of
 SYS-442	the guide names the fields and their form and says neither which letters there are, nor how each part is turned, nor which time of day is meant
 SYS-444	the guide opens the engine pages with a softkey of the multi-function display and names no page for it; its figures of other pages leave out the left end of the row. The strip stands beside every page, and its pages have no other way in
 WXR-301	the guide says that they cannot be shown together; that switching one on switches the other off is our reading
-EIS-008	the figure prints 0 and 3000; the ends of the bands were measured between them
+EIS-008	the figure prints 0 and 3000; the ends of the bands were measured between them, and the handbook of the same aeroplane with single instruments has the same ones for sea level (it lets the green band go to 2600 at 5000 feet and to 2700 at 10,000, which the figure does not draw)
 EIS-011	the figure prints 0, 10, 20 and F; the ends of the bands were measured at the spacing of the three numbers
-EIS-015	the figure prints 0 and 20; the end of the band was measured between them
-EIS-009	the figure draws the bands and prints no number, and no original at hand gives one; chosen to be checked against the flight manual, which has not been obtained
-EIS-010	the figure draws the bands and prints no number, and no original at hand gives one; chosen to be checked against the flight manual, which has not been obtained
-EIS-019	the figure draws the bands and prints no number, and no original at hand gives one; chosen to be checked against the flight manual, which has not been obtained
+EIS-015	the figure prints 0 and 20; the end of the band was measured between them, and the handbook of the same aeroplane with single instruments has the same
+EIS-009	the figure draws the bands and prints no number; the numbers are those of the handbook of the same aeroplane and engine with single instruments, for the handbook of the one with this deck has not been obtained
+EIS-010	the figure draws the bands and prints no number; the numbers are those of the handbook of the same aeroplane and engine with single instruments, for the handbook of the one with this deck has not been obtained
+EIS-019	the figure draws the band and prints no number; the numbers are those of the handbook of the same aeroplane with single instruments, for the handbook of the one with this deck has not been obtained
 EIS-025	the figure of the named revision has a sign and no decimal, and only the revision before it draws one; the volts beside it have one, so one was kept
 PFD-210	the guide names the alerts among the windows that can be displayed and, in the list below it, among those that are removed; that the window closes first and may be opened again is the reading in which both hold; the figure of the whole display in a steep dive shows no window and the softkey Message lit
 PFD-227	the text disables the softkeys of everything on its list, these windows too, and the figure of the whole display in a steep dive shows TMR/REF, Nearest and Message lit; the text is followed, except for the alerts, whose window could not be opened again otherwise (PFD-210)
-EIS-063	the figure prints no number at the ends of this scale; chosen so that the bands stand where it draws them, to be checked against the flight manual, which has not been obtained
-EIS-064	the figure prints no number at the ends of this scale; chosen so that the bands stand where it draws them, to be checked against the flight manual, which has not been obtained
+EIS-063	the ends of the red bands are the limits in the handbook of the same aeroplane and engine with single instruments; no original at hand gives the ends of the scale, which were chosen so that the bands stand where the figure draws them
+EIS-064	no original at hand gives the ends of this scale, the handbook of the same aeroplane with single instruments neither; chosen so that the bands stand where the figure draws them
 EIS-065	the figure prints 0, 10, 20 and F; the end of the scale and that of the red band were measured at the spacing of the three numbers
-EIS-066	the figure prints no number at the ends of this scale; chosen so that the bands stand where it draws them, to be checked against the flight manual, which has not been obtained
-EIS-067	the figure draws eight parts and prints no number; chosen so that each part is 50 degrees and an engine at cruise stands on the scale, to be checked against the flight manual, which has not been obtained
+EIS-066	no original at hand gives the ends of this scale, the handbook of the same aeroplane with single instruments neither; chosen so that the band stands where the figure draws it
+EIS-067	the figure draws eight parts and prints no number, and the handbook of the same aeroplane with single instruments gives none; chosen so that each part is 50 degrees and an engine at cruise stands on the scale
 EIS-068	the figure prints whole gallons and the guide does not say how they are rounded; rounded down, no more is shown than there is
 EIS-069	the guide does not say what the keys do beyond an empty or a full load; 53 gallons is the highest load that a key enters
 EIS-070	the guide does not say it; both are counted from the flow, and figures that stand still would look sound. When the flow is known again they go on from where they stood: what was burnt in between is missing, so that GAL Used is too low and GAL REM too high until the crew enters the load anew
