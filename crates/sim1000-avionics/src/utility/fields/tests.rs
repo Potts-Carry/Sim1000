@@ -94,6 +94,26 @@ fn the_timer_is_set_started_stopped_and_set_back() {
     assert_eq!(tried.timer(), (36_000, "Dn", "Start?"));
 }
 
+/// Whatever time it has begun with, and it begins with zero then.
+///
+/// [2: SYS-356] [2: PFD-165]
+#[test]
+fn a_timer_that_counts_up_goes_back_to_zero() {
+    let mut tried = Tried::default();
+    tried.after(1);
+    tried.utility.set(Duration::from_secs(300), Counts::Up);
+    tried.cursor.field = Field::Button;
+    tried.enter();
+    tried.after(4);
+    assert_eq!(tried.timer(), (304, "Up", "Stop?"));
+    tried.enter();
+    tried.enter();
+    assert_eq!(tried.timer(), (0, "Up", "Start?"));
+    tried.enter();
+    tried.after(4);
+    assert_eq!(tried.timer(), (4, "Up", "Stop?"));
+}
+
 /// [2: SYS-045, SYS-358, SYS-360, SYS-440]
 #[test]
 fn the_large_ring_goes_through_the_fields_and_drops_what_was_not_confirmed() {
