@@ -16,8 +16,8 @@ use crate::question::{self, Answers};
 pub(crate) const TITLE: &str = "Waypoint Information";
 
 pub(crate) const VALUE: Text = Text::new(FaceId::Regular, 15.0, CYAN);
-/// How large the sign of the waypoint is.
-const SIGN: f32 = 9.0;
+/// How large the sign of the waypoint is, as in 02177-03b#fig-5-33.
+const SIGN: f32 = 7.0;
 
 /// Where a display has what belongs to a waypoint.
 #[derive(Debug, Clone, Copy)]
@@ -29,6 +29,8 @@ pub(crate) struct Places {
     pub(crate) lines: [f32; 2],
     /// The middle of the sign of the waypoint.
     pub(crate) sign: Point,
+    /// The letters, and the room of each while the name is entered.
+    pub(crate) letters: (Text, [f32; 2]),
 }
 
 /// Draws the name that is being entered, and the waypoint of the crew that has it.
@@ -44,8 +46,9 @@ pub(crate) fn waypoint(
         width,
         lines: [name, comment],
         sign,
+        letters,
     } = *places;
-    entry::draw(canvas, [left, name], VALUE, entry, is_dark);
+    entry::draw(canvas, [left, name], letters, entry, is_dark);
     let Some(point) = point else {
         return;
     };
@@ -53,7 +56,7 @@ pub(crate) fn waypoint(
     canvas.fill(sign, ORANGE);
     canvas.text_within(
         pt(left, comment),
-        VALUE.left(),
+        letters.0.left(),
         width,
         point.comment.as_str(),
     );

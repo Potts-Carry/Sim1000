@@ -3,6 +3,7 @@
 mod activate_past_end;
 mod compass;
 mod data_bar;
+mod entered;
 mod held;
 mod let_go;
 mod phases;

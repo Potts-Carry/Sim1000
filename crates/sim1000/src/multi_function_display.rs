@@ -79,7 +79,7 @@ impl MultiFunctionFace {
             })
         });
         let user = shown.user.as_ref().map(|page| {
-            instrument(buffers, flight_plan::FIELD, |canvas| {
+            instrument(buffers, user_page::FIELD, |canvas| {
                 user_page::draw(canvas, page);
                 Ok(())
             })

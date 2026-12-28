@@ -104,15 +104,18 @@ fn a_name_is_entered_letter_by_letter_and_its_waypoint_comes() {
         comment: Comment::new("OLD FARM").unwrap(),
         is_temporary: false,
     };
-    let place = ["N 38\u{b0}15.00'", "W094\u{b0}06.00'"];
+    let place = ["N", "38\u{b0}15.00'", "W", "094\u{b0}06.00'"];
     // The one window has the place in the colour of what is entered, and the other in that of what is told.
     for (seen, colour) in entered(false, Some(farm)).iter().zip([CYAN, WHITE]) {
         let its = all(seen, colour);
         assert!(its.contains(&TITLE.to_owned()));
-        assert!(its.windows(2).any(|two| two == place), "{its:?}");
+        assert!(its.windows(4).any(|four| four == place), "{its:?}");
         assert_eq!(all(seen, BLACK), ["A"]);
         let mut cyan = all(seen, CYAN);
-        cyan.retain(|word| word != TITLE && !place.contains(&word.as_str()));
+        if let Some(first) = cyan.windows(4).position(|four| four == place) {
+            cyan.drain(first..first + 4);
+        }
+        cyan.retain(|word| word != TITLE);
         let without_the_lit = [&letters[..1], &letters[2..], &["OLD FARM"]].concat();
         assert_eq!(cyan, without_the_lit);
     }

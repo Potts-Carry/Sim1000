@@ -14,7 +14,7 @@ use super::corner::{self, EDGE_WIDTH, FIELD};
 use super::{flight_plan, menu};
 use crate::colours::WHITE;
 use crate::plan_window::{self, Places, TITLE, VALUE};
-use crate::{place, question};
+use crate::{entry, place, question};
 
 const RULE: f32 = FIELD.y + 105.0;
 const PLACES: Places = Places {
@@ -22,6 +22,7 @@ const PLACES: Places = Places {
     width: FIELD.w - 17.0,
     lines: [FIELD.y + 36.0, FIELD.y + 64.0],
     sign: pt(FIELD.x + 111.0, FIELD.y + 36.0),
+    letters: (VALUE, entry::LARGE_ROOM),
 };
 /// The middle of the lines with the latitude and the longitude.
 const AT: [f32; 2] = [FIELD.y + 124.0, FIELD.y + 152.0];
@@ -56,8 +57,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, plan: &PlanList<PLAN_LINES>) {
     canvas.fill(rule, WHITE);
     plan_window::waypoint(canvas, &PLACES, *entry, *is_dark, point.as_ref());
     if let Some(point) = point {
-        for (y, line) in AT.into_iter().zip(&place::written(point.at)) {
-            canvas.text(pt(PLACES.left, y), VALUE.left(), line);
-        }
+        let ends = AT.map(|y| pt(PLACES.left, y));
+        place::draw(canvas, ends, VALUE, Some(point.at));
     }
 }

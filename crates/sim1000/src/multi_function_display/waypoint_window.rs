@@ -12,8 +12,10 @@ use sim_glass::{Align, Canvas, FaceId, LayerId, Point, Rect, Text, pt};
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_work::PlanWindow;
 
-use super::named_box::{self, EDGE, GROUND};
-use crate::colours::{LABEL, WHITE};
+use super::menu::{EDGE, EDGE_WIDTH, GROUND, LIST_EDGE};
+use super::named_box::{self, Look};
+use crate::colours::{CYAN, LABEL, WHITE};
+use crate::entry;
 use crate::plan_list::distance;
 use crate::plan_window::{self, Places, TITLE};
 use crate::{place, question};
@@ -35,6 +37,7 @@ const PLACES: Places = Places {
     width: 246.0,
     lines: [WINDOW.y + 56.0, WINDOW.y + 80.5],
     sign: pt(WINDOW.x + 230.0, WINDOW.y + 62.0),
+    letters: (VALUE.coloured(CYAN), entry::ROOM),
 };
 /// The way to the waypoint: the left end of its names and of its figures, and the middle of its two lines.
 const WAY_X: [f32; 2] = [WINDOW.x + 21.5, WINDOW.x + 64.0];
@@ -42,9 +45,17 @@ const WAY_Y: [f32; 2] = [WINDOW.y + 497.0, WINDOW.y + 522.0];
 /// The left end of its latitude and longitude, and the middle of these lines.
 const AT_X: f32 = WINDOW.x + 140.0;
 const AT_Y: [f32; 2] = [WINDOW.y + 511.5, WINDOW.y + 530.5];
-const NAME: Text = Text::new(FaceId::Regular, 11.5, LABEL).left();
-const VALUE: Text = Text::new(FaceId::Regular, 15.0, WHITE).left();
-const ACCEPT: Text = Text::new(FaceId::Regular, 15.0, WHITE);
+/// The letters: the names of the lines, what they say with its unit, and what stands alone.
+const NAME: Text = Text::new(FaceId::Regular, 8.5, LABEL).left();
+const VALUE: Text = Text::new(FaceId::Regular, 12.0, WHITE);
+const UNIT: Text = VALUE.sized(8.5);
+const NAMED: Text = VALUE.sized(9.5);
+/// The window lies on the page like its menu, and the boxes look like the list of that.
+const BOX: Look = Look {
+    name: NAMED.left(),
+    around: GROUND,
+    edge: (1.0, LIST_EDGE),
+};
 
 /// Its field.
 pub(super) fn field(window: &PlanWindow) -> Rect {
@@ -68,31 +79,32 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &PlanWindow) {
         return;
     };
     let edge = Rect::new(
-        WINDOW.x + 1.0,
-        WINDOW.y + 1.0,
-        WINDOW.w - 2.0,
-        WINDOW.h - 2.0,
+        WINDOW.x + EDGE_WIDTH / 2.0,
+        WINDOW.y + EDGE_WIDTH / 2.0,
+        WINDOW.w - EDGE_WIDTH,
+        WINDOW.h - EDGE_WIDTH,
     );
-    canvas.rounded(edge, 5.0, Some(GROUND), Some((2.0, EDGE)));
-    let title = Text::new(FaceId::Regular, 13.5, WHITE);
-    canvas.text(TITLE_AT, title, TITLE);
-    named_box::draw(canvas, "Ident, Facility, City", NAME_X, IDENT);
-    named_box::draw(canvas, "Map", NAME_X, MAP);
-    named_box::draw(canvas, "Location", NAME_X, LOCATION);
+    canvas.rounded(edge, 5.0, Some(GROUND), Some((EDGE_WIDTH, EDGE)));
+    canvas.text(TITLE_AT, NAMED, TITLE);
+    for (name, whole) in [
+        ("Ident, Facility, City", IDENT),
+        ("Map", MAP),
+        ("Location", LOCATION),
+    ] {
+        named_box::draw_in(canvas, &BOX, name, NAME_X, whole);
+    }
     plan_window::waypoint(canvas, &PLACES, *entry, *is_dark, point.as_ref());
-    location(
-        canvas,
-        point.as_ref().map(|point| place::written(point.at)),
-        way,
-    );
+    way_to(canvas, way);
+    let ends = AT_Y.map(|y| pt(AT_X, y));
+    place::draw(canvas, ends, VALUE, point.as_ref().map(|point| point.at));
     // Assumed: while the letters are the name of no waypoint there is none to accept.
     if point.is_some() {
-        canvas.text(FOOT, ACCEPT, "Press \"ENT\" to accept");
+        canvas.text(FOOT, VALUE, "Press \"ENT\" to accept");
     }
 }
 
-/// The way to the waypoint and its place, with lines for what is not known, as in the bar of the flight display.
-fn location(canvas: &mut Canvas<'_>, at: Option<[String; 2]>, way: &Ahead) {
+/// The way to the waypoint, with lines for what is not known, as in the bar of the flight display.
+fn way_to(canvas: &mut Canvas<'_>, way: &Ahead) {
     let [names, figures] = WAY_X;
     let [bearing, far] = WAY_Y;
     canvas.text(pt(names, bearing + 1.0), NAME, "BRG");
@@ -103,18 +115,11 @@ fn location(canvas: &mut Canvas<'_>, at: Option<[String; 2]>, way: &Ahead) {
         || "___\u{b0}".to_owned(),
         |degrees| format!("{degrees:03}\u{b0}"),
     );
-    canvas.text(pt(figures, bearing), VALUE, &degrees);
+    canvas.text(pt(figures, bearing), VALUE.left(), &degrees);
     canvas.text(pt(names, far + 1.0), NAME, "DIS");
     let nm = way.distance_nm.map(distance);
-    let runs = [
-        (VALUE, nm.as_deref().unwrap_or("__._")),
-        (VALUE.sized(10.5), "NM"),
-    ];
+    let runs = [(VALUE, nm.as_deref().unwrap_or("__._")), (UNIT, "NM")];
     canvas.runs(pt(figures, far), Align::Left, &runs);
-    let at = at.unwrap_or_else(|| place::UNKNOWN.map(str::to_owned));
-    for (y, line) in AT_Y.into_iter().zip(&at) {
-        canvas.text(pt(AT_X, y), VALUE, line);
-    }
 }
 
 #[cfg(test)]
