@@ -7,7 +7,7 @@
 //!
 //! Both displays tune the same radios. With a display that has no power the radios of its number are lost.
 //!
-//! Not here yet: the volume, and the channels of 8.33 kHz between those of 25.
+//! Not here yet: the knobs for the volume, and the channels of 8.33 kHz between those of 25.
 
 use core::time::Duration;
 
@@ -283,6 +283,16 @@ impl Tuning {
             Hand::Release(Kind::Nav) => {}
             Hand::Gone => *held = None,
         }
+    }
+
+    /// The frequency that this radio to navigate by was asked to go to, until it says that it has it.
+    pub(crate) fn goes_to(&self, which: Which) -> Option<u32> {
+        let radio = match which {
+            Which::First => &self.nav.first,
+            Which::Second => &self.nav.second,
+        };
+        let (says, shown) = (radio.says?, radio.frequencies()?);
+        (shown.active != says.active).then_some(shown.active)
     }
 
     /// Hears what the navigation goes by. A radio that this goes over to gets the box.

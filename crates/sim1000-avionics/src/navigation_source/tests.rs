@@ -15,6 +15,8 @@ use crate::glideslope::Glideslope;
 use crate::softkeys::Display;
 use crate::unit::Act;
 
+mod retuned;
+
 const VOR: f64 = 113_900.0;
 const LOCALIZER: f64 = 110_300.0;
 
@@ -57,6 +59,8 @@ struct Flight {
     now: Time,
     /// What the radios are tuned to.
     tuned: [f64; 2],
+    /// What waits in both of them.
+    standby: f64,
     /// The magnetic heading, if one is told.
     heading: Option<f64>,
     signals: Vec<(u8, NavSignal)>,
@@ -73,6 +77,7 @@ impl Flight {
             events: Events::new(),
             now: Time::START,
             tuned: [VOR; 2],
+            standby: 108_000.0,
             heading: None,
             signals: Vec::new(),
             volts: 28.0,
@@ -101,7 +106,7 @@ impl Flight {
         let radios = [(1, self.tuned[0]), (2, self.tuned[1])].map(|(number, khz)| {
             let radio = Radio {
                 active: is(khz),
-                standby: is(108_000.0),
+                standby: is(self.standby),
                 ..Radio::default()
             };
             Message::measured(now, UnitKind::Nav, number, radio)
