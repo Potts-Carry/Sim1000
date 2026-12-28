@@ -206,9 +206,7 @@ fn the_letters_of_the_stations_come_to_the_display() {
     assert_eq!(letters.each_ref().map(|letters| &**letters), ["ENO", "MXE"]);
 }
 
-/// Which radio transmits, what is heard and how loud it is stands on X-Plane's audio panel.
-///
-/// [2: CNS-050, CNS-055, CNS-056, CNS-075]
+/// Which radio is selected, which one transmits or receives and what is heard stands on X-Plane's audio panel.
 #[test]
 fn the_audio_panel_of_xplane_gives_the_radios_their_signs() {
     let signs = |set: &[(&str, f32)]| {
