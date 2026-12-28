@@ -5,7 +5,7 @@
 use avionics_base::readings::{AltimeterSetting, PressureUnit};
 use avionics_base::time::Time;
 
-use super::FlightUnit;
+use super::{Act, FlightUnit};
 use crate::alerts_window::{self, Alerts};
 use crate::bearings;
 use crate::engine_strip::Counted;
@@ -45,8 +45,9 @@ impl FlightUnit {
             INCHES_KEY => self.choose(PressureUnit::Inches),
             HECTOPASCALS_KEY => self.choose(PressureUnit::Hectopascals),
             STANDARD_KEY => {
-                self.altimeter = AltimeterSetting::Standard;
-                self.shown.altimeter = AltimeterSetting::Standard;
+                let standard = Act::SelectAltimeter(AltimeterSetting::Standard);
+                self.altimeter.work(standard, self.pressure);
+                self.show_setting();
                 self.levels.close(now);
             }
             METERS_KEY => self.shown.has_other_unit = !self.shown.has_other_unit,

@@ -26,7 +26,11 @@ fn a_copy_has_every_part_of_the_deck() {
         transponders: &transponders,
         ..Readings::NONE
     };
-    deck.step(now, HandedOver::new(events.last(), &readings), &[])
+    let turn = Hand {
+        on: Display::Flight,
+        act: Act::AltimeterSetting(1),
+    };
+    deck.step(now, HandedOver::new(events.last(), &readings), &[turn])
         .unwrap();
     deck.set_engine_in_service(Duration::from_secs(60));
     deck.set_variation(Variation(|_| Some(2.0)));
@@ -46,6 +50,7 @@ fn a_copy_has_every_part_of_the_deck() {
         deck.multi_function == new.multi_function,
         deck.tuning == new.tuning,
         deck.transponder == new.transponder,
+        deck.altimeter == new.altimeter,
         deck.paused == new.paused,
         deck.last == new.last,
         deck.counted.in_service == new.counted.in_service,
@@ -54,7 +59,7 @@ fn a_copy_has_every_part_of_the_deck() {
         deck.counted.points == new.counted.points,
         deck.counted.plan == new.counted.plan,
     ];
-    assert_eq!(same, [false; 13]);
+    assert_eq!(same, [false; 14]);
     assert!(*copy_of(&deck) == *deck);
     // What the copy had before goes.
     let mut other = copy_of(&deck);

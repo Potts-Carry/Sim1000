@@ -274,9 +274,15 @@ impl<O: Observation> Beside<O> {
             let supplies: Vec<_> = supplies.chain(readings.displays.iter().copied()).collect();
             readings.displays = &supplies;
             let handed = HandedOver::new(self.events.last(), &readings);
-            // A flight display that gets power begins as the cockpit is set.
+            // A flight display that gets power begins as the cockpit is set. The altimeter setting stays in the
+            // deck while the other display has power: a dial that rests would turn the knob of that one back.
             if self.deck.flight_display().is_none() {
-                self.changes.clone_from(&self.dials);
+                let keeps = self.deck.multi_function_display().is_some();
+                for act in &self.dials {
+                    if !(keeps && matches!(act, Act::SelectAltimeter(_))) {
+                        turn_dial(&mut self.changes, *act);
+                    }
+                }
             }
             // Each hand and simulator dial change counts in one step only.
             let changes = std::mem::take(&mut self.changes);
