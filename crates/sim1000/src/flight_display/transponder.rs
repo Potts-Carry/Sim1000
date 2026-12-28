@@ -7,7 +7,7 @@
 
 use avionics_base::transponder::Mode;
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Text, pt};
-use sim1000_avionics::transponder::TransponderStatus;
+use sim1000_avionics::transponder::{ShownMode, TransponderStatus};
 
 use crate::colours::{AMBER, BAR_TOP, GREEN, LOST, WHITE};
 
@@ -35,7 +35,8 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, status: Option<&TransponderStatus>) 
     canvas.fill(FIELD, BAR_TOP);
     let [x, y] = NAME;
     canvas.text(pt(x, y), SMALL.left(), "XPDR");
-    let quiet = status.mode == Mode::Standby || status.on_ground;
+    let quiet =
+        status.on_ground || !matches!(status.mode, ShownMode::Mode(Mode::On | Mode::Altitude));
     let colour = if quiet { WHITE } else { GREEN };
     // Of a code that is being entered a line stands for each digit that is missing. Basis: assumed.
     let digit = |digit: Option<u8>| digit.map_or("_".into(), |digit| digit.to_string());
@@ -44,9 +45,11 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, status: Option<&TransponderStatus>) 
     canvas.text(pt(x, y), LARGE.coloured(colour).left(), &code);
     let (mode, colour) = match status.mode {
         _ if status.identifies => ("Ident", GREEN),
-        Mode::Standby => ("STBY", colour),
-        Mode::On => ("On", colour),
-        Mode::Altitude => ("ALT", colour),
+        ShownMode::Off => ("OFF", colour),
+        ShownMode::Test => ("TEST", colour),
+        ShownMode::Mode(Mode::Standby) => ("STBY", colour),
+        ShownMode::Mode(Mode::On) => ("On", colour),
+        ShownMode::Mode(Mode::Altitude) => ("ALT", colour),
     };
     canvas.text(pt(MODE, y), LARGE.coloured(colour).left(), mode);
     if status.replies {

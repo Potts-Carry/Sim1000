@@ -38,13 +38,24 @@ const UNIT: Unit = Unit {
     number: 1,
 };
 
+/// Mode shown in the transponder box, including external off and self-test states.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShownMode {
+    /// Powered and switched off.
+    Off,
+    /// Running a self-test.
+    Test,
+    /// Normal transponder operating mode.
+    Mode(Mode),
+}
+
 /// What the box of the transponder shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TransponderStatus {
     /// The digits of the code, or of the one that is being entered, in which some are missing.
     pub code: [Option<u8>; 4],
     /// The mode.
-    pub mode: Mode,
+    pub mode: ShownMode,
     /// It identifies itself.
     pub identifies: bool,
     /// It has just replied.
@@ -56,8 +67,8 @@ pub struct TransponderStatus {
 /// Code and mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Set {
-    code: Code,
-    mode: Mode,
+    code: Option<Code>,
+    mode: ShownMode,
 }
 
 /// A code and a mode where there is one.
@@ -109,38 +120,59 @@ impl Shared {
         let says = self.says?;
         let (asked, _) = self.asked.unwrap_or_default();
         Some(Set {
-            code: asked.code.unwrap_or(says.code),
-            mode: asked.mode.unwrap_or(says.mode),
+            code: asked.code.or(says.code),
+            mode: asked.mode.map_or(says.mode, ShownMode::Mode),
         })
     }
 
     /// Whether it answers at all.
     fn answers(&self) -> bool {
-        self.set().is_some_and(|set| set.mode != Mode::Standby)
+        self.set()
+            .is_some_and(|set| matches!(set.mode, ShownMode::Mode(Mode::On | Mode::Altitude)))
     }
 
     /// Goes on to what the transponder says at `now`.
     pub(crate) fn hear(&mut self, now: Time, readings: &Readings<'_>) {
         let its: readings::Transponder = told(readings.transponders, UNIT.kind, UNIT.number, now);
-        let both = its.code.known().zip(its.mode.known());
-        self.says = both.map(|(code, mode)| Set { code, mode });
+        self.says = if its.testing.known() == Some(true) {
+            Some(Set {
+                code: its.code.known(),
+                mode: ShownMode::Test,
+            })
+        } else if its.is_on.known() == Some(false) {
+            Some(Set {
+                code: its.code.known(),
+                mode: ShownMode::Off,
+            })
+        } else {
+            its.code
+                .known()
+                .zip(its.mode.known())
+                .map(|(code, mode)| Set {
+                    code: Some(code),
+                    mode: ShownMode::Mode(mode),
+                })
+        };
         self.asks = Fields::default();
         self.ident = false;
         let says = self.says;
         self.asked = self.asked.filter(|(asked, at)| {
             says.is_some_and(|says| {
-                let is_there = asked.code.is_none_or(|code| code == says.code)
-                    && asked.mode.is_none_or(|mode| mode == says.mode);
+                let is_there = asked.code.is_none_or(|code| Some(code) == says.code)
+                    && asked
+                        .mode
+                        .is_none_or(|mode| ShownMode::Mode(mode) == says.mode);
                 within(now, *at, if is_there { ON_ITS_WAY } else { PATIENCE })
             })
         });
         if let Some(says) = says
-            && says.code != Code::VISUAL
+            && let Some(code) = says.code
+            && code != Code::VISUAL
             && self
                 .asked
-                .is_none_or(|(asked, _)| asked.code.is_none() || asked.code == Some(says.code))
+                .is_none_or(|(asked, _)| asked.code.is_none() || asked.code == Some(code))
         {
-            self.before = Some(says.code);
+            self.before = Some(code);
         }
         let answers = self.answers();
         self.identifies = match (answers, its.identifying.known(), self.identifies) {
@@ -190,8 +222,10 @@ impl Shared {
         let Some(set) = self.set() else {
             return;
         };
-        if set.code != Code::VISUAL {
-            self.before = Some(set.code);
+        if set.code != Some(Code::VISUAL) {
+            if let Some(code) = set.code {
+                self.before = Some(code);
+            }
             self.ask_code(now, Code::VISUAL);
         } else if let Some(before) = self.before {
             self.ask_code(now, before);
@@ -352,10 +386,10 @@ impl Panel {
         };
         match (key.level, key.label, key.kind) {
             (_, IDENT, _) => Some(ready(self.shared.answers())),
-            (Some(MODES), VISUAL, _) => Some(switch(|set, _| set.code == Code::VISUAL)),
-            (Some(MODES), _, Kind::Switch) => {
-                Some(switch(|set, label| mode(label) == Some(set.mode)))
-            }
+            (Some(MODES), VISUAL, _) => Some(switch(|set, _| set.code == Some(Code::VISUAL))),
+            (Some(MODES), _, Kind::Switch) => Some(switch(|set, label| {
+                mode(label).map(ShownMode::Mode) == Some(set.mode)
+            })),
             (Some(DIGITS), _, Kind::Do) => Some(ready(set.is_some())),
             _ => None,
         }
@@ -373,7 +407,8 @@ impl Panel {
         let answers = self.shared.answers();
         let code = self.entry.map(|entry| entry.digits);
         Some(TransponderStatus {
-            code: code.unwrap_or_else(|| set.code.digits().map(Some)),
+            code: code
+                .unwrap_or_else(|| set.code.map_or([None; 4], |code| code.digits().map(Some))),
             mode: set.mode,
             identifies: answers
                 && matches!(
