@@ -195,7 +195,10 @@ fn bracket(
                 Rect::new(left, from - width / 2.0, right - left, width),
                 MAGENTA,
             );
-            canvas.fill(Rect::new(left, from, width, to - from), MAGENTA);
+            canvas.fill(
+                Rect::new(left, from.min(to), width, (to - from).abs()),
+                MAGENTA,
+            );
         }
         canvas.fill(
             Rect::new(left, to - width / 2.0, head - left, width),

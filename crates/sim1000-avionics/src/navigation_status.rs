@@ -8,7 +8,7 @@ use avionics_base::earth::wrap_360;
 use avionics_base::legs::Path;
 use avionics_base::memory::Ident;
 use avionics_base::readings::{Bearing, Degrees};
-use avionics_plan::{Here, PlanLeg};
+use avionics_plan::Here;
 
 use crate::flight_plan::{FlightPlan, Navigation};
 
@@ -74,9 +74,7 @@ fn leg(navigation: &Navigation) -> Option<Leg> {
     if active.direct().is_some() || matches!(path, Path::Direct) {
         return Some(Leg::Direct(to));
     }
-    let before = navigation.active_place()?.checked_sub(1);
-    let before = before.and_then(|place| navigation.plan().legs().get(place));
-    let from = before.and_then(PlanLeg::ends_at).map(|from| from.ident);
+    let from = active.from_ident();
     match (path, from) {
         (Path::Track | Path::Course { .. }, Some(from)) => Some(Leg::Between(from, to)),
         // The first of a plan is flown straight from where the aircraft was when it became active.

@@ -106,3 +106,81 @@ fn a_leg_to_no_waypoint_is_not_told_as_another_one() {
     assert_eq!(flight.deck.navigation().active_place(), Some(2));
     assert_eq!(shown(&mut flight).leg, None);
 }
+
+fn east_leg() -> Flight {
+    let mut flight = Flight::new(&[&corner]);
+    flight.deck.set_variation(Variation(|_| Some(0.0)));
+    flight.says.east_deg = Some(0.0);
+    flight.says.track_deg = Some(90.0);
+    flight.at = Some(LatLon::new(0.1, 0.03));
+    flight.work(&[Act::FlightPlan]);
+    flight.activate(2);
+    flight.step();
+    flight
+}
+
+fn bracket(flight: &Flight) -> Option<(Option<usize>, usize)> {
+    let shown = flight.deck.flight_display().unwrap().unit.shown();
+    shown
+        .plan
+        .and_then(|plan| plan.active)
+        .map(|active| (active.from, active.to))
+}
+
+/// Edits before the active leg leave the flown line intact; the status box and the list bracket
+/// name that same flown leg (its real start, or no start if that start leg left the plan).
+///
+/// [2: MAP-022] [2: FPL-047]
+#[test]
+fn edits_before_the_active_leg_keep_the_flown_leg_name_and_bracket() {
+    let between = |from, to| Some(Shown::Between(ident(from), ident(to)));
+    let id = |flight: &Flight, place: usize| flight.deck.navigation().plan().legs()[place].id();
+    let line_of = |flight: &Flight, want: &str| {
+        let plan = flight.deck.flight_display().unwrap().unit.shown().plan?;
+        plan.lines.iter().flatten().enumerate().find_map(|(i, l)| {
+            matches!(l, Line::Point(p) if p.ident == Some(ident(want))).then_some(plan.above + i)
+        })
+    };
+
+    let mut flight = east_leg();
+    let here = Here { at: flight.at };
+    let expect_between = |flight: &mut Flight| {
+        assert_eq!(shown(flight).leg, between("ONE", "TWO"));
+        let one_line = line_of(flight, "ONE");
+        assert!(one_line.is_some());
+        assert_eq!(
+            bracket(flight),
+            Some((one_line, line_of(flight, "TWO").unwrap()))
+        );
+    };
+    expect_between(&mut flight);
+
+    let two = id(&flight, 2);
+    let insert = PlanCommand::Insert {
+        point: fix("X", 0.2),
+        before: Some(two),
+    };
+    flight.deck.counted.plan.command_at(&insert, here);
+    expect_between(&mut flight);
+
+    let mut flight = east_leg();
+    let one = id(&flight, 1);
+    flight
+        .deck
+        .counted
+        .plan
+        .command_at(&PlanCommand::Remove(one), here);
+    assert_eq!(shown(&mut flight).leg, between("ONE", "TWO"));
+    assert_eq!(
+        bracket(&flight),
+        Some((None, line_of(&flight, "TWO").unwrap()))
+    );
+
+    let mut flight = east_leg();
+    flight
+        .deck
+        .counted
+        .plan
+        .command_at(&PlanCommand::Invert, here);
+    expect_between(&mut flight);
+}
