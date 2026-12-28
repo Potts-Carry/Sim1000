@@ -17,7 +17,7 @@ use avionics_base::time::Time;
 use avionics_base::tuning::{Channels, Tune};
 
 use crate::navigation_source::{self, Source};
-use crate::radios::{ComRadio, Frequencies, NavRadio, Radios, Which};
+use crate::radios::{ComRadio, ComSign, Frequencies, NavRadio, Radios, Which};
 use crate::softkeys::Display;
 use crate::unit::told;
 
@@ -29,6 +29,8 @@ const HELD: Duration = Duration::from_secs(2);
 pub(crate) const PATIENCE: Duration = Duration::from_secs(1);
 /// What a radio says so soon after it was asked may still be from before. Basis: assumed.
 pub(crate) const ON_ITS_WAY: Duration = Duration::from_millis(200);
+/// How long a changed volume replaces the standby frequency: CNS-059, CNS-078.
+const VOLUME_SHOWN: Duration = Duration::from_secs(2);
 
 /// The two kinds of radio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -74,6 +76,14 @@ struct Tuned {
     asks: Fields,
     /// The letters of the station that it hears, and on which frequency.
     station: Option<(u32, Ident)>,
+    /// What the box shows beside a COM radio's frequencies.
+    sign: Option<ComSign>,
+    /// Whether the crew listens to a NAV radio's identifier audio.
+    heard: bool,
+    /// Last reported volume in whole percent.
+    volume: Option<u8>,
+    /// Volume banner shown after a change, and when it last changed.
+    volume_shown: Option<(u8, Time)>,
 }
 
 impl Tuned {
@@ -95,7 +105,8 @@ impl Tuned {
     }
 
     /// Hears what the radio says at `now`. One that does not know what it has gets nothing either.
-    fn hear(&mut self, says: Option<Frequencies>, now: Time) {
+    fn hear(&mut self, radio: &Radio, now: Time) {
+        let says = tuned(radio);
         self.says = says;
         self.asks = Fields::default();
         self.asked = self.asked.filter(|(asked, at)| {
@@ -105,6 +116,18 @@ impl Tuned {
                     && asked.standby.is_none_or(|standby| standby == says.standby);
                 since < if is_there { ON_ITS_WAY } else { PATIENCE }
             })
+        });
+        self.sign = com_sign(radio);
+        self.heard = radio.ident_audio.known() == Some(true);
+        let next_volume = percent(radio);
+        if let (Some(old), Some(new)) = (self.volume, next_volume)
+            && old != new
+        {
+            self.volume_shown = Some((new, now));
+        }
+        self.volume = next_volume;
+        self.volume_shown = self.volume_shown.filter(|(_, at)| {
+            next_volume.is_some() && now.since(*at).is_some_and(|since| since < VOLUME_SHOWN)
         });
     }
 
@@ -168,6 +191,8 @@ pub(crate) struct Tuning {
     held: [Option<Time>; 2],
     /// What the navigation goes by.
     source: Source,
+    /// Which COM radio is selected on the audio panel for transmitting.
+    com_selected: Option<Which>,
 }
 
 impl Tuning {
@@ -178,9 +203,21 @@ impl Tuning {
             (&mut self.nav, UnitKind::Nav),
         ] {
             for (radio, number) in pair.each().into_iter().zip([1, 2]) {
-                radio.hear(tuned(&told(readings.radios, kind, number, now)), now);
+                radio.hear(&told(readings.radios, kind, number, now), now);
             }
         }
+        let first_sel = told(readings.radios, UnitKind::Com, 1, now)
+            .selected_to_transmit
+            .known();
+        let second_sel = told(readings.radios, UnitKind::Com, 2, now)
+            .selected_to_transmit
+            .known();
+        self.com_selected = match (first_sel, second_sel) {
+            (Some(true), Some(true)) => None,
+            (Some(true), _) => Some(Which::First),
+            (_, Some(true)) => Some(Which::Second),
+            _ => None,
+        };
         for (radio, which) in self
             .nav
             .each()
@@ -262,9 +299,14 @@ impl Tuning {
     /// Forgets what was asked for and which key is held. What the crew has chosen stays.
     pub(crate) fn forget(&mut self) {
         self.held = [None; 2];
+        self.com_selected = None;
         for radio in self.com.each().into_iter().chain(self.nav.each()) {
             radio.asked = None;
             radio.asks = Fields::default();
+            radio.sign = None;
+            radio.heard = false;
+            radio.volume = None;
+            radio.volume_shown = None;
         }
     }
 
@@ -291,15 +333,54 @@ impl Tuning {
         nav.second.frequencies = self.nav.second.frequencies();
         nav.first.station = self.nav.first.station();
         nav.second.station = self.nav.second.station();
+        nav.first.heard = self.nav.first.heard;
+        nav.second.heard = self.nav.second.heard;
         nav.tuned = self.nav.boxed;
+        nav.volume = shown_volume(&self.nav);
         nav.selected = match self.source {
             Source::Radio(which) => Some(which),
             Source::Satellites => None,
         };
         com.first.frequencies = self.com.first.frequencies();
         com.second.frequencies = self.com.second.frequencies();
+        com.first.sign = self.com.first.sign;
+        com.second.sign = self.com.second.sign;
         com.tuned = self.com.boxed;
+        com.selected = self.com_selected;
+        com.volume = shown_volume(&self.com);
     }
+}
+
+const fn shown_volume(pair: &Pair) -> Option<u8> {
+    let radio = match pair.boxed {
+        Which::First => &pair.first,
+        Which::Second => &pair.second,
+    };
+    match radio.volume_shown {
+        Some((volume, _)) => Some(volume),
+        None => None,
+    }
+}
+
+/// The sign shown in place of the arrow for a COM radio. Precedence: TX, RX, SQ (CNS-198).
+fn com_sign(radio: &Radio) -> Option<ComSign> {
+    if radio.transmitting.known() == Some(true) {
+        Some(ComSign::Transmitting)
+    } else if radio.receiving.known() == Some(true) {
+        Some(ComSign::Receiving)
+    } else if radio.squelch_off.known() == Some(true) {
+        Some(ComSign::SquelchOff)
+    } else {
+        None
+    }
+}
+
+/// Rounded volume in whole percent when valid and finite.
+fn percent(radio: &Radio) -> Option<u8> {
+    let value = radio.volume.valid()?.0;
+    value
+        .is_finite()
+        .then(|| (value + 0.5).clamp(0.0, 100.0) as u8)
 }
 
 /// What a radio is tuned to, when both of its frequencies are known.
