@@ -3,7 +3,7 @@
 One row is one behaviour that can be tested. `tools/rows` reads this file, `steps.md` (which step closes a row), `done.txt` (which steps are finished), `anchors.txt` (which places of the originals a row may cite) and `reasons.tsv` (why a row is not `sourced`); `scripts/check-rows.sh` runs it.
 
 - `id`: a group and a number, never used again for something else. SYS system and displays, PFD flight instruments, SVT synthetic vision, EIS engine, CNS radios and audio, MAP maps, WPT waypoints, ASP airspace, FPL flight plan, VNV vertical navigation, PRC procedures, TRP trip planning, WXR weather, LTG lightning, TER terrain, TFC traffic, AFC autopilot, ESP stability protection, ADD further functions, ANN alerts and messages, DBM databases.
-- `source`: where an original says it, as `<document>#<anchor>`, several with a comma between. The document is the maker's number without the leading `190-`, with its revision in lower case. The anchor is a section (`s2-1-altimeter`), a figure (`fig-2-8`) or a table (`tab-5-1`), the smallest that holds it. No page numbers. An anchor cited for the first time is added to `anchors.txt`.
+- `source`: where an original says it, as `<document>#<anchor>`, several with a comma between. The document is the maker's number without the leading `190-`, with its revision in lower case; that of the aeroplane is `172sphus-05`, the handbook with single instruments in revision 5. The anchor is a section (`s2-1-altimeter`), a figure (`fig-2-8`) or a table (`tab-5-1`), the smallest that holds it. No page numbers. An anchor cited for the first time is added to `anchors.txt`.
 - `requirement`: words in single quotes stand on the screen as written, words in double quotes are spoken. Colour values were measured on printed figures: they name a colour and are not the colour of the screen.
 - `gear`: `std`, or `opt: <device>` for what exists only with that device.
 - `basis`: `sourced` when an original says or shows it, `derived` when it follows from what they say, `assumed` when it was chosen. A row takes the weakest of its parts. Each row that is not `sourced` has its reason in `reasons.tsv`.
@@ -766,14 +766,14 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | EIS-005 | 02177-03b#s3 | Invalid or missing sensor data: red X across that gauge. | std | sourced | medium |
 | EIS-006 | 02177-03b#fig-3-3 | Engine page, order from the top: RPM; FFLOW GPH; Oil PRES; Oil TEMP; EGT; Fuel QTY GAL; ENG HRS; Electrical. No VAC with the electronic standby instrument, which is standard ('Record of Revisions' of 02177-03b) | std | sourced | medium |
 | EIS-007 | 02177-03b#fig-3-3 | Engine page has no page title; group words "Fuel QTY GAL" and "Electrical" in white (Figure 3-3). | std | sourced | medium |
-| EIS-008 | 02177-03b#s3-1 | Tachometer bands as drawn: white to 2100, green 2100 to 2500, white to 2700, red from 2700 to 3000. | std | derived | medium |
-| EIS-009 | 02177-03b#s3-1 | Oil pressure bands as drawn: a red low band, green 50 to 90, a red high band from 115 (Figure 3-3 has no numbers here); the text of the guide names a caution band and the figure has none. | std | assumed | medium |
-| EIS-010 | 02177-03b#s3-1 | Oil temperature bands as drawn: green 100 to 245, red above 245 (Figure 3-3 has no numbers here). | std | assumed | medium |
+| EIS-008 | 02177-03b#s3-1, 172sphus-05#fig-2-3 | Tachometer bands as drawn: white to 2100, green 2100 to 2500, white to 2700, red from 2700 to 3000. | std | derived | medium |
+| EIS-009 | 02177-03b#s3-1, 172sphus-05#fig-2-3 | Oil pressure bands as drawn: a red low band, green 50 to 90, a red high band from 115 (Figure 3-3 has no numbers here); the text of the guide names a caution band and the figure has none. | std | derived | medium |
+| EIS-010 | 02177-03b#s3-1, 172sphus-05#fig-2-3 | Oil temperature bands as drawn: green 100 to 245, red above 245 (Figure 3-3 has no numbers here). | std | derived | medium |
 | EIS-011 | 02177-03b#s3-1 | Fuel quantity bands as drawn: a red low band, amber to about 5, green to 24. | std | derived | medium |
 | EIS-012 | 02177-03b#s3-1 | System page, order from the top: RPM; Oil PSI; Oil °F; Fuel Calc group with FFLOW GPH, GAL Used, GAL REM; Fuel QTY GAL; Electrical. | std | sourced | medium |
 | EIS-013 | 02177-03b#s3-1 | On the system page oil pressure ("72.6") and oil temperature ("170") are in figures beside the label over the bar. | std | sourced | medium |
 | EIS-014 | 02177-03b#s3-1 | Tachometer, label RPM: round gauge with pointer and figures under it; revolutions per minute. | std | sourced | medium |
-| EIS-015 | 02177-03b#s3-1 | Fuel flow, label FFLOW GPH: horizontal bar 0 to 20, green 0 to 12, pointer above the bar; gallons per hour. | std | derived | medium |
+| EIS-015 | 02177-03b#s3-1, 172sphus-05#fig-2-3 | Fuel flow, label FFLOW GPH: horizontal bar 0 to 20, green 0 to 12, pointer above the bar; gallons per hour. | std | derived | medium |
 | EIS-016 | 02177-03b#s3-1 | Oil pressure, label Oil PRES on the engine page and Oil PSI on the system page: pounds per square inch. | std | sourced | medium |
 | EIS-017 | 02177-03b#s3-1 | Oil temperature, label Oil TEMP on the engine page and Oil °F on the system page: degrees Fahrenheit. | std | sourced | medium |
 | EIS-018 | 02177-03b#s3-1 | Exhaust temperature, label EGT: horizontal scale, pointer with the cylinder's number in it (1 to 4), no band. | std | sourced | medium |
@@ -820,7 +820,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | EIS-060 | 02177-03b#s3-1-fuel-quantity | Low fuel quantity in a tank: caution or warning issued. | std | sourced | medium |
 | EIS-061 | 02177-03b#s3-2 | Reversionary mode: the engine strip stands at the left side of the remaining display beside the flight instruments, identical to the normal one, with its softkey Engine. | std | sourced | medium |
 | EIS-062 | 02177-03b#fig-3-3 | The tachometer runs from '0' to '3000' revolutions per minute; both stand under its ends. | std | sourced | medium |
-| EIS-063 | 02177-03b#fig-3-3 | Oil pressure: the scale runs from 0 to 120 pounds per square inch; the red low band ends at 20; the red high band begins at 115 (Figure 3-3 has no numbers here). | std | assumed | medium |
+| EIS-063 | 02177-03b#fig-3-3, 172sphus-05#fig-2-3 | Oil pressure: the scale runs from 0 to 120 pounds per square inch; the red low band ends at 20; the red high band begins at 115 (Figure 3-3 has no numbers here). | std | assumed | medium |
 | EIS-064 | 02177-03b#fig-3-3 | Oil temperature: the scale runs from 75 to 250 degrees Fahrenheit (Figure 3-3 has no numbers here). | std | assumed | medium |
 | EIS-065 | 02177-03b#fig-3-3 | Fuel quantity: the scale runs from 0 to 29.5 gallons, where the figure has 'F' and no number; the red low band ends at 1. | std | derived | medium |
 | EIS-067 | 02177-03b#fig-3-3 | Exhaust temperature: the scale runs from 1250 to 1650 degrees Fahrenheit, in eight parts (Figure 3-3 has the eight parts and no numbers). | std | assumed | medium |
@@ -3964,7 +3964,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 
 | id | source | requirement | gear | basis | level |
 |---|---|---|---|---|---|
-| EIS-019 | 02177-03b#s3-1 | Vacuum, label VAC: pressure of the standby vacuum pump; green band 4.5 to 5.5 inHg (Figure 3-3 has no numbers here). Not shown when the electronic standby instrument is installed ('Record of Revisions' of 02177-03b) | opt: vacuum-driven standby gyro | assumed | medium |
+| EIS-019 | 02177-03b#s3-1, 172sphus-05#fig-2-3 | Vacuum, label VAC: pressure of the standby vacuum pump; green band 4.5 to 5.5 inHg (Figure 3-3 has no numbers here). Not shown when the electronic standby instrument is installed ('Record of Revisions' of 02177-03b) | opt: vacuum-driven standby gyro | derived | medium |
 | EIS-066 | 02177-03b#fig-3-3 | Vacuum: the scale runs from 3 to 7 inches of mercury (Figure 3-3 has no numbers here). | opt: vacuum-driven standby gyro | assumed | medium |
 | ANN-035 | 02177-03b#caution-annunciations | Caution 'LOW VACUUM': single chime; only in aircraft without the electronic standby instrument. | opt: vacuum-driven standby gyro | sourced | high |
 
