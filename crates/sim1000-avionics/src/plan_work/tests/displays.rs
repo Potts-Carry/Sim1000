@@ -357,7 +357,7 @@ fn a_change_in_the_same_step_is_told_too() {
 /// The page has to have its cursor on a leg. The other display flies the same one then, and is told of no
 /// change of the plan.
 ///
-/// [2: FPL-124] [2: FPL-041]
+/// [2: FPL-041]
 #[test]
 fn a_leg_is_activated_on_either_display() {
     let (left, right) = (Display::Flight, Display::MultiFunction);
