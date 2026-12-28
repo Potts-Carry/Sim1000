@@ -180,8 +180,8 @@ fn the_line_of_the_cursor_is_always_shown() {
     assert_eq!(shown(&tried), (1, 1));
 }
 
-/// The aircraft flies over ONE while the crew enters a name with the cursor before it. The point is put there all
-/// the same, and not before the leg that has become active.
+/// The next leg becomes active while the crew enters a name with the cursor at ONE. The point is put there all the
+/// same. The cursor follows the active leg again when the entry is given up.
 ///
 /// [2: FPL-088]
 #[test]
@@ -200,7 +200,13 @@ fn a_leg_that_becomes_active_does_not_move_an_entry() {
     tried.small(3);
     tried.plan.command(&PlanCommand::Activate(ids[2]));
     assert_eq!(tried.at(), "ONE");
+    assert!(tried.clear());
+    assert_eq!(tried.at(), "TWO");
+    tried.plan.command(&PlanCommand::Activate(ids[1]));
+    tried.small(3);
+    tried.plan.command(&PlanCommand::Activate(ids[2]));
     tried.enter();
+    assert_eq!(tried.at(), "ONE");
     assert_eq!(tried.names(), ["AAAA", "B", "ONE", "TWO", "BBBB"]);
 }
 
