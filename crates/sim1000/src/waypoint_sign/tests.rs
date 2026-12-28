@@ -8,7 +8,7 @@ use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_list::PlanList;
 use sim1000_avionics::plan_work::PlanWindow;
 use sim1000_avionics::user_page::Entry;
-use sim1000_avionics::waypoint::Found;
+use sim1000_avionics::waypoint::{Found, Search};
 
 use super::*;
 use crate::seen::{Seen, Shape, right};
@@ -40,10 +40,10 @@ fn window(waypoint: Option<Waypoint>) -> Vec<Seen> {
         active: None,
         cursor: None,
         window: Some(PlanWindow::Entry {
-            entry: Entry {
+            search: Search::of(Entry {
                 letters: *b"ABC   ",
                 place: 0,
-            },
+            }),
             is_dark: true,
             found: waypoint.map(|waypoint| Found {
                 waypoint,

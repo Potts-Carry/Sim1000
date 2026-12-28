@@ -230,10 +230,10 @@ fn a_waypoint_of_the_crew_comes_before_the_one_at_the_cursor() {
     let mut tried = Tried::new();
     tried.large(2);
     tried.small(1);
-    let Some(PlanWindow::Entry { entry, found, .. }) = tried.window() else {
+    let Some(PlanWindow::Entry { search, found, .. }) = tried.window() else {
         panic!("{:?}", tried.window());
     };
-    assert_eq!((entry, found), (Entry::of(None), None));
+    assert_eq!((search, found), (Search::of(Entry::of(None)), None));
     // The A behind the B brings the rest of BARN.
     for clicks in [2, 1] {
         tried.small(clicks);

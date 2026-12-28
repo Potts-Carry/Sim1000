@@ -19,7 +19,7 @@ use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_page::Entry;
 use sim1000_avionics::user_points::{Comment, UserPoint};
-use sim1000_avionics::waypoint::{Found, Waypoint};
+use sim1000_avionics::waypoint::{Found, Search, Waypoint};
 
 use super::*;
 use crate::colours::BLACK;
@@ -37,10 +37,10 @@ fn window(waypoint: Option<Waypoint>, way: Ahead) -> Vec<Seen> {
         has_others: false,
     });
     with(PlanWindow::Entry {
-        entry: Entry {
+        search: Search::of(Entry {
             letters: *b"BAN   ",
             place: 3,
-        },
+        }),
         is_dark: false,
         found,
         way,
@@ -102,10 +102,10 @@ fn the_foot_says_when_others_have_the_same_name() {
         let mut waypoint = farm();
         waypoint.region = Region::new("NY").unwrap();
         let seen = with(PlanWindow::Entry {
-            entry: Entry {
+            search: Search::of(Entry {
                 letters: *b"BAN   ",
                 place: 3,
-            },
+            }),
             is_dark: false,
             found: Some(Found {
                 waypoint,

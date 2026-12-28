@@ -39,8 +39,16 @@ impl PlanWork {
         }
         let spot = self.spot(plan.navigation());
         match core::mem::take(&mut self.step) {
-            Step::Entry(entry, _) => {
-                let ident = entry.ident();
+            // One that is found by its name or its city is the one that is shown.
+            Step::Entry(search, found) if !search.is_by_ident() => match found {
+                Some(found) => self.insert(Some(&found.waypoint), spot, plan, here),
+                None if search.may_be_there(Index::new(points, database, here.at)) => {
+                    self.step = Step::Fault(PlanFault::DatabaseUnreadable);
+                }
+                None => self.step = Step::Entry(search, None),
+            },
+            Step::Entry(search, _) => {
+                let ident = search.ident.ident();
                 let index = Index::new(points, database, here.at);
                 match index.duplicates(ident, 0, 0) {
                     Some(all) if all.all > 1 => self.step = Step::Duplicates(all),

@@ -77,6 +77,26 @@ impl NavDb for Few {
     ) -> Result<Went, NavDbError> {
         Ok(self.give(near, most, |point| point.ident.starts_with(prefix), each))
     }
+
+    /// Also where the text is not at the beginning.
+    fn searching(
+        &self,
+        text: &str,
+        city: bool,
+        near: LatLon,
+        most: usize,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Went, NavDbError> {
+        let has = |point: &NavPoint| {
+            let mut all = self.0.iter();
+            let of = all.find(|(one, _)| one == point);
+            let city_of = of.map_or("", |(_, city)| city);
+            let name = if city { city_of } else { &*point.name };
+            let large = |text: &str| text.to_uppercase();
+            large(name).contains(&large(text))
+        };
+        Ok(self.give(near, most, has, each))
+    }
 }
 
 /// One that gives so many of what a search finds, and fails then.
@@ -104,6 +124,23 @@ impl NavDb for Failing {
             .starting_with(prefix, near, self.1, each)
             .and(Err(self.2))
     }
+
+    fn airport(&self, ident: &str, take: &mut dyn FnMut(&Airport<'_>)) -> Result<bool, NavDbError> {
+        self.0.airport(ident, take)
+    }
+
+    fn searching(
+        &self,
+        text: &str,
+        city: bool,
+        near: LatLon,
+        _most: usize,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Went, NavDbError> {
+        self.0
+            .searching(text, city, near, self.1, each)
+            .and(Err(self.2))
+    }
 }
 
 /// One of whose entries one cannot be read, whatever is looked for.
@@ -117,11 +154,29 @@ impl NavDb for Lacking {
         most: usize,
         each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
     ) -> Result<Went, NavDbError> {
-        let went = self.0.named(ident, near, most, each)?;
-        Ok(Went {
-            left_out: 1,
-            ..went
-        })
+        self.0.named(ident, near, most, each).map(less_one)
+    }
+
+    fn airport(&self, ident: &str, take: &mut dyn FnMut(&Airport<'_>)) -> Result<bool, NavDbError> {
+        self.0.airport(ident, take)
+    }
+
+    fn searching(
+        &self,
+        text: &str,
+        city: bool,
+        near: LatLon,
+        most: usize,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Went, NavDbError> {
+        self.0.searching(text, city, near, most, each).map(less_one)
+    }
+}
+
+fn less_one(went: Went) -> Went {
+    Went {
+        left_out: 1,
+        ..went
     }
 }
 

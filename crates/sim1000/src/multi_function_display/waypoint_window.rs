@@ -115,13 +115,13 @@ pub(super) fn field(window: &PlanWindow) -> Rect {
 /// Draws the window over the page.
 pub(super) fn draw(canvas: &mut Canvas<'_>, window: &PlanWindow) {
     canvas.layer(LayerId::Annunciation);
-    let (entry, is_dark, found, way) = match window {
+    let (search, is_dark, found, way) = match window {
         PlanWindow::Entry {
-            entry,
+            search,
             is_dark,
             found,
             way,
-        } => (*entry, *is_dark, found, way),
+        } => (search, *is_dark, found, way),
         PlanWindow::Duplicates { all, way } => {
             alike(canvas, all, way);
             return;
@@ -141,7 +141,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &PlanWindow) {
         named_box::draw_in(canvas, &BOX, name, NAME_X, whole);
     }
     let waypoint = found.as_ref().map(|found| &found.waypoint);
-    plan_window::waypoint(canvas, &PLACES, entry, is_dark, waypoint);
+    plan_window::waypoint(canvas, &PLACES, search, is_dark, waypoint);
     let [names, figures] = WAY_X;
     for (y, name) in WAY_Y.into_iter().zip(["BRG", "DIS"]) {
         canvas.text(pt(names, y + 1.0), NAME, name);

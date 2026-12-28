@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! A waypoint that the crew looks for by its identifier: one that it has made, or one of the database.
+//! A waypoint that the crew looks for: one that it has made, or one of the database.
 //!
 //! A database that fails while it is asked has told nothing: what it gave before that need not be the first or
 //! the nearest, and the crew must not take it for that.
 //!
-//! Not here yet: the search by the name of the facility and by the city, and what the crew is told of a
-//! database whose time is over.
+//! Not here yet: what the crew is told of a database whose time is over.
 
 use core::cmp::Ordering;
 use core::ops::ControlFlow;
@@ -19,6 +18,10 @@ use avionics_base::navdata::{
 
 use crate::user_page::Entry;
 use crate::user_points::{LETTERS, UserPoint, UserPoints};
+
+mod search;
+
+pub use search::{Field, Search};
 
 /// So many of the waypoints with one identifier the window shows at a time. Basis: assumed, by the room in
 /// 02177-03b#fig-5-24, where there are three and below them the height of one more.
@@ -133,7 +136,7 @@ impl Waypoint {
 pub struct Found {
     /// The nearest one with this identifier.
     pub waypoint: Waypoint,
-    /// There are others that have the same one.
+    /// There are others that have the same one, of which the crew has not chosen yet.
     pub has_others: bool,
 }
 
@@ -205,8 +208,7 @@ impl<'a> Index<'a> {
         let go_on = &mut |_: &NavPoint| ControlFlow::Continue(());
         match self.database.named(&ident, self.near, usize::MAX, go_on) {
             Ok(search) => search.left_out > 0,
-            Err(NavDbError::Missing | NavDbError::NotCovered) => false,
-            Err(NavDbError::Unreadable | NavDbError::TooLong | NavDbError::OtherEdition) => true,
+            Err(why) => may_hide(why),
         }
     }
 
@@ -383,6 +385,14 @@ impl<'a> Index<'a> {
             each(place, &|| Waypoint::of_the_crew(own));
         }
         searched.map(|_| ())
+    }
+}
+
+/// Whether a database that answers so may have what was looked for.
+const fn may_hide(why: NavDbError) -> bool {
+    match why {
+        NavDbError::Missing | NavDbError::NotCovered => false,
+        NavDbError::Unreadable | NavDbError::TooLong | NavDbError::OtherEdition => true,
     }
 }
 

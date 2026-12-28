@@ -5,8 +5,7 @@
 use sim_glass::{Align, Canvas, FaceId, Point, Rect, Text, pt};
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_work::{PlanFault, PlanOption, PlanQuestion, PlanWindow};
-use sim1000_avionics::user_page::Entry;
-use sim1000_avionics::waypoint::{Duplicates, Waypoint};
+use sim1000_avionics::waypoint::{Duplicates, Field, Search, Waypoint};
 
 use crate::colours::{BLACK, CYAN, WHITE};
 use crate::entry;
@@ -121,11 +120,11 @@ fn written_city(waypoint: &Waypoint) -> String {
     }
 }
 
-/// Draws the name that is being entered, and the waypoint that is found for it.
+/// Draws what is being entered, and the waypoint that is found for it.
 pub(crate) fn waypoint(
     canvas: &mut Canvas<'_>,
     places: &Places,
-    entry: Entry,
+    search: &Search,
     is_dark: bool,
     found: Option<&Waypoint>,
 ) {
@@ -136,14 +135,29 @@ pub(crate) fn waypoint(
         sign,
         letters,
     } = *places;
-    entry::draw(canvas, [left, ident], letters, entry, is_dark);
-    let Some(found) = found else {
-        return;
-    };
-    waypoint_sign::draw(canvas, sign, found);
-    let words = letters.0.left();
-    canvas.text_within(pt(left, name), words, width, &found.name);
-    canvas.text_within(pt(left, city), words, width, &written_city(found));
+    let is_elsewhere = is_dark || search.field != Field::Ident;
+    entry::draw(canvas, [left, ident], letters, search.ident, is_elsewhere);
+    if let Some(found) = found {
+        waypoint_sign::draw(canvas, sign, found);
+    }
+    let (style, [_, high]) = letters;
+    let facility = found.map(|found| found.name.as_str().to_owned());
+    for (field, y, shown) in [
+        (Field::Facility, name, facility),
+        (Field::City, city, found.map(written_city)),
+    ] {
+        let room = Rect::new(left, y - high / 2.0, width, high);
+        let is_here = search.field == field;
+        let shown = shown.unwrap_or_else(|| {
+            let entered = search.words.as_str();
+            if is_here { entered } else { "" }.to_owned()
+        });
+        if is_here && !is_dark {
+            entry::draw_words(canvas, room, style, &shown, search.words.len());
+        } else {
+            canvas.text_within(pt(left, y), style.left(), width, &shown);
+        }
+    }
 }
 
 /// Draws what is asked or said over `field`. While a waypoint is entered or chosen that is nothing.

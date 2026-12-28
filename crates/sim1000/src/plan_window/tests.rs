@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::earth::LatLon;
-use avionics_base::memory::Ident;
+use avionics_base::memory::{Ident, Name};
 use avionics_base::navdata::{EmptyNavDb, NavPoint, PlaceName, PointKind, Region};
 use avionics_base::readings::{Bearing, Readings};
 use avionics_base::step::{Events, HandedOver};
@@ -14,6 +14,7 @@ use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_list::PlanList;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
+use sim1000_avionics::user_page::Entry;
 use sim1000_avionics::user_points::{Comment, UserPoint, UserPoints};
 use sim1000_avionics::waypoint::Found;
 
@@ -86,10 +87,10 @@ fn all(seen: &[Seen], colour: Rgba8) -> Vec<String> {
 
 fn entered(is_dark: bool, point: Option<&UserPoint>) -> [Vec<Seen>; 2] {
     both(PlanWindow::Entry {
-        entry: Entry {
+        search: Search::of(Entry {
             letters: *b"BA N  ",
             place: 1,
-        },
+        }),
         is_dark,
         found: point.map(|point| Found {
             waypoint: Waypoint::of_the_crew(point),
@@ -97,6 +98,77 @@ fn entered(is_dark: bool, point: Option<&UserPoint>) -> [Vec<Seen>; 2] {
         }),
         way: Ahead::default(),
     })
+}
+
+/// The cursor is on the whole field until a letter is entered there, and the identifier has none.
+///
+/// [2: WPT-002]
+#[test]
+fn a_facility_is_entered_where_it_stands() {
+    let farm = UserPoint {
+        ident: name("BAN"),
+        at: LatLon::new(38.25, -94.1),
+        comment: Comment::new("OLD FARM").unwrap(),
+        is_temporary: false,
+    };
+    let found = Found {
+        waypoint: Waypoint::of_the_crew(&farm),
+        has_others: false,
+    };
+    let window = |words, is_dark, found| {
+        let mut search = Search::of(Entry {
+            letters: *b"BAN   ",
+            place: 0,
+        });
+        search.field = Field::Facility;
+        search.words = Name::new(words).unwrap();
+        both(PlanWindow::Entry {
+            search,
+            is_dark,
+            found,
+            way: Ahead::default(),
+        })
+    };
+    for (words, is_dark, found, lit, around) in [
+        ("", false, Some(found), &["OLD FARM"][..], &[][..]),
+        ("OLD", false, Some(found), &["D"], &["OL", " FARM"]),
+        ("OLD ", false, Some(found), &["_"], &["OLD", "FARM"]),
+        ("OLD", true, Some(found), &[], &["OLD FARM"]),
+        ("OX", false, None, &["X"], &["O"]),
+        ("OX", true, None, &[], &["OX"]),
+    ] {
+        for seen in window(words, is_dark, found) {
+            assert_eq!(all(&seen, BLACK), lit, "{words}");
+            let cyan = all(&seen, CYAN);
+            assert!(
+                around.iter().all(|one| cyan.iter().any(|it| it == one)),
+                "{words} {cyan:?}"
+            );
+        }
+    }
+}
+
+/// Neither goes beyond the window: the beginning is left out, and what is behind the cursor is cut off.
+#[test]
+fn a_long_name_stays_in_its_window() {
+    let long = "ABCDEFGHIJKLMNOPQRSTUVWX";
+    let mut search = Search::of(Entry {
+        letters: [b' '; 6],
+        place: 0,
+    });
+    search.field = Field::City;
+    search.words = Name::new(long).unwrap();
+    for seen in both(PlanWindow::Entry {
+        search,
+        is_dark: false,
+        found: None,
+        way: Ahead::default(),
+    }) {
+        assert_eq!(all(&seen, BLACK), ["X"]);
+        let cyan = all(&seen, CYAN);
+        let before = cyan.iter().find(|word| word.ends_with("VW")).unwrap();
+        assert!(before.len() > 10 && before.len() < 23, "{before}");
+    }
 }
 
 /// The waypoint of the name stands there as soon as the name is that of one.
