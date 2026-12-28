@@ -6,7 +6,7 @@ use super::*;
 
 /// What is highlighted in the menu after the acts, if it is open.
 fn chosen(acts: &[Act]) -> Option<&'static str> {
-    after(acts).references?.menu?.chosen()
+    after(acts).references()?.menu?.chosen()
 }
 
 /// The knobs of the speeds and their switches, with the first speed at 70 and the second one off.
@@ -68,7 +68,12 @@ fn without_the_window_there_is_no_menu_and_an_entry_is_lost_with_it() {
     let unseen = [Act::Menu, Act::SmallFms(1), Act::Enter];
     assert_eq!(speeds(&unseen), FIRST);
     let entering = [PRESS, Act::LargeFms(-9), Act::SmallFms(1)];
-    let window = |acts: &[Act]| after(&[&entering, acts].concat()).references.unwrap();
+    let window = |acts: &[Act]| {
+        after(&[&entering, acts].concat())
+            .references()
+            .copied()
+            .unwrap()
+    };
     assert!(window(&[]).entry.is_some());
     let back = window(&[Act::Menu, Act::Clear]);
     assert_eq!((back.field, back.entry), (Field::Time, None));

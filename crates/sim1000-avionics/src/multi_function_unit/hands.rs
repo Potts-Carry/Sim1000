@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What the knob and the keys beside the screen do on the multi-function display.
+
+use avionics_base::readings::Readings;
+use avionics_base::time::Time;
+use avionics_plan::Here;
+
+use super::{MultiFunctionUnit, USER_POINTS, UTILITY};
+use crate::deck::DeckError;
+use crate::engine_strip::Counted;
+use crate::menu::Menu;
+use crate::plan_work::{ACTIVE_PLAN, PlanOption};
+use crate::user_page::{here, is_on_ground};
+use crate::utility::{Cursor, Reset};
+
+impl MultiFunctionUnit {
+    /// Presses the key that takes back: a menu closes, and otherwise what is entered at the cursor goes.
+    pub(super) fn clear(&mut self, now: Time, counted: &Counted) {
+        self.clear_held = Some(now);
+        if self.shown.menu.take().is_some() {
+            return;
+        }
+        if let Some(cursor) = &mut self.cursor {
+            cursor.clear(&counted.utility);
+        }
+        self.user.clear(&counted.points);
+        self.plan.clear(counted.plan.navigation());
+    }
+
+    /// Pushes the knob: a menu closes, and otherwise the cursor comes or goes, where there are fields.
+    pub(super) fn push(&mut self) {
+        if self.shown.menu.take().is_some() {
+            return;
+        }
+        if self.shown.page == USER_POINTS {
+            self.user.push();
+        }
+        if self.shown.page == ACTIVE_PLAN {
+            self.plan.push();
+        }
+        self.cursor = match self.cursor {
+            None if self.shown.page == UTILITY => Some(Cursor::default()),
+            _ => None,
+        };
+        self.turned = None;
+    }
+
+    /// Confirms: the option that is highlighted, whose menu closes, or what is entered at the cursor.
+    pub(super) fn enter(&mut self, now: Time, readings: &Readings<'_>, counted: &mut Counted) {
+        let (at, on_ground) = (here(readings, now), is_on_ground(readings, now));
+        if let Some(menu) = &self.shown.menu {
+            let chosen = menu.chosen();
+            if self.shown.page == USER_POINTS {
+                let offer = |label| self.user.offers(label, &counted.points, on_ground);
+                if let Some(offer) = chosen.and_then(offer) {
+                    self.user.take(offer);
+                    self.shown.menu = None;
+                }
+                return;
+            }
+            if let Some(reset) = chosen.and_then(Reset::of) {
+                counted.utility.reset(reset, now);
+                self.shown.menu = None;
+            }
+            let spot = self.plan.spot(counted.plan.navigation());
+            if let Some(option) = chosen.and_then(|label| PlanOption::of(label, spot)) {
+                self.plan.ask(option);
+                self.shown.menu = None;
+            }
+        } else if let Some(cursor) = &mut self.cursor {
+            cursor.enter(&mut counted.utility);
+        } else if self.plan.is_working() {
+            self.plan
+                .enter(&mut counted.points, &mut counted.plan, Here { at });
+        } else {
+            self.user.enter(&mut counted.points, at, on_ground);
+        }
+    }
+
+    pub(super) fn turn_large(
+        &mut self,
+        clicks: i8,
+        now: Time,
+        counted: &Counted,
+    ) -> Result<(), DeckError> {
+        match &mut self.cursor {
+            Some(cursor) if self.shown.menu.is_none() => {
+                cursor.large(clicks, &counted.utility);
+                Ok(())
+            }
+            _ if self.user.has_cursor() && self.shown.menu.is_none() => {
+                self.user.large(clicks, &counted.points);
+                Ok(())
+            }
+            _ if self.plan.is_working() && self.shown.menu.is_none() => {
+                self.plan.large(clicks, counted.plan.navigation());
+                Ok(())
+            }
+            _ => self.turn(clicks, now, Self::go_to_group),
+        }
+    }
+
+    pub(super) fn turn_small(
+        &mut self,
+        clicks: i8,
+        now: Time,
+        counted: &Counted,
+    ) -> Result<(), DeckError> {
+        match &mut self.cursor {
+            Some(cursor) if self.shown.menu.is_none() => {
+                cursor.small(clicks, &counted.utility);
+                Ok(())
+            }
+            _ if self.user.has_cursor() && self.shown.menu.is_none() => {
+                self.user.small(clicks);
+                Ok(())
+            }
+            _ if self.plan.is_working() && self.shown.menu.is_none() => {
+                self.plan.small(clicks, counted.plan.navigation());
+                Ok(())
+            }
+            _ => self.turn(clicks, now, Self::go_to_page),
+        }
+    }
+
+    /// Opens the menu of the page. One that is open stays as it is.
+    pub(super) fn open_menu(
+        &mut self,
+        now: Time,
+        readings: &Readings<'_>,
+        counted: &Counted,
+    ) -> Result<(), DeckError> {
+        if self.shown.menu.is_none() {
+            let (group, page) = (self.shown.group.name(), self.shown.page);
+            let navigation = counted.plan.navigation();
+            let spot = self.plan.spot(navigation);
+            let on_ground = is_on_ground(readings, now);
+            let is_available = |label: &str| {
+                if page == USER_POINTS {
+                    return self
+                        .user
+                        .offers(label, &counted.points, on_ground)
+                        .is_some();
+                }
+                let option = PlanOption::of(label, spot);
+                Reset::of(label).is_some()
+                    || option.is_some_and(|option| option.is_available(navigation))
+            };
+            self.shown.menu = Some(Menu::of(group, page, is_available)?);
+            self.plan.drop_unconfirmed();
+            self.turned = None;
+        }
+        Ok(())
+    }
+
+    /// Turns the knob: in the menu when that is open, otherwise in the window of the page groups. The first
+    /// click opens the window and does nothing else.
+    fn turn(
+        &mut self,
+        clicks: i8,
+        now: Time,
+        go: impl FnOnce(&mut Self, i8, Time) -> Result<(), DeckError>,
+    ) -> Result<(), DeckError> {
+        if let Some(menu) = &mut self.shown.menu {
+            menu.turn(clicks);
+            return Ok(());
+        }
+        if clicks == 0 {
+            return Ok(());
+        }
+        let opens = self.turned.replace(now).is_none();
+        let left = if opens {
+            clicks.saturating_sub(clicks.signum())
+        } else {
+            clicks
+        };
+        if left == 0 {
+            return Ok(());
+        }
+        go(self, left, now)
+    }
+}

@@ -10,6 +10,7 @@ use avionics_base::readings::{Engine, Quantity, Variation};
 use avionics_base::time::STEP;
 
 use super::*;
+use crate::menu::Menu;
 use crate::multi_function_display::PageNames;
 use crate::pages::pages;
 use crate::softkeys::levels::{LEVEL_TIME, Look};

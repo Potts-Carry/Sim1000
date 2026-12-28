@@ -218,7 +218,7 @@ fn the_next_leg_follows_by_itself() {
     let changes = flight.deck.counted.plan.changes();
     let shown = |flight: &Flight| {
         let unit = flight.deck.flight_display().unwrap().unit;
-        let lines = unit.shown().plan.unwrap().lines;
+        let lines = unit.shown().plan().unwrap().lines;
         let mut points = lines.into_iter().flatten().filter_map(|line| match line {
             Line::Point(point) if point.stands == Stands::Active => point.ident,
             _ => None,

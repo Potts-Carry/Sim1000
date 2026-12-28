@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use sim_glass::Rgba8;
-use sim1000_avionics::flight_display::{FlightDisplay, Settings};
+use sim1000_avionics::flight_display::{FlightDisplay, Settings, Window};
 use sim1000_avionics::minimum_altitude::Stage;
 use sim1000_avionics::speed_references::ReferencesWindow;
 
@@ -18,11 +18,11 @@ fn told(field: Field, feet: Option<u16>) -> Vec<Seen> {
             minimum: feet.map(|feet| MinimumAltitude { feet, stage }),
             ..Settings::default()
         },
-        references: Some(ReferencesWindow {
+        window: Some(Window::References(ReferencesWindow {
             field,
             entry: None,
             menu: None,
-        }),
+        })),
         ..FlightDisplay::default()
     };
     instrument(&display, 12)

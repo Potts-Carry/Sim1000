@@ -123,7 +123,7 @@ pub(super) fn east_leg() -> Flight {
 fn bracket(flight: &Flight) -> Option<(Option<usize>, usize)> {
     let shown = flight.deck.flight_display().unwrap().unit.shown();
     shown
-        .plan
+        .plan()
         .and_then(|plan| plan.active)
         .map(|active| (active.from, active.to))
 }
@@ -137,7 +137,7 @@ fn edits_before_the_active_leg_keep_the_flown_leg_name_and_bracket() {
     let between = |from, to| Some(Shown::Between(ident(from), ident(to)));
     let id = |flight: &Flight, place: usize| flight.deck.navigation().plan().legs()[place].id();
     let line_of = |flight: &Flight, want: &str| {
-        let plan = flight.deck.flight_display().unwrap().unit.shown().plan?;
+        let plan = flight.deck.flight_display().unwrap().unit.shown().plan()?;
         plan.lines.iter().flatten().enumerate().find_map(|(i, l)| {
             matches!(l, Line::Point(p) if p.ident == Some(ident(want))).then_some(plan.above + i)
         })

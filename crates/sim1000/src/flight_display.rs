@@ -25,7 +25,7 @@ mod vertical_speed;
 mod wind_box;
 
 use sim_glass::{Canvas, CanvasBuffers, Faces, Point, Rect, UnitFrame, pt};
-use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::scales::{Scale, scales};
 
 use crate::FaceError;
@@ -138,14 +138,12 @@ const SMALL: [(Rect, Draw); 5] = [
 
 /// The window of the lower right corner, or what stands there while none is open.
 fn lower_right(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
-    if let Some(window) = &shown.alerts {
-        alerts::draw(canvas, window);
-    } else if let Some(window) = &shown.references {
-        references::draw(canvas, shown, window);
-    } else if let Some(plan) = &shown.plan {
-        plan_window::draw(canvas, plan);
-    } else if !shown.is_unusual {
-        timer::at_foot(canvas, shown.clocks.timer.time);
+    match &shown.window {
+        Some(Window::Alerts(window)) => alerts::draw(canvas, window),
+        Some(Window::References(window)) => references::draw(canvas, shown, window),
+        Some(Window::Plan(plan)) => plan_window::draw(canvas, plan),
+        None if shown.is_unusual => {}
+        None => timer::at_foot(canvas, shown.clocks.timer.time),
     }
 }
 

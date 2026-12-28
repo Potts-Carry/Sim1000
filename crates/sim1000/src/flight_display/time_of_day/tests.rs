@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 use core::time::Duration;
 
-use sim1000_avionics::flight_display::Clocks;
+use sim1000_avionics::flight_display::{Clocks, Window};
 use sim1000_avionics::speed_references::{Field, ReferencesWindow};
 
 use super::*;
@@ -63,7 +63,7 @@ fn it_stays_below_an_open_window() {
         menu: None,
     };
     let display = FlightDisplay {
-        references: Some(window),
+        window: Some(Window::References(window)),
         ..at(Some(1))
     };
     assert_eq!(written(&display).len(), 2);

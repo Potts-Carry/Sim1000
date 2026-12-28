@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-use sim1000_avionics::flight_display::{Clocks, FlightDisplay};
+use sim1000_avionics::flight_display::{Clocks, FlightDisplay, Window};
 use sim1000_avionics::utility::{Button, Counts};
 
 use super::*;
@@ -20,7 +20,7 @@ fn told(seconds: u64, references: Option<ReferencesWindow>) -> Vec<Seen> {
             },
             ..Clocks::default()
         },
-        references,
+        window: references.map(Window::References),
         ..FlightDisplay::default()
     };
     instrument(&display, SCENE)

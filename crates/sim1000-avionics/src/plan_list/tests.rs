@@ -215,7 +215,7 @@ fn after(deck: &mut Deck, now: &mut Time, pitch: f64, acts: &[Act]) -> bool {
         let handed = HandedOver::new(Events::new().last(), &readings);
         deck.step(*now, handed, hands.as_slice()).unwrap();
     }
-    deck.flight_display().unwrap().unit.shown().plan.is_some()
+    deck.flight_display().unwrap().unit.shown().plan().is_some()
 }
 
 /// One window has the corner at a time.
@@ -227,7 +227,7 @@ fn the_key_opens_the_window_and_what_opens_another_closes_it() {
     let is_there = |deck: &Deck| {
         let flight = deck.flight_display().unwrap().unit;
         let shown = flight.shown();
-        [shown.references.is_some(), shown.alerts.is_some()]
+        [shown.references().is_some(), shown.alerts().is_some()]
     };
     let [references, alerts] = [10, 12].map(Act::Softkey);
     assert!(!after(deck, now, 0.0, &[]));
@@ -330,7 +330,7 @@ fn obs_mode_shows_course_in_active_plan_list_row() {
     deck.take_user_points(&points);
     let mut now = Time::START;
     let active_course = |deck: &Deck| {
-        let plan = deck.flight_display().unwrap().unit.shown().plan.unwrap();
+        let plan = deck.flight_display().unwrap().unit.shown().plan().unwrap();
         plan.lines
             .into_iter()
             .flatten()
@@ -403,5 +403,5 @@ fn on_the_other_display_the_key_opens_the_page_and_goes_back() {
     let (catalog, plan, _) = page(deck, now, Act::SmallFms(2));
     assert_eq!((catalog, plan), ("Flight Plan Catalog", None));
     assert_eq!(page(deck, now, Act::FlightPlan), (other, None, false));
-    assert!(deck.flight_display().unwrap().unit.shown().plan.is_none());
+    assert!(deck.flight_display().unwrap().unit.shown().plan().is_none());
 }

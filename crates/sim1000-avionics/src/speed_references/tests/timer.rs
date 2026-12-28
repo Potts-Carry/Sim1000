@@ -54,7 +54,7 @@ impl Tried {
     }
 
     fn window(&self) -> (Field, Option<Entry>) {
-        let window = self.unit.shown().references.unwrap();
+        let window = self.unit.shown().references().unwrap();
         (window.field, window.entry)
     }
 
@@ -113,7 +113,7 @@ fn a_timer_that_has_run_out_brings_one_message() {
     const ALERTS: Act = Act::Softkey(12);
     let mut tried = Tried::new();
     let came = |tried: &Tried| {
-        let window = tried.unit.shown().alerts;
+        let window = tried.unit.shown().alerts();
         window.map(|window| window.messages.into_iter().flatten().collect::<Vec<_>>())
     };
     let label = |tried: &Tried| {
@@ -162,7 +162,7 @@ fn the_timer_runs_on_without_the_window() {
     for close in [Act::Clear, PRESS] {
         let mut tried = Tried::new();
         tried.does(&[Act::LargeFms(2), Act::Enter, close]);
-        assert!(tried.unit.shown().references.is_none());
+        assert!(tried.unit.shown().references().is_none());
         tried.after(75);
         assert_eq!(tried.timer(), (75, Counts::Up, Button::Stop));
         // What the cursor does elsewhere does not touch it.
@@ -178,7 +178,7 @@ fn what_is_not_confirmed_is_lost_and_the_clear_key_takes_it_back_first() {
     tried.does(&[Act::SmallFms(3), Act::Clear]);
     assert_eq!(tried.window(), (Field::Time, None));
     tried.does(&[Act::Clear]);
-    assert!(tried.unit.shown().references.is_none());
+    assert!(tried.unit.shown().references().is_none());
     // The softkey takes away the window and the entry with it.
     tried.does(&[PRESS, Act::LargeFms(-9), Act::SmallFms(3), PRESS]);
     tried.does(&[PRESS]);

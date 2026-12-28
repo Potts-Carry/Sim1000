@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 use avionics_base::memory::Ident;
 use sim_glass::{Faces, Rgba8};
-use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::plan_list::{ActiveLines, Line, ListCursor, Point, Stands};
 
 use super::*;
@@ -68,7 +68,7 @@ fn like_the_figure() -> PlanList<PLAN_LINES> {
 
 fn told(plan: PlanList<PLAN_LINES>) -> Vec<Seen> {
     let display = FlightDisplay {
-        plan: Some(plan),
+        window: Some(Window::Plan(plan)),
         ..FlightDisplay::default()
     };
     instrument(&display, SCENE)

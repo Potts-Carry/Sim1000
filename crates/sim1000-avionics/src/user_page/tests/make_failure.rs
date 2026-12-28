@@ -48,7 +48,7 @@ fn step_on(deck: &mut Deck, now: &mut Time, on: Display, act: Act) {
 }
 
 fn plan_window(deck: &Deck) -> Option<PlanWindow> {
-    deck.flight_display()?.unit.shown().plan?.window
+    deck.flight_display()?.unit.shown().plan()?.window
 }
 
 /// [2: WPT-059, WPT-094, WPT-104]

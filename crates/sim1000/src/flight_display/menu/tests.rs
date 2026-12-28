@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::menu::MenuOption;
 use sim1000_avionics::speed_references::{Field, ReferencesWindow};
 
@@ -19,11 +19,11 @@ fn the_menu_stands_in_the_place_of_the_window_with_its_options() {
         });
         let menu = Menu::new(options, Some(chosen));
         let display = FlightDisplay {
-            references: Some(ReferencesWindow {
+            window: Some(Window::References(ReferencesWindow {
                 field: Field::Knots(0),
                 entry: None,
                 menu: Some(menu),
-            }),
+            })),
             ..FlightDisplay::default()
         };
         let seen = instrument(&display, 12);
