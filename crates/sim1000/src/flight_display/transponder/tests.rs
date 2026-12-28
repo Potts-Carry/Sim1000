@@ -22,7 +22,7 @@ fn shown(status: TransponderStatus, colour: Rgba8) -> Vec<String> {
     words.into_iter().map(|(word, _)| word).collect()
 }
 
-fn set(mode: Mode, on_ground: bool) -> TransponderStatus {
+fn set(mode: ShownMode, on_ground: bool) -> TransponderStatus {
     TransponderStatus {
         mode,
         on_ground,
@@ -47,14 +47,14 @@ fn code_mode_and_reply_stand_beside_the_name() {
 #[test]
 fn the_colour_tells_the_air_from_the_ground() {
     for (mode, word) in [(Mode::On, "On"), (Mode::Altitude, "ALT")] {
-        let air = set(mode, false);
+        let air = set(ShownMode::Mode(mode), false);
         assert_eq!(shown(air, GREEN), ["6645", word]);
-        let ground = set(mode, true);
+        let ground = set(ShownMode::Mode(mode), true);
         assert_eq!(shown(ground, WHITE)[..3], ["XPDR", "6645", word]);
         assert!(shown(ground, GREEN).is_empty());
     }
     for on_ground in [false, true] {
-        let standby = set(Mode::Standby, on_ground);
+        let standby = set(ShownMode::Mode(Mode::Standby), on_ground);
         assert_eq!(shown(standby, WHITE)[..3], ["XPDR", "6645", "STBY"]);
         assert!(shown(standby, GREEN).is_empty());
     }
@@ -65,7 +65,7 @@ fn the_colour_tells_the_air_from_the_ground() {
 fn the_identification_is_green_in_the_place_of_the_mode() {
     let identifies = |on_ground| TransponderStatus {
         identifies: true,
-        ..set(Mode::Altitude, on_ground)
+        ..set(ShownMode::Mode(Mode::Altitude), on_ground)
     };
     assert_eq!(shown(identifies(false), GREEN), ["6645", "Ident"]);
     assert_eq!(shown(identifies(true), GREEN), ["Ident"]);
@@ -95,4 +95,15 @@ fn a_transponder_that_has_failed_is_crossed_out_and_says_so() {
     let top = seen.last().map(|top| &top.shape);
     assert!(matches!(top, Some(Shape::Text(word, ..)) if word == "XPDR FAIL"));
     assert!(texts(&seen, WHITE).is_empty() && texts(&seen, GREEN).is_empty());
+}
+
+/// [2: CNS-199]
+#[test]
+fn off_and_test_modes_render_in_white_without_failing() {
+    for (mode, label) in [(ShownMode::Off, "OFF"), (ShownMode::Test, "TEST")] {
+        let status = set(mode, false);
+        assert_eq!(shown(status, WHITE)[..3], ["XPDR", "6645", label]);
+        assert!(shown(status, GREEN).is_empty());
+        assert!(texts(&told(Some(status)), AMBER).is_empty());
+    }
 }

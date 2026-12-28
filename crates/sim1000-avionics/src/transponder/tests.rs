@@ -14,6 +14,7 @@ use crate::softkeys::levels::{Look, Softkey};
 use crate::unit::Act;
 
 mod ident;
+mod off_and_test;
 mod vfr;
 
 /// The times of the requirements, in words of their own: a wrong one in the code is to be seen.
@@ -180,7 +181,7 @@ fn a_key_chooses_its_mode_and_its_bar_shows_it() {
             ..Squawk::nothing(UNIT)
         };
         assert_eq!(flight.asked, [asked]);
-        assert_eq!(flight.status().mode, mode);
+        assert_eq!(flight.status().mode, ShownMode::Mode(mode));
         for (other, _) in modes {
             assert_eq!(flight.key(other).bar, Some(other == slot));
         }
@@ -382,10 +383,10 @@ fn what_it_does_not_do_is_shown_for_a_second() {
     flight.press(&[VFR, STANDBY]);
     flight.wait(PATIENCE - STEP);
     assert_eq!(flight.shows(), [1, 2, 0, 0]);
-    assert_eq!(flight.status().mode, Mode::Standby);
+    assert_eq!(flight.status().mode, ShownMode::Mode(Mode::Standby));
     flight.press(&[]);
     assert_eq!(flight.shows(), [4, 5, 2, 1]);
-    assert_eq!(flight.status().mode, Mode::Altitude);
+    assert_eq!(flight.status().mode, ShownMode::Mode(Mode::Altitude));
     assert_eq!(flight.asked.len(), 1, "it is not asked again");
 }
 
@@ -448,7 +449,7 @@ fn what_was_begun_before_an_event_does_not_come_after_it() {
     assert_eq!(flight.deck.squawks(), None);
     flight.asked.clear();
     flight.press(&[]);
-    assert_eq!(flight.status().mode, Mode::Altitude);
+    assert_eq!(flight.status().mode, ShownMode::Mode(Mode::Altitude));
     assert_eq!(flight.shows(), [4, 5, 2, 1]);
     flight.wait(TAKES_EFFECT);
     assert_eq!(flight.asked, []);

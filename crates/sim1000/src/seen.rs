@@ -9,7 +9,7 @@ use sim_glass::{Rgba8, UnitFrame};
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::radios::{ComRadio, Frequencies, NavRadio, Radios};
-use sim1000_avionics::transponder::TransponderStatus;
+use sim1000_avionics::transponder::{ShownMode, TransponderStatus};
 
 use crate::{FlightFace, MultiFunctionFace};
 
@@ -79,7 +79,7 @@ pub(crate) fn attitude(pitch: f64, bank: f64, side_force: f64) -> FlightDisplay 
 pub(crate) fn answering() -> TransponderStatus {
     TransponderStatus {
         code: [6, 6, 4, 5].map(Some),
-        mode: Mode::Altitude,
+        mode: ShownMode::Mode(Mode::Altitude),
         identifies: false,
         replies: true,
         on_ground: false,
