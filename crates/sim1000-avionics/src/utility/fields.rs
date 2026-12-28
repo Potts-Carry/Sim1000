@@ -318,6 +318,11 @@ impl Utility {
         let (command, next) = match self.button {
             Button::Start => (TimerCommand::Start, Button::Stop),
             Button::Stop => (TimerCommand::Stop, Button::Reset),
+            // One that counts up goes back to zero and not to where it began: 02177-03b#s1-4-timers.
+            Button::Reset if self.counts == Counts::Up => {
+                let (from, counts) = (Duration::ZERO, Counts::Up);
+                (TimerCommand::Set { from, counts }, Button::Start)
+            }
             Button::Reset => (TimerCommand::Reset, Button::Start),
         };
         self.generic.command(command);
