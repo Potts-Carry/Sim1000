@@ -440,3 +440,51 @@ fn a_leg_that_ends_at_an_altitude_does_not_wait() {
     assert_eq!(flight.deck.navigation().waits(), Some(Waits::ForAltitude));
     assert_eq!(key(&flight), NOT_NOW);
 }
+
+#[test]
+fn obs_course_beyond_waypoint_includes_meridian_convergence() {
+    let there = LatLon::new(60.0, 0.0);
+    let east = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
+        plan.set_origin(airport("AAAA", 60.0), numbers)?;
+        plan.add(NavPoint::new(ident("ONE"), PointKind::Fix, there), numbers)
+    };
+    let mut flight = Flight::new(&[&east]);
+    flight.deck.set_variation(Variation(|_| Some(0.0)));
+    flight.says.east_deg = Some(0.0);
+    flight.at = Some(there.moved(270.0, 10.0));
+    flight.says.track_deg = Some(90.0);
+    flight.activate(1);
+    flight.step();
+    hold(&mut flight);
+    assert_eq!(course(&flight).degrees, Some(90));
+    // 50 NM east of 60 N converges by ~1.44 deg.
+    let beyond = there.moved(90.0, 50.0);
+    flight.at = Some(beyond);
+    flight.step();
+    let guidance = flight.deck.counted.plan.along_selected(beyond).unwrap();
+    let want = (beyond.course_deg(there) + 180.0) % 360.0;
+    assert!(
+        (guidance.shown_deg - want).abs() < 1e-6,
+        "{} vs {want}",
+        guidance.shown_deg
+    );
+    assert!(
+        (guidance.course_deg - want).abs() < 1e-6,
+        "{} vs {want}",
+        guidance.course_deg
+    );
+    assert!((want - 91.44).abs() < 0.05, "{want}");
+    assert!(!guidance.is_to);
+
+    // 50 NM west of 60 N also uses the great-circle course at the abeam point.
+    let before = there.moved(270.0, 50.0);
+    let guidance_before = flight.deck.counted.plan.along_selected(before).unwrap();
+    let want_before = before.course_deg(there);
+    assert!((guidance_before.shown_deg - want_before).abs() < 1e-6);
+    assert!(guidance_before.is_to);
+
+    // Within NEAR_NM, keeps the selected course.
+    let near = there.moved(90.0, 0.05);
+    let guidance_near = flight.deck.counted.plan.along_selected(near).unwrap();
+    assert_eq!(guidance_near.shown_deg, 90.0);
+}
