@@ -136,7 +136,7 @@ impl FlightPlan {
     /// the aircraft onto this line. In the turn onto the next leg, and for a course of the plan, there is none.
     ///
     /// Until the core tells it: this goes when `Navigation::guidance` counts from the selected course itself.
-    pub(crate) fn along_selected(&self, at: LatLon) -> Option<Guidance> {
+    pub(super) fn along_selected(&self, at: LatLon) -> Option<Guidance> {
         let active = self.navigation.active()?;
         let course_deg = active.direct()?.course_deg?;
         let there = active.leg().ends_at()?.at;

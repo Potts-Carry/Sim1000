@@ -458,33 +458,21 @@ fn obs_course_beyond_waypoint_includes_meridian_convergence() {
     hold(&mut flight);
     assert_eq!(course(&flight).degrees, Some(90));
     // 50 NM east of 60 N converges by ~1.44 deg.
-    let beyond = there.moved(90.0, 50.0);
-    flight.at = Some(beyond);
+    flight.at = Some(there.moved(90.0, 50.0));
     flight.step();
-    let guidance = flight.deck.counted.plan.along_selected(beyond).unwrap();
-    let want = (beyond.course_deg(there) + 180.0) % 360.0;
-    assert!(
-        (guidance.shown_deg - want).abs() < 1e-6,
-        "{} vs {want}",
-        guidance.shown_deg
+    hold(&mut flight);
+    let beyond = course(&flight);
+    assert_eq!(
+        (beyond.held, beyond.leads, beyond.degrees),
+        (None, Some(Leads::From), Some(91))
     );
-    assert!(
-        (guidance.course_deg - want).abs() < 1e-6,
-        "{} vs {want}",
-        guidance.course_deg
-    );
-    assert!((want - 91.44).abs() < 0.05, "{want}");
-    assert!(!guidance.is_to);
-
     // 50 NM west of 60 N also uses the great-circle course at the abeam point.
-    let before = there.moved(270.0, 50.0);
-    let guidance_before = flight.deck.counted.plan.along_selected(before).unwrap();
-    let want_before = before.course_deg(there);
-    assert!((guidance_before.shown_deg - want_before).abs() < 1e-6);
-    assert!(guidance_before.is_to);
-
+    flight.at = Some(there.moved(270.0, 50.0));
+    flight.step();
+    let before = course(&flight);
+    assert_eq!((before.leads, before.degrees), (Some(Leads::To), Some(89)));
     // Within NEAR_NM, keeps the selected course.
-    let near = there.moved(90.0, 0.05);
-    let guidance_near = flight.deck.counted.plan.along_selected(near).unwrap();
-    assert_eq!(guidance_near.shown_deg, 90.0);
+    flight.at = Some(there.moved(90.0, 0.05));
+    flight.step();
+    assert_eq!(course(&flight).degrees, Some(90));
 }
