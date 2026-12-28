@@ -22,10 +22,12 @@ use tracing::{error, info, warn};
 use crate::controls;
 
 /// So many non-coalesceable hands count in one step, and the rest is lost. Release events keep
-/// headroom up to twice this cap so a burst cannot drop a key release. Basis: assumed.
+/// headroom up to twice this cap in total so up to `MOST_HANDS` trailing releases survive a full
+/// non-release burst. Basis: assumed.
 pub(crate) const MOST_HANDS: usize = 256;
 
 /// Combines consecutive same-sign additive turn acts on the same display when their sum fits in `i8`.
+/// Altitude knob turns are excluded because `Alerter::turn` clamps once at the end of each call.
 fn merge_hand(prev: &mut Hand, next: Hand) -> bool {
     if prev.on != next.on {
         return false;
@@ -39,9 +41,7 @@ fn merge_hand(prev: &mut Hand, next: Hand) -> bool {
     let merged = match (&mut prev.act, next.act) {
         (Act::AltimeterSetting(a), Act::AltimeterSetting(b))
         | (Act::SelectedCourse(a), Act::SelectedCourse(b))
-        | (Act::SelectedHeading(a), Act::SelectedHeading(b))
-        | (Act::LargeAltitude(a), Act::LargeAltitude(b))
-        | (Act::SmallAltitude(a), Act::SmallAltitude(b)) => add(a, b),
+        | (Act::SelectedHeading(a), Act::SelectedHeading(b)) => add(a, b),
         (Act::Radios(tuning::Hand::Large(ka, a)), Act::Radios(tuning::Hand::Large(kb, b)))
         | (Act::Radios(tuning::Hand::Small(ka, a)), Act::Radios(tuning::Hand::Small(kb, b)))
             if *ka == kb =>

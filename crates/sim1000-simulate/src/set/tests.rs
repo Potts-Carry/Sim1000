@@ -137,6 +137,31 @@ fn over_64_baro_clicks_and_trailing_release_are_preserved() {
     assert_eq!(set.waiting().len(), 2);
     fly(&mut set, 1);
 
+    // Turns exceeding i8 split across consecutive entries without dropping clicks.
+    for _ in 0..150 {
+        set.press(PanelKey::BaroUp);
+    }
+    assert_eq!(
+        set.waiting(),
+        &[
+            Hand {
+                on: Display::Flight,
+                act: Act::AltimeterSetting(127),
+            },
+            Hand {
+                on: Display::Flight,
+                act: Act::AltimeterSetting(23),
+            },
+        ]
+    );
+    fly(&mut set, 1);
+
+    // Altitude knob turns stay uncoalesced because clamping happens per call.
+    set.work(Act::SmallAltitude(1));
+    set.work(Act::SmallAltitude(1));
+    assert_eq!(set.waiting().len(), 2);
+    fly(&mut set, 1);
+
     // Trailing release acts keep headroom after a full burst of non-coalesceable hands.
     for _ in 0..(MOST_HANDS + 10) {
         set.work(Act::Softkey(1));
