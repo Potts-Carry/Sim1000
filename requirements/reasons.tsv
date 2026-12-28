@@ -165,3 +165,5 @@ WPT-104	the guide gives the 1,000-waypoint limit and the creation prompt but doe
 WPT-105	the guide has a new user waypoint offered for an identifier that is in no database, and does not say what happens while the database cannot be read; its system messages tell of a database with an error and not what an entry does then, so the words are made here in the manner of the notice of a full list
 FPL-220	the guide says that the plan is inverted and activated, for the way back to the original departure point, and does not say which leg is active then
 FPL-221	the guide says that changes of the active flight plan affect navigation as soon as they are entered, and does not say when the first leg of a plan that is entered by hand becomes active
+FPL-222	the guide names no way to leave the window; the key that takes back closes it as other windows, and the flight plan key closes its own window when it is pressed again
+FPL-223	the guide has the small knob select the course and does not say in which steps, what it begins with, or what becomes of figures that are no course and of a course when the waypoint changes

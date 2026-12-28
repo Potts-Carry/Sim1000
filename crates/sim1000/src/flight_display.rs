@@ -8,6 +8,7 @@ mod altitude;
 mod attitude;
 mod compass;
 mod corner;
+mod direct_to;
 mod flight_id;
 pub(crate) mod flight_plan;
 mod menu;
@@ -142,6 +143,7 @@ fn lower_right(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
         Some(Window::Alerts(window)) => alerts::draw(canvas, window),
         Some(Window::References(window)) => references::draw(canvas, shown, window),
         Some(Window::Plan(plan)) => plan_window::draw(canvas, plan),
+        Some(Window::Direct(window)) => direct_to::draw(canvas, window),
         None if shown.is_unusual => {}
         None => timer::at_foot(canvas, shown.clocks.timer.time),
     }

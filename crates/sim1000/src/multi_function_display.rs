@@ -4,6 +4,7 @@
 //!
 //! Not here yet: the contents of most pages, where the screen is dark.
 
+mod direct_to;
 mod engine_strip;
 mod flight_plan;
 pub(crate) mod menu;
@@ -98,6 +99,12 @@ impl MultiFunctionFace {
                 Ok(())
             })
         });
+        let direct = shown.direct.as_ref().map(|window| {
+            instrument(buffers, direct_to::field(window), |canvas| {
+                direct_to::draw(canvas, window);
+                Ok(())
+            })
+        });
         let edges = [ground, title, navigation, talking, softkeys, engine];
         let page = [
             utility.transpose()?,
@@ -105,6 +112,7 @@ impl MultiFunctionFace {
             user.transpose()?,
             question.transpose()?,
             entered.transpose()?,
+            direct.transpose()?,
         ];
         let over = [window.transpose()?, menu.transpose()?];
         let over = page.into_iter().chain(over).flatten();

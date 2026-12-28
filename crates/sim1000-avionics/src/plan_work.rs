@@ -324,6 +324,14 @@ impl PlanWork {
             .or_else(|| spots(navigation).next())
     }
 
+    /// The leg at whose end the cursor stands.
+    pub(crate) fn leg(&self, navigation: &Navigation) -> Option<LegId> {
+        match self.spot(navigation)? {
+            Spot::Leg(id) => Some(id),
+            Spot::Room => None,
+        }
+    }
+
     /// Turns the large ring: to another letter of an entry, and otherwise to another line. It stops at the
     /// first and at the last. Basis of that: assumed, as with the pages.
     pub(crate) fn large(&mut self, clicks: i8, navigation: &Navigation, index: Index<'_>) {

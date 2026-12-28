@@ -124,7 +124,8 @@ impl Entry {
     }
 
     /// The name without its blanks.
-    pub(crate) fn ident(&self) -> Ident {
+    #[must_use]
+    pub fn ident(&self) -> Ident {
         let mut joined = [BLANK; LETTERS];
         let letters = self.letters.iter().filter(|letter| **letter != BLANK);
         for (to, letter) in joined.iter_mut().zip(letters) {
@@ -237,7 +238,7 @@ impl Work {
     }
 
     /// The waypoint of the list on which the cursor stands, and otherwise the chosen one.
-    fn point<'a>(&self, points: &'a UserPoints) -> Option<&'a UserPoint> {
+    pub(crate) fn point<'a>(&self, points: &'a UserPoints) -> Option<&'a UserPoint> {
         match self.cursor.map(|cursor| cursor.field) {
             Some(WorkField::Listed(ident)) => {
                 resolve_listed(points, ident).and_then(|place| points.all().get(place))

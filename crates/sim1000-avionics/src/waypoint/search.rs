@@ -11,7 +11,7 @@ use core::cmp::Ordering;
 use core::ops::ControlFlow;
 
 use avionics_base::earth::LatLon;
-use avionics_base::memory::Name;
+use avionics_base::memory::{Ident, Name};
 use avionics_base::navdata::{Airport, NavDbError, NavPoint, PlaceName, PointKind};
 
 use super::{Found, Index, Waypoint, is_waypoint, may_hide};
@@ -46,6 +46,8 @@ pub struct Search {
     pub words: Name<MOST>,
     /// The field that found the waypoint.
     by: Field,
+    /// The cursor is on the identifier as a whole, of which no letter is being entered.
+    is_whole: bool,
     /// How many have the name that was found, and which of them this is.
     alike: usize,
     chosen: usize,
@@ -71,10 +73,35 @@ impl Search {
             ident,
             words: Name::EMPTY,
             by: Field::Ident,
+            is_whole: false,
             alike: 0,
             chosen: 0,
             near: None,
         }
+    }
+
+    /// One that shows this identifier, with the cursor on all of it.
+    #[must_use]
+    pub fn whole(ident: Option<Ident>) -> Self {
+        Self {
+            is_whole: true,
+            ..Self::of(Entry::of(ident))
+        }
+    }
+
+    /// Whether the cursor is on a whole field, of which nothing has been entered.
+    #[must_use]
+    pub fn is_whole(&self) -> bool {
+        match self.field {
+            Field::Ident => self.is_whole,
+            Field::Facility | Field::City => self.words.is_empty(),
+        }
+    }
+
+    /// Whether no letter of the identifier is being entered, wherever the cursor is.
+    #[must_use]
+    pub const fn is_whole_ident(&self) -> bool {
+        self.is_whole
     }
 
     /// Whether the crew looks for an identifier, which several can have, and for which a waypoint can be made if
@@ -94,22 +121,24 @@ impl Search {
     pub(crate) fn go(&mut self, clicks: i8, found: Option<&Found>) {
         for _ in 0..clicks.unsigned_abs() {
             if clicks > 0 {
-                self.go_on(found);
+                let _is_last = self.go_on(found);
             } else {
                 self.go_back();
             }
         }
     }
 
-    fn go_on(&mut self, found: Option<&Found>) {
+    /// Goes to the next letter or field. False: this is the last.
+    pub(crate) fn go_on(&mut self, found: Option<&Found>) -> bool {
         let next = match self.field {
+            Field::Ident if self.is_whole => Field::Facility,
             Field::Ident => {
                 let was = self.ident.place;
                 if !self.ident.has_ended() {
                     self.ident.go(1);
                 }
                 if self.ident.place != was {
-                    return;
+                    return true;
                 }
                 Field::Facility
             }
@@ -124,19 +153,26 @@ impl Search {
                 // The letters are shown as the database writes them, and are taken over like that.
                 if let Some(words) = more.and_then(|more| Name::new(more).ok()) {
                     self.words = words;
-                    return;
+                    return true;
                 }
                 if self.field == Field::City {
-                    return;
+                    return false;
                 }
                 Field::City
             }
         };
         self.field = next;
         self.words = Name::EMPTY;
+        true
     }
 
-    fn go_back(&mut self) {
+    /// Goes to the last field.
+    pub(crate) fn go_to_last(&mut self) {
+        self.field = Field::City;
+        self.words = Name::EMPTY;
+    }
+
+    pub(crate) fn go_back(&mut self) {
         let mut letters = self.words.as_str().chars();
         if letters.next_back().is_some() {
             self.words = Name::new(letters.as_str()).unwrap_or(Name::EMPTY);

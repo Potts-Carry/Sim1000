@@ -20,6 +20,7 @@ use crate::alerts_window::Alerts;
 use crate::altimeter::Altimeter;
 use crate::bearings::{self, Bearings};
 use crate::deck::{DeckError, Given};
+use crate::direct_to::DirectTo;
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_display::{FlightDisplay, HeightUnit, Window};
 use crate::glideslope;
@@ -96,6 +97,8 @@ pub enum Act {
     Menu,
     /// Presses the key for the flight plan.
     FlightPlan,
+    /// Presses the key for the direct course to a waypoint.
+    DirectTo,
     /// Works the knobs and the transfer keys of the radios.
     Radios(tuning::Hand),
 }
@@ -118,6 +121,7 @@ pub struct FlightUnit {
     alerts: Alerts,
     /// What the crew does with the flight plan. Its cursor is on for as long as its window is open.
     plan: PlanWork,
+    direct: DirectTo,
     selected: Alerter,
     heading: SelectedHeading,
     courses: Courses,
@@ -145,6 +149,7 @@ impl FlightUnit {
             altimeter,
             alerts: Alerts::default(),
             plan: PlanWork::default(),
+            direct: DirectTo::default(),
             selected: Alerter::default(),
             heading: SelectedHeading::NORTH,
             courses: Courses::default(),
@@ -227,9 +232,10 @@ impl FlightUnit {
             Act::LargeFms(_) | Act::SmallFms(_) | Act::PushFms => {
                 self.work_window(act, given, counted);
             }
-            Act::Enter | Act::Clear | Act::FlightPlan => {
+            Act::Enter | Act::Clear | Act::FlightPlan | Act::DirectTo => {
                 self.work_window(act, given, counted);
             }
+            Act::Menu if self.direct.is_open() => self.work_window(act, given, counted),
             Act::Menu => step.menus = step.menus.and(self.open_menu(counted)),
             // There is no window yet in which this would do anything.
             Act::ClearReleased => {}
@@ -329,6 +335,10 @@ impl FlightUnit {
             at: here(readings, now),
         };
         let east = variation(readings, now).valid();
+        let direct = self
+            .direct
+            .window(&counted.plan, (here, east), is_dark(now));
+        self.shown.window = direct.map(Window::Direct).or(self.shown.window);
         let integrity = self.satellites.step(now, here.at.is_some());
         self.shown.navigation = NavigationStatus {
             integrity,

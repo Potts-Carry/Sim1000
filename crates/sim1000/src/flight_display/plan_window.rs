@@ -8,8 +8,10 @@
 
 use sim_glass::{Canvas, FaceId, Rect, Text, pt};
 use sim1000_avionics::flight_display::PLAN_LINES;
+use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_list::PlanList;
 use sim1000_avionics::plan_work::PlanWindow;
+use sim1000_avionics::waypoint::Duplicates;
 
 use super::corner::{self, EDGE_WIDTH, FIELD};
 use super::{flight_plan, menu};
@@ -21,14 +23,16 @@ const RULE: f32 = FIELD.y + 105.0;
 const ALIKE_RULE: f32 = FIELD.y + 126.0;
 const PLACES: Places = Places {
     left: FIELD.x + 8.5,
-    width: FIELD.w - 17.0,
-    lines: [FIELD.y + 36.0, FIELD.y + 64.0, FIELD.y + 92.0],
+    ident: FIELD.y + 36.0,
+    whole: 90.0,
+    name: ([FIELD.x + 8.5, FIELD.y + 64.0], FIELD.w - 17.0),
+    city: ([FIELD.x + 8.5, FIELD.y + 92.0], FIELD.w - 17.0),
     sign: pt(FIELD.x + 111.0, FIELD.y + 36.0),
     letters: (VALUE, entry::LARGE_ROOM),
 };
 /// The middle of the lines with the latitude and the longitude.
 const AT: [f32; 2] = [FIELD.y + 124.0, FIELD.y + 152.0];
-const ASKED: Rect = Rect::new(
+pub(super) const ASKED: Rect = Rect::new(
     FIELD.x + 8.0,
     FIELD.y + 68.0,
     FIELD.w - 16.0,
@@ -58,13 +62,30 @@ const ALIKE: Lines = Lines {
 };
 const FOOT: Text = ALIKE_LETTERS.sized(9.0);
 
+/// Draws a line across the window.
+fn rule(canvas: &mut Canvas<'_>, y: f32) {
+    let rule = Rect::new(FIELD.x + EDGE_WIDTH, y, FIELD.w - 2.0 * EDGE_WIDTH, 1.0);
+    canvas.fill(rule, WHITE);
+}
+
+/// Draws the window with the waypoints of one name.
+pub(super) fn alike(canvas: &mut Canvas<'_>, all: &Duplicates, way: &Ahead) {
+    corner::draw(canvas, DUPLICATES);
+    let ident = pt(PLACES.left, PLACES.ident);
+    canvas.text(ident, ALIKE_LETTERS.left(), &all.ident);
+    rule(canvas, ALIKE_RULE);
+    plan_window::duplicates(canvas, &ALIKE, all, way);
+    let foot = pt(FIELD.centre().x, FIELD.y + 208.0);
+    let words = "Press \"ENT\" to select duplicate or \"CLR\" to cancel";
+    canvas.text_within(foot, FOOT, FIELD.w - 14.0, words);
+}
+
 /// Draws the plan, with what is asked or said over it. The entry of a waypoint takes its place.
 pub(super) fn draw(canvas: &mut Canvas<'_>, plan: &PlanList<PLAN_LINES>) {
     if let Some(open) = &plan.menu {
         menu::draw(canvas, open);
         return;
     }
-    let rule = |y| Rect::new(FIELD.x + EDGE_WIDTH, y, FIELD.w - 2.0 * EDGE_WIDTH, 1.0);
     match &plan.window {
         Some(PlanWindow::Entry {
             search,
@@ -73,7 +94,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, plan: &PlanList<PLAN_LINES>) {
             way: _,
         }) => {
             corner::draw(canvas, TITLE);
-            canvas.fill(rule(RULE), WHITE);
+            rule(canvas, RULE);
             let found = found.as_ref().map(|found| &found.waypoint);
             plan_window::waypoint(canvas, &PLACES, search, *is_dark, found);
             if let Some(found) = found {
@@ -81,16 +102,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, plan: &PlanList<PLAN_LINES>) {
                 place::draw(canvas, ends, VALUE, Some(found.at));
             }
         }
-        Some(PlanWindow::Duplicates { all, way }) => {
-            corner::draw(canvas, DUPLICATES);
-            let ident = pt(PLACES.left, FIELD.y + 36.0);
-            canvas.text(ident, ALIKE_LETTERS.left(), &all.ident);
-            canvas.fill(rule(ALIKE_RULE), WHITE);
-            plan_window::duplicates(canvas, &ALIKE, all, way);
-            let foot = pt(FIELD.centre().x, FIELD.y + 208.0);
-            let words = "Press \"ENT\" to select duplicate or \"CLR\" to cancel";
-            canvas.text_within(foot, FOOT, FIELD.w - 14.0, words);
-        }
+        Some(PlanWindow::Duplicates { all, way }) => alike(canvas, all, way),
         window => {
             flight_plan::draw(canvas, plan);
             if let Some(window) = window {

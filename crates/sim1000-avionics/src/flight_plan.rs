@@ -14,10 +14,12 @@ use avionics_plan::{
     PlanLeg, PlanRefusal, PlanRules, ProcedureAirport, TurnedAirway, UnitNumber,
 };
 
+mod direct;
 pub(crate) mod held;
 pub(crate) mod phases;
 pub(crate) mod underway;
 
+pub(crate) use direct::Destination;
 pub use held::Held;
 pub use phases::Phase;
 pub use underway::Turns;

@@ -24,11 +24,13 @@ pub(crate) const DUPLICATES: &str = "Duplicate Waypoints";
 /// Where a display has what belongs to a waypoint.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Places {
-    /// The left end of every line, and how much room a line has.
+    /// The left end of the identifier and the middle of its line, and how wide its whole field is.
     pub(crate) left: f32,
-    pub(crate) width: f32,
-    /// The middle of the lines with the identifier, the name of the facility and the city.
-    pub(crate) lines: [f32; 3],
+    pub(crate) ident: f32,
+    pub(crate) whole: f32,
+    /// The left end and the middle of the name of the facility and of the city, each with its room.
+    pub(crate) name: ([f32; 2], f32),
+    pub(crate) city: ([f32; 2], f32),
     /// The middle of the sign of the waypoint.
     pub(crate) sign: Point,
     /// The letters, and the room of each while the name is entered.
@@ -130,19 +132,27 @@ pub(crate) fn waypoint(
 ) {
     let Places {
         left,
-        width,
-        lines: [ident, name, city],
+        ident,
+        whole,
+        name,
+        city,
         sign,
         letters,
     } = *places;
     let is_elsewhere = is_dark || search.field != Field::Ident;
-    entry::draw(canvas, [left, ident], letters, search.ident, is_elsewhere);
+    let (style, [_, high]) = letters;
+    if search.is_whole_ident() {
+        let room = Rect::new(left, ident - high / 2.0, whole, high);
+        let lit = (!is_elsewhere).then_some(room);
+        entry::draw_whole(canvas, [left, ident], style, &search.ident.ident(), lit);
+    } else {
+        entry::draw(canvas, [left, ident], letters, search.ident, is_elsewhere);
+    }
     if let Some(found) = found {
         waypoint_sign::draw(canvas, sign, found);
     }
-    let (style, [_, high]) = letters;
     let facility = found.map(|found| found.name.as_str().to_owned());
-    for (field, y, shown) in [
+    for (field, ([left, y], width), shown) in [
         (Field::Facility, name, facility),
         (Field::City, city, found.map(written_city)),
     ] {
