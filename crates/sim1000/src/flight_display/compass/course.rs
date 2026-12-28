@@ -11,7 +11,7 @@
 
 use sim_glass::{Align, Canvas, FaceId, Point, Rect, Rgba8, Text, pt};
 use sim1000_avionics::flight_plan::{Held, Phase};
-use sim1000_avionics::navigation_source::{Course, Leads, Source};
+use sim1000_avionics::navigation_source::{Course, Deviation, Leads, Source};
 use sim1000_avionics::radios::Which;
 
 use super::{CENTRE, DEGREES, HDG, SELECTED};
@@ -96,7 +96,10 @@ pub(super) fn named(canvas: &mut Canvas<'_>, course: &Course) {
     if course.is_heading {
         canvas.text(ACROSS_AT, NAME.coloured(colour), "HDG LEG");
     }
-    let is_beyond = course.deviation.is_some_and(|by| by.abs() > 1.0);
+    let is_beyond = course.deviation.is_some_and(|deviation| match deviation {
+        Deviation::Right(by) => by.abs() > 1.0,
+        Deviation::AtStop { .. } => true,
+    });
     if let Some(distance) = course.across_nm.filter(|_| is_beyond).and_then(across) {
         let [name, figures, unit] = ACROSS.map(|size| NAME.sized(size).coloured(colour));
         let runs = [(name, "XTK "), (figures, distance.as_str()), (unit, "NM")];
@@ -157,7 +160,11 @@ pub(super) fn pointer(canvas: &mut Canvas<'_>, course: &Course, angle: f32) {
         }
         if let Some(deviation) = course.deviation {
             let [_, one] = DOTS;
-            let x = (deviation as f32 * one).clamp(-STOP, STOP);
+            let x = match deviation {
+                Deviation::Right(by) => (by as f32 * one).clamp(-STOP, STOP),
+                Deviation::AtStop { right: true } => STOP,
+                Deviation::AtStop { right: false } => -STOP,
+            };
             if is_double {
                 two(canvas, x, [-BAR, BAR], colour);
             } else {

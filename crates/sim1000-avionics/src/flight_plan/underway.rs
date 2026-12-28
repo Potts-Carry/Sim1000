@@ -12,7 +12,7 @@ use avionics_systems::selected::SelectedHeading;
 use super::FlightPlan;
 use super::held::Seen;
 use super::phases::{CourseScale, Phase};
-use crate::navigation_source::{Course, Leads};
+use crate::navigation_source::{Course, Deviation, Leads};
 use crate::unit::{told, true_airspeed, variation};
 use crate::user_page::here;
 
@@ -97,7 +97,7 @@ impl FlightPlan {
         Some(Course {
             degrees: self.selected().or(shown.map(SelectedHeading::degrees)),
             // The bar stands where the course is, which is on the other side than the aircraft.
-            deviation: deviation.map(|(nm, scale)| -nm / scale.full_nm),
+            deviation: deviation.map(|(nm, scale)| Deviation::Right(-nm / scale.full_nm)),
             leads: guidance.map(|guidance| {
                 if guidance.is_to {
                     Leads::To

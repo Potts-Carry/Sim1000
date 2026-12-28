@@ -123,7 +123,7 @@ fn the_scale_stays_when_a_selected_course_ends() {
     flight.step();
     let full_nm = |flight: &Flight| {
         let course = course(flight);
-        (course.across_nm.unwrap() / course.deviation.unwrap()).abs()
+        (course.across_nm.unwrap() / course.deviation.unwrap().right()).abs()
     };
     let before = full_nm(&flight);
     assert!(before > 1.2 && before < 1.8, "{before}");

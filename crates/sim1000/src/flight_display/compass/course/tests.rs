@@ -27,7 +27,7 @@ fn told(heading: Reading<Bearing>, course: Course) -> Vec<Seen> {
 }
 
 /// What is seen of a course of 60 degrees at a heading of 150, where the pointer leads straight to the left.
-fn to_the_left(source: Source, deviation: Option<f64>, leads: Option<Leads>) -> Vec<Seen> {
+fn to_the_left(source: Source, deviation: Option<Deviation>, leads: Option<Leads>) -> Vec<Seen> {
     let course = Course {
         source,
         degrees: Some(60),
@@ -144,12 +144,14 @@ fn the_bar_moves_to_the_second_dot_and_beyond_it_to_its_stop() {
             .all(|(dot, wanted)| same(*dot, wanted))
     );
     for (deviation, x) in [
-        (0.0, 0.0),
-        (0.5, 31.4),
-        (-1.0, -62.8),
-        (1.2, 75.36),
-        (3.0, STOP),
-        (-1e300, -STOP),
+        (Deviation::Right(0.0), 0.0),
+        (Deviation::Right(0.5), 31.4),
+        (Deviation::Right(-1.0), -62.8),
+        (Deviation::Right(1.2), 75.36),
+        (Deviation::Right(3.0), STOP),
+        (Deviation::Right(-1e300), -STOP),
+        (Deviation::AtStop { right: true }, STOP),
+        (Deviation::AtStop { right: false }, -STOP),
     ] {
         for source in [Source::Satellites, FIRST] {
             let seen = to_the_left(source, Some(deviation), None);
@@ -157,14 +159,17 @@ fn the_bar_moves_to_the_second_dot_and_beyond_it_to_its_stop() {
             let [_, _, [from, to]] = pieces[..] else {
                 panic!("{pieces:?}")
             };
-            assert!(same(from, [x, 54.5]) && same(to, [x, -54.5]), "{deviation}");
+            assert!(
+                same(from, [x, 54.5]) && same(to, [x, -54.5]),
+                "{deviation:?}"
+            );
         }
         let outlines = outlines(&to_the_left(SECOND, Some(deviation), None));
         let [_, _, bar] = &outlines[..] else {
             panic!("{outlines:?}")
         };
         let middle = bar.iter().map(|[right, _]| right).sum::<f32>() / 4.0;
-        assert!((middle - x).abs() < 0.05, "{deviation}");
+        assert!((middle - x).abs() < 0.05, "{deviation:?}");
     }
 }
 
@@ -223,7 +228,7 @@ fn without_a_heading_there_is_no_pointer() {
         for source in [Source::Satellites, FIRST, SECOND] {
             let course = Course {
                 source,
-                deviation: Some(0.0),
+                deviation: Some(Deviation::Right(0.0)),
                 leads: Some(Leads::To),
                 ..Course::default()
             };
@@ -235,19 +240,16 @@ fn without_a_heading_there_is_no_pointer() {
     }
 }
 
-/// Where the bar stands on the screen, to the right of the aircraft symbol. The aircraft is half a scale to
-/// the south of a localizer that leads in to the west, so the beam lies to the north of it. The deck works
-/// the course out of what its first radio hears, once the crew has selected this one.
-fn beside_the_beam(heading: f64, selected: i8) -> f32 {
+/// Where the bar stands on the screen, to the right of the aircraft symbol. The localizer leads in to the
+/// west, so above zero its `beam` lies to the north of the aircraft. The deck works the course out of what
+/// its first radio hears, once the crew has selected this one.
+fn beside_the_beam(beam: Deflection, heading: f64, selected: i8) -> Option<f32> {
     let khz = is(110_300.0);
     let signal = NavSignal {
         khz,
         heard: Reading::told(Heard::Localizer),
         inbound: is(270.0),
-        beam: Deflection {
-            by: is(0.5),
-            is_least: false,
-        },
+        beam,
         ..NavSignal::default()
     };
     let radio = Radio {
@@ -281,10 +283,11 @@ fn beside_the_beam(heading: f64, selected: i8) -> f32 {
         Some([(a[0] + c[0]) / 2.0, (a[1] + c[1]) / 2.0])
     });
     let bars: Vec<At> = middles.filter(|[_, y]| (y - 581.0).abs() < 0.1).collect();
-    let [[x, _]] = bars[..] else {
-        panic!("{bars:?}")
-    };
-    x - 460.0
+    match bars[..] {
+        [] => None,
+        [[x, _]] => Some(x - 460.0),
+        _ => panic!("{bars:?}"),
+    }
 }
 
 /// [2: PFD-119] [2: PFD-244]
@@ -292,13 +295,50 @@ fn beside_the_beam(heading: f64, selected: i8) -> f32 {
 fn the_bar_of_a_localizer_is_on_the_side_of_the_beam_while_its_front_course_is_selected() {
     // The number of clicks from north, to the west or to the east.
     let (front, opposite) = (-90, 90);
-    let near = |x: f32, wanted: f32| (x - wanted).abs() < 0.1;
+    // Half a scale to the south of it.
+    let beam = Deflection {
+        by: is(0.5),
+        is_least: false,
+    };
+    let is_at = |wanted: f32, heading, selected| {
+        let x = beside_the_beam(beam, heading, selected);
+        x.is_some_and(|x| (x - wanted).abs() < 0.1)
+    };
     // Flown in on the front course: north is to the right, and the bar too.
-    assert!(near(beside_the_beam(270.0, front), 31.4));
+    assert!(is_at(31.4, 270.0, front));
     // Flown in on the back course: north is to the left, and the bar too.
-    assert!(near(beside_the_beam(90.0, front), -31.4));
+    assert!(is_at(-31.4, 90.0, front));
     // The same with the opposite course selected: the bar stands on the wrong side.
-    assert!(near(beside_the_beam(90.0, opposite), 31.4));
+    assert!(is_at(31.4, 90.0, opposite));
+}
+
+/// However little it is, a deflection that is measured no further is one at the stop.
+///
+/// [2: PFD-244 limit]
+#[test]
+fn the_bar_of_a_localizer_that_is_measured_no_further_stands_at_its_stop() {
+    let front = -90;
+    for (by, stop) in [(1.16, STOP), (-1.16, -STOP), (0.4, STOP), (-0.4, -STOP)] {
+        let beam = Deflection {
+            by: is(by),
+            is_least: true,
+        };
+        // Flown in on the front course, and on the back course, where the beam is on the other side.
+        for (heading, wanted) in [(270.0, stop), (90.0, -stop)] {
+            let x = beside_the_beam(beam, heading, front).unwrap();
+            assert!((x - wanted).abs() < 0.1, "{by} {heading}: {x}");
+        }
+    }
+}
+
+/// [2: PFD-244 invalid]
+#[test]
+fn a_localizer_at_a_stop_without_a_side_has_no_bar() {
+    let beam = Deflection {
+        by: is(0.0),
+        is_least: true,
+    };
+    assert_eq!(beside_the_beam(beam, 270.0, -90), None);
 }
 
 /// [2: PFD-125]
@@ -323,7 +363,7 @@ fn the_phase_of_the_flight_stands_beside_the_aircraft() {
 /// [2: PFD-118]
 #[test]
 fn beyond_the_second_dot_the_distance_beside_the_course_stands_below_the_aircraft() {
-    let words = |deviation: f64, across_nm: f64| {
+    let words = |deviation: Deviation, across_nm: f64| {
         let course = Course {
             deviation: Some(deviation),
             across_nm: Some(across_nm),
@@ -334,13 +374,15 @@ fn beyond_the_second_dot_the_distance_beside_the_course_stands_below_the_aircraf
         below.map(|(text, _)| text).collect::<Vec<_>>()
     };
     for by in [0.0, 1.0, -1.0] {
-        assert!(words(by, 2.0).is_empty(), "{by}");
+        assert!(words(Deviation::Right(by), 2.0).is_empty(), "{by}");
     }
-    assert_eq!(words(1.01, -5.5), ["XTK ", "5.50", "NM"]);
-    assert_eq!(words(-3.0, 12.34), ["XTK ", "12.3", "NM"]);
-    assert_eq!(words(-60.0, 120.4), ["XTK ", "120", "NM"]);
+    assert_eq!(words(Deviation::Right(1.01), -5.5), ["XTK ", "5.50", "NM"]);
+    assert_eq!(words(Deviation::Right(-3.0), 12.34), ["XTK ", "12.3", "NM"]);
+    assert_eq!(words(Deviation::Right(-60.0), 120.4), ["XTK ", "120", "NM"]);
+    let at_stop = Deviation::AtStop { right: false };
+    assert_eq!(words(at_stop, 5.5), ["XTK ", "5.50", "NM"]);
     for bad in [f64::NAN, f64::INFINITY] {
-        assert!(words(-60.0, bad).is_empty());
+        assert!(words(Deviation::Right(-60.0), bad).is_empty());
     }
 }
 

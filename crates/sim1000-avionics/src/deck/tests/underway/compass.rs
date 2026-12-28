@@ -38,7 +38,7 @@ fn the_bar_shows_where_the_active_leg_is() {
         assert_eq!((course.phase, course.degrees), (Some(phase), Some(10)));
         assert_eq!(course.leads, Some(Leads::To));
         assert!((course.across_nm.unwrap() - east_nm).abs() < 0.01);
-        assert!((course.deviation.unwrap() - deviation).abs() < 0.01);
+        assert!((course.deviation.unwrap().right() - deviation).abs() < 0.01);
     }
 }
 
@@ -61,7 +61,7 @@ fn the_scale_widens_while_a_mile_is_flown() {
     let mut flight = north();
     let mut deviation = |north_nm: f64| {
         let course = shown(&mut flight, north_nm / 60.0, 1.0);
-        course.deviation.unwrap()
+        course.deviation.unwrap().right()
     };
     assert!((deviation(29.9) + 1.0).abs() < 0.01);
     let half = (deviation(30.3), deviation(30.4)).1;
@@ -150,7 +150,10 @@ fn a_plan_that_is_new_has_a_scale_of_its_own() {
     for north_nm in [30.5, 31.8] {
         shown(&mut flight, north_nm / 60.0, 1.0);
     }
-    let wide = shown(&mut flight, 31.9 / 60.0, 1.0).deviation.unwrap();
+    let wide = shown(&mut flight, 31.9 / 60.0, 1.0)
+        .deviation
+        .unwrap()
+        .right();
     assert!((wide + 0.5).abs() < 0.01, "{wide}");
     flight.at = None;
     flight.step();
@@ -159,7 +162,7 @@ fn a_plan_that_is_new_has_a_scale_of_its_own() {
     flight.activate(1);
     let there = shown(&mut flight, 32.0 / 60.0, 1.0);
     assert_eq!(there.phase, Some(Phase::Terminal));
-    let narrow = there.deviation.unwrap();
+    let narrow = there.deviation.unwrap().right();
     assert!((narrow + 1.0).abs() < 0.01, "{narrow}");
 }
 

@@ -74,20 +74,19 @@ fn a_localizer_without_a_glideslope_says_so() {
     }
 }
 
-/// [2: PFD-245]
+/// [2: PFD-245 limit]
 #[test]
-fn a_glideslope_at_its_stop_reports_at_stop_unless_zero() {
-    for (raw, want) in [
+fn a_glideslope_that_is_measured_no_further_is_at_its_stop_if_it_has_a_side() {
+    for (by, wanted) in [
+        (1.0, Glideslope::AtStop { above: true }),
+        (-1.0, Glideslope::AtStop { above: false }),
         (0.4, Glideslope::AtStop { above: true }),
-        (-0.4, Glideslope::AtStop { above: false }),
-        (0.0, Glideslope::Above(0.0)),
+        (0.0, Glideslope::Missing),
+        (-0.0, Glideslope::Missing),
     ] {
-        let mut signal = slope(raw);
+        let mut signal = slope(by);
         signal.slope.is_least = true;
-        assert_eq!(
-            beside(&localizer(90), Some(signal), heading(90.0)),
-            Some(want),
-            "{raw}"
-        );
+        let shown = beside(&localizer(90), Some(signal), heading(90.0));
+        assert_eq!(shown, Some(wanted), "{by}");
     }
 }

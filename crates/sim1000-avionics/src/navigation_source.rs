@@ -7,7 +7,9 @@
 
 use avionics_base::course::{self, Rule, Way};
 use avionics_base::memory::Ident;
-use avionics_base::readings::{Degrees, Heard, Kilohertz, NavSignal, Radio, Readings, UnitKind};
+use avionics_base::readings::{
+    Deflection, Degrees, Heard, Kilohertz, NavSignal, Radio, Readings, UnitKind,
+};
 use avionics_base::time::Time;
 
 use crate::flight_plan::{Held, Phase};
@@ -43,6 +45,30 @@ pub enum Leads {
     From,
 }
 
+/// Where the bar of the deviation stands, for one that looks along the pointer.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Deviation {
+    /// So far to the right of the pointer, and below zero to its left. One is the second dot.
+    Right(f64),
+    /// At its stop, because the receiver measures no further. Nothing says how far the course is.
+    AtStop {
+        /// To the right of the pointer, and not to its left.
+        right: bool,
+    },
+}
+
+impl Deviation {
+    /// None while the deflection is not known, and for one at a stop that has no side: a bar in the middle
+    /// would say that the aircraft is on the course.
+    fn of(deflection: Deflection) -> Option<Self> {
+        let right = deflection.by.valid()?.0;
+        if !deflection.is_least {
+            return Some(Self::Right(right));
+        }
+        (right != 0.0).then_some(Self::AtStop { right: right > 0.0 })
+    }
+}
+
 /// The course as the compass shows it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Course {
@@ -53,12 +79,11 @@ pub struct Course {
     /// The course in whole degrees from 1 to 360 from magnetic north. None while that of the active leg is not
     /// known.
     pub degrees: Option<u16>,
-    /// How far the bar stands to the right of the pointer, for one that looks along the pointer. One is
-    /// the second dot. There is none while that is not known.
+    /// Where the bar stands. There is none while that is not known.
     ///
     /// The course lies on that side of the aircraft, but for a localizer against whose course the
     /// pointer is set: the beam moves the bar whatever course is selected.
-    pub deviation: Option<f64>,
+    pub deviation: Option<Deviation>,
     /// Where it leads: for a course through a station that is received, and for one to a waypoint.
     pub leads: Option<Leads>,
     /// How far the aircraft is to the right of the active leg, nautical miles. None for a radio.
@@ -223,17 +248,7 @@ impl Courses {
             source,
             is_localizer: was_localizer,
             degrees: Some(degrees),
-            deviation: deflection.by.valid().map(|by| {
-                if deflection.is_least && by.0 != 0.0 {
-                    if by.0 > 0.0 {
-                        f64::INFINITY
-                    } else {
-                        f64::NEG_INFINITY
-                    }
-                } else {
-                    by.0
-                }
-            }),
+            deviation: Deviation::of(deflection),
             leads: match along.way {
                 Some(Way::To) => Some(Leads::To),
                 Some(Way::From) => Some(Leads::From),

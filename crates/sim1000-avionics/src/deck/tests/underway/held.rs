@@ -72,7 +72,7 @@ fn a_plan_that_the_crew_has_stopped_stays_at_its_waypoint() {
     let shown = course(&flight);
     assert_eq!((key(&flight), shown.held), (SELECTS, Some(Held::ByCrew)));
     assert_eq!((shown.degrees, shown.leads), (Some(10), Some(Leads::To)));
-    assert!(shown.deviation.unwrap().abs() < 0.01);
+    assert!(shown.deviation.unwrap().right().abs() < 0.01);
     assert_eq!(leg(&flight), Some(Shown::Selected(10, ident("ONE"))));
     assert!(flight.fly(9.0).is_empty());
     assert_eq!(leg(&flight), Some(Shown::Selected(10, ident("ONE"))));

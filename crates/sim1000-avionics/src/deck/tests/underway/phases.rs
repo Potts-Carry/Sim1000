@@ -82,7 +82,7 @@ fn a_departure_begins_straight_out_on_the_narrow_scale() {
     }
     let course = departing(&[leg(Code::Cf, 0.0, 0.2)], nothing);
     assert_eq!(course.phase, narrow);
-    assert!((course.deviation.unwrap() + 0.5).abs() < 0.01);
+    assert!((course.deviation.unwrap().right() + 0.5).abs() < 0.01);
 }
 
 /// That of AAAA leads ten degrees to the right of north.
@@ -147,7 +147,7 @@ fn a_missed_approach_begins_straight_on_the_narrow_scale() {
     let climb = || leg(Code::Ca, 0.0, 4.1);
     let on = missing(&[climb(), leg(Code::Cf, 0.0, 4.2)]);
     assert_eq!(on.phase, Some(Phase::MissedApproach));
-    assert!((on.deviation.unwrap() + 0.5).abs() < 0.02);
+    assert!((on.deviation.unwrap().right() + 0.5).abs() < 0.02);
     for legs in [
         [climb(), leg(Code::Cf, 90.0, 4.2)],
         // In line with each other, and not with the final course.
