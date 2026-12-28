@@ -12,6 +12,7 @@ use std::vec::Vec;
 use super::*;
 use crate::deck::{Deck, Hand};
 
+mod at_stop;
 mod failure;
 use crate::glideslope::Glideslope;
 use crate::softkeys::Display;
@@ -28,6 +29,16 @@ fn is<Q: Quantity>(value: f64) -> Reading<Q> {
 
 fn yes<F: Fact>(fact: F) -> Reading<F> {
     Reading::told(fact)
+}
+
+impl Deviation {
+    /// How far the bar stands to the right, when it is not at its stop.
+    pub(crate) fn right(self) -> f64 {
+        let Self::Right(right) = self else {
+            panic!("{self:?}")
+        };
+        right
+    }
 }
 
 /// A radio that is received on this radial.
@@ -230,7 +241,7 @@ fn a_push_selects_the_course_straight_to_the_station() {
         let mut flight = Flight::by(on_radial(VOR, radial));
         let shown = flight.work(&[Act::PushCourse]);
         assert_eq!(shown.degrees, Some(course), "{radial}");
-        assert!(shown.deviation.unwrap().abs() < 0.051);
+        assert!(shown.deviation.unwrap().right().abs() < 0.051);
         assert_eq!(shown.leads, Some(Leads::To));
     }
     // There is nothing to go by: a localizer, even with a radial, no station, a station on another frequency.
@@ -271,7 +282,7 @@ fn along_a_radial_the_needle_is_an_angle_and_the_mark_says_to_or_from() {
     ] {
         let mut flight = Flight::by(on_radial(VOR, radial));
         let shown = flight.work(&[]);
-        let by = shown.deviation.unwrap();
+        let by = shown.deviation.unwrap().right();
         assert!((by - deviation).abs() < 1e-6, "{radial}: {by}");
         assert_eq!(shown.leads, leads, "{radial}");
         assert!(!shown.is_localizer);
@@ -284,7 +295,10 @@ fn the_beam_of_a_localizer_moves_the_bar_whatever_course_is_selected() {
     for inbound in [350.0, 270.0, 180.0] {
         let mut flight = Flight::by(on_localizer(LOCALIZER, inbound, 0.4));
         let shown = flight.work(&[]);
-        assert!((shown.deviation.unwrap() - 0.4).abs() < 1e-6, "{inbound}");
+        assert!(
+            (shown.deviation.unwrap().right() - 0.4).abs() < 1e-6,
+            "{inbound}"
+        );
         assert_eq!(shown.leads, None);
         assert!(shown.is_localizer);
     }
@@ -298,10 +312,10 @@ fn what_was_heard_on_another_frequency_is_not_shown() {
     // One that listens on two frequencies tells of both, in any order.
     flight.signals.insert(0, (1, on_radial(112_000.0, 5.0)));
     let shown = flight.work(&[]).deviation;
-    assert!((shown.unwrap() + 1.0).abs() < 1e-6);
+    assert!((shown.unwrap().right() + 1.0).abs() < 1e-6);
     flight.tuned = [112_000.0, VOR];
     let shown = flight.work(&[]).deviation;
-    assert!((shown.unwrap() + 0.5).abs() < 1e-6);
+    assert!((shown.unwrap().right() + 0.5).abs() < 1e-6);
     flight.tuned = [114_000.0, VOR];
     let shown = flight.work(&[]);
     assert_eq!((shown.deviation, shown.leads), (None, None));

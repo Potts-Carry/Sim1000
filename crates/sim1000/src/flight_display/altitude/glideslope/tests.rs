@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-use avionics_base::readings::Reading;
+use avionics_base::readings::{
+    Deflection, Heading, Heard, Message, NavSignal, Radio, Reading, Readings, UnitKind,
+};
+use avionics_base::step::{EventNumber, HandedOver};
+use avionics_base::time::{STEP, Time};
+use sim1000_avionics::deck::{Deck, Hand};
 use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::unit::Act;
 
 use super::*;
 use crate::seen::{At, Seen, Shape, areas, instrument, is, texts};
@@ -82,93 +89,62 @@ fn the_scale_comes_and_goes_and_does_not_need_an_altitude() {
     assert!(is_there(&seen) && diamond(&seen).is_some());
 }
 
-fn step_localizer_at_stop(raw: f64) -> FlightDisplay {
-    use avionics_base::readings::{
-        Deflection, Heading, Heard, Message, NavSignal, Radio, Range, Readings, UnitKind,
+/// What the display shows by a first radio on a localizer whose glideslope is measured no further than `by`,
+/// once the crew has made this radio the source.
+fn measured_no_further(by: f64) -> FlightDisplay {
+    let khz = is(110_300.0);
+    let radio = Radio {
+        active: khz,
+        standby: is(108_000.0),
+        ..Radio::default()
     };
-    use avionics_base::step::{Events, HandedOver};
-    use avionics_base::time::{STEP, Time};
-    use sim1000_avionics::deck::{Deck, Hand};
-    use sim1000_avionics::softkeys::Display;
-    use sim1000_avionics::unit::Act;
-
-    let mut deck = Deck::default();
+    let signal = NavSignal {
+        khz,
+        heard: Reading::told(Heard::Localizer),
+        inbound: is(360.0),
+        hears_slope: Reading::told(true),
+        slope: Deflection {
+            by: is(by),
+            is_least: true,
+        },
+        ..NavSignal::default()
+    };
+    let heading = Heading {
+        magnetic: is(0.0),
+        ..Heading::default()
+    };
     let now = Time::START.after(STEP);
-    let freq_range = Range::new(100_000.0, 140_000.0).unwrap();
-    let radio = Message::measured(
-        now,
-        UnitKind::Nav,
-        1,
-        Radio {
-            active: Reading::measured(110_300.0, freq_range),
-            standby: Reading::measured(108_000.0, freq_range),
-            ..Radio::default()
-        },
-    );
-    let defl = Deflection {
-        by: Reading::measured(raw, Range::new(-9.0, 9.0).unwrap()),
-        is_least: true,
-    };
-    let deg_range = Range::new(0.0, 360.0).unwrap();
-    let signal = Message::measured(
-        now,
-        UnitKind::Nav,
-        1,
-        NavSignal {
-            khz: Reading::measured(110_300.0, freq_range),
-            heard: Reading::told(Heard::Localizer),
-            inbound: Reading::measured(10.0, deg_range),
-            beam: defl,
-            hears_slope: Reading::told(true),
-            slope: defl,
-            ..NavSignal::default()
-        },
-    );
-    let heading = Message::measured(
-        now,
-        UnitKind::Attitude,
-        1,
-        Heading {
-            magnetic: Reading::measured(10.0, deg_range),
-            ..Heading::default()
-        },
-    );
     let readings = Readings {
-        radios: &[radio],
-        signals: &[signal],
-        heading: &[heading],
+        radios: &[Message::measured(now, UnitKind::Nav, 1, radio)],
+        signals: &[Message::measured(now, UnitKind::Nav, 1, signal)],
+        heading: &[Message::measured(now, UnitKind::Attitude, 1, heading)],
         ..Readings::NONE
     };
-    let hands = [Hand {
+    let hand = Hand {
         on: Display::Flight,
         act: Act::Softkey(6),
-    }];
-    deck.step(
-        now,
-        HandedOver::new(Events::new().last(), &readings),
-        &hands,
-    )
-    .unwrap();
+    };
+    let mut deck = Deck::default();
+    let handed = HandedOver::new(EventNumber::default(), &readings);
+    deck.step(now, handed, &[hand]).unwrap();
     *deck.flight_display().unwrap().unit.shown()
 }
 
-/// [2: PFD-245]
+/// However little it is, a deflection that is measured no further is one at the stop.
+///
+/// [2: PFD-245 limit]
 #[test]
-fn deck_glideslope_and_localizer_at_stop_render_at_stops() {
-    for (raw, want_y, positive) in [(0.4, 190.0_f32, true), (-0.4, 380.0_f32, false)] {
-        let shown = step_localizer_at_stop(raw);
-        let seen = instrument(&shown, 3);
-        let [_, y] = diamond(&seen).unwrap_or_else(|| {
-            panic!(
-                "raw={raw}, gs={:?}, course={:?}",
-                shown.glideslope, shown.course
-            )
-        });
-        assert!((y - want_y).abs() < 0.05, "raw={raw}, y={y}, want={want_y}");
-        let bar_x = shown.course.deviation.unwrap();
-        assert!(
-            bar_x.is_infinite() && bar_x.is_sign_positive() == positive,
-            "raw={raw}, bar_x={bar_x}"
-        );
+fn the_diamond_of_a_glideslope_that_is_measured_no_further_stands_at_its_stop() {
+    for (by, wanted) in [(1.0, 190.0), (-1.0, 380.0), (0.4, 190.0), (-0.4, 380.0)] {
+        let [_, y] = diamond(&instrument(&measured_no_further(by), 3)).unwrap();
+        assert!((y - wanted).abs() < 0.05, "{by}: {y}");
     }
+}
+
+/// [2: PFD-245 invalid]
+#[test]
+fn a_glideslope_at_a_stop_without_a_side_has_no_diamond() {
+    let seen = instrument(&measured_no_further(0.0), 3);
+    assert_eq!(diamond(&seen), None);
+    assert!(texts(&seen, WHITE).iter().any(|(text, _)| text == "GS"));
 }

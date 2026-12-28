@@ -3,7 +3,7 @@
 //! The glideslope of the localizer that is the source of the navigation.
 
 use avionics_base::earth::wrap_180;
-use avionics_base::readings::{Bearing, NavSignal, Reading};
+use avionics_base::readings::{Bearing, Deflection, NavSignal, Reading};
 
 use crate::navigation_source::Course;
 
@@ -15,13 +15,27 @@ const TOWARDS: f64 = 107.0;
 pub enum Glideslope {
     /// How far the glideslope lies above the aircraft. One is the second dot.
     Above(f64),
-    /// At or beyond the scale stop on the given side.
+    /// At the stop of its scale, because the receiver measures no further. Nothing says how far it is.
     AtStop {
-        /// True when the glideslope lies above the aircraft.
+        /// It lies above the aircraft, and not below it.
         above: bool,
     },
     /// None is received.
     Missing,
+}
+
+impl Glideslope {
+    /// One at a stop that has no side is as good as none: a diamond in the middle would say that the
+    /// aircraft is on it.
+    fn of(slope: Deflection) -> Self {
+        match slope.by.valid() {
+            Some(above) if !slope.is_least => Self::Above(above.0),
+            Some(above) if above.0 != 0.0 => Self::AtStop {
+                above: above.0 > 0.0,
+            },
+            _ => Self::Missing,
+        }
+    }
 }
 
 /// The glideslope at this course and heading, by the signal that is the source. There is no scale without a
@@ -36,21 +50,8 @@ pub(crate) fn beside(
     if !course.is_localizer || away > TOWARDS {
         return None;
     }
-    let Some(slope) = signal
-        .filter(|signal| signal.hears_slope.known() == Some(true))
-        .map(|signal| signal.slope)
-    else {
-        return Some(Glideslope::Missing);
-    };
-    let Some(above) = slope.by.valid() else {
-        return Some(Glideslope::Missing);
-    };
-    if slope.is_least && above.0 != 0.0 {
-        return Some(Glideslope::AtStop {
-            above: above.0 > 0.0,
-        });
-    }
-    Some(Glideslope::Above(above.0))
+    let heard = signal.filter(|signal| signal.hears_slope.known() == Some(true));
+    Some(heard.map_or(Glideslope::Missing, |signal| Glideslope::of(signal.slope)))
 }
 
 #[cfg(test)]
