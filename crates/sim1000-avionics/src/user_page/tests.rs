@@ -80,7 +80,7 @@ impl Tried {
     }
 }
 
-/// [2: WPT-061] [2: WPT-069] [2: WPT-084 normal] [2: WPT-093]
+/// [2: WPT-069] [2: WPT-084 normal] [2: WPT-093]
 #[test]
 fn an_unknown_name_makes_a_waypoint_where_the_aircraft_is() {
     let mut tried = Tried::with(&[]);
@@ -303,7 +303,7 @@ fn make(deck: &mut Whole, letter: i8) {
     }
 }
 
-/// [2: WPT-061] [2: WPT-063] [2: WPT-084]
+/// [2: WPT-063] [2: WPT-084]
 #[test]
 fn the_crew_makes_waypoints_which_outlast_the_page_and_some_the_power() {
     let mut deck = Whole(Deck::default(), Time::START);

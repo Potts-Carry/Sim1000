@@ -44,7 +44,7 @@ fn a_name_is_there_once_and_every_point_is_on_the_earth() {
     assert_eq!(names(&points), ["HOME"]);
 }
 
-/// [2: WPT-062] [2: WPT-063]
+/// [2: WPT-063]
 #[test]
 fn the_temporary_ones_go_with_the_power() {
     let mut points = UserPoints::default();

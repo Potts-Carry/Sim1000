@@ -348,7 +348,7 @@ pub(super) fn approaches(plan: &mut Plan<LEGS>, numbers: &mut Numbers) -> Result
 /// The final course is not for the crew to select. At its end the plan waits, and goes on with the missed
 /// approach when the key is pressed, whatever the source is.
 ///
-/// [2: PFD-163] [2: PFD-164] [2: PRC-089] [2: PRC-092] [2: ADD-290] [2: ADD-291] [2: ADD-292]
+/// [2: PFD-163] [2: PFD-164] [2: PRC-089] [2: ADD-290] [2: ADD-291] [2: ADD-292]
 #[test]
 fn at_the_missed_approach_point_the_plan_waits_for_the_crew() {
     for by_radio in [false, true] {
