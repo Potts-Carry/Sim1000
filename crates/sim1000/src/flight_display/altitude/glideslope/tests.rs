@@ -81,3 +81,94 @@ fn the_scale_comes_and_goes_and_does_not_need_an_altitude() {
     let seen = instrument(&display, 3);
     assert!(is_there(&seen) && diamond(&seen).is_some());
 }
+
+fn step_localizer_at_stop(raw: f64) -> FlightDisplay {
+    use avionics_base::readings::{
+        Deflection, Heading, Heard, Message, NavSignal, Radio, Range, Readings, UnitKind,
+    };
+    use avionics_base::step::{Events, HandedOver};
+    use avionics_base::time::{STEP, Time};
+    use sim1000_avionics::deck::{Deck, Hand};
+    use sim1000_avionics::softkeys::Display;
+    use sim1000_avionics::unit::Act;
+
+    let mut deck = Deck::default();
+    let now = Time::START.after(STEP);
+    let freq_range = Range::new(100_000.0, 140_000.0).unwrap();
+    let radio = Message::measured(
+        now,
+        UnitKind::Nav,
+        1,
+        Radio {
+            active: Reading::measured(110_300.0, freq_range),
+            standby: Reading::measured(108_000.0, freq_range),
+            ..Radio::default()
+        },
+    );
+    let defl = Deflection {
+        by: Reading::measured(raw, Range::new(-9.0, 9.0).unwrap()),
+        is_least: true,
+    };
+    let deg_range = Range::new(0.0, 360.0).unwrap();
+    let signal = Message::measured(
+        now,
+        UnitKind::Nav,
+        1,
+        NavSignal {
+            khz: Reading::measured(110_300.0, freq_range),
+            heard: Reading::told(Heard::Localizer),
+            inbound: Reading::measured(10.0, deg_range),
+            beam: defl,
+            hears_slope: Reading::told(true),
+            slope: defl,
+            ..NavSignal::default()
+        },
+    );
+    let heading = Message::measured(
+        now,
+        UnitKind::Attitude,
+        1,
+        Heading {
+            magnetic: Reading::measured(10.0, deg_range),
+            ..Heading::default()
+        },
+    );
+    let readings = Readings {
+        radios: &[radio],
+        signals: &[signal],
+        heading: &[heading],
+        ..Readings::NONE
+    };
+    let hands = [Hand {
+        on: Display::Flight,
+        act: Act::Softkey(6),
+    }];
+    deck.step(
+        now,
+        HandedOver::new(Events::new().last(), &readings),
+        &hands,
+    )
+    .unwrap();
+    *deck.flight_display().unwrap().unit.shown()
+}
+
+/// [2: PFD-245]
+#[test]
+fn deck_glideslope_and_localizer_at_stop_render_at_stops() {
+    for (raw, want_y, positive) in [(0.4, 190.0_f32, true), (-0.4, 380.0_f32, false)] {
+        let shown = step_localizer_at_stop(raw);
+        let seen = instrument(&shown, 3);
+        let [_, y] = diamond(&seen).unwrap_or_else(|| {
+            panic!(
+                "raw={raw}, gs={:?}, course={:?}",
+                shown.glideslope, shown.course
+            )
+        });
+        assert!((y - want_y).abs() < 0.05, "raw={raw}, y={y}, want={want_y}");
+        let bar_x = shown.course.deviation.unwrap();
+        assert!(
+            bar_x.is_infinite() && bar_x.is_sign_positive() == positive,
+            "raw={raw}, bar_x={bar_x}"
+        );
+    }
+}

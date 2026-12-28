@@ -44,14 +44,11 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: Glideslope) {
         Glideslope::Above(above) => {
             let [_, one] = DOTS;
             let y = MIDDLE.y - (above as f32 * one).clamp(-STOP, STOP);
-            let [half, long] = DIAMOND;
-            let corners = [
-                pt(MIDDLE.x, y - long),
-                pt(MIDDLE.x + half, y),
-                pt(MIDDLE.x, y + long),
-                pt(MIDDLE.x - half, y),
-            ];
-            canvas.polygon(&corners, GREEN);
+            diamond(canvas, y);
+        }
+        Glideslope::AtStop { above } => {
+            let y = MIDDLE.y - if above { STOP } else { -STOP };
+            diamond(canvas, y);
         }
         Glideslope::Missing => {
             let field = Rect::new(GROUND.x, MIDDLE.y - 14.0, GROUND.w, 28.0);
@@ -61,6 +58,17 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: Glideslope) {
             }
         }
     }
+}
+
+fn diamond(canvas: &mut Canvas<'_>, y: f32) {
+    let [half, long] = DIAMOND;
+    let corners = [
+        pt(MIDDLE.x, y - long),
+        pt(MIDDLE.x + half, y),
+        pt(MIDDLE.x, y + long),
+        pt(MIDDLE.x - half, y),
+    ];
+    canvas.polygon(&corners, GREEN);
 }
 
 #[cfg(test)]

@@ -215,7 +215,17 @@ impl Courses {
             source,
             is_localizer: was_localizer,
             degrees: Some(degrees),
-            deviation: deflection.by.valid().map(|by| by.0),
+            deviation: deflection.by.valid().map(|by| {
+                if deflection.is_least && by.0 != 0.0 {
+                    if by.0 > 0.0 {
+                        f64::INFINITY
+                    } else {
+                        f64::NEG_INFINITY
+                    }
+                } else {
+                    by.0
+                }
+            }),
             leads: match along.way {
                 Some(Way::To) => Some(Leads::To),
                 Some(Way::From) => Some(Leads::From),
