@@ -10,7 +10,7 @@ use super::*;
 use crate::waypoint::tests::{Failing, Lacking, few};
 
 /// An empty plan with a database beside the two waypoints of the crew.
-fn tried() -> Tried {
+pub(super) fn tried() -> Tried {
     Tried {
         database: Box::new(few()),
         ..Tried::empty()
@@ -18,7 +18,7 @@ fn tried() -> Tried {
 }
 
 /// So many clicks of the small ring from the blank to a letter, one after the other.
-fn letters(tried: &mut Tried, clicks: &[i8]) {
+pub(super) fn letters(tried: &mut Tried, clicks: &[i8]) {
     // The first click opens the entry.
     tried.small(1);
     for (place, clicks) in clicks.iter().enumerate() {
@@ -28,7 +28,7 @@ fn letters(tried: &mut Tried, clicks: &[i8]) {
 }
 
 /// The letters of the entry, and what it has found.
-fn entry(tried: &Tried) -> (String, Option<Found>) {
+pub(super) fn entry(tried: &Tried) -> (String, Option<Found>) {
     let Some(PlanWindow::Entry { search, found, .. }) = tried.window() else {
         panic!("{:?}", tried.window());
     };

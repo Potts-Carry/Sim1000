@@ -3,6 +3,7 @@
 extern crate std;
 
 mod displays;
+mod failing;
 mod found;
 mod menu;
 

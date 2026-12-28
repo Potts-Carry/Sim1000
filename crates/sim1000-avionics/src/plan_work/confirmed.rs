@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! What becomes of it when the crew confirms what it has entered or chosen in the flight plan.
 
+use avionics_base::memory::Ident;
 use avionics_base::navdata::NavDb;
 use avionics_plan::{Here, LegId, PlanCommand, PlanRefusal};
 
@@ -9,7 +10,7 @@ use super::{PlanFault, PlanOption, PlanWork, Spot, Step};
 use crate::flight_plan::FlightPlan;
 use crate::plan_list::spots;
 use crate::user_points::{MakeError, UserPoints};
-use crate::waypoint::{Duplicates, Index, Waypoint};
+use crate::waypoint::{Confirmed, Index, Waypoint};
 
 impl PlanWork {
     /// Confirms what is entered or highlighted, with the aircraft `here`. A waypoint of the crew that is not
@@ -47,28 +48,19 @@ impl PlanWork {
                 }
                 None => self.step = Step::Entry(search, None),
             },
-            Step::Entry(search, _) => {
+            Step::Entry(search, found) => {
                 let ident = search.ident.ident();
                 let index = Index::new(points, database, here.at);
-                match index.duplicates(ident, 0, 0) {
-                    Some(all) if all.all > 1 => self.step = Step::Duplicates(all),
-                    Some(all) => self.insert(all.chosen(), spot, plan, here),
-                    None if ident.is_empty() => {}
-                    None if index.may_have(ident) => {
-                        self.step = Step::Fault(PlanFault::DatabaseUnreadable);
-                    }
-                    None => self.step = Step::Make(ident, true),
+                match index.confirm(ident, found.as_ref()) {
+                    Confirmed::Another(found) => self.step = Step::Entry(search, Some(found)),
+                    answer => self.follow(answer, ident, spot, plan, here),
                 }
             }
             Step::Duplicates(all) => {
                 let index = Index::new(points, database, here.at);
-                // What was highlighted, or what is in its place now.
-                let now = index.turned(&all, 0);
-                let is_there = now.as_ref().and_then(Duplicates::chosen) == all.chosen();
-                if is_there {
-                    self.insert(all.chosen(), spot, plan, here);
-                } else if let Some(now) = now {
-                    self.step = Step::Duplicates(now);
+                match index.confirm_of(&all) {
+                    Confirmed::Nobody => {}
+                    answer => self.follow(answer, all.ident, spot, plan, here),
                 }
             }
             Step::Make(ident, true) => {
@@ -90,6 +82,24 @@ impl PlanWork {
             Step::Chosen(option, true) => self.carry_out(&option.command(), plan, here),
             Step::Make(..) | Step::Remove(..) | Step::Chosen(..) => {}
             Step::Fault(_) | Step::Modified | Step::Nothing => {}
+        }
+    }
+
+    /// What an identifier leads to that the crew has confirmed.
+    fn follow(
+        &mut self,
+        answer: Confirmed,
+        ident: Ident,
+        spot: Option<Spot>,
+        plan: &mut FlightPlan,
+        here: Here,
+    ) {
+        match answer {
+            Confirmed::It(waypoint) => self.insert(Some(&waypoint), spot, plan, here),
+            Confirmed::Several(all) => self.step = Step::Duplicates(all),
+            Confirmed::Unreadable => self.step = Step::Fault(PlanFault::DatabaseUnreadable),
+            Confirmed::Nobody if !ident.is_empty() => self.step = Step::Make(ident, true),
+            Confirmed::Nobody | Confirmed::Another(_) => {}
         }
     }
 
