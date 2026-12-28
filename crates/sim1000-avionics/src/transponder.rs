@@ -364,6 +364,13 @@ impl Panel {
         false
     }
 
+    /// Cancels an entry that lacks digits, so that the former code is there again. False: there is none.
+    pub(crate) fn cancel(&mut self) -> bool {
+        let is_open = self.entry.is_some_and(|entry| entry.code().is_none());
+        self.entry = self.entry.filter(|_| !is_open);
+        is_open
+    }
+
     /// Enters one more digit. After the fourth there is no place for another.
     fn enter(&mut self, digit: u8, now: Time) {
         let digits = [None; 4];

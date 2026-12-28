@@ -13,6 +13,7 @@ use crate::softkeys::Display;
 use crate::softkeys::levels::{Look, Softkey};
 use crate::unit::Act;
 
+mod cancel;
 mod ident;
 mod off_and_test;
 mod vfr;
