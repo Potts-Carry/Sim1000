@@ -84,6 +84,32 @@ fn the_rate_stands_in_the_pointer_from_more_than_a_hundred_feet_a_minute() {
     assert_eq!(shown(5.0).as_deref(), Some("5.0"));
 }
 
+/// [2: PFD-235]
+#[test]
+fn the_rate_goes_in_steps_of_fifty_feet_or_a_tenth_of_a_meter() {
+    let shown = |rate: Reading<FeetPerMinute>, unit| figures(&told(rate, unit)).0.unwrap();
+    for (rate, figure) in [
+        (124.0, "100"),
+        (126.0, "150"),
+        (174.0, "150"),
+        (1_026.0, "1050"),
+        (-124.0, "-100"),
+        (-126.0, "-150"),
+        (-1_974.0, "-1950"),
+    ] {
+        assert_eq!(shown(is(rate), HeightUnit::Feet), figure, "{rate}");
+    }
+    for (rate, figure) in [
+        (1.24, "1.2"),
+        (1.26, "1.3"),
+        (-1.24, "-1.2"),
+        (-1.26, "-1.3"),
+    ] {
+        let seen = shown(is(meters(rate)), HeightUnit::Meters);
+        assert_eq!(seen, figure, "{rate}");
+    }
+}
+
 #[test]
 fn a_rate_of_four_figures_does_not_run_into_the_tip() {
     let size = |rate: f64| {
