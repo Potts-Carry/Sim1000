@@ -59,7 +59,11 @@ fn whole(khz: Reading<Kilohertz>) -> Option<u32> {
 
 /// Active and standby of each radio to navigate by.
 fn tuned(sensed: &Sensed) -> Vec<[Option<u32>; 2]> {
-    let radios = sensed.readings().radios.iter();
+    let radios = sensed
+        .readings()
+        .radios
+        .iter()
+        .filter(|radio| radio.from().unit().kind == UnitKind::Nav);
     let radios = radios.map(|radio| radio.read_at(Message::at(radio)));
     radios
         .map(|radio| [radio.active, radio.standby].map(whole))
@@ -98,7 +102,9 @@ fn a_set_has_two_radios_a_unit_for_distances_and_one_for_markers() {
     let radios: Vec<Unit> = (readings.radios.iter())
         .map(|radio| radio.from().unit())
         .collect();
-    assert_eq!(radios, units(UnitKind::Nav, &[1, 2]));
+    let mut expected = units(UnitKind::Com, &[1, 2]);
+    expected.extend(units(UnitKind::Nav, &[1, 2]));
+    assert_eq!(radios, expected);
     let signals: Vec<Unit> = (readings.signals.iter())
         .map(|signal| signal.from().unit())
         .collect();

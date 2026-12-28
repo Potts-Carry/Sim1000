@@ -72,10 +72,10 @@ const POWERPLANT: Powerplant = Powerplant {
     fuel: Some(range(0.0, 400.0)),
 };
 
-/// The receivers to navigate by, the same as beside the other simulator. That for the markers hears them only
-/// from near by, as when nobody has pressed the key for more. Basis: assumed.
+/// The receivers to talk and navigate by, the same as beside the other simulator. That for the markers
+/// hears them only from near by, as when nobody has pressed the key for more. Basis: assumed.
 const RECEIVERS: Receivers = Receivers {
-    coms: 0,
+    coms: 2,
     navs: 2,
     dmes: 1,
     markers: Some(MarkerSensitivity::Low),
@@ -84,7 +84,8 @@ const RECEIVERS: Receivers = Receivers {
 /// What each of these radios is tuned to at first, active and standby: their first channel. A radio of which
 /// the deck knows no frequency cannot be tuned from there. A real one comes on with the last that it had,
 /// which the simulator does not keep. Basis: assumed.
-const AT_FIRST: Kilohertz = Kilohertz(108_000.0);
+const AT_FIRST_COM: Kilohertz = Kilohertz(118_000.0);
+const AT_FIRST_NAV: Kilohertz = Kilohertz(108_000.0);
 
 /// From one end to the other, in whatever order they come. Ends that are no numbers do not compile in a
 /// constant, since turning them round never ends.
@@ -99,23 +100,27 @@ impl Set {
     /// A set that has just got its power, which goes on with what was `kept` and writes there what is next.
     ///
     /// Its transponder has the code for visual rules and answers with the altitude: the simulator tells
-    /// nothing of either. Basis: assumed. Its radios to navigate by are on their first channel.
+    /// nothing of either. Basis: assumed. Its radios start on their first channel.
     pub(crate) fn switched_on(kept: Rc<Lasting>) -> Self {
         let sensors = Sensors::new(UNITS, RANGES)
             .with_powerplant(POWERPLANT)
             .with_transponder(Code::VISUAL, Mode::Altitude)
             .with_receivers(RECEIVERS);
         let mut set = Self::with(sensors, kept);
-        for number in 1..=RECEIVERS.navs {
-            let kind = UnitKind::Nav;
-            tune(
-                set.sensors_mut(),
-                &Tune {
-                    radio: Unit { kind, number },
-                    active: Some(AT_FIRST),
-                    standby: Some(AT_FIRST),
-                },
-            );
+        for (kind, count, first) in [
+            (UnitKind::Com, RECEIVERS.coms, AT_FIRST_COM),
+            (UnitKind::Nav, RECEIVERS.navs, AT_FIRST_NAV),
+        ] {
+            for number in 1..=count {
+                tune(
+                    set.sensors_mut(),
+                    &Tune {
+                        radio: Unit { kind, number },
+                        active: Some(first),
+                        standby: Some(first),
+                    },
+                );
+            }
         }
         set
     }
