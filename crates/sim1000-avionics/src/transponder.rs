@@ -5,8 +5,7 @@
 //! What it has and what it was asked for belong to the deck, as with the radios, and so they outlast a
 //! display without power. The digits that are being entered belong to the display and go with it.
 //!
-//! Not here yet: a code entered with the knob, the flight identification, and the message that the
-//! transponder has failed.
+//! Not here yet: a code entered with the knob, and the flight identification.
 
 use core::time::Duration;
 

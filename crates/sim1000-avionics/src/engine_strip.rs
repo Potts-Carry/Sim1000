@@ -20,6 +20,7 @@ use avionics_base::time::Time;
 use crate::crew_alerts::causes::Watched;
 use crate::flight_plan::FlightPlan;
 use crate::gauges::{Gauge, GaugesError, OF_172S, Part, read};
+use crate::system_messages::SystemMessages;
 use crate::totalizer::Totalizer;
 use crate::unit::told;
 use crate::user_points::UserPoints;
@@ -96,6 +97,26 @@ pub struct Counted {
     pub(crate) plan: FlightPlan,
     /// The crew alerts.
     pub(crate) crew: Watched,
+}
+
+impl Counted {
+    /// Goes on from the instant `last` to `now` with what alerts the crew. `courses` are those selected for
+    /// both radios, if the display that has them works.
+    pub(crate) fn watch(
+        &mut self,
+        [last, now]: [Time; 2],
+        readings: &Readings<'_>,
+        courses: Option<[u16; 2]>,
+        has_power: bool,
+    ) -> Result<(), GaugesError> {
+        let system = &mut self.utility.messages_mut().system;
+        if has_power {
+            system.follow([last, now], readings, courses);
+        } else {
+            *system = SystemMessages::default();
+        }
+        self.crew.follow([last, now], readings, has_power)
+    }
 }
 
 impl Default for Counted {
@@ -340,13 +361,22 @@ pub(crate) fn amperes(readings: &Readings<'_>, now: Time) -> [Option<f32>; 2] {
     })
 }
 
+/// Whether the unit that hears the sensors is silent. None when it never was there.
+fn is_mute(readings: &Readings<'_>, now: Time) -> Option<bool> {
+    let silent = State::Failed(Failure::Silent);
+    let engine = heard(readings.engines, |engine| engine.engine == FIRST, now)?;
+    Some(engine.speed.state() == silent)
+}
+
+/// Whether the unit that hears the sensors was heard and no longer is.
+pub(crate) fn is_silent(readings: &Readings<'_>, now: Time) -> bool {
+    is_mute(readings, now) == Some(true)
+}
+
 /// Whether the unit that hears the sensors works: it is there, not silent, and reports no fault of its own.
 pub(crate) fn hears_sensors(readings: &Readings<'_>, now: Time) -> bool {
     let fault = told(readings.faults, UnitKind::EngineInterface, FIRST.get(), now).fault;
-    let silent = State::Failed(Failure::Silent);
-    let hears = heard(readings.engines, |engine| engine.engine == FIRST, now)
-        .is_some_and(|engine| engine.speed.state() != silent);
-    hears && fault.known() != Some(FaultKind::Hardware)
+    is_mute(readings, now) == Some(false) && fault.known() != Some(FaultKind::Hardware)
 }
 
 /// The volts of the main and the essential bus. A bus tells them itself, but here they come through the

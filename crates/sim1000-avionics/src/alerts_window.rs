@@ -2,8 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The window of the flight display for the messages of the system, and the softkey that opens it.
 //!
-//! Not here yet: every message but those that the crew has scheduled, and with that their order by weight
-//! and a list that is longer than its window.
+//! Not here yet: the order of the messages by weight, which nobody has published.
 
 use crate::engine_strip::Counted;
 use crate::messages::{Came, MOST, Messages};

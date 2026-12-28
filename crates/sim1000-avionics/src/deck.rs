@@ -254,14 +254,13 @@ impl Deck {
         self.counted.count(last, now, readings);
         let power = Display::ALL.map(|which| reach::has_power(readings, which.number(), now));
         let [flight, multi_function] = power;
+        let has_power = flight || multi_function;
         if !flight {
             self.go_without_flight_display(multi_function, hands);
         }
         let altitude = self.altitude(now, readings, flight);
         self.counted.plan.follow(now, readings, altitude, database);
-        self.counted
-            .utility
-            .step(&tick, readings, flight || multi_function);
+        self.counted.utility.step(&tick, readings, has_power);
         self.tuning.hear(now, readings, power);
         self.transponder.hear(now, readings);
         let height_unit = self.height_unit;
@@ -299,8 +298,9 @@ impl Deck {
         );
         self.tuning.finish(now, power);
         // After the hands: what the crew acknowledges is what it has seen.
-        let crew = &mut self.counted.crew;
-        let watched = crew.follow([last, now], readings, flight || multi_function);
+        let courses = left.as_ref().map(|(unit, _)| unit.selected_courses());
+        let counted = &mut self.counted;
+        let watched = counted.watch([last, now], readings, courses, has_power);
         let mut went = watched.map_err(DeckError::from);
         if let Some((unit, step)) = left {
             went = went.and(unit.finish_step(now, readings, &self.counted, step));
@@ -400,6 +400,7 @@ impl Deck {
         }
         self.transponder.forget();
         self.counted.crew.alerts.forget();
+        self.counted.utility.messages_mut().system.forget();
         if let Some(unit) = &mut self.flight.unit {
             unit.forget();
         }

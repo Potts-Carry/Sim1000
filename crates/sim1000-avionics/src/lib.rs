@@ -44,6 +44,7 @@ pub mod scales;
 pub mod selected_altitude;
 pub mod softkeys;
 pub mod speed_references;
+pub mod system_messages;
 pub mod temperature_compensation;
 pub mod temperatures;
 pub mod totalizer;

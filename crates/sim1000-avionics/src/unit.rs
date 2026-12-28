@@ -360,6 +360,11 @@ impl FlightUnit {
         }
     }
 
+    /// The courses that the crew has selected for both radios.
+    pub(crate) const fn selected_courses(&self) -> [u16; 2] {
+        self.courses.selected()
+    }
+
     /// What the navigation goes by.
     pub(crate) const fn source(&self) -> Source {
         self.courses.source()

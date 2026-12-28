@@ -87,6 +87,10 @@ ANN-338	the guide shows a new advisory inverse and does not say what ends that; 
 ANN-339	the guide orders the window by level first, so both kinds can alternate, and it speaks of one line; the pictures show one border only
 ANN-340	the guide does not say it; without it a new caution could come unseen
 ANN-341	the guide describes each label alone, and that a second press opens the window; the order follows the levels
+ANN-342	the guide lists these areas in a warning about the heading, and has the message for the geographical limits elsewhere; that both mean the same areas is an inference
+ANN-343	the guide says what each message means and neither how fast it comes nor when it goes (looked at 02177-03b, 02177-03a and 02765-04r3); that it leaves with the window is so for the messages of the scheduler, and lets the crew read of what is over already; a unit that falls silent has no value first and has failed two seconds later, which the 3 seconds bridge; that unknown is not failed keeps an aircraft without such a unit from messages about it
+ANN-344	the guide says that the list goes by priority and does not give the priority of any message
+ANN-345	the maintenance manual gives any digital channel that times out as the cause; a deck is told of units and not of channels, so the silence of a unit stands for that of its channel; the paths between displays are not known here
 ANN-350	the figures show the two windows one above the other with one or a few alerts, and none shows twelve, for which there is no room between them; an alert is heavier than what a window that the crew has opened says
 DBM-003	the table shows the text in a picture only; the meaning is our reading
 DBM-005	the guide says that data can be viewed until the disables date; that this text stands for that time is our reading

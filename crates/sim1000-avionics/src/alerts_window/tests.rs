@@ -29,7 +29,7 @@ struct Tried {
 fn number(came: &Came) -> usize {
     match came {
         Came::Scheduled { number, .. } => *number,
-        Came::TimerExpired => 0,
+        Came::TimerExpired | Came::System(_) => 0,
     }
 }
 
