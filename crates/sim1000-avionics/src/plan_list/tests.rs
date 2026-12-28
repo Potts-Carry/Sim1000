@@ -248,6 +248,135 @@ fn the_key_opens_the_window_and_what_opens_another_closes_it() {
     assert!(!after(deck, now, 0.0, &[]));
 }
 
+fn step_nav(deck: &mut Deck, now: &mut Time, acts: &[Act]) {
+    use avionics_base::readings::{Position, Track, Variation as FieldThere};
+    *now = now.after(STEP);
+    let at = HERE.at.unwrap();
+    let position = [Message::measured(
+        *now,
+        UnitKind::SatelliteReceiver,
+        1,
+        Position {
+            latitude: Reading::measured(at.lat_deg, Range::new(-90.0, 90.0).unwrap()),
+            longitude: Reading::measured(at.lon_deg, Range::new(-180.0, 180.0).unwrap()),
+            ..Position::default()
+        },
+    )];
+    let track = [Message::measured(
+        *now,
+        UnitKind::SatelliteReceiver,
+        1,
+        Track {
+            true_track: Reading::measured(0.0, Range::new(0.0, 360.0).unwrap()),
+            ground_speed: Reading::measured(120.0, Range::new(0.0, 900.0).unwrap()),
+        },
+    )];
+    let field = Message::measured(
+        *now,
+        UnitKind::SatelliteReceiver,
+        1,
+        FieldThere {
+            east: Reading::measured(10.5, Range::new(-180.0, 180.0).unwrap()),
+        },
+    );
+    let readings = Readings {
+        position: &position,
+        track: &track,
+        variation: Some(field),
+        ..Readings::NONE
+    };
+    let hands: Vec<_> = acts
+        .iter()
+        .map(|&act| Hand {
+            on: Display::Flight,
+            act,
+        })
+        .collect();
+    let handed = HandedOver::new(Events::new().last(), &readings);
+    deck.step(*now, handed, &hands).unwrap();
+}
+
+fn enter_point(deck: &mut Deck, now: &mut Time, name: &str) {
+    const ORDER: &[u8; 37] = b" ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    let mut acts = Vec::new();
+    for (i, byte) in name.bytes().enumerate() {
+        acts.push(if i == 0 {
+            Act::SmallFms(1)
+        } else {
+            Act::LargeFms(1)
+        });
+        let pos = ORDER.iter().position(|&one| one == byte).unwrap() as i8;
+        acts.push(Act::SmallFms(pos));
+    }
+    acts.push(Act::Enter);
+    step_nav(deck, now, &acts);
+}
+
+/// [2: FPL-044]
+#[test]
+fn obs_mode_shows_course_in_active_plan_list_row() {
+    use crate::user_points::{Comment, UserPoint, UserPoints};
+    let mut deck = std::boxed::Box::<Deck>::default();
+    deck.set_variation(Variation(|at| Some(10.0 + at.lat_deg)));
+    let mut points = UserPoints::default();
+    for (name, lat_deg) in [("AAAA", 0.0), ("ONE", 1.0)] {
+        points.add(UserPoint {
+            ident: Ident::new(name).unwrap(),
+            at: LatLon::new(lat_deg, 0.0),
+            comment: Comment::EMPTY,
+            is_temporary: false,
+        });
+    }
+    deck.take_user_points(&points);
+    let mut now = Time::START;
+    let active_course = |deck: &Deck| {
+        let plan = deck.flight_display().unwrap().unit.shown().plan.unwrap();
+        plan.lines
+            .into_iter()
+            .flatten()
+            .find_map(|line| match line {
+                Line::Point(point) if point.stands == Stands::Active => Some(point.course),
+                _ => None,
+            })
+    };
+    let obs_slot = |deck: &Deck| {
+        let keys = deck.flight_display().unwrap().unit.shown().softkeys;
+        (1u8..)
+            .zip(keys)
+            .find_map(|(slot, key)| key.filter(|key| key.label == "OBS").map(|_| slot))
+    };
+    step_nav(&mut deck, &mut now, &[Act::FlightPlan]);
+    enter_point(&mut deck, &mut now, "AAAA");
+    enter_point(&mut deck, &mut now, "ONE");
+    step_nav(
+        &mut deck,
+        &mut now,
+        &[Act::LargeFms(-1), Act::Menu, Act::Enter, Act::Enter],
+    );
+    assert_eq!(
+        deck.navigation()
+            .active()
+            .unwrap()
+            .leg()
+            .ends_at()
+            .unwrap()
+            .ident,
+        Ident::new("ONE").unwrap()
+    );
+    assert_eq!(active_course(&deck), Some(Some(350)));
+    let obs = obs_slot(&deck).unwrap();
+    step_nav(&mut deck, &mut now, &[Act::Softkey(obs)]);
+    assert_eq!(active_course(&deck), Some(Some(350)));
+    step_nav(&mut deck, &mut now, &[Act::SelectedCourse(10)]);
+    assert_eq!(active_course(&deck), Some(Some(360)));
+    step_nav(&mut deck, &mut now, &[Act::Softkey(obs)]);
+    assert_eq!(
+        deck.flight_display().unwrap().unit.shown().course.held,
+        None
+    );
+    assert_eq!(active_course(&deck), Some(Some(360)));
+}
+
 /// The page comes over every other one, also when a menu is open there, and goes back to it.
 ///
 /// [2: SYS-038] [2: FPL-041] [2: FPL-055]

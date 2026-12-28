@@ -257,8 +257,10 @@ fn point(navigation: &Navigation, place: usize, here: Here, variation: Variation
         Stands::Active => {
             // As it is flown, which need not be from the point before.
             let flown = navigation.active();
-            let course =
-                flown.and_then(|flown| magnetic_from(flown.from(), flown.figures().course_deg));
+            let course = flown.and_then(|flown| {
+                let from = flown.from().or_else(|| flown.leg().known_end()).or(here.at);
+                magnetic_from(from, flown.figures().course_deg)
+            });
             let left = navigation.to_active(here).and_then(|left| left.nm);
             (course, left)
         }
