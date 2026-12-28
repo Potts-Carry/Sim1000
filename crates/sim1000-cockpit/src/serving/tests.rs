@@ -68,6 +68,7 @@ impl Loop {
             let radio = Radio {
                 active: is(118_000.0),
                 standby: is(121_800.0),
+                ..Radio::default()
             };
             let at = steps.clone().last();
             Turn {

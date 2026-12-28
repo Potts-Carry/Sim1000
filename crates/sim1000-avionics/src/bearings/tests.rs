@@ -24,6 +24,7 @@ fn shown(chosen: [Option<Source>; 2], khz: f64, signal: NavSignal) -> [Option<Po
         let radio = Radio {
             active: is(khz),
             standby: is(108_000.0),
+            ..Radio::default()
         };
         Message::measured(now, UnitKind::Nav, number, radio)
     });

@@ -253,6 +253,7 @@ fn beside_the_beam(heading: f64, selected: i8) -> f32 {
     let radio = Radio {
         active: khz,
         standby: is(108_000.0),
+        ..Radio::default()
     };
     let (mut deck, mut now) = (Deck::default(), Time::START);
     for act in [Act::Softkey(6), Act::SelectedCourse(selected)] {

@@ -396,6 +396,7 @@ impl Talking {
             let radio = readings::Radio {
                 active: is(118_000.0),
                 standby: is(121_800.0),
+                ..readings::Radio::default()
             };
             let seen = pacer.time_of(micros);
             Turn {
