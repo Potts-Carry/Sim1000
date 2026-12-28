@@ -126,4 +126,20 @@ fn stale_picture_goes_dark_unless_paused_or_advancing() {
     assert_eq!(pane.news(LEFT), News::Same);
     pane.show(LEFT, shown_at(2, 11, &[2; 4]), false, paused_at + STALE);
     assert_eq!(pane.news(LEFT), News::Dark);
+
+    // Pausing after going dark does not resurrect the stale picture until steps advances.
+    pane.show(
+        LEFT,
+        shown_at(2, 11, &[2; 4]),
+        true,
+        paused_at + STALE + Duration::from_secs(1),
+    );
+    assert_eq!(pane.news(LEFT), News::Same);
+    pane.show(
+        LEFT,
+        shown_at(3, 12, &[3; 4]),
+        true,
+        paused_at + STALE + Duration::from_secs(2),
+    );
+    assert_eq!(pane.news(LEFT), picture(&[3; 4]));
 }

@@ -105,14 +105,13 @@ impl Pane {
                 number,
                 steps,
             } => {
-                if is_paused || glass.steps != Some(steps) {
+                if (is_paused && glass.number.is_some()) || glass.steps != Some(steps) {
                     glass.steps = Some(steps);
                     glass.vouched_at = Some(now);
                 }
-                let stale = !is_paused
-                    && glass
-                        .vouched_at
-                        .is_some_and(|at| now.saturating_sub(at) >= STALE);
+                let stale = glass
+                    .vouched_at
+                    .is_some_and(|at| now.saturating_sub(at) >= STALE);
                 if stale {
                     if glass.number.take().is_some() {
                         glass.news = Some(News::Dark);
