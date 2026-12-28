@@ -92,3 +92,106 @@ fn a_leg_that_leads_away_is_from_its_waypoint() {
     let course = flight.deck.flight_display().unwrap().unit.shown().course;
     assert_eq!(course.leads, Some(Leads::From));
 }
+
+/// Presses the softkey with `label` on the flight display through `Deck::step`.
+fn press_label(flight: &mut Flight, label: &str) {
+    let keys = flight.deck.flight_display().unwrap().unit.shown().softkeys;
+    let slot = keys
+        .iter()
+        .zip(1..)
+        .find_map(|(key, slot)| (key.as_ref()?.label == label).then_some(slot))
+        .unwrap();
+    flight.work(&[Act::Softkey(slot)]);
+}
+
+/// Selects GPS for Bearing Pointer 1 via the PFD Opt softkey menu.
+fn select_gps_bearing_one(flight: &mut Flight) {
+    press_label(flight, "PFD Opt");
+    for _ in 0..3 {
+        press_label(flight, "Bearing 1");
+    }
+}
+
+/// [2: PFD-110, PFD-111]
+#[test]
+fn gps_bearing_window_tracks_active_waypoint() {
+    use crate::bearings::{Name, Pointer};
+    use crate::navigation_source::Source;
+
+    let mut flight = north();
+    select_gps_bearing_one(&mut flight);
+    let shown = flight.deck.flight_display().unwrap().unit.shown();
+    let one = Some(Name::Letters(Ident::new("ONE").unwrap()));
+    assert_eq!(
+        shown.bearings[0],
+        Some(Pointer {
+            source: Source::Satellites,
+            name: one,
+            to: shown.navigation.ahead.bearing.map(|bearing| bearing.0),
+        })
+    );
+    assert!(shown.bearings[0].unwrap().to.is_some());
+
+    // Without position or magnetic variation, the waypoint name remains and bearing drops out.
+    for (at, east) in [(None, Some(-10.0)), (Some(LatLon::new(0.1, 0.0)), None)] {
+        flight.at = at;
+        flight.says.east_deg = east;
+        flight.step();
+        assert_eq!(
+            flight.deck.flight_display().unwrap().unit.shown().bearings[0],
+            Some(Pointer {
+                source: Source::Satellites,
+                name: one,
+                to: None,
+            })
+        );
+    }
+}
+
+/// [2: PFD-111]
+#[test]
+fn gps_bearing_window_blanks_without_active_waypoint() {
+    use crate::bearings::Pointer;
+    use crate::navigation_source::Source;
+
+    let blank = Some(Pointer {
+        source: Source::Satellites,
+        name: None,
+        to: None,
+    });
+
+    let mut idle = Flight::new(&[&two_points]);
+    idle.says.east_deg = Some(-10.0);
+    idle.step();
+    select_gps_bearing_one(&mut idle);
+    assert_eq!(
+        idle.deck.flight_display().unwrap().unit.shown().bearings[0],
+        blank
+    );
+
+    let mut altitude_leg = departs(Code::Fm);
+    altitude_leg.says.east_deg = Some(-10.0);
+    altitude_leg.activate(2);
+    altitude_leg.step();
+    assert!(
+        altitude_leg
+            .deck
+            .navigation()
+            .active()
+            .unwrap()
+            .leg()
+            .ends_at()
+            .is_none()
+    );
+    select_gps_bearing_one(&mut altitude_leg);
+    assert_eq!(
+        altitude_leg
+            .deck
+            .flight_display()
+            .unwrap()
+            .unit
+            .shown()
+            .bearings[0],
+        blank
+    );
+}

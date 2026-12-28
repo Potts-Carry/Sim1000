@@ -2,16 +2,20 @@
 // Copyright (C) 2026 Fang Luo
 //! The two bearing pointers of the compass: what the crew has chosen for each, and what it says.
 //!
-//! Not here yet: the distance to the source and the waypoint of a flight plan, for which the deck does not
-//! know the places of stations and waypoints, and a receiver for beacons, which is an option.
+//! Not here yet: the distance to the source, and a receiver for beacons, which is an option.
 
+use avionics_base::earth::wrap_360;
 use avionics_base::memory::Ident;
 use avionics_base::readings::{Heard, Readings};
 use avionics_base::time::Time;
+use avionics_plan::Here;
 
+use crate::flight_plan::FlightPlan;
 use crate::navigation_source::{Source, heard, is_localizer, radio};
 use crate::radios::Which;
 use crate::tuning::whole;
+use crate::unit::variation;
+use crate::user_page::here;
 
 /// The words on the softkey of each pointer.
 pub(crate) const KEYS: [&str; 2] = ["Bearing 1", "Bearing 2"];
@@ -58,15 +62,39 @@ impl Bearings {
     }
 
     /// What both show at `now`.
-    pub(crate) fn shown(&self, now: Time, readings: &Readings<'_>) -> [Option<Pointer>; 2] {
+    pub(crate) fn shown(
+        &self,
+        now: Time,
+        readings: &Readings<'_>,
+        plan: &FlightPlan,
+    ) -> [Option<Pointer>; 2] {
         self.chosen.map(|source| match source? {
-            source @ Source::Satellites => Some(Pointer {
-                source,
-                name: None,
-                to: None,
-            }),
+            Source::Satellites => Some(by_satellites(now, readings, plan)),
             Source::Radio(which) => by_radio(which, now, readings),
         })
+    }
+}
+
+/// What the active flight-plan leg says. Without an active waypoint there are dashes and no pointer.
+fn by_satellites(now: Time, readings: &Readings<'_>, plan: &FlightPlan) -> Pointer {
+    let navigation = plan.navigation();
+    let name = navigation
+        .active()
+        .and_then(|active| active.leg().ends_at())
+        .map(|point| Name::Letters(point.ident));
+    let here = Here {
+        at: here(readings, now),
+    };
+    let east = variation(readings, now).valid();
+    let to = name
+        .and_then(|_| navigation.to_active(here))
+        .and_then(|figures| figures.course_deg)
+        .zip(east)
+        .map(|(deg, east)| wrap_360(deg - east.0));
+    Pointer {
+        source: Source::Satellites,
+        name,
+        to,
     }
 }
 

@@ -34,7 +34,7 @@ fn shown(chosen: [Option<Source>; 2], khz: f64, signal: NavSignal) -> [Option<Po
         signals: &signals,
         ..Readings::NONE
     };
-    Bearings { chosen }.shown(now, &readings)
+    Bearings { chosen }.shown(now, &readings, &FlightPlan::default())
 }
 
 fn on_radial(radial: f64) -> NavSignal {
