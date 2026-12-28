@@ -55,9 +55,9 @@ impl Alerts {
         }
     }
 
-    /// How the softkey stands. It is marked as long as there are messages, and while its window is open.
-    pub(crate) fn state(self, messages: &Messages) -> KeyState {
-        if self.open.is_some() || messages.came().next().is_some() {
+    /// How the softkey stands. It is marked as long as there are messages, whether its window is open or not.
+    pub(crate) fn state(messages: &Messages) -> KeyState {
+        if messages.came().next().is_some() {
             KeyState::Calls
         } else {
             KeyState::Ready

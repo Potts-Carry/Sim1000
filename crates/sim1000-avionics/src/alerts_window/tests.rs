@@ -108,7 +108,7 @@ fn a_message_calls_is_acknowledged_and_goes_with_the_window() {
     // The message is deleted, and the page still has it.
     tried.after(&[ALERTS]);
     assert_eq!(tried.window(), Some(([].into(), 0)));
-    assert_eq!(tried.key(), ("Alerts", Look::Marked));
+    assert_eq!(tried.key(), ("Alerts", Look::Plain));
     assert_eq!(
         tried.counted.utility.messages_mut().scheduler.shown()[0].words,
         "CALL"

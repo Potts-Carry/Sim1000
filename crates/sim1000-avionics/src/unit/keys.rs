@@ -6,7 +6,7 @@ use avionics_base::readings::{AltimeterSetting, PressureUnit};
 use avionics_base::time::Time;
 
 use super::FlightUnit;
-use crate::alerts_window;
+use crate::alerts_window::{self, Alerts};
 use crate::bearings;
 use crate::engine_strip::Counted;
 use crate::flight_plan::held;
@@ -94,7 +94,7 @@ impl FlightUnit {
             (METERS_KEY, _) if self.shown.has_other_unit => KeyState::On,
             (STANDARD_KEY | SOURCE_KEY | METERS_KEY | speed_references::KEY, _) => KeyState::Ready,
             (label, _) if bearings::KEYS.contains(&label) => KeyState::Ready,
-            (alerts_window::KEY, _) => self.alerts.state(counted.utility.messages()),
+            (alerts_window::KEY, _) => Alerts::state(counted.utility.messages()),
             (held::KEY, _) => counted.plan.key(self.source() == Source::Satellites),
             // It needs more messages than its window holds, and there are none.
             (MESSAGES_KEY, _) => KeyState::Unavailable,
