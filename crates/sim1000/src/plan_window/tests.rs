@@ -7,7 +7,7 @@ use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::Time;
 use sim_glass::Rgba8;
 use sim1000_avionics::deck::{Deck, Hand};
-use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_list::PlanList;
@@ -64,7 +64,7 @@ fn name(name: &str) -> Ident {
 /// What both displays show, each with this window over an empty plan.
 fn both(window: PlanWindow) -> [Vec<Seen>; 2] {
     let flight = FlightDisplay {
-        plan: Some(none(window)),
+        window: Some(Window::Plan(none(window))),
         ..FlightDisplay::default()
     };
     let multi_function = MultiFunctionDisplay {

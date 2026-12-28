@@ -20,7 +20,7 @@ use crate::altimeter::Altimeter;
 use crate::bearings::{self, Bearings};
 use crate::deck::DeckError;
 use crate::engine_strip::{Counted, is_dark};
-use crate::flight_display::{FlightDisplay, HeightUnit};
+use crate::flight_display::{FlightDisplay, HeightUnit, Window};
 use crate::glideslope;
 use crate::integrity::Watch;
 use crate::menu::MenusError;
@@ -250,8 +250,9 @@ impl FlightUnit {
         self.shown.softkeys = row.unwrap_or_default();
         Alerts::call(&mut self.shown.softkeys, messages, is_dark(now));
         counted.plan.name_key(&mut self.shown.softkeys);
-        self.shown.alerts = self.alerts.window(messages);
-        self.shown.references = self.references.window();
+        let alerts = || self.alerts.window(messages).map(Window::Alerts);
+        let references = self.references.window().map(Window::References);
+        self.shown.window = references.or_else(alerts);
         self.shown.clocks.timer = counted.utility.timer();
         self.shown.clocks.time_of_day = counted.utility.time_of_day();
         self.shown.settings.speeds = self.references.speeds();
@@ -310,8 +311,10 @@ impl FlightUnit {
     /// Shows where the flight plan of the deck leads, and the plan itself if its window is open.
     pub(crate) fn show_plan(&mut self, now: Time, readings: &Readings<'_>, counted: &Counted) {
         self.plan.lose_entry(counted.plan.navigation());
-        let list = || PlanList::now(counted, readings, now, &self.plan);
-        self.shown.plan = self.plan.has_cursor().then(list);
+        if self.plan.has_cursor() {
+            let list = PlanList::now(counted, readings, now, &self.plan);
+            self.shown.window = Some(Window::Plan(list));
+        }
         let here = Here {
             at: here(readings, now),
         };

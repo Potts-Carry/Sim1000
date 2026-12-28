@@ -82,6 +82,21 @@ pub struct Clocks {
     pub time_of_day: Option<Duration>,
 }
 
+/// What is open in the lower right corner, where there is room for one window at a time.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "nothing here allocates, and the display keeps room for the largest anyway"
+)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Window {
+    /// The messages of the system.
+    Alerts(AlertsWindow),
+    /// The references of the crew.
+    References(ReferencesWindow),
+    /// The active flight plan.
+    Plan(PlanList<PLAN_LINES>),
+}
+
 /// The state of the flight display. The default is a display that has been told nothing yet.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct FlightDisplay {
@@ -136,16 +151,41 @@ pub struct FlightDisplay {
     pub selected_altitude: SelectedAltitude,
     /// What the crew has set in the window of the references.
     pub settings: Settings,
-    /// This window, if it is open.
-    pub references: Option<ReferencesWindow>,
     /// The two clocks at the foot.
     pub clocks: Clocks,
-    /// The window with the messages of the system, if it is open.
-    pub alerts: Option<AlertsWindow>,
-    /// The window with the active flight plan, if it is open.
-    pub plan: Option<PlanList<PLAN_LINES>>,
+    /// The window in the lower right corner, if one is open.
+    pub window: Option<Window>,
     /// The transponder; nothing when it has failed or nobody has heard of it.
     pub transponder: Option<TransponderStatus>,
     /// The labels of the softkeys, which `Levels::row` gives.
     pub softkeys: Row,
+}
+
+impl FlightDisplay {
+    /// The window with the messages of the system, if it is open.
+    #[must_use]
+    pub const fn alerts(&self) -> Option<&AlertsWindow> {
+        match &self.window {
+            Some(Window::Alerts(window)) => Some(window),
+            _ => None,
+        }
+    }
+
+    /// The window of the references, if it is open.
+    #[must_use]
+    pub const fn references(&self) -> Option<&ReferencesWindow> {
+        match &self.window {
+            Some(Window::References(window)) => Some(window),
+            _ => None,
+        }
+    }
+
+    /// The window with the active flight plan, if it is open.
+    #[must_use]
+    pub const fn plan(&self) -> Option<&PlanList<PLAN_LINES>> {
+        match &self.window {
+            Some(Window::Plan(list)) => Some(list),
+            _ => None,
+        }
+    }
 }

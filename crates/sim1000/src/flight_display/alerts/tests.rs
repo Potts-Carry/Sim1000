@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use sim1000_avionics::alerts::alerts;
-use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::utility::Words;
 
 use super::*;
@@ -30,7 +30,7 @@ fn a_message_has_a_head_and_that_of_the_selected_one_is_black_on_white() {
         selected: 1,
     };
     let display = FlightDisplay {
-        alerts: Some(window),
+        window: Some(Window::Alerts(window)),
         ..FlightDisplay::default()
     };
     let seen = instrument(&display, SCENE);
@@ -63,7 +63,7 @@ fn the_message_of_the_timer_says_what_the_guide_has() {
         selected: 0,
     };
     let display = FlightDisplay {
-        alerts: Some(window),
+        window: Some(Window::Alerts(window)),
         ..FlightDisplay::default()
     };
     let seen = texts(&instrument(&display, SCENE), WHITE);

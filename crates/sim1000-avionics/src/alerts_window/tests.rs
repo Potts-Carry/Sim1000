@@ -73,7 +73,7 @@ impl Tried {
 
     /// The numbers of the messages in the window, and which line is selected.
     fn window(&self) -> Option<(Vec<usize>, usize)> {
-        let window = self.unit.shown().alerts?;
+        let window = self.unit.shown().alerts()?;
         let messages = window.messages.iter().flatten();
         Some((messages.map(number).collect(), window.selected))
     }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-use sim1000_avionics::flight_display::{FlightDisplay, Settings};
+use sim1000_avionics::flight_display::{FlightDisplay, Settings, Window};
 
 use super::*;
 use crate::colours::WHITE;
@@ -20,11 +20,11 @@ fn told(cursor: Field) -> Vec<Seen> {
             speeds: [set(68, true), set(57, true), set(62, false), set(74, true)],
             ..Settings::default()
         },
-        references: Some(ReferencesWindow {
+        window: Some(Window::References(ReferencesWindow {
             field: cursor,
             entry: None,
             menu: None,
-        }),
+        })),
         ..FlightDisplay::default()
     };
     instrument(&display, SCENE)
@@ -84,11 +84,11 @@ fn a_speed_that_is_not_as_at_first_has_a_star() {
                 ],
                 ..Settings::default()
             },
-            references: Some(ReferencesWindow {
+            window: Some(Window::References(ReferencesWindow {
                 field: Field::Knots(0),
                 entry: None,
                 menu: None,
-            }),
+            })),
             ..FlightDisplay::default()
         };
         let seen = instrument(&display, SCENE);

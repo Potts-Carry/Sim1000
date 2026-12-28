@@ -14,7 +14,7 @@ impl Flight {
 
     fn has_plan(&self) -> bool {
         let display = self.deck.flight_display().unwrap();
-        display.unit.shown().plan.is_some()
+        display.unit.shown().plan().is_some()
     }
 }
 

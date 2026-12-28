@@ -135,7 +135,7 @@ fn an_attitude_that_trembles_about_a_limit_leaves_the_window_open() {
     for pitch in [29.5, 30.5, 28.5, 30.5] {
         flight.at(pitch, "");
         let shown = flight.unit.shown();
-        assert!(shown.is_unusual && shown.alerts.is_some(), "{pitch}");
+        assert!(shown.is_unusual && shown.alerts().is_some(), "{pitch}");
     }
     flight.at(27.9, "");
     assert!(!flight.unit.shown().is_unusual);
@@ -150,15 +150,15 @@ fn the_window_of_the_references_closes_and_cannot_be_opened() {
     };
     flight.at(0.0, "");
     flight.at(0.0, "TMR/REF");
-    assert!(flight.unit.shown().references.is_some());
+    assert!(flight.unit.shown().references().is_some());
     flight.at(40.0, "");
-    assert!(flight.unit.shown().references.is_none());
+    assert!(flight.unit.shown().references().is_none());
     flight.at(40.0, "TMR/REF");
     flight.at(40.0, "");
-    assert!(flight.unit.shown().references.is_none());
+    assert!(flight.unit.shown().references().is_none());
     flight.at(0.0, "");
     flight.at(0.0, "TMR/REF");
-    assert!(flight.unit.shown().references.is_some());
+    assert!(flight.unit.shown().references().is_some());
 }
 
 /// [2: PFD-210] [2: PFD-249]
@@ -171,20 +171,20 @@ fn the_window_closes_and_the_keys_of_what_is_gone_do_nothing() {
     flight.at(0.0, "");
     flight.at(0.0, "Alerts");
     flight.at(0.0, "PFD Opt");
-    assert!(flight.unit.shown().alerts.is_some());
+    assert!(flight.unit.shown().alerts().is_some());
     assert!(flight.ready().contains(&"Bearing 1"));
     flight.at(40.0, "");
     let shown = flight.unit.shown();
-    assert!(shown.is_unusual && shown.alerts.is_none());
+    assert!(shown.is_unusual && shown.alerts().is_none());
     assert_eq!(flight.ready(), ["CDI", "Alerts"]);
     // A key that is disabled does not open its level, and the window of the alerts can be opened again.
     flight.at(40.0, "PFD Opt");
     assert_eq!(flight.ready(), ["CDI", "Alerts"]);
     flight.at(40.0, "Alerts");
     flight.at(40.0, "");
-    assert!(flight.unit.shown().alerts.is_some());
+    assert!(flight.unit.shown().alerts().is_some());
     flight.at(0.0, "");
     assert!(!flight.unit.shown().is_unusual);
-    assert!(flight.unit.shown().alerts.is_some());
+    assert!(flight.unit.shown().alerts().is_some());
     assert!(flight.ready().contains(&"PFD Opt"));
 }

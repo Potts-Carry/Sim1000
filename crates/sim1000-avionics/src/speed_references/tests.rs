@@ -33,7 +33,7 @@ fn after(acts: &[Act]) -> FlightDisplay {
 }
 
 fn field(acts: &[Act]) -> Option<Field> {
-    after(acts).references.map(|window| window.field)
+    after(acts).references().map(|window| window.field)
 }
 
 /// The speeds in knots and whether each has its flag.
@@ -138,7 +138,7 @@ fn of_the_two_windows_in_the_corner_one_is_open() {
     const ALERTS: Act = Act::Softkey(12);
     let open = |acts: &[Act]| {
         let shown = after(acts);
-        (shown.references.is_some(), shown.alerts.is_some())
+        (shown.references().is_some(), shown.alerts().is_some())
     };
     assert_eq!(open(&[ALERTS]), (false, true));
     assert_eq!(open(&[ALERTS, PRESS]), (true, false));

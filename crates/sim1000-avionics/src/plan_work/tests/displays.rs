@@ -57,11 +57,11 @@ impl Flown {
     /// Whether the flight display has its window, with a cursor, and something over it.
     fn left(&self) -> [bool; 3] {
         let shown = self.deck.flight_display().unwrap().unit.shown();
-        let cursor = shown.plan.and_then(|plan| plan.cursor);
+        let cursor = shown.plan().and_then(|plan| plan.cursor);
         [
-            shown.plan.is_some(),
+            shown.plan().is_some(),
             cursor.is_some(),
-            shown.plan.is_some_and(|plan| plan.window.is_some()),
+            shown.plan().is_some_and(|plan| plan.window.is_some()),
         ]
     }
 
@@ -224,8 +224,8 @@ fn on_the_flight_display_the_window_has_the_menu() {
     let menu = |flown: &Flown| {
         let shown = flown.deck.flight_display().unwrap().unit.shown();
         (
-            shown.plan.and_then(|plan| plan.menu).is_some(),
-            shown.references.is_some(),
+            shown.plan().and_then(|plan| plan.menu).is_some(),
+            shown.references().is_some(),
         )
     };
     flown.work(on, &[Act::Menu]);

@@ -10,6 +10,7 @@ use std::string::String;
 use std::vec::Vec;
 
 use avionics_base::earth::LatLon;
+use avionics_base::navdata::PointKind;
 use avionics_plan::PlanLeg;
 
 use super::*;

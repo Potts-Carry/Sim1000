@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use sim_glass::Rgba8;
-use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::menu::MenuOption;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::plan_list::PlanList;
@@ -40,7 +40,7 @@ fn both(menu: Menu) -> [Vec<Seen>; 2] {
         menu: Some(menu),
     };
     let flight = FlightDisplay {
-        plan: Some(plan),
+        window: Some(Window::Plan(plan)),
         ..FlightDisplay::default()
     };
     let multi_function = MultiFunctionDisplay {

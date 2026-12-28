@@ -92,7 +92,7 @@ fn the_last_line_of_the_window_has_it_at_its_right_end() {
 fn the_cursor_stands_on_one_letter_of_an_entry() {
     let shown = |acts: &[&[Act]]| {
         let display = after(acts);
-        let window = display.references.unwrap();
+        let window = display.references().unwrap();
         assert_eq!(window.field, Field::FlightId);
         let seen = instrument(&display, WINDOW);
         let [black, cyan] = [BLACK, CYAN].map(|colour| line(&seen, colour));
