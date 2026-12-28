@@ -38,8 +38,8 @@ use crate::unusual_attitude;
 use crate::user_page::here;
 use crate::wind_box::{self, Flown};
 
-use readout::{altitude, first, marker};
-pub(crate) use readout::{once_round, told, track, true_airspeed, variation};
+pub(crate) use readout::{altitude, once_round, told, track, true_airspeed, variation};
+use readout::{first, marker};
 
 /// What a hand does on the bezel of a display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -159,6 +159,10 @@ impl FlightUnit {
     #[must_use]
     pub const fn shown(&self) -> &FlightDisplay {
         &self.shown
+    }
+
+    pub(crate) const fn altimeter(&self) -> AltimeterSetting {
+        self.altimeter
     }
 
     /// Goes on to what the units say at `now`, after the crew has done `acts`, the first of them first.

@@ -4,7 +4,7 @@
 
 use core::time::Duration;
 
-use avionics_base::readings::Readings;
+use avionics_base::readings::{AltimeterSetting, Feet, PressureUnit, Readings, UnitKind};
 use avionics_base::step::{Clock, Event, Gate, HandedOver, Happening, OtherNumber, StepError};
 use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
@@ -75,6 +75,8 @@ pub struct Deck {
     last: Option<Time>,
     /// Installation unit for altitude and vertical speed; outlasts flight display power cycles.
     height_unit: HeightUnit,
+    /// Last canonical altimeter setting from the flight display, used while only the MFD has power.
+    altimeter: Option<AltimeterSetting>,
 }
 
 /// Where a display is built in.
@@ -198,6 +200,7 @@ impl Deck {
             counted,
             last,
             height_unit,
+            altimeter,
         } = source;
         self.clock.clone_from(clock);
         self.gate.clone_from(gate);
@@ -209,6 +212,7 @@ impl Deck {
         self.counted.copy_from(counted);
         self.last = *last;
         self.height_unit = *height_unit;
+        self.altimeter = *altimeter;
     }
 
     /// Sets the installation unit for altitude and vertical speed. Applies immediately if powered and
@@ -288,9 +292,9 @@ impl Deck {
         if power == [false; 2] {
             self.counted.plan.clear();
             self.counted.points.lose_power();
+            self.altimeter = None;
         }
-        let unit = self.flight.unit.as_ref();
-        let altitude = unit.and_then(|unit| unit.shown().altitude.valid());
+        let altitude = self.altitude(now, readings, power);
         self.counted.plan.follow(now, readings, altitude);
         self.counted
             .utility
@@ -330,6 +334,7 @@ impl Deck {
         let mut went = Ok(());
         if let Some((unit, step)) = left {
             went = unit.finish_step(now, readings, &self.counted, step);
+            self.altimeter = Some(unit.altimeter());
             unit.follow(&tick, readings);
             unit.show_plan(now, readings, &self.counted);
             self.transponder = unit.transponder();
@@ -342,6 +347,26 @@ impl Deck {
             unit.tune(&self.tuning);
         }
         went
+    }
+
+    /// Barometric altitude for flight-plan sequencing; derives it from raw air data with the last
+    /// flight-display setting only while the multi-function display runs alone.
+    fn altitude(&self, now: Time, readings: &Readings<'_>, power: [bool; 2]) -> Option<Feet> {
+        let [flight, multi_function] = power;
+        if flight {
+            return self
+                .flight
+                .unit
+                .as_ref()
+                .and_then(|unit| unit.shown().altitude.valid());
+        }
+        if !multi_function {
+            return None;
+        }
+        let standard = AltimeterSetting::Standard.turned(0, PressureUnit::Inches);
+        let setting = self.altimeter.unwrap_or(standard);
+        let air = unit::told(readings.air, UnitKind::AirData, 1, now);
+        unit::altitude(air.pressure_altitude, setting).valid()
     }
 
     /// What the last step asks of the radios. Only a hand on a knob or a transfer key makes it ask. A

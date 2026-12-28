@@ -79,7 +79,7 @@ pub(crate) fn true_airspeed(air: &AirData) -> Reading<Knots> {
 }
 
 /// The altitude at the pressure altitude `pressure`, when the altimeter is set to `setting`.
-pub(super) fn altitude(pressure: Reading<Feet>, setting: AltimeterSetting) -> Reading<Feet> {
+pub(crate) fn altitude(pressure: Reading<Feet>, setting: AltimeterSetting) -> Reading<Feet> {
     let Some(range) = ALTITUDE_FT else {
         return Reading::no_data();
     };
