@@ -73,6 +73,7 @@ impl Loop {
             let at = steps.clone().last();
             Turn {
                 clock_set: None,
+                is_new_flight: false,
                 steps,
                 seen: at.map(|at| Talks([Message::measured(at, UnitKind::Com, 1, radio)])),
             }

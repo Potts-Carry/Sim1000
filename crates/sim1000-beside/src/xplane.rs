@@ -185,6 +185,7 @@ fn turn(
         Turn {
             steps,
             clock_set,
+            is_new_flight: heard.is_new_flight,
             seen: seen.map(Seen),
         }
     }

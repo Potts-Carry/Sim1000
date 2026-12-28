@@ -82,6 +82,11 @@ impl Alerter {
         self.0.step(now, altitude);
     }
 
+    /// Resets the alerter state when a new flight begins; the selected altitude stays.
+    pub(crate) fn new_flight(&mut self) {
+        self.0.step(Time::START, None);
+    }
+
     /// What is shown of it at `now`.
     pub(crate) fn shown(&self, now: Time) -> SelectedAltitude {
         SelectedAltitude {

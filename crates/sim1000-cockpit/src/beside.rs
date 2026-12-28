@@ -40,6 +40,8 @@ pub struct Turn<O> {
     pub steps: Steps,
     /// The clock was set.
     pub clock_set: Option<Event>,
+    /// A new flight began in the simulator.
+    pub is_new_flight: bool,
     /// What the sensors say now, or none if they have said nothing since the turn before.
     pub seen: Option<O>,
 }
@@ -197,6 +199,10 @@ impl<O: Observation> Beside<O> {
             // no word either: the deck forgets with the event that one is held.
             self.hands.clear();
             self.deck.hear(event)?;
+        }
+        if turn.is_new_flight {
+            self.last = None;
+            self.deck.new_flight();
         }
         self.is_aboard |= turn.seen.is_some();
         self.step(turn.steps, turn.seen)

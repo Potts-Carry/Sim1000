@@ -59,6 +59,7 @@ impl Simulator for Script<'_> {
         Turn {
             steps: pacer.frame(Duration::from_millis(passed)),
             clock_set: None,
+            is_new_flight: false,
             seen: (*heard == Does::Flies).then_some(Quiet),
         }
     }
