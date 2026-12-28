@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::earth::LatLon;
+use sim_glass::Faces;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::user_page::{Entry, LINES};
 use sim1000_avionics::user_points::{Comment, UserPoint};
 
 use super::*;
-use crate::seen::{Seen, areas, right, texts};
+use crate::multi_function_display::named_box::tests::boxes;
+use crate::seen::{Seen, Shape, areas, right, texts};
 
 fn ident(name: &str) -> Ident {
     Ident::new(name).unwrap()
@@ -60,8 +62,10 @@ fn the_page_has_the_waypoint_with_its_place_and_the_list() {
     let cyan = [
         "CARA",
         "LAT/LON",
-        "N 37\u{b0}49.32'",
-        "W097\u{b0}24.80'",
+        "N",
+        "37\u{b0}49.32'",
+        "W",
+        "097\u{b0}24.80'",
         "HOME",
         "BELA",
         "CARA",
@@ -70,17 +74,107 @@ fn the_page_has_the_waypoint_with_its_place_and_the_list() {
     assert_eq!(all(seen, BLACK).len(), 0);
     let has_check = |seen: &[Seen]| seen.iter().any(|one| one.colour == GREEN);
     assert!(has_check(seen));
-    assert_eq!(areas(seen, ORANGE).len(), 1);
+    // That of the chosen one, and one in each line of the list.
+    assert_eq!(areas(seen, ORANGE).len(), 3);
     let mut page = with_two(None);
     page.point = page.lines[0];
     assert!(!has_check(&told(page)[0]));
 }
 
+/// Places in 02177-03b#fig-5-34, a pixel of which is a unit, and in the list of #fig-5-31.
+#[test]
+fn the_page_is_as_large_as_in_the_figures() {
+    let seen = &told(with_two(None))[0];
+    let near = |is: f32, to: f32| assert!((is - to).abs() < 2.0, "{is} {to}");
+    let [left, top] = areas(seen, ORANGE)[0][0];
+    near(left, 879.0);
+    near(top, 89.6);
+    let [listed, below] = areas(seen, ORANGE)[1][0];
+    near(listed, 856.0);
+    let place = |word: &str, colour| {
+        let texts = texts(seen, colour);
+        let (_, at) = texts.iter().rfind(|(it, _)| it == word).unwrap();
+        *at
+    };
+    let [name, line] = place("BELA", CYAN);
+    near(name, 751.0);
+    near(line, below + SYMBOL_WIDE / 2.0);
+    near(line, 342.0);
+    let foots = boxes(seen).map(|[_, top, _, foot]| [top, foot]);
+    let measured = [
+        [73.0, 161.0],
+        [181.0, 218.0],
+        [238.0, 302.0],
+        [321.0, 583.0],
+    ];
+    for (is, to) in foots.zip(measured) {
+        near(is[0], to[0]);
+        near(is[1], to[1]);
+    }
+    assert_eq!(boxes(seen).count(), measured.len());
+    near(place("HOME", CYAN)[1], 200.7);
+    near(place("HOME", WHITE)[0], 877.0);
+    near(place("LAT/LON", CYAN)[0], 996.0);
+    let sizes = [VALUE, WORD, LOOK.name, LISTED].map(|style| style.size);
+    assert_eq!(sizes, [12.0, 9.3, 9.5, 10.6]);
+    // The widest name does not reach the symbol.
+    let faces = Faces::load().unwrap();
+    let widest = faces.width(VALUE.face, VALUE.size, "WWWWWW").unwrap();
+    assert!(TEXT_X + widest < LISTED_SYMBOL, "{widest}");
+}
+
+/// The box above the list has the whole of the longest comment, and the list as much of it as has room.
+///
+/// [2: WPT-089 limit]
+#[test]
+fn a_long_comment_keeps_its_size_in_the_list() {
+    let long = "WIDE MEADOW BY THE WATERS";
+    // One letter more is refused.
+    assert!(Comment::new(&format!("{long}S")).is_err());
+    let mut page = with_two(None);
+    let longest = UserPoint {
+        comment: Comment::new(long).unwrap(),
+        ..point("CARA", true)
+    };
+    page.point = Some(longest);
+    page.lines[1] = Some(longest);
+    let seen = &told(page)[0];
+    assert!(all(seen, CYAN).iter().any(|word| word == long));
+    let sizes = seen.iter().filter_map(|seen| match &seen.shape {
+        Shape::Text(word, at, size, _) if long.starts_with(word.as_str()) => {
+            (seen.colour == WHITE).then_some((word.len(), at[0], *size))
+        }
+        _ => None,
+    });
+    let &[(letters, left, size)] = &sizes.collect::<Vec<_>>()[..] else {
+        panic!("one line of the list has it");
+    };
+    let plain = seen.iter().find_map(|seen| match &seen.shape {
+        Shape::Text(word, _, size, _) if word == "HOME" => Some(*size),
+        _ => None,
+    });
+    assert_eq!(Some(size), plain);
+    let faces = Faces::load().unwrap();
+    let wide = |letters: usize| {
+        let word = &long[..letters];
+        faces.width(LISTED.face, LISTED.size, word).unwrap()
+    };
+    let [first, room] = LISTED_COMMENT;
+    assert!((left - first).abs() < 0.1);
+    assert!(
+        wide(letters) <= room && wide(letters + 1) > room,
+        "{letters}"
+    );
+}
+
 #[test]
 fn without_a_waypoint_there_are_dashes() {
     let seen = &told(UserPage::default())[0];
-    let [lat, lon] = place::UNKNOWN;
-    assert_eq!(all(seen, CYAN), [NO_IDENT, "_______", lat, lon]);
+    let place = ["_", "__\u{b0}__.__'", "_", "___\u{b0}__.__'"];
+    assert_eq!(
+        all(seen, CYAN),
+        [&[NO_IDENT, "_______"][..], &place].concat()
+    );
     assert!(areas(seen, ORANGE).is_empty());
 }
 

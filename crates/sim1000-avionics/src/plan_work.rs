@@ -9,10 +9,12 @@
 use avionics_base::command::Decide;
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{NavPoint, PointKind};
+use avionics_base::readings::Degrees;
 use avionics_plan::{Here, LegId, PlanCommand, PlanRefusal, Progress};
 
 use crate::flight_plan::{FlightPlan, Navigation};
 use crate::menu::{Menu, MenusError};
+use crate::navigation_status::Ahead;
 use crate::pages::Group;
 use crate::plan_list::spots;
 use crate::user_page::Entry;
@@ -125,6 +127,8 @@ pub enum PlanWindow {
         is_dark: bool,
         /// The waypoint of this name.
         point: Option<UserPoint>,
+        /// The way straight to it.
+        way: Ahead,
     },
     /// Something is asked.
     Question {
@@ -448,16 +452,24 @@ impl PlanWork {
         true
     }
 
-    /// The window over the list, if there is one.
-    pub(crate) fn window(&self, points: &UserPoints, is_dark: bool) -> Option<PlanWindow> {
+    /// The window over the list, if there is one, with the aircraft `here`, where magnetic north lies `east` of
+    /// true north.
+    pub(crate) fn window(
+        &self,
+        points: &UserPoints,
+        (here, east): (Here, Option<Degrees>),
+        is_dark: bool,
+    ) -> Option<PlanWindow> {
         let (what, is_yes) = match self.step {
             Step::Nothing => return None,
             Step::Entry(entry) => {
                 let point = points.get(entry.ident()).copied();
+                let way = point.map(|point| Ahead::straight(point.at, here, east));
                 return Some(PlanWindow::Entry {
                     entry,
                     is_dark,
                     point,
+                    way: way.unwrap_or_default(),
                 });
             }
             Step::Fault(fault) => return Some(PlanWindow::Fault(fault)),

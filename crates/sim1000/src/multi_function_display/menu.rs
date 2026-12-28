@@ -18,7 +18,7 @@ use crate::scroll_bar::Bar;
 const WIDTH: f32 = 294.0;
 const LEFT: f32 = SCREEN.w - WIDTH;
 const TOP: f32 = title::FIELD.y + title::FIELD.h;
-const EDGE_WIDTH: f32 = 3.0;
+pub(super) const EDGE_WIDTH: f32 = 3.0;
 const MIDDLE: f32 = LEFT + WIDTH / 2.0;
 /// The middle of the heading, the upper edge of the list, and the middle of its first line.
 const HEAD: f32 = TOP + 24.0;
@@ -62,7 +62,7 @@ const PLACES: Places = Places {
 pub(crate) const GROUND: Rgba8 = Rgba8::rgb(74, 78, 79);
 pub(crate) const EDGE: Rgba8 = Rgba8::rgb(185, 192, 195);
 const LIST_GROUND: Rgba8 = Rgba8::rgb(38, 42, 45);
-const LIST_EDGE: Rgba8 = Rgba8::rgb(120, 146, 160);
+pub(super) const LIST_EDGE: Rgba8 = Rgba8::rgb(120, 146, 160);
 
 const WORDS: Text = Text::new(FaceId::Regular, 12.0, WHITE);
 const OPTION: Text = WORDS.left();

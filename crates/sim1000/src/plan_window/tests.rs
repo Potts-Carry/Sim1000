@@ -9,6 +9,7 @@ use sim_glass::Rgba8;
 use sim1000_avionics::deck::{Deck, Hand};
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
+use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_list::PlanList;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
@@ -89,12 +90,11 @@ fn entered(is_dark: bool, point: Option<UserPoint>) -> [Vec<Seen>; 2] {
         },
         is_dark,
         point,
+        way: Ahead::default(),
     })
 }
 
 /// The waypoint of the name stands there as soon as the name is that of one.
-///
-/// [2: FPL-094]
 #[test]
 fn a_name_is_entered_letter_by_letter_and_its_waypoint_comes() {
     let letters = ["B", "A", "_", "N", "_", "_"];
@@ -104,13 +104,19 @@ fn a_name_is_entered_letter_by_letter_and_its_waypoint_comes() {
         comment: Comment::new("OLD FARM").unwrap(),
         is_temporary: false,
     };
-    let more = ["OLD FARM", "N 38\u{b0}15.00'", "W094\u{b0}06.00'"];
-    for (seen, title) in entered(false, Some(farm)).iter().zip([CYAN, WHITE]) {
-        assert!(all(seen, title).contains(&TITLE.to_owned()));
+    let place = ["N", "38\u{b0}15.00'", "W", "094\u{b0}06.00'"];
+    // The one window has the place in the colour of what is entered, and the other in that of what is told.
+    for (seen, colour) in entered(false, Some(farm)).iter().zip([CYAN, WHITE]) {
+        let its = all(seen, colour);
+        assert!(its.contains(&TITLE.to_owned()));
+        assert!(its.windows(4).any(|four| four == place), "{its:?}");
         assert_eq!(all(seen, BLACK), ["A"]);
         let mut cyan = all(seen, CYAN);
+        if let Some(first) = cyan.windows(4).position(|four| four == place) {
+            cyan.drain(first..first + 4);
+        }
         cyan.retain(|word| word != TITLE);
-        let without_the_lit = [&letters[..1], &letters[2..], &more[..]].concat();
+        let without_the_lit = [&letters[..1], &letters[2..], &["OLD FARM"]].concat();
         assert_eq!(cyan, without_the_lit);
     }
     for seen in entered(true, None) {

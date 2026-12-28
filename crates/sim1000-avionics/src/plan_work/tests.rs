@@ -29,6 +29,9 @@ fn name(name: &str) -> Ident {
     Ident::new(name).unwrap()
 }
 
+/// Neither the place of the aircraft nor the variation is known.
+const NOWHERE: (Here, Option<Degrees>) = (Here { at: None }, None);
+
 impl Tried {
     /// From AAAA over ONE and TWO to BBBB, with the cursor on, and two waypoints of the crew.
     fn new() -> Self {
@@ -96,7 +99,7 @@ impl Tried {
     }
 
     fn window(&self) -> Option<PlanWindow> {
-        self.work.window(&self.points, false)
+        self.work.window(&self.points, NOWHERE, false)
     }
 
     fn asks(&self) -> Option<(PlanQuestion, bool)> {
@@ -302,9 +305,32 @@ fn without_a_place_for_it_none_is_made() {
     assert!(tried.points.get(name("C")).is_none());
 }
 
+/// B lies a degree north of the aircraft, and magnetic north ten degrees west of true north.
+#[test]
+fn the_way_to_the_waypoint_is_told_as_far_as_it_is_known() {
+    let mut tried = Tried::new();
+    tried.small(3);
+    let way = |tried: &Tried, at, east| match tried.work.window(
+        &tried.points,
+        (Here { at }, east),
+        false,
+    ) {
+        Some(PlanWindow::Entry { way, .. }) => way,
+        other => panic!("{other:?}"),
+    };
+    let (south, west) = (Some(LatLon::new(0.6, 0.1)), Some(Degrees(-10.0)));
+    let told = way(&tried, south, west);
+    assert!((told.distance_nm.unwrap() - 60.0).abs() < 0.1);
+    assert!((told.bearing.unwrap().0 - 10.0).abs() < 0.01);
+    assert_eq!(way(&tried, south, None).bearing, None);
+    assert_eq!(way(&tried, None, west), Ahead::default());
+    // Without a letter there is no waypoint to which it could lead.
+    let mut empty = Tried::new();
+    empty.small(1);
+    assert_eq!(way(&empty, south, west), Ahead::default());
+}
+
 /// An entry without a letter does nothing, and the key that takes back closes one.
-///
-/// [2: FPL-094 invalid]
 #[test]
 fn an_entry_can_be_left() {
     let mut tried = Tried::new();
