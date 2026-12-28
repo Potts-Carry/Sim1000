@@ -304,7 +304,8 @@ impl FlightUnit {
         let air = first(readings.air, UnitKind::AirData, now);
         shown.airspeed = air.airspeed;
         shown.vertical_speed = air.vertical_speed;
-        shown.altitude = altitude(air.pressure_altitude, shown.altimeter);
+        // By the setting as it was made: the one that is shown is rounded to the unit that is chosen.
+        shown.altitude = altitude(air.pressure_altitude, self.altimeter);
         (shown.track, shown.ground_speed) = track(readings, now);
         shown.true_airspeed = true_airspeed(&air);
         shown.outside.temperatures = Temperatures::of(&air);
