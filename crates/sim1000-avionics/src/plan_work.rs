@@ -111,6 +111,8 @@ pub enum PlanFault {
     UserPointsFull,
     /// A user waypoint with that identifier already exists.
     UserPointExists,
+    /// The database may have a waypoint with that identifier and cannot be read there, so none is made.
+    DatabaseUnreadable,
     /// The plan does not allow it. The guide says so of a point that cannot be taken out; that it goes
     /// for one that cannot be put in too is assumed.
     Invalid,
@@ -232,6 +234,22 @@ impl PlanWork {
         if self.is_entering() && self.opened_at.is_some_and(|line| !is_there(line)) {
             self.step = Step::Nothing;
         }
+    }
+
+    /// Looks again for what an entry has found, or not found, once the crew has deleted or made a waypoint on the
+    /// other display. True: the window shows something else now.
+    pub(crate) fn renew(&mut self, index: Index<'_>) -> bool {
+        let Step::Entry(entry, found) = &mut self.step else {
+            return false;
+        };
+        let is_stale = match found {
+            Some(found) => index.is_gone(&found.waypoint),
+            None => index.has_own(entry.ident()),
+        };
+        if is_stale {
+            *found = index.follow(entry);
+        }
+        is_stale
     }
 
     /// Whether a waypoint is being entered, from the first letter until it is in the plan.

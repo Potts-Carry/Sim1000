@@ -4,8 +4,10 @@
 
 use std::string::ToString;
 
+use avionics_base::navdata::NavDbError;
+
 use super::*;
-use crate::waypoint::tests::few;
+use crate::waypoint::tests::{Failing, few};
 
 /// An empty plan with a database beside the two waypoints of the crew.
 fn tried() -> Tried {
@@ -63,8 +65,6 @@ fn the_rest_of_the_name_comes_with_every_letter() {
 }
 
 /// The airport is in the plan as the database has it.
-///
-/// [2: FPL-088]
 #[test]
 fn a_waypoint_of_the_database_goes_into_the_plan() {
     let mut tried = tried();
@@ -76,8 +76,6 @@ fn a_waypoint_of_the_database_goes_into_the_plan() {
 }
 
 /// The nearest is highlighted first. Taking back closes the window, and another one can be chosen.
-///
-/// [2: WPT-006]
 #[test]
 fn of_several_with_one_name_the_crew_chooses() {
     let mut tried = tried();
@@ -125,6 +123,129 @@ fn a_waypoint_that_is_gone_meanwhile_is_not_taken() {
     assert_eq!((all.all, all.chosen().unwrap().kind), (3, PointKind::Ndb));
     tried.enter();
     assert_eq!(tried.names(), ["IA"]);
+}
+
+/// Two are enough to be asked. The way is that to the one that is highlighted.
+#[test]
+fn of_two_with_one_name_the_crew_chooses_too() {
+    let mut tried = tried();
+    let mut two = few();
+    two.0.remove(3);
+    tried.database = Box::new(two);
+    letters(&mut tried, &[9]);
+    tried.enter();
+    let far = |tried: &Tried| {
+        let window = tried.work.window((tried.here, None), false);
+        let Some(PlanWindow::Duplicates { all, way }) = window else {
+            panic!("{window:?}");
+        };
+        (all.all, way.distance_nm.unwrap().round())
+    };
+    // From half a degree north to two degrees and to five.
+    assert_eq!(far(&tried), (2, 90.0));
+    tried.small(1);
+    assert_eq!(far(&tried), (2, 270.0));
+}
+
+/// The list stays while one is left, and goes with the last one.
+#[test]
+fn the_window_goes_when_none_of_the_name_is_left() {
+    let mut tried = tried();
+    assert!(tried.points.make(name("IA"), LatLon::new(0.6, 0.0)));
+    letters(&mut tried, &[9]);
+    tried.enter();
+    tried.points.delete(name("IA"));
+    tried.database = Box::new(EmptyNavDb);
+    tried.small(1);
+    assert!(matches!(
+        tried.window(),
+        Some(PlanWindow::Duplicates { all, .. }) if all.all == 4
+    ));
+    tried.enter();
+    assert_eq!((tried.window(), tried.names().len()), (None, 0));
+}
+
+/// The other display takes out the line on which the entry was opened, while the crew chooses among several.
+#[test]
+fn a_choice_goes_with_its_line() {
+    let mut tried = Tried {
+        database: Box::new(few()),
+        ..Tried::new()
+    };
+    tried.large(1);
+    letters(&mut tried, &[9]);
+    tried.enter();
+    assert!(matches!(
+        tried.window(),
+        Some(PlanWindow::Duplicates { .. })
+    ));
+    let one = tried.plan.navigation().plan().legs()[1].id();
+    tried.plan.command(&PlanCommand::Remove(one));
+    tried.work.lose_entry(tried.plan.navigation());
+    assert_eq!(tried.window(), None);
+}
+
+/// A blank ends the name. The cursor does not go beyond it, so that none is left among the letters.
+#[test]
+fn no_letter_comes_behind_a_blank() {
+    let mut tried = tried();
+    letters(&mut tried, &[11]);
+    tried.large(1);
+    tried.small(-1);
+    assert_eq!(entry(&tried).0, "K     ");
+    tried.large(3);
+    tried.small(1);
+    assert_eq!(entry(&tried).0, "KAAA  ");
+    tried.enter();
+    assert_eq!(tried.names(), ["KAAA"]);
+}
+
+/// Of the waypoints that the database gives before it fails none is offered, and none is made in place of one
+/// that it may have. [2: WPT-105 failure]
+#[test]
+fn a_database_that_cannot_be_read_is_told() {
+    for given in 0..4 {
+        let mut tried = tried();
+        tried.database = Box::new(Failing(few(), given, NavDbError::Unreadable));
+        letters(&mut tried, &[11, 1, 1, 1]);
+        assert_eq!(entry(&tried), ("KAAA  ".to_string(), None));
+        tried.enter();
+        let told = Some(PlanWindow::Fault(PlanFault::DatabaseUnreadable));
+        assert_eq!(tried.window(), told);
+        if given % 2 == 0 {
+            tried.enter();
+        } else {
+            assert!(tried.clear());
+        }
+        assert_eq!((tried.window(), tried.names().len()), (None, 0));
+        assert_eq!(tried.points.all().len(), 2);
+    }
+}
+
+/// The other display deletes what an entry has found, or makes what it has not. The window shows what is there
+/// now, and only the next confirmation counts.
+#[test]
+fn an_entry_follows_what_the_other_display_does() {
+    let mut tried = Tried::empty();
+    let shown = |tried: &Tried| {
+        let (word, found) = entry(tried);
+        (word, found.map(|found| found.waypoint.ident))
+    };
+    // B and BARN are there, and the letter is a B.
+    letters(&mut tried, &[2]);
+    assert_eq!(shown(&tried), ("B     ".to_string(), Some(name("B"))));
+    tried.points.delete(name("B"));
+    tried.enter();
+    assert_eq!(shown(&tried), ("BARN  ".to_string(), Some(name("BARN"))));
+    tried.points.delete(name("BARN"));
+    tried.enter();
+    assert_eq!(shown(&tried), ("B     ".to_string(), None));
+    assert!(tried.points.make(name("B"), LatLon::new(1.7, 0.1)));
+    tried.enter();
+    assert_eq!(shown(&tried), ("B     ".to_string(), Some(name("B"))));
+    assert!(tried.names().is_empty());
+    tried.enter();
+    assert_eq!(tried.names(), ["B"]);
 }
 
 /// A name that nothing has can still be given to a new waypoint of the crew.

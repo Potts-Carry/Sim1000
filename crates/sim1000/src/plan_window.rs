@@ -194,6 +194,11 @@ fn words(window: &PlanWindow) -> Option<([String; 2], Option<Answers>)> {
         PlanWindow::Fault(PlanFault::UserPointExists) => {
             says(["User waypoint already exists.", ""])
         }
+        // The guide has no words for it. These are assumed.
+        PlanWindow::Fault(PlanFault::DatabaseUnreadable) => says([
+            "Navigation database cannot be read.",
+            "No waypoint is created.",
+        ]),
         PlanWindow::Modified => says(["Flight Plan Modified By Other User", ""]),
         PlanWindow::Fault(PlanFault::Invalid) => says(["Invalid flight plan modification", ""]),
     })

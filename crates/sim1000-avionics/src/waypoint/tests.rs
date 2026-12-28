@@ -47,7 +47,8 @@ impl NavDb for Few {
                 city,
                 usage: Usage::Public,
                 site: Site::Land,
-                fuel: Some(point.towered),
+                // That of the others is not known.
+                fuel: point.towered.then_some(true),
                 fuels: &[],
                 runways: &[],
                 frequencies: &[],
@@ -75,6 +76,52 @@ impl NavDb for Few {
         each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
     ) -> Result<Went, NavDbError> {
         Ok(self.give(near, most, |point| point.ident.starts_with(prefix), each))
+    }
+}
+
+/// One that gives so many of what a search finds, and fails then.
+pub(crate) struct Failing(pub(crate) Few, pub(crate) usize, pub(crate) NavDbError);
+
+impl NavDb for Failing {
+    fn named(
+        &self,
+        ident: &str,
+        near: LatLon,
+        _most: usize,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Went, NavDbError> {
+        self.0.named(ident, near, self.1, each).and(Err(self.2))
+    }
+
+    fn starting_with(
+        &self,
+        prefix: &str,
+        near: LatLon,
+        _most: usize,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Went, NavDbError> {
+        self.0
+            .starting_with(prefix, near, self.1, each)
+            .and(Err(self.2))
+    }
+}
+
+/// One of whose entries one cannot be read, whatever is looked for.
+pub(crate) struct Lacking(pub(crate) Few);
+
+impl NavDb for Lacking {
+    fn named(
+        &self,
+        ident: &str,
+        near: LatLon,
+        most: usize,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Went, NavDbError> {
+        let went = self.0.named(ident, near, most, each)?;
+        Ok(Went {
+            left_out: 1,
+            ..went
+        })
     }
 }
 
@@ -154,6 +201,78 @@ fn an_airport_comes_with_its_city_and_a_plan_takes_all_that_is_known() {
     assert_eq!(is.point(), few.0[1].0);
     let beacon = index.beginning("IA").unwrap().waypoint;
     assert_eq!(beacon.point(), few.0[4].0);
+    // Whether this one has services is not known.
+    assert!(!index.beginning("KAAO").unwrap().waypoint.has_services);
+}
+
+/// The first that it gives is the nearest and not the first of the alphabet, and more of one name can follow.
+#[test]
+fn a_database_that_fails_meanwhile_has_told_nothing() {
+    let points = UserPoints::default();
+    let mut with_own = UserPoints::default();
+    assert!(with_own.make(ident("KAAO"), LatLon::new(8.0, 0.0)));
+    for given in 0..4 {
+        let failing = Failing(few(), given, NavDbError::Unreadable);
+        let index = Index::new(&points, &failing, HERE);
+        assert_eq!(index.beginning("K"), None);
+        assert_eq!(index.exactly(ident("IA")), None);
+        assert_eq!(index.duplicates(ident("KAAO"), 0, 0), None);
+        // The crew has its own all the same.
+        let index = Index::new(&with_own, &failing, HERE);
+        assert_eq!(north(&index.beginning("K").unwrap().waypoint), 8.0);
+        let alone = index.exactly(ident("KAAO")).unwrap();
+        assert_eq!((north(&alone.waypoint), alone.has_others), (8.0, false));
+    }
+}
+
+/// Where no data is installed, or none for the place, there is nothing that it could keep to itself.
+#[test]
+fn only_a_database_that_was_read_says_that_there_is_none() {
+    let points = UserPoints::default();
+    let failing = |error| Failing(few(), 0, error);
+    let may_have = |database: &dyn NavDb| Index::new(&points, database, HERE).may_have(ident("KX"));
+    assert!(!may_have(&few()));
+    assert!(may_have(&Lacking(few())));
+    for (error, is_unsure) in [
+        (NavDbError::Missing, false),
+        (NavDbError::NotCovered, false),
+        (NavDbError::Unreadable, true),
+        (NavDbError::TooLong, true),
+        (NavDbError::OtherEdition, true),
+    ] {
+        assert_eq!(may_have(&failing(error)), is_unsure, "{error:?}");
+    }
+}
+
+#[test]
+fn what_no_flight_plan_leads_over_is_not_found() {
+    let points = UserPoints::default();
+    for (kind, is_found) in [
+        (PointKind::Vor, true),
+        (PointKind::Fix, true),
+        (PointKind::VisualPoint, true),
+        (PointKind::Runway, false),
+        (PointKind::City, false),
+        (PointKind::Centre, false),
+        (PointKind::FlightService, false),
+    ] {
+        let one = Few(std::vec![(point("XA", kind, 1.0), "")]);
+        let index = Index::new(&points, &one, HERE);
+        assert_eq!(index.beginning("X").is_some(), is_found, "{kind:?}");
+        assert_eq!(index.exactly(ident("XA")).is_some(), is_found, "{kind:?}");
+    }
+}
+
+/// Before the aircraft knows where it is, the order is that from one place too.
+#[test]
+fn without_a_position_the_order_is_always_the_same() {
+    let (points, few) = (UserPoints::default(), few());
+    let nowhere = Index::new(&points, &few, None);
+    let all = nowhere.duplicates(ident("IA"), 0, 0).unwrap();
+    let all: Vec<_> = all.lines.iter().flatten().map(north).collect();
+    assert_eq!(all, [2.0, 5.0, 9.0]);
+    let one = nowhere.exactly(ident("IA")).unwrap();
+    assert_eq!((north(&one.waypoint), one.has_others), (2.0, true));
 }
 
 #[test]

@@ -17,7 +17,7 @@ use crate::multi_function_display::user_page::ORANGE;
 
 /// An airport with a control tower, and one without. The second is the colour of a beacon too.
 const BLUE: Rgba8 = Rgba8::rgb(62, 126, 200);
-const PURPLE: Rgba8 = Rgba8::rgb(157, 67, 137);
+pub(crate) const PURPLE: Rgba8 = Rgba8::rgb(157, 67, 137);
 
 /// The radius of an airport, and how wide the ring is that is a small one.
 const AIRPORT: f32 = 8.0;
@@ -34,6 +34,12 @@ const DOT: f32 = 0.8;
 const CROSS: f32 = 2.5;
 /// Half the width of an intersection, and half its height.
 const FIX: [f32; 2] = [6.5, 3.5];
+/// A visual point: the radius of its ring and how wide that is, in how many dashes it is drawn and how much of the
+/// way from one to the next each fills, and half the width and half the height of the triangle in it.
+const VISUAL: f32 = 7.5;
+const DASH: f32 = 1.5;
+const DASHES: (u8, f32) = (8, 0.7);
+const IN_RING: [f32; 2] = [5.0, 4.5];
 /// The width of a waypoint of the crew, as in 02177-03b#fig-5-33.
 const OWN: f32 = 7.0;
 
@@ -47,16 +53,8 @@ pub(crate) fn draw(canvas: &mut Canvas<'_>, at: Point, waypoint: &Waypoint) {
             let square = Rect::new(at.x - OWN / 2.0, at.y - OWN / 2.0, OWN, OWN);
             canvas.fill(square, ORANGE);
         }
-        // That a visual point has the sign of an intersection is assumed.
-        PointKind::Fix | PointKind::VisualPoint => {
-            let [wide, high] = FIX;
-            let corners = [
-                pt(at.x - wide, at.y + high),
-                pt(at.x, at.y - high),
-                pt(at.x + wide, at.y + high),
-            ];
-            canvas.edged_polygon(&corners, CYAN, 1.0, BLACK);
-        }
+        PointKind::Fix => canvas.edged_polygon(&triangle(at, FIX), CYAN, 1.0, BLACK),
+        PointKind::VisualPoint => visual(canvas, at),
         // None of them is a waypoint of a flight plan.
         PointKind::Runway | PointKind::City | PointKind::Centre | PointKind::FlightService => {}
     }
@@ -100,6 +98,28 @@ fn beacon(canvas: &mut Canvas<'_>, at: Point) {
         Rect::new(at.x - 0.5, at.y - CROSS, 1.0, 2.0 * CROSS),
         PURPLE,
     );
+}
+
+/// The ring has gaps through which the ground is seen.
+fn visual(canvas: &mut Canvas<'_>, at: Point) {
+    let (dashes, filled) = DASHES;
+    let on = |place: f32| {
+        let angle = TAU * place / f32::from(dashes);
+        pt(at.x + VISUAL * angle.cos(), at.y + VISUAL * angle.sin())
+    };
+    for dash in (0..dashes).map(f32::from) {
+        canvas.line(on(dash), on(dash + filled), DASH, ORANGE);
+    }
+    canvas.edged_polygon(&triangle(at, IN_RING), ORANGE, 1.0, BLACK);
+}
+
+/// A triangle that stands on its long side, with half its width and half its height around `at`.
+fn triangle(at: Point, [wide, high]: [f32; 2]) -> [Point; 3] {
+    [
+        pt(at.x - wide, at.y + high),
+        pt(at.x, at.y - high),
+        pt(at.x + wide, at.y + high),
+    ]
 }
 
 /// So many points evenly around `at`, the first of them at its right.

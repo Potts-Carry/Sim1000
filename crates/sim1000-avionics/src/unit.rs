@@ -317,8 +317,10 @@ impl FlightUnit {
     }
 
     /// Shows where the flight plan of the deck leads, and the plan itself if its window is open.
-    pub(crate) fn show_plan(&mut self, now: Time, readings: &Readings<'_>, counted: &Counted) {
+    pub(crate) fn show_plan(&mut self, given: Given<'_>, counted: &Counted) {
+        let Given { now, readings, .. } = given;
         self.plan.lose_entry(counted.plan.navigation());
+        self.plan.renew(given.index(&counted.points));
         if self.plan.has_cursor() {
             let list = PlanList::now(counted, readings, now, &self.plan);
             self.shown.window = Some(Window::Plan(list));

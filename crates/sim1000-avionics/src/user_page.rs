@@ -77,10 +77,14 @@ impl Entry {
         Self { letters, place: 0 }
     }
 
-    /// Goes to another letter, and not beyond the first and the last.
+    /// Goes to another letter, and not beyond the first and the last. A blank ends the name, so it goes no
+    /// further than to the next one of those.
     pub(crate) fn go(&mut self, clicks: i8) {
         let to = self.place.saturating_add_signed(isize::from(clicks));
-        self.place = to.min(LETTERS.saturating_sub(1));
+        let behind = self.letters.iter().enumerate().skip(self.place);
+        let blank = behind.clone().find(|(_, letter)| **letter == BLANK);
+        let end = blank.map_or(LETTERS.saturating_sub(1), |(place, _)| place);
+        self.place = to.min(end);
     }
 
     /// Chooses another letter at the cursor.

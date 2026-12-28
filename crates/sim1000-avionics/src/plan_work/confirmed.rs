@@ -33,6 +33,10 @@ impl PlanWork {
         }
         // The other display may have been first in this step.
         self.lose_entry(plan.navigation());
+        if self.renew(Index::new(points, database, here.at)) {
+            // The crew has not seen yet what it would confirm.
+            return;
+        }
         let spot = self.spot(plan.navigation());
         match core::mem::take(&mut self.step) {
             Step::Entry(entry, _) => {
@@ -42,6 +46,9 @@ impl PlanWork {
                     Some(all) if all.all > 1 => self.step = Step::Duplicates(all),
                     Some(all) => self.insert(all.chosen(), spot, plan, here),
                     None if ident.is_empty() => {}
+                    None if index.may_have(ident) => {
+                        self.step = Step::Fault(PlanFault::DatabaseUnreadable);
+                    }
                     None => self.step = Step::Make(ident, true),
                 }
             }

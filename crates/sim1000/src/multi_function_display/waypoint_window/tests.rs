@@ -1,19 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use core::ops::ControlFlow;
+use core::time::Duration;
+
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
-use avionics_base::navdata::Region;
-use avionics_base::readings::Bearing;
+use avionics_base::navdata::{
+    Count, EmptyNavDb, Found as Went, NavDb, NavDbError, NavPoint, PointKind, Region,
+};
+use avionics_base::readings::{Bearing, Readings};
+use avionics_base::step::{Events, HandedOver};
+use avionics_base::time::Time;
 use sim_glass::Faces;
+use sim1000_avionics::deck::{Deck, Hand};
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::plan_list::PlanList;
+use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_page::Entry;
 use sim1000_avionics::user_points::{Comment, UserPoint};
 use sim1000_avionics::waypoint::{Found, Waypoint};
 
 use super::*;
+use crate::colours::BLACK;
 use crate::multi_function_display::named_box::tests::boxes;
-use crate::seen::{Seen, right, texts};
+use crate::multi_function_display::user_page::ORANGE;
+use crate::seen::{Seen, Shape, right, texts};
+use crate::waypoint_sign::PURPLE;
 
 const FOOT: &str = "Press \"ENT\" to accept";
 
@@ -83,7 +96,6 @@ fn the_window_has_its_boxes_the_way_and_what_accepts_it() {
     assert_eq!(labels, ["BRG", "DIS"]);
 }
 
-/// [2: WPT-006]
 #[test]
 fn the_foot_says_when_others_have_the_same_name() {
     let foot = |has_others| {
@@ -107,6 +119,125 @@ fn the_foot_says_when_others_have_the_same_name() {
     };
     assert_eq!(foot(false), FOOT);
     assert_eq!(foot(true), "Press \"ENT\" for duplicates");
+}
+
+/// Two beacons of one name.
+struct Two;
+
+impl Two {
+    fn give(each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>) -> Result<Went, NavDbError> {
+        let mut count = Count::of(usize::MAX);
+        for north in [1.0, 2.0] {
+            let at = LatLon::new(north, 0.0);
+            let point = NavPoint::new(Ident::new("IA").unwrap(), PointKind::Ndb, at);
+            if count.give(|| each(&point)).is_break() {
+                break;
+            }
+        }
+        Ok(count.found())
+    }
+}
+
+impl NavDb for Two {
+    fn named(
+        &self,
+        ident: &str,
+        _near: LatLon,
+        _most: usize,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Went, NavDbError> {
+        assert_eq!(ident, "IA");
+        Self::give(each)
+    }
+
+    fn starting_with(
+        &self,
+        prefix: &str,
+        _near: LatLon,
+        _most: usize,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Went, NavDbError> {
+        assert_eq!(prefix, "I");
+        Self::give(each)
+    }
+}
+
+/// [2: WPT-006]
+#[test]
+fn the_key_opens_the_duplicates_as_the_foot_says() {
+    let mut deck = Box::<Deck>::default();
+    let mut now = Time::START;
+    let mut after = |acts: &[Act]| {
+        now = now.after(Duration::from_millis(100));
+        let hands = acts.iter().map(|act| Hand {
+            on: Display::MultiFunction,
+            act: *act,
+        });
+        let hands: Vec<_> = hands.collect();
+        let handed = HandedOver::new(Events::new().last(), &Readings::NONE);
+        deck.step(now, handed, &hands, &Two).unwrap();
+        let shown = deck.multi_function_display().unwrap().unit.shown();
+        white(&right(shown).pop().unwrap())
+    };
+    after(&[Act::FlightPlan]);
+    // One click opens the entry, and the I is nine from the blank.
+    let entry = after(&[Act::PushFms, Act::SmallFms(1), Act::SmallFms(9)]);
+    assert!(entry.contains(&TITLE.to_owned()), "{entry:?}");
+    assert_eq!(entry.last().unwrap(), "Press \"ENT\" for duplicates");
+    let chosen = after(&[Act::Enter]);
+    assert!(chosen.contains(&DUPLICATES.to_owned()), "{chosen:?}");
+}
+
+/// An airport and a visual point have one name.
+///
+/// [2: WPT-007]
+#[test]
+fn the_duplicates_have_their_boxes_kinds_signs_and_regions() {
+    let of = |kind, region: &str| {
+        let mut point = NavPoint::new(Ident::new("BAN").unwrap(), kind, LatLon::new(1.0, 1.0));
+        point.region = Region::new(region).unwrap();
+        Waypoint::of_the_database(&point, &EmptyNavDb)
+    };
+    let all = Duplicates {
+        ident: Ident::new("BAN").unwrap(),
+        near: LatLon::new(0.0, 0.0),
+        lines: [
+            Some(of(PointKind::Airport, "NY")),
+            Some(of(PointKind::VisualPoint, "VT")),
+            None,
+            None,
+        ],
+        above: 0,
+        all: 2,
+        selected: 0,
+    };
+    let way = Ahead::default();
+    let seen = with(PlanWindow::Duplicates { all, way });
+    let white = white(&seen);
+    for word in ["Waypoint", "Duplicates", "Information", "BAN", "APT", "VRP"] {
+        assert!(white.iter().any(|it| it == word), "{word} in {white:?}");
+    }
+    assert_eq!(texts(&seen, BLACK)[0].0, "NY");
+    assert!(texts(&seen, CYAN).iter().any(|(it, _)| it == "VT"));
+    let foot = white.join(" ");
+    assert!(foot.contains("Press \"ENT\" to select duplicate or \"CLR\" to cancel"));
+    // The signs stand in the lines of their kinds, one below the other.
+    let line = |word: &str| {
+        let texts = texts(&seen, WHITE);
+        texts.iter().find(|(it, _)| it == word).unwrap().1[1]
+    };
+    let has_sign = |word: &str, colour| {
+        let is_there = |one: &Seen| match &one.shape {
+            Shape::Disc(at, _) => one.colour == colour && (at[1] - line(word)).abs() < 3.0,
+            Shape::Area(corners) => {
+                one.colour == colour && corners.iter().all(|at| (at[1] - line(word)).abs() < 9.0)
+            }
+            _ => false,
+        };
+        seen.iter().any(is_there)
+    };
+    assert!(has_sign("APT", PURPLE) && !has_sign("APT", ORANGE));
+    assert!(has_sign("VRP", ORANGE) && !has_sign("VRP", PURPLE));
 }
 
 /// Places from the upper left corner of the window in 02177-03b#fig-5-24, as large as it is there beside the window

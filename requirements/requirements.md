@@ -1345,6 +1345,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | WPT-102 | 02177-03b#s5-3-deleting-all-user-waypoints | Page menu item `Delete All User Waypoints`, `ENT` twice | std | sourced | low |
 | WPT-103 | 02177-03b#s5-3-user-waypoints | `Delete All User Waypoints` is not available in flight | std | sourced | low |
 | WPT-104 | 02177-03b#s5-3-creating-a-user-waypoint | Confirming creation of a user waypoint when 1,000 waypoints are already stored or a waypoint with that identifier already exists reports the failure in a notice dismissed by ENT or CLR. | std | assumed | low |
+| WPT-105 | 02177-03b#s5-3-creating-a-user-waypoint | An identifier for which the database cannot be read is not taken as one that is not there: a flight plan offers no new user waypoint for it, and the window says that the database cannot be read and that no waypoint is created, until `ENT` or `CLR`. | std | assumed | medium |
 | ASP-001 | 02177-03b#s5-4 | The map shows class B, TMA and the airways around a TMA, class C, CTA, class A, class D, restricted (prohibited), MOA (Military) and other airspaces of the navigation database | std | sourced | low |
 | ASP-002 | 02177-03b#s5-4 | Altitude labels stand beside the boundary of class B, C and D | std | sourced | low |
 | ASP-003 | 02177-03b#s5-4-setting-airspace-alerts | Box `Airspace Alerts` on `Aux - System Setup 1` switches the airspace messages on or off for each kind of airspace | std | sourced | low |

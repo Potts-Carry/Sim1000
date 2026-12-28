@@ -157,8 +157,6 @@ fn alike() -> Duplicates {
 }
 
 /// Each has a line with what it is and where. Of the highlighted one there is all that is known.
-///
-/// [2: WPT-007]
 #[test]
 fn the_waypoints_of_one_name_stand_below_one_another() {
     let way = Ahead {
@@ -318,6 +316,13 @@ fn user_waypoint_creation_faults_stand_without_answers() {
         (
             PlanFault::UserPointExists,
             &["User waypoint already exists."][..],
+        ),
+        (
+            PlanFault::DatabaseUnreadable,
+            &[
+                "Navigation database cannot be read.",
+                "No waypoint is created.",
+            ][..],
         ),
     ] {
         for seen in both(PlanWindow::Fault(fault)) {

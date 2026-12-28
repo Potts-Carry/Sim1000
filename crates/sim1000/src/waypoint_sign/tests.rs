@@ -74,6 +74,31 @@ fn colours(seen: &[Seen]) -> Vec<Rgba8> {
     colours
 }
 
+/// The way across it in the table is 17 units.
+#[test]
+fn a_visual_point_is_a_triangle_in_a_ring_of_dashes() {
+    let seen = sign(of(PointKind::VisualPoint));
+    let dashes = |one: &&Seen| matches!(&one.shape, Shape::Line(ends, _) if ends.len() == 2);
+    assert_eq!(seen.iter().filter(dashes).count(), 8);
+    let corners = |one: &Seen| match &one.shape {
+        Shape::Area(corners) => corners.clone(),
+        _ => Vec::new(),
+    };
+    let inside: Vec<_> = seen.iter().flat_map(corners).collect();
+    let ends = |one: &Seen| match &one.shape {
+        Shape::Line(ends, _) if ends.len() == 2 => ends.clone(),
+        _ => Vec::new(),
+    };
+    let ring: Vec<_> = seen.iter().flat_map(ends).collect();
+    let width = |points: &[[f32; 2]]| {
+        let x = points.iter().map(|[x, _]| *x);
+        x.clone().fold(f32::MIN, f32::max) - x.fold(f32::MAX, f32::min)
+    };
+    assert_eq!(inside.len(), 3);
+    assert!((width(&ring) + DASH - 17.0).abs() < 1.0, "{}", width(&ring));
+    assert!(width(&inside) < width(&ring) - 3.0);
+}
+
 /// Blue is one with a tower.
 #[test]
 fn an_airport_tells_its_tower_its_size_and_its_services() {
@@ -97,7 +122,7 @@ fn every_kind_of_waypoint_has_its_colour() {
         (PointKind::Ndb, &[PURPLE]),
         (PointKind::User, &[ORANGE]),
         (PointKind::Fix, &[CYAN, BLACK]),
-        (PointKind::VisualPoint, &[CYAN, BLACK]),
+        (PointKind::VisualPoint, &[ORANGE, BLACK]),
         (PointKind::City, &[]),
     ] {
         assert_eq!(colours(&sign(of(kind))), colour, "{kind:?}");

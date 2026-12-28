@@ -341,15 +341,16 @@ impl Deck {
                 let went = u.begin_step(now);
                 (u, went)
             });
+        let given = Given {
+            now,
+            readings,
+            database,
+        };
         dispatch_hands(
             &mut self.tuning,
             &mut self.counted,
             hands,
-            Given {
-                now,
-                readings,
-                database,
-            },
+            given,
             &mut left,
             &mut right,
         );
@@ -358,7 +359,7 @@ impl Deck {
         if let Some((unit, step)) = left {
             went = unit.finish_step(now, readings, &self.counted, step);
             unit.follow(&tick, readings);
-            unit.show_plan(now, readings, &self.counted);
+            unit.show_plan(given, &self.counted);
             self.transponder = unit.transponder();
             self.altimeter = unit.altimeter();
             self.tuning.go_by(unit.source());
@@ -368,7 +369,7 @@ impl Deck {
         }
         if let Some((unit, mfd_went)) = right {
             went = went.and(unit.finish_step(now, readings, &mut self.counted, mfd_went));
-            unit.show_plan(now, readings, &self.counted);
+            unit.show_plan(given, &self.counted);
             unit.tune(&self.tuning);
         }
         went
