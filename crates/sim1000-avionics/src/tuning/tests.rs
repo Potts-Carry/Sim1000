@@ -11,6 +11,7 @@ use super::*;
 use crate::deck::{self, Deck};
 use crate::unit::Act;
 
+mod dark;
 mod hold;
 mod status;
 
@@ -313,18 +314,6 @@ fn a_radio_that_says_nothing_is_not_tuned() {
     flight.speak = true;
     flight.work(LEFT, &[]);
     assert_eq!(flight.com(), on(118_000, 121_800));
-}
-
-/// [2: SYS-073 failure]
-#[test]
-fn a_display_without_power_does_not_stop_the_other_one() {
-    let up = [Hand::Large(Kind::Com, 1)];
-    for (volts, dark, bright) in [([0.0, 28.0], LEFT, RIGHT), ([28.0, 0.0], RIGHT, LEFT)] {
-        let mut flight = Flight::new();
-        flight.volts = volts;
-        assert_eq!(flight.work(dark, &up), []);
-        assert_eq!(flight.work(bright, &up).len(), 1);
-    }
 }
 
 /// Nothing that was asked for goes over into another flight.

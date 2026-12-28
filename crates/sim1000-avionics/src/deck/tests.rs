@@ -12,7 +12,7 @@ use std::vec::Vec;
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
 use avionics_base::readings::{
-    AltimeterSetting, Display as Report, Engine, Heading, Message, Range, Reading, Volts,
+    AltimeterSetting, Display as Report, Engine, Heading, Message, Range, Reading, UnitKind, Volts,
 };
 use avionics_base::step::{Events, Of};
 use avionics_base::time::STEP;

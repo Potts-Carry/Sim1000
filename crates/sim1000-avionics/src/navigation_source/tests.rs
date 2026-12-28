@@ -62,6 +62,8 @@ struct Flight {
     signals: Vec<(u8, NavSignal)>,
     /// What the flight display has for a supply.
     volts: f64,
+    /// And what the other one has.
+    other_volts: f64,
 }
 
 impl Flight {
@@ -74,6 +76,7 @@ impl Flight {
             heading: None,
             signals: Vec::new(),
             volts: 28.0,
+            other_volts: 28.0,
         }
     }
 
@@ -107,12 +110,14 @@ impl Flight {
         let signals: Vec<_> = signals
             .map(|(number, signal)| Message::measured(now, UnitKind::Nav, *number, *signal))
             .collect();
-        let supply = Reading::<Volts>::measured(self.volts, Range::new(0.0, 40.0).unwrap());
-        let supply = Supply {
-            supply,
-            ..Supply::default()
-        };
-        let displays = [Message::measured(now, UnitKind::Display, 1, supply)];
+        let displays = [(1, self.volts), (2, self.other_volts)].map(|(number, volts)| {
+            let supply = Reading::<Volts>::measured(volts, Range::new(0.0, 40.0).unwrap());
+            let supply = Supply {
+                supply,
+                ..Supply::default()
+            };
+            Message::measured(now, UnitKind::Display, number, supply)
+        });
         let heading = self.heading.map(|degrees| Heading {
             magnetic: is(degrees),
             ..Heading::default()
@@ -433,4 +438,26 @@ fn cdi_and_nav_radio_hands_execute_in_slice_order() {
         run(false, &[push, Act::Softkey(6)], true),
         (nav1, std::vec![])
     );
+}
+
+/// The second radio is lost with the other display, and its needle with it. The first one stays.
+///
+/// [2: SYS-077 failure]
+#[test]
+fn a_radio_that_is_lost_with_the_other_display_moves_no_needle() {
+    for (which, stays) in [(Which::First, true), (Which::Second, false)] {
+        let mut flight = Flight::new();
+        flight.signals = [1, 2].map(|number| (number, on_radial(VOR, 185.0))).into();
+        let presses = [Act::Softkey(6); 2];
+        flight.work(&presses[..=usize::from(which == Which::Second)]);
+        flight.work(&[Act::PushCourse]);
+        let course = flight.work(&[]);
+        assert_eq!(course.source, Source::Radio(which));
+        assert!(course.deviation.is_some() && course.leads.is_some());
+        flight.other_volts = 0.0;
+        let course = flight.work(&[]);
+        assert_eq!(course.source, Source::Radio(which));
+        assert_eq!(course.deviation.is_some(), stays, "{which:?}");
+        assert_eq!(course.leads.is_some(), stays, "{which:?}");
+    }
 }
