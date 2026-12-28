@@ -15,12 +15,11 @@ use avionics_plan::Here;
 use avionics_systems::selected::SelectedHeading;
 
 use crate::airspeed_trend::AirspeedTrend;
-use crate::alerts_window::{self, Alerts};
-use crate::bearings::{self, Bearings};
+use crate::alerts_window::Alerts;
+use crate::bearings::Bearings;
 use crate::deck::DeckError;
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_display::FlightDisplay;
-use crate::flight_plan::held;
 use crate::glideslope;
 use crate::menu::MenusError;
 use crate::navigation_source::{Courses, Source};
@@ -28,9 +27,9 @@ use crate::navigation_status::NavigationStatus;
 use crate::plan_list::PlanList;
 use crate::plan_work::PlanWork;
 use crate::selected_altitude::{Alerter, LARGE, SMALL};
-use crate::softkeys::levels::{KeyState, Levels};
-use crate::softkeys::{Display, Key, Kind, NORMAL, SoftkeysError};
-use crate::speed_references::{self, References};
+use crate::softkeys::levels::Levels;
+use crate::softkeys::{Display, NORMAL, SoftkeysError};
+use crate::speed_references::References;
 use crate::temperatures::Temperatures;
 use crate::transponder::{self, Panel};
 use crate::tuning::{self, Tuning};
@@ -85,6 +84,12 @@ pub enum Act {
     FlightPlan,
     /// Works the knobs and the transfer keys of the radios.
     Radios(tuning::Hand),
+}
+
+/// Progress of one step on the flight display, kept while the deck dispatches hands in order.
+pub(crate) struct FlightStep {
+    keys: Result<(), SoftkeysError>,
+    menus: Result<(), MenusError>,
 }
 
 /// The unit of the flight display.
@@ -151,38 +156,66 @@ impl FlightUnit {
         counted: &mut Counted,
         acts: impl IntoIterator<Item = Act>,
     ) -> Result<(), DeckError> {
-        let mut menus = Ok(());
-        let mut keys = self.levels.advance(now);
-        self.transponder.advance(now, self.levels.open());
+        let mut step = self.begin_step(now);
         for act in acts {
-            match act {
-                Act::Softkey(slot) => {
-                    keys = keys.and(self.press(slot, now, counted));
-                }
-                Act::AltimeterSetting(clicks) => {
-                    self.shown.altimeter = self.shown.altimeter.turned(clicks, self.pressure);
-                }
-                Act::SelectedCourse(clicks) => self.turn_course(clicks, counted),
-                Act::PushCourse => self.centre_course(now, readings, counted),
-                Act::SelectedHeading(clicks) => self.heading = self.heading.turned(clicks),
-                Act::PushHeading => self.take_heading(now, readings),
-                Act::SelectHeading(degrees) => self.select_heading(degrees),
-                Act::LargeAltitude(clicks) => self.turn_altitude(clicks, LARGE),
-                Act::SmallAltitude(clicks) => self.turn_altitude(clicks, SMALL),
-                Act::SelectAltitude(feet) => self.selected.select(feet),
-                Act::LargeFms(_) | Act::SmallFms(_) | Act::PushFms => {
-                    self.work_window(act, now, readings, counted);
-                }
-                Act::Enter | Act::Clear | Act::FlightPlan => {
-                    self.work_window(act, now, readings, counted);
-                }
-                Act::Menu => menus = menus.and(self.open_menu(counted)),
-                // There is no window yet in which this would do anything.
-                Act::ClearReleased => {}
-                // The deck tunes for both displays.
-                Act::Radios(_) => {}
-            }
+            self.work_one(act, now, readings, counted, &mut step);
         }
+        self.finish_step(now, readings, counted, step)
+    }
+
+    pub(crate) fn begin_step(&mut self, now: Time) -> FlightStep {
+        let keys = self.levels.advance(now);
+        self.transponder.advance(now, self.levels.open());
+        FlightStep {
+            keys,
+            menus: Ok(()),
+        }
+    }
+
+    pub(crate) fn work_one(
+        &mut self,
+        act: Act,
+        now: Time,
+        readings: &Readings<'_>,
+        counted: &mut Counted,
+        step: &mut FlightStep,
+    ) {
+        match act {
+            Act::Softkey(slot) => {
+                step.keys = step.keys.and(self.press(slot, now, counted));
+            }
+            Act::AltimeterSetting(clicks) => {
+                self.shown.altimeter = self.shown.altimeter.turned(clicks, self.pressure);
+            }
+            Act::SelectedCourse(clicks) => self.turn_course(clicks, counted),
+            Act::PushCourse => self.centre_course(now, readings, counted),
+            Act::SelectedHeading(clicks) => self.heading = self.heading.turned(clicks),
+            Act::PushHeading => self.take_heading(now, readings),
+            Act::SelectHeading(degrees) => self.select_heading(degrees),
+            Act::LargeAltitude(clicks) => self.turn_altitude(clicks, LARGE),
+            Act::SmallAltitude(clicks) => self.turn_altitude(clicks, SMALL),
+            Act::SelectAltitude(feet) => self.selected.select(feet),
+            Act::LargeFms(_) | Act::SmallFms(_) | Act::PushFms => {
+                self.work_window(act, now, readings, counted);
+            }
+            Act::Enter | Act::Clear | Act::FlightPlan => {
+                self.work_window(act, now, readings, counted);
+            }
+            Act::Menu => step.menus = step.menus.and(self.open_menu(counted)),
+            // There is no window yet in which this would do anything.
+            Act::ClearReleased => {}
+            // The deck tunes for both displays.
+            Act::Radios(_) => {}
+        }
+    }
+
+    pub(crate) fn finish_step(
+        &mut self,
+        now: Time,
+        readings: &Readings<'_>,
+        counted: &Counted,
+        step: FlightStep,
+    ) -> Result<(), DeckError> {
         let messages = counted.utility.messages();
         let was_unusual = self.shown.is_unusual;
         self.read(now, readings);
@@ -190,7 +223,9 @@ impl FlightUnit {
             self.close_windows();
             self.levels.close(now);
         }
-        let row = keys.and_then(|()| self.levels.row(|key| self.state(key, counted)));
+        let row = step
+            .keys
+            .and_then(|()| self.levels.row(|key| self.state(key, counted)));
         self.shown.softkeys = row.unwrap_or_default();
         Alerts::call(&mut self.shown.softkeys, messages, is_dark(now));
         counted.plan.name_key(&mut self.shown.softkeys);
@@ -201,7 +236,7 @@ impl FlightUnit {
         self.shown.settings.speeds = self.references.speeds();
         self.shown.settings.flight_id = self.references.flight_id;
         row.map(|_| ())?;
-        Ok(menus?)
+        Ok(step.menus?)
     }
 
     /// Opens the menu of the window that is open.
@@ -351,79 +386,6 @@ impl FlightUnit {
         self.transponder.forget();
     }
 
-    fn press(&mut self, slot: u8, now: Time, counted: &mut Counted) -> Result<(), SoftkeysError> {
-        let before = *self;
-        let Some(key) = self
-            .levels
-            .press(slot, now, |key| before.state(key, counted))?
-        else {
-            return Ok(());
-        };
-        if self.transponder.press(&key, self.levels.open(), now) {
-            self.levels.close(now);
-        }
-        self.wind.press(self.levels.open(), key.label);
-        match key.label {
-            INCHES_KEY => self.choose(PressureUnit::Inches),
-            HECTOPASCALS_KEY => self.choose(PressureUnit::Hectopascals),
-            STANDARD_KEY => {
-                self.shown.altimeter = AltimeterSetting::Standard;
-                self.levels.close(now);
-            }
-            METERS_KEY => self.shown.has_other_unit = !self.shown.has_other_unit,
-            SOURCE_KEY => self.courses.choose(),
-            held::KEY => counted.plan.press(),
-            label if bearings::KEYS.contains(&label) => self.bearings.press(label),
-            alerts_window::KEY => {
-                self.references.close();
-                self.plan.leave();
-                self.alerts.press(counted.utility.messages_mut());
-            }
-            speed_references::KEY => {
-                self.alerts.close();
-                self.plan.leave();
-                self.references.press();
-            }
-            _ => {}
-        }
-        Ok(())
-    }
-
-    /// How a key stands.
-    fn state(&self, key: &Key<'_>, counted: &Counted) -> KeyState {
-        let chosen = |unit| {
-            if self.pressure == unit {
-                KeyState::On
-            } else {
-                KeyState::Ready
-            }
-        };
-        if self.shown.is_unusual && unusual_attitude::DISABLED.contains(&key.label) {
-            return KeyState::Unavailable;
-        }
-        if let Some(state) = self.transponder.state(key) {
-            return state;
-        }
-        if let Some(state) = self.wind.state(self.levels.open(), key.label) {
-            return state;
-        }
-        match (key.label, key.kind) {
-            // Nothing that is an option is installed yet.
-            _ if key.needs.is_some() => KeyState::Missing,
-            (INCHES_KEY, _) => chosen(PressureUnit::Inches),
-            (HECTOPASCALS_KEY, _) => chosen(PressureUnit::Hectopascals),
-            (METERS_KEY, _) if self.shown.has_other_unit => KeyState::On,
-            (STANDARD_KEY | SOURCE_KEY | METERS_KEY | speed_references::KEY, _) => KeyState::Ready,
-            (label, _) if bearings::KEYS.contains(&label) => KeyState::Ready,
-            (alerts_window::KEY, _) => self.alerts.state(counted.utility.messages()),
-            (held::KEY, _) => counted.plan.key(self.source() == Source::Satellites),
-            // It needs more messages than its window holds, and there are none.
-            (MESSAGES_KEY, _) => KeyState::Unavailable,
-            (_, Kind::Level(_)) => KeyState::Ready,
-            _ => KeyState::Unavailable,
-        }
-    }
-
     /// Turns the course of what the navigation goes by.
     fn turn_course(&mut self, clicks: i8, counted: &mut Counted) {
         match self.source() {
@@ -470,13 +432,7 @@ impl FlightUnit {
     }
 }
 
-const METERS_KEY: &str = "Meters";
-const INCHES_KEY: &str = "IN";
-const HECTOPASCALS_KEY: &str = "HPA";
-const STANDARD_KEY: &str = "STD Baro";
-const MESSAGES_KEY: &str = "CAS";
-const SOURCE_KEY: &str = "CDI";
-
+mod keys;
 mod readout;
 #[cfg(test)]
 mod tests;
