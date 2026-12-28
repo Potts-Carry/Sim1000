@@ -2,12 +2,10 @@
 // Copyright (C) 2026 Fang Luo
 //! The altitude that the crew selects, with the steps of this deck. The altitude itself and the alerter
 //! that watches how far away it is are those of the core.
-//!
-//! Not here yet: the tones of the alerter.
 
 use avionics_base::readings::Feet;
 use avionics_base::time::Time;
-use avionics_systems::selected;
+use avionics_systems::selected::{self, KeptAltitude};
 
 pub use avionics_systems::selected::Stage;
 
@@ -36,7 +34,11 @@ pub struct SelectedAltitude {
 
 /// The selected altitude with its alerter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) struct Alerter(selected::SelectedAltitude);
+pub(crate) struct Alerter {
+    core: selected::SelectedAltitude,
+    /// Its tone sounds in the last step.
+    sounds: bool,
+}
 
 impl Alerter {
     /// Selects another altitude, so many clicks of so many small steps away, which starts the alerter anew.
@@ -54,16 +56,16 @@ impl Alerter {
             return;
         }
         // The core counts the first click from the next whole hundred feet, whatever the unit.
-        let mut core = self.0;
+        let mut core = self.core;
         core.turn(by(0), ANY, altitude);
         let core = core.feet().unwrap_or_default();
         let scale = Scale::of(unit);
         let seen = altitude.map_or(core, |altitude| scale.nearest(altitude));
-        let from = self.0.feet().unwrap_or(seen);
+        let from = self.core.feet().unwrap_or(seen);
         let one = i32::from(clicks.signum()).saturating_mul(step);
         let to = (0..clicks.unsigned_abs()).fold(from, |from, _| scale.next(from, one, minimum));
         let by = by(to.saturating_sub(core));
-        self.0.turn(by, scale.selectable(), altitude);
+        self.core.turn(by, scale.selectable(), altitude);
     }
 
     /// Selects this altitude in feet, which starts the alerter anew when it is another one. One that cannot
@@ -72,27 +74,38 @@ impl Alerter {
         let [least, greatest] = SELECTABLE;
         if (least..=greatest).contains(&feet) {
             // Without an altitude the core counts from zero.
-            let from = self.0.feet().unwrap_or_default();
-            self.0.turn(by(feet.saturating_sub(from)), SELECTABLE, None);
+            let from = self.core.feet().unwrap_or_default();
+            self.core
+                .turn(by(feet.saturating_sub(from)), SELECTABLE, None);
         }
     }
 
     /// Goes on to the `altitude` at `now`. Without one the alerter starts anew.
     pub(crate) fn step(&mut self, now: Time, altitude: Option<Feet>) {
-        self.0.step(now, altitude);
+        let before = KeptAltitude::from(self.core).stage;
+        self.core.step(now, altitude);
+        let after = KeptAltitude::from(self.core).stage;
+        // Where the aircraft was already when the altitude was selected is no news.
+        let has_changed = before.is_some() && after != before;
+        self.sounds = has_changed && matches!(after, Some(Stage::Approaching | Stage::Left));
+    }
+
+    /// Whether its tone sounds in the last step.
+    pub(crate) const fn sounds(&self) -> bool {
+        self.sounds
     }
 
     /// Resets the alerter state when a new flight begins; the selected altitude stays.
     pub(crate) fn new_flight(&mut self) {
-        self.0.step(Time::START, None);
+        self.step(Time::START, None);
     }
 
     /// What is shown of it at `now`.
     pub(crate) fn shown(&self, now: Time) -> SelectedAltitude {
         SelectedAltitude {
-            feet: self.0.feet(),
-            stage: self.0.stage(),
-            is_dark: self.0.flashes() && is_dark(now),
+            feet: self.core.feet(),
+            stage: self.core.stage(),
+            is_dark: self.core.flashes() && is_dark(now),
         }
     }
 }

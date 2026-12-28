@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rows::table::Row;
 use sim1000_avionics::alerts::{Alert, Kind, alerts};
-use sim1000_avionics::voices::voices;
+use sim1000_avionics::voices::{Saying, voices};
 
 use crate::requirements::rows;
 use crate::words::{Words, quoted};
@@ -172,6 +172,8 @@ fn the_voice_says_what_a_requirement_states() {
         .map(|voice| (voice.row, voice.words))
         .collect();
     assert_eq!(said.len(), voices.len(), "a saying stands twice");
+    let minimums = ("ANN-048", Saying::Minimums.words());
+    assert!(said.contains(&minimums), "{minimums:?}");
     let mut from_quotes = BTreeSet::new();
     for (id, row) in &stated {
         if row.text.starts_with("Voice") {

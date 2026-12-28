@@ -1,12 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The chimes that call the crew to its alerts.
+//! What the crew is to hear: the chimes that call it to its alerts, the tone of the selected altitude, and the
+//! voice.
 //!
 //! Not here yet: that there are none without the first avionics unit. Nothing tells whether that works.
 
 use crate::crew_alerts::{CrewAlerts, Level};
+use crate::voices::Saying;
 
-/// What the crew is to hear.
+/// What the crew is to hear after a step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Sounds {
+    /// The chime of the crew alerts.
+    pub chime: Option<Chime>,
+    /// The tone of the altitude alerter sounds once.
+    pub altitude_tone: bool,
+    /// The voice says this once.
+    pub says: Option<Saying>,
+}
+
+/// A chime of the crew alerts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Chime {
     /// It sounds again and again for as long as this is told.

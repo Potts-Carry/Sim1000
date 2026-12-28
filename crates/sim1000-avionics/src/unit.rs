@@ -18,6 +18,7 @@ use crate::airspeed_trend::AirspeedTrend;
 use crate::alerts_window::{self, Alerts};
 use crate::altimeter::Altimeter;
 use crate::bearings::{self, Bearings};
+use crate::chimes::Sounds;
 use crate::crew_window::{self, Scroll};
 use crate::dead_reckoning::Placed;
 use crate::deck::{DeckError, Given};
@@ -39,6 +40,7 @@ use crate::temperatures::Temperatures;
 use crate::transponder::{self, Panel};
 use crate::tuning::{self, Tuning};
 use crate::unusual_attitude;
+use crate::voices::Saying;
 use crate::wind_box::{self, Flown};
 
 pub(crate) use readout::{altitude, magnetic, once_round, told, true_airspeed, variation};
@@ -356,6 +358,16 @@ impl FlightUnit {
             let course = counted.plan.course_from(&ground);
             let nothing = || Placed::Measured(Course::without_a_leg());
             self.shown.course = course.unwrap_or_else(nothing);
+        }
+    }
+
+    /// What the crew is to hear from the flight instruments after the last step.
+    pub(crate) fn sounds(&self) -> Sounds {
+        let speaks = self.references.minimum.speaks();
+        Sounds {
+            chime: None,
+            altitude_tone: self.selected.sounds(),
+            says: speaks.then_some(Saying::Minimums),
         }
     }
 

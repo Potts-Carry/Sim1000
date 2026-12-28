@@ -8,8 +8,8 @@ use avionics_base::readings::{Display as Supply, Volts};
 use super::*;
 
 /// What the flight display and the other one get, volts.
-const BOTH: [f64; 2] = [28.0, 28.0];
-const DARK: [f64; 2] = [0.0, 28.0];
+pub(super) const BOTH: [f64; 2] = [28.0, 28.0];
+pub(super) const DARK: [f64; 2] = [0.0, 28.0];
 const OTHER_DARK: [f64; 2] = [28.0, 0.0];
 const NEITHER: [f64; 2] = [0.0, 0.0];
 
@@ -30,7 +30,7 @@ const fn set(setting: AltimeterSetting) -> Hand {
 }
 
 /// A step at this pressure altitude in feet, with this power, in which these hands do something.
-fn step(flight: &mut Flight, feet: Option<f64>, power: [f64; 2], hands: &[Hand]) {
+pub(super) fn step(flight: &mut Flight, feet: Option<f64>, power: [f64; 2], hands: &[Hand]) {
     flight.says.altitude_ft = feet;
     flight.now = flight.now.after(STEP);
     let (now, deck, last) = (flight.now, &mut flight.deck, flight.events.last());

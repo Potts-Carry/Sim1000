@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The minimum altitude of an approach, which the crew sets, and how the aircraft stands to it.
 //!
-//! Not here yet: the voice, and the activation of another approach, which sets it back.
+//! Not here yet: the activation of another approach, which sets it back.
 
 use crate::temperature_compensation::DestinationAir;
 
@@ -83,6 +83,63 @@ pub(crate) struct Minimum {
     /// The highest altitude in feet that the aircraft has had since it left the ground.
     highest: Option<f64>,
     stage: Stage,
+    voice: Voice,
+}
+
+/// How far the voice is, which speaks once for each time that the aircraft comes down to the altitude.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+enum Voice {
+    /// The altitude has just been set. While the crew turns it past the altitude of the aircraft there is nothing to
+    /// say: the aircraft has not come down to it. Basis: assumed.
+    #[default]
+    New,
+    /// The aircraft is or was above it.
+    Ready,
+    /// It speaks in this step, at so many feet.
+    Speaks(u16),
+    /// It has spoken. A gust that carries the aircraft up and down again does not call it a second time: it is
+    /// ready when the aircraft has been as high as for the first time, also while there was no minimum to be told,
+    /// or when another altitude has come of it that lies below the aircraft. Basis: assumed.
+    HasSpoken {
+        /// At so many feet.
+        at: u16,
+        /// The highest altitude since then.
+        highest: f64,
+    },
+}
+
+impl Voice {
+    /// What was said was said in one step.
+    fn said(self) -> Self {
+        match self {
+            Self::Speaks(at) => Self::HasSpoken {
+                at,
+                highest: f64::from(at),
+            },
+            Self::New | Self::Ready | Self::HasSpoken { .. } => self,
+        }
+    }
+
+    /// Whether it is ready with the aircraft at this `altitude`, for a minimum that is `told_at` so many feet. While
+    /// the temperature is missing the altitude as it was `set` tells whether the aircraft is above a new one.
+    fn at(self, altitude: f64, told_at: Option<u16>, set: u16) -> Self {
+        match self {
+            Self::New if altitude > f64::from(told_at.unwrap_or(set)) => Self::Ready,
+            Self::HasSpoken { at, highest } => {
+                let highest = highest.max(altitude);
+                let is_ready = told_at.is_some_and(|told| {
+                    let feet = f64::from(told);
+                    altitude > feet && (told != at || highest - feet >= ARMED)
+                });
+                if is_ready {
+                    Self::Ready
+                } else {
+                    Self::HasSpoken { at, highest }
+                }
+            }
+            Self::New | Self::Ready | Self::Speaks(_) => self,
+        }
+    }
 }
 
 impl Minimum {
@@ -108,6 +165,7 @@ impl Minimum {
                 kind,
                 feet: self.feet,
                 highest: self.highest,
+                voice: self.voice.said(),
                 ..Self::default()
             };
         }
@@ -139,6 +197,7 @@ impl Minimum {
         air: Option<DestinationAir>,
     ) {
         self.stage = Stage::Set;
+        self.voice = self.voice.said();
         let feet = air.and_then(|air| air.compensated(self.feet));
         self.compensated = Compensated { air, feet };
         if on_ground {
@@ -150,23 +209,33 @@ impl Minimum {
         let highest = self.highest.map_or(altitude, |before| before.max(altitude));
         self.highest = Some(highest);
         let told_at = self.shown().and_then(|shown| shown.told_at());
-        let Some(feet) = told_at.map(f64::from) else {
+        self.voice = self.voice.at(altitude, told_at, self.feet);
+        let Some(told_at) = told_at else {
             return;
         };
-        let above = altitude - feet;
+        let feet = f64::from(told_at);
         if highest - feet >= ARMED {
-            self.stage = match above {
-                _ if above <= 0.0 => Stage::Reached,
-                _ if above <= NEAR => Stage::Near,
+            self.stage = match altitude - feet {
+                above if above <= 0.0 => Stage::Reached,
+                above if above <= NEAR => Stage::Near,
                 _ => Stage::Set,
             };
         }
+        if self.stage == Stage::Reached && self.voice == Voice::Ready {
+            self.voice = Voice::Speaks(told_at);
+        }
+    }
+
+    /// Whether the voice speaks in the last step.
+    pub(crate) fn speaks(&self) -> bool {
+        matches!(self.voice, Voice::Speaks(_))
     }
 
     /// Disarms the setting when a new flight begins; the configured altitude and switch stay.
     pub(crate) const fn new_flight(&mut self) {
         self.highest = None;
         self.stage = Stage::Set;
+        self.voice = Voice::New;
     }
 
     /// What is shown of it, if there is one.
