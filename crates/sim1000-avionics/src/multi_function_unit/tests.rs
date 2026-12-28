@@ -384,12 +384,12 @@ fn the_data_bar_has_ground_speed_and_track_from_magnetic_north() {
         panic!("{speed:?}");
     };
     assert_eq!(speed.valid(), Some(Knots(116.0)));
-    assert_eq!(desired, Datum::DesiredTrack(Reading::default()));
+    assert_eq!(desired, Datum::DesiredTrack(None));
     let Datum::Track(track) = track else {
         panic!("{track:?}");
     };
     assert_eq!(track.valid(), Some(Bearing(353.0)));
-    assert_eq!(time, Datum::TimeEnroute);
+    assert_eq!(time, Datum::TimeEnroute(None));
     // What is not told any more is not shown any more.
     unit.step(
         now.after(STEP),
