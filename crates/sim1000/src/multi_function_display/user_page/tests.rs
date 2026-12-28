@@ -81,42 +81,42 @@ fn the_page_has_the_waypoint_with_its_place_and_the_list() {
     assert!(!has_check(&told(page)[0]));
 }
 
-/// Places in 02177-03b#fig-5-34, a pixel of which is a unit, and in the list of #fig-5-31.
+/// Places in 02177-03b#fig-5-34 and in the list of #fig-5-31, each with the size of its pixels.
 #[test]
 fn the_page_is_as_large_as_in_the_figures() {
     let seen = &told(with_two(None))[0];
     let near = |is: f32, to: f32| assert!((is - to).abs() < 2.0, "{is} {to}");
     let [left, top] = areas(seen, ORANGE)[0][0];
-    near(left, 879.0);
-    near(top, 89.6);
+    near(left, 875.2);
+    near(top, 99.0);
     let [listed, below] = areas(seen, ORANGE)[1][0];
-    near(listed, 856.0);
+    near(listed, 866.0);
     let place = |word: &str, colour| {
         let texts = texts(seen, colour);
         let (_, at) = texts.iter().rfind(|(it, _)| it == word).unwrap();
         *at
     };
     let [name, line] = place("BELA", CYAN);
-    near(name, 751.0);
+    near(name, 753.0);
     near(line, below + SYMBOL_WIDE / 2.0);
-    near(line, 342.0);
+    near(line, 436.0);
     let foots = boxes(seen).map(|[_, top, _, foot]| [top, foot]);
     let measured = [
-        [73.0, 161.0],
-        [181.0, 218.0],
-        [238.0, 302.0],
-        [321.0, 583.0],
+        [79.3, 185.2],
+        [211.8, 256.0],
+        [281.4, 388.1],
+        [408.9, 671.0],
     ];
     for (is, to) in foots.zip(measured) {
         near(is[0], to[0]);
         near(is[1], to[1]);
     }
     assert_eq!(boxes(seen).count(), measured.len());
-    near(place("HOME", CYAN)[1], 200.7);
-    near(place("HOME", WHITE)[0], 877.0);
-    near(place("LAT/LON", CYAN)[0], 996.0);
+    near(place("HOME", CYAN)[1], 235.0);
+    near(place("HOME", WHITE)[0], 886.0);
+    near(place("LAT/LON", CYAN)[0], 986.0);
     let sizes = [VALUE, WORD, LOOK.name, LISTED].map(|style| style.size);
-    assert_eq!(sizes, [12.0, 9.3, 9.5, 10.6]);
+    assert_eq!(sizes, [14.5, 12.0, 12.0, 12.0]);
     // The widest name does not reach the symbol.
     let faces = Faces::load().unwrap();
     let widest = faces.width(VALUE.face, VALUE.size, "WWWWWW").unwrap();

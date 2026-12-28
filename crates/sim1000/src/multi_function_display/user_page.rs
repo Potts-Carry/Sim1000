@@ -2,19 +2,21 @@
 // Copyright (C) 2026 Fang Luo
 //! The page with the waypoints of the crew.
 //!
-//! Places and sizes are derived: measured in 02177-03b#fig-5-34, a pixel of which is a unit, to about a unit.
-//! That and the right edge come from #fig-5-30, a page of the same group with its title and its softkeys.
-//! The box with the latitude and the longitude has the lines of #fig-5-33. The list is that of #fig-5-31, which
-//! has one line of it. Assumed: that the others are as far apart as in #fig-5-33, and how high the box is.
+//! Places and sizes are derived. The width, the edges and the letters are those of the page of an airport. The
+//! heights were measured in 02177-03b#fig-5-34, a pixel of which is 1.21 units by the height of its letters, and
+//! in the last picture of #fig-5-31, a pixel of which is 1.75; the two agree to about two units. Both are of a
+//! wider screen: what stands in the middle has the same share of the width here. The list has one line there.
+//! Assumed: that the others are 30 units apart, and how high its box is.
 //!
-//! Not here yet: the map at the left, and the references.
+//! Not here yet: the map at the left, and the references, in whose box the latitude and the longitude stand.
 
 use avionics_base::memory::Ident;
-use sim_glass::{Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
+use sim_glass::{Canvas, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::user_page::{Cursor, Field, Question, UserFault, UserPage};
 
-use super::named_box::{self, EDGE, GROUND, Look};
+use super::named_box::{self, EDGE, GROUND};
 use super::utility;
+use super::waypoint_page::{BOX_WIDTH, BOX_X, LOOK, NAME_X, PLACE_X, RIGHT_END, TEXT_X, VALUE};
 use crate::colours::{BLACK, CYAN, LABEL, WHITE};
 use crate::entry;
 use crate::place;
@@ -31,46 +33,40 @@ pub(super) const FIELD: Rect = Rect::new(
 /// Where something is asked.
 pub(super) const ASKED: Rect = Rect::new(BOX_X, 330.0, BOX_WIDTH, question::HIGH);
 
-/// The left edge of the boxes, their width, and where their names and their letters begin.
-const BOX_X: f32 = 745.1;
-const BOX_WIDTH: f32 = 273.1;
-const NAME_X: f32 = 763.4;
-const TEXT_X: f32 = 751.1;
 /// The upper edge of each box, and how high it is.
-const POINT: [f32; 2] = [73.1, 88.1];
-const COMMENT: [f32; 2] = [180.7, 37.2];
-const PLACE: [f32; 2] = [237.6, 64.0];
-const LIST: [f32; 2] = [321.4, 262.0];
+const POINT: [f32; 2] = [79.3, 106.1];
+const COMMENT: [f32; 2] = [210.3, 44.6];
+const PLACE: [f32; 2] = [280.1, 106.9];
+const LIST: [f32; 2] = [408.9, 262.0];
 /// The lines of the first box, and what stands in them.
-const IDENT_Y: f32 = 93.2;
-const SYMBOL: [f32; 2] = [879.1, 92.5];
-const SYMBOL_WIDE: f32 = 5.8;
-const TEMPORARY_Y: f32 = 119.8;
-const TEMPORARY: Rect = Rect::new(747.8, 111.3, 76.0, 17.1);
-const CHECK: Rect = Rect::new(918.8, 114.6, 8.9, 9.1);
-const TYPE_Y: f32 = 144.8;
-const RIGHT_X: f32 = 996.2;
+const IDENT_Y: f32 = 102.3;
+const SYMBOL: [f32; 2] = [875.2, 102.3];
+const SYMBOL_WIDE: f32 = 6.6;
+const TEMPORARY_Y: f32 = 135.2;
+const TEMPORARY: Rect = Rect::new(747.9, 124.7, 93.6, 21.0);
+const CHECK: Rect = Rect::new(918.3, 129.7, 10.9, 11.0);
+const TYPE_Y: f32 = 165.8;
 /// The lines of the others.
-const COMMENT_Y: f32 = 200.7;
-const PLACE_Y: [f32; 2] = [261.6, 285.6];
-const FIRST: f32 = 342.1;
+const COMMENT_Y: f32 = 233.9;
+/// A comment that is wider is drawn narrower. Basis: assumed.
+const COMMENT_ROOM: f32 = 257.0;
+const PLACE_Y: [f32; 2] = [303.9, 328.0];
+const FIRST: f32 = 436.1;
 const PITCH: f32 = 30.0;
-/// Where the symbol and the comment stand in a line of the list, and how much room the comment has.
-const LISTED_SYMBOL: f32 = 855.7;
-const LISTED_COMMENT: [f32; 2] = [877.1, 128.0];
+/// Where the symbol and the comment stand in a line of the list, and how much room the comment has. By their share
+/// of the width both would stand ten units further to the left, where the widest identifier still is.
+const LISTED_SYMBOL: f32 = 866.0;
+const LISTED_COMMENT: [f32; 2] = [886.0, 119.0];
 /// The bar beside the list: its left edge, its upper edge, its width and its height.
-const BAR: [f32; 4] = [1008.5, 337.4, 5.0, 230.0];
+const BAR: [f32; 4] = [1008.5, 424.9, 5.0, 230.0];
 
-const VALUE: Text = Text::new(FaceId::Regular, 12.0, CYAN);
-const WORD: Text = Text::new(FaceId::Regular, 9.3, LABEL);
+/// What stands in a field, and the room of a letter that is being entered.
+const FIELD_VALUE: Text = VALUE.coloured(CYAN);
+const ROOM: [f32; 2] = [14.5, 24.0];
+const WORD: Text = VALUE.sized(12.0).coloured(LABEL);
 /// The comments in the list. One that is longer than its room keeps its size and loses its end, since the box
 /// above has the whole of that under the cursor. Basis: assumed.
-const LISTED: Text = Text::new(FaceId::Regular, 10.6, WHITE).left();
-const LOOK: Look = Look {
-    name: Text::new(FaceId::Regular, 9.5, WHITE).left(),
-    around: GROUND,
-    edge: (1.0, EDGE),
-};
+const LISTED: Text = VALUE.sized(12.0).left();
 /// A waypoint of the crew is a small square of this colour.
 pub(crate) const ORANGE: Rgba8 = Rgba8::rgb(240, 133, 40);
 const GREEN: Rgba8 = Rgba8::rgb(40, 220, 60);
@@ -96,7 +92,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UserPage) {
         Some(entry) => entry::draw(
             canvas,
             [TEXT_X, IDENT_Y],
-            (VALUE, entry::ROOM),
+            (FIELD_VALUE, ROOM),
             entry,
             lit.is_none(),
         ),
@@ -112,12 +108,13 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UserPage) {
     } else {
         "_______"
     };
-    canvas.text(pt(RIGHT_X, TYPE_Y), VALUE.right(), kind);
-    let ends = PLACE_Y.map(|y| pt(TEXT_X, y));
-    place::draw(canvas, ends, VALUE, shown.point.map(|point| point.at));
+    canvas.text(pt(RIGHT_END, TYPE_Y), FIELD_VALUE.right(), kind);
+    let ends = PLACE_Y.map(|y| pt(PLACE_X, y));
+    place::draw(canvas, ends, FIELD_VALUE, shown.point.map(|point| point.at));
     if let Some(point) = &shown.point {
         symbol(canvas, SYMBOL);
-        canvas.text(pt(TEXT_X, COMMENT_Y), VALUE.left(), point.comment.as_str());
+        let (end, comment) = (pt(TEXT_X, COMMENT_Y), point.comment.as_str());
+        canvas.text_within(end, FIELD_VALUE.left(), COMMENT_ROOM, comment);
     }
     list(canvas, shown, lit);
 }
@@ -127,7 +124,7 @@ fn choice(canvas: &mut Canvas<'_>, y: f32, ident: &Option<Ident>, is_lit: bool) 
     let word = ident.as_ref().map_or(NO_IDENT, |ident| ident.as_str());
     if is_lit {
         let wide = canvas.width(VALUE, word) + 4.0;
-        let [_, high] = entry::ROOM;
+        let [_, high] = ROOM;
         let ground = Rect::new(TEXT_X - 2.0, y - high / 2.0, wide, high);
         canvas.fill(ground, CYAN);
     }
@@ -138,7 +135,7 @@ fn choice(canvas: &mut Canvas<'_>, y: f32, ident: &Option<Ident>, is_lit: bool) 
 /// The field that says whether the waypoint goes with the power.
 fn temporary(canvas: &mut Canvas<'_>, shown: &UserPage, is_lit: bool) {
     let ground = is_lit.then_some(CYAN);
-    canvas.rounded(TEMPORARY, 7.0, ground, Some((1.0, EDGE)));
+    canvas.rounded(TEMPORARY, 8.5, ground, Some((1.0, EDGE)));
     let colour = if is_lit { BLACK } else { WHITE };
     let middle = pt(TEMPORARY.centre().x, TEMPORARY_Y);
     let style = WORD.coloured(colour);
@@ -147,11 +144,11 @@ fn temporary(canvas: &mut Canvas<'_>, shown: &UserPage, is_lit: bool) {
     if shown.point.is_some_and(|point| point.is_temporary) {
         let (left, top) = (CHECK.x, CHECK.y);
         let sign = [
-            pt(left + 1.6, top + 4.5),
-            pt(left + 3.6, top + 7.1),
-            pt(left + 7.5, top + 1.6),
+            pt(left + 1.9, top + 5.4),
+            pt(left + 4.4, top + 8.6),
+            pt(left + 9.1, top + 1.9),
         ];
-        canvas.path(&sign, 1.5, GREEN);
+        canvas.path(&sign, 1.8, GREEN);
     }
 }
 

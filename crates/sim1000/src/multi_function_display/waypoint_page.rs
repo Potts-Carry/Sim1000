@@ -27,23 +27,23 @@ mod navaid;
 /// The right part of the page, beside the map.
 pub(super) const FIELD: Rect = user_page::FIELD;
 
-const BOX_X: f32 = 745.1;
-const BOX_WIDTH: f32 = 273.1;
-const NAME_X: f32 = 767.5;
-const TEXT_X: f32 = 753.0;
+pub(super) const BOX_X: f32 = 745.1;
+pub(super) const BOX_WIDTH: f32 = 273.1;
+pub(super) const NAME_X: f32 = 767.5;
+pub(super) const TEXT_X: f32 = 753.0;
 /// Where latitude and longitude begin.
-const PLACE_X: f32 = 755.5;
+pub(super) const PLACE_X: f32 = 755.5;
 /// The right end of a value behind its name, and of what stands at the right of the page.
 const VALUE_END: f32 = 863.5;
-const RIGHT_END: f32 = 986.0;
+pub(super) const RIGHT_END: f32 = 986.0;
 /// The middle of the sign, and where begins what is said of the waypoint behind it.
 const SIGN_X: f32 = 878.5;
 const BEHIND_X: f32 = 910.5;
 
-const VALUE: Text = Text::new(FaceId::Regular, 14.5, WHITE);
+pub(super) const VALUE: Text = Text::new(FaceId::Regular, 14.5, WHITE);
 const UNIT: Text = VALUE.sized(11.0);
 const WORD: Text = VALUE.coloured(LABEL);
-const LOOK: Look = Look {
+pub(super) const LOOK: Look = Look {
     name: Text::new(FaceId::Regular, 12.0, WHITE).left(),
     around: GROUND,
     edge: (1.0, EDGE),
