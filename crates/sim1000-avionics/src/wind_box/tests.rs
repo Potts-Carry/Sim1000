@@ -156,6 +156,24 @@ fn the_unit_hands_over_what_it_shows_of_the_flight() {
     );
 }
 
+/// One that taxies slower than the wind behind it has an airspeed of zero, and its own way is not the wind.
+///
+/// [2: PFD-262] [2: PFD-172]
+#[test]
+fn an_airspeed_of_zero_tells_no_wind() {
+    let at = |knots: f64| {
+        wind(Flown {
+            true_airspeed: is(knots),
+            ground_speed: is(8.0),
+            ..NORTH()
+        })
+    };
+    assert_eq!(at(0.0), None);
+    // Into the wind it is known, however slow.
+    let its = at(20.0).unwrap();
+    assert!((its.speed.0 - 12.0).abs() < 1e-6, "{its:?}");
+}
+
 /// [2: PFD-172 invalid] [2: SYS-411]
 #[test]
 fn without_one_of_the_four_there_is_no_wind() {
