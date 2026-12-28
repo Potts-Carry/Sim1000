@@ -20,7 +20,7 @@ fn leaving_left_cockpit_keeps_right_key_held() {
         })
     };
     right.tell(com_transfer(Movement::Press));
-    deck.turn();
+    deck.until("right press", |deck| deck.serving.beside.has_acted());
     drop(left);
     deck.until("left leaves", |deck| {
         deck.serving.server.cockpit(Place::LEFT).is_none()
