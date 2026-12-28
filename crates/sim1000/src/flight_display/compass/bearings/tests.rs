@@ -74,7 +74,7 @@ fn a_pointer_shows_the_way_outside_of_the_ring() {
     }
 }
 
-/// [2: PFD-107, PFD-109, PFD-110]
+/// [2: PFD-107, PFD-109]
 #[test]
 fn each_window_stands_at_its_side_with_source_name_and_bearing() {
     let letters = Name::Letters(avionics_base::memory::Ident::new("TOP").unwrap());

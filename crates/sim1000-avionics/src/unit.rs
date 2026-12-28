@@ -218,7 +218,7 @@ impl FlightUnit {
     ) -> Result<(), DeckError> {
         let messages = counted.utility.messages();
         let was_unusual = self.shown.is_unusual;
-        self.read(now, readings);
+        self.read(now, readings, &counted.plan);
         if self.shown.is_unusual && !was_unusual {
             self.close_windows();
             self.levels.close(now);
@@ -291,7 +291,7 @@ impl FlightUnit {
         }
     }
 
-    fn read(&mut self, now: Time, readings: &Readings<'_>) {
+    fn read(&mut self, now: Time, readings: &Readings<'_>, plan: &crate::flight_plan::FlightPlan) {
         let shown = &mut self.shown;
         shown.attitude = first(readings.attitude, UnitKind::Attitude, now);
         shown.is_unusual = unusual_attitude::is_unusual(&shown.attitude, shown.is_unusual);
@@ -319,7 +319,7 @@ impl FlightUnit {
         minimum.step(altitude, on_ground == Some(true));
         shown.settings.minimum = minimum.shown();
         shown.course = self.courses.shown(now, readings);
-        shown.bearings = self.bearings.shown(now, readings);
+        shown.bearings = self.bearings.shown(now, readings, plan);
         let signal = self.courses.signal(now, readings);
         shown.glideslope = glideslope::beside(&shown.course, signal, shown.heading);
         shown.marker = marker(readings, now);
