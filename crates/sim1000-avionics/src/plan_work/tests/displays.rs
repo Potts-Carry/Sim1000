@@ -400,7 +400,6 @@ fn a_leg_is_activated_on_either_display() {
 fn a_plan_that_is_turned_round_becomes_active() {
     let mut points = UserPoints::default();
     assert!(points.make(name("B"), LatLon::new(1.0, 0.0)));
-    assert!(points.make(name("C"), LatLon::new(2.0, 0.0)));
     let mut deck = Box::<Deck>::default();
     deck.take_user_points(&points);
     let mut flown = Flown {
@@ -410,27 +409,37 @@ fn a_plan_that_is_turned_round_becomes_active() {
     let on = Display::MultiFunction;
     flown.work(on, &[Act::FlightPlan, Act::PushFms]);
     flown.work(on, &ENTER_B);
-    flown.work(on, &[Act::SmallFms(4), Act::Enter]);
     assert_eq!(flown.deck.navigation().active(), None);
-    // Without a cursor, Menu opens on Delete (0) -> Invert (1).
+    // Without a cursor the menu begins with `Delete Flight Plan`, and the next one turns the plan round.
     flown.work(on, &[Act::PushFms, Act::Menu, Act::LargeFms(1)]);
     flown.work(on, &[Act::Enter, Act::Enter]);
-    fn names(flown: &Flown) -> Vec<&str> {
-        flown
-            .deck
-            .navigation()
-            .plan()
-            .legs()
-            .iter()
-            .map(|leg| leg.point().unwrap().ident.as_str())
-            .collect()
-    }
-    assert_eq!(names(&flown), ["C", "B"]);
     assert_eq!(flown.deck.navigation().active_place(), Some(0));
+}
 
-    // Turned round again, C is the last point: nothing leads back from there.
-    flown.work(on, &[Act::Menu, Act::LargeFms(1), Act::Enter, Act::Enter]);
-    assert_eq!(names(&flown), ["B", "C"]);
-    let goal = flown.deck.navigation().active().unwrap().leg().ends_at();
-    assert_eq!(goal.unwrap().ident.as_str(), "C");
+/// The second point that is entered makes the leg to it active. The third leaves that as it is, and so does one
+/// that is entered before the first.
+///
+/// [2: FPL-221]
+#[test]
+fn the_second_point_that_is_entered_makes_the_leg_active() {
+    for on in [Display::Flight, Display::MultiFunction] {
+        let mut flown = Flown::knowing(&["B", "C", "D"]);
+        let active = |flown: &Flown| {
+            let active = flown.deck.navigation().active()?;
+            Some(active.leg().point()?.ident)
+        };
+        flown.work(on, &[Act::FlightPlan]);
+        if on == Display::MultiFunction {
+            flown.work(on, &[Act::PushFms]);
+        }
+        flown.work(on, &ENTER_B);
+        assert_eq!((flown.points(), active(&flown)), (1, None));
+        flown.work(on, &[Act::SmallFms(4), Act::Enter]);
+        assert_eq!((flown.points(), active(&flown)), (2, Some(name("C"))));
+        assert!(!is_told(&flown));
+        flown.work(on, &[Act::SmallFms(5), Act::Enter]);
+        assert_eq!((flown.points(), active(&flown)), (3, Some(name("C"))));
+        flown.work(on, &[Act::LargeFms(-9), Act::SmallFms(5), Act::Enter]);
+        assert_eq!((flown.points(), active(&flown)), (4, Some(name("C"))));
+    }
 }

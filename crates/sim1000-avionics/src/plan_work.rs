@@ -398,6 +398,15 @@ impl PlanWork {
         };
         let point = NavPoint::new(ident, PointKind::User, point.at);
         self.carry_out(&PlanCommand::Insert { point, before }, plan, here);
+        // A point that is refused adds no leg.
+        let is_there = self.step == Step::Nothing;
+        if let [_, second] = plan.navigation().plan().legs()
+            && is_there
+            && plan.navigation().active().is_none()
+        {
+            let id = second.id();
+            self.carry_out(&PlanCommand::Activate(id), plan, here);
+        }
     }
 
     /// Takes a leg out. The cursor goes to the line below, where the next one stands then.
