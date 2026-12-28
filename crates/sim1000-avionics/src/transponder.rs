@@ -255,6 +255,11 @@ impl Shared {
         };
     }
 
+    /// The code before that for visual rules was one of the flight before.
+    pub(crate) const fn new_flight(&mut self) {
+        self.before = None;
+    }
+
     /// What it is asked for in this step.
     pub(crate) fn squawks(&self) -> Option<Squawk> {
         let nothing = Squawk::nothing(UNIT);
