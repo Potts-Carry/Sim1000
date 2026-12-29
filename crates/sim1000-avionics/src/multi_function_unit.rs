@@ -27,6 +27,7 @@ use crate::plan_work::{ACTIVATE, ACTIVE_PLAN, PlanOption, PlanWork};
 use crate::setup_page::{self, Moment, Part};
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, TOP};
+use crate::system_page;
 use crate::totalizer::Entry;
 use crate::tuning::Tuning;
 use crate::unit::Act;
@@ -83,6 +84,8 @@ pub struct MultiFunctionUnit {
     nearest: nearest_page::Work,
     /// What it does on those on which the system is set up.
     setup: setup_page::Work,
+    /// What it does on that with the state of the system.
+    system: system_page::Work,
     /// What it does with the flight plan.
     plan: PlanWork,
     /// How its page shows the plan.
@@ -110,6 +113,7 @@ impl MultiFunctionUnit {
             waypoints: waypoint_page::Work::default(),
             nearest: nearest_page::Work::default(),
             setup: setup_page::Work::default(),
+            system: system_page::Work::default(),
             plan: PlanWork::default(),
             view: PlanView::default(),
             direct: DirectTo::default(),
@@ -151,6 +155,7 @@ impl MultiFunctionUnit {
     }
 
     pub(crate) fn begin_step(&mut self, now: Time) -> Result<(), DeckError> {
+        self.system.begin_step();
         let mut went = self.begin(now);
         went = went.and(self.levels.advance(now).map_err(DeckError::from));
         self.close_window(now);
@@ -169,6 +174,7 @@ impl MultiFunctionUnit {
         self.waypoints
             .follow(self.shown.title, given, &counted.plan, north);
         self.nearest.follow(self.shown.title, given, counted);
+        self.system.follow(given);
         if self.work_load(act, now) || self.work_direct(act, given, counted) {
             return Ok(());
         }
@@ -272,6 +278,7 @@ impl MultiFunctionUnit {
             return Ok(());
         };
         self.nearest.go_to(key.label);
+        self.system.work(key.label);
         self.view.press(key.label);
         match key.label {
             NEXT_CYLINDER => self.leaning.select_next(self.shown.engine.selected),
@@ -322,6 +329,9 @@ impl MultiFunctionUnit {
             (ASSISTANCE, _) if assisting => KeyState::On,
             (ASSISTANCE | DEFAULTS_KEY, _) => KeyState::Ready,
             (label, _) if self.nearest.offers(label) => KeyState::Ready,
+            (label, _) if self.system.hides(label) => KeyState::Missing,
+            (label, _) if self.system.has(label) == Some(true) => KeyState::On,
+            (label, _) if self.system.has(label).is_some() => KeyState::Ready,
             (label, _) if self.view.has(label) == Some(true) => KeyState::On,
             (label, _) if self.view.has(label).is_some() => KeyState::Ready,
             (ACTIVATE_KEY, _) if self.activation(navigation).is_some() => KeyState::Ready,
@@ -382,6 +392,8 @@ impl MultiFunctionUnit {
         self.shown.waypoint = self.waypoints.page(given, &counted.plan, north);
         self.nearest.follow(self.shown.title, given, counted);
         self.shown.nearest = self.nearest.page(now);
+        self.system.follow(given);
+        self.shown.system = self.system.page(given);
         // The menu closes too, or it would stand over the window. Basis: assumed.
         if self.plan.notice(&counted.plan) {
             self.shown.menu = None;
@@ -400,6 +412,11 @@ impl MultiFunctionUnit {
         let ground = counted.plan.whereabouts(now, readings);
         let direct = &self.direct;
         self.shown.direct = direct.window(&counted.plan, &ground, north, is_dark(now));
+    }
+
+    /// Whether the crew has asked for the tone of the alerts in the last step.
+    pub(crate) fn tests_tone(&self) -> bool {
+        self.system.sounds()
     }
 
     /// What stands on the page with the timers, if it is open.

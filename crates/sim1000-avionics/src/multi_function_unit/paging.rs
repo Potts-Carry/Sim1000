@@ -63,6 +63,7 @@ impl MultiFunctionUnit {
         }
         if self.shown.title != to.title {
             self.setup.leave();
+            self.system.turn_to(to.title);
         }
         if self.shown.group != Group::FlightPlan && to.group == Group::FlightPlan {
             self.before_plan = self.first_title(self.shown.group, self.shown.page)?;

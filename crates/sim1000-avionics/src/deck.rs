@@ -402,7 +402,9 @@ impl Deck {
         }
         let flight = self.flight.unit.as_ref().filter(|_| self.is_fresh);
         let flight = flight.map(FlightUnit::sounds);
-        let chime = Chime::of(&self.counted.crew.alerts);
+        let tests = self.multi_function.unit.as_ref();
+        let chime = Chime::of(&self.counted.crew.alerts)
+            .or_else(|| tests?.tests_tone().then_some(Chime::Once));
         Sounds {
             chime: chime.filter(|chime| self.is_fresh || *chime == Chime::Repeats),
             ..flight.unwrap_or_default()

@@ -5,7 +5,7 @@
 //! Places and sizes are derived: measured in 02177-03b#fig-5-83, which has the original size, to
 //! about half a unit, and the bar that is on in #fig-4-21.
 //!
-//! Not here yet: the word after a label that says which choice is taken.
+//! Not here yet: the word beside a label that says which choice is taken, and its colour within one.
 
 use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Rgba8, Text, pt};
 use sim1000_avionics::softkeys::levels::{Look, Row, Softkey};
