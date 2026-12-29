@@ -2,11 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! What the keys and the knob do that work the windows of the lower right corner.
 
-use avionics_plan::Here;
-
 use super::{Act, FlightUnit};
+use crate::around::Around;
 use crate::deck::Given;
-use crate::direct_to::Around;
 use crate::engine_strip::Counted;
 use crate::user_page::here;
 
@@ -19,7 +17,6 @@ impl FlightUnit {
         if matches!(act, Act::PushFms | Act::Clear) && self.transponder.cancel() {
             return;
         }
-        let at = here(given.readings, given.now);
         if act == Act::DirectTo {
             self.turn_direct(given, counted);
             return;
@@ -32,23 +29,23 @@ impl FlightUnit {
             self.taken = self.nearest.work(act, given.database);
             return;
         }
-        let index = given.index(&counted.points, &counted.plan);
-        let utility = &mut counted.utility;
         match act {
             Act::LargeFms(clicks) => {
-                self.plan.large(clicks, counted.plan.navigation(), index);
+                self.plan.large(clicks, &Around::of(given, counted));
+                let utility = &mut counted.utility;
                 self.references.go(clicks, utility);
                 self.alerts.turn(clicks, utility.messages());
             }
             Act::SmallFms(clicks) => {
-                self.plan.small(clicks, counted.plan.navigation(), index);
+                self.plan.small(clicks, &Around::of(given, counted));
+                let utility = &mut counted.utility;
                 self.references.turn(clicks, utility, &mut counted.plan);
                 self.alerts.turn(clicks, utility.messages());
             }
             Act::Enter => {
-                self.references.enter(utility);
-                let (points, plan) = (&mut counted.points, &mut counted.plan);
-                self.plan.enter(points, plan, given.database, Here { at });
+                self.references.enter(&mut counted.utility);
+                let at = here(given.readings, given.now);
+                self.plan.enter(&mut Around::of(given, counted), at);
             }
             // That it closes the one of the plan where it has nothing else to do there is assumed.
             Act::Clear => {

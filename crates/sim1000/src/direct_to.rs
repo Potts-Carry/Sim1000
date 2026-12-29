@@ -45,7 +45,7 @@ pub(crate) struct Places {
 pub(crate) fn draw(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWindow, north: North) {
     let found = window.found.as_ref().map(|found| &found.waypoint);
     // The window of a waypoint has no other field to which its cursor could go.
-    let is_dark = window.is_dark || window.cursor != Cursor::Waypoint;
+    let is_dark = window.is_dark || window.lists.is_some() || window.cursor != Cursor::Waypoint;
     plan_window::waypoint(canvas, &places.waypoint, &window.search, is_dark, found);
     for (at, name) in places.names {
         canvas.text(*at, places.small.coloured(LABEL).left(), name);

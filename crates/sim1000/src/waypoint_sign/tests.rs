@@ -51,6 +51,7 @@ fn window(waypoint: Option<Waypoint>) -> Vec<Seen> {
                 has_others: false,
             }),
             way: Placed::default(),
+            lists: None,
         }),
         menu: None,
     };

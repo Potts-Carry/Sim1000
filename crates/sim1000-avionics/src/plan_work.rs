@@ -3,21 +3,18 @@
 //! What the crew does on one display with the active flight plan: the cursor in its list, the entry of a
 //! waypoint by its name, and what is asked and said there.
 //!
-//! Not here yet: the lists of waypoints that the knob opens the other way round, the airports where the
-//! plan begins and ends, and most of what the menu offers.
+//! Not here yet: the airports where the plan begins and ends, and most of what the menu offers.
 
 use avionics_base::command::Decide;
-use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
-use avionics_base::readings::Degrees;
 use avionics_plan::{Here, LegId, PlanCommand, Progress};
 
-use crate::dead_reckoning::Placed;
+use crate::around::Around;
 use crate::flight_plan::{FlightPlan, Navigation};
 use crate::menu::{Menu, MenusError};
-use crate::navigation_status::Ahead;
 use crate::pages::Group;
 use crate::plan_list::spots;
+use crate::submenu;
 use crate::user_page::Entry;
 use crate::waypoint::{Duplicates, Found, Index, Search};
 
@@ -92,74 +89,6 @@ fn can_come(navigation: &Navigation, id: LegId) -> bool {
     }
 }
 
-/// What is asked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PlanQuestion {
-    /// Whether to make a waypoint of this name, which nobody knows, where the aircraft is.
-    Make(Ident),
-    /// Whether to take the point of this name out of the plan.
-    Remove(Ident),
-    /// Whether to do this, which the menu offers.
-    Chosen(PlanOption),
-}
-
-/// Why the plan stays as it is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PlanFault {
-    /// It has as many points as it can have.
-    Full,
-    /// All 1,000 user waypoint places are already taken.
-    UserPointsFull,
-    /// A user waypoint with that identifier already exists.
-    UserPointExists,
-    /// The database may have a waypoint with that identifier and cannot be read there, so none is made.
-    DatabaseUnreadable,
-    /// Nobody knows where the aircraft is, from where a course would begin.
-    NoPosition,
-    /// The plan does not allow it. The guide says so of a point that cannot be taken out; that it goes
-    /// for one that cannot be put in too is assumed.
-    Invalid,
-}
-
-/// The window over the list.
-#[expect(
-    clippy::large_enum_variant,
-    reason = "nothing here allocates, and there is one window at a time"
-)]
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum PlanWindow {
-    /// A waypoint is being entered.
-    Entry {
-        /// The letters.
-        search: Search,
-        /// The cursor is in the dark half of its flashing.
-        is_dark: bool,
-        /// The waypoint that it has found.
-        found: Option<Found>,
-        /// The way straight to it.
-        way: Placed<Ahead>,
-    },
-    /// Several waypoints have the identifier that was entered.
-    Duplicates {
-        /// These.
-        all: Duplicates,
-        /// The way to the one that is highlighted.
-        way: Placed<Ahead>,
-    },
-    /// Something is asked.
-    Question {
-        /// What it is.
-        what: PlanQuestion,
-        /// Whether the answer that does it is highlighted.
-        is_yes: bool,
-    },
-    /// The plan was not changed. The key that confirms closes it. Basis: assumed, as is that the key that
-    /// takes back does too.
-    Fault(PlanFault),
-    /// The other display has changed the plan meanwhile. It closes as a fault does.
-    Modified,
-}
-
 /// What is going on over the list.
 #[expect(
     clippy::large_enum_variant,
@@ -170,12 +99,20 @@ enum Step {
     #[default]
     Nothing,
     Entry(Search, Option<Found>),
+    Lists(submenu::Lists),
     Duplicates(Duplicates),
     Make(Ident, bool),
     Remove(LegId, Ident, bool),
     Chosen(PlanOption, bool),
     Fault(PlanFault),
     Modified,
+}
+
+impl Step {
+    /// An entry without a letter.
+    fn blank() -> Self {
+        Self::Entry(Search::of(Entry::of(None)), None)
+    }
 }
 
 /// What a display remembers of it.
@@ -261,7 +198,7 @@ impl PlanWork {
     const fn is_entering(&self) -> bool {
         matches!(
             self.step,
-            Step::Entry(..) | Step::Duplicates(_) | Step::Make(..)
+            Step::Entry(..) | Step::Lists(_) | Step::Duplicates(_) | Step::Make(..)
         )
     }
 
@@ -337,11 +274,13 @@ impl PlanWork {
 
     /// Turns the large ring: to another letter of an entry, and otherwise to another line. It stops at the
     /// first and at the last. Basis of that: assumed, as with the pages.
-    pub(crate) fn large(&mut self, clicks: i8, navigation: &Navigation, index: Index<'_>) {
-        if self.choose(clicks, index) {
+    pub(crate) fn large(&mut self, clicks: i8, around: &Around<'_>) {
+        if self.choose(clicks, around.index()) {
             return;
         }
+        let navigation = around.plan.navigation();
         match &mut self.step {
+            Step::Lists(lists) => lists.large(clicks, around),
             Step::Entry(search, found) => search.go(clicks, found.as_ref()),
             Step::Nothing => {
                 let now = self.spot(navigation);
@@ -354,21 +293,31 @@ impl PlanWork {
         }
     }
 
-    /// Turns the small ring: it chooses the letter at the cursor of an entry. In the list the first click
-    /// opens an empty entry and does nothing else. Basis of that: assumed, as with the window of the page groups.
+    /// Turns the small ring: it chooses the letter at the cursor of an entry. In the list the first click to the
+    /// right opens an empty entry and does nothing else. Basis of that: assumed, as with the window of the page
+    /// groups. To the left it opens the lists of waypoints, there and on an empty entry.
     ///
     /// The entry belongs to the line on which it was opened, whichever leg becomes active meanwhile. With every
     /// letter it shows the first waypoint in the `index` that begins so.
-    pub(crate) fn small(&mut self, clicks: i8, navigation: &Navigation, index: Index<'_>) {
+    pub(crate) fn small(&mut self, clicks: i8, around: &Around<'_>) {
+        let index = around.index();
         if clicks == 0 || self.choose(clicks, index) || !self.has_cursor {
             return;
         }
         match &mut self.step {
+            Step::Lists(lists) => lists.small(clicks, around),
+            Step::Entry(search, _) if clicks < 0 && search.is_blank() => {
+                self.step = Step::Lists(submenu::Lists::open(around));
+            }
             Step::Entry(search, found) => *found = search.turn(clicks, index),
+            Step::Nothing if clicks < 0 => {
+                self.opened_at = self.spot(around.plan.navigation());
+                self.step = Step::Lists(submenu::Lists::open(around));
+            }
             Step::Nothing => {
                 let mut search = Search::of(Entry::of(None));
-                self.opened_at = self.spot(navigation);
-                let found = search.turn(clicks.saturating_sub(clicks.signum()), index);
+                self.opened_at = self.spot(around.plan.navigation());
+                let found = search.turn(clicks.saturating_sub(1), index);
                 self.step = Step::Entry(search, found);
             }
             _ => {}
@@ -390,7 +339,9 @@ impl PlanWork {
                 *all = index.turned(all, clicks).unwrap_or(*all);
                 return true;
             }
-            Step::Nothing | Step::Entry(..) | Step::Fault(_) | Step::Modified => return false,
+            Step::Nothing | Step::Entry(..) | Step::Lists(_) | Step::Fault(_) | Step::Modified => {
+                return false;
+            }
         };
         match clicks {
             0 => {}
@@ -400,11 +351,19 @@ impl PlanWork {
         true
     }
 
-    /// Takes back: a menu or a window closes. Otherwise it asks whether to take out the point at the cursor. False: there
-    /// is nothing for it to do.
+    /// Takes back: a menu or a window closes, and the lists of waypoints leave an empty entry. Otherwise it asks
+    /// whether to take out the point at the cursor. False: there is nothing for it to do.
     pub(crate) fn clear(&mut self, navigation: &Navigation) -> bool {
-        if self.menu.take().is_some() || core::mem::take(&mut self.step) != Step::Nothing {
+        if self.menu.take().is_some() {
             return true;
+        }
+        match core::mem::take(&mut self.step) {
+            Step::Nothing => {}
+            Step::Lists(_) => {
+                self.step = Step::blank();
+                return true;
+            }
+            _ => return true,
         }
         let Some(Spot::Leg(id)) = self.spot(navigation) else {
             return false;
@@ -417,42 +376,11 @@ impl PlanWork {
         self.step = Step::Remove(id, point.ident, true);
         true
     }
-
-    /// The window over the list, if there is one, with the aircraft where `ground` has it, and how far the
-    /// north of the display lies to the east of true north there.
-    pub(crate) fn window(
-        &self,
-        ground: Placed<(Here, Option<Degrees>)>,
-        is_dark: bool,
-    ) -> Option<PlanWindow> {
-        let way = |to: Option<LatLon>| {
-            let straight = |(here, east)| to.map(|to| Ahead::straight(to, here, east));
-            ground.map(straight).transpose().unwrap_or_default()
-        };
-        let (what, is_yes) = match self.step {
-            Step::Nothing => return None,
-            Step::Entry(search, found) => {
-                return Some(PlanWindow::Entry {
-                    search,
-                    is_dark,
-                    found,
-                    way: way(found.map(|found| found.waypoint.at)),
-                });
-            }
-            Step::Duplicates(all) => {
-                let way = way(all.chosen().map(|chosen| chosen.at));
-                return Some(PlanWindow::Duplicates { all, way });
-            }
-            Step::Fault(fault) => return Some(PlanWindow::Fault(fault)),
-            Step::Modified => return Some(PlanWindow::Modified),
-            Step::Make(ident, is_yes) => (PlanQuestion::Make(ident), is_yes),
-            Step::Remove(_, ident, is_yes) => (PlanQuestion::Remove(ident), is_yes),
-            Step::Chosen(option, is_yes) => (PlanQuestion::Chosen(option), is_yes),
-        };
-        Some(PlanWindow::Question { what, is_yes })
-    }
 }
 
 mod confirmed;
 #[cfg(test)]
 mod tests;
+mod window;
+
+pub use window::{PlanFault, PlanQuestion, PlanWindow};

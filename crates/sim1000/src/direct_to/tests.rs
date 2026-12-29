@@ -49,6 +49,7 @@ pub(crate) fn window() -> DirectWindow {
         }),
         straight: Some(177),
         course: None,
+        lists: None,
         over: None,
         menu: None,
     }

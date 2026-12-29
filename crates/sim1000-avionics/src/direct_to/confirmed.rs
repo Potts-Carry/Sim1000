@@ -4,10 +4,12 @@
 
 use avionics_base::navdata::PointKind;
 
-use super::{Around, Cursor, Open, Origin, Over, alone};
+use super::{Cursor, Open, Origin, Over};
+use crate::around::Around;
 use crate::flight_plan::Destination;
 use crate::plan_work::PlanFault;
-use crate::waypoint::{Confirmed, Index, Search, Waypoint};
+use crate::submenu::Taken;
+use crate::waypoint::{Confirmed, Found, Index, Search, Waypoint};
 
 impl Open {
     /// Confirms. The first time it accepts the waypoint, or the course, and the second time that is flown.
@@ -15,6 +17,19 @@ impl Open {
         if self.has_menu {
             // The menu stays while nothing in it can be chosen.
             return !around.plan.cancel_direct(around.here);
+        }
+        if let Some(lists) = self.lists.take() {
+            match lists.confirm(around) {
+                Taken::It(listed) => {
+                    self.take(&listed.waypoint);
+                    if let Some(leg) = listed.leg {
+                        self.origin = Origin::Plan(Some(leg));
+                    }
+                }
+                Taken::Nothing => {}
+                Taken::Changed(now) => self.lists = Some(now),
+            }
+            return true;
         }
         match self.over.take() {
             Some(Over::Duplicates(all)) => {
@@ -90,7 +105,7 @@ impl Open {
         let is_shown = self.found.map(|found| found.waypoint.at) == Some(waypoint.at);
         self.course = self.course.filter(|_| is_shown);
         self.search = Search::whole(Some(waypoint.ident));
-        self.found = Some(alone(*waypoint));
+        self.found = Some(Found::alone(*waypoint));
         self.origin = Origin::Chosen;
         self.cursor = Cursor::Activate;
     }
@@ -130,7 +145,9 @@ impl Open {
         let is_flown = around
             .plan
             .fly_direct(to, (course, around.north), around.here);
-        if !is_flown {
+        if is_flown {
+            around.recent.remember(waypoint);
+        } else {
             self.over = Some(Over::Fault(PlanFault::Invalid));
         }
         !is_flown

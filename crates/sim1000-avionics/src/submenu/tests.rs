@@ -1,0 +1,328 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+extern crate std;
+
+use std::boxed::Box;
+use std::string::String;
+use std::vec::Vec;
+use std::{format, vec};
+
+use avionics_base::navdata::{NavDb, NavDbError, NavPoint};
+use avionics_plan::Here;
+
+use super::*;
+use crate::flight_plan::FlightPlan;
+use crate::nearest::tests::{Mood, around, field};
+use crate::setup::North;
+use crate::user_points::{Comment, UserPoint, UserPoints};
+
+/// A crew without a plan, on the equator, to the north of which there are airports every two miles.
+struct Crew {
+    points: Box<UserPoints>,
+    plan: Box<FlightPlan>,
+    recent: Recent,
+    database: crate::nearest::tests::Around,
+    here: Here,
+}
+
+fn name(name: &str) -> Ident {
+    Ident::new(name).unwrap()
+}
+
+impl Crew {
+    fn new(airports: usize) -> Self {
+        let fields = (1..=airports).map(|number| {
+            let far = 2.0 * number as f64;
+            field(&format!("K{number:02}"), far, 5_000.0)
+        });
+        Self {
+            points: Box::default(),
+            plan: Box::default(),
+            recent: Recent::default(),
+            database: around(fields.collect(), Vec::new()),
+            here: Here {
+                at: Some(LatLon::new(0.0, 0.0)),
+            },
+        }
+    }
+
+    /// With so many waypoints of its own.
+    fn with_own(count: usize) -> Self {
+        let mut crew = Self::new(0);
+        for number in 0..count {
+            let at = LatLon::new(number as f64, 0.0);
+            assert!(crew.points.make(name(&format!("OWN{number:02}")), at));
+        }
+        crew
+    }
+
+    fn try_with<T>(&mut self, act: impl FnOnce(&Around<'_>) -> T) -> T {
+        act(&Around {
+            points: &mut self.points,
+            plan: &mut self.plan,
+            recent: &mut self.recent,
+            database: &self.database,
+            here: self.here,
+            north: North::Magnetic,
+        })
+    }
+
+    /// Opens this list.
+    fn open(&mut self, list: List) -> Lists {
+        let place = List::ALL.iter().position(|one| *one == list).unwrap();
+        self.try_with(|around| {
+            let mut lists = Lists::open(around);
+            lists.small(place as i8, around);
+            lists
+        })
+    }
+}
+
+/// The identifiers in sight.
+fn seen(lists: &Lists) -> Vec<String> {
+    let idents = lists.shown.lines.iter().flatten();
+    idents.map(|ident| String::from(ident.as_str())).collect()
+}
+
+/// How many are above, how many there are, and which is highlighted.
+fn stands(lists: &Lists) -> (usize, usize, Option<usize>) {
+    (lists.shown.above, lists.shown.all, lists.shown.selected)
+}
+
+/// The small ring goes from list to list and stops at both ends, with the cursor on the name of the list.
+///
+/// [2: FPL-225]
+#[test]
+fn the_small_ring_goes_through_the_lists() {
+    let mut crew = Crew::new(5);
+    let mut lists = crew.open(List::Plan);
+    let mut turn = |clicks| {
+        crew.try_with(|around| lists.small(clicks, around));
+        assert_eq!((lists.shown.selected, lists.chosen()), (None, None));
+        lists.shown.list.name()
+    };
+    let names = [0, 1, 1, 1, 1, -1, -1, -127, 127].map(&mut turn);
+    assert_eq!(
+        names,
+        [
+            "Flight Plan",
+            "Nearest",
+            "Recent",
+            "User",
+            "User",
+            "Recent",
+            "Nearest",
+            "Flight Plan",
+            "User",
+        ]
+    );
+}
+
+/// Four are in sight, and the list moves with the cursor and not without need. It stops at the last, and goes
+/// back from the first to the name of the list.
+///
+/// [2: FPL-225]
+#[test]
+fn the_large_ring_goes_through_the_waypoints() {
+    let mut crew = Crew::with_own(6);
+    let mut lists = crew.open(List::User);
+    assert_eq!(seen(&lists), ["OWN00", "OWN01", "OWN02", "OWN03"]);
+    for (clicks, above, selected) in [
+        (0, 0, None),
+        (1, 0, Some(0)),
+        (3, 0, Some(3)),
+        (1, 1, Some(4)),
+        (-1, 1, Some(3)),
+        (127, 2, Some(5)),
+        (-3, 2, Some(2)),
+        (-1, 1, Some(1)),
+        (-2, 0, None),
+        (-1, 0, None),
+    ] {
+        crew.try_with(|around| lists.large(clicks, around));
+        assert_eq!(stands(&lists), (above, 6, selected), "{clicks}");
+        let chosen = lists.chosen().map(|chosen| chosen.at.lat_deg);
+        assert_eq!(chosen, selected.map(|place| place as f64));
+    }
+}
+
+/// An empty list keeps the cursor on its name, and there is nothing to take.
+#[test]
+fn an_empty_list_has_nothing_to_choose() {
+    for list in List::ALL {
+        let mut crew = Crew::new(0);
+        let mut lists = crew.open(list);
+        crew.try_with(|around| {
+            lists.large(2, around);
+            assert_eq!(stands(&lists), (0, 0, None));
+            assert_eq!(lists.confirm(around), Taken::Nothing);
+        });
+        let nobody = (list == List::Nearest).then_some(Nobody::NoneNear);
+        assert_eq!((lists.shown.nobody, lists.shown.may_lack), (nobody, false));
+    }
+}
+
+/// There are 25 at most, and they keep their order while the aircraft flies on.
+///
+/// [2: FPL-226]
+#[test]
+fn the_nearest_are_those_from_where_the_lists_were_opened() {
+    let mut crew = Crew::new(40);
+    let mut lists = crew.open(List::Nearest);
+    assert_eq!(seen(&lists), ["K01", "K02", "K03", "K04"]);
+    assert_eq!(stands(&lists), (0, 25, None));
+    crew.here.at = Some(LatLon::new(1.0, 0.0));
+    crew.try_with(|around| lists.large(127, around));
+    // Two miles from one to the next.
+    assert_eq!(seen(&lists), ["K22", "K23", "K24", "K25"]);
+    crew.try_with(|around| lists.large(-23, around));
+    assert_eq!(seen(&lists), ["K02", "K03", "K04", "K05"]);
+    let taken = crew.try_with(|around| lists.confirm(around));
+    let Taken::It(listed) = taken else {
+        panic!("{taken:?}")
+    };
+    assert_eq!((listed.waypoint.ident, listed.leg), (name("K02"), None));
+}
+
+/// Nobody takes an empty list for the truth when it is none.
+///
+/// [2: WPT-108]
+#[test]
+fn why_there_is_no_nearest_one_is_told() {
+    for (mood, airports, nobody, may_lack) in [
+        (Mood::Tells, 0, Some(Nobody::NoneNear), false),
+        (Mood::Tells, 2, None, false),
+        (Mood::LeavesOut, 1, Some(Nobody::Unreadable), false),
+        (Mood::LeavesOut, 2, None, true),
+        (
+            Mood::Fails(NavDbError::Unreadable),
+            2,
+            Some(Nobody::Unreadable),
+            false,
+        ),
+        (
+            Mood::Fails(NavDbError::Missing),
+            2,
+            Some(Nobody::Unreadable),
+            false,
+        ),
+    ] {
+        let mut crew = Crew::new(airports);
+        crew.database.mood.set(mood);
+        let lists = crew.open(List::Nearest);
+        assert_eq!(
+            (lists.shown.nobody, lists.shown.may_lack),
+            (nobody, may_lack)
+        );
+        assert_eq!(lists.shown.all == 0, nobody.is_some());
+    }
+    let mut crew = Crew::new(2);
+    crew.here.at = None;
+    assert_eq!(
+        crew.open(List::Nearest).shown.nobody,
+        Some(Nobody::NoPosition)
+    );
+}
+
+/// The database fails before the crew confirms, or the other display deletes the waypoint. The list is shown as it
+/// is then, and nothing is taken.
+///
+/// [2: FPL-226]
+#[test]
+fn what_is_no_longer_there_is_not_taken() {
+    let mut crew = Crew::new(2);
+    let mut lists = crew.open(List::Nearest);
+    crew.try_with(|around| lists.large(1, around));
+    crew.database.mood.set(Mood::Fails(NavDbError::Unreadable));
+    let Taken::Changed(now) = crew.try_with(|around| lists.confirm(around)) else {
+        panic!("it was taken")
+    };
+    assert_eq!(
+        (stands(&now), now.shown.nobody),
+        ((0, 0, None), Some(Nobody::Unreadable))
+    );
+
+    let mut crew = Crew::with_own(3);
+    let mut lists = crew.open(List::User);
+    crew.try_with(|around| lists.large(3, around));
+    crew.points.delete(name("OWN02"));
+    let Taken::Changed(now) = crew.try_with(|around| lists.confirm(around)) else {
+        panic!("it was taken")
+    };
+    assert_eq!(
+        (seen(&now), stands(&now)),
+        (vec!["OWN00".into(), "OWN01".into()], (0, 2, Some(1)))
+    );
+    let taken = crew.try_with(|around| now.confirm(around));
+    assert!(matches!(taken, Taken::It(listed) if listed.waypoint.ident == name("OWN01")));
+}
+
+fn fix(ident: &str, north_deg: f64) -> Waypoint {
+    let point = NavPoint::new(name(ident), PointKind::Fix, LatLon::new(north_deg, 0.0));
+    Waypoint::of_the_database(&point, &around(Vec::new(), Vec::new()) as &dyn NavDb)
+}
+
+/// The last one is the first, each stands there once, and the oldest falls out.
+///
+/// [2: FPL-224]
+#[test]
+fn the_last_waypoints_that_were_taken_are_listed() {
+    let mut crew = Crew::new(0);
+    for number in 0..25 {
+        crew.recent.remember(fix(&format!("F{number:02}"), 1.0));
+    }
+    crew.recent.remember(fix("F20", 1.0));
+    // Another one of the same name is another one.
+    crew.recent.remember(fix("F21", 2.0));
+    let mut lists = crew.open(List::Recent);
+    assert_eq!(seen(&lists), ["F21", "F20", "F24", "F23"]);
+    crew.try_with(|around| lists.large(127, around));
+    assert_eq!(
+        seen(&lists),
+        ["F09", "F08", "F07", "F06"].map(String::from)[..].to_vec()
+    );
+    assert_eq!(stands(&lists), (16, 20, Some(19)));
+}
+
+/// Those farther than 200 miles are not listed.
+///
+/// [2: FPL-226]
+#[test]
+fn an_airport_out_of_reach_is_not_listed() {
+    let mut crew = Crew::new(2);
+    let far = [("KNEAR", 199.0), ("KFAR", 201.0)];
+    let far = far.map(|(ident, far)| field(ident, far, 5_000.0));
+    crew.database = around(far.to_vec(), Vec::new());
+    assert_eq!(seen(&crew.open(List::Nearest)), ["KNEAR"]);
+}
+
+/// One of the crew stands there as it is now, and no longer than it is there.
+///
+/// [2: FPL-224]
+#[test]
+fn a_waypoint_of_the_crew_is_listed_as_it_is_now() {
+    let mut crew = Crew::with_own(2);
+    for own in crew.points.all() {
+        crew.recent.remember(Waypoint::of_the_crew(own));
+    }
+    assert_eq!(seen(&crew.open(List::Recent)), ["OWN01", "OWN00"]);
+    crew.points.delete(name("OWN00"));
+    crew.points.delete(name("OWN01"));
+    assert!(crew.points.add(UserPoint {
+        ident: name("OWN01"),
+        at: LatLon::new(5.0, 5.0),
+        comment: Comment::new("moved").unwrap(),
+        is_temporary: false,
+    }));
+    let mut lists = crew.open(List::Recent);
+    crew.try_with(|around| lists.large(1, around));
+    let chosen = lists.chosen().unwrap();
+    assert_eq!(
+        (stands(&lists).1, chosen.at.lat_deg, &*chosen.name),
+        (1, 5.0, "moved")
+    );
+    // Taken again it does not stand there twice.
+    let chosen = *chosen;
+    crew.recent.remember(chosen);
+    assert_eq!(seen(&crew.open(List::Recent)), ["OWN01"]);
+}

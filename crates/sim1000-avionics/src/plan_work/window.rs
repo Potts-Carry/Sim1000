@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What stands over the list of the flight plan while the crew is at work there.
+
+use avionics_base::earth::LatLon;
+use avionics_base::memory::Ident;
+use avionics_base::readings::Degrees;
+use avionics_plan::Here;
+
+use super::{PlanOption, PlanWork, Step};
+use crate::dead_reckoning::Placed;
+use crate::navigation_status::Ahead;
+use crate::submenu::Submenu;
+use crate::waypoint::{Duplicates, Found, Search};
+
+/// What is asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlanQuestion {
+    /// Whether to make a waypoint of this name, which nobody knows, where the aircraft is.
+    Make(Ident),
+    /// Whether to take the point of this name out of the plan.
+    Remove(Ident),
+    /// Whether to do this, which the menu offers.
+    Chosen(PlanOption),
+}
+
+/// Why the plan stays as it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlanFault {
+    /// It has as many points as it can have.
+    Full,
+    /// All 1,000 user waypoint places are already taken.
+    UserPointsFull,
+    /// A user waypoint with that identifier already exists.
+    UserPointExists,
+    /// The database may have a waypoint with that identifier and cannot be read there, so none is made.
+    DatabaseUnreadable,
+    /// Nobody knows where the aircraft is, from where a course would begin.
+    NoPosition,
+    /// The plan does not allow it. The guide says so of a point that cannot be taken out; that it goes
+    /// for one that cannot be put in too is assumed.
+    Invalid,
+}
+
+/// The window over the list.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "nothing here allocates, and there is one window at a time"
+)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PlanWindow {
+    /// A waypoint is being entered.
+    Entry {
+        /// The letters.
+        search: Search,
+        /// The cursor is in the dark half of its flashing.
+        is_dark: bool,
+        /// The waypoint that it has found.
+        found: Option<Found>,
+        /// The way straight to it.
+        way: Placed<Ahead>,
+        /// The lists of waypoints over the window, of which the highlighted one stands in it.
+        lists: Option<Submenu>,
+    },
+    /// Several waypoints have the identifier that was entered.
+    Duplicates {
+        /// These.
+        all: Duplicates,
+        /// The way to the one that is highlighted.
+        way: Placed<Ahead>,
+    },
+    /// Something is asked.
+    Question {
+        /// What it is.
+        what: PlanQuestion,
+        /// Whether the answer that does it is highlighted.
+        is_yes: bool,
+    },
+    /// The plan was not changed. The key that confirms closes it. Basis: assumed, as is that the key that
+    /// takes back does too.
+    Fault(PlanFault),
+    /// The other display has changed the plan meanwhile. It closes as a fault does.
+    Modified,
+}
+
+impl PlanWork {
+    /// The window over the list, if there is one, with the aircraft where `ground` has it, and how far the
+    /// north of the display lies to the east of true north there.
+    pub(crate) fn window(
+        &self,
+        ground: Placed<(Here, Option<Degrees>)>,
+        is_dark: bool,
+    ) -> Option<PlanWindow> {
+        let way = |to: Option<LatLon>| {
+            let straight = |(here, east)| to.map(|to| Ahead::straight(to, here, east));
+            ground.map(straight).transpose().unwrap_or_default()
+        };
+        let (what, is_yes) = match self.step {
+            Step::Nothing => return None,
+            Step::Entry(search, found) => {
+                return Some(PlanWindow::Entry {
+                    search,
+                    is_dark,
+                    found,
+                    way: way(found.map(|found| found.waypoint.at)),
+                    lists: None,
+                });
+            }
+            Step::Lists(lists) => {
+                let chosen = lists.chosen().copied();
+                return Some(PlanWindow::Entry {
+                    search: Search::whole(chosen.map(|chosen| chosen.ident)),
+                    is_dark: false,
+                    found: chosen.map(Found::alone),
+                    way: way(chosen.map(|chosen| chosen.at)),
+                    lists: Some(lists.shown),
+                });
+            }
+            Step::Duplicates(all) => {
+                let way = way(all.chosen().map(|chosen| chosen.at));
+                return Some(PlanWindow::Duplicates { all, way });
+            }
+            Step::Fault(fault) => return Some(PlanWindow::Fault(fault)),
+            Step::Modified => return Some(PlanWindow::Modified),
+            Step::Make(ident, is_yes) => (PlanQuestion::Make(ident), is_yes),
+            Step::Remove(_, ident, is_yes) => (PlanQuestion::Remove(ident), is_yes),
+            Step::Chosen(option, is_yes) => (PlanQuestion::Chosen(option), is_yes),
+        };
+        Some(PlanWindow::Question { what, is_yes })
+    }
+}

@@ -157,6 +157,16 @@ pub struct Found {
     pub has_others: bool,
 }
 
+impl Found {
+    /// The one that is meant, whoever else is called so.
+    pub(crate) const fn alone(waypoint: Waypoint) -> Self {
+        Self {
+            waypoint,
+            has_others: false,
+        }
+    }
+}
+
 /// Those that have one identifier, the nearest first.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Duplicates {

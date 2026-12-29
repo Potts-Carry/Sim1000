@@ -18,7 +18,7 @@ use super::waypoint_window::{self, ASKED, BOX, WINDOW};
 use crate::colours::{CYAN, WHITE};
 use crate::direct_to::{self, Places, TITLE};
 use crate::entry::LARGE_ROOM;
-use crate::plan_window;
+use crate::{plan_window, submenu};
 
 const LEFT: f32 = WINDOW.x + 23.5;
 const SMALL: Text = Text::new(FaceId::Regular, 12.0, WHITE);
@@ -109,6 +109,9 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &DirectWindow, units: Units)
         let region = pt(left, PLACES.waypoint.ident);
         let white = VALUE.coloured(WHITE).left();
         canvas.text_within(region, white, wide, &found.waypoint.region);
+    }
+    if let Some(lists) = &window.lists {
+        submenu::draw(canvas, waypoint_window::LISTS, lists);
     }
     if let Some(Over::Fault(why)) = window.over {
         plan_window::said(canvas, ASKED, &PlanWindow::Fault(why));
