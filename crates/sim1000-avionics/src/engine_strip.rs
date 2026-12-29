@@ -5,7 +5,7 @@
 //! The aircraft has one engine of four cylinders, two tanks, two buses and two batteries. What is
 //! built in and tells nothing has no value here and is crossed out; it is never left out.
 //!
-//! Not here yet: the range, and the messages to the crew.
+//! Not here yet: the range.
 
 use core::num::NonZeroU8;
 use core::time::Duration;
@@ -17,6 +17,7 @@ use avionics_base::readings::{
 };
 use avionics_base::time::Time;
 
+use crate::crew_alerts::causes::Watched;
 use crate::flight_plan::FlightPlan;
 use crate::gauges::{Gauge, GaugesError, OF_172S, Part, read};
 use crate::totalizer::Totalizer;
@@ -93,6 +94,8 @@ pub struct Counted {
     pub points: UserPoints,
     /// The active flight plan.
     pub(crate) plan: FlightPlan,
+    /// The crew alerts.
+    pub(crate) crew: Watched,
 }
 
 impl Default for Counted {
@@ -103,6 +106,7 @@ impl Default for Counted {
             utility: Utility::default(),
             points: UserPoints::NONE,
             plan: FlightPlan::NONE,
+            crew: Watched::default(),
         }
     }
 }
@@ -116,12 +120,14 @@ impl Counted {
             utility,
             points,
             plan,
+            crew,
         } = source;
         self.in_service = *in_service;
         self.fuel = *fuel;
         self.utility.clone_from(utility);
         self.points.clone_from(points);
         self.plan.clone_from(plan);
+        self.crew = *crew;
     }
 
     /// Counts from the instant `last` to `now`.
@@ -187,11 +193,6 @@ impl EngineStrip {
     ) -> Result<(), GaugesError> {
         let engine = engine(readings, now);
         let flow = engine.fuel_flow.valid();
-        let tank = |number: NonZeroU8| {
-            let its = heard(readings.tanks, |tank: &Tank| tank.tank == number, now);
-            let fuel = its.and_then(|tank| tank.fuel.valid());
-            pointer(fuel.map(|fuel| gallons(fuel.0)))
-        };
         let of_oil = engine.oil_temperature.valid();
         let Counted {
             in_service, fuel, ..
@@ -201,22 +202,18 @@ impl EngineStrip {
             page: self.page,
             speed: pointer(figure(engine.speed)),
             fuel_flow: pointer(flow.map(|flow| gallons(flow.0))),
-            oil_pressure: pointer(figure(engine.oil_pressure)),
+            oil_pressure: pointer(oil_pressure(readings, now)),
             oil_temperature: pointer(of_oil.map(fahrenheit)),
             exhaust: hottest(&cylinders),
             cylinders,
             selected: self.selected,
             peaks: self.peaks,
             is_alarming: false,
-            fuel: BOTH.map(tank),
+            fuel: self::fuel(readings, now).map(pointer),
             totalizer: flow.map(|_| [fuel.used(), fuel.remaining()].map(|gallons| gallons as f32)),
             in_service: *in_service,
             volts: volts(readings, now),
-            amperes: BOTH.map(|number| {
-                let is_it = |battery: &Battery| battery.battery == number;
-                let battery = heard(readings.batteries, is_it, now)?;
-                battery.current.valid().map(|amperes| amperes.0 as f32)
-            }),
+            amperes: amperes(readings, now),
         };
         self.flash(now)
     }
@@ -234,7 +231,7 @@ impl EngineStrip {
             (Gauge::FuelQuantity, right),
         ] {
             if let Some(at) = pointer.at {
-                let alarming = is_alarming(gauge, at)?;
+                let alarming = band(gauge, at)?.is_some();
                 pointer.is_dark = alarming && is_dark;
                 self.is_alarming |= alarming;
             }
@@ -322,22 +319,48 @@ pub(crate) fn hottest(cylinders: &OfCylinders<CylinderHeat>) -> Option<Hottest> 
     known.fold(None, hotter)
 }
 
-/// The volts of both buses. A bus tells them itself, but here they come through the unit that hears
-/// the sensors: when that has failed or is silent, they are not known here.
-fn volts(readings: &Readings<'_>, now: Time) -> [Option<f32>; 2] {
+/// The oil pressure in pounds on a square inch.
+pub(crate) fn oil_pressure(readings: &Readings<'_>, now: Time) -> Option<f32> {
+    figure(engine(readings, now).oil_pressure)
+}
+
+/// The gallons in the left and the right tank.
+pub(crate) fn fuel(readings: &Readings<'_>, now: Time) -> [Option<f32>; 2] {
+    BOTH.map(|number| {
+        let its = heard(readings.tanks, |tank: &Tank| tank.tank == number, now)?;
+        its.fuel.valid().map(|fuel| gallons(fuel.0))
+    })
+}
+
+/// The amperes into the main and the standby battery.
+pub(crate) fn amperes(readings: &Readings<'_>, now: Time) -> [Option<f32>; 2] {
+    BOTH.map(|number| {
+        let is_it = |battery: &Battery| battery.battery == number;
+        figure(heard(readings.batteries, is_it, now)?.current)
+    })
+}
+
+/// Whether the unit that hears the sensors works: it is there, not silent, and reports no fault of its own.
+pub(crate) fn hears_sensors(readings: &Readings<'_>, now: Time) -> bool {
     let fault = told(readings.faults, UnitKind::EngineInterface, FIRST.get(), now).fault;
     let silent = State::Failed(Failure::Silent);
     let hears = heard(readings.engines, |engine| engine.engine == FIRST, now)
         .is_some_and(|engine| engine.speed.state() != silent);
-    if !hears || fault.known() == Some(FaultKind::Hardware) {
+    hears && fault.known() != Some(FaultKind::Hardware)
+}
+
+/// The volts of the main and the essential bus. A bus tells them itself, but here they come through the
+/// unit that hears the sensors: when that has failed or is silent, they are not known here.
+pub(crate) fn volts(readings: &Readings<'_>, now: Time) -> [Option<f32>; 2] {
+    if !hears_sensors(readings, now) {
         return [None; 2];
     }
     BOTH.map(|number| figure(told(readings.buses, UnitKind::Bus, number.get(), now).volts))
 }
 
-/// Whether a value lies in a band of caution or warning, both ends of the band among it. Beyond the
+/// The band of caution or warning in which a value lies, both ends of the band among it. Beyond the
 /// scale it is what it is at its end, where the pointer stands.
-fn is_alarming(gauge: Gauge, at: f32) -> Result<bool, GaugesError> {
+pub(crate) fn band(gauge: Gauge, at: f32) -> Result<Option<Part>, GaugesError> {
     let mut at = at;
     for span in read(OF_172S)? {
         let span = span?;
@@ -346,11 +369,13 @@ fn is_alarming(gauge: Gauge, at: f32) -> Result<bool, GaugesError> {
         }
         match span.part {
             Part::Scale => at = at.clamp(span.from, span.to),
-            Part::Amber | Part::Red if (span.from..=span.to).contains(&at) => return Ok(true),
+            part @ (Part::Amber | Part::Red) if (span.from..=span.to).contains(&at) => {
+                return Ok(Some(part));
+            }
             _ => {}
         }
     }
-    Ok(false)
+    Ok(None)
 }
 
 #[cfg(test)]

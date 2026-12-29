@@ -77,6 +77,12 @@ AFC-379	the guide has this protection only while the autopilot is on and the sta
 AFC-382	follows from the preflight test and from AFC-215; no original describes the loss in flight for this system
 ADD-234	the name of the file has local time; the guide does not say which time the lines have
 ANN-331	the text is known from a figure; that it stands instead of the two others while both tanks are low is our reading
+ANN-332	the guide gives a warning for the red bands of both gauges, and its list of alerts has a text for the pressure only; that the high band causes the same alert is an inference
+ANN-333	the guide names both alerts and gives no limits (looked at 02177-03b, 02177-03a, 02177-02a, 00352-00n and 00907-00b); the numbers are those of a flight manual for the same type with separate instruments: its light for a low voltage and the sensor that takes the alternator off; which bus is measured is not said
+ANN-334	the guide gives an alert for each tank and no limit; about 5 gallons for more than 60 seconds is what a flight manual for the same type with separate instruments says, and there the amber band ends; that the end waits as long is ours, as fuel moves in its tank
+ANN-335	the guide names the alert and not its cause (looked at 02177-03b, 02177-03a, 02177-02a, 00352-00n and 00907-00b); that it tells of a battery that is used, and the amount, are ours
+ANN-336	the guide says that an alert is there until its cause is gone; the 5 seconds are ours and keep a value at its limit from ringing again and again; a voltage at the other limit is far from the first one, and both texts at once would contradict each other
+ANN-337	the guide says it of the alerts at the first power and not for how long that is; the sensors begin some seconds after the displays, and one that begins much later has something new to say; of a new flight, which only a simulator has, no guide says anything: it begins in an aircraft in another state, and the crew has not seen that come
 DBM-003	the table shows the text in a picture only; the meaning is our reading
 DBM-005	the guide says that data can be viewed until the disables date; that this text stands for that time is our reading
 WXR-111	the table says "Icing" where it describes these softkeys of the turbulence; read as turbulence

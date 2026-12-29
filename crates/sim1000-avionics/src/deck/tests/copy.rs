@@ -40,6 +40,9 @@ fn a_copy_has_every_part_of_the_deck() {
     deck.take_user_points(&points);
     deck.counted.plan.change(&two_points).unwrap();
     deck.counted.fuel.flow(10.0, Duration::from_secs(360));
+    let crew = &mut deck.counted.crew;
+    crew.follow([Time::START, now], &Readings::NONE, true)
+        .unwrap();
     deck.tuning.go_by(Source::Radio(Which::First));
     deck.pause();
 
@@ -59,8 +62,9 @@ fn a_copy_has_every_part_of_the_deck() {
         deck.counted.utility == new.counted.utility,
         deck.counted.points == new.counted.points,
         deck.counted.plan == new.counted.plan,
+        deck.counted.crew == new.counted.crew,
     ];
-    assert_eq!(same, [false; 14]);
+    assert_eq!(same, [false; 15]);
     assert!(*copy_of(&deck) == *deck);
     // What the copy had before goes.
     let mut other = copy_of(&deck);

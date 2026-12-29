@@ -14,6 +14,7 @@ pub mod alerts_window;
 mod altimeter;
 pub mod bearings;
 pub mod controls;
+pub mod crew_alerts;
 pub mod deck;
 pub mod direct_to;
 pub mod engine_strip;
