@@ -6,7 +6,7 @@ use super::*;
 
 impl Tried {
     fn open_menu(&mut self) {
-        self.work.open_menu(self.plan.navigation()).unwrap();
+        self.work.open_menu(self.plan.navigation(), true).unwrap();
     }
 
     fn chosen(&self) -> Option<&'static str> {
@@ -31,16 +31,21 @@ fn the_menu_offers_what_can_be_done_with_the_plan() {
         .filter(|option| option.is_available)
         .map(|option| option.label)
         .collect();
-    assert_eq!(there, ["Delete Flight Plan", "Invert Flight Plan"]);
+    let offered = [
+        "Delete Flight Plan",
+        "Store Flight Plan",
+        "Invert Flight Plan",
+    ];
+    assert_eq!(there, offered);
     assert_eq!(menu.options().count(), 18);
     // The knobs belong to it, and not to the list. Opened again it stays as it is.
-    tried.large(1);
+    tried.large(2);
     tried.open_menu();
     assert_eq!(
         (tried.chosen(), tried.at()),
         (Some("Invert Flight Plan"), String::from("AAAA"))
     );
-    tried.small(-1);
+    tried.small(-2);
     assert_eq!(tried.chosen(), Some("Delete Flight Plan"));
     // It closes alone.
     assert!(tried.clear());
@@ -78,7 +83,7 @@ fn the_plan_is_inverted_when_the_crew_confirms_it() {
     let there = ["AAAA", "ONE", "TWO", "BBBB"];
     let ask = |tried: &mut Tried| {
         tried.open_menu();
-        tried.large(1);
+        tried.large(2);
         tried.enter();
         assert_eq!((tried.work.menu(), tried.asks()), (None, question(true)));
     };

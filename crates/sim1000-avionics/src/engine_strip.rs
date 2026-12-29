@@ -105,6 +105,8 @@ pub struct Counted {
     pub setup: Setup,
     /// The active flight plan.
     pub(crate) plan: FlightPlan,
+    /// Whether there is a memory in which that can be stored.
+    pub(crate) can_store: bool,
     /// The crew alerts.
     pub(crate) crew: Watched,
     /// The faults that the units report, but for those that come with the readings.
@@ -151,6 +153,7 @@ impl Default for Counted {
             recent: Recent::default(),
             setup: Setup::default(),
             plan: FlightPlan::NONE,
+            can_store: false,
             crew: Watched::default(),
             faults: Faults::NONE,
         }
@@ -168,6 +171,7 @@ impl Counted {
             recent,
             setup,
             plan,
+            can_store,
             crew,
             faults,
         } = source;
@@ -178,6 +182,7 @@ impl Counted {
         self.recent = *recent;
         self.setup = *setup;
         self.plan.clone_from(plan);
+        self.can_store = *can_store;
         self.crew = *crew;
         self.faults = *faults;
     }

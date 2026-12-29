@@ -7,12 +7,14 @@ use avionics_base::time::Time;
 
 use super::{MultiFunctionUnit, USER_POINTS, UTILITY};
 use crate::around::Around;
+use crate::catalogue_page::CATALOGUE;
 use crate::deck::{DeckError, Given};
 use crate::engine_strip::Counted;
 use crate::load_frequency::{LoadWindow, Place};
 use crate::menu::Menu;
 use crate::plan_work::{ACTIVE_PLAN, PlanOption};
 use crate::setup_page::{Part, RESTORE};
+use crate::stored_plans::StoredPlans;
 use crate::unit::Act;
 use crate::user_page::{here, is_on_ground};
 use crate::utility::{Cursor, Reset};
@@ -57,9 +59,10 @@ impl MultiFunctionUnit {
         act: Act,
         given: Given<'_>,
         counted: &mut Counted,
+        stored: Option<&mut StoredPlans>,
     ) -> bool {
         match act {
-            Act::DirectTo => self.turn_direct(given, counted),
+            Act::DirectTo => self.turn_direct(given, counted, stored),
             Act::LargeFms(_) | Act::SmallFms(_) | Act::PushFms | Act::Enter | Act::Menu
                 if self.direct.is_open() =>
             {
@@ -76,12 +79,22 @@ impl MultiFunctionUnit {
 
     /// Opens the window with what the page has chosen, and closes one that is open. Basis of that: assumed, as on
     /// the flight display. What the page asks with its own menu or window goes, which is assumed too.
-    fn turn_direct(&mut self, given: Given<'_>, counted: &Counted) {
+    fn turn_direct(
+        &mut self,
+        given: Given<'_>,
+        counted: &Counted,
+        stored: Option<&mut StoredPlans>,
+    ) {
         if self.direct.is_open() {
             self.direct.close();
             return;
         }
-        let (leg, waypoint) = self.plan.selected(counted.plan.navigation());
+        let (leg, waypoint) = if self.is_stored() {
+            // Its legs are none of the active plan.
+            (None, self.selected_stored(given, stored))
+        } else {
+            self.plan.selected(counted.plan.navigation())
+        };
         let user = || self.user.point(&counted.points);
         let page = (self.shown.page == USER_POINTS).then(user).flatten();
         let page = waypoint
@@ -94,6 +107,7 @@ impl MultiFunctionUnit {
         self.user.drop_unconfirmed();
         self.waypoints.drop_unconfirmed();
         self.setup.drop_unconfirmed();
+        self.catalogue.drop_unconfirmed();
         self.direct.open(leg, page, &counted.plan, given.database);
     }
 
@@ -289,7 +303,7 @@ impl MultiFunctionUnit {
         counted: &Counted,
     ) -> Result<(), DeckError> {
         if self.shown.menu.is_none() {
-            let (group, page) = (self.shown.group.name(), self.shown.page);
+            let (group, page) = (self.shown.group.name(), self.menu_page());
             let navigation = counted.plan.navigation();
             let spot = self.plan.spot(navigation);
             let on_ground = is_on_ground(readings, now);
@@ -300,6 +314,9 @@ impl MultiFunctionUnit {
                         .offers(label, &counted.points, on_ground)
                         .is_some();
                 }
+                if page == CATALOGUE {
+                    return self.catalogue.offers(label, on_ground);
+                }
                 if self.waypoints.offers(label, &counted.plan)
                     || self.nearest.offers(label)
                     || self.system.offers(label)
@@ -309,12 +326,14 @@ impl MultiFunctionUnit {
                 let option = PlanOption::of(label, spot);
                 Reset::of(label).is_some()
                     || label == RESTORE
-                    || option.is_some_and(|option| option.is_available(navigation))
+                    || option
+                        .is_some_and(|option| option.is_available(navigation, counted.can_store))
             };
             self.shown.menu = Some(Menu::of(group, page, is_available)?);
             self.plan.drop_unconfirmed();
             self.waypoints.drop_unconfirmed();
             self.setup.drop_unconfirmed();
+            self.catalogue.drop_unconfirmed();
             self.turned = None;
         }
         Ok(())

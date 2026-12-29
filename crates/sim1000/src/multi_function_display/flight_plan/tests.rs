@@ -1,28 +1,45 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use sim_glass::Rgba8;
+use sim1000_avionics::catalogue_page::StoredPage;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::plan_list::{ActiveLines, Line, Stands};
+use sim1000_avionics::stored_plans::PlanName;
 
 use super::*;
-use crate::colours::MAGENTA;
+use crate::colours::{BLACK, MAGENTA};
 use crate::flight_display::flight_plan::tests::{heading, ident, point};
 use crate::scroll_bar::COLOUR as BAR_COLOUR;
 use crate::seen::{Seen, areas, right, texts};
 
 fn told(lines: [Option<Line>; PLAN_LINES], all: usize, active: Option<ActiveLines>) -> Vec<Seen> {
+    page(lines, all, active, None)
+}
+
+/// The same with this above the list.
+fn page(
+    lines: [Option<Line>; PLAN_LINES],
+    all: usize,
+    active: Option<ActiveLines>,
+    stored: Option<StoredPage>,
+) -> Vec<Seen> {
     let plan = PlanList {
-        ends: [ident("KMKC"), ident("KCOS")],
+        name: PlanName {
+            ends: [ident("KMKC"), ident("KCOS")],
+            ..PlanName::default()
+        },
         lines,
         above: 0,
         all,
         active,
+        on_name: None,
         cursor: None,
         window: None,
         menu: None,
     };
     let shown = MultiFunctionDisplay {
         plan: Some(plan),
+        stored,
         ..MultiFunctionDisplay::default()
     };
     let without = right(&MultiFunctionDisplay::default()).len();
@@ -99,4 +116,29 @@ fn the_scroll_bar_is_there_for_the_eleventh_line() {
         !areas(&seen, BAR_COLOUR).is_empty()
     };
     assert_eq!([PLAN_LINES, PLAN_LINES + 1].map(has_bar), [false, true]);
+}
+
+/// Of the row for this page the procedures and airways are missing.
+#[test]
+fn the_page_of_a_stored_plan_has_its_number_before_its_name() {
+    let mut lines = [None; PLAN_LINES];
+    lines[0] = heading("Origin", ident("KMKC"), None);
+    lines[1] = point("TOP", Stands::Ahead, Some(148), Some(7.6));
+    let stored = |is_lit| StoredPage {
+        number: 12,
+        is_lit,
+        question: None,
+        fault: None,
+    };
+    for is_lit in [true, false] {
+        let seen = page(lines, 2, None, Some(stored(is_lit)));
+        assert_eq!(all(&seen, WHITE)[0], "Stored Flight Plan");
+        assert_eq!(all(&seen, LABEL), [HINT, "DTK", "DIS", "ALT"]);
+        let cyan = all(&seen, CYAN);
+        assert!(cyan.contains(&"KMKC / KCOS".to_owned()));
+        assert_eq!(cyan.contains(&"12".to_owned()), !is_lit);
+        assert_eq!(all(&seen, BLACK).contains(&"12".to_owned()), is_lit);
+    }
+    // The number and its ground end before the name begins.
+    const { assert!(NUMBER.x + NUMBER.w < PLACES.name[0] && NUMBER.x > BOX.x) };
 }

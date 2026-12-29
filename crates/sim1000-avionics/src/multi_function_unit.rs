@@ -11,6 +11,7 @@ use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 
+use crate::catalogue_page::{self, CATALOGUE};
 use crate::data_bar::Sources;
 use crate::deck::{DeckError, Given};
 use crate::direct_to::DirectTo;
@@ -27,6 +28,7 @@ use crate::plan_work::{ACTIVATE, ACTIVE_PLAN, PlanOption, PlanWork};
 use crate::setup_page::{self, Moment, Part};
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, TOP};
+use crate::stored_plans::StoredPlans;
 use crate::system_page;
 use crate::totalizer::Entry;
 use crate::tuning::Tuning;
@@ -90,6 +92,8 @@ pub struct MultiFunctionUnit {
     plan: PlanWork,
     /// How its page shows the plan.
     view: PlanView,
+    /// What it does on the page with the stored ones.
+    catalogue: catalogue_page::Work,
     /// The window for a direct course, over whichever page is open.
     direct: DirectTo,
     /// The frequency that the crew has just loaded, and into which field, until the deck takes it.
@@ -116,6 +120,7 @@ impl MultiFunctionUnit {
             system: system_page::Work::default(),
             plan: PlanWork::default(),
             view: PlanView::default(),
+            catalogue: catalogue_page::Work::default(),
             direct: DirectTo::default(),
             loaded: None,
             before_plan: None,
@@ -149,7 +154,7 @@ impl MultiFunctionUnit {
             database: &EmptyNavDb,
         };
         for act in acts {
-            went = went.and(self.work_one(act, given, counted));
+            went = went.and(self.work_one(act, given, counted, None));
         }
         self.finish_step(now, readings, counted, went)
     }
@@ -167,17 +172,41 @@ impl MultiFunctionUnit {
         act: Act,
         given: Given<'_>,
         counted: &mut Counted,
+        mut stored: Option<&mut StoredPlans>,
     ) -> Result<(), DeckError> {
-        let Given { now, readings, .. } = given;
+        let now = given.now;
         let north = counted.setup.units.north;
         // The act before may have opened the page.
         self.waypoints
             .follow(self.shown.title, given, &counted.plan, north);
         self.nearest.follow(self.shown.title, given, counted);
         self.system.follow(given);
-        if self.work_load(act, now) || self.work_direct(act, given, counted) {
+        if !self.plan.is_working() {
+            // On the page with a stored plan it goes by the changes of that one.
+            self.plan.notice(&counted.plan);
+        }
+        if self.work_load(act, now) || self.work_direct(act, given, counted, stored.as_deref_mut())
+        {
             return Ok(());
         }
+        let is_done = self.work_catalogue(act, given, counted, stored.as_deref_mut())?;
+        let went = if is_done {
+            Ok(())
+        } else {
+            self.work_page(act, given, counted, stored.as_deref_mut())
+        };
+        went.and(self.open_stored(now, counted, stored))
+    }
+
+    /// Does on any page what the hand does there.
+    fn work_page(
+        &mut self,
+        act: Act,
+        given: Given<'_>,
+        counted: &mut Counted,
+        stored: Option<&mut StoredPlans>,
+    ) -> Result<(), DeckError> {
+        let Given { now, readings, .. } = given;
         match act {
             Act::Softkey(slot) => self.press(slot, now, counted),
             Act::LargeFms(clicks) => self.turn_large(clicks, given, counted),
@@ -197,6 +226,7 @@ impl MultiFunctionUnit {
             }
             Act::Enter => {
                 self.enter(given, counted);
+                self.store_plan(counted, stored);
                 Ok(())
             }
             Act::FlightPlan => self.turn_plan(now),
@@ -280,10 +310,19 @@ impl MultiFunctionUnit {
         self.nearest.go_to(key.label);
         self.system.work(key.label);
         self.view.press(key.label);
+        if self.is_catalogue() && self.catalogue.choose(key.label, false) {
+            self.shown.menu = None;
+            self.plan.drop_unconfirmed();
+        }
         match key.label {
             NEXT_CYLINDER => self.leaning.select_next(self.shown.engine.selected),
             ASSISTANCE => self.leaning.turn_assistance(),
             DEFAULTS_KEY => self.setup.ask(),
+            NEW_POINT if self.is_stored() && self.is_catalogue() => {
+                self.shown.menu = None;
+                self.catalogue.drop_unconfirmed();
+                self.plan.begin();
+            }
             ACTIVATE_KEY => {
                 if let Some(option) = self.activation(counted.plan.navigation()) {
                     self.shown.menu = None;
@@ -314,7 +353,13 @@ impl MultiFunctionUnit {
     fn activation(&self, navigation: &Navigation) -> Option<PlanOption> {
         let is_free = self.shown.page == ACTIVE_PLAN && !self.direct.is_open();
         let spot = self.plan.spot(navigation).filter(|_| is_free);
-        PlanOption::of(ACTIVATE, spot).filter(|option| option.is_available(navigation))
+        PlanOption::of(ACTIVATE, spot).filter(|option| option.is_available(navigation, false))
+    }
+
+    /// Whether the softkeys are for the page with the stored plans. None of them does what needs the aircraft on
+    /// the ground.
+    fn is_catalogue(&self) -> bool {
+        self.shown.page == CATALOGUE && !self.direct.is_open()
     }
 
     /// How a key stands while the plan is flown like this.
@@ -334,6 +379,10 @@ impl MultiFunctionUnit {
             (label, _) if self.system.has(label).is_some() => KeyState::Ready,
             (label, _) if self.view.has(label) == Some(true) => KeyState::On,
             (label, _) if self.view.has(label).is_some() => KeyState::Ready,
+            (NEW_POINT, _) if self.is_stored() && self.is_catalogue() => KeyState::Ready,
+            (label, _) if self.is_catalogue() && self.catalogue.offers(label, false) => {
+                KeyState::Ready
+            }
             (ACTIVATE_KEY, _) if self.activation(navigation).is_some() => KeyState::Ready,
             (label, _) if Part::title_of(label) == Some(self.shown.title) => KeyState::On,
             (label, _) if Part::title_of(label).is_some() => KeyState::Ready,
@@ -394,13 +443,16 @@ impl MultiFunctionUnit {
         self.shown.nearest = self.nearest.page(now);
         self.system.follow(given);
         self.shown.system = self.system.page(given, counted.faults);
-        // The menu closes too, or it would stand over the window. Basis: assumed.
-        if self.plan.notice(&counted.plan) {
-            self.shown.menu = None;
+        // The other page with a plan is shown with the memory from which that comes.
+        if !self.is_stored() {
+            // The menu closes too, or it would stand over the window. Basis: assumed.
+            if self.plan.notice(&counted.plan) {
+                self.shown.menu = None;
+            }
+            self.plan.renew(given.index(&counted.points, &counted.plan));
+            let list = || PlanList::now((&counted.plan, counted), readings, now, &self.plan);
+            self.shown.plan = (self.shown.page == ACTIVE_PLAN).then(list);
         }
-        self.plan.renew(given.index(&counted.points, &counted.plan));
-        let list = || PlanList::now(counted, readings, now, &self.plan);
-        self.shown.plan = (self.shown.page == ACTIVE_PLAN).then(list);
         let sources = Sources {
             now,
             readings,
@@ -408,6 +460,7 @@ impl MultiFunctionUnit {
             engine: &self.shown.engine,
         };
         let list = self.shown.plan.as_mut();
+        let list = list.filter(|_| self.shown.page == ACTIVE_PLAN);
         self.shown.plan_columns = list.and_then(|list| self.view.show(list, &sources));
         let ground = counted.plan.whereabouts(now, readings);
         let direct = &self.direct;
@@ -444,7 +497,11 @@ const fn is_installed(_option: &str) -> bool {
     false
 }
 
+mod catalogue;
 mod hands;
 mod paging;
+mod stored_page;
 #[cfg(test)]
 mod tests;
+
+use stored_page::NEW_POINT;

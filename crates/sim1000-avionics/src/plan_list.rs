@@ -16,8 +16,10 @@ use crate::dead_reckoning::Placed;
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_plan::{FlightPlan, Navigation, Variation};
 use crate::menu::Menu;
+use crate::plan_comment::CommentEntry;
 use crate::plan_work::{PlanWindow, PlanWork, Spot};
 use crate::setup::North;
+use crate::stored_plans::PlanName;
 
 /// How the leg to a point is flown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -76,8 +78,8 @@ pub struct ActiveLines {
 /// The part of the list that a display with room for so many `LINES` shows.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PlanList<const LINES: usize> {
-    /// The airports where the plan begins and ends, by which it is called.
-    pub ends: [Option<Ident>; 2],
+    /// What the plan is called: the active one by the airports where it begins and ends.
+    pub name: PlanName,
     /// The lines from the top. Below a list that is shorter there is nothing.
     pub lines: [Option<Line>; LINES],
     /// How many lines are above the first of them.
@@ -86,12 +88,23 @@ pub struct PlanList<const LINES: usize> {
     pub all: usize,
     /// The active leg. Its lines are counted from the first of the list, and need not be among those shown.
     pub active: Option<ActiveLines>,
-    /// The cursor, while it is on. Its line is among those shown.
+    /// The cursor, while it stands on the name.
+    pub on_name: Option<NameCursor>,
+    /// The cursor, while it stands in the list. Its line is among those shown.
     pub cursor: Option<ListCursor>,
     /// What the crew enters or is asked over the list.
     pub window: Option<PlanWindow>,
     /// The menu, on the flight display. It stands in the place of the list.
     pub menu: Option<Menu>,
+}
+
+/// The cursor on the name of the plan.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NameCursor {
+    /// The comment that is being written. Without one the cursor stands on the whole name.
+    pub entry: Option<CommentEntry>,
+    /// It is in the dark half of its flashing.
+    pub is_dark: bool,
 }
 
 /// The cursor of the list.
@@ -174,9 +187,9 @@ fn from_north(true_deg: f64, east_deg: f64) -> Option<u16> {
 }
 
 impl<const LINES: usize> PlanList<LINES> {
-    /// The list at `now`, by what the sensors say, with what the crew does there.
+    /// The list of `plan` at `now`, by what the sensors say, with what the crew does there.
     pub(crate) fn now(
-        counted: &Counted,
+        (plan, counted): (&FlightPlan, &Counted),
         readings: &Readings<'_>,
         now: Time,
         work: &PlanWork,
@@ -185,12 +198,17 @@ impl<const LINES: usize> PlanList<LINES> {
         let ground = counted.plan.whereabouts(now, readings);
         let ground = ground.map(|ground| ground.seen_from(north));
         let here = ground.map(|ground| ground.here());
-        let (cursor, is_dark) = (work.spot(counted.plan.navigation()), is_dark(now));
+        let (cursor, is_dark) = (work.spot(plan.navigation()), is_dark(now));
+        let on_name = (cursor == Some(Spot::Comment)).then(|| NameCursor {
+            entry: work.comment(),
+            is_dark,
+        });
         let with_north = ground.map(|ground| (ground.here(), ground.east.valid()));
         Self {
             window: work.window(with_north, is_dark),
             menu: work.menu(),
-            ..Self::of(&counted.plan, north, here, cursor, is_dark)
+            on_name,
+            ..Self::of(plan, north, here, cursor, is_dark)
         }
     }
 
@@ -206,6 +224,7 @@ impl<const LINES: usize> PlanList<LINES> {
     ) -> Self {
         let navigation = plan.navigation();
         let variation = north.everywhere(plan.variation);
+        let comment = *plan.comment();
         let plan = navigation.plan();
         let line_of = |place: usize| kinds(navigation).position(|kind| kind == Kind::Leg(place));
         let active = navigation.active_place().and_then(|place| {
@@ -242,11 +261,15 @@ impl<const LINES: usize> PlanList<LINES> {
         }
         let ends = [plan.origin(), plan.destination()];
         Self {
-            ends: ends.map(|end| end.map(|end| end.airport.ident)),
+            name: PlanName {
+                comment,
+                ends: ends.map(|end| end.map(|end| end.airport.ident)),
+            },
             lines,
             above,
             all,
             active,
+            on_name: None,
             cursor,
             window: None,
             menu: None,

@@ -87,7 +87,7 @@ fn a_leg_that_is_activated_twice_keeps_its_course_and_its_bar() {
 fn a_plan_that_is_turned_round_has_its_course_and_its_bar() {
     for on in [Display::Flight, Display::MultiFunction] {
         let mut flight = opened_on(on);
-        let turned = [Act::Menu, Act::LargeFms(1), Act::Enter, Act::Enter];
+        let turned = [Act::Menu, Act::LargeFms(2), Act::Enter, Act::Enter];
         flight.work_on(on, &turned);
         assert_eq!(flight.goal(), "TWO", "{on:?}");
         let course = course(&flight);

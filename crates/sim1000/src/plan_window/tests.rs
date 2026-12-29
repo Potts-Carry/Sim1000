@@ -13,6 +13,7 @@ use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_list::PlanList;
 use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::stored_plans::PlanName;
 use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_page::Entry;
 use sim1000_avionics::user_points::{Comment, UserPoint, UserPoints};
@@ -49,11 +50,15 @@ fn activate() -> PlanOption {
 /// An empty list with this window over it.
 fn none<const LINES: usize>(window: PlanWindow) -> PlanList<LINES> {
     PlanList {
-        ends: [None, None],
+        name: PlanName {
+            ends: [None, None],
+            ..PlanName::default()
+        },
         lines: [None; LINES],
         above: 0,
         all: 0,
         active: None,
+        on_name: None,
         cursor: None,
         window: Some(window),
         menu: None,

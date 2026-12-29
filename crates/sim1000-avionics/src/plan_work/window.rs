@@ -10,6 +10,7 @@ use avionics_plan::Here;
 use super::{PlanOption, PlanWork, Step};
 use crate::dead_reckoning::Placed;
 use crate::navigation_status::Ahead;
+use crate::stored_plans::StoredFault;
 use crate::submenu::Submenu;
 use crate::waypoint::{Duplicates, Found, Search};
 
@@ -29,6 +30,8 @@ pub enum PlanQuestion {
 pub enum PlanFault {
     /// It has as many points as it can have.
     Full,
+    /// It cannot be stored, as every place for a stored plan has one.
+    NoFreePlace,
     /// All 1,000 user waypoint places are already taken.
     UserPointsFull,
     /// A user waypoint with that identifier already exists.
@@ -40,6 +43,15 @@ pub enum PlanFault {
     /// The plan does not allow it. The guide says so of a point that cannot be taken out; that it goes
     /// for one that cannot be put in too is assumed.
     Invalid,
+}
+
+impl From<StoredFault> for PlanFault {
+    fn from(fault: StoredFault) -> Self {
+        match fault {
+            StoredFault::Full => Self::NoFreePlace,
+            StoredFault::Invalid => Self::Invalid,
+        }
+    }
 }
 
 /// The window over the list.
@@ -96,7 +108,8 @@ impl PlanWork {
             ground.map(straight).transpose().unwrap_or_default()
         };
         let (what, is_yes) = match self.step {
-            Step::Nothing => return None,
+            // The comment is written where the name stands.
+            Step::Nothing | Step::Comment(_) => return None,
             Step::Entry(search, found) => {
                 return Some(PlanWindow::Entry {
                     search,

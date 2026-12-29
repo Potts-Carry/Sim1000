@@ -1,12 +1,13 @@
 # The softkeys, one on a line: every level of the flight display, and of the multi-function display
-# those of the navigation map page, of that with the active flight plan, of two with the nearest waypoints, those of
-# the pages for the setup and for the state of the system, and the two of every page. Of the two in slot 6 of that one
-# is there: the page says which. That with the sign of the direct-to beside `VNV` in slot 8 of the
-# flight plan is not there yet. A slot without a line is blank.
+# those of the navigation map page, of that with the active flight plan and of the two with the stored ones, of two
+# with the nearest waypoints, those of the pages for the setup and for the state of the system, and the two of every
+# page. Of the two in slot 6 of that one is there: the page says which. That with the sign of the direct-to beside
+# `VNV` in slot 8 of the flight plan is not there yet. A slot without a line is blank.
 # rows: the requirements that name the key, its own first. display, page, level: where the key is; `-`
 # stands for any. The pages of the flight display are Normal and Reversion, in which either display
 # shows it with the engine strip; those of the multi-function display have the group and the name of
-# pages.tsv, whatever title they show. A page begins with the level `Top`. slot: 1 at the left to 12.
+# pages.tsv, whatever title they show; that with one stored flight plan has its title, as its keys are
+# others. A page begins with the level `Top`. slot: 1 at the left to 12.
 # label: at rest; OBS reads SUSP too, Alerts also Message, WARNING or CAUTION, and ADF/DME leaves out
 # what is not installed. kind: `switch` is on or off, `choice` steps through `choices`, `level` opens
 # the level in `to`, `do` is any other. A key whose own level stands in `to` is highlighted. Without
@@ -99,7 +100,7 @@ SYS-213 SYS-444 EIS-002	MFD	-	Top	1	Engine	level	Engine	-	-	-
 SYS-227 MAP-081	MFD	Map - Navigation Map	Top	3	Map Opt	level	Map Opt	-	-	-
 SYS-238 MAP-008 MAP-081 MAP-195 ADD-019 MAP-200	MFD	Map - Navigation Map	Top	10	Detail	choice	-	All/3/2/1	-	-
 SYS-239 SYS-303 MAP-081 ADD-069	MFD	Map - Navigation Map	Top	11	Charts	level	Charts	-	bar	-
-SYS-257 SYS-443 MAP-081 ADD-256 ADD-257	MFD	-	Top	12	Checklist	do	-	-	-	-
+SYS-257 SYS-443 MAP-081 FPL-063 FPL-214 ADD-256 ADD-257	MFD	-	Top	12	Checklist	do	-	-	-	-
 SYS-311	MFD	Aux - System Setup 1/2	Top	6	Setup 1	switch	-	-	bar	-
 SYS-311	MFD	Aux - System Setup 1/2	Top	7	Setup 2	switch	-	-	bar	-
 SYS-330	MFD	Aux - System Setup 1/2	Top	8	Import	do	-	-	-	-
@@ -191,3 +192,18 @@ FPL-062 FPL-230	MFD	FPL - Active Flight Plan	View	6	Narrow	switch	-	-	bar	-
 FPL-062 FPL-230	MFD	FPL - Active Flight Plan	View	8	Leg-Leg	switch	-	-	bar	-
 FPL-062 FPL-230	MFD	FPL - Active Flight Plan	View	9	CUM	switch	-	-	bar	-
 FPL-062 FPL-230	MFD	FPL - Active Flight Plan	View	11	Back	level	Top	-	-	-
+FPL-063	MFD	FPL - Flight Plan Catalog	Top	3	Map Opt	do	-	-	-	-
+FPL-063 FPL-083	MFD	FPL - Flight Plan Catalog	Top	4	New	do	-	-	-	-
+FPL-063 FPL-215	MFD	FPL - Flight Plan Catalog	Top	5	Activate	do	-	-	-	-
+FPL-063 FPL-201	MFD	FPL - Flight Plan Catalog	Top	6	Invert	do	-	-	-	-
+FPL-063 FPL-093	MFD	FPL - Flight Plan Catalog	Top	7	Edit	do	-	-	-	-
+FPL-063 FPL-216	MFD	FPL - Flight Plan Catalog	Top	8	Copy	do	-	-	-	-
+FPL-063 FPL-217	MFD	FPL - Flight Plan Catalog	Top	9	Delete	do	-	-	-	-
+FPL-063 FPL-181	MFD	FPL - Flight Plan Catalog	Top	10	Import	do	-	-	-	-
+FPL-063 FPL-184	MFD	FPL - Flight Plan Catalog	Top	11	Export	do	-	-	-	-
+FPL-214	MFD	FPL - Stored Flight Plan	Top	3	Map Opt	do	-	-	-	-
+FPL-214	MFD	FPL - Stored Flight Plan	Top	4	New WPT	do	-	-	-	-
+FPL-214	MFD	FPL - Stored Flight Plan	Top	6	LD DP	do	-	-	-	-
+FPL-214	MFD	FPL - Stored Flight Plan	Top	7	LD STAR	do	-	-	-	-
+FPL-214	MFD	FPL - Stored Flight Plan	Top	8	LD APR	do	-	-	-	-
+FPL-214	MFD	FPL - Stored Flight Plan	Top	10	Activate	do	-	-	-	-

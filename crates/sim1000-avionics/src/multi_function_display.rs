@@ -4,6 +4,7 @@
 //!
 //! As with the flight display, its unit works this out, and whoever draws the screen has this alone.
 
+use crate::catalogue_page::{CataloguePage, StoredPage};
 use crate::data_bar::{Datum, FIELDS};
 use crate::dead_reckoning::Placed;
 use crate::direct_to::DirectWindow;
@@ -58,6 +59,10 @@ pub struct MultiFunctionDisplay {
     pub plan: Option<PlanList<PLAN_LINES>>,
     /// What stands beside its lines while its page is wide.
     pub plan_columns: Option<Columns>,
+    /// What stands on the page with the stored flight plans, while that is open.
+    pub catalogue: Option<CataloguePage>,
+    /// What stands above the [list](Self::plan) while one of them is open.
+    pub stored: Option<StoredPage>,
     /// What stands on the page with the waypoints of the crew, while that is open.
     pub user: Option<UserPage>,
     /// What stands on a page with a waypoint of the database, while one is open.
@@ -95,6 +100,8 @@ impl Default for MultiFunctionDisplay {
             utility: None,
             plan: None,
             plan_columns: None,
+            catalogue: None,
+            stored: None,
             user: None,
             waypoint: None,
             nearest: None,

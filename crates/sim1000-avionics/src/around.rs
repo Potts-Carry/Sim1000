@@ -18,6 +18,8 @@ use crate::waypoint::Index;
 pub(crate) struct Around<'a> {
     pub(crate) points: &'a mut UserPoints,
     pub(crate) plan: &'a mut FlightPlan,
+    /// Whether it is the one that is flown, and not a stored one.
+    pub(crate) is_flown: bool,
     /// The waypoints that the crew has taken last.
     pub(crate) recent: &'a mut Recent,
     pub(crate) database: &'a dyn NavDb,
@@ -36,6 +38,7 @@ impl<'a> Around<'a> {
         Self {
             points: &mut counted.points,
             plan: &mut counted.plan,
+            is_flown: true,
             recent: &mut counted.recent,
             database: given.database,
             here: ground.here(),

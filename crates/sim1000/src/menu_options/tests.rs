@@ -5,6 +5,7 @@ use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::menu::MenuOption;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::plan_list::PlanList;
+use sim1000_avionics::stored_plans::PlanName;
 
 use super::*;
 use crate::scroll_bar::COLOUR;
@@ -30,11 +31,15 @@ fn menu(count: usize, available: &[usize], highlighted: usize) -> Menu {
 /// The menu on the flight display, over an empty plan, and on the other one.
 fn both(menu: Menu) -> [Vec<Seen>; 2] {
     let plan = PlanList {
-        ends: [None, None],
+        name: PlanName {
+            ends: [None, None],
+            ..PlanName::default()
+        },
         lines: [None; sim1000_avionics::flight_display::PLAN_LINES],
         above: 0,
         all: 0,
         active: None,
+        on_name: None,
         cursor: None,
         window: None,
         menu: Some(menu),

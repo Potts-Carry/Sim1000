@@ -60,10 +60,13 @@ impl MultiFunctionUnit {
             self.cursor = None;
             self.user.leave();
             self.plan.leave();
+            self.catalogue.leave();
         }
         if self.shown.title != to.title {
             self.setup.leave();
             self.system.turn_to(to.title);
+            self.plan.leave();
+            self.catalogue.drop_unconfirmed();
         }
         if self.shown.group != Group::FlightPlan && to.group == Group::FlightPlan {
             self.before_plan = self.first_title(self.shown.group, self.shown.page)?;
@@ -71,8 +74,13 @@ impl MultiFunctionUnit {
         self.shown.group = to.group;
         self.shown.page = to.page;
         self.shown.title = to.title;
-        self.levels
-            .turn_to(page_with_keys(to.group.name(), to.page)?, now);
+        // A title of its own can have softkeys of its own.
+        let group = to.group.name();
+        let keys = match page_with_keys(group, to.title)? {
+            none if none == to.title => page_with_keys(group, to.page)?,
+            keys => keys,
+        };
+        self.levels.turn_to(keys, now);
         Ok(())
     }
 

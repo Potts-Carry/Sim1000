@@ -1,0 +1,310 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The flight plans that the crew has stored.
+//!
+//! They lie outside of the [deck](crate::deck::Deck), and whoever hosts it lends them to each step: a deck is
+//! copied whenever a flight may be taken back, and these are larger than it by far. So a flight that is taken back
+//! does not take them back. A step works on one of them, or looks through all places once.
+//!
+//! Not here yet: the procedures of a plan, a file that outlives the host, and the points that a new database no
+//! longer has.
+
+use avionics_base::memory::{Ident, Name};
+use avionics_plan::{
+    Catalogue, CatalogueRefusal, MemoryShelf, NoSuchPlace, Numbers, Plan, Shelf, StoredAltitude,
+    StoredPlan, UnitNumber,
+};
+
+use crate::flight_plan::{FlightPlan, LEGS, RULES, STORED_NUMBERS, Variation};
+pub use crate::plan_comment::PlanComment;
+
+/// How many of them there can be.
+pub const PLANS: usize = 99;
+
+/// What a plan is called.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PlanName {
+    /// What the crew has written. It is empty where the crew has written nothing.
+    pub comment: PlanComment,
+    /// Where the plan begins and ends, by which it is called then: its airports, and without them its first and
+    /// its last point. That the points stand in is assumed.
+    pub ends: [Option<Ident>; 2],
+}
+
+impl PlanName {
+    fn of(stored: &StoredPlan<LEGS>) -> Self {
+        let points = stored.legs.items();
+        let first = points.first().map(|leg| leg.point.ident);
+        // A plan with one point ends nowhere.
+        let has_way = points.len() > 1 || stored.origin.is_some();
+        let last = points.last().map(|leg| leg.point.ident);
+        let [from, to] = [&stored.origin, &stored.destination];
+        let [from, to] = [from, to].map(|end| end.as_ref().map(|end| end.airport.ident));
+        Self {
+            comment: PlanComment::new(&stored.name).unwrap_or_default(),
+            ends: [from.or(first), to.or(last.filter(|_| has_way))],
+        }
+    }
+}
+
+/// What there is to tell of a plan.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct PlanInfo {
+    /// Where it begins and ends, as in its [name](PlanName::ends).
+    pub ends: [Option<Ident>; 2],
+    /// How long the way along it is, in nautical miles. None where that is not known of every leg.
+    pub nm: Option<f64>,
+}
+
+/// Why nothing was stored or changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StoredFault {
+    /// Every place has a plan.
+    Full,
+    /// There is no plan at that place, or nothing in the one that is to be stored.
+    Invalid,
+}
+
+impl From<CatalogueRefusal<NoSuchPlace>> for StoredFault {
+    fn from(refusal: CatalogueRefusal<NoSuchPlace>) -> Self {
+        match refusal {
+            CatalogueRefusal::Full => Self::Full,
+            CatalogueRefusal::NothingThere
+            | CatalogueRefusal::Plan(_)
+            | CatalogueRefusal::Fault(NoSuchPlace) => Self::Invalid,
+        }
+    }
+}
+
+/// The one that the crew looks at and changes on the page for that.
+#[derive(Debug, PartialEq)]
+struct Opened {
+    /// It is changed as the active one is, and nobody flies it.
+    plan: FlightPlan,
+    place: usize,
+    /// It is stored there. A blank one is not until it has a point.
+    is_there: bool,
+    /// How often one was opened.
+    number: u32,
+    /// Up to which of its changes it is stored.
+    written: u32,
+}
+
+/// The places for them, counted from zero. They are large, more than a megabyte: keep them behind a pointer.
+#[derive(Debug, PartialEq)]
+pub struct StoredPlans {
+    shelf: MemoryShelf<PLANS, LEGS>,
+    /// What the plan at each place is called. None: it is free.
+    names: [Option<PlanName>; PLANS],
+    /// How often something was stored, changed or deleted here.
+    changes: u32,
+    /// The plan on its way to the shelf or back.
+    lent: StoredPlan<LEGS>,
+    /// The same with its legs.
+    plan: Plan<LEGS>,
+    opened: Opened,
+}
+
+impl Default for StoredPlans {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl StoredPlans {
+    /// Every place is free.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            shelf: MemoryShelf::new(),
+            names: [None; PLANS],
+            changes: 0,
+            lent: StoredPlan::new(),
+            plan: Plan::new(RULES),
+            opened: Opened {
+                plan: FlightPlan::NONE,
+                place: 0,
+                is_there: false,
+                number: 0,
+                written: 0,
+            },
+        }
+    }
+
+    /// What the plan at `place` is called. None: there is none.
+    #[must_use]
+    pub fn name(&self, place: usize) -> Option<&PlanName> {
+        self.names.get(place)?.as_ref()
+    }
+
+    /// How many there are.
+    #[must_use]
+    pub fn used(&self) -> usize {
+        self.names.iter().flatten().count()
+    }
+
+    /// How often something was stored, changed or deleted. It begins again after the last number.
+    pub(crate) const fn changes(&self) -> u32 {
+        self.changes
+    }
+
+    /// What there is to tell of the plan at `place`. None: there is none.
+    pub(crate) fn info(&mut self, place: usize) -> Option<PlanInfo> {
+        let ends = self.name(place)?.ends;
+        // Nobody keeps the numbers of its legs.
+        let mut numbers = Numbers::of(UnitNumber::ONLY);
+        let mut catalogue = Catalogue::on(&mut self.shelf, &mut self.lent);
+        let opened = catalogue.open(place, &mut self.plan, &mut numbers);
+        let way = self.plan.distance(self.plan.to_landing());
+        let nm = opened.ok().filter(|()| way.is_whole).map(|()| way.nm);
+        Some(PlanInfo { ends, nm })
+    }
+
+    /// The first place without a plan.
+    pub(crate) fn free(&self) -> Option<usize> {
+        self.names.iter().position(Option::is_none)
+    }
+
+    /// The plan at `place`, or what it is when it is turned round, to be flown. Its legs get these `numbers`. The
+    /// one that is stored stays as it is.
+    pub(crate) fn take_out(
+        &mut self,
+        place: usize,
+        numbers: &mut Numbers,
+        is_turned: bool,
+    ) -> Result<&Plan<LEGS>, StoredFault> {
+        let mut catalogue = Catalogue::on(&mut self.shelf, &mut self.lent);
+        catalogue.open(place, &mut self.plan, numbers)?;
+        if is_turned {
+            self.plan.invert().map_err(|_| StoredFault::Invalid)?;
+        }
+        Ok(&self.plan)
+    }
+
+    /// Stores the plan at `place` a second time, at the first free one. Which place that is.
+    pub(crate) fn copy(&mut self, place: usize) -> Result<usize, StoredFault> {
+        let to = Catalogue::on(&mut self.shelf, &mut self.lent).copy(place)?;
+        self.settle(to)?;
+        Ok(to)
+    }
+
+    /// Stores `plan` at the first free place, with what the crew has written about it. Which place that is.
+    pub(crate) fn store(&mut self, plan: &FlightPlan) -> Result<usize, StoredFault> {
+        // A comment is shorter than a name can be.
+        let name = Name::new(plan.comment()).unwrap_or_default();
+        let plan = plan.navigation().plan();
+        let place = Catalogue::on(&mut self.shelf, &mut self.lent).store(plan, name)?;
+        self.settle(place)?;
+        Ok(place)
+    }
+
+    /// Deletes the plan at `place`. The others keep their places.
+    pub(crate) fn delete(&mut self, place: usize) -> Result<(), StoredFault> {
+        Catalogue::on(&mut self.shelf, &mut self.lent).remove(place)?;
+        self.note(place, None);
+        Ok(())
+    }
+
+    /// Deletes all of them.
+    pub(crate) fn delete_all(&mut self) {
+        for place in 0..PLANS {
+            // Where none is there is nothing to delete.
+            self.delete(place).ok();
+        }
+    }
+
+    /// Opens the plan at `place`, or a blank one where there is none, whose courses are told by this `variation`.
+    /// The number by which it is known until another one is opened.
+    pub(crate) fn open(&mut self, place: usize, variation: Variation) -> Result<u32, StoredFault> {
+        let is_there = self.name(place).is_some();
+        if is_there {
+            self.take_out(place, &mut STORED_NUMBERS.clone(), false)?;
+        }
+        let comment = self.name(place).map(|name| name.comment);
+        let opened = &mut self.opened;
+        let taken = opened
+            .plan
+            .take(is_there.then_some(&self.plan), comment.unwrap_or_default());
+        taken.map_err(|_| StoredFault::Invalid)?;
+        opened.plan.variation = variation;
+        (opened.place, opened.is_there) = (place, is_there);
+        opened.written = opened.plan.changes();
+        opened.number = opened.number.wrapping_add(1);
+        Ok(opened.number)
+    }
+
+    /// The plan that was opened with this `number`. None: another one was opened since.
+    pub(crate) fn opened(&mut self, number: u32) -> Option<&mut FlightPlan> {
+        (self.opened.number == number).then_some(&mut self.opened.plan)
+    }
+
+    /// Its place, and what it is called there. A blank one has no name.
+    pub(crate) fn opened_at(&self) -> (usize, Option<&PlanName>) {
+        let Opened {
+            place, is_there, ..
+        } = self.opened;
+        (place, self.name(place).filter(|_| is_there))
+    }
+
+    /// Stores what the crew has changed in it. Without a point it has no place any more, and a blank one goes to the
+    /// next free place if another plan was stored at its own meanwhile. Where none is free it stays blank.
+    pub(crate) fn write_opened(&mut self) -> Result<(), StoredFault> {
+        let changes = self.opened.plan.changes();
+        if self.opened.written == changes {
+            return Ok(());
+        }
+        self.opened.written = changes;
+        let place = self.opened.place;
+        let is_blank = self.opened.plan.navigation().plan().legs().is_empty();
+        if is_blank && self.opened.is_there {
+            self.opened.is_there = false;
+            return self.delete(place);
+        }
+        if is_blank {
+            return Ok(());
+        }
+        if !self.opened.is_there && self.name(place).is_some() {
+            let Some(free) = self.free() else {
+                self.opened.plan.clear();
+                return Err(StoredFault::Full);
+            };
+            self.opened.place = free;
+        }
+        self.opened.plan.navigation().plan().store(&mut self.lent);
+        self.lent.name = Name::new(self.opened.plan.comment()).unwrap_or_default();
+        self.settle(self.opened.place)?;
+        self.opened.is_there = true;
+        Ok(())
+    }
+
+    /// Writes the plan on its way to `place`, without the altitudes of the crew, which are not stored, and notes what
+    /// it is called.
+    fn settle(&mut self, place: usize) -> Result<(), StoredFault> {
+        for at in 0..self.lent.legs.len() {
+            let leg = self.lent.legs.items().get(at).copied();
+            if let Some(mut leg) = leg.filter(|leg| leg.altitude != StoredAltitude::NONE) {
+                leg.altitude = StoredAltitude::NONE;
+                let range = at..at.saturating_add(1);
+                // It takes the place of the one that is there.
+                self.lent.legs.splice(range, &[leg]).ok();
+            }
+        }
+        if let Some(end) = &mut self.lent.destination {
+            end.altitude = StoredAltitude::NONE;
+        }
+        let written = self.shelf.write(place, &self.lent);
+        written.map_err(|NoSuchPlace| StoredFault::Invalid)?;
+        self.note(place, Some(PlanName::of(&self.lent)));
+        Ok(())
+    }
+
+    fn note(&mut self, place: usize, name: Option<PlanName>) {
+        if let Some(there) = self.names.get_mut(place) {
+            *there = name;
+        }
+        self.changes = self.changes.wrapping_add(1);
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests;

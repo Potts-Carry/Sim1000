@@ -105,7 +105,7 @@ fn on_the_flight_display_the_window_takes_a_waypoint_without_a_push() {
     // The cursor is on the line below, where there is nothing to take out.
     flown.work(on, &[Act::Clear]);
     assert_eq!(flown.left(), [false; 3]);
-    flown.work(on, &[Act::FlightPlan, Act::LargeFms(-1), Act::Clear]);
+    flown.work(on, &[Act::FlightPlan, Act::Clear]);
     assert_eq!(flown.left(), [true; 3]);
     flown.work(on, &[Act::Enter]);
     assert_eq!((flown.left(), flown.points()), ([true, true, false], 0));
@@ -267,7 +267,8 @@ fn the_menu_drops_what_was_not_confirmed_on_either_display() {
             flown.work(on, &[Act::PushFms]);
         }
         flown.work(on, &ENTER_B);
-        for unconfirmed in [&[Act::LargeFms(-9), Act::Clear][..], &[Act::SmallFms(3)]] {
+        let remove = [Act::LargeFms(-9), Act::LargeFms(1), Act::Clear];
+        for unconfirmed in [&remove[..], &[Act::SmallFms(3)]] {
             let has_window = |flown: &Flown| match on {
                 Display::Flight => flown.left()[2],
                 Display::MultiFunction => flown.right()[2],
@@ -297,6 +298,7 @@ fn the_page_says_when_the_flight_display_has_changed_the_plan() {
     let (left, right) = (Display::Flight, Display::MultiFunction);
     let clear = [
         Act::LargeFms(-9),
+        Act::LargeFms(1),
         Act::Clear,
         Act::ClearReleased,
         Act::Enter,
@@ -343,7 +345,7 @@ fn a_change_in_the_same_step_is_told_too() {
     let mut flown = Flown::new();
     flown.work(left, &[Act::FlightPlan]);
     flown.work(left, &ENTER_B);
-    flown.work(left, &[Act::LargeFms(-9), Act::Clear]);
+    flown.work(left, &[Act::LargeFms(-9), Act::LargeFms(1), Act::Clear]);
     flown.work(right, &[Act::FlightPlan, Act::PushFms]);
     assert!(!is_told(&flown));
     flown.now = flown.now.after(STEP);
@@ -369,6 +371,7 @@ fn a_leg_is_activated_on_either_display() {
     let (left, right) = (Display::Flight, Display::MultiFunction);
     let clear = [
         Act::LargeFms(-9),
+        Act::LargeFms(1),
         Act::Clear,
         Act::ClearReleased,
         Act::Enter,
@@ -386,7 +389,8 @@ fn a_leg_is_activated_on_either_display() {
     assert_eq!(asked, Some(PlanWindow::Question { what, is_yes: true }));
     flown.work(right, &[Act::PushFms, Act::PushFms]);
 
-    flown.work(left, &[Act::LargeFms(-9), Act::Menu, Act::Enter]);
+    flown.work(left, &[Act::LargeFms(-9), Act::LargeFms(1)]);
+    flown.work(left, &[Act::Menu, Act::Enter]);
     assert!(!is_active(&flown));
     flown.work(left, &[Act::Enter]);
     assert_eq!((is_active(&flown), is_told(&flown)), (true, false));
@@ -394,8 +398,8 @@ fn a_leg_is_activated_on_either_display() {
     flown.work(left, &ENTER_B);
     flown.work(right, &[Act::Enter]);
     assert!(!is_active(&flown));
-    let all = [Act::LargeFms(-9), Act::Menu, Act::Enter, Act::Enter];
-    flown.work(right, &all);
+    flown.work(right, &[Act::LargeFms(-9), Act::LargeFms(1)]);
+    flown.work(right, &[Act::Menu, Act::Enter, Act::Enter]);
     assert!(is_active(&flown));
 }
 
@@ -445,7 +449,8 @@ fn the_second_point_that_is_entered_makes_the_leg_active() {
         assert!(!is_told(&flown));
         flown.work(on, &[Act::SmallFms(5), Act::Enter]);
         assert_eq!((flown.points(), active(&flown)), (3, Some(name("C"))));
-        flown.work(on, &[Act::LargeFms(-9), Act::SmallFms(5), Act::Enter]);
+        flown.work(on, &[Act::LargeFms(-9), Act::LargeFms(1)]);
+        flown.work(on, &[Act::SmallFms(5), Act::Enter]);
         assert_eq!((flown.points(), active(&flown)), (4, Some(name("C"))));
     }
 }

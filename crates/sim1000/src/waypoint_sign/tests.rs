@@ -12,6 +12,7 @@ use sim1000_avionics::waypoint::{Found, Search};
 
 use super::*;
 use crate::seen::{Seen, Shape, right};
+use sim1000_avionics::stored_plans::PlanName;
 use sim1000_avionics::waypoint::Waypoint;
 
 fn of(kind: PointKind) -> Waypoint {
@@ -34,11 +35,15 @@ fn airport(ft: f64, is_towered: bool) -> Waypoint {
 /// The window in which this waypoint has been found, with the names of its boxes and their edges left out.
 fn window(waypoint: Option<Waypoint>) -> Vec<Seen> {
     let list = PlanList {
-        ends: [None, None],
+        name: PlanName {
+            ends: [None, None],
+            ..PlanName::default()
+        },
         lines: [None; _],
         above: 0,
         all: 0,
         active: None,
+        on_name: None,
         cursor: None,
         window: Some(PlanWindow::Entry {
             search: Search::of(Entry {
