@@ -260,7 +260,7 @@ impl FlightPlan {
         };
         let direct = Direct {
             course_deg: Some(wrap_360(f64::from(degrees) + east)),
-            altitude: active.direct().and_then(|direct| direct.altitude),
+            ..active.direct().unwrap_or(Direct::STRAIGHT)
         };
         let command = match self.navigation.active_place() {
             Some(_) => PlanCommand::DirectTo {
