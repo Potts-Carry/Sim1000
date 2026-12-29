@@ -32,6 +32,7 @@ use crate::transition_alert::{self, By, Height};
 use crate::tuning::Tuning;
 use crate::unit::{self, Act, attitude, nose, told};
 use crate::unusual_attitude;
+use crate::vertical_navigation::VerticalNavigation;
 use crate::voices::Saying;
 use crate::wind_box;
 
@@ -258,6 +259,7 @@ impl Counted {
     /// Both displays are dark: what the crew has entered for the flight goes.
     pub(crate) fn lose_power(&mut self) {
         self.plan.clear();
+        self.vertical = VerticalNavigation::default();
         self.points.lose_power();
         self.instruments = Instruments::default();
         self.strip = Strip::default();

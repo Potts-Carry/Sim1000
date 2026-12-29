@@ -8,6 +8,7 @@ mod at_once;
 mod compass;
 mod compensated;
 mod data_bar;
+mod descent;
 mod direct_to;
 mod entered;
 mod facility;

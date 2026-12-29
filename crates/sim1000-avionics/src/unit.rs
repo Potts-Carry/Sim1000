@@ -318,6 +318,8 @@ impl FlightUnit {
             integrity: counted.instruments.integrity,
             arrival: counted.arrival(&ground.either()),
             announced: counted.announced(now, &ground.either()),
+            way_down: counted.vertical.shown(),
+            begins_descent: counted.vertical.begins_soon(),
             is_low: counted.plan.has_low_sign(now),
             ..NavigationStatus::of(&counted.plan, &ground, north)
         };

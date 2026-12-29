@@ -84,6 +84,7 @@ pub mod unusual_attitude;
 pub mod user_page;
 pub mod user_points;
 pub mod utility;
+pub mod vertical_navigation;
 pub mod voices;
 pub mod waypoint;
 pub mod waypoint_page;

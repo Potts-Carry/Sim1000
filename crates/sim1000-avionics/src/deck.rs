@@ -31,6 +31,7 @@ use crate::system_messages::SystemMessages;
 use crate::tuning::Tuning;
 use crate::unit::{Act, FlightUnit};
 use crate::user_points::UserPoints;
+use crate::vertical_navigation::VerticalNumbersError;
 use crate::waypoint::Index;
 use place::Place;
 
@@ -90,6 +91,9 @@ pub enum DeckError {
     /// The step was taken, and there is no page menu.
     #[error(transparent)]
     Menus(#[from] MenusError),
+    /// The step was taken, and nothing leads down to the altitudes of the plan.
+    #[error(transparent)]
+    Vertical(#[from] VerticalNumbersError),
 }
 
 /// The units. A copy goes on as the original does, so a host that takes a flight back keeps copies. The
@@ -299,6 +303,9 @@ impl Deck {
         if has_power {
             self.counted.follow_instruments(now, readings);
             self.counted.instruments.follow(&tick, readings);
+            let is_in_reversion = mode.iter().any(|mode| mode.is_on);
+            let down = self.counted.lead_down(now, readings, is_in_reversion);
+            went = went.and(down.map_err(DeckError::from));
             self.counted.name_facility(given, &self.tuning);
             let strip = self.counted.read_strip(now, readings);
             went = went.and(strip.map_err(DeckError::from));
@@ -333,7 +340,7 @@ impl Deck {
             return Sounds::default();
         }
         // Nobody hears of an instrument that is not shown: with both displays dark there is nothing to tell.
-        let instruments = self.is_fresh.then(|| self.counted.instruments.sounds());
+        let instruments = self.is_fresh.then(|| self.counted.sounds());
         // Behind the instruments the page rests as it was, and what was asked for there with it.
         let tests = self.multi_function_display();
         let chime = Chime::of(&self.counted.crew.alerts)
@@ -367,6 +374,7 @@ impl Deck {
     /// setting, and what is set on the pages for that. The crew alerts are watched as after new power: ANN-337.
     pub fn new_flight(&mut self) {
         self.counted.plan.new_flight();
+        self.counted.vertical.new_flight();
         self.counted.transponder.new_flight();
         self.counted.crew = Watched::default();
         self.counted.instruments.new_flight();
