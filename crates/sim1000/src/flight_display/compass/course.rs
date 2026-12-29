@@ -17,7 +17,7 @@ use sim1000_avionics::radios::Which;
 use sim1000_avionics::setup::North;
 
 use super::{CENTRE, DEGREES, HDG, SELECTED, TRUE};
-use crate::colours::{AMBER, BOX as BOX_GROUND, FIGURES, GREEN, IN_POINTER, MAGENTA};
+use crate::colours::{AMBER, FIGURES, GREEN, IN_POINTER, MAGENTA, SIGN};
 use crate::{direction, placed};
 
 /// The box with the figures.
@@ -152,7 +152,7 @@ pub(crate) fn across(nm: f64) -> Option<String> {
 /// The box with the figures. A course that the crew has selected is no matter of the place, which is assumed.
 pub(super) fn boxed(canvas: &mut Canvas<'_>, course: &Placed<Course>, north: North) {
     let (course, [colour, by_place]) = of(course);
-    canvas.rounded(BOX, 5.0, Some(BOX_GROUND), None);
+    canvas.rounded(BOX, 5.0, Some(SIGN), None);
     let y = BOX.centre().y;
     let (label, colour) = match (course.source, course.held) {
         (Source::Radio(_), _) | (Source::Satellites, Some(Held::ByCrew)) => ("CRS", colour),

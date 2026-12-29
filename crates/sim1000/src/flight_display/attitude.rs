@@ -25,8 +25,14 @@ use crate::screen::SCREEN;
 /// of `a`. That holds for each mark in 02177-03b#fig-2-3, #fig-2-53 and #fig-5-83 to a unit. Half the
 /// height of the screen: up and down it shows 90 degrees. With synthetic vision it is another.
 const EYE: f32 = 384.0;
-/// Degrees from the horizon up in which the sky changes its colour.
-const HAZE: f32 = 18.0;
+/// So many degrees above the horizon the sky has this colour. Between two of these it changes evenly, and beyond
+/// them it does not.
+const HAZE: [(f32, Rgba8); 4] = [
+    (22.0, SKY),
+    (12.3, Rgba8::rgb(25, 85, 255)),
+    (8.4, Rgba8::rgb(45, 90, 247)),
+    (1.8, SKY_LOW),
+];
 /// Farther from [`NOSE`] than any corner of the screen.
 const FAR: f32 = 800.0;
 /// The greatest angle from the nose of which a tangent is taken. The horizon has long left the screen.
@@ -153,7 +159,7 @@ fn down(angle: f32) -> f32 {
 fn horizon(canvas: &mut Canvas<'_>, pitch: f32, turned: f32) {
     let at = |angle: f32| down(angle).clamp(-FAR, FAR);
     let band = |top: f32, foot: f32| Rect::new(-FAR, top, 2.0 * FAR, foot - top);
-    let (haze, line) = (at(pitch - HAZE), at(pitch));
+    let line = at(pitch);
     if let Some(edge) = steep::held(line, turned) {
         // This is not where the horizon is, so it has no line: 02177-03b#fig-2-53.
         let sky = if edge > 0.0 { SKY } else { SKY_LOW };
@@ -161,9 +167,14 @@ fn horizon(canvas: &mut Canvas<'_>, pitch: f32, turned: f32) {
         canvas.fill(band(edge, FAR), GROUND);
         return;
     }
-    canvas.fill(band(-FAR, haze), SKY);
+    canvas.fill(band(-FAR, line), SKY);
     canvas.fill(band(line, FAR), GROUND);
-    canvas.shade(band(haze, line), SKY, SKY_LOW);
+    let mut foot = -FAR;
+    for [(from, upper), (to, lower)] in HAZE.array_windows() {
+        foot = at(pitch - to);
+        canvas.shade(band(at(pitch - from), foot), *upper, *lower);
+    }
+    canvas.fill(band(foot, line), SKY_LOW);
     canvas.line(pt(-FAR, line), pt(FAR, line), LINE, WHITE);
 }
 

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The sign at the right of the compass that the position from the satellites is lost, or there again.
 //!
-//! Sizes and colours are derived: measured in 02177-03b#fig-2-52, which has the original size, and the place
+//! Its sizes are derived: measured in 02177-03b#fig-2-52, which has the original size, and the place
 //! in 02177-03b#tab-1-1, to about half a unit. That the second one begins at the same edge as the first and
 //! has its middle at the same height is assumed: it is printed without the compass.
 
@@ -10,7 +10,7 @@ use sim_glass::{Canvas, FaceId, Point, Rect, Text, pt};
 use sim1000_avionics::integrity::Integrity;
 
 use super::CENTRE;
-use crate::colours::{AMBER, BLACK, INTEGRITY, WHITE};
+use crate::colours::{AMBER, BLACK, SIGN, WHITE};
 
 const LEFT: f32 = CENTRE.x + 153.0;
 const MIDDLE: f32 = CENTRE.y - 73.5;
@@ -30,7 +30,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, integrity: Integrity) {
             canvas.text(LOST.centre(), WORDS, "GPS LOI");
         }
         Integrity::Restored => {
-            canvas.rounded(RESTORED, 2.0, Some(INTEGRITY), None);
+            canvas.rounded(RESTORED, 2.0, Some(SIGN), None);
             let Point { x, y } = RESTORED.centre();
             let words = WORDS.coloured(WHITE);
             canvas.text(pt(x, y - LINE), words, "GPS");

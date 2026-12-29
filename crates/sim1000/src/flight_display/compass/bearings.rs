@@ -3,7 +3,7 @@
 //! The two bearing pointers on the compass, the ring that keeps them away from the bar of the deviation, and
 //! their windows below the compass at its left and at its right.
 //!
-//! Places, sizes and colours are derived: measured in 02177-03b#fig-2-21, which has the original size, to
+//! Places and sizes are derived: measured in 02177-03b#fig-2-21, which has the original size, to
 //! about half a unit.
 
 use sim_glass::{Align, Canvas, FaceId, Rgba8, Text, pt};
@@ -17,7 +17,7 @@ use crate::flight_display::navigation_status::distance;
 use crate::placed;
 
 /// The colour of the pointers, which is darker than that of the letters.
-const LINES: Rgba8 = Rgba8::rgb(41, 165, 150);
+const LINES: Rgba8 = Rgba8::rgb(40, 170, 160);
 const WIDTH: f32 = 1.7;
 /// The ring.
 const RING: f32 = 81.0;

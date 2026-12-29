@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! Who answers on the frequency on which the crew talks, below the box of the radios for talking.
 //!
-//! Places, sizes and the colour are derived: measured in 02177-03b#fig-4-1, which has the original size, to
+//! Places and sizes are derived: measured in 02177-03b#fig-4-1, which has the original size, to
 //! about half a unit.
 
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Text, pt};

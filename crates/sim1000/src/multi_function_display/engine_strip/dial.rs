@@ -20,7 +20,7 @@ const TICKS: f32 = 50.0;
 const HALF: f32 = 112.8;
 /// The head of the pointer, as far from the centre: its tip, where it is widest and where it ends.
 const HEAD: [f32; 3] = [56.0, 48.0, 42.0];
-const HUB: Rgba8 = Rgba8::rgb(48, 48, 48);
+const HUB: Rgba8 = Rgba8::rgb(34, 34, 34);
 const LINE: f32 = 1.0;
 const ENDS: Text = Text::new(FaceId::Regular, 8.2, WHITE);
 const FIGURES: Text = Text::new(FaceId::Regular, 20.0, WHITE);

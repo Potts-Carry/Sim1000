@@ -37,7 +37,7 @@ const RUNWAY: f32 = FIELD.x + 181.5;
 const LENGTH: f32 = FIELD.x + 217.5;
 /// The line below the first airport.
 const UNDER: Rect = Rect::new(LEFT, FIELD.y + 86.0, 286.0, 1.0);
-const LINE: Rgba8 = Rgba8::rgb(124, 128, 128);
+const LINE: Rgba8 = Rgba8::rgb(128, 128, 128);
 const BAR: Bar = Bar {
     x: FIELD.x + 298.5,
     ends: [FIELD.y + 31.0, FIELD.y + 209.0],

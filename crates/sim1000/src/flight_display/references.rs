@@ -29,7 +29,7 @@ const ARROW: [f32; 3] = [24.0, 6.0, 4.5];
 /// The ground under what the cursor stands on: its height, and how far it goes beyond the letters.
 const CURSOR: [f32; 2] = [19.0, 1.0];
 /// An arrow to where the switch cannot be turned.
-const DARK: Rgba8 = Rgba8::rgb(90, 92, 90);
+const DARK: Rgba8 = Rgba8::rgb(78, 78, 78);
 
 const FIGURES: Text = Text::new(FaceId::Regular, 14.0, CYAN).right();
 const UNIT: Text = Text::new(FaceId::Regular, 9.0, CYAN).right();

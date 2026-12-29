@@ -3,7 +3,7 @@
 //! The band at the foot of the flight display, above the softkeys. The compass stands before it, and through
 //! its card the ground is seen and not the band.
 //!
-//! Places and the colour are derived: measured in 02177-03b#fig-4-1 and #fig-5-83, to about half a unit.
+//! Its places are derived: measured in 02177-03b#fig-4-1 and #fig-5-83, to about half a unit.
 
 use sim_glass::{Canvas, Point, pt};
 

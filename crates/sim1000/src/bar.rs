@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The bars at the top of the screen, which hang from its edge.
 //!
-//! Colours and edges are derived: measured in 02177-03b#fig-4-1 and #fig-5-83, which have the original
+//! Its edges are derived: measured in 02177-03b#fig-4-1 and #fig-5-83, which have the original
 //! size, to about half a unit.
 
 use sim_glass::{Canvas, Point, Rect, Rgba8};

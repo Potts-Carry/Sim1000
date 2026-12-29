@@ -47,11 +47,11 @@ const BAR: Bar = Bar {
     thumb: [5.0, 13.0],
 };
 
-pub(super) const GREEN: Rgba8 = Rgba8::rgb(98, 209, 53);
-const GREY: Rgba8 = Rgba8::rgb(74, 80, 84);
+pub(super) const GREEN: Rgba8 = Rgba8::rgb(0, 255, 0);
+const GREY: Rgba8 = Rgba8::rgb(70, 70, 70);
 /// The sign that there is more to say: its disc, and the letter on that.
 const DISC: Rgba8 = Rgba8::rgb(210, 216, 224);
-pub(super) const LETTER: Rgba8 = Rgba8::rgb(42, 74, 140);
+pub(super) const LETTER: Rgba8 = Rgba8::rgb(18, 38, 138);
 /// The room of the name of a frequency without signs before it.
 const NAME_ROOM: f32 = USE_END - TEXT_X;
 

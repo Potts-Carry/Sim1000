@@ -38,7 +38,7 @@ const BAR: Bar = Bar {
     thumb: [5.0, 13.0],
 };
 
-const BELOW: Rgba8 = Rgba8::rgb(127, 128, 123);
+const BELOW: Rgba8 = Rgba8::rgb(128, 128, 128);
 
 /// What a message says behind its head, broken `behind` one of these where this room in the first row is full. The
 /// second row takes the rest.

@@ -14,9 +14,9 @@ use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::scales::Scale;
 
 use super::Scales;
-use super::tape::{HEIGHT, Pointer, TOP, Tape};
+use super::tape::{self, HEIGHT, Pointer, TOP, Tape};
 use crate::FaceError;
-use crate::colours::{self, AMBER, FIGURES, RANGE_RED, RIM, STRIP, WHITE};
+use crate::colours::{self, AMBER, FIGURES, RANGE_RED, RIM, WHITE};
 
 mod flags;
 mod ranges;
@@ -63,7 +63,7 @@ pub(super) fn draw(
         return TAPE.lost(canvas, scales, REST);
     };
     let strip = plate(FIELD, Outer::Left, ROUND, [true, false]);
-    canvas.polygon(&strip, STRIP);
+    tape::ground(canvas, FIELD, Some(ROUND));
     canvas.outline(&strip, 1.0, RIM);
     let style = Text::new(FaceId::Regular, 17.5, FIGURES)
         .in_cells(WIDE)

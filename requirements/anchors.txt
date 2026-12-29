@@ -968,6 +968,8 @@
 02177-03b#why-are-there-not-any-approaches-available-for-a-flight-plan
 02177-03b#why-might-the-system-not-automatically-sequence-to-the-next
 02246-01t#fig-failure-annunciators-example
+02765-04r3#fig-7-3
+02765-04r3#fig-9-3
 02765-04r3#s2-9
 02765-04r3#s4-6
 02765-04r3#s5-1

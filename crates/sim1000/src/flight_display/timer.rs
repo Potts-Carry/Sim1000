@@ -34,8 +34,8 @@ const BUTTON: Rect = Rect::new(corner::FIELD.x + 198.0, corner::FIELD.y + 28.0, 
 const FIGURE: f32 = 9.2;
 const COLON: f32 = 6.8;
 const VALUE: Text = Text::new(FaceId::Regular, 14.0, CYAN);
-const EDGE: Rgba8 = Rgba8::rgb(110, 140, 155);
-const GROUND: Rgba8 = Rgba8::rgb(43, 48, 49);
+const EDGE: Rgba8 = Rgba8::rgb(114, 138, 150);
+const GROUND: Rgba8 = Rgba8::rgb(0, 0, 0);
 
 /// Draws the time that the timer shows at the foot.
 pub(super) fn at_foot(canvas: &mut Canvas<'_>, time: Duration) {

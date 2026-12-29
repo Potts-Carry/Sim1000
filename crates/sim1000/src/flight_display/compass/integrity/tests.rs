@@ -20,9 +20,19 @@ fn told(integrity: Integrity, is_unusual: bool) -> Vec<Seen> {
     instrument(&display, 5)
 }
 
-/// The left, upper, right and lower edge of the only area of this colour.
+/// The areas of this colour at the right of the compass card. The boxes above it have the same ground.
+fn beside(seen: &[Seen], colour: Rgba8) -> Vec<Vec<[f32; 2]>> {
+    let mut all = areas(seen, colour);
+    all.retain(|area| {
+        area.iter()
+            .all(|[x, _]| *x > CENTRE.x + super::super::RADIUS)
+    });
+    all
+}
+
+/// The left, upper, right and lower edge of the only area of this colour there.
 fn edges(seen: &[Seen], colour: Rgba8) -> [f32; 4] {
-    let areas = areas(seen, colour);
+    let areas = beside(seen, colour);
     let [area] = &areas[..] else {
         panic!("{areas:?}");
     };
@@ -46,18 +56,17 @@ fn words(seen: &[Seen], colour: Rgba8) -> Vec<String> {
 /// [2: SYS-086 failure] [2: PFD-199]
 #[test]
 fn the_sign_stands_at_the_right_of_the_compass() {
-    let right_of_the_card = CENTRE.x + super::super::RADIUS;
     for is_unusual in [false, true] {
         let lost = told(Integrity::Lost, is_unusual);
         assert_eq!(words(&lost, BLACK), ["GPS LOI"]);
         let [left, top, right, bottom] = edges(&lost, AMBER);
-        assert!(left > right_of_the_card && right < 720.0);
+        assert!(right < 720.0);
         assert!((right - left - 84.0).abs() < 0.1 && (bottom - top - 23.0).abs() < 0.1);
 
         let restored = told(Integrity::Restored, is_unusual);
         assert_eq!(words(&restored, WHITE), ["GPS", "INTEG OK"]);
-        let [left, top, right, bottom] = edges(&restored, INTEGRITY);
-        assert!(left > right_of_the_card && right < 720.0);
+        let [left, top, right, bottom] = edges(&restored, SIGN);
+        assert!(right < 720.0);
         assert!((right - left - 101.0).abs() < 0.1 && (bottom - top - 43.0).abs() < 0.1);
     }
 }
@@ -67,5 +76,5 @@ fn the_sign_stands_at_the_right_of_the_compass() {
 fn there_is_no_sign_while_all_is_well() {
     let seen = told(Integrity::Normal, false);
     assert!(words(&seen, BLACK).is_empty() && words(&seen, WHITE).is_empty());
-    assert!(areas(&seen, INTEGRITY).is_empty());
+    assert!(beside(&seen, SIGN).is_empty());
 }

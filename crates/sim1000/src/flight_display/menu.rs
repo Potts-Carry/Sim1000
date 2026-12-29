@@ -34,10 +34,10 @@ const PITCH: f32 = 30.5;
 /// The ground under the option that is highlighted: where it begins and its width and height.
 const CHOSEN: [f32; 3] = [FIELD.x + 21.0, 239.0, 20.0];
 
-const GROUND: Rgba8 = Rgba8::rgb(72, 76, 76);
-const EDGE: Rgba8 = Rgba8::rgb(185, 188, 190);
-const LIST_GROUND: Rgba8 = Rgba8::rgb(38, 42, 43);
-const LIST_EDGE: Rgba8 = Rgba8::rgb(120, 146, 160);
+const GROUND: Rgba8 = Rgba8::rgb(64, 64, 64);
+const EDGE: Rgba8 = Rgba8::rgb(192, 192, 192);
+const LIST_GROUND: Rgba8 = Rgba8::rgb(0, 0, 0);
+const LIST_EDGE: Rgba8 = Rgba8::rgb(120, 144, 156);
 const WORDS: Text = Text::new(FaceId::Regular, 12.0, WHITE);
 const PLACES: Places = Places {
     left: OPTION,

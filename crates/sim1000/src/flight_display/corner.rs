@@ -16,8 +16,8 @@ pub(super) const EDGE_WIDTH: f32 = 3.0;
 const TITLE: f32 = FIELD.y + 13.0;
 const RULE: f32 = FIELD.y + 23.0;
 
-const GROUND: Rgba8 = Rgba8::rgb(47, 48, 43);
-const EDGE: Rgba8 = Rgba8::rgb(160, 168, 170);
+const GROUND: Rgba8 = Rgba8::rgba(2, 2, 2, 244);
+const EDGE: Rgba8 = Rgba8::rgb(160, 160, 160);
 pub(super) const WORDS: Text = Text::new(FaceId::Regular, 12.0, WHITE);
 
 /// Draws an empty window with its title over the display.

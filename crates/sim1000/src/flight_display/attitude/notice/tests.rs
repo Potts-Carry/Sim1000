@@ -26,6 +26,13 @@ fn has(seen: &[Seen], colour: Rgba8) -> bool {
     seen.iter().any(|one| one.colour == colour)
 }
 
+/// The areas above the symbol of the aircraft that have the colour of a caution, which is also that of the symbol.
+fn boxes(seen: &[Seen]) -> Vec<Vec<[f32; 2]>> {
+    let mut all = areas(seen, AMBER);
+    all.retain(|area| area.iter().all(|[_, y]| *y < NOSE.y - 50.0));
+    all
+}
+
 /// [2: SYS-063] [2: SYS-083]
 #[test]
 fn an_alignment_leaves_the_scale_and_the_symbol_without_a_horizon() {
@@ -55,7 +62,7 @@ fn a_calibration_is_asked_for_over_the_attitude() {
     let level = crate::seen::attitude(0.0, 0.0, 0.0).attitude;
     let seen = told(level, Some(AttitudeNotice::Calibrate));
     assert!(has(&seen, SKY) && has(&seen, GROUND));
-    let [ground] = &areas(&seen, AMBER)[..] else {
+    let [ground] = &boxes(&seen)[..] else {
         panic!("one box");
     };
     let [left, right] = [f32::min, f32::max].map(|most| {
@@ -72,7 +79,7 @@ fn a_calibration_is_asked_for_over_the_attitude() {
     assert_eq!(word, "CALIBRATE AHRS/MAG");
     assert!((at[1] - (NOSE.y - 85.4)).abs() < 0.1);
     // It is not there without its cause, and the cross stands alone.
-    assert!(!has(&told(level, None), AMBER));
+    assert!(boxes(&told(level, None)).is_empty());
     let lost = Attitude {
         bank: Reading::failed(Failure::Told),
         ..level

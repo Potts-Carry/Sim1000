@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The strip at the left edge with the engine, the fuel and the electricity.
 //!
-//! Places, sizes and colours are derived: measured in 02177-03b#fig-3-3, a pixel of which is 0.514 units,
+//! Places and sizes are derived: measured in 02177-03b#fig-3-3, a pixel of which is 0.514 units,
 //! and laid on #fig-3-1, which shows where the strip lies on the screen, to about half a unit. That
 //! figure has a vacuum gauge, which an aircraft with the electronic standby instrument has not. Here its
 //! place is left empty. Basis: assumed; that figure does not show what stands there then.

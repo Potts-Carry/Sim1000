@@ -17,7 +17,7 @@ use sim1000_avionics::setup::North;
 use sim1000_avionics::turn_ahead::{Announced, Follows};
 
 use crate::bar::{self, FOOT};
-use crate::colours::{BAR_LINE, LABEL, MAGENTA, WHITE};
+use crate::colours::{BAR_LINE, BAR_UPRIGHT, LABEL, MAGENTA, WHITE};
 use crate::screen::SCREEN;
 use crate::{direction, placed};
 
@@ -51,9 +51,9 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, status: &NavigationStatus, north: No
     bar::ground(canvas, [FIELD.x, FIELD.right()], SCREEN);
     let (left, right) = (pt(FIELD.x, HALF), pt(FIELD.right(), HALF));
     canvas.line(left, right, 1.0, BAR_LINE);
-    canvas.line(pt(UPPER, 0.0), pt(UPPER, HALF), 1.0, BAR_LINE);
+    canvas.line(pt(UPPER, 0.0), pt(UPPER, HALF), 1.0, BAR_UPRIGHT);
     for x in LOWER {
-        canvas.line(pt(x, HALF), pt(x, FOOT), 1.0, BAR_LINE);
+        canvas.line(pt(x, HALF), pt(x, FOOT), 1.0, BAR_UPRIGHT);
     }
     if let Some(next) = status.announced {
         if !next.is_dark {

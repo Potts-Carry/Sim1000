@@ -17,9 +17,9 @@ use sim1000_avionics::selected_altitude::SelectedAltitude;
 use sim1000_avionics::setup::QfeMode;
 
 use super::Scales;
-use super::tape::{HEIGHT, Pointer, TOP, Tape, room_for_a_sign};
+use super::tape::{self, HEIGHT, Pointer, TOP, Tape, room_for_a_sign};
 use crate::FaceError;
-use crate::colours::{self, BOX, CYAN, FIGURES, NAME, RIM, STRIP, WHITE};
+use crate::colours::{self, BOX, CYAN, FIGURES, NAME, RIM, WHITE};
 
 mod glideslope;
 mod low;
@@ -164,7 +164,7 @@ pub(super) fn draw(
     let (Some(altitude), Some(counter)) = (altitude, counter) else {
         return tape.lost(canvas, scales, 0.0);
     };
-    canvas.fill(FIELD, STRIP);
+    tape::ground(canvas, FIELD, None);
     canvas.frame(FIELD, 1.0, RIM);
     tape.ticks(canvas, scales, altitude as f32, WHITE)?;
     tape.figures(canvas, scales, altitude as f32, label)?;

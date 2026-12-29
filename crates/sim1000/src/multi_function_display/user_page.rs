@@ -69,8 +69,8 @@ const WORD: Text = VALUE.sized(12.0).coloured(LABEL);
 /// above has the whole of that under the cursor. Basis: assumed.
 const LISTED: Text = VALUE.sized(12.0).left();
 /// A waypoint of the crew is a small square of this colour.
-pub(crate) const ORANGE: Rgba8 = Rgba8::rgb(240, 133, 40);
-const GREEN: Rgba8 = Rgba8::rgb(40, 220, 60);
+pub(crate) const ORANGE: Rgba8 = Rgba8::rgb(255, 128, 0);
+const GREEN: Rgba8 = Rgba8::rgb(0, 255, 0);
 
 const NO_IDENT: &str = "______";
 
