@@ -3,11 +3,13 @@
 //! The page with the active flight plan in its views, while the plan is flown.
 
 use core::time::Duration;
+use std::format;
 
 use super::altitude_without_pfd::{BOTH, NEITHER, step};
 use super::status_box::east_leg;
 use super::*;
 use crate::dead_reckoning::Placed;
+use crate::flight_plan::LEGS as MOST_LEGS;
 use crate::plan_list::{Line, Point};
 use crate::plan_view::Coming;
 use crate::softkeys::levels::Look;
@@ -182,6 +184,78 @@ fn the_ways_begin_with_the_plan() {
     flight.at = None;
     flight.step();
     assert_eq!(flight.tenths(), [None, Some(60), Some(120), Some(180)]);
+}
+
+/// Twelve points in a row, each leg a mile longer than the one before it. Whatever part of the list is in sight, each
+/// line has its own figures.
+///
+/// [2: FPL-231 normal]
+#[test]
+fn the_figures_go_with_their_lines() {
+    let sum = |place: f64| place * (place + 1.0) / 2.0;
+    let long = |plan: &mut Plan<MOST_LEGS>, numbers: &mut Numbers| {
+        plan.set_origin(airport("AAAA", 0.0), numbers)?;
+        (1..=12_u8).try_for_each(|place| {
+            let there = LatLon::new(0.0, 0.0).moved(0.0, sum(place.into()));
+            plan.add(fix(&format!("P{place}"), there.lat_deg), numbers)
+        })
+    };
+    let mut flight = Flight::new(&[&long]);
+    flight.activate(1);
+    flight.page(&[Act::FlightPlan]);
+    flight.page(&[VIEW]);
+    flight.page(&[WIDE]);
+    flight.page(&[SUMS]);
+    flight.page(&[Act::PushFms]);
+    while flight.cursor_at() != Some("P12") {
+        flight.page(&[Act::LargeFms(1)]);
+        for (point, beside) in flight.beside() {
+            let ident = point.ident.unwrap();
+            let Ok(place) = ident.as_str()[1..].parse::<f64>() else {
+                continue;
+            };
+            let nm = point.distance_nm.unwrap().either();
+            assert!((nm - sum(place)).abs() < 0.05, "{ident:?}: {nm}");
+            // Two miles a minute.
+            let enroute = seconds(beside.unwrap().measured().unwrap().enroute);
+            assert!(
+                (enroute - 30.0 * place).abs() <= 1.0,
+                "{ident:?}: {enroute}"
+            );
+        }
+    }
+    assert!(flight.right().plan.unwrap().above > 0);
+}
+
+/// A departure begins with a climb straight ahead, and nobody knows where that ends.
+///
+/// [2: FPL-231 invalid]
+#[test]
+fn beyond_a_gap_no_sum_is_known() {
+    let with_departure = |plan: &mut Plan<MOST_LEGS>, numbers: &mut Numbers| {
+        corner(plan, numbers)?;
+        let climb = Given {
+            course_deg: Some(0.0),
+            altitude_ft: Some(800.0),
+            ..Given::default()
+        };
+        let climb = ProcedureLeg {
+            leg: Leg::coded(Code::Va, &climb).unwrap(),
+            point: None,
+        };
+        let out = ProcedureLeg::to(fix("OUT", 0.05), FixRole::Enroute);
+        plan.load(
+            made(ProcedureKind::Departure, "AAAA"),
+            &[climb, out],
+            numbers,
+        )
+    };
+    let mut flight = Flight::new(&[&with_departure]);
+    flight.page(&[Act::FlightPlan]);
+    assert_eq!(flight.tenths(), [None, Some(30), Some(60), Some(60)]);
+    flight.page(&[VIEW]);
+    flight.page(&[SUMS]);
+    assert_eq!(flight.tenths(), [None; 4]);
 }
 
 /// [2: FPL-231 invalid]

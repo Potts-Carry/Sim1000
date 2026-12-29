@@ -312,6 +312,27 @@ fn the_highlight_stays_with_its_waypoint() {
     }
 }
 
+/// Two waypoints have one name. Each of them is highlighted in its turn, and taken.
+///
+/// [2: FPL-226 normal]
+#[test]
+fn of_two_with_one_name_it_is_the_highlighted_one() {
+    let mut crew = Crew::new(0);
+    let there = [("SAME", 1.0), ("SAME", 2.0), ("LAST", 3.0)];
+    for (ident, north_deg) in there.into_iter().rev() {
+        crew.recent.remember(fix(ident, north_deg));
+    }
+    let mut lists = crew.open(List::Recent);
+    for (ident, north_deg) in there {
+        crew.try_with(|around| lists.large(1, around));
+        let taken = crew.try_with(|around| lists.confirm(around));
+        let Taken::It(Listed { waypoint, .. }) = taken else {
+            panic!("{taken:?}")
+        };
+        assert_eq!(waypoint, fix(ident, north_deg));
+    }
+}
+
 fn fix(ident: &str, north_deg: f64) -> Waypoint {
     let point = NavPoint::new(name(ident), PointKind::Fix, LatLon::new(north_deg, 0.0));
     Waypoint::of_the_database(&point, &around(Vec::new(), Vec::new()) as &dyn NavDb)
