@@ -219,8 +219,8 @@ pub struct LoadingPage {
     pub list: Option<Choice>,
     /// The minimum altitude for an approach. None: with another procedure, or for a stored plan.
     pub minimum: Option<PageMinimum>,
-    /// The radio aid of an approach: what it is called, and its frequency in kilohertz.
-    pub frequency: Option<(ProcedureName, u32)>,
+    /// The station of an approach that is flown by radio: its letters, and its frequency in kilohertz.
+    pub frequency: Option<(Ident, u32)>,
     /// The legs.
     pub sequence: Sequence,
     /// What stands over it.

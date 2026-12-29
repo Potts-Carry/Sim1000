@@ -33,6 +33,7 @@ mod scale;
 mod stored;
 pub(crate) mod underway;
 
+use crate::approach_radio::ApproachEvent;
 use crate::dead_reckoning::DeadReckoning;
 pub use approach::Approach;
 pub(crate) use direct::{Destination, How};
@@ -125,6 +126,8 @@ pub(crate) struct FlightPlan {
     entered: EnteredTemperature,
     /// What is kept of the approach in it.
     approach: approach::OnApproach,
+    /// What has become of that approach since the radios were tuned last.
+    event: Option<ApproachEvent>,
     /// Where the aircraft is while the satellites do not tell it.
     reckoning: DeadReckoning,
     /// Since when the aircraft is too low for the final fix ahead.
@@ -159,6 +162,7 @@ impl FlightPlan {
         selected: None,
         entered: EnteredTemperature::NONE,
         approach: approach::OnApproach::NONE,
+        event: None,
         reckoning: DeadReckoning::NONE,
         low_since: None,
         numbers: STORED_NUMBERS,

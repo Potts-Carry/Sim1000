@@ -9,6 +9,7 @@
 //!
 //! Not here yet: the channels of 8.33 kHz between those of 25.
 
+mod approach;
 mod listening;
 
 use core::time::Duration;
@@ -19,7 +20,7 @@ use avionics_base::time::Time;
 use avionics_base::tuning::{Channels, Listen, Tune};
 
 use self::listening::Listening;
-use crate::load_frequency::{LoadWindow, Place};
+use crate::load_frequency::Place;
 use crate::navigation_source::{self, Source};
 use crate::radios::{ComRadio, ComSign, Frequencies, NavRadio, Radios, Which};
 use crate::reach;
@@ -322,9 +323,9 @@ impl Tuning {
     /// Puts a frequency into a field. The one that was active goes into the standby field, as with the frequency of
     /// an approach: CNS-088. Basis for any other frequency: assumed. One that is active already leaves the standby
     /// field as it is.
-    pub(crate) fn load(&mut self, window: LoadWindow, place: Place, now: Time) {
-        let khz = Some(window.khz);
-        let (pair, _) = self.pair(window.kind);
+    pub(crate) fn load(&mut self, (kind, khz): (Kind, u32), place: Place, now: Time) {
+        let khz = Some(khz);
+        let (pair, _) = self.pair(kind);
         pair.radio(place.radio).ask(now, |has| {
             if place.is_active && has.active == khz {
                 Fields::default()

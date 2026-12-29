@@ -24,6 +24,7 @@ mod procedures;
 mod qfe;
 mod reckoned;
 mod reversion;
+mod says;
 mod scale;
 mod selections;
 mod setup_page;
@@ -47,6 +48,7 @@ use avionics_base::readings::{
 };
 use avionics_plan::{Here, Numbers, Plan, PlanCommand, PlanEnd, PlanRefusal, Waits};
 
+use self::says::{FLIES, Says, is};
 use super::*;
 use crate::flight_plan::reckoned::Whereabouts;
 use crate::flight_plan::tests::{Change, airport, fix, made, two_points};
@@ -58,114 +60,6 @@ use crate::stored_plans::tests::memory;
 
 /// How far the aircraft gets from one step to the next, nautical miles.
 const STEP_NM: f64 = 0.02;
-
-fn is<T: Quantity>(value: Option<f64>, from: f64, to: f64) -> Reading<T> {
-    value.map_or(Reading::no_data(), |value| {
-        Reading::measured(value, Range::new(from, to).unwrap())
-    })
-}
-
-/// What the units of the aircraft say.
-#[derive(Clone, Copy)]
-struct Says {
-    /// Knots over the ground.
-    ground_kt: Option<f64>,
-    track_deg: Option<f64>,
-    /// From magnetic north.
-    nose_deg: Option<f64>,
-    east_deg: Option<f64>,
-    mach: Option<f64>,
-    altitude_ft: Option<f64>,
-    /// Nose up, with the wings level.
-    pitch_deg: Option<f64>,
-    /// Gallons an hour.
-    fuel_flow: Option<f64>,
-    /// Seconds since midnight, of a day in 2021.
-    utc_s: Option<f64>,
-    /// None: nothing on board tells it.
-    on_ground: Option<bool>,
-}
-
-const DAY: Date = Date {
-    year: 2021,
-    month: 6,
-    day: 30,
-};
-
-const FLIES: Says = Says {
-    ground_kt: Some(120.0),
-    track_deg: Some(0.0),
-    nose_deg: None,
-    east_deg: None,
-    mach: None,
-    altitude_ft: None,
-    pitch_deg: None,
-    fuel_flow: None,
-    utc_s: None,
-    on_ground: None,
-};
-
-impl Says {
-    /// Hands `work` the readings of these units on an aircraft that is `at` this place.
-    fn hand<T>(&self, at: Option<LatLon>, now: Time, work: impl FnOnce(&Readings<'_>) -> T) -> T {
-        const RECEIVER: UnitKind = UnitKind::SatelliteReceiver;
-        let position = Position {
-            latitude: is(at.map(|at| at.lat_deg), -90.0, 90.0),
-            longitude: is(at.map(|at| at.lon_deg), -180.0, 180.0),
-            ..Position::default()
-        };
-        let track = Track {
-            true_track: is(self.track_deg, 0.0, 360.0),
-            ground_speed: is(self.ground_kt, 0.0, 900.0),
-        };
-        let heading = Heading {
-            magnetic: is(self.nose_deg, 0.0, 360.0),
-            ..Heading::default()
-        };
-        let attitude = Attitude {
-            pitch: is(self.pitch_deg, -90.0, 90.0),
-            bank: is(self.pitch_deg.map(|_| 0.0), -180.0, 180.0),
-            ..Attitude::default()
-        };
-        let air = AirData {
-            mach: is(self.mach, 0.0, 1.0),
-            pressure_altitude: is(self.altitude_ft, -1_000.0, 50_000.0),
-            outside_temperature: is(Some(15.0), -80.0, 80.0),
-            ..AirData::default()
-        };
-        let field = FieldThere {
-            east: is(self.east_deg, -180.0, 180.0),
-        };
-        let engine = self.fuel_flow.map(|gallons| {
-            let engine = Engine {
-                fuel_flow: is(Some(gallons * 6.0), 0.0, 1_000.0),
-                ..Engine::of(NonZeroU8::MIN)
-            };
-            Message::measured(now, UnitKind::EngineInterface, 1, engine)
-        });
-        let airframe = self.on_ground.map(|on_ground| {
-            let airframe = Airframe {
-                on_ground: Reading::told(on_ground),
-                ..Airframe::default()
-            };
-            Message::measured(now, UnitKind::Airframe, 1, airframe)
-        });
-        let utc = self.utc_s.zip(DAY.begins_s());
-        let utc = utc.map(|(time, day)| Message::measured(now, RECEIVER, 1, Utc::of(day + time)));
-        work(&Readings {
-            engines: engine.as_slice(),
-            airframe,
-            utc: utc.as_slice(),
-            position: &[Message::measured(now, RECEIVER, 1, position)],
-            track: &[Message::measured(now, RECEIVER, 1, track)],
-            heading: &[Message::measured(now, UnitKind::Attitude, 1, heading)],
-            attitude: &[Message::measured(now, UnitKind::Attitude, 1, attitude)],
-            air: &[Message::measured(now, UnitKind::AirData, 1, air)],
-            variation: Some(Message::measured(now, RECEIVER, 1, field)),
-            ..Readings::NONE
-        })
-    }
-}
 
 /// A deck that is flown along its plan.
 struct Flight {

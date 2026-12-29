@@ -229,6 +229,33 @@ fn a_stored_plan_comes_back_with_its_procedures() {
     assert!((last(&crew).lat_deg - before.lat_deg).abs() > 0.1);
 }
 
+/// Only once the plan is flown, and then as for an approach that is loaded: nobody has activated that yet.
+///
+/// [2: CNS-204 normal]
+#[test]
+fn an_approach_in_a_stored_plan_tunes_the_radios_when_that_is_flown() {
+    let [[first, _], [second, _]] = tuned::HAD;
+    for (presses, asked) in [
+        (0, [tuned::active(first), tuned::active(second)]),
+        (1, [tuned::STANDBY, tuned::active(second)]),
+    ] {
+        let (mut crew, _) = opened();
+        crew.navigates_by(presses, tuned::HAD);
+        crew.work(&[Act::Softkey(8)]);
+        for _ in 0..9 {
+            if crew.is_open() {
+                crew.work(&[Act::Enter]);
+                assert_eq!(crew.tunes(), [tuned::NOTHING; 2]);
+            }
+        }
+        assert!(crew.on_the_shelf(ProcedureKind::Approach).is_some());
+        crew.fly_it();
+        assert_eq!(crew.loaded()[2].as_deref(), Some("ILS 36"));
+        assert_eq!(crew.tunes(), asked, "{presses}");
+        crew.asks_no_more();
+    }
+}
+
 /// The database does not have it: it is made from the runway again.
 #[test]
 fn a_visual_approach_comes_back_too() {

@@ -296,6 +296,8 @@ impl Deck {
         };
         let lent = stored.as_deref_mut();
         hands::dispatch(&mut self.tuning, counted, hands, given, lent, &mut displays);
+        self.tuning
+            .tune_for(self.counted.plan.take_event(database), now);
         self.tuning.finish(now, works);
         // After the hands: what the crew acknowledges is what it has seen.
         let watched = self.counted.watch([last, now], readings, has_power);

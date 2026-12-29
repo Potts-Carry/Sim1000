@@ -139,7 +139,7 @@ impl<'a> InStep<'a> {
             Unit::Pages(unit, went) => {
                 *went = went.and(unit.work_one(hand.act, given, counted, stored));
                 if let Some((window, place)) = unit.take_loaded() {
-                    tuning.load(window, place, given.now);
+                    tuning.load((window.kind, window.khz), place, given.now);
                 }
             }
         }

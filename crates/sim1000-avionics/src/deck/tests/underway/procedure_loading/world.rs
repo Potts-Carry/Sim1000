@@ -7,9 +7,9 @@ use std::ops::ControlFlow;
 use std::rc::Rc;
 
 use avionics_base::navdata::{
-    Airport, AirportFrequency, ApproachGuidance, Ended, Found, FrequencyUse, NavDb, NavDbError,
-    PathPoint, PlaceName, ProcedureHead, Region, Runway, RunwayEnd, RunwayLights, RunwaySurface,
-    Site, Usage,
+    Airport, AirportFrequency, ApproachGuidance, Ended, FinalStation, FinalStationKind, Found,
+    FrequencyUse, NavDb, NavDbError, PathPoint, PlaceName, ProcedureHead, Region, Runway,
+    RunwayEnd, RunwayLights, RunwaySurface, Site, Usage,
 };
 
 use super::*;
@@ -367,6 +367,30 @@ impl NavDb for Shared {
         }
         self.check(&[Fails::Legs])?;
         Ok(true)
+    }
+
+    fn final_station(&self, ident: &str, key: &str) -> Result<Option<FinalStation>, NavDbError> {
+        self.check(&[Fails::All])?;
+        let rows = self.0.rows.borrow();
+        let row = rows
+            .iter()
+            .find(|row| (row.airport, row.key) == (ident, key));
+        let station = row.and_then(|row| match row.guidance {
+            ApproachGuidance::Ils => Some((
+                FinalStationKind::Localizer,
+                "ILOC",
+                self.0.localizer_khz.get(),
+            )),
+            ApproachGuidance::Vor => Some((FinalStationKind::Range, "VVV", 113_400)),
+            ApproachGuidance::Ndb => Some((FinalStationKind::Beacon, "NN", 344)),
+            _ => None,
+        });
+        Ok(station.map(|(kind, ident, khz)| FinalStation {
+            kind,
+            ident: Ident::new(ident).unwrap(),
+            at: LatLon::new(4.02, 0.0),
+            khz: Some(khz),
+        }))
     }
 
     fn path_point(&self, _ident: &str, key: &str) -> Result<Option<PathPoint>, NavDbError> {

@@ -4,13 +4,14 @@
 
 use avionics_base::legs::Path;
 use avionics_base::memory::Ident;
-use avionics_base::navdata::{FixRole, ProcedureKind, ProcedureLeg};
+use avionics_base::navdata::{FixRole, NavDb, ProcedureKind, ProcedureLeg};
 use avionics_plan::{
     Direct, Here, LegId, LoadedProcedure, Part, PlanCommand, PlanEnd, PlanLeg, PlanRefusal,
     ProcedureName,
 };
 
 use super::FlightPlan;
+use crate::approach_radio::{self, ApproachEvent};
 
 /// The leg to the final fix, where one can fly along it: it is a line, and no point at which the approach begins.
 fn is_final(leg: &&PlanLeg) -> bool {
@@ -47,6 +48,16 @@ impl FlightPlan {
         Some((approach.airport, approach.title))
     }
 
+    /// What has become of its approach since this was asked last, with the frequency for it in kilohertz. None: nothing,
+    /// or no radio here can be tuned for that approach.
+    pub(crate) fn take_event(&mut self, database: &dyn NavDb) -> Option<(ApproachEvent, u32)> {
+        let event = self.event.take()?;
+        let approach = self.navigation.plan().procedure(ProcedureKind::Approach)?;
+        let station = approach_radio::station(database, &approach.airport, &approach.key);
+        let station = station.ok().flatten();
+        station.map(|(_, khz)| (event, khz))
+    }
+
     /// Puts a procedure into it, where it belongs, and in the place of one of that kind. The airport at its `end`
     /// comes with it if it is not there yet, and so does the runway from which a departure leads. With `flies` its
     /// approach begins at once: that is done too, or nothing is.
@@ -64,6 +75,7 @@ impl FlightPlan {
         let own = self.navigation.plan().destination();
         let is_there = own.is_some_and(|own| own.airport.ident == end.airport.ident);
         let departs = procedure.kind == ProcedureKind::Departure;
+        let is_approach = procedure.kind == ProcedureKind::Approach;
         let end = (departs || !is_there).then_some(end);
         let flown = |plan: &Self| plan.navigation.active().map(|active| active.leg().clone());
         let before = flown(self);
@@ -73,6 +85,9 @@ impl FlightPlan {
             self.take_up();
         }
         self.settle(here.at);
+        if is_approach {
+            self.event = Some(ApproachEvent::Loaded);
+        }
         if flies {
             self.activate_approach(here)?;
         }
@@ -92,13 +107,20 @@ impl FlightPlan {
             let direct = Direct::default();
             PlanCommand::DirectTo { leg, direct }
         };
-        self.carry_out(&command, here).map(drop)
+        self.begin(&command, here)
     }
 
     /// Flies the leg of its approach that leads in to the final fix.
     pub(crate) fn activate_final_leg(&mut self, here: Here) -> Result<(), PlanRefusal> {
         let leg: Option<LegId> = self.approach_legs().find(is_final).map(PlanLeg::id);
         let leg = leg.ok_or(PlanRefusal::NothingThere)?;
-        self.carry_out(&PlanCommand::Activate(leg), here).map(drop)
+        self.begin(&PlanCommand::Activate(leg), here)
+    }
+
+    /// Flies its approach from the leg of that `command` on.
+    fn begin(&mut self, command: &PlanCommand, here: Here) -> Result<(), PlanRefusal> {
+        self.carry_out(command, here)?;
+        self.event = Some(ApproachEvent::Activated);
+        Ok(())
     }
 }
