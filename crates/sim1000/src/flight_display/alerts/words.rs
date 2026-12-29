@@ -15,6 +15,7 @@ pub(super) fn of(came: &Came, north: North) -> [String; 2] {
         Came::Scheduled { number, words } => [format!("SCHEDULER {number}"), words.to_string()],
         Came::TimerExpired => ["TIMER EXPIRD", "Timer has expired."].map(str::to_owned),
         Came::System(message) => system(message, north),
+        Came::Fault(fault) => [fault.head, fault.words].map(str::to_owned),
     }
 }
 

@@ -2,8 +2,10 @@
 // Copyright (C) 2026 Fang Luo
 //! The messages of the system that tell the crew what the units say, or no longer say.
 //!
+//! What a unit reports of itself, such as that it needs service, is in [`faults`](crate::faults).
+//!
 //! Not here yet: those of a supply that is too low and of a large magnetic variation, for which no source has
-//! a limit, those of the airspaces and of a steep turn ahead, and all whose cause no reading tells.
+//! a limit, and those of the airspaces and of a steep turn ahead.
 
 pub(crate) mod causes;
 
@@ -12,6 +14,7 @@ use core::time::Duration;
 use avionics_base::memory::Ident;
 use avionics_base::readings::Degrees;
 
+use crate::faults::{self, Faults};
 use crate::messages::Notice;
 use crate::radios::Which;
 use crate::setup::North;
@@ -132,6 +135,20 @@ pub(crate) struct SystemMessages {
     /// Those of the first and of the second radio whose course was not the selected one the last time.
     localizers: [Option<Localizer>; 2],
     known: causes::Known,
+    /// The faults that the units reported the last time.
+    reported: Faults,
+    /// How far the crew is with the messages of the faults, in the order of [`faults::all`].
+    pub(crate) faults: FaultNotices,
+}
+
+/// How far the crew is with the message of each fault.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct FaultNotices(pub(crate) [Option<Notice>; faults::COUNT]);
+
+impl Default for FaultNotices {
+    fn default() -> Self {
+        Self([None; faults::COUNT])
+    }
 }
 
 impl SystemMessages {
@@ -143,6 +160,22 @@ impl SystemMessages {
             notice => notice,
         };
         self.notices = self.notices.map(|notice| notice.map(left));
+        self.faults.0 = self.faults.0.map(|notice| notice.map(left));
+    }
+
+    /// Goes on with what the units report. The message of a fault comes at once, and anew when the fault does.
+    pub(crate) fn hear(&mut self, faults: &Faults) {
+        let before = core::mem::replace(&mut self.reported, *faults).each();
+        let each = before.into_iter().zip(faults.each());
+        for (notice, (was, is)) in self.faults.0.iter_mut().zip(each) {
+            *notice = after(*notice, [is, is && !was], false);
+        }
+    }
+
+    /// The faults whose messages have come.
+    pub(crate) fn faults(&self) -> Faults {
+        let mut notices = self.faults.0.iter();
+        Faults::of(|_| notices.next().is_some_and(Option::is_some))
     }
 
     /// Those that have come, in the order of the window.
@@ -160,15 +193,17 @@ impl SystemMessages {
     }
 }
 
-impl About {
-    /// How the message stands after a step: `before`, while its cause `holds` or not, which `has_come` when it
-    /// has just held for long enough.
-    const fn after(self, before: Option<Notice>, [holds, has_come]: [bool; 2]) -> Option<Notice> {
-        match before {
-            _ if has_come => Some(Notice::Waits),
-            Some(Notice::Left) if !holds && !self.stays() => None,
-            before => before,
-        }
+/// How a message stands after a step: `before`, while its cause `holds` or not, which `has_come` when it has just
+/// held for long enough. One that `stays` is not deleted with its cause.
+const fn after(
+    before: Option<Notice>,
+    [holds, has_come]: [bool; 2],
+    stays: bool,
+) -> Option<Notice> {
+    match before {
+        _ if has_come => Some(Notice::Waits),
+        Some(Notice::Left) if !holds && !stays => None,
+        before => before,
     }
 }
 

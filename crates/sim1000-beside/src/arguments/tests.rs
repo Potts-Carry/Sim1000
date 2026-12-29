@@ -4,7 +4,7 @@ use super::*;
 
 fn read(line: &str) -> Result<Arguments, UsageError> {
     match parse(line.split_whitespace().map(str::to_owned))? {
-        Wanted::Flight(arguments) => Ok(arguments),
+        Wanted::Flight(arguments) => Ok(*arguments),
         Wanted::Help => panic!("no help was asked for"),
     }
 }
@@ -53,6 +53,29 @@ fn the_files_of_the_engine_and_the_waypoints_can_be_named() {
     let read = self::read("--user-waypoints points.txt").unwrap();
     assert_eq!(read.user_waypoints, Some("points.txt".into()));
     assert_eq!(read.engine_hours, None);
+}
+
+#[test]
+fn faults_are_named_by_the_heads_of_their_messages() {
+    let words = [
+        "--fault",
+        "com1 service",
+        "--fault",
+        "AHRS1 GPS",
+        "--window",
+    ];
+    let Ok(Wanted::Flight(read)) = parse(words.map(str::to_owned)) else {
+        panic!("no flight");
+    };
+    assert_eq!(read.windows, [true, false]);
+    let heads: Vec<_> = read.faults.iter().map(|fault| fault.head).collect();
+    assert_eq!(
+        heads,
+        ["AHRS1 GPS", "AHRS1 GPS", "AHRS1 GPS", "COM1 SERVICE"]
+    );
+    for (line, head) in [("--fault", ""), ("--fault nothing", "NOTHING")] {
+        assert_eq!(self::read(line), Err(UsageError::Fault(head.to_owned())));
+    }
 }
 
 #[test]

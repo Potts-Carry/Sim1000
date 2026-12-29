@@ -134,6 +134,11 @@ pub(crate) fn seen(display: &FlightDisplay) -> Vec<Seen> {
 /// Everything in the scene of one instrument, which are counted from the lowest: the attitude is 1.
 pub(crate) fn instrument(display: &FlightDisplay, number: usize) -> Vec<Seen> {
     let frame = FlightFace::new().unwrap().frame(display).unwrap();
+    of_scene(&frame, number)
+}
+
+/// Everything in that scene of a frame.
+pub(crate) fn of_scene(frame: &UnitFrame, number: usize) -> Vec<Seen> {
     let [instruments, _] = &frame.sheets;
     scene(&instruments.scenes[number].scene)
 }

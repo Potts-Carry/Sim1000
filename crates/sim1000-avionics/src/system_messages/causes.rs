@@ -275,7 +275,7 @@ impl SystemMessages {
             let had_come = has_held(*held);
             *held = holds.then(|| held.map_or(Duration::ZERO, |held| held.saturating_add(passed)));
             let has_come = !had_come && has_held(*held);
-            *notice = about.after(*notice, [holds, has_come]);
+            *notice = super::after(*notice, [holds, has_come], about.stays());
             let (which, named) = match about {
                 About::CheckCourse(Which::First) => (Which::First, &mut *first),
                 About::CheckCourse(Which::Second) => (Which::Second, &mut *second),

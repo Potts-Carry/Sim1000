@@ -100,6 +100,7 @@ ANN-344	the guide says that the list goes by priority and does not give the prio
 ANN-345	the maintenance manual gives any digital channel that times out as the cause; a deck is told of units and not of channels, so the silence of a unit stands for that of its channel; the paths between displays are not known here
 ANN-350	the figures show the two windows one above the other with one or a few alerts, and none shows twelve, for which there is no room between them; an alert is heavier than what a window that the crew has opened says
 ANN-351	the guide speaks of one message, and has a list of up to 64 in a window where the figure shows three; a message that nobody has seen would be deleted when the window is closed if a press acknowledged it
+ANN-352	the list of messages says what each of them means and not when it comes, goes or comes back (looked at 02177-03b and 02177-03a)
 DBM-003	the table shows the text in a picture only; the meaning is our reading
 DBM-005	the guide says that data can be viewed until the disables date; that this text stands for that time is our reading
 WXR-111	the table says "Icing" where it describes these softkeys of the turbulence; read as turbulence

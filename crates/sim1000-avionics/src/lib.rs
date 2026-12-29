@@ -22,6 +22,7 @@ pub mod dead_reckoning;
 pub mod deck;
 pub mod direct_to;
 pub mod engine_strip;
+pub mod faults;
 pub mod flight_display;
 pub mod flight_id;
 pub mod flight_plan;

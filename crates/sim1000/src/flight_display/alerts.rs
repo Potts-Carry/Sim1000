@@ -96,11 +96,11 @@ impl Message {
 /// Draws the window over the display, which counts directions from this `north`.
 pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &AlertsWindow, north: North) {
     corner::draw(canvas, "Alerts");
-    let all = shown.messages.iter().flatten();
+    let all = shown.all();
     let count = all.clone().count();
     let mut y = FIRST;
     for (place, came) in all.enumerate().skip(shown.above).take(LINES) {
-        let message = Message::new(canvas, words::of(came, north));
+        let message = Message::new(canvas, words::of(&came, north));
         message.draw(canvas, y, place == shown.selected);
         // Below one of the scheduler there is none in #fig-1-19, where no other follows.
         let is_last = place.saturating_add(1) == count;

@@ -7,6 +7,7 @@
 use avionics_base::readings::Degrees;
 
 use crate::engine_strip::Counted;
+use crate::faults::Faults;
 use crate::messages::{Came, MOST, Messages};
 use crate::setup::North;
 use crate::softkeys::levels::{KeyState, Look, Row};
@@ -21,12 +22,27 @@ pub const LINES: usize = 3;
 /// The window as it is shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct AlertsWindow {
-    /// All messages from the top.
+    /// The messages, but for those of the faults, in their order.
     pub messages: [Option<Came>; MOST],
+    /// The faults that have a message. There can be many, and each is known by its place alone.
+    pub faults: Faults,
     /// So many of them are away above. The next [`LINES`] of them stand in the window.
     pub above: usize,
     /// Which of them is selected, from zero. There may be none there.
     pub selected: usize,
+}
+
+impl AlertsWindow {
+    /// All messages from the top. Those of the faults stand behind the others that units cause.
+    pub fn all(&self) -> impl Iterator<Item = Came> + Clone {
+        let others = self.messages.iter().flatten().copied();
+        let is_system = |came: &Came| matches!(came, Came::System(_));
+        let system = others.clone().filter(is_system);
+        let rest = others.filter(move |came| !is_system(came));
+        system
+            .chain(self.faults.iter().map(Came::Fault))
+            .chain(rest)
+    }
 }
 
 /// The open window: how many messages are away above, and which is selected.
@@ -138,7 +154,9 @@ impl Alerts {
     ) -> Option<AlertsWindow> {
         let Open { above, selected } = self.open?;
         let mut lines = [None; MOST];
-        for (place, came) in lines.iter_mut().zip(messages.came()) {
+        let came = messages.came();
+        let others = came.filter(|came| !matches!(came, Came::Fault(_)));
+        for (place, came) in lines.iter_mut().zip(others) {
             *place = Some(match came {
                 Came::System(message) => Came::System(message.seen_from(north, east)),
                 came => came,
@@ -146,6 +164,7 @@ impl Alerts {
         }
         Some(AlertsWindow {
             messages: lines,
+            faults: messages.system.faults(),
             above,
             selected,
         })

@@ -12,6 +12,7 @@ use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 use cockpit_link::Power;
 use sim1000_avionics::deck::{Deck, DeckError, Hand, Running};
+use sim1000_avionics::faults::Faults;
 use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
 use sim1000_avionics::softkeys::Display;
@@ -123,6 +124,13 @@ impl<O: Observation> Beside<O> {
     #[must_use]
     pub fn with_height_unit(mut self, unit: HeightUnit) -> Self {
         self.deck.set_height_unit(unit);
+        self
+    }
+
+    /// The same with units that report these faults of themselves.
+    #[must_use]
+    pub const fn with_faults(mut self, faults: Faults) -> Self {
+        self.deck.take_faults(faults);
         self
     }
 

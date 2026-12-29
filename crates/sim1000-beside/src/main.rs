@@ -19,7 +19,7 @@ fn main() -> ExitCode {
         .with_writer(std::io::stderr)
         .init();
     let arguments = match arguments::parse(std::env::args().skip(1)) {
-        Ok(Wanted::Flight(arguments)) => arguments,
+        Ok(Wanted::Flight(arguments)) => *arguments,
         Ok(Wanted::Help) => {
             return writeln!(std::io::stdout(), "{USAGE}")
                 .map_or(ExitCode::FAILURE, |()| ExitCode::SUCCESS);
