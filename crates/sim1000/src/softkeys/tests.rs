@@ -128,7 +128,7 @@ fn the_bar_is_green_when_on_and_gray_when_off() {
     row[4] = key("OBS", Look::Plain, Some(false));
     row[5] = key("CDI", Look::Plain, None);
     let seen = told(row);
-    for (colour, slot) in [(ON, 3), (OFF, 5)] {
+    for (colour, slot) in [(KEY_ON, 3), (OFF, 5)] {
         let bars = areas(&seen, colour);
         let [bar] = &bars[..] else {
             panic!("{colour:?}: {bars:?}");

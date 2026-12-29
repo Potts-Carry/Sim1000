@@ -22,9 +22,8 @@ use sim1000_avionics::user_points::{Comment, UserPoint};
 use sim1000_avionics::waypoint::{Found, Search, Waypoint};
 
 use super::*;
-use crate::colours::BLACK;
+use crate::colours::{BLACK, ORANGE};
 use crate::multi_function_display::named_box::tests::boxes;
-use crate::multi_function_display::user_page::ORANGE;
 use crate::seen::{Seen, Shape, right, texts};
 use crate::waypoint_sign::PURPLE;
 

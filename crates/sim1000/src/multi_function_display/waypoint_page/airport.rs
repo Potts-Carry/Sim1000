@@ -12,7 +12,7 @@ use sim1000_avionics::waypoint_page::{
 
 use super::{BEHIND_X, FREQUENCY, RIGHT_END, TEXT_X, UNIT, VALUE, boxed, framed, lies};
 use crate::airport_words::{self, megahertz};
-use crate::colours::{BLACK, CYAN, WHITE};
+use crate::colours::{BLACK, CYAN, MORE, MORE_LETTER, WHITE};
 use crate::scroll_bar::{self, Bar};
 
 pub(super) const FIRST_FOOT: f32 = 295.6;
@@ -49,9 +49,6 @@ const BAR: Bar = Bar {
 
 pub(super) const GREEN: Rgba8 = Rgba8::rgb(0, 255, 0);
 const GREY: Rgba8 = Rgba8::rgb(70, 70, 70);
-/// The sign that there is more to say: its disc, and the letter on that.
-const DISC: Rgba8 = Rgba8::rgb(210, 216, 224);
-pub(super) const LETTER: Rgba8 = Rgba8::rgb(18, 38, 138);
 /// The room of the name of a frequency without signs before it.
 const NAME_ROOM: f32 = USE_END - TEXT_X;
 
@@ -192,8 +189,8 @@ pub(in super::super) fn draw_frequency(
     if frequency.has_notes {
         let x = NOTES_X.min(end - NOTES);
         let middle = pt(x, y);
-        canvas.disc(middle, NOTES, DISC);
-        canvas.text(middle, FREQUENCY.coloured(LETTER), "i");
+        canvas.disc(middle, NOTES, MORE);
+        canvas.text(middle, FREQUENCY.coloured(MORE_LETTER), "i");
         end = x - NOTES - GAP;
     }
     let colour = if frequency.has_notes { CYAN } else { WHITE };

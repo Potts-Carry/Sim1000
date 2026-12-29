@@ -10,8 +10,7 @@ use avionics_base::navdata::{NavaidKind, PointKind};
 use sim_glass::{Canvas, Point, Rect, Rgba8, pt};
 use sim1000_avionics::waypoint::Sign;
 
-use crate::colours::{BLACK, CYAN, WHITE};
-use crate::multi_function_display::user_page::ORANGE;
+use crate::colours::{BLACK, CYAN, ORANGE, WHITE};
 
 /// An airport with a control tower, and one without. The second is the colour of a beacon too.
 const BLUE: Rgba8 = Rgba8::rgb(48, 128, 245);

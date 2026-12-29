@@ -7,6 +7,9 @@
 //! measured in pictures of the screen that were never printed, 02765-04r3#fig-7-3 and #fig-9-3 among them. What
 //! lets the picture through was worked out from the few figures that kept their black. The original mixes the
 //! values themselves and a canvas mixes light, so such a paint has here what gives the same over sky and ground.
+//!
+//! Where the pictures leave a doubt, it stands behind the word `Uncertain`, with what else it could be. The
+//! screen of a real unit was never measured, so none of these says how it looks under light.
 
 use glass_instruments::CrossedOut;
 use sim_glass::Rgba8;
@@ -15,11 +18,13 @@ use sim_glass::Rgba8;
 pub const WHITE: Rgba8 = Rgba8::rgb(255, 255, 255);
 /// Edges, and a screen on which nothing is drawn.
 pub const BLACK: Rgba8 = Rgba8::rgb(0, 0, 0);
-/// The sky well above the horizon.
+/// The sky well above the horizon. Uncertain: the pictures have two blues, this one and (0, 51, 255). Both
+/// pictures with the layout of this aircraft have this one.
 pub const SKY: Rgba8 = Rgba8::rgb(0, 77, 255);
-/// The sky at the horizon.
+/// The sky at the horizon. Uncertain: worked out from one picture as printed.
 pub const SKY_LOW: Rgba8 = Rgba8::rgb(70, 100, 232);
-/// The ground, which is the same all over.
+/// The ground, which is the same all over. Uncertain: it is so with the layout of this aircraft, but some
+/// other pictures run from (157, 93, 3) at the horizon to this.
 pub const GROUND: Rgba8 = Rgba8::rgb(84, 53, 9);
 /// The symbol of the aircraft where light falls on it.
 pub const YELLOW: Rgba8 = Rgba8::rgb(255, 255, 0);
@@ -35,7 +40,8 @@ pub const RIM: Rgba8 = Rgba8::rgba(106, 106, 106, 220);
 pub const FIGURES: Rgba8 = Rgba8::rgba(255, 255, 255, 164);
 /// The pointers.
 pub const POINTER: Rgba8 = Rgba8::rgb(0, 0, 0);
-/// Between the two lines of the pointer for the second radio.
+/// Between the two lines of the pointer for the second radio. Uncertain: worked out from the figure as
+/// printed, where so narrow a gap takes something of the lines on both sides.
 pub const IN_POINTER: Rgba8 = Rgba8::rgb(0, 70, 0);
 /// The box with the name of the unit, which stands on the tape and hides its figures. The original lets a
 /// little of the picture through; this is how it looks there over the ground.
@@ -83,6 +89,19 @@ pub const BAR_LINE: Rgba8 = Rgba8::rgb(200, 200, 200);
 pub const BAR_UPRIGHT: Rgba8 = Rgba8::rgb(158, 158, 159);
 /// The line beside the numbers of the radios, which is hardly seen.
 pub const BAR_SPLIT: Rgba8 = Rgba8::rgb(47, 51, 59);
+/// The bar under the label of a softkey that is on. Uncertain: measured in one picture, to about 16 in each
+/// of the three values.
+pub const KEY_ON: Rgba8 = Rgba8::rgb(72, 214, 26);
+/// The pointers of the bearings. Uncertain: worked out from one figure as printed. It could also be `CYAN`
+/// in lines thinner than a pixel.
+pub const BEARING: Rgba8 = Rgba8::rgb(40, 170, 160);
+/// A waypoint of the crew. Uncertain: worked out from one figure as printed.
+pub const ORANGE: Rgba8 = Rgba8::rgb(255, 128, 0);
+/// The disc of the sign that there is more to say. Uncertain: as printed, since no picture of the screen
+/// shows it. A light grey changes little in print.
+pub const MORE: Rgba8 = Rgba8::rgb(210, 216, 224);
+/// The letter on that disc. Uncertain: worked out from one figure as printed.
+pub const MORE_LETTER: Rgba8 = Rgba8::rgb(18, 38, 138);
 
 /// A field whose value is lost: 02177-03b#tab-1-1.
 pub const LOST: CrossedOut = CrossedOut {

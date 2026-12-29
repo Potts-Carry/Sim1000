@@ -12,12 +12,11 @@ use sim1000_avionics::navigation_source::Source;
 use sim1000_avionics::radios::Which;
 
 use super::CENTRE;
-use crate::colours::{CYAN, FIGURES, MAGENTA, WHITE};
+use crate::colours::{BEARING, CYAN, FIGURES, MAGENTA, WHITE};
 use crate::flight_display::navigation_status::distance;
 use crate::placed;
 
 /// The colour of the pointers, which is darker than that of the letters.
-const LINES: Rgba8 = Rgba8::rgb(40, 170, 160);
 const WIDTH: f32 = 1.7;
 /// The ring.
 const RING: f32 = 81.0;
@@ -56,7 +55,7 @@ pub(super) fn pointers(canvas: &mut Canvas<'_>, shown: &[Option<Pointer>; 2], he
         let Some(to) = one.and_then(|one| one.to) else {
             continue;
         };
-        let (to, colour) = placed::coloured(to, LINES);
+        let (to, colour) = placed::coloured(to, BEARING);
         let angle = (to as f32 - heading).to_radians();
         canvas.placed(CENTRE, angle, |canvas| pointer(canvas, is_double, colour));
     }

@@ -12,6 +12,7 @@ use sim1000_avionics::waypoint::Search;
 use sim1000_avionics::waypoint_page::{AirportFacts, Kind, Service, ShownFrequency, ShownRunway};
 
 use super::*;
+use crate::colours::MORE_LETTER;
 use crate::multi_function_display::named_box::tests::boxes;
 use crate::seen::{Seen, areas, right, texts};
 
@@ -312,7 +313,7 @@ fn the_use_of_a_frequency_stands_before_it() {
                 ..frequency("Tower", 118_300, usable).unwrap()
             });
         }
-        let sign = texts(&seen(page), airport::LETTER);
+        let sign = texts(&seen(page), MORE_LETTER);
         let mut words: Vec<_> = written(page)
             .into_iter()
             .chain(sign)

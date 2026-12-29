@@ -10,7 +10,7 @@
 use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Rgba8, Text, pt};
 use sim1000_avionics::softkeys::levels::{Look, Row, Softkey};
 
-use crate::colours::{BLACK, IDLE, WHITE};
+use crate::colours::{BLACK, IDLE, KEY_ON, WHITE};
 use crate::screen::SCREEN;
 
 /// The whole strip.
@@ -27,9 +27,8 @@ const SHADED: f32 = 9.0;
 /// The middle of the labels, and the most room for one.
 const Y: f32 = 751.8;
 const ROOM: f32 = 78.0;
-/// The bar under a label, and its colour while the key is on.
+/// The bar under a label.
 const BAR: [f32; 2] = [32.0, 4.2];
-const ON: Rgba8 = Rgba8::rgb(72, 214, 26);
 const LABEL: Text = Text::new(FaceId::Regular, 12.0, WHITE);
 
 const EDGE: Rgba8 = Rgba8::rgb(123, 123, 123);
@@ -100,7 +99,7 @@ fn label(canvas: &mut Canvas<'_>, place: Rect, key: &Softkey) {
     if let Some(on) = key.bar {
         let [width, height] = BAR;
         let bar = Rect::new(x - width / 2.0, SCREEN.h - height, width, height);
-        canvas.fill(bar, if on { ON } else { OFF });
+        canvas.fill(bar, if on { KEY_ON } else { OFF });
     }
 }
 
