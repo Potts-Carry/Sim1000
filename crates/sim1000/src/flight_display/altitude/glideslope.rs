@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The scale of the glideslope at the left of the tape.
+//! The scale at the left of the tape, and the glideslope on it.
 //!
 //! Places and sizes are derived: measured in 02177-03b#fig-2-11, which has the original size, to about half
 //! a unit.
 //!
-//! Not here yet: the glidepath and the vertical deviation of a flight plan, which stand in the same place.
+//! Not here yet: the glidepath of an approach by satellite, which stands in the same place.
 
-use sim_glass::{Canvas, FaceId, Point, Rect, Text, pt};
+use sim_glass::{Canvas, FaceId, Point, Rect, Rgba8, Text, pt};
 use sim1000_avionics::glideslope::Glideslope;
 
 use super::FIELD;
@@ -28,24 +28,31 @@ const STOP: f32 = 95.0;
 const WORDS: Text = Text::new(FaceId::Regular, 9.0, WHITE);
 const APART: f32 = 6.5;
 
-/// Draws the scale and what is on it.
-pub(super) fn draw(canvas: &mut Canvas<'_>, shown: Glideslope) {
+/// Draws the scale with the `letter` above it that says what it is of.
+pub(super) fn scale(canvas: &mut Canvas<'_>, letter: &str, colour: Rgba8) {
     canvas.fill(GROUND, SCALE);
     canvas.fill(LETTER, SCALE);
     canvas.frame(LETTER, 1.0, RIM);
-    let letter = Text::new(FaceId::Regular, 15.0, GREEN);
-    canvas.text(pt(MIDDLE.x, LETTER.centre().y), letter, "G");
+    let style = Text::new(FaceId::Regular, 15.0, colour);
+    canvas.text(pt(MIDDLE.x, LETTER.centre().y), style, letter);
     for dot in DOTS {
         for side in [-1.0, 1.0] {
             canvas.ring(pt(MIDDLE.x, MIDDLE.y + side * dot), DOT, 1.2, FIGURES);
         }
     }
+}
+
+/// How high on the scale something stands that is so far `above`; the second dot is one.
+pub(super) fn height(above: f64) -> f32 {
+    let [_, one] = DOTS;
+    MIDDLE.y - (above as f32 * one).clamp(-STOP, STOP)
+}
+
+/// Draws the scale and the glideslope on it.
+pub(super) fn draw(canvas: &mut Canvas<'_>, shown: Glideslope) {
+    scale(canvas, "G", GREEN);
     match shown {
-        Glideslope::Above(above) => {
-            let [_, one] = DOTS;
-            let y = MIDDLE.y - (above as f32 * one).clamp(-STOP, STOP);
-            diamond(canvas, y);
-        }
+        Glideslope::Above(above) => diamond(canvas, height(above)),
         Glideslope::AtStop { above } => {
             let y = MIDDLE.y - if above { STOP } else { -STOP };
             diamond(canvas, y);
