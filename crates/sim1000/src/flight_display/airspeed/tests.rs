@@ -68,7 +68,8 @@ fn the_indication_starts_at_twenty_knots() {
         // The tape stands at its beginning.
         assert_eq!(ticks(below, 17.5).len(), 4);
         let lowest = words(&told(is(below)), FIGURES);
-        assert_eq!(lowest.first().map(|(word, _)| word.as_str()), Some("20"));
+        let (figure, [_, y]) = lowest.first().unwrap();
+        assert!(figure == "20" && (y - 285.0).abs() < 0.1, "{figure} {y}");
     }
     // Nothing is marked below the beginning.
     assert_eq!(ticks(25.0, 17.5).first(), Some(&20.0));
