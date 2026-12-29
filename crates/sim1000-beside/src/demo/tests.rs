@@ -56,7 +56,7 @@ fn everything_is_known_and_nobody_is_alerted() {
     }
 }
 
-/// [2: CNS-059] [2: CNS-078]
+/// [2: CNS-059]
 #[test]
 fn a_radio_is_as_loud_as_its_knob_says() {
     let (mut aircraft, mut beside) = (Aircraft::new(), Beside::default());

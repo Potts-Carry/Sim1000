@@ -12,6 +12,7 @@ use avionics_base::readings::{
 
 use super::super::*;
 use crate::deck::Given;
+use crate::faults::Faults;
 use crate::system_page::units::{COUNT, in_sight};
 
 /// What the units say of which each works.
@@ -25,6 +26,10 @@ struct Said {
     signal: NavSignal,
     engine: Engine,
     faults: Vec<(UnitKind, u8, FaultKind)>,
+    /// How long ago that was.
+    since: Duration,
+    /// The heads of the messages that a host has for faults.
+    heads: Vec<&'static str>,
 }
 
 const FAILED: State = State::Failed(Failure::Told);
@@ -75,12 +80,14 @@ impl Said {
                 ..Engine::of(NonZeroU8::MIN)
             },
             faults: Vec::new(),
+            since: Duration::ZERO,
+            heads: Vec::new(),
         }
     }
 
     /// The units that do not work.
     fn crossed(&self) -> Vec<&'static str> {
-        let now = Time::START;
+        let now = Time::START.after(self.since);
         // The second radio of each kind and the second receiver say what the first says that is at work.
         let good = Self::new();
         let radio = |kind, number, radio| Message::measured(now, kind, number, radio);
@@ -89,7 +96,7 @@ impl Said {
         let faults = self.faults.iter().map(|(kind, number, fault)| {
             let fault = Reading::told(*fault);
             let report = avionics_base::readings::Report { fault };
-            Message::measured(now, *kind, *number, report)
+            Message::measured(Time::START, *kind, *number, report)
         });
         let readings = Readings {
             attitude: &[Message::measured(now, UnitKind::Attitude, 1, self.attitude)],
@@ -123,8 +130,10 @@ impl Said {
             readings: &readings,
             database: &EmptyNavDb,
         };
-        let mut units: Vec<_> = in_sight(given, 0).into_iter().flatten().collect();
-        units.extend(in_sight(given, LINES).into_iter().flatten());
+        let listed = Faults::of(|fault| self.heads.contains(&fault.head));
+        assert_eq!(listed.iter().count(), self.heads.len());
+        let both = [0, LINES].map(|above| in_sight(given, listed, above));
+        let units: Vec<_> = both.into_iter().flatten().flatten().collect();
         assert_eq!(units.len(), COUNT);
         let crossed = units.into_iter().filter(|unit| !unit.works);
         crossed.map(|unit| unit.name).collect()
@@ -138,7 +147,7 @@ type Fails = fn(&mut Said);
 #[test]
 fn one_failed_value_is_enough_for_the_cross() {
     assert_eq!(Said::new().crossed(), Vec::<&str>::new());
-    let cases: [(Fails, &str); 13] = [
+    let cases: [(Fails, &str); 14] = [
         (|said| said.attitude.pitch = failed(), "AHRS1"),
         (|said| said.attitude.bank = failed(), "AHRS1"),
         (|said| said.attitude.side_force = failed(), "AHRS1"),
@@ -150,6 +159,10 @@ fn one_failed_value_is_enough_for_the_cross() {
         (|said| said.position.longitude = failed(), "GPS1"),
         (
             |said| said.transponder.is_on = Reading::failed(Failure::Told),
+            "XPDR1",
+        ),
+        (
+            |said| said.transponder.code = Reading::failed(Failure::Told),
             "XPDR1",
         ),
         (|said| said.radio.active = failed(), "COM1"),
@@ -176,7 +189,72 @@ fn what_is_not_the_fault_of_a_unit_leaves_its_check_mark() {
     said.air.outside_temperature = failed();
     said.heading.magnetic = failed();
     said.position = Position::default();
+    // One that tests itself works.
+    said.attitude.pitch = Reading::test(5.0, Range::new(-90.0, 90.0).unwrap());
     assert_eq!(said.crossed(), Vec::<&str>::new());
+}
+
+/// [2: SYS-454 failure]
+#[test]
+fn a_unit_with_which_all_sensors_have_failed_has_the_cross_and_not_that_of_a_single_one() {
+    let mut said = Said::new();
+    said.engine.oil_pressure = is(50.0);
+    said.engine.speed = failed();
+    assert_eq!(said.crossed(), Vec::<&str>::new());
+    said.engine.oil_pressure = failed();
+    assert_eq!(said.crossed(), ["EAU1"]);
+    // The others that never said anything do not count, and any other one that works does.
+    let works: [Fails; 2] = [
+        |said| said.engine.oil_temperature = is(80.0),
+        |said| said.engine.fuel_flow = is(50.0),
+    ];
+    for works in works {
+        let mut said = Said::new();
+        said.engine.speed = failed();
+        works(&mut said);
+        assert_eq!(said.crossed(), Vec::<&str>::new());
+    }
+}
+
+/// A host can say that there is a fault in the words of its message, which then says of the unit what the page does.
+///
+/// [2: SYS-454 failure]
+#[test]
+fn a_unit_that_a_message_calls_inoperative_has_the_cross() {
+    let cases: [(&str, &[&str]); 10] = [
+        ("COM #1 INOP - VOLT", &["COM1"]),
+        ("COM #2 INOP - SYNTH", &["COM2"]),
+        ("NAV #2 INOP - INTRL", &["GS2", "NAV2"]),
+        ("GPS #2 INOP - CAL", &["GPS2"]),
+        ("EAU #1 INOP - SENS", &["EAU1"]),
+        ("IAU #1 INOP - VOLT", &["IAU1"]),
+        ("IAU #2 INOP - SERL", &["IAU2"]),
+        // The module with the settings of a unit is another part.
+        ("EAU #1 CM INOP - COMM", &[]),
+        ("COM1 TEMP", &[]),
+        ("AHRS1 CAL", &[]),
+    ];
+    for (head, names) in cases {
+        let mut said = Said::new();
+        said.heads.push(head);
+        assert_eq!(said.crossed(), names, "{head}");
+    }
+}
+
+/// [2: SYS-454 limit]
+#[test]
+fn a_report_that_is_not_sent_any_more_is_over() {
+    for (kind, fault) in [
+        (UnitKind::AirData, FaultKind::Hardware),
+        (UnitKind::Com, FaultKind::PowerSupply),
+    ] {
+        let mut said = Said::new();
+        said.faults.push((kind, 1, fault));
+        said.since = Duration::from_secs(2);
+        assert_eq!(said.crossed().len(), 1, "{kind:?}");
+        said.since = Duration::from_secs(3);
+        assert_eq!(said.crossed(), Vec::<&str>::new(), "{kind:?}");
+    }
 }
 
 /// [2: SYS-454 failure]

@@ -2,14 +2,15 @@
 // Copyright (C) 2026 Fang Luo
 //! The units of the system, and which of them work.
 
-use avionics_base::readings::{Message, Readings, State, Told, Unit, UnitKind};
+use avionics_base::readings::{Engine, Message, Readings, State, Told, UnitKind};
 use avionics_base::time::Time;
 
 use super::LINES;
 use crate::deck::Given;
 use crate::engine_strip::hears_sensors;
-use crate::faults::reported::stops;
+use crate::faults::{Faults, reported};
 use crate::reach;
+use crate::unit::has_broken;
 
 /// A unit as the page shows it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,25 +58,44 @@ const UNITS: [(&str, Part); COUNT] = [
 /// How many there are.
 pub(super) const COUNT: usize = 17;
 
-/// Those in sight below so many others.
-pub(super) fn in_sight(given: Given<'_>, above: usize) -> [Option<ShownUnit>; LINES] {
+/// By what a unit is judged.
+struct Said<'a> {
+    now: Time,
+    readings: &'a Readings<'a>,
+    /// The faults that have a message, however they are told.
+    faults: Faults,
+}
+
+/// Those in sight below so many others, with these faults beside those that come with the readings.
+pub(super) fn in_sight(
+    given: Given<'_>,
+    faults: Faults,
+    above: usize,
+) -> [Option<ShownUnit>; LINES] {
+    let Given { now, readings, .. } = given;
+    let said = Said {
+        now,
+        readings,
+        faults: faults.and(reported(readings, now)),
+    };
     let mut lines = [None; LINES];
     for (line, (name, part)) in lines.iter_mut().zip(UNITS.iter().skip(above)) {
-        let works = part.works(given.readings, given.now);
+        let works = part.works(&said);
         *line = Some(ShownUnit { name, works });
     }
     lines
 }
 
 impl Part {
-    fn works(self, readings: &Readings<'_>, now: Time) -> bool {
-        let radio = |kind, number| Self::Unit(kind, number).works(readings, now);
+    fn works(self, said: &Said<'_>) -> bool {
+        let radio = |kind, number| Self::Unit(kind, number).works(said);
         match self {
             Self::Integrated(number) => {
-                radio(UnitKind::Com, number) || radio(UnitKind::Nav, number)
+                !said.faults.stop("IAU", number)
+                    && (radio(UnitKind::Com, number) || radio(UnitKind::Nav, number))
             }
             Self::Slope(number) => {
-                let slope = heard(readings.signals, (UnitKind::Nav, number), now);
+                let slope = heard(said.readings.signals, (UnitKind::Nav, number), said.now);
                 let has_failed = slope.is_some_and(|signal| is_failed(signal.hears_slope.state()));
                 radio(UnitKind::Nav, number) && !has_failed
             }
@@ -83,29 +103,33 @@ impl Part {
                 let speaks_for_it = (UnitKind::Attitude, 1);
                 let has_stopped = [speaks_for_it, (UnitKind::Magnetometer, 1)]
                     .into_iter()
-                    .any(|unit| has_stopped(readings, unit, now));
-                let heading = heard(readings.heading, speaks_for_it, now);
+                    .any(|unit| said.has_stopped(unit));
+                let heading = heard(said.readings.heading, speaks_for_it, said.now);
                 !has_stopped && heading.is_some_and(|heading| !is_failed(heading.magnetometer))
             }
             Self::Unit(kind, number) => {
                 let unit = (kind, number);
-                !has_stopped(readings, unit, now) && speaks(readings, unit, now)
+                !said.has_stopped(unit) && speaks(said.readings, unit, said.now)
             }
         }
     }
 }
 
-/// Whether this unit reports a fault with which it is not at work.
-fn has_stopped(readings: &Readings<'_>, (kind, number): (UnitKind, u8), now: Time) -> bool {
-    let unit = Unit { kind, number };
-    let mut its = readings
-        .faults
-        .iter()
-        .filter(|told| told.from().unit() == unit);
-    its.any(|told| {
-        let fault = told.read_at(now).fault.known();
-        fault.is_some_and(|fault| stops(unit, fault))
-    })
+impl Said<'_> {
+    /// Whether this unit has a fault with which it is not at work. The list has no words for the hardware of each
+    /// unit, but one whose hardware has failed is not at work either.
+    fn has_stopped(&self, (kind, number): (UnitKind, u8)) -> bool {
+        let name = match kind {
+            UnitKind::Com => Some("COM"),
+            UnitKind::Nav => Some("NAV"),
+            UnitKind::SatelliteReceiver => Some("GPS"),
+            UnitKind::EngineInterface => Some("EAU"),
+            // The list calls no other one of the page inoperative.
+            _ => None,
+        };
+        has_broken(self.readings, kind, number, self.now)
+            || name.is_some_and(|name| self.faults.stop(name, number))
+    }
 }
 
 /// Whether this unit says something, and of nothing that it measures or does that it has failed. The heading that
@@ -131,10 +155,26 @@ fn speaks(readings: &Readings<'_>, unit: (UnitKind, u8), now: Time) -> bool {
         UnitKind::Com | UnitKind::Nav => heard(readings.radios, unit, now)
             .filter(|_| reach::has_power(readings, number, now))
             .is_some_and(|told| work([told.active.state(), told.standby.state()])),
-        UnitKind::EngineInterface => hears_sensors(readings, now),
+        UnitKind::EngineInterface => {
+            let engine = heard(readings.engines, unit, now);
+            hears_sensors(readings, now) && engine.is_some_and(|engine| tells(&engine))
+        }
         UnitKind::Display => reach::has_power(readings, number, now),
         _ => false,
     }
+}
+
+/// Whether the sensors of an engine still tell something. Each is another part than the unit that hears them, but when
+/// all that said something have failed at once it is the unit. Basis: assumed.
+fn tells(engine: &Engine) -> bool {
+    let all = [
+        engine.speed.state(),
+        engine.oil_pressure.state(),
+        engine.oil_temperature.state(),
+        engine.fuel_flow.state(),
+    ];
+    let has = |is_it: fn(State) -> bool| all.into_iter().any(is_it);
+    !has(is_failed) || has(|state| state == State::Valid)
 }
 
 /// Whether none of these has failed. What has no value has not.

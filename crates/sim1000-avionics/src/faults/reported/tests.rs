@@ -71,10 +71,6 @@ fn every_head_stands_once_in_the_list() {
                 let is_without_number = head == "CNFG MODULE";
                 assert!(is_without_number || head.contains(digit), "{head}");
                 assert!(is_without_number || head.contains(name), "{head}");
-                // The module with the settings of a unit is another part.
-                let says_so = head.contains("FAIL") || head.contains(&format!("{digit} INOP"));
-                let unit = Unit { kind, number };
-                assert_eq!(stops(unit, fault), says_so, "{head}");
                 found += 1;
             }
         }

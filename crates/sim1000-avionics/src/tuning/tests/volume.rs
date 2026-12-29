@@ -282,6 +282,25 @@ fn a_push_that_nothing_comes_of_is_not_shown_longer_because_the_volume_is_turned
     assert_eq!(flight.shown(), [Some(53), None]);
 }
 
+/// Each waits for its own answer in the other way too, and the letters as the squelch.
+///
+/// [2: CNS-203 failure] [2: CNS-203 limit]
+#[test]
+fn a_volume_that_nothing_comes_of_is_not_shown_longer_because_the_knob_is_pushed() {
+    let mut flight = Listened::new();
+    flight.obey = false;
+    flight.work(LEFT, &[Hand::Volume(Kind::Com, 5)]);
+    flight.work(LEFT, &[Hand::PushVolume(Kind::Nav)]);
+    for _ in 0..3 {
+        flight.work(LEFT, &[Hand::PushVolume(Kind::Com)]);
+        flight.work(LEFT, &[Hand::Volume(Kind::Nav, 1)]);
+        flight.wait(Duration::from_millis(400));
+    }
+    // It goes back to what the radio says, and is shown for that.
+    assert_eq!(flight.shown()[0], Some(50));
+    assert_eq!(flight.signs().1, [false; 2]);
+}
+
 /// What the radio has done is held only while an older answer may be on its way, and not for the rest of the second:
 /// another hand in the cockpit may turn the volume too.
 ///

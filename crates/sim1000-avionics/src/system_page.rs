@@ -10,6 +10,7 @@ use avionics_base::navdata::NavDb;
 
 use crate::deck::Given;
 use crate::engine_strip::is_dark;
+use crate::faults::Faults;
 use crate::reach;
 
 mod databases;
@@ -167,11 +168,11 @@ impl Work {
         self.0.is_some_and(|open| open.sounds)
     }
 
-    pub(crate) fn page(&self, given: Given<'_>) -> Option<SystemPage> {
+    pub(crate) fn page(&self, given: Given<'_>, faults: Faults) -> Option<SystemPage> {
         let open = self.0?;
         let [units, databases] = open.above;
         Some(SystemPage {
-            units: units::in_sight(given, units),
+            units: units::in_sight(given, faults, units),
             units_of: [units, units::COUNT],
             owner: open.owner,
             databases: open.databases(given).in_sight(databases),

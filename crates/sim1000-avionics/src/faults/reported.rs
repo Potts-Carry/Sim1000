@@ -27,28 +27,6 @@ pub(crate) fn reported(readings: &Readings<'_>, now: Time) -> Faults {
     Faults::of(|fault| fault.head == first || heads.clone().any(|head| fault.head == head))
 }
 
-/// Whether `unit` is not at work with this `fault`. The list says so with `INOP` or `FAIL`. It has no words for the
-/// hardware of each unit, but one whose hardware has failed is not at work either.
-pub(crate) const fn stops(unit: Unit, fault: FaultKind) -> bool {
-    use FaultKind::{
-        ConfigurationError, ConfigurationMissing, Hardware, NotCalibrated, PowerSupply, Temperature,
-    };
-    matches!(
-        (unit.kind, fault),
-        (_, Hardware)
-            | (UnitKind::Com, NotCalibrated | PowerSupply)
-            | (
-                UnitKind::Nav,
-                NotCalibrated | ConfigurationError | ConfigurationMissing
-            )
-            | (UnitKind::SatelliteReceiver, NotCalibrated)
-            | (
-                UnitKind::EngineInterface,
-                NotCalibrated | ConfigurationError | Temperature | PowerSupply
-            )
-    )
-}
-
 /// The head of the message for this fault of this unit.
 const fn head(unit: Unit, fault: FaultKind) -> Option<&'static str> {
     use FaultKind::{

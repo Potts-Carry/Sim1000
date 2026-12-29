@@ -69,6 +69,7 @@ fn a_unit_that_has_broken_or_is_not_reached_has_the_cross() {
     assert!(!aircraft.working().contains(&"AHRS1"));
     // The radios of the first avionics unit are reached through the display of its number.
     aircraft.volts = [0.0, 28.0];
+    aircraft.radios.push((UnitKind::Nav, 1));
     aircraft.step(&[]);
     assert_eq!(aircraft.working(), ["GS2", "IAU2", "MFD1", "NAV2"]);
     aircraft.volts = [28.0; 2];

@@ -393,7 +393,7 @@ impl MultiFunctionUnit {
         self.nearest.follow(self.shown.title, given, counted);
         self.shown.nearest = self.nearest.page(now);
         self.system.follow(given);
-        self.shown.system = self.system.page(given);
+        self.shown.system = self.system.page(given, counted.faults);
         // The menu closes too, or it would stand over the window. Basis: assumed.
         if self.plan.notice(&counted.plan) {
             self.shown.menu = None;

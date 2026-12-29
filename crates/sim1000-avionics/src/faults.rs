@@ -62,11 +62,29 @@ impl Faults {
         self.0
     }
 
+    /// Whether one of them calls this unit inoperative, by the name that it has in the list.
+    pub(crate) fn stop(&self, name: &str, number: u8) -> bool {
+        self.iter()
+            .any(|fault| is_stopped(fault.head, name, number))
+    }
+
     /// Those that are there, in the order of [`all`].
     pub fn iter(&self) -> impl Iterator<Item = Fault> + Clone + use<> {
         let each = all().zip(self.0);
         each.filter_map(|(fault, is_there)| is_there.then_some(fault))
     }
+}
+
+/// Whether this head calls the unit inoperative itself, and not a part of it.
+fn is_stopped(head: &str, name: &str, number: u8) -> bool {
+    let its = head
+        .strip_prefix(name)
+        .and_then(|rest| rest.strip_prefix(" #"));
+    let digit = char::from_digit(number.into(), 10);
+    let its = its
+        .zip(digit)
+        .and_then(|(rest, digit)| rest.strip_prefix(digit));
+    its.is_some_and(|rest| rest.starts_with(" INOP"))
 }
 
 impl Default for Faults {
