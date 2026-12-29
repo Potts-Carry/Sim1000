@@ -324,3 +324,6 @@ VNV-106	the guide says nothing of an altitude that is above the aircraft or too 
 VNV-107	the guide names the steps and no figure shows an entry; the rest follows the altitudes in the list of the plan, 02177-03b#s5-5-altitude-constraints
 VNV-108	the guide has each option highlighted as the menu opens and shows no figure of it (looked at 02177-03b#s5-5-direct-to-navigation)
 VNV-109	the range, the whole miles and the sign are those of an offset in the plan, 02177-03b#s5-5-along-track-offsets; the guide does not say how the sign is entered in this window, nor what an offset behind the waypoint of a direct-to would be
+VNV-110	the guide does not say what becomes of the one when the other is chosen (looked at 02177-03b#s5-5-vertical-navigation-direct-to); a descent to an altitude that nobody wants any more would lead the crew too low
+VNV-111	the guide has the message for a vertical deviation that is not valid any more (02177-03b#system-messages), and before a path is shown there is none
+VNV-112	table 2-2 lists why the marks go, and the source of the course is not among them; that it has to be GPS is said of the flight control alone; no figure shows both

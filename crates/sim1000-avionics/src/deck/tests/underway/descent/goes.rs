@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! When there is no way down to follow.
 
+use super::super::altitude_without_pfd::{BOTH, DARK, NEITHER, OTHER_DARK, step};
 use super::*;
+use crate::navigation_source::Source;
 
 /// Nobody sees or hears anything of it.
 fn is_gone(flight: &mut Flight) -> bool {
@@ -181,4 +183,38 @@ fn new_power_leads_down_again_and_a_new_flight_does_not() {
     assert!(!flight.deck.counted.vertical.is_on());
     flight.deck.counted.lose_power();
     assert!(flight.deck.counted.vertical.is_on());
+}
+
+/// [2: VNV-095 failure]
+#[test]
+fn one_dark_display_leaves_it_as_the_crew_has_set_it() {
+    for on in [true, false] {
+        for dark in [DARK, OTHER_DARK] {
+            let mut flight = down();
+            step(&mut flight, Some(5_000.0), BOTH, &[]);
+            flight.deck.counted.vertical.turn(on);
+            for power in [dark, BOTH] {
+                step(&mut flight, Some(5_000.0), power, &[]);
+                assert_eq!(flight.deck.counted.vertical.is_on(), on, "{power:?}");
+            }
+            step(&mut flight, Some(5_000.0), NEITHER, &[]);
+            assert!(flight.deck.counted.vertical.is_on());
+        }
+    }
+}
+
+/// [2: VNV-112]
+#[test]
+fn the_plan_leads_down_beside_the_course_of_a_radio() {
+    let mut flight = on_the_way_down();
+    let path = flight.told().path;
+    assert!(path.is_some());
+    for source in [true, true, false] {
+        let shown = flight.deck.flight_display().unwrap().unit.shown();
+        let mut keys = shown.softkeys.into_iter().zip(1..);
+        let key = keys.find(|(key, _)| key.is_some_and(|key| key.label == "CDI"));
+        flight.work(&[Act::Softkey(key.unwrap().1)]);
+        let by_radio = flight.deck.counted.instruments.source() != Source::Satellites;
+        assert_eq!((by_radio, flight.told().path), (source, path));
+    }
 }

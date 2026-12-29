@@ -344,3 +344,84 @@ fn what_cannot_be_flown_from_here_is_not_offered() {
     let _back = flight.told_at(20.0, 5_000.0);
     near(flight.figures().angle_deg, -2.5, 1e-6);
 }
+
+/// Both clicks of one step count.
+///
+/// [2: VNV-104]
+#[test]
+fn two_clicks_in_one_step_are_two() {
+    let mut flight = far();
+    flight.hands(&[PROFILE, LargeFms(1)]);
+    flight.hands(&[SmallFms(-1), SmallFms(-1)]);
+    near(flight.figures().angle_deg, -2.7, 1e-6);
+    // 573 feet per minute become 600, 700 and 800, and that is an angle of 3.77 degrees.
+    flight.hands(&[LargeFms(-1), SmallFms(-1), SmallFms(-1), SmallFms(-1)]);
+    near(flight.figures().path_fpm, -800.0, 1e-6);
+    flight.hands(&[SmallFms(1), LargeFms(1), SmallFms(-1)]);
+    // 700 are a little less than 3.3 degrees.
+    near(flight.figures().angle_deg, -3.3, 1e-6);
+}
+
+/// A direct course to the same waypoint has the usual way down, whatever was chosen before.
+///
+/// [2: VNV-110]
+#[test]
+fn a_direct_course_ends_what_the_crew_has_chosen_for_the_path() {
+    for on in [Display::Flight, Display::MultiFunction] {
+        for begun in [true, false] {
+            let mut flight = far();
+            if begun {
+                flight.hands(&[DOWN, Enter]);
+                assert!(matches!(flight.figures().until, Until::Bottom(_)));
+            } else {
+                flight.hands(&[PROFILE, LargeFms(1), SmallFms(-5), PushFms]);
+                near(flight.figures().angle_deg, -3.0, 1e-6);
+            }
+            flight.work_on(on, &[Act::DirectTo, Enter, Enter]);
+            let figures = flight.figures();
+            assert_eq!(figures.target.unwrap().1, Feet(3_000.0));
+            near(figures.angle_deg, -2.5, 1e-6);
+            assert!(matches!(figures.until, Until::Top(_)), "{figures:?}");
+        }
+    }
+}
+
+/// The descent that was begun led to the altitude of then. An angle that was chosen is one for every altitude.
+///
+/// [2: VNV-110]
+#[test]
+fn another_altitude_ends_the_descent_that_was_begun() {
+    let mut flight = far();
+    flight.hands(&[DOWN, Enter]);
+    // It goes on while nothing changes.
+    let _half = flight.told_at(10.0, 4_000.0);
+    assert!(matches!(flight.figures().until, Until::Bottom(_)));
+    let _back = flight.told_at(20.0, 5_000.0);
+    flight.set_altitude(1, at(4_000.0));
+    let figures = flight.figures();
+    assert_eq!(figures.target.unwrap().1, Feet(4_000.0));
+    near(figures.angle_deg, -2.5, 1e-6);
+    assert!(matches!(figures.until, Until::Top(_)), "{figures:?}");
+    flight.hands(&[PROFILE, LargeFms(1), SmallFms(-5)]);
+    flight.set_altitude(1, at(3_000.0));
+    near(flight.figures().angle_deg, -3.0, 1e-6);
+}
+
+/// [2: VNV-098]
+#[test]
+fn what_was_chosen_for_the_path_goes_with_vertical_navigation() {
+    for begun in [true, false] {
+        let mut flight = far();
+        if begun {
+            flight.hands(&[DOWN, Enter]);
+        } else {
+            flight.hands(&[PROFILE, LargeFms(1), SmallFms(-5), PushFms]);
+        }
+        flight.hands(&[Act::Softkey(7)]);
+        flight.hands(&[Act::Softkey(7)]);
+        let figures = flight.figures();
+        assert_eq!(figures.target.unwrap().1, Feet(3_000.0));
+        near(figures.angle_deg, -2.5, 1e-6);
+        assert!(matches!(figures.until, Until::Top(_)), "{figures:?}");
+    }
+}

@@ -100,6 +100,10 @@ pub(crate) struct VerticalNavigation {
     way: Option<Way>,
     /// Whether it can be followed.
     found: Result<Way, Without>,
+    /// To what the crew goes down at once, and how low that was then.
+    begun: Option<(LegId, CrossingAltitude)>,
+    /// How many direct courses the plan had had in the last step.
+    directs: u32,
     /// The leg to the end of which the path leads that the crew sees, or saw before there was none to follow.
     shows: Option<LegId>,
     /// The voice has not said yet that the descent begins soon.
@@ -116,6 +120,8 @@ impl Default for VerticalNavigation {
             path: None,
             way: None,
             found: Err(Without::Path(NoDescent::NoCrossing)),
+            begun: None,
+            directs: 0,
             shows: None,
             is_due: false,
             speaks: false,
@@ -221,10 +227,16 @@ impl VerticalNavigation {
     }
 
     /// What keeps the crew from being led down to an altitude that is ahead, where the crew is told of that.
-    pub(crate) const fn bar(&self) -> Option<Bar> {
+    ///
+    /// Where the aircraft flies is a reason only while the path would be shown: requirement VNV-111.
+    pub(crate) fn bar(&self) -> Option<Bar> {
+        let would_be_shown = || {
+            let path = self.path.zip(self.way);
+            path.is_some_and(|((numbers, _), way)| self.is_near(&numbers, &way))
+        };
         match self.found {
-            Err(Without::BesideCourse) => Some(Bar::BesideCourse),
-            Err(Without::OffTrack) => Some(Bar::OffTrack),
+            Err(Without::BesideCourse) if would_be_shown() => Some(Bar::BesideCourse),
+            Err(Without::OffTrack) if would_be_shown() => Some(Bar::OffTrack),
             Err(Without::Path(NoDescent::Gap(_))) => Some(Bar::Leg),
             _ => None,
         }
@@ -256,7 +268,19 @@ impl VerticalNavigation {
         if self.is_cancelled {
             return Ok(());
         }
+        if !self.goes_on(plan) {
+            path.forget();
+        }
         let way = find(&mut path, plan, aircraft, self.sea);
+        if let Ok(Way {
+            descent: Some(Descent {
+                is_direct: false, ..
+            }),
+            ..
+        }) = way
+        {
+            self.begun = None;
+        }
         self.way = way.ok();
         self.found = way.and_then(|way| follow(&numbers, plan, way, is_in_reversion));
         self.path = Some((numbers, path));
@@ -270,6 +294,19 @@ impl VerticalNavigation {
         self.speaks = self.is_due && is_heard;
         self.is_due &= !is_heard;
         Ok(())
+    }
+
+    /// Whether what the crew has chosen for the path still counts. A direct course has its way down by the usual angle,
+    /// and a descent that has begun at once was one to the altitude of then: requirement VNV-110.
+    fn goes_on(&mut self, plan: &FlightPlan) -> bool {
+        let navigation = plan.navigation();
+        let is_as_it_was = self.begun.is_none_or(|(leg, altitude)| {
+            let leg = leg_of(navigation, leg);
+            leg.and_then(|leg| designated(navigation.plan(), leg)) == Some(altitude)
+        });
+        let is_same_course = self.directs == plan.directs();
+        self.directs = plan.directs();
+        is_as_it_was && is_same_course
     }
 
     /// Whether the crew sees this path: from a minute before it begins, and until it lies well ahead again.

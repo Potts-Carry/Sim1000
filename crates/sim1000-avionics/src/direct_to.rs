@@ -143,16 +143,20 @@ impl DirectTo {
             .or_else(|| plan.flown_to().map(of_the_plan));
         let (waypoint, origin) = start.unzip();
         let origin = origin.unwrap_or(Origin::Entered);
-        Self {
+        let window = Self {
             cursor: Cursor::Waypoint,
             search: Search::whole(waypoint.map(|waypoint| waypoint.ident)),
             found: waypoint.map(Found::alone),
             origin,
-            crossing: Self::crossing_flown(origin, plan),
+            crossing: Crossing::default(),
             course: None,
             lists: None,
             over: None,
             menu: None,
+        };
+        Self {
+            crossing: window.crossing_flown(plan),
+            ..window
         }
     }
 

@@ -13,6 +13,7 @@ use crate::direct_to::{Crossing, CrossingEntry, Cursor};
 use crate::vertical_navigation::Until;
 use crate::waypoint::tests::few;
 
+mod by_name;
 mod plan;
 
 use Act::{Clear, ClearReleased, DirectTo, Enter, LargeFms, Menu, SmallFms};

@@ -101,6 +101,8 @@ pub(crate) struct FlightPlan {
     /// How often a hand has changed the plan. The number that the core has for it goes on with another active
     /// leg too.
     changes: u32,
+    /// How many direct courses have been begun. It begins again after the last number.
+    directs: u32,
     /// By which its courses are told from magnetic north.
     pub(crate) variation: Variation,
     /// By which it goes from leg to leg.
@@ -145,6 +147,7 @@ impl FlightPlan {
     pub(crate) const NONE: Self = Self {
         navigation: Navigation::new(RULES, UnitNumber::ONLY),
         changes: 0,
+        directs: 0,
         variation: Variation::NOWHERE,
         turns: Turns::USUAL,
         scale: None,
@@ -238,6 +241,11 @@ impl FlightPlan {
         self.changes
     }
 
+    /// How many direct courses have been begun. It begins again after the last number.
+    pub(crate) const fn directs(&self) -> u32 {
+        self.directs
+    }
+
     /// The place where the aircraft is, or else where it is reckoned to be.
     fn or_reckoned(&self, here: Here) -> Here {
         Here {
@@ -280,6 +288,12 @@ impl FlightPlan {
         );
         if begins_a_leg {
             self.approach.begin_anew();
+        }
+        if matches!(
+            command,
+            PlanCommand::DirectTo { .. } | PlanCommand::DirectToPoint { .. }
+        ) {
+            self.directs = self.directs.wrapping_add(1);
         }
         if is_turned || begins_a_leg || outcome.active_changed {
             self.take_up();

@@ -59,6 +59,21 @@ impl FlightPlan {
         })
     }
 
+    /// The leg of the plan that ends at this point: the one that is flown or the first ahead, or else the first of all.
+    /// None too while the plan cannot be flown.
+    pub(crate) fn leg_to(&self, ident: Ident, at: LatLon) -> Option<LegId> {
+        let plan = self.navigation.plan();
+        let legs = plan.legs();
+        let now = self.navigation.active_place().unwrap_or_default();
+        let ends_there = |leg: &&PlanLeg| {
+            let end = leg.ends_at();
+            end.is_some_and(|end| end.ident == ident && end.at == at)
+        };
+        let ahead = legs.iter().skip(now).find(ends_there);
+        let leg = ahead.or_else(|| legs.iter().find(ends_there));
+        leg.filter(|_| !plan.is_locked()).map(PlanLeg::id)
+    }
+
     /// Whether a waypoint of the crew with this name is in the plan, or is flown to outside of it.
     pub(crate) fn has_own(&self, ident: Ident) -> bool {
         let flown = self.navigation.active().map(ActiveLeg::leg);
@@ -117,8 +132,7 @@ impl FlightPlan {
                 .map_or(CrewAltitude::Published, CrewAltitude::from),
             before_nm: how.before_nm.into(),
         };
-        // The other display may have taken the leg out.
-        let leg = to.leg.filter(|leg| self.end_of(*leg).is_some());
+        let leg = to.leg;
         let command = match leg {
             Some(leg) => PlanCommand::DirectTo { leg, direct },
             None => PlanCommand::DirectToPoint {
@@ -165,14 +179,11 @@ impl FlightPlan {
         }
     }
 
-    /// Takes the altitude away at the end of this leg, or of the one outside the plan that is flown to.
-    pub(crate) fn clear_altitude(&mut self, leg: Option<LegId>, here: Here) {
-        let flown = || self.navigation.active().map(|active| active.leg().id());
-        if let Some(leg) = leg.or_else(flown) {
-            let altitude = CrewAltitude::Off;
-            self.carry_out(&PlanCommand::SetAltitude { leg, altitude }, here)
-                .ok();
-        }
+    /// Takes the altitude away at the end of this leg.
+    pub(crate) fn clear_altitude(&mut self, leg: LegId, here: Here) {
+        let altitude = CrewAltitude::Off;
+        self.carry_out(&PlanCommand::SetAltitude { leg, altitude }, here)
+            .ok();
     }
 
     /// Leaves the direct course for the closest leg of the plan. False: there is none.

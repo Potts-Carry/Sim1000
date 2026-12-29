@@ -100,3 +100,32 @@ fn an_altitude_that_cannot_be_reached_is_told_whether_there_is_another_or_not() 
         assert_eq!(target, next.is_none().then_some(Feet(3_000.0)));
     }
 }
+
+/// Before the takeoff and far away there is no deviation that could be lost, whichever way the aircraft goes.
+///
+/// [2: VNV-111] [2: ANN-283 limit] [2: ANN-284 limit]
+#[test]
+fn nobody_is_told_before_a_path_would_be_shown() {
+    let away = LatLon::new(1.0, 0.0);
+    for (nm, feet, is_told) in [
+        (30.0, 5_000.0, false),
+        (5.0, 2_000.0, false),
+        (5.0, 5_000.0, true),
+    ] {
+        for (east_nm, track_deg, bar) in
+            [(10.1, 0.0, Bar::BesideCourse), (0.0, 180.0, Bar::OffTrack)]
+        {
+            let mut flight = down();
+            flight.at = Some(away.moved(180.0, nm).moved(90.0, east_nm));
+            flight.says.altitude_ft = Some(feet);
+            flight.says.track_deg = Some(track_deg);
+            let told = flight.told_after(2 * SETTLED);
+            let expected: &[_] = if is_told {
+                &[About::NoWayDown(bar)]
+            } else {
+                &[]
+            };
+            assert_eq!(told, expected, "{nm} {feet} {bar:?}");
+        }
+    }
+}

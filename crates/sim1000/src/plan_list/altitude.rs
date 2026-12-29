@@ -36,7 +36,8 @@ const PARTS: [(f32, f32, Rgba8); 4] = [
 /// The figures of an altitude with the letters before them, and its unit.
 pub(crate) fn written(altitude: CrossingAltitude) -> (String, &'static str) {
     match altitude {
-        CrossingAltitude::Feet(ft) => (format!("{ft:.0}"), "FT"),
+        // Nought added takes the sign from a nought that was a little below the sea.
+        CrossingAltitude::Feet(ft) => (format!("{:.0}", ft.round() + 0.0), "FT"),
         CrossingAltitude::Level(level) => (format!("FL{level:03}"), ""),
     }
 }

@@ -42,6 +42,24 @@ fn another_leg_of_the_plan_has_nothing_of_the_direct_course() {
     }
 }
 
+/// The offset was one for the altitude of the direct course.
+///
+/// [2: VNV-109]
+#[test]
+fn another_altitude_in_the_plan_takes_the_offset_away() {
+    for on in BOTH {
+        let mut crew = Crew::far(on);
+        crew.work(&[DirectTo, TO_ALTITUDE, LargeFms(1)]);
+        crew.work(&FIVE_MILES);
+        crew.work(&[Enter, Enter, DirectTo]);
+        assert_eq!(crew.told(), (Some(Feet(3_000.0)), 5));
+        crew.work(&[DirectTo]);
+        crew.flight.set_altitude(1, at(2_000.0));
+        crew.work(&[DirectTo]);
+        assert_eq!(crew.told(), (Some(Feet(2_000.0)), 0), "{on:?}");
+    }
+}
+
 /// Without a place there is no direct course, and the plan stays as it was. Where the aircraft is reckoned to be there
 /// is one.
 ///

@@ -129,16 +129,12 @@ impl DirectTo {
             self.cursor = Cursor::Waypoint;
             return true;
         };
-        let leg = match self.origin {
-            Origin::Plan(leg) => leg,
-            Origin::Entered | Origin::Chosen => None,
-        };
         if around.here.at.is_none() {
             self.over = Some(Over::Fault(PlanFault::NoPosition));
             return true;
         }
         let to = Destination {
-            leg,
+            leg: self.leg(around.plan),
             point: waypoint.point(),
         };
         let how = How {
