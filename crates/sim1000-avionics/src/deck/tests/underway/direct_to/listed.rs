@@ -4,10 +4,13 @@
 
 use std::vec;
 
+use avionics_base::navdata::WantedSurface;
+
 use super::*;
 use crate::nearest::Nobody;
 use crate::nearest::tests::{around, field};
 use crate::plan_work::PlanWindow;
+use crate::setup::{NearAirports, Setup};
 use crate::submenu::{List, Submenu};
 
 /// To the left and back: the small ring goes from list to list.
@@ -378,5 +381,35 @@ fn without_a_position_the_list_of_the_nearest_says_so() {
         crew.work(&[Act::DirectTo, LEFT, RIGHT]);
         let lists = crew.window().unwrap().lists.unwrap();
         assert_eq!((lists.all, lists.nobody), (0, Some(Nobody::NoPosition)));
+    }
+}
+
+/// [2: WPT-117]
+#[test]
+fn the_list_of_the_nearest_has_the_airports_that_the_crew_wants() {
+    for on in BOTH {
+        let mut crew = Crew::among_airports(on);
+        let near = [("KAAO", 2_900.0), ("KAAAA", 3_000.0), ("KAAA", 6_000.0)];
+        let near = near.into_iter().zip([30.0, 60.0, 90.0]);
+        let near = near.map(|((ident, feet), far)| field(ident, far, feet));
+        crew.database = Box::new(around(near.collect(), Vec::new()));
+        for (surface, runway_ft, names) in [
+            (WantedSurface::HardOnly, 3_000, &["KAAAA", "KAAA"][..]),
+            (WantedSurface::HardOnly, 3_001, &["KAAA"]),
+            (WantedSurface::Any, 0, &["KAAO", "KAAAA", "KAAA"]),
+            (WantedSurface::WaterOnly, 0, &[]),
+        ] {
+            crew.flight.deck.take_setup(Setup {
+                near_airports: NearAirports { surface, runway_ft },
+                ..Setup::default()
+            });
+            // The one that is selected would stay in a window that is open.
+            crew.work(&[Act::DirectTo, LEFT, RIGHT]);
+            let (list, listed) = seen(crew.window().unwrap().lists);
+            assert_eq!(list, List::Nearest);
+            assert_eq!(listed, names, "{surface:?} {runway_ft}");
+            crew.work(&[Act::DirectTo]);
+            assert!(crew.window().is_none());
+        }
     }
 }

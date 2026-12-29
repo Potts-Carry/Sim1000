@@ -7,7 +7,8 @@
 //! readings, and each has a message. What a fault takes from
 //! the crew is not known here: a radio that does not work any more says so in its readings.
 //!
-//! Not here yet: the faults of the databases and of what works with them, and that a key of a display is stuck.
+//! Not here yet: the faults of the databases and of what works with them, that a unit was replaced or a display has
+//! other software, the failures of the traffic and of the terrain voices, and that a key of a display is stuck.
 
 mod list;
 mod reported;

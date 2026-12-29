@@ -2,14 +2,15 @@
 // Copyright (C) 2026 Fang Luo
 //! The pages with the nearest waypoints, with the knobs, the softkeys and the menu of the display.
 
-use avionics_base::navdata::ApproachGuidance;
+use avionics_base::navdata::{ApproachGuidance, WantedSurface};
 
 use std::iter;
 
 use super::*;
 use crate::load_frequency::LoadWindow;
+use crate::nearest::Nobody;
 use crate::nearest_page::{self, FREQUENCIES, NearestPage, Selected, Sort};
-use crate::setup::North;
+use crate::setup::{NearAirports, North, Setup};
 use crate::tuning::Kind;
 
 mod keys;
@@ -223,6 +224,38 @@ fn the_airport_that_is_selected_stays_until_another_one_is() {
     assert_eq!(crew.listed(), ["KLSD", "K02"]);
     crew.open_anew();
     assert_eq!(crew.at(), on("KLSD", None));
+}
+
+/// The small ones have a runway of 3,901 feet, and the large one has a longer one too.
+///
+/// [2: WPT-049] [2: WPT-117]
+#[test]
+fn the_page_has_the_airports_that_the_crew_wants() {
+    let mut crew = Crew::among_airports();
+    let wants = |crew: &mut Crew, surface, runway_ft| {
+        crew.flight.deck.take_setup(Setup {
+            near_airports: NearAirports { surface, runway_ft },
+            ..Setup::default()
+        });
+        crew.work(&[]);
+    };
+    let all = ["K01", "K02", "K03", "K04", "KLSD"];
+    assert_eq!(crew.listed(), all);
+    wants(&mut crew, WantedSurface::HardOnly, 3_902);
+    assert_eq!(crew.listed(), ["KLSD"]);
+    wants(&mut crew, WantedSurface::HardOnly, 3_901);
+    assert_eq!(crew.listed(), all);
+    // The one that is selected stays until the page is left.
+    crew.work(&[Act::PushFms, Act::LargeFms(1)]);
+    wants(&mut crew, WantedSurface::HardOnly, 3_902);
+    assert_eq!(crew.listed(), ["K02", "KLSD"]);
+    assert_eq!(crew.at().0, "K02");
+    crew.open_anew();
+    assert_eq!(crew.listed(), ["KLSD"]);
+    crew.open_nearest(AIRPORTS);
+    wants(&mut crew, WantedSurface::WaterOnly, 0);
+    crew.open_anew();
+    assert_eq!(crew.nearest().list.lines, Err(Nobody::NoneNear));
 }
 
 /// [2: WPT-114 normal]

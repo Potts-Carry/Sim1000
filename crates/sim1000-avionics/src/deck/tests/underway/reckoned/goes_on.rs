@@ -6,9 +6,10 @@ use avionics_base::readings::{Bearing, Knots};
 
 use super::*;
 use crate::bearings::Pointer;
-use crate::data_bar::Says;
+use crate::data_bar::{Item, Says};
 use crate::plan_list::{Line, Stands};
 use crate::plan_work::PlanWindow;
+use crate::setup::{DataBar, Setup};
 use crate::user_points::UserPoints;
 
 /// Flies on to TWO from six miles before it, and how many seconds it takes until the leg behind it is the
@@ -100,6 +101,47 @@ fn both_displays_say_that_it_is_reckoned() {
     assert_eq!(of_active(&mut plan.lines.into_iter()), wanted);
     let plan = right.plan.unwrap();
     assert_eq!(of_active(&mut plan.lines.into_iter()), wanted);
+}
+
+/// Of the items for the bar, those that go by the place.
+///
+/// [2: MAP-243]
+#[test]
+fn the_bar_says_of_each_item_whether_it_is_reckoned() {
+    let anywhere = [
+        Item::Destination,
+        Item::Endurance,
+        Item::EnrouteSafeAltitude,
+        Item::FlightTimer,
+        Item::FuelOnBoard,
+        Item::AboveStandard,
+        Item::MinimumSafeAltitude,
+        Item::TrueAirspeed,
+        Item::VerticalSpeedRequired,
+    ];
+    for item in Item::ALL {
+        let mut trip = Trip::new();
+        trip.deck.take_setup(Setup {
+            data_bar: DataBar([item; 4]),
+            ..Setup::default()
+        });
+        trip.go(ONE_STEP);
+        for is_lost in [false, true] {
+            if is_lost {
+                trip.lose(Receiver::Empty);
+                trip.go_for(10);
+            }
+            let bar = trip
+                .deck
+                .multi_function_display()
+                .unwrap()
+                .unit
+                .shown()
+                .data;
+            let expected = is_lost && !anywhere.contains(&item);
+            assert_eq!(bar.map(|it| it.is_reckoned()), [expected; 4], "{item:?}");
+        }
+    }
 }
 
 /// Presses the softkeys with these labels on the flight display.
