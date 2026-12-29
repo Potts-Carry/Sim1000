@@ -150,6 +150,12 @@ fn windows(
         })?;
     }
     let setup = shown.setup.as_ref();
+    if let Some((page, field)) = setup.and_then(|page| Some((page, setup_page::list_field(page)?)))
+    {
+        add(&mut scenes, buffers, field, |canvas| {
+            setup_page::draw_list(canvas, page);
+        })?;
+    }
     if let Some((page, is_yes)) = setup.and_then(|page| Some((page, page.restores?))) {
         add(&mut scenes, buffers, setup_page::ASKED, |canvas| {
             let answers = Some((["OK", "Cancel"], is_yes));

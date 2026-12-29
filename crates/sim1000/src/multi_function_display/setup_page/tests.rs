@@ -18,6 +18,8 @@ use super::*;
 use crate::colours::{BLACK, CYAN, GREEN, LABEL, WHITE};
 use crate::seen::{Seen, areas, right, texts};
 
+mod list;
+
 fn page() -> SetupPage {
     SetupPage {
         part: Part::First,
@@ -96,14 +98,26 @@ fn each_line_has_its_label_and_its_value_and_only_what_can_be_changed_is_cyan() 
     }
     for (whole, number, all) in [
         (&FLIGHT_DIRECTOR, 0, "Format ActiveSingle Cue"),
-        (&DATA_BAR, 0, "Field 1GS"),
-        (&DATA_BAR, 1, "Field 2DTK"),
-        (&DATA_BAR, 2, "Field 3TRK"),
-        (&DATA_BAR, 3, "Field 4ETE"),
         (&COURSE, 1, "System CDI2.00NM"),
         (&COM, 0, "Channel Spacing25.0 kHz"),
     ] {
         assert_eq!(line(&seen, whole, number), (all.into(), String::new()));
+    }
+    let data_bar = [
+        ("Field 1GS", "GS"),
+        ("Field 2DTK", "DTK"),
+        ("Field 3TRK", "TRK"),
+        ("Field 4ETE", "ETE"),
+    ];
+    for (number, (all, cyan)) in (0..).zip(data_bar) {
+        assert_eq!(line(&seen, &DATA_BAR, number), (all.into(), cyan.into()));
+    }
+    let nearest = [
+        ("Runway SurfaceHard Only", "Hard Only"),
+        ("Minimum Length3000FT", "3000FT"),
+    ];
+    for (number, (all, cyan)) in (0..).zip(nearest) {
+        assert_eq!(line(&seen, &NEAREST, number), (all.into(), cyan.into()));
     }
     let names: Vec<_> = texts(&seen, WHITE)
         .into_iter()
@@ -113,11 +127,13 @@ fn each_line_has_its_label_and_its_value_and_only_what_can_be_changed_is_cyan() 
         &TIME,
         &UNITS,
         &TRANSITION,
+        &ARRIVAL,
         &QFE,
         &FLIGHT_DIRECTOR,
         &DATA_BAR,
         &COURSE,
         &COM,
+        &NEAREST,
     ] {
         assert!(names.contains(&whole.name.to_owned()), "{}", whole.name);
     }
@@ -150,6 +166,7 @@ fn the_field_at_the_cursor_is_dark_on_cyan_while_it_is_bright() {
         page.cursor = Some(Cursor {
             field,
             entry: None,
+            chooses: false,
             is_dark,
         });
         told(page).remove(0)
@@ -249,8 +266,8 @@ fn the_box_for_heights_above_a_field_has_its_reference_with_the_elevation() {
         let seen = told(shown).remove(0);
         let both = [0, 1].map(|number| line(&seen, &QFE, number));
         let green = areas(&seen, GREEN).len();
-        // Two belong to the box with the transition.
-        (both, green - 2)
+        // Two belong to the box with the transition, and one to that of the arrival.
+        (both, green - 3)
     };
     let said = |[a, b]: [&str; 2]| (a.to_owned(), b.to_owned());
     // As in the figure. The switch cannot be turned without an elevation.
@@ -283,7 +300,7 @@ fn a_switch_has_a_green_arrow_to_its_other_side() {
     let [on, off] = [0, 1].map(|number| TRANSITION.line(number));
     let tips = green.iter().map(|corners| corners[1]);
     let tips: Vec<_> = tips.map(|[x, y]| (x - on.left, y)).collect();
-    let [(left, above), (right, below)] = tips[..] else {
+    let [(left, above), (right, below), _] = tips[..] else {
         panic!("{tips:?}");
     };
     // Measured, the second one beside the same word in the box for heights above a field, where the letters are
@@ -353,6 +370,25 @@ fn a_flight_level_keeps_its_letters_while_it_is_entered() {
     assert_eq!(lit(&seen), "0");
 }
 
+/// [2: FPL-166]
+#[test]
+fn the_alert_of_the_arrival_has_a_switch_and_a_distance() {
+    let mut shown = page();
+    let seen = told(shown).remove(0);
+    let as_in_the_figure = ("OnDistance1.0NM".to_owned(), "On1.0NM".to_owned());
+    assert_eq!(line(&seen, &ARRIVAL, 0), as_in_the_figure);
+    shown.setup.arrival = ArrivalAlert {
+        is_on: false,
+        tenths_nm: 999,
+    };
+    let seen = told(shown).remove(0);
+    assert_eq!(line(&seen, &ARRIVAL, 0).0, "OffDistance99.9NM");
+    // The point stays while the figures are entered.
+    let seen = worked(&[Act::LargeFms(9), Act::SmallFms(1), Act::LargeFms(1)]);
+    assert_eq!(line(&seen, &ARRIVAL, 0).0, "OnDistance11.0NM");
+    assert_eq!(lit(&seen), "1");
+}
+
 /// [2: SYS-310]
 #[test]
 fn it_asks_before_it_goes_back_and_the_second_page_is_empty() {
@@ -373,5 +409,21 @@ fn it_asks_before_it_goes_back_and_the_second_page_is_empty() {
             let highlighted = texts(&question, BLACK);
             assert_eq!(highlighted[0].0, lit);
         }
+    }
+}
+
+/// [2: WPT-050]
+#[test]
+fn each_surface_has_its_words() {
+    for (surface, said) in [
+        (WantedSurface::Any, "Any"),
+        (WantedSurface::HardOnly, "Hard Only"),
+        (WantedSurface::HardOrSoft, "Hard/Soft"),
+        (WantedSurface::WaterOnly, "Water"),
+    ] {
+        let mut page = page();
+        page.setup.near_airports.surface = surface;
+        let seen = told(page).remove(0);
+        assert_eq!(line(&seen, &NEAREST, 0).1, said);
     }
 }

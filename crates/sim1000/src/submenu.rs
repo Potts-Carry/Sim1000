@@ -18,8 +18,8 @@ use crate::scroll_bar::{self, Bar};
 pub(crate) const SIZE: [f32; 2] = [180.0, 167.0];
 
 const EDGE_WIDTH: f32 = 4.0;
-const EDGE: Rgba8 = Rgba8::rgb(183, 188, 191);
-const GROUND: Rgba8 = Rgba8::rgb(38, 42, 43);
+pub(crate) const EDGE: Rgba8 = Rgba8::rgb(183, 188, 191);
+pub(crate) const GROUND: Rgba8 = Rgba8::rgb(38, 42, 43);
 /// The middle of the name of the list, how high its ground is, and the line below.
 const TITLE: f32 = 28.0;
 const TITLE_HIGH: f32 = 24.0;

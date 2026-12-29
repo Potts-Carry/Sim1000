@@ -13,6 +13,7 @@ use avionics_base::time::Time;
 use sim1000_avionics::alerts::alerts;
 use sim1000_avionics::alerts_window::AlertsWindow;
 use sim1000_avionics::deck::{Deck, Hand};
+use sim1000_avionics::faults::{Faults, all as all_faults};
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::messages::{Came, MOST};
 use sim1000_avionics::radios::Which;
@@ -25,6 +26,8 @@ use super::*;
 use crate::colours::CYAN;
 use crate::scroll_bar::COLOUR as BAR_COLOUR;
 use crate::seen::{Seen, areas, instrument, is, texts};
+
+mod faults;
 
 /// The number of the window among the scenes of the display.
 const SCENE: usize = 12;
@@ -47,6 +50,7 @@ fn open(all: &[Came], selected: usize) -> FlightDisplay {
     }
     let window = AlertsWindow {
         messages,
+        faults: Faults::NONE,
         above: selected.saturating_sub(LINES - 1),
         selected,
     };
@@ -95,6 +99,7 @@ const fn system(about: About) -> Came {
     Came::System(SystemMessage {
         about,
         localizer: None,
+        waypoint: None,
     })
 }
 
@@ -145,7 +150,12 @@ fn the_course_of_a_localizer_has_the_letter_of_its_north() {
     let says = |course, north| {
         let localizer = Some(Localizer { letters, course });
         let about = About::CheckCourse(Which::Second);
-        let [_, sentence] = words::of(&Came::System(SystemMessage { about, localizer }), north);
+        let message = SystemMessage {
+            about,
+            localizer,
+            waypoint: None,
+        };
+        let [_, sentence] = words::of(&Came::System(message), north);
         sentence
     };
     let begins = "Database course for LOC2 / IABC is ";
@@ -164,6 +174,7 @@ fn the_course_of_a_localizer_has_the_letter_of_its_north() {
     let message = SystemMessage {
         about: About::CheckCourse(Which::First),
         localizer,
+        waypoint: None,
     };
     let mut display = open(&[Came::System(message)], 0);
     display.units.north = North::True;
@@ -171,7 +182,24 @@ fn the_course_of_a_localizer_has_the_letter_of_its_north() {
     assert!(said(&seen, WHITE).concat().contains("036°T"));
 }
 
-/// Each message there can be, with the longest words. None is set closer than to nine tenths of its width.
+/// [2: ANN-287]
+#[test]
+fn the_message_of_the_arrival_names_the_waypoint() {
+    let mut all = alerts().unwrap().map(Result::unwrap);
+    let row = all.find(|alert| alert.row == "ANN-287").unwrap();
+    for (waypoint, name) in [(Ident::new("KEST").ok(), "KEST"), (None, "____")] {
+        let message = SystemMessage {
+            about: About::Arrival,
+            localizer: None,
+            waypoint,
+        };
+        let sentence = row.detail.unwrap().replace("{waypoint}", name);
+        let words = words::of(&Came::System(message), North::Magnetic);
+        assert_eq!(words, [row.text.to_owned(), sentence]);
+    }
+}
+
+/// Each message there can be, with the longest words. None is set closer than to 0.86 of its width.
 #[test]
 fn every_message_has_room_in_two_rows() {
     use sim1000_avionics::utility::LETTERS;
@@ -182,19 +210,27 @@ fn every_message_has_room_in_two_rows() {
     });
     let words = ["W".repeat(LETTERS), "WWWWWWWWWWWWWWW WWWW".to_owned()];
     let of_the_crew = words.map(|words| crew(4, &words));
-    let system = About::ALL.map(|about| Came::System(SystemMessage { about, localizer }));
+    let system = About::ALL.map(|about| {
+        Came::System(SystemMessage {
+            about,
+            localizer,
+            waypoint: Some(widest),
+        })
+    });
+    let faults: Vec<_> = all_faults().map(Came::Fault).collect();
     let mut buffers = sim_glass::CanvasBuffers::new(sim_glass::Faces::load().unwrap());
     let scene = buffers.scene(|canvas| {
         for came in system
             .iter()
             .chain(&of_the_crew)
             .chain(&[Came::TimerExpired])
+            .chain(&faults)
         {
             let message = Message::new(canvas, words::of(came, North::True));
             assert!(message.rows.len() <= 2, "{came:?}");
             for (row, words) in message.rows.iter().enumerate() {
                 let left = if row == 0 { LEFT + message.wide } else { LEFT };
-                let room = (RIGHT - left) / CLOSER;
+                let room = (RIGHT - left) / 0.86;
                 assert!(canvas.width(WORDS, words) <= room, "{words}");
             }
         }

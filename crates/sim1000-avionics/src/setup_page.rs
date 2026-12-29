@@ -3,9 +3,8 @@
 //! The pages on which the crew sets the system up: the cursor on them, what is chosen there, and the way
 //! back to what was set at first.
 //!
-//! Not here yet: the profiles of the crew with their import and export, the alerts of airspaces and of the
-//! arrival, the fields of the data bar, the channels between those of 25 kHz, the airports that count as
-//! near, and everything on the second page.
+//! Not here yet: the profiles of the crew with their import and export, the alerts of airspaces, the
+//! channels between those of 25 kHz, the airports that count as near, and everything on the second page.
 
 use core::time::Duration;
 
@@ -63,6 +62,8 @@ pub struct Cursor {
     pub field: Field,
     /// The number that is being entered there.
     pub entry: Option<Entry>,
+    /// Something is chosen there and not confirmed.
+    pub chooses: bool,
     /// It is in the dark half of its flashing.
     pub is_dark: bool,
 }
@@ -289,6 +290,7 @@ impl Work {
                 Chosen::Entry(entry) => Some(entry),
                 Chosen::Nothing | Chosen::Setup(_) => None,
             },
+            chooses: matches!(chosen, Chosen::Setup(_)),
             is_dark,
         });
         SetupPage {

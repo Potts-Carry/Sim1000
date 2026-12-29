@@ -3,12 +3,14 @@
 mod activate_past_end;
 mod altitude_without_pfd;
 mod approaches;
+mod arrival;
 mod at_once;
 mod compass;
 mod compensated;
 mod data_bar;
 mod direct_to;
 mod entered;
+mod facility;
 mod heard;
 mod held;
 mod integrity;
@@ -23,14 +25,16 @@ mod status_box;
 mod turned_round;
 mod waypoint_pages;
 
+use core::num::NonZeroU8;
 use std::borrow::ToOwned;
 use std::string::String;
 
+use avionics_base::calendar::Date;
 use avionics_base::earth::wrap_360;
 use avionics_base::legs::{Code, Fix, Given, Leg, Moving, Pace};
 use avionics_base::navdata::{FixRole, NavPoint, PointKind, ProcedureKind, ProcedureLeg};
 use avionics_base::readings::{
-    AirData, Attitude, Position, Quantity, Track, Variation as FieldThere,
+    AirData, Attitude, Engine, Position, Quantity, Track, Utc, Variation as FieldThere,
 };
 use avionics_plan::{Here, Numbers, Plan, PlanCommand, PlanEnd, PlanRefusal, Waits};
 
@@ -63,7 +67,17 @@ struct Says {
     altitude_ft: Option<f64>,
     /// Nose up, with the wings level.
     pitch_deg: Option<f64>,
+    /// Gallons an hour.
+    fuel_flow: Option<f64>,
+    /// Seconds since midnight, of a day in 2021.
+    utc_s: Option<f64>,
 }
+
+const DAY: Date = Date {
+    year: 2021,
+    month: 6,
+    day: 30,
+};
 
 const FLIES: Says = Says {
     ground_kt: Some(120.0),
@@ -73,6 +87,8 @@ const FLIES: Says = Says {
     mach: None,
     altitude_ft: None,
     pitch_deg: None,
+    fuel_flow: None,
+    utc_s: None,
 };
 
 impl Says {
@@ -106,7 +122,18 @@ impl Says {
         let field = FieldThere {
             east: is(self.east_deg, -180.0, 180.0),
         };
+        let engine = self.fuel_flow.map(|gallons| {
+            let engine = Engine {
+                fuel_flow: is(Some(gallons * 6.0), 0.0, 1_000.0),
+                ..Engine::of(NonZeroU8::MIN)
+            };
+            Message::measured(now, UnitKind::EngineInterface, 1, engine)
+        });
+        let utc = self.utc_s.zip(DAY.begins_s());
+        let utc = utc.map(|(time, day)| Message::measured(now, RECEIVER, 1, Utc::of(day + time)));
         work(&Readings {
+            engines: engine.as_slice(),
+            utc: utc.as_slice(),
             position: &[Message::measured(now, RECEIVER, 1, position)],
             track: &[Message::measured(now, RECEIVER, 1, track)],
             heading: &[Message::measured(now, UnitKind::Attitude, 1, heading)],
@@ -411,8 +438,7 @@ fn the_wind_and_the_nose_are_told_from_true_north() {
         nose_deg: Some(80.0),
         east_deg: Some(10.0),
         mach: Some(0.2),
-        altitude_ft: None,
-        pitch_deg: None,
+        ..FLIES
     };
     let told = moves(windy);
     assert!((told.heading_deg.unwrap() - 90.0).abs() < 1e-9);

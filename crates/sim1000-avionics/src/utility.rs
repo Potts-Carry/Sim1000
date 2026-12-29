@@ -259,6 +259,12 @@ impl Utility {
         &mut self.messages
     }
 
+    /// The time of the flight, from when on the crew has it counted.
+    pub(crate) fn flight_time(&self) -> Duration {
+        let [flight, _] = self.begins;
+        *flight.of(&[self.powered.elapsed(), self.flown.time()])
+    }
+
     /// The timer that the crew sets.
     #[must_use]
     pub const fn timer(&self) -> GenericTimer {
@@ -280,10 +286,7 @@ impl Utility {
         };
         UtilityPage {
             generic: self.timer(),
-            flight: (
-                flight,
-                *flight.of(&[self.powered.elapsed(), self.flown.time()]),
-            ),
+            flight: (flight, self.flight_time()),
             departure: (departure, recorded),
             odometer: self.odometer,
             trip: self.trip,

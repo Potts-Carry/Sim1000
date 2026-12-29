@@ -30,6 +30,7 @@ MAP-239	the guide says for how long the bar stays and not from when that counts 
 MAP-240	the guide says that what depends on the position is amber and shows no window of the flight plan with it (looked at 02177-03b#s5-8-dead-reckoning and #fig-5-83); the course from one waypoint to the next does not depend on it; that of a direct course is fixed when it begins
 MAP-241	the guide does not name what is stored or counted by the position (looked at 02177-03b#s5-8-dead-reckoning); a stored waypoint would keep the error and could not show it. For the same reason the order of waypoints of one name goes by a measured position only
 MAP-242	the section on DR names the one message for every loss, and the list of messages has another for too few satellites without a word on DR (looked at 02177-03b#s5-8-dead-reckoning, #system-messages and the section on the loss of GPS on an approach, which names the other); two messages of one loss would call the crew twice
+MAP-243	the guide gives the name and a few words for each item and no figure of the list; it does not say to where a distance, a direction or a time goes, how the figures are rounded or what the ends of the list do (looked at 02177-03b#s5-1-pfd-navigation-status-box-and-mfd-data-bar, #s5-1-changing-a-field-in-the-mfd-navigation-data-bar and 02177-03a). Fuel is rounded down because that is the safe side
 WXR-142	the description of this key is that of another weather source; read as that of the broadcast weather
 WXR-143	the description of this key is that of another weather source; read as that of the broadcast weather
 WXR-149	the description of this key names the window of the broadcast weather, and the condition in it names another source of the weather; read as that of the broadcast weather
@@ -100,6 +101,7 @@ ANN-344	the guide says that the list goes by priority and does not give the prio
 ANN-345	the maintenance manual gives any digital channel that times out as the cause; a deck is told of units and not of channels, so the silence of a unit stands for that of its channel; the paths between displays are not known here
 ANN-350	the figures show the two windows one above the other with one or a few alerts, and none shows twelve, for which there is no room between them; an alert is heavier than what a window that the crew has opened says
 ANN-351	the guide speaks of one message, and has a list of up to 64 in a window where the figure shows three; a message that nobody has seen would be deleted when the window is closed if a press acknowledged it
+ANN-352	the list of messages says what each of them means and not when it comes, goes or comes back (looked at 02177-03b and 02177-03a)
 DBM-003	the table shows the text in a picture only; the meaning is our reading
 DBM-005	the guide says that data can be viewed until the disables date; that this text stands for that time is our reading
 WXR-111	the table says "Icing" where it describes these softkeys of the turbulence; read as turbulence
@@ -205,6 +207,8 @@ CNS-197	the guide says that the key Back leads to the modes and that an entry en
 CNS-198	the guide names SQ, RX and TX and does not say which wins when more than one is true, nor how to highlight both COM radios when both report selected for transmitting
 CNS-199	the guide does not specify box text or softkey state when the transponder reports switched off or running a self-test
 CNS-200	the guide does not specify single-field failure when only standby or active frequency is unknown; crossing out only the missing field preserves the valid frequency and 121.500 MHz emergency tuning
+CNS-201	the guide gives the order of the turns, what ends them and the ten seconds after which a finished code is active (looked at 02177-03b, 02177-03a and 02177-00b); it says neither what the digits begin with, nor how long an unfinished code waits, nor which of a code and a window has the knob
+CNS-202	the guide says that the closest one in the area is shown and its figure has one name, in the colour of the radio in use (looked at 02177-03b and 02177-03a); neither has how large the area is
 ADD-308	the guide does not say what happens when a leg is activated with the aircraft already beyond its end; keeping the chosen leg active until crossed was chosen
 WPT-104	the guide gives the 1,000-waypoint limit and the creation prompt but does not specify notice wording when the list is full or the waypoint was created concurrently on the other display
 WPT-105	the guide has a new user waypoint offered for an identifier that is in no database, and does not say what happens while the database cannot be read; its system messages tell of a database with an error and not what an entry does then, so the words are made here in the manner of the notice of a full list
@@ -216,6 +220,7 @@ WPT-110	the guide turns the knob to a frequency or an airport without saying whi
 WPT-114	the guide opens the pages and moves the cursor and does not say with which waypoint a page begins the second time, nor what the key of a box does that has nothing to choose (looked at 02177-03b#s5-3-nearest-waypoints, #s5-3-nearest-airport and #fig-5-29)
 WPT-115	the guide names the boxes and shows one station in each and does not say which one it is or from how far (looked at 02177-03b#s5-3-nearest-waypoints, #fig-5-32 and #s5-3-user-waypoints)
 WPT-116	the guide says that a box without items has a text and does not give it; an airport whose approaches the database does not know has others than one without any
+WPT-117	the guide names the page of the MFD with the nearest airports alone (looked at 02177-03b#s5-3-nearest-airport and #s5-3-viewing-information-for-a-nearest-airport-on-the-pfd); two lists that differ would mislead a crew that must land. It gives the range of the length and not what a longer one does
 FPL-220	the guide says that the plan is inverted and activated, for the way back to the original departure point, and does not say which leg is active then
 FPL-221	the guide says that changes of the active flight plan affect navigation as soon as they are entered, and does not say when the first leg of a plan that is entered by hand becomes active
 FPL-222	the guide names no way to leave the window; the key that takes back closes it as other windows, and the flight plan key closes its own window when it is pressed again
@@ -225,3 +230,4 @@ FPL-225	the guide turns the knob counter-clockwise on an empty entry and gives t
 FPL-226	the guide shows airports in the list and does not say how many or from where; the limits are those of the window with the nearest airports, and a list that sorts itself anew under the cursor would hand the crew another airport than the one it reads (looked at 02177-03b#s5-5-adding-waypoints, #fig-5-48 and #s5-3-nearest-airport)
 FPL-227	the guide fills the list only while a flight plan is navigated and does not say whether the ends of the plan stand in it (looked at 02177-03b#s1-3-predicting-raim-availability-at-a-selected-waypoint and #fig-5-48)
 FPL-228	the guide shows the submenu alone, cut out of its display (looked at 02177-03b#fig-5-48)
+FPL-229	the guide has the alert's distance to the direct-to waypoint or the last one of the plan and both texts; it does not say whether that is the way along the plan, how long the words stay, or in which colour (looked at 02177-03b and 02177-03a); on and 1.0 NM are what the first picture of its setup page shows

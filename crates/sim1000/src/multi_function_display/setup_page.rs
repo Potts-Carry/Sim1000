@@ -6,13 +6,16 @@
 //! and its softkeys lie where they do here, to about a unit. As there, what can be changed is cyan. What the
 //! guide calls fixed is white here, though the figure has some of it in cyan.
 //!
-//! Not here yet: the boxes for the profiles of the crew, the alerts of airspaces, of the arrival and of the
-//! runway, and the airports that count as near. Their places are empty.
+//! Not here yet: the boxes for the profiles of the crew and for the alerts of airspaces and of the runway. Their
+//! places are empty.
 
 use avionics_base::calendar::Date;
+use avionics_base::navdata::WantedSurface;
 use sim_glass::{Canvas, LayerId, Rect};
+use sim1000_avionics::data_bar::Item;
 use sim1000_avionics::setup::{
-    North, PositionFormat, Qfe, QfeReference, ScaleChoice, TemperatureUnit, TimeFormat, Transition,
+    ArrivalAlert, DataBar, NearAirports, North, PositionFormat, Qfe, QfeReference, ScaleChoice,
+    TemperatureUnit, TimeFormat, Transition,
 };
 use sim1000_avionics::setup_page::{Field, Part, SetupPage};
 
@@ -21,8 +24,10 @@ use super::utility;
 use super::waypoint_page::written_variation;
 use crate::{clock, question};
 
+mod list;
 mod pen;
 
+pub(super) use list::{draw as draw_list, field as list_field};
 use pen::{Box, Pen, Value};
 
 /// The page.
@@ -44,6 +49,11 @@ const TRANSITION: Box = Box {
     column: 0,
     ends: [632.0, 703.8],
     name: "BARO Transition Alert",
+};
+const ARRIVAL: Box = Box {
+    column: 1,
+    ends: [447.1, 489.3],
+    name: "Arrival Alert",
 };
 const FLIGHT_DIRECTOR: Box = Box {
     column: 1,
@@ -70,6 +80,11 @@ const COM: Box = Box {
     ends: [452.0, 494.7],
     name: "COM Configuration",
 };
+const NEAREST: Box = Box {
+    column: 2,
+    ends: [516.4, 588.2],
+    name: "Nearest Airport",
+};
 
 /// Draws the page. Of the second one there is the ground alone.
 pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
@@ -82,6 +97,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
     time(&mut pen, shown);
     units(&mut pen, shown);
     transition(&mut pen, shown.setup.transition);
+    arrival(&mut pen, shown.setup.arrival);
     pen.open(&FLIGHT_DIRECTOR);
     pen.fixed(
         FLIGHT_DIRECTOR.line(0),
@@ -90,19 +106,16 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
     );
     qfe(&mut pen, shown.setup.qfe);
     pen.open(&DATA_BAR);
-    // They are those that the bar at the top always has.
-    let fields = [
-        ("Field 1", "GS"),
-        ("Field 2", "DTK"),
-        ("Field 3", "TRK"),
-        ("Field 4", "ETE"),
-    ];
-    for (line, (label, name)) in (0..).zip(fields) {
-        pen.fixed(DATA_BAR.line(line), label, &[(name, "")]);
+    let DataBar(items) = shown.setup.data_bar;
+    let fields = Field::OF_THE_BAR.into_iter().zip(items.map(Item::name));
+    for (number, (field, name)) in (0..).zip(fields) {
+        let label = format!("Field {}", number + 1);
+        pen.field(DATA_BAR.line(number), &label, (&[(name, "")], field));
     }
     course(&mut pen, shown);
     pen.open(&COM);
     pen.fixed(COM.line(0), "Channel Spacing", &[("25.0 kHz", "")]);
+    near_airports(&mut pen, shown.setup.near_airports);
 }
 
 /// Draws the box with the date and the time, with lines for what no receiver tells.
@@ -208,6 +221,15 @@ fn transition(pen: &mut Pen<'_, '_>, shown: Transition) {
     pen.number(line, "Level", (&hundreds, "", Field::TransitionLevel));
 }
 
+/// Draws the box with the alert of the arrival.
+fn arrival(pen: &mut Pen<'_, '_>, shown: ArrivalAlert) {
+    pen.open(&ARRIVAL);
+    let line = ARRIVAL.beside_switch(0);
+    pen.switch(line, shown.is_on, Field::ArrivalAlert);
+    let distance = format!("{:.1}", shown.distance_nm());
+    pen.number(line, "Distance", (&distance, "NM", Field::ArrivalDistance));
+}
+
 /// Draws the box with the scale of the course from the satellites: what may be, and what is.
 fn course(pen: &mut Pen<'_, '_>, shown: &SetupPage) {
     pen.open(&COURSE);
@@ -221,6 +243,22 @@ fn course(pen: &mut Pen<'_, '_>, shown: &SetupPage) {
     let now = shown.moment.scale_nm;
     let now = now.map_or_else(|| "_.__".to_owned(), |nm| format!("{nm:.2}"));
     pen.fixed(COURSE.line(1), "System CDI", &[(&now, "NM")]);
+}
+
+/// Draws the box that says which airports are among the nearest.
+fn near_airports(pen: &mut Pen<'_, '_>, shown: NearAirports) {
+    pen.open(&NEAREST);
+    let surface = match shown.surface {
+        WantedSurface::Any => "Any",
+        WantedSurface::HardOnly => "Hard Only",
+        WantedSurface::HardOrSoft => "Hard/Soft",
+        WantedSurface::WaterOnly => "Water",
+    };
+    let line = NEAREST.line(0);
+    pen.field(line, "Runway Surface", (&[(surface, "")], Field::Surface));
+    let feet = shown.runway_ft.to_string();
+    let length = (feet.as_str(), "FT", Field::RunwayLength);
+    pen.number(NEAREST.line(1), "Minimum Length", length);
 }
 
 /// Draws the box with the reference point for heights above a field.

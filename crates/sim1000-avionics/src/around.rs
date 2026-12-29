@@ -3,7 +3,7 @@
 //! What the hands of the crew work with where it chooses a waypoint: in the flight plan and in the window of the
 //! direct course, on both displays.
 
-use avionics_base::navdata::NavDb;
+use avionics_base::navdata::{AirportCriteria, NavDb};
 use avionics_plan::Here;
 
 use crate::deck::Given;
@@ -25,6 +25,8 @@ pub(crate) struct Around<'a> {
     pub(crate) here: Here,
     /// From which the display counts its courses, and the crew those that are entered.
     pub(crate) north: North,
+    /// The airports that the crew wants among the nearest.
+    pub(crate) airports: AirportCriteria,
 }
 
 impl<'a> Around<'a> {
@@ -38,6 +40,7 @@ impl<'a> Around<'a> {
             database: given.database,
             here: ground.here(),
             north: counted.setup.units.north,
+            airports: counted.setup.near_airports.criteria(),
         }
     }
 

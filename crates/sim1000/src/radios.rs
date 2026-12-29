@@ -4,8 +4,6 @@
 //!
 //! Places and sizes are derived: measured in 02177-03b#fig-4-1 and #fig-5-83, which have the original
 //! size, to about half a unit.
-//!
-//! Not here yet: the name of the place that answers on the active frequency.
 
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::radios::{ComRadio, ComSign, Frequencies, NavRadio, Radios, Which};

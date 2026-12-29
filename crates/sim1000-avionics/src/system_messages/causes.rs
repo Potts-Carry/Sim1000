@@ -5,6 +5,7 @@
 use core::time::Duration;
 
 use avionics_base::earth::{LatLon, wrap_180};
+use avionics_base::memory::Ident;
 use avionics_base::readings::{
     AirData, Attitude, Failure, Heading, NavSignal, Position, Reading, Readings, State,
     Transponder, UnitKind,
@@ -77,6 +78,17 @@ const fn is_told_failed(state: State) -> bool {
     matches!(state, State::Failed(_)) && !is_silent(state)
 }
 
+/// What the deck knows itself that causes messages.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Flown {
+    /// The courses that are selected for both radios. None without the display that has them.
+    pub(crate) courses: Option<[u16; 2]>,
+    /// Whether the place is reckoned, because no satellites tell it.
+    pub(crate) is_reckoning: bool,
+    /// The end of the flight, once it is as near as the crew has set.
+    pub(crate) arrives: Option<Ident>,
+}
+
 /// What the units say at one moment.
 struct Heard<'a> {
     now: Time,
@@ -87,19 +99,11 @@ struct Heard<'a> {
     air: AirData,
     position: Position,
     transponder: Transponder,
-    /// The courses that are selected for both radios. None without the display that has them.
-    courses: Option<[u16; 2]>,
-    /// Whether the place is reckoned, because no satellites tell it.
-    is_reckoning: bool,
+    flown: Flown,
 }
 
 impl<'a> Heard<'a> {
-    fn new(
-        now: Time,
-        readings: &'a Readings<'a>,
-        known: Known,
-        (courses, is_reckoning): (Option<[u16; 2]>, bool),
-    ) -> Self {
+    fn new(now: Time, readings: &'a Readings<'a>, known: Known, flown: Flown) -> Self {
         Self {
             now,
             readings,
@@ -109,8 +113,7 @@ impl<'a> Heard<'a> {
             air: told(readings.air, UnitKind::AirData, 1, now),
             position: told(readings.position, UnitKind::SatelliteReceiver, 1, now),
             transponder: told(readings.transponders, UnitKind::Transponder, 1, now),
-            courses,
-            is_reckoning,
+            flown,
         }
     }
 
@@ -145,7 +148,7 @@ impl<'a> Heard<'a> {
     /// Whether the message is that the satellites are lost, as it is while the place is reckoned whatever the
     /// receiver lacks: requirements MAP-226 and MAP-242.
     fn has_lost_satellites(&self) -> bool {
-        self.is_reckoning || self.receiver_failed()
+        self.flown.is_reckoning || self.receiver_failed()
     }
 
     fn signal(&self, which: Which) -> NavSignal {
@@ -154,7 +157,7 @@ impl<'a> Heard<'a> {
 
     /// The localizer that this radio hears and whose course is not the selected one.
     fn localizer(&self, which: Which) -> Option<Localizer> {
-        let [first, second] = self.courses?;
+        let [first, second] = self.flown.courses?;
         let selected = match which {
             Which::First => first,
             Which::Second => second,
@@ -234,6 +237,7 @@ impl<'a> Heard<'a> {
             About::NoPositionSent => is_on(self.transponder.is_on) && self.has_no_position(),
             About::TransponderTests => is_on(self.transponder.testing),
             About::PathFailed => self.has_silent_unit(),
+            About::Arrival => self.flown.arrives.is_some(),
         }
     }
 }
@@ -253,29 +257,28 @@ impl SystemMessages {
         self.known = Known::default();
     }
 
-    /// Goes on from the instant `last` to `now`, with the courses that are selected for both radios, if the
-    /// display that has them works, and with whether the place is reckoned.
-    pub(crate) fn follow(
-        &mut self,
-        [last, now]: [Time; 2],
-        readings: &Readings<'_>,
-        selected: (Option<[u16; 2]>, bool),
-    ) {
+    /// Goes on from the instant `last` to `now`, with what the deck knows itself.
+    pub(crate) fn follow(&mut self, [last, now]: [Time; 2], readings: &Readings<'_>, flown: Flown) {
         let passed = now.since(last).unwrap_or_default();
-        let heard = Heard::new(now, readings, self.known, selected);
+        let heard = Heard::new(now, readings, self.known, flown);
+        // The end of another flight is reached anew.
+        let is_another = flown.arrives.is_some() && self.arrived != flown.arrives;
+        self.arrived = flown.arrives.or(self.arrived);
         let [first, second] = &mut self.localizers;
         let entries = self.held.iter_mut().zip(&mut self.notices);
         for (about, (held, notice)) in About::ALL.into_iter().zip(entries) {
             let after = match about {
                 About::KeyStuck(_) => TALKS,
+                About::Arrival => Duration::ZERO,
                 _ => SETTLED,
             };
             let holds = heard.holds(about);
             let has_held = |held: Option<Duration>| held.is_some_and(|held| held >= after);
+            *held = held.filter(|_| about != About::Arrival || !is_another);
             let had_come = has_held(*held);
             *held = holds.then(|| held.map_or(Duration::ZERO, |held| held.saturating_add(passed)));
             let has_come = !had_come && has_held(*held);
-            *notice = about.after(*notice, [holds, has_come]);
+            *notice = super::after(*notice, [holds, has_come], about.stays());
             let (which, named) = match about {
                 About::CheckCourse(Which::First) => (Which::First, &mut *first),
                 About::CheckCourse(Which::Second) => (Which::Second, &mut *second),

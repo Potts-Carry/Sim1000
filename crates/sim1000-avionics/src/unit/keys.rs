@@ -66,6 +66,7 @@ impl FlightUnit {
                 }
             }
             alerts_window::KEY => {
+                self.transponder.release_knob();
                 self.references.close();
                 self.plan.leave();
                 self.direct.close();

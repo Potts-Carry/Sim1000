@@ -4,10 +4,10 @@
 
 use super::super::compass::select_gps_bearing_one;
 use super::*;
+use crate::data_bar::Says as Tells;
 use crate::direct_to::{Cursor, DirectWindow};
 use crate::flight_display::FlightDisplay;
 use crate::flight_plan::Variation;
-use crate::multi_function_display::Datum;
 use crate::navigation_source::Source;
 use crate::navigation_status::Leg as Flown;
 use crate::radios::Which;
@@ -61,12 +61,11 @@ fn compass(flight: &Flight) -> [Option<f64>; 5] {
 
 /// Desired track and track of the data bar.
 fn data_bar(flight: &Flight) -> [Option<f64>; 2] {
-    let [_, desired, track, _] = flight.right().data.measured().unwrap();
-    let (Datum::DesiredTrack(desired), Datum::Track(track)) = (desired, track) else {
-        panic!("{desired:?} {track:?}");
-    };
-    let track = track.valid().map(|to| to.0.round());
-    [desired.map(f64::from), track].map(|to| to.map(|to| to % 360.0))
+    let [_, desired, track, _] = flight.right().data;
+    [desired, track].map(|datum| match datum.measured().unwrap().says {
+        Tells::Direction(degrees) => degrees.map(|to| f64::from(to) % 360.0),
+        says => panic!("{says:?}"),
+    })
 }
 
 /// The courses of the plan on the flight display, which has room for two of them, and on the other one.

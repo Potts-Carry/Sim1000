@@ -13,7 +13,7 @@ use avionics_plan::{Here, Numbers, Plan, PlanCommand};
 use super::*;
 use crate::flight_plan::{FlightPlan, LEGS};
 use crate::nearest::tests::{Mood, around, field};
-use crate::setup::North;
+use crate::setup::{NearAirports, North};
 use crate::user_points::{Comment, UserPoint, UserPoints};
 
 /// A crew without a plan, on the equator, to the north of which there are airports every two miles.
@@ -64,6 +64,7 @@ impl Crew {
             database: &self.database,
             here: self.here,
             north: North::Magnetic,
+            airports: NearAirports::default().criteria(),
         })
     }
 

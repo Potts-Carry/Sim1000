@@ -10,9 +10,9 @@ use sim_avionics_bay::{AirData, Attitude, SatelliteFix};
 use sim_core::{AirframeArticulation, SimInstant, SourceValidity, StampedReading};
 use sim_geo::UtcTime;
 use sim_gnss::Bounds;
+use sim1000_avionics::data_bar::{Datum, Item, Says};
 use sim1000_avionics::engine_strip::Pointer;
 use sim1000_avionics::flight_display::FlightDisplay;
-use sim1000_avionics::multi_function_display::Datum;
 
 use super::*;
 
@@ -156,12 +156,15 @@ fn the_track_is_shown_from_magnetic_north() {
         fly_over(&mut set, 20, place);
         near(track(&set).valid().map(|it| it.0), wanted, 1.5);
         let right = set.deck().multi_function_display().unwrap();
-        let mut data = right.unit.shown().data.measured().unwrap().into_iter();
-        let on_the_right = data.find_map(|datum| match datum {
-            Datum::Track(track) => Some(track),
+        let mut data = right.unit.shown().data.into_iter();
+        let its = data.find_map(|datum| match datum.measured()? {
+            Datum {
+                item: Item::Track,
+                says: Says::Direction(track),
+            } => track,
             _ => None,
         });
-        near(on_the_right.unwrap().valid().map(|it| it.0), wanted, 1.5);
+        near(its.map(f64::from), wanted, 1.5);
     }
 }
 

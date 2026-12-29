@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::{Bearing, Knots};
+use sim1000_avionics::data_bar::{Datum, Item, Says};
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
-use sim1000_avionics::multi_function_display::{Datum, MultiFunctionDisplay};
+use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::navigation_source::Course;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_list::{PlanList, Stands};
@@ -117,12 +118,13 @@ fn a_selected_heading_that_is_not_known_has_lines_and_no_bug() {
 fn the_multi_function_display_has_the_same_letter() {
     for (north, has_letter) in [(North::Magnetic, false), (North::True, true)] {
         let mut display = MultiFunctionDisplay {
-            data: Placed::Measured([
-                Datum::GroundSpeed(is(100.0)),
-                Datum::DesiredTrack(Some(70)),
-                Datum::Track(is(80.0)),
-                Datum::TimeEnroute(None),
-            ]),
+            data: [
+                (Item::GroundSpeed, Says::Speed(Some(100.0))),
+                (Item::DesiredTrack, Says::Direction(Some(70))),
+                (Item::Track, Says::Direction(Some(80))),
+                (Item::TimeEnroute, Says::Time(None)),
+            ]
+            .map(|(item, says)| Placed::Measured(Datum { item, says })),
             plan: Some(list()),
             ..MultiFunctionDisplay::default()
         };

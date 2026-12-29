@@ -15,6 +15,8 @@ mod bearings;
 mod course;
 mod integrity;
 
+pub(crate) use self::course::across;
+
 use avionics_base::readings::{Bearing, DegreesPerSecond, Reading};
 use glass_instruments::{Arrowhead, Card, Letters, Tick, Trend, TurnScale, whole_degrees};
 use sim_glass::{Align, Canvas, FaceId, LayerId, Point, Rect, Rgba8, Text, pt};

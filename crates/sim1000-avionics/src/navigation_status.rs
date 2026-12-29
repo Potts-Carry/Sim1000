@@ -10,6 +10,7 @@ use avionics_base::memory::Ident;
 use avionics_base::readings::{Bearing, Degrees};
 use avionics_plan::Here;
 
+use crate::arrival::Arrival;
 use crate::dead_reckoning::Placed;
 use crate::flight_plan::reckoned::Whereabouts;
 use crate::flight_plan::{FlightPlan, Navigation};
@@ -58,6 +59,8 @@ fn from_north(deg: f64, east: Degrees) -> Bearing {
 pub struct NavigationStatus {
     /// The active leg.
     pub leg: Option<Leg>,
+    /// What stands in the place of the leg while the flight comes to its end.
+    pub arrival: Option<Arrival>,
     /// The way to its end.
     pub ahead: Placed<Ahead>,
     /// What there is to say of the position from the satellites, beside the compass.
@@ -65,8 +68,8 @@ pub struct NavigationStatus {
 }
 
 impl NavigationStatus {
-    /// What there is to say with the aircraft where `ground` has it, by this `north`. Of the satellites it says
-    /// nothing: that takes a memory, which the unit has.
+    /// What there is to say with the aircraft where `ground` has it, by this `north`. Of the satellites and of the
+    /// end of the flight it says nothing: that takes a memory, which the unit and the messages have.
     pub(crate) fn of(plan: &FlightPlan, ground: &Placed<Whereabouts>, north: North) -> Self {
         let navigation = plan.navigation();
         let ground = ground.map(|ground| ground.seen_from(north));
@@ -81,7 +84,7 @@ impl NavigationStatus {
         Self {
             leg: selected(plan, north).or_else(|| leg(navigation)),
             ahead: ground.as_ref().map(ahead),
-            integrity: Integrity::default(),
+            ..Self::default()
         }
     }
 }

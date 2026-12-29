@@ -83,7 +83,8 @@ fn fly_at_blocking<C: Camera>(
     };
     *serving.beside() = Beside::with_engine(kept.hours.kept())
         .with_user_points(kept.waypoints.kept())
-        .with_height_unit(height_unit);
+        .with_height_unit(height_unit)
+        .with_faults(arguments.faults);
     let xplane = xplane::Aircraft::open(arguments.xplane)?;
     info!(cockpit = %serving.address(), xplane = %arguments.xplane, "waits");
     if arguments.instants {

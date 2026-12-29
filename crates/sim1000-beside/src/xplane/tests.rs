@@ -179,7 +179,7 @@ fn the_true_airspeed_goes_by_the_temperature_outside() {
     for (outside, knots) in [(9.06, 104.5), (29.06, 108.1)] {
         let path = "sim/cockpit2/temperature/outside_air_temp_degc";
         let shown = shown_with(&[(path.to_owned(), outside)]);
-        let speed = shown.true_airspeed.valid().unwrap().0;
+        let speed = shown.outside.true_airspeed.valid().unwrap().0;
         assert!((speed - knots).abs() < 0.2, "{outside}: {speed}");
     }
 }

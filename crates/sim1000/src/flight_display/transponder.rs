@@ -6,10 +6,10 @@
 //! size, to about half a unit; the words and their colours in #fig-4-22 to #fig-4-27 and #fig-4-38.
 
 use avionics_base::transponder::Mode;
-use sim_glass::{Canvas, FaceId, LayerId, Rect, Text, pt};
-use sim1000_avionics::transponder::{ShownMode, TransponderStatus};
+use sim_glass::{Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
+use sim1000_avionics::transponder::{Pair, ShownMode, TransponderStatus};
 
-use crate::colours::{AMBER, BAR_TOP, GREEN, LOST, WHITE};
+use crate::colours::{AMBER, BAR_TOP, BLACK, CYAN, GREEN, LOST, WHITE};
 
 /// The whole box.
 pub(super) const FIELD: Rect = Rect::new(719.0, 715.0, 180.0, 22.0);
@@ -17,6 +17,9 @@ pub(super) const FIELD: Rect = Rect::new(719.0, 715.0, 180.0, 22.0);
 const NAME: [f32; 2] = [723.5, 727.0];
 const CODE: [f32; 2] = [777.0, 725.8];
 const MODE: f32 = 831.8;
+/// How high the ground of the cursor of the knob is, which stands behind two digits as in the windows. Basis:
+/// assumed.
+const CURSOR: f32 = 18.0;
 /// The middle of the sign of a reply.
 const REPLY: [f32; 2] = [885.3, 724.6];
 
@@ -42,7 +45,11 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, status: Option<&TransponderStatus>) 
     let digit = |digit: Option<u8>| digit.map_or("_".into(), |digit| digit.to_string());
     let code: String = status.code.into_iter().map(digit).collect();
     let [x, y] = CODE;
-    canvas.text(pt(x, y), LARGE.coloured(colour).left(), &code);
+    if let Some(cursor) = status.cursor {
+        in_pairs(canvas, &code, cursor, colour);
+    } else {
+        canvas.text(pt(x, y), LARGE.coloured(colour).left(), &code);
+    }
     let (mode, colour) = match status.mode {
         _ if status.identifies => ("Ident", GREEN),
         ShownMode::Off => ("OFF", colour),
@@ -55,6 +62,22 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, status: Option<&TransponderStatus>) 
     if status.replies {
         let [x, y] = REPLY;
         canvas.text(pt(x, y), SMALL.sized(8.5), "R");
+    }
+}
+
+/// Draws the code with the cursor on two of its digits.
+fn in_pairs(canvas: &mut Canvas<'_>, code: &str, cursor: Pair, colour: Rgba8) {
+    let [mut x, y] = CODE;
+    let (first, last) = code.split_at_checked(2).unwrap_or_default();
+    for (pair, digits) in [(Pair::First, first), (Pair::Last, last)] {
+        let wide = canvas.width(LARGE, digits);
+        let is_here = pair == cursor;
+        if is_here {
+            canvas.fill(Rect::new(x, y - CURSOR / 2.0, wide, CURSOR), CYAN);
+        }
+        let colour = if is_here { BLACK } else { colour };
+        canvas.text(pt(x, y), LARGE.coloured(colour).left(), digits);
+        x += wide;
     }
 }
 

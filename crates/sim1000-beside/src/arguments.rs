@@ -5,13 +5,14 @@
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
+use sim1000_avionics::faults::{self, Faults};
 use sim1000_avionics::softkeys::Display;
 
 /// How the program is called.
 pub const USAGE: &str = "\
 sim1000 [--xplane 127.0.0.1:49000] [--cockpit 127.0.0.1:48100] [--window] [--window-right]
         [--instants] [--metric]
-        [--engine-hours FILE] [--user-waypoints FILE]
+        [--engine-hours FILE] [--user-waypoints FILE] [--fault HEAD]
 
   --xplane        where X-Plane listens
   --cockpit       where the plugin in the cockpit calls this program
@@ -23,6 +24,8 @@ sim1000 [--xplane 127.0.0.1:49000] [--cockpit 127.0.0.1:48100] [--window] [--win
                   the engine is new at every start
   --user-waypoints  keeps the waypoints that the crew makes in this file, but for the temporary ones: a line
                   for each with its name, latitude, longitude and comment. Without it they end with the program
+  --fault         for training: a unit reports the fault whose message has this head, such as \"COM1 SERVICE\".
+                  Several faults can have the same head, and the option can be given several times
 
 In a window the mouse presses the softkeys, and so do F1 to F12. The arrows up and down turn the altimeter
 knob. The arrows left and right turn the large ring of the knob for the pages, page up and down the small one;
@@ -53,6 +56,8 @@ pub struct Arguments {
     pub engine_hours: Option<PathBuf>,
     /// The file with the waypoints of the crew.
     pub user_waypoints: Option<PathBuf>,
+    /// The faults that the units report of themselves.
+    pub faults: Faults,
 }
 
 impl Arguments {
@@ -73,6 +78,7 @@ impl Default for Arguments {
             metric: false,
             engine_hours: None,
             user_waypoints: None,
+            faults: Faults::NONE,
         }
     }
 }
@@ -81,7 +87,7 @@ impl Default for Arguments {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Wanted {
     /// To fly.
-    Flight(Arguments),
+    Flight(Box<Arguments>),
     /// To say how the program is called.
     Help,
 }
@@ -98,11 +104,15 @@ pub enum UsageError {
     /// This option has no file behind it.
     #[error("{0} needs the name of a file")]
     File(String),
+    /// No fault has this head.
+    #[error("no unit reports a fault {0:?}")]
+    Fault(String),
 }
 
 /// Reads what stands behind the name of the program.
 pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageError> {
     let mut arguments = Arguments::default();
+    let mut heads = Vec::new();
     let mut words = words.into_iter();
     while let Some(option) = words.next() {
         let [left, right] = &mut arguments.windows;
@@ -136,13 +146,22 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageErr
                 *place = Some(file.ok_or(UsageError::File(option))?.into());
                 continue;
             }
+            "--fault" => {
+                let head = words.next().unwrap_or_default().to_uppercase();
+                if !faults::all().any(|fault| fault.head == head) {
+                    return Err(UsageError::Fault(head));
+                }
+                heads.push(head);
+                continue;
+            }
             "--help" | "-h" => return Ok(Wanted::Help),
             _ => return Err(UsageError::Unknown(option)),
         };
         let address = words.next().and_then(|word| word.parse().ok());
         *place = address.ok_or(UsageError::Address(option))?;
     }
-    Ok(Wanted::Flight(arguments))
+    arguments.faults = Faults::of(|fault| heads.iter().any(|head| head == fault.head));
+    Ok(Wanted::Flight(Box::new(arguments)))
 }
 
 #[cfg(test)]

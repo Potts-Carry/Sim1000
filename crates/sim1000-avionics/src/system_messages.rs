@@ -2,8 +2,10 @@
 // Copyright (C) 2026 Fang Luo
 //! The messages of the system that tell the crew what the units say, or no longer say.
 //!
+//! What a unit reports of itself, such as that it needs service, is in [`faults`](crate::faults).
+//!
 //! Not here yet: those of a supply that is too low and of a large magnetic variation, for which no source has
-//! a limit, those of the airspaces and of a steep turn ahead, and all whose cause no reading tells.
+//! a limit, and those of the airspaces and of a steep turn ahead.
 
 pub(crate) mod causes;
 
@@ -12,6 +14,7 @@ use core::time::Duration;
 use avionics_base::memory::Ident;
 use avionics_base::readings::Degrees;
 
+use crate::faults::{self, Faults};
 use crate::messages::Notice;
 use crate::radios::Which;
 use crate::setup::North;
@@ -51,12 +54,14 @@ pub enum About {
     TransponderTests,
     /// A unit is no longer heard.
     PathFailed,
+    /// The end of the flight is as near as the crew has set.
+    Arrival,
 }
 
 impl About {
     /// Each of them, in the order of the window. The guide says that they have an order by weight, and not
     /// which. Basis: assumed, requirement ANN-344.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::Magnetometer,
         Self::TooFarNorthOrSouth,
         Self::NoAirspeed,
@@ -77,6 +82,7 @@ impl About {
         Self::NoPositionSent,
         Self::TransponderTests,
         Self::PathFailed,
+        Self::Arrival,
     ];
 
     /// It is there until the power goes or a new flight begins, also when it was read and its cause is gone:
@@ -106,6 +112,8 @@ pub struct SystemMessage {
     pub about: About,
     /// The station that it names, if it names one.
     pub localizer: Option<Localizer>,
+    /// The waypoint that it names, if it names one.
+    pub waypoint: Option<Ident>,
 }
 
 impl SystemMessage {
@@ -131,7 +139,23 @@ pub(crate) struct SystemMessages {
     pub(crate) notices: [Option<Notice>; MOST],
     /// Those of the first and of the second radio whose course was not the selected one the last time.
     localizers: [Option<Localizer>; 2],
+    /// The end of the flight that was reached last.
+    arrived: Option<Ident>,
     known: causes::Known,
+    /// The faults that the units reported the last time.
+    reported: Faults,
+    /// How far the crew is with the messages of the faults, in the order of [`faults::all`].
+    pub(crate) faults: FaultNotices,
+}
+
+/// How far the crew is with the message of each fault.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct FaultNotices(pub(crate) [Option<Notice>; faults::COUNT]);
+
+impl Default for FaultNotices {
+    fn default() -> Self {
+        Self([None; faults::COUNT])
+    }
 }
 
 impl SystemMessages {
@@ -143,11 +167,34 @@ impl SystemMessages {
             notice => notice,
         };
         self.notices = self.notices.map(|notice| notice.map(left));
+        self.faults.0 = self.faults.0.map(|notice| notice.map(left));
+    }
+
+    /// Goes on with what the units report. The message of a fault comes at once, and anew when the fault does.
+    pub(crate) fn hear(&mut self, faults: &Faults) {
+        let before = core::mem::replace(&mut self.reported, *faults).each();
+        let each = before.into_iter().zip(faults.each());
+        for (notice, (was, is)) in self.faults.0.iter_mut().zip(each) {
+            *notice = after(*notice, [is, is && !was], false);
+        }
+    }
+
+    /// For how long the end of the flight has been as near as the crew has set, while it is.
+    pub(crate) fn arrived_for(&self) -> Option<Duration> {
+        let mut held = About::ALL.into_iter().zip(self.held);
+        held.find(|(about, _)| *about == About::Arrival)?.1
+    }
+
+    /// The faults whose messages have come.
+    pub(crate) fn faults(&self) -> Faults {
+        let mut notices = self.faults.0.iter();
+        Faults::of(|_| notices.next().is_some_and(Option::is_some))
     }
 
     /// Those that have come, in the order of the window.
     pub(crate) fn came(&self) -> impl Iterator<Item = SystemMessage> + use<> {
         let [first, second] = self.localizers;
+        let arrived = self.arrived;
         let all = About::ALL.into_iter().zip(self.notices);
         all.filter_map(move |(about, notice)| {
             let localizer = match about {
@@ -155,20 +202,26 @@ impl SystemMessages {
                 About::CheckCourse(Which::Second) => second,
                 _ => None,
             };
-            notice.map(|_| SystemMessage { about, localizer })
+            notice.map(|_| SystemMessage {
+                about,
+                localizer,
+                waypoint: arrived.filter(|_| about == About::Arrival),
+            })
         })
     }
 }
 
-impl About {
-    /// How the message stands after a step: `before`, while its cause `holds` or not, which `has_come` when it
-    /// has just held for long enough.
-    const fn after(self, before: Option<Notice>, [holds, has_come]: [bool; 2]) -> Option<Notice> {
-        match before {
-            _ if has_come => Some(Notice::Waits),
-            Some(Notice::Left) if !holds && !self.stays() => None,
-            before => before,
-        }
+/// How a message stands after a step: `before`, while its cause `holds` or not, which `has_come` when it has just
+/// held for long enough. One that `stays` is not deleted with its cause.
+const fn after(
+    before: Option<Notice>,
+    [holds, has_come]: [bool; 2],
+    stays: bool,
+) -> Option<Notice> {
+    match before {
+        _ if has_come => Some(Notice::Waits),
+        Some(Notice::Left) if !holds && !stays => None,
+        before => before,
     }
 }
 

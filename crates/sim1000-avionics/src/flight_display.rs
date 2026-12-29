@@ -17,6 +17,7 @@ use crate::bearings::Pointer;
 use crate::crew_window::CrewWindow;
 use crate::dead_reckoning::Placed;
 use crate::direct_to::DirectWindow;
+use crate::facility::Facility;
 use crate::flight_id::FlightId;
 use crate::glideslope::Glideslope;
 use crate::minimum_altitude::MinimumAltitude;
@@ -74,11 +75,13 @@ pub struct Settings {
     pub qfe: Option<QfeMode>,
 }
 
-/// The air outside.
+/// The air outside, and how the aircraft goes through it.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Outside {
     /// Its temperatures.
     pub temperatures: Temperatures,
+    /// The true airspeed.
+    pub true_airspeed: Reading<Knots>,
     /// The box of the wind, if the crew wants it.
     pub wind: Option<WindBox>,
 }
@@ -137,8 +140,6 @@ pub struct FlightDisplay {
     pub track: Placed<Reading<Bearing>>,
     /// The speed over the ground.
     pub ground_speed: Placed<Reading<Knots>>,
-    /// The speed through the air around the aircraft.
-    pub true_airspeed: Reading<Knots>,
     /// The air outside.
     pub outside: Outside,
     /// The units that the crew has set for both displays.
@@ -151,6 +152,8 @@ pub struct FlightDisplay {
     pub navigation_radios: Radios<NavRadio>,
     /// The radios for talking. The one selected is the one that transmits.
     pub com_radios: Radios<ComRadio>,
+    /// Who answers on the frequency of the one that transmits, if that is known.
+    pub facility: Option<Facility>,
     /// What is flown now, and the way to its end.
     pub navigation: NavigationStatus,
     /// The heading that the crew has selected, in whole degrees from 1 to 360, from the same north as the

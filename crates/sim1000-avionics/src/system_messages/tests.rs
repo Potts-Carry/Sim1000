@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 extern crate std;
 
+mod faults;
 mod limits;
 mod told;
 mod window;
@@ -433,12 +434,19 @@ fn the_messages_have_an_order() {
     });
     messages.scheduler.step(second, None);
     messages.system.notices = [Some(Notice::Waits); MOST];
+    let mut faults = crate::faults::all();
+    let fault = faults.next().unwrap();
+    messages.system.hear(&Faults::of(|is| is == fault));
     let came: Vec<_> = messages.came().collect();
     let (system, others) = came.split_at(MOST);
     assert!(system.iter().all(|came| matches!(came, Came::System(_))));
     let number = 1;
     assert_eq!(
         others,
-        [Came::Scheduled { number, words }, Came::TimerExpired]
+        [
+            Came::Fault(fault),
+            Came::Scheduled { number, words },
+            Came::TimerExpired
+        ]
     );
 }

@@ -307,6 +307,11 @@ impl References {
         }
     }
 
+    /// Whether the window is open.
+    pub(crate) const fn is_open(&self) -> bool {
+        self.open.is_some()
+    }
+
     /// The window, if it is open.
     pub(crate) fn window(&self) -> Option<ReferencesWindow> {
         let field = self.field()?;

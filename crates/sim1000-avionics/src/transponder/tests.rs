@@ -16,6 +16,7 @@ use crate::unit::Act;
 
 mod cancel;
 mod ident;
+mod knob;
 mod off_and_test;
 mod vfr;
 

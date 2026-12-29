@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What the units report of themselves and no reading tells: that their software or their settings are wrong,
+//! that they are too hot, that they need service.
+//!
+//! Whoever hands over the readings says which faults there are, and each has a message. What a fault takes from
+//! the crew is not known here: a radio that does not work any more says so in its readings.
+//!
+//! Not here yet: the faults of the databases and of what works with them, and that a key of a display is stuck.
+
+mod list;
+
+pub use list::{COUNT, all};
+
+/// A fault that a unit reports of itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Fault {
+    /// The requirement that states it. Both units of a pair have the same.
+    pub row: &'static str,
+    /// The head of its message. Several faults can have the same.
+    pub head: &'static str,
+    /// The sentence behind the head.
+    pub words: &'static str,
+}
+
+/// Which of the faults there are at a time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Faults([bool; COUNT]);
+
+impl Faults {
+    /// Every unit works as it should.
+    pub const NONE: Self = Self([false; COUNT]);
+
+    /// Those of which this is true.
+    #[must_use]
+    pub fn of(is_there: impl FnMut(Fault) -> bool) -> Self {
+        let mut each = all().map(is_there);
+        Self([(); COUNT].map(|()| each.next().unwrap_or_default()))
+    }
+
+    /// Whether each of [`all`] is there, in that order.
+    pub(crate) const fn each(self) -> [bool; COUNT] {
+        self.0
+    }
+
+    /// Those that are there, in the order of [`all`].
+    pub fn iter(&self) -> impl Iterator<Item = Fault> + Clone + use<> {
+        let each = all().zip(self.0);
+        each.filter_map(|(fault, is_there)| is_there.then_some(fault))
+    }
+}
+
+impl Default for Faults {
+    fn default() -> Self {
+        Self::NONE
+    }
+}
+
+#[cfg(test)]
+mod tests;
