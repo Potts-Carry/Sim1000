@@ -89,9 +89,29 @@ fn without_a_database_and_without_words_there_is_nothing_to_say() {
     assert_eq!(said(&aircraft), nothing);
 }
 
+/// What it has said before may be as wrong as what it could not say.
+///
+/// [2: SYS-455 failure]
+#[test]
+fn a_database_that_fails_on_the_way_counts_as_none() {
+    let mut aircraft = Aircraft::new();
+    aircraft.aboard = Aboard(
+        [NAVIGATION, NAVIGATION.holding(Holds::Terrain)].to_vec(),
+        Some(NavDbError::Unreadable),
+    );
+    aircraft.step(&[]);
+    assert_eq!(aircraft.page().databases_of, [0, 5]);
+    assert!(said(&aircraft)[1..].iter().all(|line| line.ends_with(" -")));
+    // It can be read again.
+    aircraft.aboard.1 = None;
+    aircraft.step(&[]);
+    assert_eq!(aircraft.page().databases_of, [0, 10]);
+    assert_eq!(said(&aircraft)[1], "Region K1");
+}
+
 /// Seven databases of five lines are more than the box has.
 ///
-/// [2: SYS-455]
+/// [2: SYS-455] [2: DBM-013]
 #[test]
 fn the_box_goes_with_the_cursor_through_all_databases() {
     let all = [
@@ -114,7 +134,7 @@ fn the_box_goes_with_the_cursor_through_all_databases() {
         let [above, _] = aircraft.page().databases_of;
         assert!((above..above + DATABASE_LINES).contains(&line));
         assert_eq!(said(&aircraft)[line - above], head);
-        aircraft.step(&[Act::SmallFms(5)]);
+        aircraft.step(&[Act::SmallFms(4), Act::Enter]);
     }
     assert_eq!(aircraft.cursor(), Some(Cursor::Database(34)));
     assert_eq!(aircraft.page().databases_of, [22, 35]);

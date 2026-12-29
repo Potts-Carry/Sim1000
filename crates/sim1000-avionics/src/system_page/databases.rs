@@ -64,8 +64,10 @@ impl Databases {
                 }
                 None => ControlFlow::Break(()),
             };
-            // One that cannot be read says nothing, as one that is not there.
-            database.editions(&mut take).ok();
+            // One that fails on the way says nothing, as one that is not there: what it has said may be wrong too.
+            if database.editions(&mut take).is_err() {
+                all = [None; MOST];
+            }
         }
         if let [first @ None, ..] = &mut all {
             *first = Some(Told::NOT_AVAILABLE);

@@ -54,6 +54,34 @@ fn without_the_first_avionics_unit_nothing_is_heard() {
     }
 }
 
+/// The tone that the crew asks for on the page of the units takes no place of a warning, and needs the unit that makes
+/// the sounds.
+///
+/// [2: ANN-059] [2: ANN-354] [2: ANN-356]
+#[test]
+fn the_tone_for_the_test_is_heard_only_where_nothing_warns() {
+    let tested = |aircraft: &mut Aircraft| {
+        let hand = |act| Hand {
+            on: Display::MultiFunction,
+            act,
+        };
+        aircraft.step(STEP, &[hand(Act::Softkey(9))]);
+        aircraft.deck.sounds().chime
+    };
+    let mut aircraft = Aircraft::in_flight();
+    let hands = [Act::LargeFms(3), Act::SmallFms(4)].map(|act| Hand {
+        on: Display::MultiFunction,
+        act,
+    });
+    aircraft.step(STEP, &hands);
+    assert_eq!(tested(&mut aircraft), Some(Chime::Once));
+    aircraft.broken = [(COM, 1), (NAV, 1)].to_vec();
+    assert_eq!(tested(&mut aircraft), None);
+    aircraft.broken.clear();
+    aircraft.psi = is(0.0);
+    assert_eq!(tested(&mut aircraft), Some(Chime::Repeats));
+}
+
 /// A host may take several steps before it asks.
 #[test]
 fn of_several_steps_all_is_heard_that_sounds_once() {

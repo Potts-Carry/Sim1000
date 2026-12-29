@@ -2,13 +2,13 @@
 // Copyright (C) 2026 Fang Luo
 //! The units of the system, and which of them work.
 
-use avionics_base::cause::FaultKind;
-use avionics_base::readings::{Message, Readings, State, Told, UnitKind};
+use avionics_base::readings::{Message, Readings, State, Told, Unit, UnitKind};
 use avionics_base::time::Time;
 
 use super::LINES;
 use crate::deck::Given;
 use crate::engine_strip::hears_sensors;
+use crate::faults::reported::stops;
 use crate::reach;
 
 /// A unit as the page shows it.
@@ -80,40 +80,66 @@ impl Part {
                 radio(UnitKind::Nav, number) && !has_failed
             }
             Self::Magnetometer => {
-                let heading = heard(readings.heading, (UnitKind::Attitude, 1), now);
-                heading.is_some_and(|heading| !is_failed(heading.magnetometer))
+                let speaks_for_it = (UnitKind::Attitude, 1);
+                let has_stopped = [speaks_for_it, (UnitKind::Magnetometer, 1)]
+                    .into_iter()
+                    .any(|unit| has_stopped(readings, unit, now));
+                let heading = heard(readings.heading, speaks_for_it, now);
+                !has_stopped && heading.is_some_and(|heading| !is_failed(heading.magnetometer))
             }
             Self::Unit(kind, number) => {
-                let has_broken = heard(readings.faults, (kind, number), now)
-                    .is_some_and(|report| report.fault.known() == Some(FaultKind::Hardware));
-                !has_broken && speaks(readings, (kind, number), now)
+                let unit = (kind, number);
+                !has_stopped(readings, unit, now) && speaks(readings, unit, now)
             }
         }
     }
 }
 
-/// Whether this unit says something, and not that it has failed.
+/// Whether this unit reports a fault with which it is not at work.
+fn has_stopped(readings: &Readings<'_>, (kind, number): (UnitKind, u8), now: Time) -> bool {
+    let unit = Unit { kind, number };
+    let mut its = readings
+        .faults
+        .iter()
+        .filter(|told| told.from().unit() == unit);
+    its.any(|told| {
+        let fault = told.read_at(now).fault.known();
+        fault.is_some_and(|fault| stops(unit, fault))
+    })
+}
+
+/// Whether this unit says something, and of nothing that it measures or does that it has failed. The heading that
+/// comes from the unit for the attitude rests on the magnetometer, and the temperature of the air on a probe.
 fn speaks(readings: &Readings<'_>, unit: (UnitKind, u8), now: Time) -> bool {
     let (kind, number) = unit;
-    let state = match kind {
-        UnitKind::Attitude => heard(readings.attitude, unit, now).map(|told| told.pitch.state()),
-        UnitKind::AirData => {
-            heard(readings.air, unit, now).map(|told| told.pressure_altitude.state())
-        }
-        UnitKind::SatelliteReceiver => {
-            heard(readings.position, unit, now).map(|told| told.latitude.state())
-        }
-        UnitKind::Transponder => {
-            heard(readings.transponders, unit, now).map(|told| told.is_on.state())
-        }
+    match kind {
+        UnitKind::Attitude => heard(readings.attitude, unit, now).is_some_and(|told| {
+            work([
+                told.pitch.state(),
+                told.bank.state(),
+                told.side_force.state(),
+            ])
+        }),
+        UnitKind::AirData => heard(readings.air, unit, now).is_some_and(|told| {
+            let speeds = [told.airspeed.state(), told.vertical_speed.state()];
+            work(speeds) && work([told.pressure_altitude.state()])
+        }),
+        UnitKind::SatelliteReceiver => heard(readings.position, unit, now)
+            .is_some_and(|told| work([told.latitude.state(), told.longitude.state()])),
+        UnitKind::Transponder => heard(readings.transponders, unit, now)
+            .is_some_and(|told| work([told.is_on.state(), told.code.state()])),
         UnitKind::Com | UnitKind::Nav => heard(readings.radios, unit, now)
             .filter(|_| reach::has_power(readings, number, now))
-            .map(|told| told.active.state()),
-        UnitKind::EngineInterface => return hears_sensors(readings, now),
-        UnitKind::Display => return reach::has_power(readings, number, now),
-        _ => None,
-    };
-    state.is_some_and(|state| !is_failed(state))
+            .is_some_and(|told| work([told.active.state(), told.standby.state()])),
+        UnitKind::EngineInterface => hears_sensors(readings, now),
+        UnitKind::Display => reach::has_power(readings, number, now),
+        _ => false,
+    }
+}
+
+/// Whether none of these has failed. What has no value has not.
+fn work<const N: usize>(states: [State; N]) -> bool {
+    !states.into_iter().any(is_failed)
 }
 
 /// What this unit says at `now`. None: it is not there.

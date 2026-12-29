@@ -37,9 +37,9 @@ fn is<Q: Quantity>(value: f64) -> Reading<Q> {
     Reading::measured(value, Range::new(value - 1.0, value + 1.0).unwrap())
 }
 
-/// A database that tells which editions are aboard and nothing else.
+/// A database that tells which editions are aboard and nothing else, and may fail behind the last of them.
 #[derive(Default)]
-struct Aboard(Vec<Edition<'static>>);
+struct Aboard(Vec<Edition<'static>>, Option<NavDbError>);
 
 impl NavDb for Aboard {
     fn editions(
@@ -50,6 +50,9 @@ impl NavDb for Aboard {
             if each(edition).is_break() {
                 break;
             }
+        }
+        if let Some(why) = self.1 {
+            return Err(why);
         }
         Ok(Found {
             ended: Ended::All,

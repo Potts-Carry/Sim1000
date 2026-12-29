@@ -187,6 +187,8 @@ impl MultiFunctionUnit {
         } else if self.waypoints.is_to_enter() {
             let index = given.index(&counted.points, &counted.plan);
             self.waypoints.enter(index, &counted.plan);
+        } else if self.system.has_cursor() {
+            self.system.turn(1);
         } else {
             self.user.enter(&mut counted.points, at, on_ground);
         }

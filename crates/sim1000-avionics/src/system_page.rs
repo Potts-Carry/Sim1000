@@ -186,7 +186,7 @@ impl Work {
         self.0.is_some_and(|open| open.cursor.is_some())
     }
 
-    /// Pushes the knob: the cursor goes, or comes to the units. Basis of that: assumed.
+    /// Pushes the knob: the cursor comes to the units, or goes. Basis of the second: assumed.
     pub(crate) fn push(&mut self) {
         if let Some(open) = &mut self.0 {
             open.cursor = match open.cursor {
@@ -241,7 +241,7 @@ impl Work {
         true
     }
 
-    /// Turns either ring of the knob: on to another line of the box.
+    /// Turns either ring of the knob, or confirms, which is a click: on to another line of the box.
     pub(crate) fn turn(&mut self, clicks: i8) {
         if let Some(open) = &mut self.0 {
             open.turn(clicks);

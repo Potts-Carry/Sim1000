@@ -13,7 +13,7 @@
 //! other software, the failures of the traffic and of the terrain voices, and that a key of a display is stuck.
 
 mod list;
-mod reported;
+pub(crate) mod reported;
 
 pub use list::{COUNT, all};
 pub(crate) use reported::reported;

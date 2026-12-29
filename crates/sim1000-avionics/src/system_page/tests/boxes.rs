@@ -35,6 +35,24 @@ fn each_key_puts_the_cursor_into_its_box_and_either_ring_goes_through_it() {
     assert_eq!(aircraft.cursor(), Some(Cursor::Unit(0)));
 }
 
+/// [2: DBM-013]
+#[test]
+fn the_cursor_flashes_and_goes_on_with_each_confirmation() {
+    let mut aircraft = Aircraft::new();
+    // Without the cursor there is nothing to go through.
+    aircraft.step(&[Act::Enter]);
+    assert_eq!(aircraft.cursor(), None);
+    aircraft.step(&[Act::PushFms, Act::Enter]);
+    assert_eq!(aircraft.cursor(), Some(Cursor::Unit(1)));
+    let dark = |aircraft: &mut Aircraft| {
+        aircraft.step(&[]);
+        aircraft.page().is_dark
+    };
+    let two_seconds: Vec<_> = (0..20).map(|_| dark(&mut aircraft)).collect();
+    let changes = two_seconds.windows(2).filter(|both| both[0] != both[1]);
+    assert!((3..=4).contains(&changes.count()), "{two_seconds:?}");
+}
+
 /// What was open is forgotten when the page is left.
 ///
 /// [2: SYS-455]
