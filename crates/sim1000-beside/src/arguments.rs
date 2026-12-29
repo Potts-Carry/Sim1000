@@ -11,7 +11,7 @@ use sim1000_avionics::softkeys::Display;
 /// How the program is called.
 pub const USAGE: &str = "\
 sim1000 [--xplane 127.0.0.1:49000] [--cockpit 127.0.0.1:48100] [--window] [--window-right]
-        [--instants] [--metric]
+        [--instants] [--metric] [--silent]
         [--engine-hours FILE] [--user-waypoints FILE] [--memory FOLDER] [--fault HEAD]
 
   --xplane        where X-Plane listens
@@ -20,6 +20,7 @@ sim1000 [--xplane 127.0.0.1:49000] [--cockpit 127.0.0.1:48100] [--window] [--win
   --window-right  shows the display on the right in a window too
   --instants      for measuring: the log says when a key was heard and when its picture was sent
   --metric        shows altitude and vertical speed in meters and meters per second
+  --silent        makes no sound. Without it the chimes, the tones and the voice of the deck are heard
   --engine-hours  keeps how long the engine has been in service, as whole seconds, in this file. Without it
                   the engine is new at every start
   --user-waypoints  keeps the waypoints that the crew makes in this file, but for the temporary ones: a line
@@ -54,6 +55,8 @@ pub struct Arguments {
     pub instants: bool,
     /// Whether altitude and vertical speed use metric units.
     pub metric: bool,
+    /// Whether nothing is to be heard.
+    pub silent: bool,
     /// The file with the time that the engine has been in service.
     pub engine_hours: Option<PathBuf>,
     /// The file with the waypoints of the crew.
@@ -80,6 +83,7 @@ impl Default for Arguments {
             windows: [false; 2],
             instants: false,
             metric: false,
+            silent: false,
             engine_hours: None,
             user_waypoints: None,
             memory: None,
@@ -134,6 +138,10 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageErr
             }
             "--instants" => {
                 arguments.instants = true;
+                continue;
+            }
+            "--silent" => {
+                arguments.silent = true;
                 continue;
             }
             "--metric" => {

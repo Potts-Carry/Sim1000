@@ -20,6 +20,7 @@ use crate::kept_setup::KeptSetup;
 use crate::pace::Pace;
 use crate::pane::Pane;
 use crate::simulator::Simulator;
+use crate::sounds::Speaker;
 use crate::user_waypoints::{UserWaypoints, UserWaypointsError};
 use crate::xplane;
 
@@ -56,6 +57,16 @@ struct Kept {
     waypoints: UserWaypoints,
 }
 
+impl Kept {
+    fn read_blocking(arguments: &Arguments) -> Result<Self, FlightError> {
+        Ok(Self {
+            hours: EngineHours::read_blocking(arguments.engine_hours.as_deref())?,
+            setup: KeptSetup::read_blocking(arguments.memory.as_deref()),
+            waypoints: UserWaypoints::read_blocking(arguments.user_waypoints.as_deref())?,
+        })
+    }
+}
+
 /// Flies beside X-Plane until `pane` is closed. The `cameras` draw the displays, from the left, and `pane`
 /// has the pictures too.
 pub fn fly_blocking<C: Camera>(
@@ -73,11 +84,7 @@ fn fly_at_blocking<C: Camera>(
     pane: &Pane,
     pace: Pace,
 ) -> Result<(), FlightError> {
-    let mut kept = Kept {
-        hours: EngineHours::read_blocking(arguments.engine_hours.as_deref())?,
-        setup: KeptSetup::read_blocking(arguments.memory.as_deref()),
-        waypoints: UserWaypoints::read_blocking(arguments.user_waypoints.as_deref())?,
-    };
+    let mut kept = Kept::read_blocking(&arguments)?;
     // The loop comes round with every record, so that nobody has to ring for it.
     let mut serving = Serving::new(arguments.cockpit, cameras, || {})?;
     let height_unit = if arguments.metric {
@@ -95,7 +102,12 @@ fn fly_at_blocking<C: Camera>(
     if arguments.instants {
         serving.note_instants();
     }
-    let ended = go_on_blocking(xplane, &mut serving, &mut kept, pane, pace);
+    let mut speaker = if arguments.silent {
+        Speaker::default()
+    } else {
+        Speaker::start_blocking()
+    };
+    let ended = go_on_blocking(xplane, &mut serving, &mut kept, (pane, &mut speaker), pace);
     kept.hours
         .keep_blocking(serving.beside().engine_in_service());
     kept.setup.keep_blocking(serving.beside().setup());
@@ -115,7 +127,7 @@ fn go_on_blocking<S: Simulator, C: Camera>(
     mut simulator: S,
     serving: &mut Serving<S::Seen, C>,
     kept: &mut Kept,
-    pane: &Pane,
+    (pane, speaker): (&Pane, &mut Speaker),
     mut pace: Pace,
 ) -> Result<(), FlightError> {
     let begun = Instant::now();
@@ -153,6 +165,7 @@ fn go_on_blocking<S: Simulator, C: Camera>(
         if S::is_paused(simulation) {
             serving.beside().pause();
         }
+        speaker.hear(serving.beside().sounds());
         let beside = serving.beside();
         journal.note(beside.left(), beside.right());
         if pace.is_due(Instant::now(), serving.beside().has_acted()) {

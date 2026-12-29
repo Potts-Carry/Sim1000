@@ -11,6 +11,7 @@ use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 use cockpit_link::Power;
+use sim1000_avionics::chimes::{Chime, Sounds};
 use sim1000_avionics::deck::{Deck, DeckError, Hand, Running};
 use sim1000_avionics::faults::Faults;
 use sim1000_avionics::flight_display::HeightUnit;
@@ -75,6 +76,8 @@ pub struct Beside<O> {
     asks: Vec<Tune>,
     /// The same of the transponder.
     squawks: Vec<Squawk>,
+    /// What the crew was to hear in its steps.
+    sounds: Sounds,
     /// What the cockpit says of the supply of the displays, from the left.
     power: [Power; 2],
 }
@@ -109,6 +112,7 @@ impl<O: Observation> Beside<O> {
             changes: Vec::new(),
             has_acted: false,
             asks: Vec::new(),
+            sounds: Sounds::default(),
             squawks: Vec::new(),
             power: [Power::Unknown; 2],
         }
@@ -227,6 +231,7 @@ impl<O: Observation> Beside<O> {
         listen: impl FnOnce(&mut Pacer, &mut Events) -> Turn<O>,
     ) -> Result<(), DeckError> {
         self.asks.clear();
+        self.sounds = Sounds::default();
         self.squawks.clear();
         self.has_acted = false;
         let turn = listen(&mut self.pacer, &mut self.events);
@@ -253,6 +258,16 @@ impl<O: Observation> Beside<O> {
     /// here.
     pub fn fall_silent(&mut self) {
         self.last = None;
+    }
+
+    /// What the crew is to hear after the last turn. A chime that goes on does so in a turn without a step too.
+    #[must_use]
+    pub fn sounds(&self) -> Sounds {
+        let now = self.deck.sounds();
+        self.sounds.and_then(Sounds {
+            chime: now.chime.filter(|chime| *chime == Chime::Repeats),
+            ..Sounds::default()
+        })
     }
 
     /// The simulator says that it is paused.
@@ -323,6 +338,7 @@ impl<O: Observation> Beside<O> {
             // A step that was not taken asks for nothing.
             if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {
                 self.asks.extend(self.deck.asks());
+                self.sounds = self.sounds.and_then(self.deck.sounds());
                 self.squawks.extend(self.deck.squawks());
             }
             result = result.and(step);

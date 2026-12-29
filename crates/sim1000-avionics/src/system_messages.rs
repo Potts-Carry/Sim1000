@@ -150,6 +150,8 @@ pub(crate) struct SystemMessages {
     /// Whether the directions have counted from magnetic north since the power came.
     was_magnetic: bool,
     known: causes::Known,
+    /// Whether the first avionics unit, which makes the sounds, has failed.
+    is_mute: bool,
     /// The faults that the units reported the last time.
     reported: Faults,
     /// How far the crew is with the messages of the faults, in the order of [`faults::all`].
@@ -191,6 +193,11 @@ impl SystemMessages {
     pub(crate) fn arrived_for(&self) -> Option<Duration> {
         let mut held = About::ALL.into_iter().zip(self.held);
         held.find(|(about, _)| *about == About::Arrival)?.1
+    }
+
+    /// Whether nothing makes the sounds of the deck.
+    pub(crate) const fn is_mute(&self) -> bool {
+        self.is_mute
     }
 
     /// The faults whose messages have come.

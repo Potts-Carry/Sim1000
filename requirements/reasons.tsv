@@ -104,6 +104,8 @@ ANN-350	the figures show the two windows one above the other with one or a few a
 ANN-351	the guide speaks of one message, and has a list of up to 64 in a window where the figure shows three; a message that nobody has seen would be deleted when the window is closed if a press acknowledged it
 ANN-352	the list of messages says what each of them means and not when it comes, goes or comes back (looked at 02177-03b and 02177-03a)
 ANN-353	the list of messages has words for each unit, and what a unit reports has a kind and no words; which belong together follows from both, and nothing says how often a unit reports
+ANN-354	the guide has the first radios of both kinds in the first unit and no message of the unit itself comes with the readings, so that both radios silent together are the unit
+ANN-355	the guide says when a chime sounds, that it goes on or comes once, and that there is a tone; it does not say how they sound (looked at 02177-03b#audio-alerting-system-test, #annunciations-and-alerts, #s2-4-altitude-alerting and 02177-03a)
 DBM-003	the table shows the text in a picture only; the meaning is our reading
 DBM-005	the guide says that data can be viewed until the disables date; that this text stands for that time is our reading
 WXR-111	the table says "Icing" where it describes these softkeys of the turbulence; read as turbulence

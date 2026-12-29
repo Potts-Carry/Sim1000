@@ -2,11 +2,12 @@
 // Copyright (C) 2026 Fang Luo
 mod chimes;
 mod ends;
+mod mute;
 mod softkey;
 
 use avionics_base::cause::FaultKind;
 use avionics_base::readings::{
-    Amperes, Battery, Bus, Pounds, PoundsPerSquareInch, Quantity, Report as Fault, Tank,
+    Amperes, Battery, Bus, Pounds, PoundsPerSquareInch, Quantity, Radio, Report as Fault, Tank,
 };
 
 use super::*;
@@ -46,6 +47,8 @@ struct Aircraft {
     standby: Reading<Amperes>,
     /// What the displays get.
     supplies: [f64; 2],
+    /// The radios, each with the instant at which it was heard last if it is silent.
+    radios: [(UnitKind, u8, Option<Time>); 4],
 }
 
 impl Aircraft {
@@ -61,6 +64,12 @@ impl Aircraft {
             main: is(28.0),
             standby: is(1.0),
             supplies: [28.0; 2],
+            radios: [
+                (UnitKind::Com, 1, None),
+                (UnitKind::Com, 2, None),
+                (UnitKind::Nav, 1, None),
+                (UnitKind::Nav, 2, None),
+            ],
         }
     }
 
@@ -110,6 +119,13 @@ impl Aircraft {
             };
             Message::measured(now, UnitKind::Display, number, report)
         });
+        let radios = self.radios.map(|(kind, number, since)| {
+            let radio = Radio {
+                active: Reading::measured(118_000.0, Range::new(100_000.0, 140_000.0).unwrap()),
+                ..Radio::default()
+            };
+            Message::measured(since.unwrap_or(now), kind, number, radio)
+        });
         let fault = Fault {
             fault: Reading::told(FaultKind::Hardware),
         };
@@ -133,6 +149,7 @@ impl Aircraft {
             buses: &[Message::measured(now, UnitKind::Bus, 1, bus)],
             faults: &[Message::measured(now, UnitKind::EngineInterface, 1, fault)][..is_faulty],
             displays: &supplies,
+            radios: &radios,
             ..Readings::NONE
         };
         let handed = HandedOver::new(self.events.last(), &readings);

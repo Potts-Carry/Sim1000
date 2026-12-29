@@ -201,6 +201,14 @@ impl<'a> Heard<'a> {
         })
     }
 
+    /// Whether the first avionics unit has failed. The first radios of both kinds are in it: requirement ANN-354.
+    fn has_lost_first_unit(&self) -> bool {
+        [UnitKind::Com, UnitKind::Nav].into_iter().all(|kind| {
+            let [first, _] = self.radio_is_silent(kind);
+            first
+        })
+    }
+
     /// Whether any unit has been heard and is no longer.
     fn has_silent_unit(&self) -> bool {
         let units = [
@@ -278,6 +286,7 @@ impl SystemMessages {
         // What the crew chooses itself needs no message.
         self.was_magnetic |= flown.north == North::Magnetic;
         let heard = Heard::new(now, readings, self.known, (flown, self.was_magnetic));
+        self.is_mute = heard.has_lost_first_unit();
         let arrives = match flown.arrival {
             Nearness::Reached(ident) => Some(ident),
             Nearness::Far | Nearness::Unknown => None,

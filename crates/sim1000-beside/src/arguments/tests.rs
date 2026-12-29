@@ -44,6 +44,12 @@ fn metric_is_enabled_only_when_asked_for() {
 }
 
 #[test]
+fn it_sounds_unless_it_is_told_not_to() {
+    assert!(!read("--window").unwrap().silent);
+    assert!(read("--silent --window").unwrap().silent);
+}
+
+#[test]
 fn the_files_and_the_folder_for_what_is_kept_can_be_named() {
     assert_eq!(read("--window").unwrap().engine_hours, None);
     let read = read("--engine-hours engine.txt --window").unwrap();

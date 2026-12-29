@@ -3,6 +3,7 @@
 mod at_once;
 mod either;
 mod setup;
+mod sounds;
 mod transponder;
 mod waypoints;
 mod written;
@@ -55,6 +56,7 @@ fn arguments(xplane: SocketAddr) -> Arguments {
         windows: [true; 2],
         instants: false,
         metric: false,
+        silent: true,
         engine_hours: None,
         user_waypoints: None,
         memory: None,
