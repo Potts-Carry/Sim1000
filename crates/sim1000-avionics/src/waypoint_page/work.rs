@@ -57,6 +57,8 @@ struct Open {
     /// Of which waypoint and which part of it the facts are.
     of: Option<(Waypoint, Part)>,
     facts: Option<Facts>,
+    /// They could not be read, and the crew has not been told so yet.
+    is_to_tell: bool,
 }
 
 /// What the display remembers of its pages.
@@ -118,7 +120,7 @@ impl Open {
 
 impl Work {
     /// The page was left: the cursor and what is being entered go with it.
-    pub(crate) const fn leave(&mut self) {
+    const fn leave(&mut self) {
         self.open = None;
         self.around = None;
         self.asked_at = None;
@@ -144,6 +146,11 @@ impl Work {
         });
         self.drop_cursor();
         self.cursor = cursor;
+    }
+
+    /// Whether the key that enters belongs to the page: with the cursor, and for what the page says without one.
+    pub(crate) const fn is_to_enter(&self) -> bool {
+        self.has_cursor() || self.is_unreadable
     }
 
     /// Whether the knobs belong to the page.
@@ -190,6 +197,15 @@ impl Work {
         self.duplicates = None;
         if let Some(cursor) = &mut self.cursor {
             cursor.entered = None;
+        }
+    }
+
+    /// Forgets the airport that was chosen in the place of one of the flight plan as soon as the plan has
+    /// another one, also while no page is open: it does not come back with the first.
+    fn forget_replaced(&mut self, plan: &FlightPlan) {
+        let planned = planned(Sort::Airport, plan).map(|point| point.at);
+        if let Some(choice) = self.choices.get_mut(Sort::Airport as usize) {
+            *choice = choice.filter(|choice| choice.instead_of == planned);
         }
     }
 
@@ -267,6 +283,7 @@ impl Work {
             readings,
             database,
         } = given;
+        self.forget_replaced(plan);
         let Some(sort) = Sort::of(title) else {
             self.leave();
             return;
@@ -277,12 +294,16 @@ impl Work {
                 sort,
                 of: None,
                 facts: None,
+                is_to_tell: false,
             });
         }
         let at = here(readings, now).filter(|_| sort == Sort::Airport && is_turning(readings, now));
         if let Some(at) = at.filter(|at| self.is_to_ask(*at)) {
-            self.asked_at = Some(at);
+            // Once is enough while a page is open.
+            let is_first = self.asked_at.replace(at).is_none();
             let near = nearest_airport(at, database);
+            self.is_unreadable |= is_first && near.is_err();
+            let near = near.unwrap_or_default();
             self.around = near.map(|airport| Waypoint::of_the_database(&airport, database));
         }
         let shown = match self.cursor.and_then(|cursor| cursor.entered) {
@@ -292,19 +313,28 @@ impl Work {
         let Some(open) = &mut self.open else {
             return;
         };
-        if open.of.map(|(waypoint, _)| waypoint) != shown {
+        let is_another = open.of.map(|(waypoint, _)| waypoint) != shown;
+        if is_another {
             self.part = Part::default();
         }
         let of = shown.map(|waypoint| (waypoint, self.part));
         if open.of != of {
             open.of = of;
-            open.facts =
-                of.and_then(|(waypoint, part)| facts(&waypoint, part, database, plan.variation));
+            let read = of.map(|(waypoint, part)| facts(&waypoint, part, database, plan.variation));
+            let read = read.unwrap_or(Ok(None));
+            open.is_to_tell = read.is_err();
+            open.facts = read.unwrap_or_default();
         }
         if let Some(cursor) = &mut self.cursor
-            && !open.has(cursor.at)
+            && (!open.has(cursor.at) || is_another && cursor.at != Cursor::Waypoint)
         {
+            // It does not stay on a line of the airport before.
             *cursor = WorkCursor::default();
+        }
+        // While letters are entered every waypoint on the way would be told.
+        let is_entering = self.cursor.is_some_and(|cursor| cursor.entered.is_some());
+        if !is_entering && core::mem::take(&mut open.is_to_tell) {
+            self.is_unreadable = true;
         }
     }
 

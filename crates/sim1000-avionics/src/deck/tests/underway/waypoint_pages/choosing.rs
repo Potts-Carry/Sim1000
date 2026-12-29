@@ -6,6 +6,7 @@ use avionics_base::navdata::NavDbError;
 
 use super::*;
 use crate::user_page::Entry;
+use crate::user_points::{Comment, UserPoint};
 use crate::waypoint::Field;
 use crate::waypoint::tests::few;
 
@@ -252,6 +253,70 @@ fn a_choice_stays_until_the_plan_has_another_airport() {
     assert_eq!(crew.ident(), some("H1"));
 }
 
+/// Neither while the page is open nor while another one is.
+///
+/// [2: WPT-106]
+#[test]
+fn a_choice_does_not_come_back_with_the_airport_that_it_replaced() {
+    for page in [0, 1] {
+        let mut crew = Crew::on(0, &[&over_the_large_to_the_bare]);
+        crew.enter("H1");
+        crew.work(&[Act::PushFms]);
+        assert_eq!(crew.ident(), some("H1"));
+        crew.open(page);
+        for active in [1, 2] {
+            crew.flight.activate(active);
+            crew.work(&[]);
+        }
+        crew.open(0);
+        assert_eq!(crew.ident(), some("KEST"), "{page}");
+    }
+}
+
+/// While the cursor stands on another field than the waypoint, letters that were entered are given up.
+#[test]
+fn what_is_entered_goes_when_the_cursor_goes_on_below() {
+    let mut crew = Crew::on(0, &[]);
+    crew.work(&[Act::PushFms, Act::LargeFms(2), Act::SmallFms(1)]);
+    crew.turn_to(|page| page.waypoint.is_some());
+    for _ in 0..40 {
+        if crew.page().cursor != Some(Cursor::Waypoint) {
+            break;
+        }
+        assert!(!crew.page().search.is_whole());
+        crew.work(&[Act::LargeFms(1)]);
+    }
+    assert_ne!(crew.page().cursor, Some(Cursor::Waypoint));
+    assert!(crew.page().search.is_whole());
+}
+
+/// A waypoint that the crew has made is on none of these pages, and is no second one of the name of an airport.
+///
+/// [2: WPT-030 invalid]
+#[test]
+fn a_waypoint_of_the_crew_is_not_found() {
+    let mut crew = Crew::on(0, &[]);
+    for ident in ["ZZZ", "KEST"] {
+        assert!(crew.flight.deck.counted.points.add(UserPoint {
+            ident: Ident::new(ident).unwrap(),
+            at: LatLon::new(0.0, 0.1),
+            comment: Comment::new("").unwrap(),
+            is_temporary: false,
+        }));
+    }
+    crew.enter("KEST");
+    assert_eq!(crew.page().duplicates, None);
+    assert_eq!(crew.page().waypoint.unwrap().kind, PointKind::Airport);
+    crew.work(&[Act::PushFms]);
+    for page in 0..TITLES.len() {
+        crew.open(page);
+        crew.work(&[Act::PushFms, Act::SmallFms(1)]);
+        crew.turn_to(|page| page.search.ident.letters[0] == b'Z');
+        assert_eq!(crew.page().waypoint, None);
+        crew.work(&[Act::PushFms]);
+    }
+}
+
 /// [2: WPT-032]
 #[test]
 fn the_menu_shows_the_airport_at_the_end_of_the_plan() {
@@ -310,6 +375,7 @@ fn without_a_database_there_is_nothing() {
         fields: Vec::new(),
         navaids: Vec::new(),
         others: Vec::new(),
+        unread: None,
     };
     for page in 0..TITLES.len() {
         crew.open(page);

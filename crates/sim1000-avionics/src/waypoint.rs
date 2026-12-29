@@ -115,9 +115,9 @@ impl Waypoint {
                 None
             },
             figures: Figures {
-                elevation_ft: point.elevation_ft,
+                elevation_ft: point.elevation_ft.filter(|ft| ft.is_finite()),
                 khz: point.khz,
-                longest_runway_ft: point.longest_runway_ft,
+                longest_runway_ft: point.longest_runway_ft.filter(|ft| ft.is_finite()),
             },
         }
     }
@@ -462,7 +462,7 @@ impl<'a> Index<'a> {
 }
 
 /// Whether a database that answers so may have what was looked for.
-const fn may_hide(why: NavDbError) -> bool {
+pub(crate) const fn may_hide(why: NavDbError) -> bool {
     match why {
         NavDbError::Missing | NavDbError::NotCovered => false,
         NavDbError::Unreadable | NavDbError::TooLong | NavDbError::OtherEdition => true,

@@ -4,7 +4,9 @@
 
 use core::num::NonZeroU8;
 
-use avionics_base::navdata::{FuelKind, NavDb, NavaidKind, RunwayLights, Site, StationClass};
+use avionics_base::navdata::{
+    FuelKind, NavDb, NavaidKind, RunwayLights, Site, StationClass, Usage,
+};
 use avionics_base::readings::{Display as Supply, Engine, Utc};
 
 use super::*;
@@ -14,6 +16,7 @@ use crate::waypoint::tests::Failing;
 use crate::waypoint_page::{AirportFacts, Cursor, Facts, Kind, WaypointPage};
 
 mod choosing;
+mod unread;
 mod world;
 
 use world::{World, at, bare, frequencies};
@@ -211,6 +214,17 @@ fn the_first_page_opens_with_the_airport_where_the_aircraft_is() {
     assert_eq!(lost.ident(), None);
 }
 
+/// The use of a private one is no matter where the aircraft stands on it.
+///
+/// [2: WPT-011]
+#[test]
+fn the_airport_where_the_aircraft_is_may_be_a_private_one() {
+    let mut crew = Crew::new(&[]);
+    crew.world.fields[0].usage = Usage::Private;
+    crew.open(0);
+    assert_eq!(crew.ident(), some("KLSD"));
+}
+
 /// It is asked for again only after some way: a database can take long to say that there is none.
 #[test]
 fn where_there_is_no_airport_one_is_found_later() {
@@ -234,6 +248,55 @@ fn with_a_plan_it_shows_the_active_airport_or_the_one_at_the_end() {
     crew.flight.activate(1);
     crew.work(&[]);
     assert_eq!(crew.ident(), some("KLSD"));
+
+    // On the way to a VOR it is the one at the end again.
+    let over_a_range = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
+        plan.set_origin(end("KBEG", [-1.0, 0.0]), numbers)?;
+        plan.set_destination(end("KEST", [0.0, 0.9]), numbers)?;
+        plan.add(at("TOP", PointKind::Vor, [1.0, 0.0]), numbers)
+    };
+    let mut crew = Crew::on(0, &[&over_a_range]);
+    crew.flight.activate(1);
+    crew.work(&[]);
+    assert_eq!(crew.ident(), some("KEST"));
+}
+
+/// Nor does the runway or the line of the frequencies that was chosen on the one before.
+#[test]
+fn the_cursor_does_not_stay_on_a_line_of_the_airport_before() {
+    let mut crew = Crew::new(&[&over_the_large_to_the_bare]);
+    for field in &mut crew.world.fields {
+        field.frequencies = frequencies(12);
+        field.runways = world::large().runways;
+    }
+    crew.open(0);
+    crew.work(&[Act::PushFms, Act::LargeFms(3), Act::SmallFms(1)]);
+    assert_eq!(crew.runway(), ["15", "33"]);
+    crew.work(&[Act::LargeFms(10)]);
+    assert_eq!(crew.page().cursor, Some(Cursor::Frequency(9)));
+    assert_eq!(crew.airport().above, 2);
+    crew.flight.activate(1);
+    crew.work(&[]);
+    assert_eq!(crew.ident(), some("KLSD"));
+    assert_eq!(crew.page().cursor, Some(Cursor::Waypoint));
+    assert_eq!(crew.airport().above, 0);
+    assert_eq!(crew.runway(), ["01", "19"]);
+}
+
+/// The page that is opened anew begins as if it had not been open.
+#[test]
+fn nothing_but_the_waypoint_stays_when_the_page_is_left() {
+    let there_and_back = [Act::FlightPlan; 2];
+    for at_once in [false, true] {
+        let mut crew = Crew::on(0, &[]);
+        crew.work(&[Act::PushFms, Act::LargeFms(3), Act::SmallFms(1)]);
+        assert_eq!(crew.runway(), ["15", "33"]);
+        for keys in there_and_back.chunks(if at_once { 2 } else { 1 }) {
+            crew.work(keys);
+        }
+        assert_eq!(crew.page().cursor, None);
+        assert_eq!(crew.runway(), ["01", "19"], "{at_once}");
+    }
 }
 
 /// [2: WPT-014] [2: WPT-015] [2: WPT-018] [2: WPT-020]
@@ -379,13 +442,28 @@ fn an_intersection_has_the_nearest_vor_with_its_radial() {
     assert!((far - 30.0).abs() < 0.1, "{far}");
 
     // One that is farther than any list goes is none.
-    crew.world.navaids.clear();
+    let is_far = |navaid: &world::Navaid| navaid.0.at.lat_deg == 3.0;
+    crew.world.navaids.retain(is_far);
+    let at_the_edge = |north| NavPoint {
+        khz: None,
+        ..at("EDGE", PointKind::Vor, [north, 0.2])
+    };
     crew.world
         .others
         .push(at("ALONE", PointKind::Fix, [0.0, 0.2]));
     crew.work(&[Act::PushFms]);
-    crew.enter("ALONE");
-    assert_eq!(crew.page().facts, Some(Facts::Intersection(None)));
+    // The VOR that is left is more than 200 nautical miles away, or just not.
+    for (north, is_there) in [(3.4, false), (3.3, true)] {
+        crew.world.navaids[0].0 = at_the_edge(north);
+        crew.enter("ALONE");
+        let Some(Facts::Intersection(nearest)) = crew.page().facts else {
+            panic!("{:?}", crew.page().facts);
+        };
+        assert_eq!(nearest.is_some(), is_there);
+        // What the page has stays until it is opened anew.
+        crew.work(&[Act::PushFms, Act::FlightPlan]);
+        crew.work(&[Act::FlightPlan]);
+    }
 }
 
 /// [2: WPT-054] [2: WPT-057] [2: WPT-058]
@@ -417,6 +495,21 @@ fn a_navaid_has_its_class_what_it_sends_and_the_nearest_airport() {
         // It lies to the south.
         let bearing = nearest.way.bearing.unwrap().0;
         assert!((bearing - (180.0 - east)).abs() < 1e-6, "{bearing}");
+    }
+}
+
+/// Another navaid at the same place has another name, or another kind.
+///
+/// [2: WPT-064]
+#[test]
+fn a_navaid_sends_what_it_sends_itself_and_not_what_another_does_there() {
+    for (ident, kind) in [("ILS", PointKind::Vor), ("TOP", PointKind::Ndb)] {
+        let mut crew = Crew::on(3, &[]);
+        let beside = world::Navaid(at(ident, kind, [1.0, 0.0]), NavaidKind::Dme, "", None);
+        crew.world.navaids.insert(0, beside);
+        crew.enter("TOP");
+        let sends = crew.page().waypoint.unwrap().sends;
+        assert_eq!(sends, Some(NavaidKind::Vortac), "{ident}");
     }
 }
 

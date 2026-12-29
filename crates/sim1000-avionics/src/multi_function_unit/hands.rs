@@ -130,7 +130,7 @@ impl MultiFunctionUnit {
         } else if self.plan.is_working() {
             let (points, plan) = (&mut counted.points, &mut counted.plan);
             self.plan.enter(points, plan, given.database, Here { at });
-        } else if self.waypoints.has_cursor() {
+        } else if self.waypoints.is_to_enter() {
             let index = given.index(&counted.points);
             self.waypoints.enter(index, &counted.plan);
         } else {
@@ -230,6 +230,7 @@ impl MultiFunctionUnit {
             };
             self.shown.menu = Some(Menu::of(group, page, is_available)?);
             self.plan.drop_unconfirmed();
+            self.waypoints.drop_unconfirmed();
             self.turned = None;
         }
         Ok(())

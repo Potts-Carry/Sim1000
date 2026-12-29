@@ -9,15 +9,15 @@ use core::ops::ControlFlow;
 use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::memory::{Ident, Name};
 use avionics_base::navdata::{
-    Airport, AirportCriteria, AirportFrequency, FrequencyUse, FuelKind, NEAREST_NM, NavDb,
-    NavPoint, PointKind, Runway, RunwayLights, RunwaySurface, Site, StationClass, TimeZone, Usage,
-    WantedSurface,
+    Airport, AirportCriteria, AirportFrequency, Found, FrequencyUse, FuelKind, NEAREST_NM, NavDb,
+    NavDbError, NavPoint, PointKind, Runway, RunwayLights, RunwaySurface, Site, StationClass,
+    TimeZone, Usage, WantedSurface,
 };
 use avionics_base::readings::Bearing;
 
 use crate::flight_plan::Variation;
 use crate::navigation_status::Ahead;
-use crate::waypoint::Waypoint;
+use crate::waypoint::{Waypoint, may_hide};
 
 /// How many frequencies the page shows at a time. Basis: derived, as many as have room in
 /// 02177-03b#fig-5-25 at the pitch of the six that stand there.
@@ -132,6 +132,10 @@ pub(super) struct Part {
     pub(super) above: usize,
 }
 
+/// The database cannot be read there, and may have what was looked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Unread;
+
 /// What the `database` has on `waypoint`, of an airport this `part`. None: it is of a kind that has no page
 /// here, or it is an airport that is not in the database.
 pub(super) fn facts(
@@ -139,19 +143,21 @@ pub(super) fn facts(
     part: Part,
     database: &dyn NavDb,
     variation: Variation,
-) -> Option<Facts> {
+) -> Result<Option<Facts>, Unread> {
     let point = waypoint.point();
-    Some(match waypoint.kind {
+    Ok(Some(match waypoint.kind {
         PointKind::Airport => {
             let mut facts = None;
-            // Whether it is there is said by the facts.
-            let _is_there = database.airport(&waypoint.ident, &mut |airport| {
+            let searched = database.airport(&waypoint.ident, &mut |airport| {
                 facts = Some(Facts::Airport(of_airport(airport, part)));
             });
-            return facts;
+            if searched.is_err_and(may_hide) {
+                return Err(Unread);
+            }
+            return Ok(facts);
         }
         PointKind::Fix => {
-            Facts::Intersection(nearest_range(waypoint.at, database).map(|vor| Beside {
+            Facts::Intersection(nearest_range(waypoint.at, database)?.map(|vor| Beside {
                 way: way([vor.at, waypoint.at], variation),
                 waypoint: Waypoint::of_the_database(&vor, database),
             }))
@@ -162,7 +168,7 @@ pub(super) fn facts(
             Facts::Navaid {
                 class,
                 variation_deg: (variation.0)(waypoint.at),
-                airport: nearest_airport(waypoint.at, database).map(|airport| Beside {
+                airport: nearest_airport(waypoint.at, database)?.map(|airport| Beside {
                     way: way([waypoint.at, airport.at], variation),
                     waypoint: Waypoint::of_the_database(&airport, database),
                 }),
@@ -173,8 +179,8 @@ pub(super) fn facts(
         | PointKind::Runway
         | PointKind::City
         | PointKind::Centre
-        | PointKind::FlightService => return None,
-    })
+        | PointKind::FlightService => return Ok(None),
+    }))
 }
 
 /// The way from one place to another, from the magnetic north of the first.
@@ -188,18 +194,34 @@ fn way([from, to]: [LatLon; 2], variation: Variation) -> Ahead {
 
 /// The nearest VOR. One that is farther than what the lists of the nearest waypoints have is none, which is
 /// assumed.
-fn nearest_range(near: LatLon, database: &dyn NavDb) -> Option<NavPoint> {
+fn nearest_range(near: LatLon, database: &dyn NavDb) -> Result<Option<NavPoint>, Unread> {
     let mut nearest = None;
-    let _searched = database.nearest(PointKind::Vor, near, 1, &mut |vor| {
+    let searched = database.nearest(PointKind::Vor, near, 1, &mut |vor| {
         nearest = Some(vor.clone());
         ControlFlow::Break(())
     });
-    nearest.filter(|vor: &NavPoint| vor.at.distance_nm(near) <= NEAREST_NM)
+    let nearest = surely(nearest, searched)?;
+    Ok(nearest.filter(|vor| vor.at.distance_nm(near) <= NEAREST_NM))
+}
+
+/// The nearest one, unless one that is nearer could not be read.
+fn surely(
+    nearest: Option<NavPoint>,
+    searched: Result<Found, NavDbError>,
+) -> Result<Option<NavPoint>, Unread> {
+    match searched {
+        Ok(found) if found.left_out > 0 => Err(Unread),
+        Err(why) if may_hide(why) => Err(Unread),
+        Ok(_) | Err(_) => Ok(nearest),
+    }
 }
 
 /// The nearest airport on which an aeroplane can land. Basis: assumed that a heliport does not count, and a
 /// private airport does.
-pub(super) fn nearest_airport(near: LatLon, database: &dyn NavDb) -> Option<NavPoint> {
+pub(super) fn nearest_airport(
+    near: LatLon,
+    database: &dyn NavDb,
+) -> Result<Option<NavPoint>, Unread> {
     let any = AirportCriteria {
         surface: WantedSurface::Any,
         runway_ft: 0.0,
@@ -207,11 +229,11 @@ pub(super) fn nearest_airport(near: LatLon, database: &dyn NavDb) -> Option<NavP
         heliports: false,
     };
     let mut nearest = None;
-    let _searched = database.nearest_airports(near, &any, 1, &mut |airport| {
+    let searched = database.nearest_airports(near, &any, 1, &mut |airport| {
         nearest = Some(airport.point.clone());
         ControlFlow::Break(())
     });
-    nearest
+    surely(nearest, searched)
 }
 
 fn of_airport(airport: &Airport<'_>, part: Part) -> AirportFacts {

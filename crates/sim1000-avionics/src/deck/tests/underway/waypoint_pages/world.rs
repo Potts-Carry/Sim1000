@@ -39,6 +39,8 @@ pub(super) struct World {
     pub(super) fields: Vec<Field>,
     pub(super) navaids: Vec<Navaid>,
     pub(super) others: Vec<NavPoint>,
+    /// The entry with this identifier cannot be read.
+    pub(super) unread: Option<&'static str>,
 }
 
 /// A point so far north and so far east of where the aircraft begins.
@@ -195,6 +197,7 @@ impl World {
                     ..at("AADIV", PointKind::VisualPoint, [0.0, 0.5])
                 },
             ],
+            unread: None,
         }
     }
 
@@ -225,11 +228,17 @@ impl World {
         });
         let mut count = Count::of(most);
         for point in found {
-            if count.give(|| each(point)).is_break() {
+            if self.is_unread(&point.ident) {
+                count.leave_out();
+            } else if count.give(|| each(point)).is_break() {
                 break;
             }
         }
         Ok(count.found())
+    }
+
+    fn is_unread(&self, ident: &str) -> bool {
+        self.unread == Some(ident)
     }
 }
 
@@ -237,6 +246,9 @@ type Each<'a> = &'a mut dyn FnMut(&NavPoint) -> ControlFlow<()>;
 
 impl NavDb for World {
     fn airport(&self, ident: &str, take: &mut dyn FnMut(&Airport<'_>)) -> Result<bool, NavDbError> {
+        if self.is_unread(ident) {
+            return Err(NavDbError::Unreadable);
+        }
         let field = self
             .fields
             .iter()
