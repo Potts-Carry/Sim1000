@@ -3,6 +3,7 @@
 use avionics_base::memory::Ident;
 use avionics_base::readings::Bearing;
 use sim_glass::Rgba8;
+use sim1000_avionics::arrival::Arrival;
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::navigation_status::Ahead;
@@ -41,6 +42,27 @@ fn at(distance_nm: f64, bearing: f64) -> NavigationStatus {
     NavigationStatus {
         ahead: Placed::Measured(ahead(distance_nm, bearing)),
         ..NavigationStatus::default()
+    }
+}
+
+/// The way to the waypoint stays beside it.
+///
+/// [2: FPL-167, FPL-168] [2: FPL-229]
+#[test]
+fn the_arrival_stands_in_the_place_of_the_leg() {
+    for (arrival, words) in [
+        (Arrival::Reached, "Arrival at waypoint"),
+        (Arrival::Near, "Arriving at waypoint"),
+    ] {
+        let seen = told(NavigationStatus {
+            leg: Some(Leg::Between(name("TIFTO"), name("TOP"))),
+            arrival: Some(arrival),
+            ..at(1.0, 90.0)
+        });
+        let all = texts(&seen, WHITE);
+        assert_eq!(all, [(words.to_owned(), [LEG_X, Y])]);
+        assert_eq!(shown(&seen, MAGENTA), ["1.0", "NM", "090\u{b0}"]);
+        assert!(areas(&seen, MAGENTA).is_empty());
     }
 }
 

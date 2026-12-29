@@ -45,7 +45,7 @@ impl FlightUnit {
         let by = By { setting, zero_ft };
         self.transition.step(height, by, setup.transition);
         shown.settings.is_altimeter_dark = self.transition.flashes() && is_dark(now);
-        shown.true_airspeed = true_airspeed(&air);
+        shown.outside.true_airspeed = true_airspeed(&air);
         shown.outside.temperatures = Temperatures::of(&air);
         self.selected.step(now, shown.altitude.valid());
         shown.selected_altitude = self.selected.shown(now);
@@ -80,7 +80,7 @@ impl FlightUnit {
         shown.ground_speed = ground.map(|ground| ground.ground_speed);
         let flown = ground.map(|ground| Flown {
             heading: shown.heading,
-            true_airspeed: shown.true_airspeed,
+            true_airspeed: shown.outside.true_airspeed,
             track: ground.track_shown(),
             ground_speed: ground.ground_speed,
         });

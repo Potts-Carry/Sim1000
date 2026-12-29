@@ -2,14 +2,15 @@
 // Copyright (C) 2026 Fang Luo
 //! The messages that have come: those that the crew has left for a later time, and those of the system.
 //!
-//! Not here yet: the messages of the system that [`system_messages`] names as missing.
+//! Not here yet: the messages of the system that [`system_messages`] and [`faults`](crate::faults) name as missing.
 
 use core::ops::Range;
 
+use crate::faults::Fault;
 use crate::system_messages::{self, SystemMessage, SystemMessages};
 use crate::utility::{MESSAGES, Scheduler, Words};
 
-/// The most that can be there at a time.
+/// The most that can be there at a time, beside those of the faults.
 pub const MOST: usize = MESSAGES + 1 + system_messages::MOST;
 
 /// A message that has come.
@@ -26,6 +27,8 @@ pub enum Came {
     TimerExpired,
     /// The system tells what a unit says, or no longer says.
     System(SystemMessage),
+    /// A unit reports this of itself.
+    Fault(Fault),
 }
 
 /// How far the crew is with a message that has come.
@@ -66,13 +69,15 @@ impl Messages {
 
     /// How far the crew is with each of [those that have come](Self::came), in their order.
     fn notices(&self) -> impl Iterator<Item = &Notice> {
-        let system = self.system.notices.iter().flatten();
-        system.chain(self.scheduler.notices()).chain(&self.timer)
+        let system = self.system.notices.iter().chain(&self.system.faults.0);
+        let scheduled = self.scheduler.notices();
+        system.flatten().chain(scheduled).chain(&self.timer)
     }
 
     /// The same, to change them.
     fn notices_mut(&mut self) -> impl Iterator<Item = &mut Notice> {
-        let system = self.system.notices.iter_mut().flatten();
+        let system = self.system.notices.iter_mut();
+        let system = system.chain(&mut self.system.faults.0).flatten();
         let scheduled = self.scheduler.notices_mut();
         system.chain(scheduled).chain(&mut self.timer)
     }
@@ -113,6 +118,8 @@ impl Messages {
     pub(crate) fn came(&self) -> impl Iterator<Item = Came> + use<> {
         let timer = self.timer.map(|_| Came::TimerExpired);
         let system = self.system.came().map(Came::System);
-        system.chain(self.scheduler.came()).chain(timer)
+        let faults = self.system.faults().iter().map(Came::Fault);
+        let units = system.chain(faults);
+        units.chain(self.scheduler.came()).chain(timer)
     }
 }

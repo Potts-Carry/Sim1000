@@ -18,12 +18,15 @@ use avionics_base::readings::{
 };
 use avionics_base::time::Time;
 
+use crate::arrival;
 use crate::crew_alerts::causes::Watched;
+use crate::faults::Faults;
 use crate::flight_plan::FlightPlan;
 use crate::gauges::{Gauge, GaugesError, OF_172S, Part, read};
 use crate::setup::Setup;
 use crate::submenu::Recent;
 use crate::system_messages::SystemMessages;
+use crate::system_messages::causes::Flown;
 use crate::totalizer::Totalizer;
 use crate::unit::told;
 use crate::user_points::UserPoints;
@@ -104,6 +107,8 @@ pub struct Counted {
     pub(crate) plan: FlightPlan,
     /// The crew alerts.
     pub(crate) crew: Watched,
+    /// The faults that the units report.
+    pub(crate) faults: Faults,
 }
 
 impl Counted {
@@ -118,8 +123,15 @@ impl Counted {
     ) -> Result<(), GaugesError> {
         let system = &mut self.utility.messages_mut().system;
         if has_power {
-            let is_reckoning = self.plan.is_reckoning();
-            system.follow([last, now], readings, (courses, is_reckoning));
+            let ground = self.plan.whereabouts(now, readings);
+            let here = ground.either().here();
+            let flown = Flown {
+                courses,
+                is_reckoning: self.plan.is_reckoning(),
+                arrives: arrival::reached(&self.plan, here, self.setup.arrival),
+            };
+            system.follow([last, now], readings, flown);
+            system.hear(&self.faults);
         } else {
             *system = SystemMessages::default();
         }
@@ -138,6 +150,7 @@ impl Default for Counted {
             setup: Setup::default(),
             plan: FlightPlan::NONE,
             crew: Watched::default(),
+            faults: Faults::NONE,
         }
     }
 }
@@ -154,6 +167,7 @@ impl Counted {
             setup,
             plan,
             crew,
+            faults,
         } = source;
         self.in_service = *in_service;
         self.fuel = *fuel;
@@ -163,6 +177,7 @@ impl Counted {
         self.setup = *setup;
         self.plan.clone_from(plan);
         self.crew = *crew;
+        self.faults = *faults;
     }
 
     /// Goes on along the plan, with the scale that the crew has chosen.

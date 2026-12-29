@@ -95,7 +95,7 @@ impl Trip {
             east_deg: Some(TOLD_EAST_DEG),
             mach: Some(0.2),
             altitude_ft: Some(5_000.0),
-            pitch_deg: None,
+            ..FLIES
         };
         Self {
             deck: flight.deck,

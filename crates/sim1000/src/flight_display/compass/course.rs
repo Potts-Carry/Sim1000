@@ -140,7 +140,7 @@ pub(super) fn reckoned(canvas: &mut Canvas<'_>) {
 
 /// The distance beside the course, on whichever side. Below ten miles it has two places behind the point, as
 /// in the figure; that it has one below a hundred and none from there on is assumed.
-fn across(nm: f64) -> Option<String> {
+pub(crate) fn across(nm: f64) -> Option<String> {
     match nm.abs() {
         near if near < 9.995 => Some(format!("{near:.2}")),
         near if near < 99.95 => Some(format!("{near:.1}")),

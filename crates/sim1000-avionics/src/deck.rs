@@ -16,6 +16,7 @@ use crate::chimes::{Chime, Sounds};
 use crate::crew_alerts::CrewAlerts;
 use crate::crew_alerts::causes::Watched;
 use crate::engine_strip::Counted;
+use crate::faults::Faults;
 use crate::flight_display::HeightUnit;
 use crate::flight_plan::{FlightPlan, Navigation, Turns, Variation};
 use crate::gauges::GaugesError;
@@ -248,6 +249,12 @@ impl Deck {
         &self.counted.setup
     }
 
+    /// Takes what the units report of themselves from now on: whoever hands over the readings knows it. It stays
+    /// until something else is reported, also over a loss of power, and with a new flight.
+    pub const fn take_faults(&mut self, faults: Faults) {
+        self.counted.faults = faults;
+    }
+
     /// How long the engine has been in service. A host keeps it from one flight to the next.
     #[must_use]
     pub const fn engine_in_service(&self) -> Duration {
@@ -330,7 +337,7 @@ impl Deck {
             self.transponder = unit.transponder();
             self.altimeter = unit.altimeter();
             self.tuning.go_by(unit.source());
-            unit.tune(&self.tuning);
+            unit.tune(&self.tuning, given, &self.counted);
         } else {
             self.tuning.go_by(Source::Satellites);
         }

@@ -8,7 +8,7 @@ use avionics_base::navdata::{NavDb, NavPoint, PointKind, WrittenOffset};
 use crate::deck::Given;
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_display::Window;
-use crate::nearest::{Near, Nearest, NearestList, WANTED, Wanted};
+use crate::nearest::{Near, Nearest, NearestList, Wanted};
 use crate::unit::Act;
 use crate::waypoint::Waypoint;
 use crate::waypoint_page::{AirportFacts, Part, airport_facts};
@@ -121,7 +121,7 @@ impl NearestAirports {
         } = given;
         let ground = counted.plan.whereabouts(now, readings);
         let ground = ground.map(|ground| ground.seen_from(counted.setup.units.north));
-        let wanted = Wanted::Airports(WANTED);
+        let wanted = Wanted::Airports(counted.setup.near_airports.criteria());
         let by = (database, now);
         open.list.follow(wanted, LINES, ground, &counted.points, by);
         if open.khz().is_none() {

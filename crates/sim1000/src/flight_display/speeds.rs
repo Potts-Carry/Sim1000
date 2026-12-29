@@ -47,7 +47,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
     let (over_ground, colour) = placed::coloured(shown.ground_speed, WHITE);
     let boxes = [
         (GROUND, "GS", over_ground, colour),
-        (TRUE, "TAS", shown.true_airspeed, WHITE),
+        (TRUE, "TAS", shown.outside.true_airspeed, WHITE),
     ];
     let count = if shown.is_unusual { 1 } else { boxes.len() };
     for (field, name, speed, colour) in boxes.into_iter().take(count) {

@@ -81,6 +81,7 @@ pub(crate) fn attitude(pitch: f64, bank: f64, side_force: f64) -> FlightDisplay 
 pub(crate) fn answering() -> TransponderStatus {
     TransponderStatus {
         code: [6, 6, 4, 5].map(Some),
+        cursor: None,
         mode: ShownMode::Mode(Mode::Altitude),
         identifies: false,
         replies: true,
@@ -134,6 +135,11 @@ pub(crate) fn seen(display: &FlightDisplay) -> Vec<Seen> {
 /// Everything in the scene of one instrument, which are counted from the lowest: the attitude is 1.
 pub(crate) fn instrument(display: &FlightDisplay, number: usize) -> Vec<Seen> {
     let frame = FlightFace::new().unwrap().frame(display).unwrap();
+    of_scene(&frame, number)
+}
+
+/// Everything in that scene of a frame.
+pub(crate) fn of_scene(frame: &UnitFrame, number: usize) -> Vec<Seen> {
     let [instruments, _] = &frame.sheets;
     scene(&instruments.scenes[number].scene)
 }

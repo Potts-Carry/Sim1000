@@ -5,14 +5,14 @@
 use super::*;
 
 impl Flight {
-    fn does(&mut self, act: Act) {
+    pub(super) fn does(&mut self, act: Act) {
         self.work(&[Hand {
             on: Display::Flight,
             act,
         }]);
     }
 
-    fn has_plan(&self) -> bool {
+    pub(super) fn has_plan(&self) -> bool {
         let display = self.deck.flight_display().unwrap();
         display.unit.shown().plan().is_some()
     }

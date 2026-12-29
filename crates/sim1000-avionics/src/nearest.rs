@@ -12,7 +12,6 @@ use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{
     Airport, AirportCriteria, Ended, Found, NEAREST_NM, NavDb, NavDbError, NavPoint, PointKind,
-    WantedSurface,
 };
 use avionics_base::time::Time;
 
@@ -34,15 +33,6 @@ pub const MOST: usize = 25;
 const AGAIN_NM: f64 = 1.0;
 /// So long a database that could not be read is left alone. Basis: assumed.
 const AGAIN: Duration = Duration::from_secs(1);
-
-/// The airports that are listed until the crew sets something else: 02177-03b#s5-3-nearest-airport. That
-/// private ones are among them and heliports are not is assumed.
-pub(crate) const WANTED: AirportCriteria = AirportCriteria {
-    surface: WantedSurface::HardOnly,
-    runway_ft: 3_000.0,
-    private: true,
-    heliports: false,
-};
 
 /// Which waypoints are listed.
 #[derive(Debug, Clone, Copy, PartialEq)]

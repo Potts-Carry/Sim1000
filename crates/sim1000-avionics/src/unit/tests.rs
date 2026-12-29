@@ -360,7 +360,7 @@ fn the_true_airspeed_needs_the_temperature_of_the_air() {
         let mut unit = FlightUnit::new(at(980));
         let mut counted = Counted::default();
         unit.step(at(1_000), &readings, &mut counted, []).unwrap();
-        unit.shown().true_airspeed
+        unit.shown().outside.true_airspeed
     };
     let fifth = is::<Mach>(0.2);
     // A fifth of the speed of sound at sea level, 661.5 kt, and in air of a colder day.

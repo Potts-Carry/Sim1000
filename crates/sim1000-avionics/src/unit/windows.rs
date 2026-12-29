@@ -6,6 +6,7 @@ use super::{Act, FlightUnit};
 use crate::around::Around;
 use crate::deck::Given;
 use crate::engine_strip::Counted;
+use crate::transponder;
 use crate::user_page::here;
 
 impl FlightUnit {
@@ -14,8 +15,15 @@ impl FlightUnit {
     pub(super) fn work_window(&mut self, act: Act, given: Given<'_>, counted: &mut Counted) {
         // A code that is being entered goes first, and a window stays then. That it is so with the digits of
         // the softkeys too is assumed: the guide says it below those of the knob.
-        if matches!(act, Act::PushFms | Act::Clear) && self.transponder.cancel() {
+        if self.levels.open() == transponder::DIGITS && !self.has_window() {
+            self.transponder.take_knob();
+        }
+        if self.transponder.work(act, given.now) {
+            self.levels.touch(given.now);
             return;
+        }
+        if matches!(act, Act::FlightPlan | Act::DirectTo) {
+            self.transponder.release_knob();
         }
         if act == Act::DirectTo {
             self.turn_direct(given, counted);
@@ -81,6 +89,15 @@ impl FlightUnit {
         if opens {
             self.direct.open(leg, near, &counted.plan, database);
         }
+    }
+
+    /// Whether one of them is open.
+    const fn has_window(&self) -> bool {
+        self.alerts.is_open()
+            || self.references.is_open()
+            || self.plan.has_cursor()
+            || self.direct.is_open()
+            || self.nearest.is_open()
     }
 
     /// Closes whichever window of the lower right corner is open.

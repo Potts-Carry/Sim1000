@@ -184,6 +184,9 @@ impl<'a, 'b> Pen<'a, 'b> {
         // What stands among the figures and is not entered.
         match field {
             Field::TimeOffset => letters.insert(letters.len().saturating_sub(2), (':', false)),
+            Field::ArrivalDistance => {
+                letters.insert(letters.len().saturating_sub(1), ('.', false));
+            }
             Field::TransitionLevel => letters
                 .splice(..0, [('F', false), ('L', false)])
                 .for_each(drop),

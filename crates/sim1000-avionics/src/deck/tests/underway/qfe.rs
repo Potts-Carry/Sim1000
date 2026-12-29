@@ -237,7 +237,7 @@ fn without_an_elevation_it_cannot_be_switched_on() {
     assert_eq!(flight.field(), Some(Field::QfeReference));
     // The next field is that behind the box.
     flight.set_up(&[Act::LargeFms(1)]);
-    assert_eq!(flight.field(), Some(Field::Scale));
+    assert_eq!(flight.field(), Some(Field::DataFirst));
     refer(&mut flight, 1);
     assert_eq!(set(&flight).elevation_ft, Some(300));
     flight.go_to(Field::QfeReference);

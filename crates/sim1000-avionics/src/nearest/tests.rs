@@ -9,7 +9,7 @@ use std::{format, vec};
 
 use avionics_base::navdata::{
     AirportFrequency, ApproachGuidance, Count, FrequencyUse, ProcedureHead, ProcedureKind, Runway,
-    RunwayEnd, RunwayLights, RunwaySurface, Site, TimeZone, Usage,
+    RunwayEnd, RunwayLights, RunwaySurface, Site, TimeZone, Usage, WantedSurface,
 };
 use avionics_base::readings::{Range, Reading};
 
@@ -18,6 +18,13 @@ use crate::user_points::Comment;
 
 mod kinds;
 mod landing;
+
+const WANTED: AirportCriteria = AirportCriteria {
+    surface: WantedSurface::HardOnly,
+    runway_ft: 3_000.0,
+    private: true,
+    heliports: false,
+};
 
 /// An airport with its runways, its services and the ways to approach it.
 #[derive(Clone)]

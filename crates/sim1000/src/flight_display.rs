@@ -10,6 +10,7 @@ mod compass;
 mod corner;
 mod crew_alerts;
 mod direct_to;
+mod facility;
 mod flight_id;
 pub(crate) mod flight_plan;
 mod menu;
@@ -31,6 +32,9 @@ use sim_glass::{Canvas, CanvasBuffers, Faces, Point, Rect, UnitFrame, pt};
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::scales::{Scale, scales};
 
+pub(crate) use self::compass::across;
+pub(crate) use self::navigation_status::distance;
+pub(crate) use self::temperatures::above_standard;
 use crate::FaceError;
 use crate::screen::{edges, frame, ground, instrument};
 
@@ -131,13 +135,14 @@ impl FlightFace {
 type Draw = fn(&mut Canvas<'_>, &FlightDisplay);
 
 /// What stands beside the instruments: its field, and what draws it there.
-const SMALL: [(Rect, Draw); 6] = [
+const SMALL: [(Rect, Draw); 7] = [
     (corner::FIELD, lower_right),
     (temperatures::FIELD, temperatures::draw),
     (time_of_day::FIELD, time_of_day::draw),
     (wind_box::FIELD, wind_box::draw),
     (flight_id::FIELD, flight_id::draw),
     (crew_alerts::FIELD, crew_alerts::draw),
+    (facility::FIELD, facility::draw),
 ];
 
 /// The window of the lower right corner, or what stands there while none is open.

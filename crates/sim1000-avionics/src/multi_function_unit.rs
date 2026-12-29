@@ -11,6 +11,7 @@ use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 
+use crate::data_bar::Sources;
 use crate::deck::{DeckError, Given};
 use crate::direct_to::DirectTo;
 use crate::engine_strip::{Counted, StripPage, is_dark};
@@ -205,10 +206,15 @@ impl MultiFunctionUnit {
         mut went: Result<(), DeckError>,
     ) -> Result<(), DeckError> {
         went = went.and(self.go_to_map(now));
-        let plan = (&counted.plan, counted.setup.units.north);
-        self.shown.data = data_bar::read(self.shown.data, now, readings, plan);
         let gauges = self.shown.engine.read(now, readings, counted);
         self.leaning.follow(&mut self.shown.engine);
+        let sources = Sources {
+            now,
+            readings,
+            counted,
+            engine: &self.shown.engine,
+        };
+        self.shown.data = sources.bar();
         went = went.and(gauges.map_err(DeckError::from));
         self.shown.utility = self.utility(now, &counted.utility);
         let user = || self.user.page(&counted.points, is_dark(now));
@@ -385,7 +391,6 @@ const fn is_installed(_option: &str) -> bool {
     false
 }
 
-mod data_bar;
 mod hands;
 mod paging;
 #[cfg(test)]

@@ -6,7 +6,7 @@ use avionics_base::readings::{Bearing, Knots};
 
 use super::*;
 use crate::bearings::Pointer;
-use crate::multi_function_display::Datum;
+use crate::data_bar::Says;
 use crate::plan_list::{Line, Stands};
 use crate::plan_work::PlanWindow;
 use crate::user_points::UserPoints;
@@ -70,28 +70,23 @@ fn both_displays_say_that_it_is_reckoned() {
     let to = east.atan2(north).to_degrees() - east_deg(here);
     assert!((track - to).abs() < 0.1, "{track} {to}");
     let right = trip.deck.multi_function_display().unwrap().unit.shown();
-    let Placed::Reckoned(data) = right.data else {
-        panic!("{:?}", right.data);
-    };
+    let data = right.data.map(|datum| match datum {
+        Placed::Reckoned(datum) => datum.says,
+        Placed::Measured(datum) => panic!("{datum:?}"),
+    });
     let Placed::Reckoned(course) = left.course else {
         panic!("{:?}", left.course);
     };
     let Placed::Reckoned(ahead) = left.navigation.ahead else {
         panic!("{:?}", left.navigation);
     };
-    assert_eq!(data[1], Datum::DesiredTrack(course.degrees));
     assert!(course.degrees.is_some());
-    let [
-        Datum::GroundSpeed(there),
-        _,
-        Datum::Track(to),
-        Datum::TimeEnroute(Some(time)),
-    ] = data
-    else {
+    let [there, desired, to, Says::Time(Some(time))] = data else {
         panic!("{data:?}");
     };
-    assert_eq!(there.valid(), Some(Knots(speed)));
-    assert_eq!(to.valid(), Some(Bearing(track)));
+    assert_eq!(there, Says::Speed(Some(speed)));
+    assert_eq!(desired, Says::Direction(course.degrees));
+    assert_eq!(to, Says::Direction(Some(wrap_360(track).round() as u16)));
     let hours = ahead.distance_nm.unwrap() / speed;
     assert!((time.as_secs_f64() - hours * 3_600.0).abs() < 1.0);
     let of_active = |lines: &mut dyn Iterator<Item = Option<Line>>| {

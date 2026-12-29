@@ -11,6 +11,7 @@ use std::net::{SocketAddr, UdpSocket};
 use avionics_xplane::StandIn;
 use sim_glass::UnitFrame;
 use sim1000_avionics::deck::Hand;
+use sim1000_avionics::faults::Faults;
 use sim1000_avionics::tuning::{self, Kind};
 use sim1000_avionics::unit::Act;
 
@@ -55,6 +56,7 @@ fn arguments(xplane: SocketAddr) -> Arguments {
         metric: false,
         engine_hours: None,
         user_waypoints: None,
+        faults: Faults::NONE,
     }
 }
 

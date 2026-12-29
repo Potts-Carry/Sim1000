@@ -24,6 +24,7 @@ fn air_outside() -> Outside {
     };
     Outside {
         temperatures,
+        true_airspeed: is(124.0),
         ..Outside::default()
     }
 }
@@ -62,7 +63,6 @@ fn what_is_lost_is_crossed_out_alone() {
         navigation_radios: tuned([113_000, 117_800]),
         com_radios: tuned([121_900, 133_300]),
         ground_speed: Placed::Measured(is(110.0)),
-        true_airspeed: is(124.0),
         outside: air_outside(),
         transponder: Some(answering()),
         ..attitude(5.0, 10.0, 0.0)
@@ -84,7 +84,7 @@ fn what_is_lost_is_crossed_out_alone() {
     one[7].com_radios.first = Default::default();
     one[8].com_radios.second = Default::default();
     one[9].ground_speed = Default::default();
-    one[10].true_airspeed = Default::default();
+    one[10].outside.true_airspeed = Default::default();
     one[11].transponder = None;
     one[12].outside.temperatures.outside = Default::default();
     one[13].outside.temperatures.above_standard = Default::default();
@@ -136,7 +136,6 @@ fn full(is_unusual: bool) -> Vec<Seen> {
         altimeter: AltimeterSetting::Hectopascals { whole: 987 },
         glideslope: Some(Glideslope::Missing),
         ground_speed: Placed::Measured(is(110.0)),
-        true_airspeed: is(124.0),
         outside: air_outside(),
         transponder: Some(answering()),
         ..attitude(35.0, 0.0, 0.0)

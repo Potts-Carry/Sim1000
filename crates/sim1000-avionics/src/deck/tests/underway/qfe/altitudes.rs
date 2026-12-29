@@ -354,8 +354,8 @@ fn temperature_and_true_airspeed_are_the_same() {
         flight.says.altitude_ft = Some(5_000.0);
         set_to(HIGH, is_on, &mut flight);
         let shown = left(&flight);
-        assert!(shown.true_airspeed.valid().is_some());
-        (shown.outside.temperatures, shown.true_airspeed)
+        assert!(shown.outside.true_airspeed.valid().is_some());
+        (shown.outside.temperatures, shown.outside.true_airspeed)
     });
     assert_eq!(with, without);
 }

@@ -98,6 +98,11 @@ impl Levels {
         self.used = now;
     }
 
+    /// Counts the time of the open level from `now`, as something else than its keys was used for it.
+    pub const fn touch(&mut self, now: Time) {
+        self.used = now;
+    }
+
     /// Goes back a level when the open one has not been used for [`LEVEL_TIME`]. The level before then
     /// has the same time. Those of the transponder go to the first level at once.
     ///
