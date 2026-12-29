@@ -124,6 +124,7 @@ fn the_crew_acknowledges_one_level_at_a_time() {
     assert!(alerts.waits(Level::Warning) && !alerts.waits(Level::Caution));
 }
 
+/// [2: ANN-021, ANN-045]
 #[test]
 fn a_cause_at_two_levels_is_there_once_at_the_higher() {
     let mut alerts = CrewAlerts::default();
@@ -135,6 +136,7 @@ fn a_cause_at_two_levels_is_there_once_at_the_higher() {
     assert_eq!(shown(&alerts), [higher]);
 }
 
+/// [2: ANN-023]
 #[test]
 fn one_that_rises_is_to_be_acknowledged_again_and_one_that_falls_is_not() {
     let mut alerts = CrewAlerts::default();
@@ -186,4 +188,30 @@ fn what_was_there_before_and_what_is_safe_need_no_acknowledgement() {
     );
     assert!(alerts.all().all(|alert| alert.is_acknowledged));
     assert_eq!((alerts.all().count(), alerts.came()), (2, None));
+}
+
+/// [2: ANN-005, ANN-011]
+#[test]
+fn of_four_levels_the_heavier_stands_higher_and_in_each_the_latest_on_top() {
+    use Level::{Advisory, Caution, Safe, Warning};
+    let mut alerts = CrewAlerts::default();
+    let mut all = Vec::new();
+    // The lightest come first, two of each level.
+    let come = [
+        (Cause::PropellerHeat, Safe),
+        (Cause::ProtectionConfigured, Safe),
+        (Cause::ProtectionOff, Advisory),
+        (Cause::AileronTrim, Advisory),
+        (Cause::LowFuelLeft, Caution),
+        (Cause::LowFuelRight, Caution),
+        (Cause::OilPressure, Warning),
+        (Cause::HighVolts, Warning),
+    ];
+    for (now, (cause, level)) in (1..).zip(come) {
+        all.push(holds(cause, level));
+        alerts.follow(at(now), &all);
+    }
+    let from_the_top: Vec<_> = alerts.all().map(|alert| alert.cause).collect();
+    let wanted: Vec<_> = come.iter().rev().map(|(cause, _)| *cause).collect();
+    assert_eq!(from_the_top, wanted);
 }

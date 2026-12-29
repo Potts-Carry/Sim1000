@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+mod chimes;
 mod ends;
 mod softkey;
 
@@ -206,7 +207,7 @@ fn the_main_bus_warns_below_one_voltage_and_from_another_one_on() {
     }
 }
 
-/// [2: ANN-334 limit]
+/// [2: ANN-334 limit] [2: EIS-060]
 #[test]
 fn a_tank_is_low_once_it_was_low_for_a_minute() {
     let mut aircraft = Aircraft::in_flight();

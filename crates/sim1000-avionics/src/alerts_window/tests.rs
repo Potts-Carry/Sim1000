@@ -115,14 +115,16 @@ fn a_message_calls_is_acknowledged_and_goes_with_the_window() {
     );
 }
 
-/// [2: SYS-372]
+/// [2: SYS-372] [2: ANN-020]
 #[test]
 fn a_message_that_comes_while_the_window_is_open_is_not_deleted_unread() {
     let mut tried = Tried::with(&["ONE", "TWO"]);
     tried.after(&[]);
     tried.after(&[]);
+    assert_eq!(tried.key().0, "Message");
     tried.after(&[ALERTS]);
     assert_eq!(tried.window(), Some(([1].into(), 0)));
+    assert_eq!(tried.key().0, "Alerts");
     tried.after(&[]);
     assert_eq!(tried.window(), Some(([1, 2].into(), 0)));
     assert_eq!(tried.key().0, "Message");
