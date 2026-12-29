@@ -30,7 +30,7 @@ type Asked = (UnitKind, u8, [Option<u32>; 2]);
 
 /// The deck, and radios that do what they are told or not.
 struct Flight {
-    deck: Deck,
+    deck: Box<Deck>,
     events: Events,
     now: Time,
     radios: [Set; 4],
@@ -45,7 +45,7 @@ struct Flight {
 impl Flight {
     fn new() -> Self {
         let mut flight = Self {
-            deck: Deck::default(),
+            deck: Box::default(),
             events: Events::new(),
             now: Time::START,
             radios: [

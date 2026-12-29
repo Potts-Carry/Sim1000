@@ -113,7 +113,6 @@ impl MultiFunctionUnit {
         if let Some(cursor) = &mut self.cursor {
             cursor.clear(&counted.utility);
         }
-        self.user.clear(&counted.points);
         self.waypoints.clear();
         self.setup.clear();
         self.plan.clear(counted.plan.navigation());
@@ -123,9 +122,6 @@ impl MultiFunctionUnit {
     pub(super) fn push(&mut self) {
         if self.shown.menu.take().is_some() {
             return;
-        }
-        if self.shown.page == USER_POINTS {
-            self.user.push();
         }
         if self.shown.page == ACTIVE_PLAN {
             self.plan.push();
@@ -202,8 +198,6 @@ impl MultiFunctionUnit {
             self.waypoints.enter(index, &counted.plan);
         } else if self.system.has_cursor() {
             self.system.turn(1);
-        } else {
-            self.user.enter(&mut counted.points, at, on_ground);
         }
     }
 
@@ -222,10 +216,6 @@ impl MultiFunctionUnit {
         match &mut self.cursor {
             Some(cursor) if self.shown.menu.is_none() => {
                 cursor.large(clicks, &counted.utility);
-                Ok(())
-            }
-            _ if self.user.has_cursor() && self.shown.menu.is_none() => {
-                self.user.large(clicks, &counted.points);
                 Ok(())
             }
             _ if self.setup.has_cursor() && self.shown.menu.is_none() => {
@@ -262,10 +252,6 @@ impl MultiFunctionUnit {
         match &mut self.cursor {
             Some(cursor) if self.shown.menu.is_none() => {
                 cursor.small(clicks, &counted.utility);
-                Ok(())
-            }
-            _ if self.user.has_cursor() && self.shown.menu.is_none() => {
-                self.user.small(clicks);
                 Ok(())
             }
             _ if self.setup.has_cursor() && self.shown.menu.is_none() => {

@@ -223,8 +223,9 @@ fn windows(
             load_window::draw(canvas, window);
         })?;
     }
-    let entered = shown.plan.as_ref().and_then(|plan| plan.window.as_ref());
-    if let Some(window) = entered {
+    let of_plan = shown.plan.as_ref().and_then(|plan| plan.window.as_ref());
+    let of_user = || shown.user.as_ref()?.window.as_ref();
+    if let Some(window) = of_plan.or_else(of_user) {
         add(
             &mut scenes,
             buffers,

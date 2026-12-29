@@ -62,7 +62,7 @@ fn visual_tracks_pending_code_and_reverts_when_transponder_refuses() {
 #[test]
 fn refused_or_rewound_code_on_visual_does_not_overwrite_former_code() {
     let mut fresh = Flight {
-        deck: Deck::default(),
+        deck: Box::default(),
         events: Events::new(),
         now: Time::START,
         has: readings::Transponder {

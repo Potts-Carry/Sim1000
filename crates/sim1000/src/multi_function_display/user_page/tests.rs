@@ -3,8 +3,8 @@
 use avionics_base::earth::LatLon;
 use sim_glass::Faces;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
-use sim1000_avionics::user_page::{Entry, LINES};
-use sim1000_avionics::user_points::{Comment, UserPoint};
+use sim1000_avionics::user_page::{Entry, Form, LINES};
+use sim1000_avionics::user_points::{Comment, Reference, UserPoint};
 
 use super::*;
 use crate::multi_function_display::named_box::tests::boxes;
@@ -18,13 +18,14 @@ fn point(name: &str, is_temporary: bool) -> UserPoint {
     UserPoint {
         ident: ident(name),
         at: LatLon::new(37.822, -97.413_333),
+        reference: Reference::Place,
         comment: Comment::new("HOME").unwrap(),
         is_temporary,
     }
 }
 
 /// The scenes that the page adds to those of every page.
-fn told(page: UserPage) -> Vec<Vec<Seen>> {
+pub(super) fn told(page: UserPage) -> Vec<Vec<Seen>> {
     let shown = MultiFunctionDisplay {
         user: Some(page),
         ..MultiFunctionDisplay::default()
@@ -33,7 +34,7 @@ fn told(page: UserPage) -> Vec<Vec<Seen>> {
     right(&shown).split_off(without)
 }
 
-fn all(seen: &[Seen], colour: Rgba8) -> Vec<String> {
+pub(super) fn all(seen: &[Seen], colour: Rgba8) -> Vec<String> {
     let texts = texts(seen, colour).into_iter();
     texts.map(|(word, _)| word).collect()
 }
@@ -44,11 +45,13 @@ fn with_two(cursor: Option<Cursor>) -> UserPage {
     lines[1] = Some(point("CARA", true));
     UserPage {
         point: lines[1],
+        form: lines[1].as_ref().map(Form::of),
         lines,
         above: 0,
         all: 2,
         cursor,
         question: None,
+        window: None,
         fault: None,
     }
 }
@@ -149,8 +152,7 @@ fn the_fields_stand_where_they_do_in_the_figure() {
     assert!((second - height("BELA", CYAN) - 30.0).abs() < 0.5);
     let on_the_field = Cursor {
         field: Field::Temporary,
-        is_dark: false,
-        entry: None,
+        ..Cursor::default()
     };
     let lit = areas(&told(with_two(Some(on_the_field)))[0], CYAN);
     let ends = |axis: usize| {
@@ -227,7 +229,7 @@ fn what_the_cursor_stands_on_is_dark_on_cyan() {
         let cursor = Cursor {
             field,
             entry,
-            is_dark: false,
+            ..Cursor::default()
         };
         let seen = told(with_two(Some(cursor))).remove(0);
         all(&seen, BLACK).join(" ")
@@ -296,9 +298,9 @@ fn a_longer_list_has_a_bar() {
     assert!(bar(1, LINES + 1) > Some(top));
 }
 
-/// [2: WPT-104]
+/// [2: WPT-104] [2: WPT-121] [2: WPT-124]
 #[test]
-fn a_creation_fault_stands_over_the_page_without_answers() {
+fn a_fault_stands_over_the_page_without_answers() {
     for (fault, first, second) in [
         (
             UserFault::Full,
@@ -306,6 +308,26 @@ fn a_creation_fault_stands_over_the_page_without_answers() {
             "Delete unnecessary waypoints.",
         ),
         (UserFault::Exists, "User waypoint already exists.", ""),
+        (
+            UserFault::Unreadable,
+            "Navigation database cannot be read.",
+            "The waypoint is not changed.",
+        ),
+        (
+            UserFault::Itself,
+            "A waypoint cannot be",
+            "its own reference.",
+        ),
+        (
+            UserFault::NoCrossing,
+            "The radials do not cross.",
+            "The waypoint is not moved.",
+        ),
+        (
+            UserFault::NoVariation,
+            "Magnetic variation is not known.",
+            "The waypoint is not changed.",
+        ),
     ] {
         let page = UserPage {
             fault: Some(fault),

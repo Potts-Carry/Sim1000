@@ -3,18 +3,20 @@
 //! What the hands of the crew work with where it chooses a waypoint: in the flight plan and in the window of the
 //! direct course, on both displays.
 
+use avionics_base::earth::LatLon;
+use avionics_base::memory::Ident;
 use avionics_base::navdata::{AirportCriteria, NavDb};
 use avionics_base::time::Time;
 use avionics_plan::Here;
 
 use crate::deck::Given;
 use crate::engine_strip::{Counted, is_dark};
-use crate::flight_plan::FlightPlan;
+use crate::flight_plan::{FlightPlan, Variation};
 use crate::minimum_altitude::{Minimum, MinimumOf};
 use crate::procedure_loading::{Loading, LoadingPage};
 use crate::setup::North;
 use crate::submenu::Recent;
-use crate::user_points::UserPoints;
+use crate::user_points::{Comment, MakeError, Reference, UserPoint, UserPoints, nearest};
 use crate::waypoint::Index;
 
 /// What a deck has for the hands of a step.
@@ -82,5 +84,23 @@ impl<'a> Around<'a> {
     /// Where the crew finds a waypoint by its name.
     pub(crate) fn index(&self) -> Index<'_> {
         Index::new(self.points, self.database, self.here.at)
+    }
+
+    /// Where magnetic north lies, for the radials of a reference.
+    pub(crate) fn variation(&self) -> Variation {
+        self.active().variation
+    }
+
+    /// Makes a waypoint of the crew there, with the nearest VOR as its reference if one is known. Basis of that VOR:
+    /// assumed.
+    pub(crate) fn make(&mut self, ident: Ident, at: LatLon) -> Result<(), MakeError> {
+        let from = nearest(at, self.database, self.variation());
+        self.points.try_add(UserPoint {
+            ident,
+            at,
+            reference: Reference::Distance(from),
+            comment: Comment::EMPTY,
+            is_temporary: false,
+        })
     }
 }

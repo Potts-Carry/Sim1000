@@ -135,8 +135,9 @@ pub struct Selected {
     pub facts: Option<Facts>,
     /// The ways to approach an airport. None: the database does not say.
     pub approaches: Option<ApproachList>,
-    /// The VOR from which a waypoint of the crew is told. Basis: assumed, the nearest one.
-    pub reference: Option<Beside>,
+    /// The waypoints from which one of the crew is told. For one that was entered without any that is the nearest VOR,
+    /// which is assumed.
+    pub references: [Option<Beside>; 2],
     /// The database cannot be read there, and may have more on it.
     pub is_unreadable: bool,
 }

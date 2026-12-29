@@ -7,7 +7,7 @@ use avionics_base::navdata::NavDbError;
 use super::*;
 use crate::setup::North;
 use crate::user_page::Entry;
-use crate::user_points::{Comment, UserPoint};
+use crate::user_points::{Comment, Reference, UserPoint};
 use crate::waypoint::Field;
 use crate::waypoint::tests::few;
 
@@ -319,6 +319,7 @@ fn a_waypoint_of_the_crew_is_not_found() {
         assert!(crew.flight.deck.counted.points.add(UserPoint {
             ident: Ident::new(ident).unwrap(),
             at: LatLon::new(0.0, 0.1),
+            reference: Reference::Place,
             comment: Comment::new("").unwrap(),
             is_temporary: false,
         }));

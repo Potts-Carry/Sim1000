@@ -311,7 +311,7 @@ fn enter_point(deck: &mut Deck, now: &mut Time, letter: i8) {
 /// [2: FPL-044]
 #[test]
 fn obs_mode_shows_course_in_active_plan_list_row() {
-    use crate::user_points::{Comment, UserPoint, UserPoints};
+    use crate::user_points::{Comment, Reference, UserPoint, UserPoints};
     let mut deck = std::boxed::Box::<Deck>::default();
     deck.set_variation(Variation(|at| Some(10.0 + at.lat_deg)));
     let mut points = UserPoints::default();
@@ -319,6 +319,7 @@ fn obs_mode_shows_course_in_active_plan_list_row() {
         points.add(UserPoint {
             ident: Ident::new(name).unwrap(),
             at: LatLon::new(lat_deg, 0.0),
+            reference: Reference::Place,
             comment: Comment::EMPTY,
             is_temporary: false,
         });

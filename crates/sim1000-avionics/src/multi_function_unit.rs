@@ -189,7 +189,8 @@ impl MultiFunctionUnit {
             return Ok(());
         }
         let is_done = self.work_catalogue(act, given, counted, stored.as_deref_mut())?
-            || self.work_trip(act, given, counted, stored.as_deref());
+            || self.work_trip(act, given, counted, stored.as_deref())
+            || self.work_user(act, given, counted);
         let went = if is_done {
             Ok(())
         } else {
@@ -262,8 +263,13 @@ impl MultiFunctionUnit {
         };
         self.shown.data = sources.bar();
         self.shown.utility = self.utility(now, &counted.utility);
-        let user = || self.user.page(&counted.points, is_dark(now));
-        self.shown.user = (self.shown.page == USER_POINTS).then(user);
+        self.shown.user = (self.shown.page == USER_POINTS).then(|| {
+            let ground = counted.plan.whereabouts(now, readings).map(|ground| {
+                let ground = ground.seen_from(counted.setup.units.north);
+                (ground.here(), ground.east.valid())
+            });
+            self.user.page(&counted.points, ground, is_dark(now))
+        });
         self.shown.units = counted.setup.units;
         self.shown.setup = Part::titled(self.shown.title).map(|part| {
             let moment = Moment::of(now, readings, counted);
@@ -400,4 +406,5 @@ mod stored_page;
 #[cfg(test)]
 mod tests;
 mod trip;
+mod user;
 mod viewed;

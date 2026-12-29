@@ -8,22 +8,23 @@
 //! wider screen: what stands in the middle has the same share of the width here. The list has one line there.
 //! Assumed: that the others are 30 units apart, and how high its box is.
 //!
-//! Not here yet: the map at the left, and the references, in whose box the latitude and the longitude stand.
+//! Not here yet: the map at the left.
 
 use avionics_base::memory::Ident;
-use sim_glass::{Canvas, LayerId, Rect, Rgba8, Text, pt};
+use sim_glass::{Canvas, LayerId, Point, Rect, Rgba8, Text, pt};
 use sim1000_avionics::setup::Units;
 use sim1000_avionics::user_page::{Cursor, Field, Question, UserFault, UserPage};
 
 use super::named_box::{self, GROUND};
 use super::utility;
-use super::waypoint_page::{BOX_WIDTH, BOX_X, LOOK, NAME_X, PLACE_X, RIGHT_END, TEXT_X, VALUE};
+use super::waypoint_page::{BOX_WIDTH, BOX_X, LOOK, NAME_X, TEXT_X, VALUE};
 use crate::box_edge;
 use crate::colours::{BLACK, CYAN, LABEL, ORANGE, WHITE};
 use crate::entry;
-use crate::place;
 use crate::question;
 use crate::scroll_bar::COLOUR as BAR_COLOUR;
+
+mod reference;
 
 /// The right part of the page, beside the map.
 pub(super) const FIELD: Rect = Rect::new(
@@ -52,7 +53,6 @@ const TYPE_Y: f32 = 165.8;
 const COMMENT_Y: f32 = 233.9;
 /// A comment that is wider is drawn narrower. Basis: assumed.
 const COMMENT_ROOM: f32 = 257.0;
-const PLACE_Y: [f32; 2] = [303.9, 328.0];
 const FIRST: f32 = 436.1;
 const PITCH: f32 = 30.0;
 /// Where the symbol and the comment stand in a line of the list, and how much room the comment has. By their share
@@ -80,7 +80,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UserPage, units: Units) {
     for (name, [top, high]) in [
         ("User Waypoint", POINT),
         ("Comment", COMMENT),
-        ("Information", PLACE),
+        (reference::name(shown), PLACE),
         ("User Waypoint List", LIST),
     ] {
         let whole = Rect::new(BOX_X, top, BOX_WIDTH, high);
@@ -88,6 +88,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UserPage, units: Units) {
     }
     let lit = shown.cursor.filter(|cursor| !cursor.is_dark);
     let is_lit = |field| lit.is_some_and(|cursor| cursor.field == field);
+    let at = pt(TEXT_X, IDENT_Y);
     match shown.cursor.and_then(|cursor| cursor.entry) {
         Some(entry) => entry::draw(
             canvas,
@@ -98,20 +99,12 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UserPage, units: Units) {
         ),
         None => {
             let ident = shown.point.as_ref().map(|point| point.ident);
-            choice(canvas, IDENT_Y, &ident, is_lit(Field::Name));
+            choice(canvas, at, ident.as_ref(), is_lit(Field::Name));
         }
     }
     temporary(canvas, shown, is_lit(Field::Temporary));
     canvas.text(pt(TEXT_X, TYPE_Y), WORD.left(), "Waypoint Type");
-    let kind = if shown.point.is_some() {
-        "LAT/LON"
-    } else {
-        "_______"
-    };
-    canvas.text(pt(RIGHT_END, TYPE_Y), FIELD_VALUE.right(), kind);
-    let ends = PLACE_Y.map(|y| pt(PLACE_X, y));
-    let at = shown.point.map(|point| point.at);
-    place::draw(canvas, ends, FIELD_VALUE, (at, units.position));
+    reference::draw(canvas, shown, units.position);
     if let Some(point) = &shown.point {
         symbol(canvas, SYMBOL);
         let (end, comment) = (pt(TEXT_X, COMMENT_Y), point.comment.as_str());
@@ -121,16 +114,24 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UserPage, units: Units) {
 }
 
 /// A name that can be chosen. Under the cursor it is dark on cyan.
-fn choice(canvas: &mut Canvas<'_>, y: f32, ident: &Option<Ident>, is_lit: bool) {
-    let word = ident.as_ref().map_or(NO_IDENT, |ident| ident.as_str());
-    if is_lit {
-        let wide = canvas.width(VALUE, word) + 4.0;
-        let [_, high] = ROOM;
-        let ground = Rect::new(TEXT_X - 2.0, y - high / 2.0, wide, high);
-        canvas.fill(ground, CYAN);
+fn choice(canvas: &mut Canvas<'_>, at: Point, ident: Option<&Ident>, is_lit: bool) {
+    let word = ident.map_or(NO_IDENT, |ident| ident.as_str());
+    let wide = canvas.width(VALUE, word);
+    let colour = ground(canvas, at, wide, is_lit);
+    canvas.text(at, VALUE.coloured(colour).left(), word);
+}
+
+/// The ground of a field that begins at `at` and is so `wide`, if it is lit, and the colour of the words on it.
+fn ground(canvas: &mut Canvas<'_>, at: Point, wide: f32, is_lit: bool) -> Rgba8 {
+    if !is_lit {
+        return CYAN;
     }
-    let colour = if is_lit { BLACK } else { CYAN };
-    canvas.text(pt(TEXT_X, y), VALUE.coloured(colour).left(), word);
+    let [_, high] = ROOM;
+    canvas.fill(
+        Rect::new(at.x - 2.0, at.y - high / 2.0, wide + 4.0, high),
+        CYAN,
+    );
+    BLACK
 }
 
 /// The field that says whether the waypoint goes with the power.
@@ -175,7 +176,7 @@ fn list(canvas: &mut Canvas<'_>, shown: &UserPage, lit: Option<Cursor>) {
     for (line, point) in shown.lines.iter().flatten().enumerate() {
         let here = Field::Listed(shown.above + line);
         let is_lit = lit.is_some_and(|cursor| cursor.field == here);
-        choice(canvas, y, &Some(point.ident), is_lit);
+        choice(canvas, pt(TEXT_X, y), Some(&point.ident), is_lit);
         let [x, width] = LISTED_COMMENT;
         symbol(canvas, [LISTED_SYMBOL, y]);
         let comment = point.comment.as_str();
@@ -214,7 +215,7 @@ pub(super) fn words(question: &Question) -> [String; 2] {
     }
 }
 
-/// The two lines of a notice when creating a user waypoint fails. Basis: assumed.
+/// The two lines of a notice when a waypoint is not made or not changed. Basis: assumed.
 pub(super) fn fault_words(fault: UserFault) -> [&'static str; 2] {
     match fault {
         UserFault::Full => [
@@ -222,6 +223,16 @@ pub(super) fn fault_words(fault: UserFault) -> [&'static str; 2] {
             "Delete unnecessary waypoints.",
         ],
         UserFault::Exists => ["User waypoint already exists.", ""],
+        UserFault::Unreadable => [
+            "Navigation database cannot be read.",
+            "The waypoint is not changed.",
+        ],
+        UserFault::Itself => ["A waypoint cannot be", "its own reference."],
+        UserFault::NoCrossing => ["The radials do not cross.", "The waypoint is not moved."],
+        UserFault::NoVariation => [
+            "Magnetic variation is not known.",
+            "The waypoint is not changed.",
+        ],
     }
 }
 

@@ -14,7 +14,7 @@ use avionics_base::navdata::{
 use avionics_base::readings::{Range, Reading};
 
 use super::*;
-use crate::user_points::Comment;
+use crate::user_points::{Comment, Reference};
 
 mod kinds;
 mod landing;

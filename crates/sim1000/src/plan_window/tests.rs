@@ -16,7 +16,7 @@ use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::stored_plans::PlanName;
 use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_page::Entry;
-use sim1000_avionics::user_points::{Comment, UserPoint, UserPoints};
+use sim1000_avionics::user_points::{Comment, Reference, UserPoint, UserPoints};
 use sim1000_avionics::waypoint::Found;
 
 use super::*;
@@ -32,6 +32,7 @@ fn activate() -> PlanOption {
     assert!(points.add(UserPoint {
         ident: name("A"),
         at: LatLon::new(1.6, 0.1),
+        reference: Reference::Place,
         comment: Comment::new("").unwrap(),
         is_temporary: false,
     }));
@@ -115,6 +116,7 @@ fn a_facility_is_entered_where_it_stands() {
     let farm = UserPoint {
         ident: name("BAN"),
         at: LatLon::new(38.25, -94.1),
+        reference: Reference::Place,
         comment: Comment::new("OLD FARM").unwrap(),
         is_temporary: false,
     };
@@ -187,6 +189,7 @@ fn a_name_is_entered_letter_by_letter_and_its_waypoint_comes() {
     let farm = UserPoint {
         ident: name("BAN"),
         at: LatLon::new(38.25, -94.1),
+        reference: Reference::Place,
         comment: Comment::new("OLD FARM").unwrap(),
         is_temporary: false,
     };

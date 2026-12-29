@@ -19,6 +19,7 @@ mod choosing;
 mod loading;
 mod navaids;
 mod nearest;
+mod own;
 mod unread;
 mod world;
 
@@ -111,6 +112,11 @@ impl Crew {
     fn work(&mut self, acts: &[Act]) {
         let on = Display::MultiFunction;
         let hands: Vec<_> = acts.iter().map(|act| Hand { on, act: *act }).collect();
+        self.give(&hands);
+    }
+
+    /// One step with these hands on both displays.
+    fn give(&mut self, hands: &[Hand]) {
         let flight = &mut self.flight;
         flight.now = flight.now.after(STEP);
         let (now, deck, last) = (flight.now, &mut flight.deck, flight.events.last());
@@ -148,7 +154,7 @@ impl Crew {
                 ..*readings
             };
             let handed = HandedOver::new(last, &readings);
-            deck.step(now, handed, &hands, database).unwrap();
+            deck.step(now, handed, hands, database).unwrap();
         });
     }
 

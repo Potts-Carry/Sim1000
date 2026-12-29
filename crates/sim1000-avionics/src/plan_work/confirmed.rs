@@ -83,7 +83,7 @@ impl PlanWork {
 
     /// Makes a waypoint there and puts it into the plan.
     fn make(&mut self, ident: Ident, at: LatLon, spot: Option<Spot>, around: &mut Around<'_>) {
-        self.step = match around.points.try_make(ident, at) {
+        self.step = match around.make(ident, at) {
             Ok(()) => {
                 if let Some(made) = around.points.get(ident).map(Waypoint::of_the_crew) {
                     self.insert(&made, spot, around);

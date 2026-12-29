@@ -7,7 +7,7 @@
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 
-use super::{Entry, Question, Work, WorkCursor, WorkField};
+use super::{Entry, Field, Question, Work, WorkCursor, WorkField};
 use crate::user_points::UserPoints;
 
 /// An option of the menu that can be chosen now.
@@ -52,12 +52,12 @@ impl Work {
     /// Does it. The entry of a new name begins empty, and what is entered goes with a question. Basis of both:
     /// assumed.
     pub(crate) fn take(&mut self, offer: Offer) {
-        self.fault = None;
+        (self.fault, self.changing) = (None, None);
         match offer {
             Offer::Create => {
                 self.question = None;
                 self.cursor = Some(WorkCursor {
-                    field: WorkField::Name,
+                    field: WorkField::At(Field::Name),
                     entry: Some(Entry::of(None)),
                     is_new: true,
                 });

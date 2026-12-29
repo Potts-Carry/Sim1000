@@ -3,7 +3,7 @@
 //! A number as it is entered on the page, figure by figure.
 
 /// As many figures as the longest number has.
-const MOST: usize = 5;
+const MOST: usize = 8;
 
 /// What a number can be: whether it has a sign, and the largest figure at each of its places.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

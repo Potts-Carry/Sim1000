@@ -50,18 +50,34 @@ pub(crate) fn draw(
 /// figures.
 pub(crate) fn draw_number(
     canvas: &mut Canvas<'_>,
-    [mut end, y]: [f32; 2],
-    (style, high): (Text, f32),
+    at: [f32; 2],
+    look: (Text, f32),
     (entry, is_dark): (&NumberEntry, bool),
     sign: Option<(char, usize)>,
 ) -> f32 {
+    let mut letters = letters(entry, is_dark);
+    if let Some((sign, behind)) = sign {
+        letters.insert(letters.len().saturating_sub(behind), (sign, false));
+    }
+    draw_letters(canvas, at, look, letters)
+}
+
+/// The figures and the sign of a number that is being entered, and whether each is dark on cyan.
+pub(crate) fn letters(entry: &NumberEntry, is_dark: bool) -> Vec<(char, bool)> {
     let mut letters: Vec<_> = entry.letters().map(|letter| (letter, false)).collect();
     if let Some((_, is_here)) = letters.get_mut(entry.place) {
         *is_here = !is_dark;
     }
-    if let Some((sign, behind)) = sign {
-        letters.insert(letters.len().saturating_sub(behind), (sign, false));
-    }
+    letters
+}
+
+/// Draws these so that they end at `end`, and hands back where they begin.
+pub(crate) fn draw_letters(
+    canvas: &mut Canvas<'_>,
+    [mut end, y]: [f32; 2],
+    (style, high): (Text, f32),
+    letters: Vec<(char, bool)>,
+) -> f32 {
     for (letter, is_lit) in letters.into_iter().rev() {
         let letter = letter.to_string();
         let wide = canvas.width(style, &letter);

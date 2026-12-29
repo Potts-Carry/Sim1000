@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! The file with the waypoints that the crew has made.
 //!
-//! Each has a line: its name, its latitude and its longitude in degrees, north and east above zero, and what
-//! is written about it. A person can add one. The temporary waypoints are not in it, since they go with the
-//! power. Without a file all of them do.
+//! Each has a line: its name, its latitude and its longitude in degrees, north and east above zero, the reference by
+//! which the crew has told that, if there is one, and what is written about it. A person can add one. The temporary
+//! waypoints are not in it, since they go with the power. Without a file all of them do.
 
 use std::fmt::Write as _;
 use std::io::{self, ErrorKind};
@@ -16,6 +16,8 @@ use sim1000_avionics::user_points::{Comment, LETTERS, UserPoint, UserPoints};
 use tracing::warn;
 
 use crate::whole_file::replace_blocking;
+
+mod reference;
 
 /// The file cannot be used. It is left as it is, since it may be another one than was meant.
 #[derive(Debug, thiserror::Error)]
@@ -88,7 +90,11 @@ fn written(points: &UserPoints) -> String {
     let mut text = String::new();
     for point in points.all().iter().filter(|point| !point.is_temporary) {
         let LatLon { lat_deg, lon_deg } = point.at;
-        let line = format!("{} {lat_deg} {lon_deg} {}", point.ident, point.comment);
+        let from = reference::written(&point.reference);
+        let line = format!(
+            "{} {lat_deg} {lon_deg} {from}{}",
+            point.ident, point.comment
+        );
         // A text takes every line.
         writeln!(text, "{}", line.trim_end()).ok();
     }
@@ -105,10 +111,12 @@ fn read(line: &str) -> Option<UserPoint> {
     }
     let mut degrees = || parts.next()?.parse().ok();
     let at = LatLon::new(degrees()?, degrees()?);
+    let (reference, comment) = reference::read(parts.next().unwrap_or_default());
     Some(UserPoint {
         ident: Ident::new(name).ok()?,
         at,
-        comment: Comment::new(parts.next().unwrap_or_default()).ok()?,
+        reference,
+        comment: Comment::new(comment).ok()?,
         is_temporary: false,
     })
 }

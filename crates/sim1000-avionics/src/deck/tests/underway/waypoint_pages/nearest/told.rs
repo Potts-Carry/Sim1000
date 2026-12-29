@@ -7,7 +7,7 @@ use avionics_base::navdata::NavDbError;
 use super::*;
 use crate::nearest::{MOST, Nobody};
 use crate::nearest_page::{APPROACHES, LINES};
-use crate::user_points::{Comment, UserPoint, UserPoints};
+use crate::user_points::{Comment, Radial, Reference, UserPoint, UserPoints};
 use crate::waypoint::tests::Few;
 
 /// The words of the selected waypoint: its name, its city and its region.
@@ -59,6 +59,7 @@ fn the_ways_of_the_list_count_from_the_north_that_is_set() {
     assert!(points.add(UserPoint {
         ident: Ident::new("POND").unwrap(),
         at: LatLon::new(0.9, 0.0),
+        reference: Reference::Place,
         comment: Comment::default(),
         is_temporary: false,
     }));
@@ -73,7 +74,7 @@ fn the_ways_of_the_list_count_from_the_north_that_is_set() {
         let first = crew.nearest().list.lines.unwrap()[0].unwrap();
         let selected = crew.selected();
         let of_the_list = first.way.bearing.unwrap().0;
-        (of_the_list, selected.reference, selected.facts)
+        (of_the_list, selected.references[0], selected.facts)
     };
     for page in [1, 2, 5] {
         let [magnetic, by_true] = [North::Magnetic, North::True].map(|north| seen(page, north));
@@ -199,6 +200,7 @@ fn a_waypoint_of_the_crew_has_its_comment_and_a_navaid() {
     let own = |ident: &str, north: f64, comment: &str| UserPoint {
         ident: Ident::new(ident).unwrap(),
         at: LatLon::new(north, 0.0),
+        reference: Reference::Place,
         comment: Comment::new(comment).unwrap(),
         is_temporary: false,
     };
@@ -209,7 +211,7 @@ fn a_waypoint_of_the_crew_has_its_comment_and_a_navaid() {
     assert_eq!(words(&crew)[0], "Our pond");
     let selected = crew.selected();
     assert_eq!(selected.facts, None);
-    let from = selected.reference.unwrap();
+    let from = selected.references[0].unwrap();
     assert_eq!(from.waypoint.ident, *"TOP");
     // South of the VOR, by the magnetic north there.
     let [there, _] = EAST_DEG;
@@ -218,7 +220,61 @@ fn a_waypoint_of_the_crew_has_its_comment_and_a_navaid() {
     // Farther than any list goes there is none.
     crew.world.navaids.clear();
     crew.open_anew();
-    assert_eq!(crew.selected().reference, None);
+    assert_eq!(crew.selected().references, [None; 2]);
+}
+
+/// As the crew has told where it is, and not by the nearest VOR. The database need not have those any more.
+///
+/// [2: WPT-082] [2: WPT-115 normal]
+#[test]
+fn a_waypoint_of_the_crew_has_the_references_that_it_was_told_from() {
+    let radial = |ident: &str, place: [f64; 2], tenths| Radial {
+        ident: Ident::new(ident).unwrap(),
+        kind: PointKind::Vor,
+        at: LatLon::new(place[0], place[1]),
+        tenths,
+    };
+    let (one, other) = (
+        radial("ONE", [0.9, 1.0], 2_600),
+        radial("TWO", [2.9, 0.0], 0),
+    );
+    for (reference, wanted) in [
+        (
+            Reference::Distance(Some((one, 123))),
+            [Some(("ONE", 260.0, 12.3)), None],
+        ),
+        // How far these are is measured.
+        (
+            Reference::Radials([one, other]),
+            [Some(("ONE", 260.0, 60.0)), Some(("TWO", 0.0, 120.1))],
+        ),
+        (Reference::Place, [Some(("TOP", 160.0, 6.0)), None]),
+        (Reference::Distance(None), [Some(("TOP", 160.0, 6.0)), None]),
+    ] {
+        let mut crew = Crew::new(&[]);
+        let mut points = UserPoints::default();
+        assert!(points.add(UserPoint {
+            ident: Ident::new("POND").unwrap(),
+            at: LatLon::new(0.9, 0.0),
+            reference,
+            comment: Comment::EMPTY,
+            is_temporary: false,
+        }));
+        crew.flight.deck.take_user_points(&points);
+        crew.open_nearest(5);
+        for (its, wanted) in crew.selected().references.iter().zip(wanted) {
+            assert_eq!(its.is_some(), wanted.is_some());
+            let Some((beside, (ident, bearing, nm))) = its.as_ref().zip(wanted) else {
+                continue;
+            };
+            assert_eq!(beside.waypoint.ident, *ident);
+            assert!((beside.way.bearing.unwrap().0 - bearing).abs() < 0.05);
+            assert!(
+                (beside.way.distance_nm.unwrap() - nm).abs() < 0.1,
+                "{ident}"
+            );
+        }
+    }
 }
 
 /// [2: WPT-076 normal]

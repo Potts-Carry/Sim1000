@@ -28,6 +28,7 @@ fn the_stored_plans_outlast_the_set_and_the_flight_that_is_taken_back() {
     assert!(points.add(UserPoint {
         ident: Ident::new("A").unwrap(),
         at: LatLon::new(1.0, 2.0),
+        reference: Reference::Place,
         comment: Comment::EMPTY,
         is_temporary: false,
     }));

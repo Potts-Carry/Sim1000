@@ -158,7 +158,7 @@ fn all_of_them_go_once_it_is_confirmed() {
     for (clicks, left) in [(1, 3), (0, 0)] {
         tried.work.take(offer);
         assert_eq!(tried.page().question, Some((Question::DeleteAll, true)));
-        tried.work.small(clicks);
+        tried.small(clicks);
         tried.enter();
         assert_eq!(tried.page().all, left);
     }

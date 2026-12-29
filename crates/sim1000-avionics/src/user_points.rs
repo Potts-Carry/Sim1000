@@ -7,6 +7,11 @@
 use avionics_base::earth::LatLon;
 use avionics_base::memory::{Ident, List, Name};
 
+mod reference;
+
+pub use reference::{FARTHEST, Radial, Reference, ReferenceKind};
+pub(crate) use reference::{NoPlace, nearest};
+
 /// How many there can be.
 pub const MOST: usize = 1_000;
 /// The most letters of a name, which is as long as that in the question whether to make it.
@@ -21,6 +26,8 @@ pub struct UserPoint {
     pub ident: Ident,
     /// Where it is.
     pub at: LatLon,
+    /// From what its place followed when it was made or moved. It stays there, whatever becomes of that.
+    pub reference: Reference,
     /// What is written about it.
     pub comment: Comment,
     /// It goes when the displays lose their power.
@@ -42,6 +49,7 @@ pub enum MakeError {
 const SPARE: UserPoint = UserPoint {
     ident: Ident::EMPTY,
     at: LatLon::new(0.0, 0.0),
+    reference: Reference::Place,
     comment: Comment::EMPTY,
     is_temporary: false,
 };
@@ -98,46 +106,47 @@ impl UserPoints {
             .binary_search_by(|point| point.ident.as_str().cmp(name))
     }
 
-    /// Makes one. False where [`try_make`](Self::try_make) returns an error.
+    /// Makes one without a reference. False where [`try_add`](Self::try_add) returns an error.
     #[cfg(test)]
     pub(crate) fn make(&mut self, ident: Ident, at: LatLon) -> bool {
-        self.try_make(ident, at).is_ok()
+        self.add(UserPoint { ident, at, ..SPARE })
     }
 
-    /// Makes one, reporting whether the list is full, the name is taken, or the input is invalid.
-    pub(crate) fn try_make(&mut self, ident: Ident, at: LatLon) -> Result<(), MakeError> {
-        if ident.is_empty() || !at.is_on_earth() {
+    /// Adds one, reporting whether the list is full, the name is taken, or the input is invalid.
+    pub(crate) fn try_add(&mut self, point: UserPoint) -> Result<(), MakeError> {
+        if point.ident.is_empty() || !point.at.is_on_earth() {
             return Err(MakeError::Invalid);
         }
-        match self.place(ident) {
+        match self.place(point.ident) {
             Ok(_) => Err(MakeError::Exists),
-            Err(place) => self
-                .0
-                .insert(place, UserPoint { ident, at, ..SPARE })
-                .map_err(|_| MakeError::Full),
+            Err(place) => self.0.insert(place, point).map_err(|_| MakeError::Full),
         }
     }
 
     /// Adds one as it is, as a host does with those that it has kept. False: there is no room, it has no
     /// name, its name is taken or it is nowhere on the earth.
     pub fn add(&mut self, point: UserPoint) -> bool {
-        let ident = point.ident;
-        match self.place(ident) {
-            Err(place) if !ident.is_empty() && point.at.is_on_earth() => {
-                self.0.insert(place, point).is_ok()
-            }
-            _ => false,
-        }
+        self.try_add(point).is_ok()
+    }
+
+    /// Puts `point` in the place of the one with its name. False: there is none, or it is nowhere on the earth.
+    pub(crate) fn replace(&mut self, point: UserPoint) -> bool {
+        let place = self.place(point.ident).ok();
+        let place = place.filter(|_| point.at.is_on_earth());
+        place.is_some_and(|place| {
+            let only = place..place.saturating_add(1);
+            self.0.splice(only, &[point]).is_ok()
+        })
     }
 
     /// Lets it go with the power, or stay.
     pub(crate) fn turn_temporary(&mut self, ident: Ident) {
-        if let Ok(place) = self.place(ident)
-            && let Some(mut point) = self.0.remove(place)
-        {
-            point.is_temporary = !point.is_temporary;
-            // There is room, as it was there before.
-            let _put_back = self.0.insert(place, point);
+        if let Some(point) = self.get(ident).copied() {
+            let is_temporary = !point.is_temporary;
+            self.replace(UserPoint {
+                is_temporary,
+                ..point
+            });
         }
     }
 

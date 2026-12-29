@@ -69,7 +69,7 @@ fn page(sort: Sort, waypoint: Waypoint, ways: &[(&str, [f64; 2])]) -> NearestPag
             waypoint,
             facts: None,
             approaches: None,
-            reference: None,
+            references: [None; 2],
             is_unreadable: false,
         }),
         cursor: None,
@@ -114,7 +114,7 @@ fn ranges() -> NearestPage {
 fn own() -> NearestPage {
     let point = waypoint("BELARE", PointKind::User, ["ICT053 / 9", "", ""]);
     let mut page = page(Sort::UserPoints, point, &[("BELARE", [223.0, 138.2])]);
-    told(&mut page).reference = Some(Beside {
+    told(&mut page).references[0] = Some(Beside {
         waypoint: waypoint("ICT", PointKind::Vor, ["Wichita", "", ""]),
         way: Ahead {
             distance_nm: Some(9.3),
@@ -311,12 +311,17 @@ fn a_waypoint_of_the_crew_is_told_from_a_navaid() {
     near(find(&white, "9.3")[1], 584.0 + 63.4);
     // Almost north is north.
     let mut north = own();
-    let from = told(&mut north).reference.as_mut().unwrap();
+    let from = told(&mut north).references[0].as_mut().unwrap();
     from.way.bearing = Some(Bearing(359.97));
     find(&words(north, WHITE), "360.0°");
+    let mut both = own();
+    let references = &mut told(&mut both).references;
+    references[1] = references[0];
+    let lines = words(both, WHITE);
+    assert_eq!(lines.iter().filter(|(word, _)| word == "ICT").count(), 2);
     // Without a navaid both have lines.
     let mut alone = own();
-    told(&mut alone).reference = None;
+    told(&mut alone).references[0] = None;
     let lines = words(alone, WHITE);
     let empty = lines.iter().filter(|(word, _)| word == "___._°");
     assert_eq!(empty.count(), 2);

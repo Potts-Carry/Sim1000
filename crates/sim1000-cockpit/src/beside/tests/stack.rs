@@ -2,13 +2,13 @@
 // Copyright (C) 2026 Fang Luo
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
-use sim1000_avionics::user_points::{Comment, UserPoint, UserPoints};
+use sim1000_avionics::user_points::{Comment, Reference, UserPoint, UserPoints};
 
 use super::*;
 
 /// The stack of the thread, bytes. The first thread of a program has 1,024 KiB on Windows. A build without
-/// optimization needs 456 of them there for a copy and 328 to make the deck.
-const STACK: usize = 640 * 1024;
+/// optimization needs up to 736 of them for a copy of the deck.
+const STACK: usize = 800 * 1024;
 
 #[test]
 fn the_deck_is_made_and_flown_with_a_small_stack() {
@@ -18,6 +18,7 @@ fn the_deck_is_made_and_flown_with_a_small_stack() {
         assert!(points.add(UserPoint {
             ident: Ident::new("A").unwrap(),
             at: LatLon::new(1.0, 2.0),
+            reference: Reference::Place,
             comment: Comment::EMPTY,
             is_temporary: false,
         }));

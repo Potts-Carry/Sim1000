@@ -39,6 +39,7 @@ fn the_nearest_of_the_crew_are_those_that_it_has_now() {
     let own = |ident: &str, north_nm: f64| UserPoint {
         ident: Ident::new(ident).unwrap(),
         at: place(north_nm),
+        reference: Reference::Place,
         comment: Comment::new("").unwrap(),
         is_temporary: false,
     };

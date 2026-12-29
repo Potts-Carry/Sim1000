@@ -6,6 +6,7 @@ use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{Display as Supply, Failure, Message, Range, Reading, Volts};
 use avionics_base::step::{Events, HandedOver, Happening, Of};
 use avionics_base::time::STEP;
+use std::boxed::Box;
 use std::vec::Vec;
 
 use super::*;
@@ -48,7 +49,7 @@ fn code(number: u16) -> Code {
 
 /// The deck, and a transponder that does what it is told or not.
 struct Flight {
-    deck: Deck,
+    deck: Box<Deck>,
     events: Events,
     now: Time,
     has: readings::Transponder,
@@ -64,7 +65,7 @@ struct Flight {
 impl Flight {
     fn new() -> Self {
         let mut flight = Self {
-            deck: Deck::default(),
+            deck: Box::default(),
             events: Events::new(),
             now: Time::START,
             has: readings::Transponder {
@@ -207,7 +208,7 @@ fn visual_takes_its_code_at_once_and_gives_the_former_one_back() {
     assert_eq!(flight.codes(), [0o1200, 0o4521]);
     // Nobody knows a former code of one that begins with this one.
     let mut flight = Flight {
-        deck: Deck::default(),
+        deck: Box::default(),
         events: Events::new(),
         now: Time::START,
         has: readings::Transponder {
