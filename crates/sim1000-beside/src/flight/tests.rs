@@ -24,6 +24,20 @@ use super::*;
 use crate::folder::Folder;
 use crate::pane::News;
 
+/// Flies with the waypoints that are made up, or with none: no test depends on what this computer has.
+fn fly_blocking<C: Camera>(
+    arguments: Arguments,
+    cameras: [C; 2],
+    pane: &Pane,
+) -> Result<(), FlightError> {
+    let database = if arguments.demo {
+        database_blocking(&arguments)
+    } else {
+        Database::default()
+    };
+    super::fly_blocking(arguments, cameras, pane, database)
+}
+
 /// Nobody wants a picture without a flight.
 struct NoCard;
 

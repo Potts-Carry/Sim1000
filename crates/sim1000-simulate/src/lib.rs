@@ -4,7 +4,8 @@
 //!
 //! A program that installs it gives the simulator a [`Maker`] and a [`Panel`]. The maker switches a
 //! [`Set`] on, which the simulator steps, copies and takes back with the flight. Everything that the
-//! deck knows and shows is in the set. The panel only draws it and can be thrown away at any time.
+//! deck knows and shows is in the set. The panel only draws it and can be thrown away at any time. The crew
+//! finds waypoints in the [`Database`] that the maker was given.
 //!
 //! The two displays are there. The standby instrument is dark: nothing draws one yet. The deck
 //! names its keys and knobs to the simulator, whose keyboard works the softkeys and the knobs of the heading
@@ -24,3 +25,4 @@ mod set;
 pub use maker::Maker;
 pub use panel::Panel;
 pub use set::Set;
+pub use sim1000_cockpit::Database;

@@ -100,14 +100,25 @@ impl Cabin<'_> {
     }
 }
 
+/// Where the crew finds its waypoints. What the demonstration has is made up, unless there is a folder in the
+/// `arguments`; nobody may fly to that in X-Plane.
+#[must_use]
+pub fn database_blocking(arguments: &Arguments) -> Database {
+    match &arguments.navigation_data {
+        None if arguments.demo => demo::database(),
+        named => Database::of_this_computer_blocking(named.clone()),
+    }
+}
+
 /// Flies beside X-Plane, or the demonstration, until `pane` is closed. The `cameras` draw the displays, from the
-/// left, and `pane` has the pictures too.
+/// left, and `pane` has the pictures too. The crew finds waypoints in `database`.
 pub fn fly_blocking<C: Camera>(
     arguments: Arguments,
     cameras: [C; 2],
     pane: &Pane,
+    database: Database,
 ) -> Result<(), FlightError> {
-    fly_at_blocking(arguments, cameras, pane, Pace::new(PICTURE))
+    fly_at_blocking(arguments, cameras, pane, database, Pace::new(PICTURE))
 }
 
 /// The same, drawing at that `pace`.
@@ -115,24 +126,16 @@ fn fly_at_blocking<C: Camera>(
     arguments: Arguments,
     cameras: [C; 2],
     pane: &Pane,
+    database: Database,
     pace: Pace,
 ) -> Result<(), FlightError> {
     if arguments.demo {
         let aircraft = demo::Aircraft::new();
-        return fly_in_blocking(aircraft, arguments, cameras, pane, pace);
+        return fly_in_blocking(aircraft, arguments, cameras, pane, database, pace);
     }
     let xplane = xplane::Aircraft::open(arguments.xplane)?;
     info!(address = %arguments.xplane, "asks X-Plane");
-    fly_in_blocking(xplane, arguments, cameras, pane, pace)
-}
-
-/// Where the crew finds its waypoints. What the demonstration has is made up, and nobody may fly to that in X-Plane.
-fn database(arguments: &Arguments) -> Database {
-    if arguments.demo {
-        demo::database()
-    } else {
-        Database::default()
-    }
+    fly_in_blocking(xplane, arguments, cameras, pane, database, pace)
 }
 
 /// The same with this `simulator`.
@@ -141,12 +144,13 @@ fn fly_in_blocking<S: Simulator, C: Camera>(
     arguments: Arguments,
     cameras: [C; 2],
     pane: &Pane,
+    database: Database,
     pace: Pace,
 ) -> Result<(), FlightError> {
     let mut kept = Kept::read_blocking(&arguments)?;
     // The loop comes round with every record, so that nobody has to ring for it.
     let mut serving = Serving::new(arguments.cockpit, cameras, || {})?;
-    *serving.beside() = deck(&arguments, &kept);
+    *serving.beside() = deck(&arguments, &kept, database);
     let panels = Panels::listen(&arguments)?;
     info!(cockpit = %serving.address(), "waits for {}", S::NAME);
     if arguments.instants {
@@ -171,7 +175,7 @@ fn fly_in_blocking<S: Simulator, C: Camera>(
 }
 
 /// The deck as it is at the start.
-fn deck<O: Observation>(arguments: &Arguments, kept: &Kept) -> Beside<O> {
+fn deck<O: Observation>(arguments: &Arguments, kept: &Kept, database: Database) -> Beside<O> {
     let height_unit = if arguments.metric {
         HeightUnit::Meters
     } else {
@@ -182,7 +186,7 @@ fn deck<O: Observation>(arguments: &Arguments, kept: &Kept) -> Beside<O> {
         .with_setup(kept.setup.begins())
         .with_height_unit(height_unit)
         .with_faults(faults(arguments.faults, &kept.setup))
-        .with_database(database(arguments))
+        .with_database(database)
 }
 
 /// The faults that were `asked` for, and that of the display when its memory is damaged.

@@ -29,7 +29,8 @@ fn a_click_is_shown_at_once_and_a_fast_run_of_them_is_not_drawn_one_by_one() {
         let closes = Closes(&pane);
         let pace = Pace::new(Duration::from_secs(3_600));
         let cameras = [Counts(&left), Counts(&right)];
-        let flight = scope.spawn(|| fly_at_blocking(arguments, cameras, &pane, pace));
+        let flight =
+            scope.spawn(|| fly_at_blocking(arguments, cameras, &pane, Database::default(), pace));
         let click = |stand_in: &mut StandIn| {
             pane.work(Hand {
                 on: Display::Flight,

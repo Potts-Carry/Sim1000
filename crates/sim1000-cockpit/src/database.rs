@@ -3,8 +3,14 @@
 //! The navigation database that a host gives its deck.
 
 use std::fmt;
+use std::ops::ControlFlow;
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use avionics_base::navdata::{EmptyNavDb, NavDb};
+use avionics_base::navdata::{Edition, EmptyNavDb, NavDb};
+pub use avionics_navfiles::Folders;
+use avionics_navfiles::open_blocking;
+use tracing::{error, info, warn};
 
 /// A navigation database. The default has nothing in it.
 pub struct Database(Box<dyn NavDb + Send + Sync>);
@@ -14,6 +20,36 @@ impl Database {
     #[must_use]
     pub fn new(database: impl NavDb + Send + Sync + 'static) -> Self {
         Self(Box::new(database))
+    }
+
+    /// The navigation data of this computer that are in force by its clock: those in the folder
+    /// that is `named`, or where the simulator and its flight bag keep theirs. The log says which
+    /// they are, and until when they are good. It takes a moment, so a host does it before the
+    /// flight.
+    ///
+    /// The clock is that of the computer and not that of the flight: a simulator may fly in
+    /// another year, for which nobody has data.
+    #[must_use]
+    pub fn of_this_computer_blocking(named: Option<PathBuf>) -> Self {
+        let folders = with_named(named, Folders::of_this_computer());
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let utc_s = now.map_or(0, |since| since.as_secs().cast_signed());
+        Self::in_folders_blocking(&folders, utc_s)
+    }
+
+    /// Those in other `folders`, in force at `utc_s`, in seconds from 1970.
+    #[must_use]
+    pub fn in_folders_blocking(folders: &Folders, utc_s: i64) -> Self {
+        match open_blocking(&folders.places_blocking(utc_s), utc_s) {
+            Ok(packs) => {
+                tell(&packs, utc_s);
+                Self::new(packs)
+            }
+            Err(error) => {
+                error!(%error, "there are no navigation data");
+                Self::default()
+            }
+        }
     }
 
     /// It as the deck takes it.
@@ -34,3 +70,53 @@ impl fmt::Debug for Database {
         f.debug_struct("Database").finish_non_exhaustive()
     }
 }
+
+/// A folder that this program was told goes before one that every program on the computer is told.
+fn with_named(named: Option<PathBuf>, folders: Folders) -> Folders {
+    Folders {
+        named: named.or(folders.named),
+        ..folders
+    }
+}
+
+/// How far an edition can be trusted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Trust {
+    InForce,
+    OutOfDate,
+    /// Nobody can tell how long it is good.
+    Undated,
+}
+
+fn trust(edition: &Edition<'_>, utc_s: i64) -> Trust {
+    let expires = edition.expires_utc_s;
+    if edition.is_undated() {
+        Trust::Undated
+    } else if expires.is_some_and(|expires| utc_s >= expires) {
+        Trust::OutOfDate
+    } else {
+        Trust::InForce
+    }
+}
+
+/// Says in the log which editions `database` has.
+fn tell(database: &dyn NavDb, utc_s: i64) {
+    let told = database.editions(&mut |edition| {
+        let (of, until) = (edition.coverage, edition.expires);
+        match trust(edition, utc_s) {
+            Trust::Undated => warn!(
+                of,
+                "nobody can tell how long these navigation data are good"
+            ),
+            Trust::OutOfDate => warn!(of, until, "these navigation data are out of date"),
+            Trust::InForce => info!(of, until, "navigation data"),
+        }
+        ControlFlow::Continue(())
+    });
+    if let Err(error) = told {
+        warn!(%error, "nobody can tell of which edition the navigation data are");
+    }
+}
+
+#[cfg(test)]
+mod tests;

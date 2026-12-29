@@ -6,6 +6,8 @@ use std::rc::Rc;
 
 use sim_avionics_bay::{AvionicsMaker, InstalledAvionics, PanelControl, PowerOn, Tail};
 
+use sim1000_cockpit::Database;
+
 use crate::set::Lasting;
 use crate::{Set, controls};
 
@@ -22,6 +24,16 @@ const AIRCRAFT: &str = "sim1000-light-single";
 #[derive(Debug, Clone, Default)]
 pub struct Maker {
     kept: Rc<Lasting>,
+}
+
+impl Maker {
+    /// One whose sets find waypoints in `database`. That of [`Maker::default`] has none.
+    #[must_use]
+    pub fn with_database(database: Database) -> Self {
+        Self {
+            kept: Rc::new(Lasting::with_database(database)),
+        }
+    }
 }
 
 impl AvionicsMaker for Maker {

@@ -59,6 +59,9 @@ fn the_files_and_the_folder_for_what_is_kept_can_be_named() {
     let read = self::read("--user-waypoints points.txt").unwrap();
     assert_eq!(read.user_waypoints, Some("points.txt".into()));
     assert_eq!((read.engine_hours, read.memory), (None, None));
+    assert_eq!(read.navigation_data, None);
+    let read = self::read("--navigation-data packs").unwrap();
+    assert_eq!(read.navigation_data, Some("packs".into()));
     let read = self::read("--memory deck --window").unwrap();
     assert_eq!(read.memory, Some("deck".into()));
 }

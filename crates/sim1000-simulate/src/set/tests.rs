@@ -9,9 +9,10 @@ use avionics_simulate::NoTransponder;
 use sim_avionics_bay::{AirData, InstalledAvionics, PanelKey};
 use sim1000_avionics::setup::TemperatureUnit;
 use sim1000_avionics::user_points::{Comment, UserPoint};
+use sim1000_cockpit::Folders;
 
 use super::*;
-use crate::sensed::tests::{AIR, LIES, fly as step_at, run_engine, shown, transponder};
+use crate::sensed::tests::{AIR, LIES, fly as step_at, fly_over, run_engine, shown, transponder};
 
 mod receivers;
 mod stack;
@@ -282,6 +283,27 @@ fn press(set: &mut Set, slots: &[u8]) {
         on: Display::Flight,
         act: Act::Softkey(*slot),
     }));
+}
+
+/// From the key to the lines in the window with the nearest airports.
+///
+/// [2: WPT-033]
+#[test]
+fn the_crew_finds_the_airports_of_the_database_that_the_set_has() {
+    // Those that the program carries, whatever is on the computer.
+    let carried = Database::in_folders_blocking(&Folders::default(), 1_798_102_860);
+    for (database, finds) in [(Database::default(), false), (carried, true)] {
+        let mut set = Set::switched_on(Rc::new(Lasting::with_database(database)));
+        for step in 1..150_u64 {
+            if step == 50 {
+                press(&mut set, &[11]);
+            }
+            fly_over(&mut set, step * 20, [39.13, -75.47]);
+        }
+        let window = format!("{:?}", shown(&set).window);
+        assert_ne!(window, "None");
+        assert_eq!(window.contains("KDOV"), finds, "{window}");
+    }
 }
 
 /// Code and mode that the transponder has, and whether it identifies itself.
