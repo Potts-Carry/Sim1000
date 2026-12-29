@@ -11,7 +11,7 @@ use avionics_base::readings::{
 };
 use avionics_base::time::Time;
 
-use super::{About, Localizer, SystemMessages};
+use super::{About, Bar, Localizer, SystemMessages};
 use crate::arrival::Nearness;
 use crate::engine_strip::is_silent as interface_is_silent;
 use crate::integrity;
@@ -90,6 +90,10 @@ pub(crate) struct Flown {
     pub(crate) arrival: Nearness,
     /// Whether a steep turn is seconds ahead.
     pub(crate) turns_steeply: bool,
+    /// Whether the next altitude of the plan cannot be reached any more.
+    pub(crate) is_out_of_reach: bool,
+    /// What keeps the crew from being led down to it.
+    pub(crate) bar: Option<Bar>,
     /// From which north the directions count.
     pub(crate) north: North,
 }
@@ -261,6 +265,8 @@ impl<'a> Heard<'a> {
             About::PathFailed => self.has_silent_unit(),
             About::NotMagnetic => !self.was_magnetic,
             About::SteepTurn => self.flown.turns_steeply,
+            About::AltitudeOutOfReach => self.flown.is_out_of_reach,
+            About::NoWayDown(bar) => self.flown.bar == Some(bar),
             About::Arrival => matches!(self.flown.arrival, Nearness::Reached(_)),
         }
     }

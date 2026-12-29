@@ -58,14 +58,29 @@ pub enum About {
     NotMagnetic,
     /// A steep turn is seconds ahead.
     SteepTurn,
+    /// The next altitude of the plan cannot be reached any more.
+    AltitudeOutOfReach,
+    /// Something keeps the crew from being led down to the next altitude of the plan.
+    NoWayDown(Bar),
     /// The end of the flight is as near as the crew has set.
     Arrival,
+}
+
+/// What keeps the crew from being led down.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bar {
+    /// The aircraft is too far beside its course.
+    BesideCourse,
+    /// It goes in another direction than its course.
+    OffTrack,
+    /// A leg of no known length lies before the altitude.
+    Leg,
 }
 
 impl About {
     /// Each of them, in the order of the window. The guide says that they have an order by weight, and not
     /// which. Basis: assumed, requirement ANN-344.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 27] = [
         Self::Magnetometer,
         Self::TooFarNorthOrSouth,
         Self::NoAirspeed,
@@ -88,6 +103,10 @@ impl About {
         Self::PathFailed,
         Self::NotMagnetic,
         Self::SteepTurn,
+        Self::AltitudeOutOfReach,
+        Self::NoWayDown(Bar::BesideCourse),
+        Self::NoWayDown(Bar::OffTrack),
+        Self::NoWayDown(Bar::Leg),
         Self::Arrival,
     ];
 

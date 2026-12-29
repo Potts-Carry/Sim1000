@@ -146,6 +146,8 @@ impl Counted {
                 is_reckoning: self.plan.is_reckoning(),
                 arrival: arrival::nearness(&self.plan, here, self.setup.arrival),
                 turns_steeply: turn_ahead::is_steep(&self.plan, &ground.either()),
+                is_out_of_reach: self.vertical.is_out_of_reach(),
+                bar: self.vertical.bar(),
                 north: self.setup.units.north,
             };
             system.follow([last, now], readings, flown);

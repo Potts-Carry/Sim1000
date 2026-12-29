@@ -5,7 +5,7 @@
 use sim1000_avionics::messages::Came;
 use sim1000_avionics::radios::Which;
 use sim1000_avionics::setup::North;
-use sim1000_avionics::system_messages::{About, SystemMessage};
+use sim1000_avionics::system_messages::{About, Bar, SystemMessage};
 
 use crate::direction;
 
@@ -57,6 +57,15 @@ fn system(message: &SystemMessage, north: North) -> [String; 2] {
             "Non-magnetic NAV ANGLE display units are active.",
         ],
         About::SteepTurn => ["STEEP TURN", "Steep turn ahead."],
+        About::AltitudeOutOfReach => ["UNABLE V WPT", "Can't reach current vertical waypoint."],
+        About::NoWayDown(bar) => {
+            let why = match bar {
+                Bar::BesideCourse => "Excessive crosstrack error.",
+                Bar::OffTrack => "Excessive track angle error.",
+                Bar::Leg => "Unsupported leg type in flight plan.",
+            };
+            ["VNV UNAVAILABLE", why]
+        }
         About::Arrival => {
             let waypoint = message.waypoint;
             let waypoint = waypoint.map_or_else(|| "____".to_owned(), |is| is.to_string());

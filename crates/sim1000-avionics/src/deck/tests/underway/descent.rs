@@ -7,6 +7,7 @@
 
 mod counts;
 mod goes;
+mod messages;
 
 use avionics_base::navdata::AltitudeLimit;
 use avionics_plan::{CrewAltitude, Direct};

@@ -22,6 +22,7 @@ use avionics_plan::{
 use crate::chimes::Sounds;
 use crate::engine_strip::Counted;
 use crate::flight_plan::{FlightPlan, LEGS};
+use crate::system_messages::Bar;
 use crate::voices::Saying;
 use numbers::Numbers;
 pub use numbers::VerticalNumbersError;
@@ -172,6 +173,23 @@ impl VerticalNavigation {
         let way = self.found.ok().filter(|way| self.shows == Some(way.leg));
         let descent = way.and_then(|way| way.descent);
         descent.is_some_and(|descent| !descent.has_begun)
+    }
+
+    /// Whether an altitude that is ahead cannot be reached any more, so that the way leads to the one behind it, or
+    /// nowhere.
+    pub(crate) fn is_out_of_reach(&self) -> bool {
+        self.found
+            .is_ok_and(|way| way.descent.is_none_or(|descent| descent.unable.is_some()))
+    }
+
+    /// What keeps the crew from being led down to an altitude that is ahead, where the crew is told of that.
+    pub(crate) const fn bar(&self) -> Option<Bar> {
+        match self.found {
+            Err(Without::BesideCourse) => Some(Bar::BesideCourse),
+            Err(Without::OffTrack) => Some(Bar::OffTrack),
+            Err(Without::Path(NoDescent::Gap(_))) => Some(Bar::Leg),
+            _ => None,
+        }
     }
 
     /// Whether the voice says so in this step.
