@@ -35,8 +35,8 @@ impl FlightUnit {
         }
         if self.key.is_open() && act != Act::FlightPlan {
             // That the plan comes after loading is assumed: 02177-03b#fig-5-69 has it on the other display.
-            if self.key.work(act, &mut Around::of(given, counted)) {
-                self.plan.open();
+            if let Some(kind) = self.key.work(act, &mut Around::of(given, counted)) {
+                self.plan.open_loaded(kind, counted.plan.navigation());
             }
             return;
         }

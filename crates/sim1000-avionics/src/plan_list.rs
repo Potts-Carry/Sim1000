@@ -2,8 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! The list of the active flight plan, of which a display shows so many lines at a time.
 //!
-//! Not here yet: airways, altitudes, and the line for a point behind an approach. The cursor stands on no heading, and
-//! not where the plan begins and ends while it has no airport there: nothing here knows one yet.
+//! Not here yet: airways, altitudes, and the line for a point behind an approach. The cursor stands on no heading but
+//! that of a procedure, and not where the plan begins and ends while it has no airport there: nothing here knows one
+//! yet.
 
 use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::memory::Ident;
@@ -150,6 +151,16 @@ enum Kind {
     Leg(usize),
 }
 
+/// The kind of the procedure that this part is, where it is one.
+const fn procedure_of(part: Part) -> Option<ProcedureKind> {
+    match part {
+        Part::Departure => Some(ProcedureKind::Departure),
+        Part::Arrival => Some(ProcedureKind::Arrival),
+        Part::Approach => Some(ProcedureKind::Approach),
+        Part::Origin | Part::BeforeDeparture | Part::Enroute | Part::Destination => None,
+    }
+}
+
 /// Which lines there are, from the top. Where it begins, the enroute part and where it ends are always there. One
 /// without points has a line in which to enter one, and the middle one always has it. A departure stands in the place
 /// of where the plan begins, and an arrival and an approach before where it ends, to which no leg leads then:
@@ -203,7 +214,7 @@ fn spot(navigation: &Navigation, kind: Kind) -> Option<Spot> {
             leg.map(|leg| Spot::Leg(leg.id()))
         }
         Kind::Room(part) => (part == Part::Enroute).then_some(Spot::Room),
-        Kind::Heading(_) => None,
+        Kind::Heading(part) => procedure_of(part).map(Spot::Procedure),
     }
 }
 
@@ -215,14 +226,14 @@ pub(crate) fn spots(navigation: &Navigation) -> impl Iterator<Item = Spot> {
 /// The line above the points of `part`. Of where the plan ends it has the runway of the approach there too, as in
 /// 02177-03b#fig-5-75.
 fn heading(navigation: &Navigation, part: Part) -> Line {
+    if let Some(kind) = procedure_of(part) {
+        return Line::Procedure(kind);
+    }
     let plan = navigation.plan();
     let (name, end) = match part {
-        Part::Departure => return Line::Procedure(ProcedureKind::Departure),
-        Part::Arrival => return Line::Procedure(ProcedureKind::Arrival),
-        Part::Approach => return Line::Procedure(ProcedureKind::Approach),
         Part::Origin => ("Origin", plan.origin()),
         Part::Destination => ("Destination", plan.destination()),
-        Part::BeforeDeparture | Part::Enroute => return Line::Enroute,
+        _ => return Line::Enroute,
     };
     let approach = plan.procedure(ProcedureKind::Approach);
     let approach = approach.filter(|_| part == Part::Destination);

@@ -4,7 +4,7 @@
 
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
-use avionics_plan::{LegId, PlanCommand, PlanRefusal};
+use avionics_plan::{LegId, PlanCommand, PlanLeg, PlanRefusal};
 
 use super::{PlanFault, PlanOption, PlanWork, Spot, Step};
 use crate::around::Around;
@@ -22,8 +22,10 @@ impl PlanWork {
     pub(crate) fn enter(&mut self, around: &mut Around<'_>, measured: Option<LatLon>) {
         if let Some(menu) = &self.menu {
             // It stays while nothing in it can be chosen.
-            let (chosen, spot) = (menu.chosen(), self.spot(around.plan.navigation()));
-            if let Some(option) = chosen.and_then(|label| PlanOption::of(label, spot)) {
+            let navigation = around.plan.navigation();
+            let spot = self.spot(navigation);
+            let option = |label| PlanOption::of(label, navigation, spot);
+            if let Some(option) = menu.chosen().and_then(option) {
                 self.menu = None;
                 self.ask(option);
             }
@@ -111,12 +113,17 @@ impl PlanWork {
         }
     }
 
-    /// Puts this waypoint before the point at `spot`, where the cursor stays.
+    /// Puts this waypoint before the point at `spot`, where the cursor stays. That from the line above a procedure it
+    /// goes before the first point of that is assumed.
     fn insert(&mut self, waypoint: &Waypoint, spot: Option<Spot>, around: &mut Around<'_>) {
         // It stays also where the crew has not turned it yet, or it would be on the new point in an empty plan.
         self.spot = spot;
         let before = match spot {
             Some(Spot::Leg(id)) => Some(id),
+            Some(Spot::Procedure(kind)) => {
+                let its = around.plan.navigation().plan().part(kind.into());
+                its.first().map(PlanLeg::id)
+            }
             Some(Spot::Room | Spot::Comment) | None => None,
         };
         let point = waypoint.point();
@@ -153,6 +160,7 @@ impl PlanWork {
             PlanOption::Activate(id) => PlanCommand::Activate(id),
             PlanOption::Invert => PlanCommand::Invert,
             PlanOption::Delete => PlanCommand::Clear,
+            PlanOption::Remove(procedure) => PlanCommand::RemovePart(procedure.kind.into()),
             PlanOption::Store => {
                 self.stores = true;
                 return;

@@ -15,13 +15,13 @@ use crate::submenu::Submenu;
 use crate::waypoint::{Duplicates, Found, Search};
 
 /// What is asked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PlanQuestion {
     /// Whether to make a waypoint of this name, which nobody knows, where the aircraft is.
     Make(Ident),
     /// Whether to take the point of this name out of the plan.
     Remove(Ident),
-    /// Whether to do this, which the menu offers.
+    /// Whether to do this, which the menu offers. The key that takes back asks for the removal of a procedure too.
     Chosen(PlanOption),
 }
 

@@ -5,7 +5,7 @@ use sim_glass::Rgba8;
 use sim1000_avionics::catalogue_page::StoredPage;
 use sim1000_avionics::leg_name::{LegEnd, LegName};
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
-use sim1000_avionics::plan_list::{ActiveLines, Line, Point, Stands};
+use sim1000_avionics::plan_list::{ActiveLines, Line, ListCursor, Point, Stands};
 use sim1000_avionics::stored_plans::PlanName;
 
 use super::*;
@@ -156,6 +156,47 @@ fn a_procedure_has_its_name_above_and_its_legs_say_how_they_end() {
     plan.procedures = window().loaded;
     let above = "Departure - KAAA-RW01.AWAY4.AWAYS".to_owned();
     assert!(all(&drawn(plan, None), CYAN).contains(&above));
+}
+
+/// The line of a procedure is lit over its whole width, and dark for the other half of the second: 02177-03b#fig-5-71
+/// and #fig-5-75. The triangle stands before it.
+///
+/// [2: PRC-114]
+#[test]
+fn the_line_of_a_procedure_is_lit_from_side_to_side() {
+    let mut lines = [None; PLAN_LINES];
+    lines[0] = point("ANY", Stands::Ahead, None, None);
+    lines[1] = Some(Line::Procedure(ProcedureKind::Departure));
+    for is_dark in [false, true] {
+        let cursor = Some(ListCursor { line: 1, is_dark });
+        let plan = PlanList {
+            cursor,
+            procedures: window().loaded,
+            ..list(lines, 5, None)
+        };
+        let seen = drawn(plan, None);
+        let [x, width] = PLACES.heading;
+        let middle = PLACES.first + PLACES.pitch;
+        let wide = |area: &Vec<[f32; 2]>| area.len() == 4 && area[1][0] - area[0][0] == width;
+        let lit: Vec<_> = areas(&seen, CYAN).into_iter().filter(wide).collect();
+        let name = "Departure - KAAA-RW01.AWAY4.AWAYS";
+        let has = |colour| all(&seen, colour).iter().any(|word| word == name);
+        assert_eq!([has(BLACK), has(CYAN)], [!is_dark, is_dark]);
+        assert_eq!(lit.len(), usize::from(!is_dark));
+        for area in lit {
+            assert!(area[0][0] < x);
+            assert!(
+                area[0][1] > middle - PLACES.pitch / 2.0
+                    && area[2][1] < middle + PLACES.pitch / 2.0
+            );
+        }
+        let mut triangles = areas(&seen, CYAN)
+            .into_iter()
+            .filter(|area| area.len() == 3);
+        let tip = triangles.next().unwrap()[1];
+        assert!(tip[0] < x && tip[1] < middle && tip[1] > middle - PLACES.pitch / 2.0);
+        assert_eq!(triangles.count(), 0);
+    }
 }
 
 #[test]

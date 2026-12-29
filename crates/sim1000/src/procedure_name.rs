@@ -101,6 +101,13 @@ const fn level(guidance: ApproachGuidance) -> Option<&'static str> {
 }
 
 impl Name {
+    /// In letters of one size.
+    pub(crate) fn in_one_size(&self) -> String {
+        let [before, middle, behind] = &self.0;
+        let space = if middle.is_empty() { "" } else { " " };
+        format!("{before}{space}{middle}{behind}")
+    }
+
     /// Without the sizes of its letters.
     #[cfg(test)]
     pub(crate) fn words(&self) -> String {

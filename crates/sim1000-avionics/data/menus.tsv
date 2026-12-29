@@ -56,9 +56,9 @@ FPL-153 FPL-213	FPL	Active Flight Plan	Store Flight Plan
 FPL-153 FPL-199	FPL	Active Flight Plan	Invert Flight Plan
 FPL-153	FPL	Active Flight Plan	Temperature Compensation
 FPL-153	FPL	Active Flight Plan	Create New User Waypoint
-FPL-153	FPL	Active Flight Plan	Remove Departure
-FPL-153	FPL	Active Flight Plan	Remove Arrival
-FPL-153	FPL	Active Flight Plan	Remove Approach
+FPL-153 PRC-025	FPL	Active Flight Plan	Remove Departure
+FPL-153 PRC-029	FPL	Active Flight Plan	Remove Arrival
+FPL-153 PRC-086	FPL	Active Flight Plan	Remove Approach
 FPL-083	FPL	Flight Plan Catalog	Create New Flight Plan
 FPL-093	FPL	Flight Plan Catalog	Edit Flight Plan
 FPL-201	FPL	Flight Plan Catalog	Invert & Activate FPL?

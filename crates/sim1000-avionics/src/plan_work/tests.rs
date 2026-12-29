@@ -14,7 +14,7 @@ use std::vec::Vec;
 use avionics_base::earth::LatLon;
 use avionics_base::navdata::{EmptyNavDb, NavDb, PointKind};
 use avionics_base::readings::Degrees;
-use avionics_plan::PlanLeg;
+use avionics_plan::{Here, PlanCommand, PlanLeg};
 
 use super::*;
 use crate::dead_reckoning::Placed;
@@ -116,6 +116,7 @@ impl Tried {
             None => String::from("nowhere"),
             Some(Spot::Room) => String::from("room"),
             Some(Spot::Comment) => String::from("name"),
+            Some(Spot::Procedure(kind)) => std::format!("{kind:?}"),
             Some(Spot::Leg(id)) => {
                 let mut legs = self.plan.navigation().plan().legs().iter();
                 let leg = legs.find(|leg| leg.id() == id).unwrap();

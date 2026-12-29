@@ -109,10 +109,11 @@ impl KeyWork {
         }
     }
 
-    /// Does what this hand does there. True: a procedure has come into the plan, which the display shows from now on.
-    pub(crate) fn work(&mut self, act: Act, around: &mut Around<'_>) -> bool {
+    /// Does what this hand does there. If a procedure has come into the plan it says of which kind, and the display shows
+    /// the plan from now on.
+    pub(crate) fn work(&mut self, act: Act, around: &mut Around<'_>) -> Option<ProcedureKind> {
         let goes = match self {
-            Self::Closed => return false,
+            Self::Closed => return None,
             Self::Direct(direct) => {
                 if direct.work(act, around) {
                     Goes::On
@@ -122,10 +123,12 @@ impl KeyWork {
             }
             Self::Procedures(procedures) => procedures.work(act, around),
         };
+        let page = self.page().filter(|_| goes == Goes::Loaded);
+        let loaded = page.map(Loading::kind);
         if goes != Goes::On {
             self.close();
         }
-        goes == Goes::Loaded
+        loaded
     }
 
     /// What is open, with the aircraft where `ground` has it.

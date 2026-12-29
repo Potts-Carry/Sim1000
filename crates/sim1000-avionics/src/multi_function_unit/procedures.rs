@@ -58,10 +58,10 @@ impl MultiFunctionUnit {
                 if act == Act::Clear {
                     self.clear_held = Some(given.now);
                 }
-                if self.key.work(act, &mut Around::of(given, counted)) {
+                if let Some(kind) = self.key.work(act, &mut Around::of(given, counted)) {
                     // The plan with what is new in it: 02177-03b#fig-5-69.
                     self.go_to_first(Group::FlightPlan, given.now)?;
-                    self.plan.loaded();
+                    self.plan.open_loaded(kind, counted.plan.navigation());
                 }
             }
             Act::Softkey(slot) => self.press_loading(slot, given, counted),

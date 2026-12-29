@@ -289,14 +289,12 @@ fn the_plan_comes_with_the_procedure_under_its_own_heading() {
         assert_eq!(crew.flight.goal(), "ONE");
         let all = "DEPARTURE AAAA 6368ft MANSEQ AWAY ENROUTE ONE room DESTINATION BBBB BBBB";
         let seen = crew.list_of_the_plan().join(" ");
-        assert!(
-            all.contains(&seen) && seen.contains("ENROUTE ONE"),
-            "{seen}"
-        );
-        crew.flight.activate(1);
-        crew.work(&[]);
-        let seen = crew.list_of_the_plan().join(" ");
         assert!(seen.starts_with("DEPARTURE AAAA 6368ft MANSEQ"), "{seen}");
+        assert!(all.starts_with(&seen), "{seen}");
+        crew.work(&[Act::LargeFms(5)]);
+        let seen = crew.list_of_the_plan().join(" ");
+        assert!(seen.contains("AWAY ENROUTE ONE"), "{seen}");
+        assert!(all.contains(&seen), "{seen}");
     }
 }
 
@@ -337,7 +335,7 @@ fn the_end_of_the_plan_stands_behind_its_procedures() {
     let (mut crew, _) = crew(Display::MultiFunction, &[&to_the_end]);
     let end = "APPROACH BEGIN FINAL RW18 GOING DESTINATION BBBB RW18";
     crew.load_approach("RNAV 18", "BEGIN", Cursor::Load);
-    crew.work(&[Act::PushFms, Act::LargeFms(20)]);
+    crew.work(&[Act::LargeFms(20)]);
     assert_eq!(
         crew.list_of_the_plan().join(" "),
         std::format!("room ENROUTE room BBBB {end}")

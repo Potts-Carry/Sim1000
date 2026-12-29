@@ -177,8 +177,10 @@ impl MultiFunctionUnit {
                 self.setup.ask();
                 self.shown.menu = None;
             }
-            let spot = self.plan.spot(counted.plan.navigation());
-            if let Some(option) = chosen.and_then(|label| PlanOption::of(label, spot)) {
+            let navigation = counted.plan.navigation();
+            let spot = self.plan.spot(navigation);
+            let option = |label| PlanOption::of(label, navigation, spot);
+            if let Some(option) = chosen.and_then(option) {
                 self.plan.ask(option);
                 self.shown.menu = None;
             }
@@ -321,7 +323,7 @@ impl MultiFunctionUnit {
                 {
                     return true;
                 }
-                let option = PlanOption::of(label, spot);
+                let option = PlanOption::of(label, navigation, spot);
                 Reset::of(label).is_some()
                     || label == RESTORE
                     || option

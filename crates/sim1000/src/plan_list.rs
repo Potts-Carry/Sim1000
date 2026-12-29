@@ -25,6 +25,9 @@ const NO_ALTITUDE: &str = "_____";
 /// How far the triangle of a new point begins before the names, and how much of a line it is above the middle.
 /// Measured in 02177-03b#fig-5-42, which shows the page; that it is so in the window too is assumed.
 const INSERTION: [f32; 2] = [8.4, 0.39];
+/// How much of a line is under the cursor on the line of a procedure, and how far before the letters it begins.
+/// Measured in 02177-03b#fig-5-71.
+const PROCEDURE_LIT: [f32; 2] = [0.7, 1.5];
 
 /// Where a display has what belongs to its list, and how large.
 #[derive(Debug, Clone, Copy)]
@@ -73,7 +76,13 @@ pub(crate) fn draw<const LINES: usize>(
         let y = places.first + places.pitch * number as f32;
         let its = cursor.filter(|cursor| cursor.line == shown.above + number);
         if its.is_some() {
-            insertion(canvas, places, y);
+            let is_procedure = matches!(line, Line::Procedure(_));
+            let left = if is_procedure {
+                places.heading[0]
+            } else {
+                places.point
+            };
+            insertion(canvas, left, y - places.pitch * INSERTION[1]);
         }
         let is_lit = its.is_some_and(|cursor| !cursor.is_dark);
         match line {
@@ -96,8 +105,12 @@ pub(crate) fn draw<const LINES: usize>(
             Line::Procedure(kind) => {
                 if let Some(procedure) = shown.procedure(*kind) {
                     let [x, width] = places.heading;
-                    let letters = (places.names, places.units);
-                    let letters = (letters.0.coloured(CYAN), letters.1.coloured(CYAN));
+                    if is_lit {
+                        let [high, before] = [places.pitch * PROCEDURE_LIT[0], PROCEDURE_LIT[1]];
+                        canvas.fill(Rect::new(x - before, y - high / 2.0, width, high), CYAN);
+                    }
+                    let colour = if is_lit { BLACK } else { CYAN };
+                    let letters = (places.names.coloured(colour), places.units.coloured(colour));
                     procedure_name::heading(procedure).draw(canvas, pt(x, y), letters, width);
                 }
             }
@@ -149,10 +162,9 @@ pub(crate) fn written(plan: &PlanName) -> String {
     format!("{from} / {to}")
 }
 
-/// The small triangle that says where a new point goes: above the line of the cursor.
-fn insertion(canvas: &mut Canvas<'_>, places: &Places, y: f32) {
-    let [aside, up] = INSERTION;
-    let (x, y) = (places.point - aside, y - places.pitch * up);
+/// The small triangle that says where a new point goes: before what begins at `left`, above the line of the cursor.
+fn insertion(canvas: &mut Canvas<'_>, left: f32, y: f32) {
+    let x = left - INSERTION[0];
     let corners = [pt(x, y - 4.5), pt(x + 4.0, y), pt(x, y + 4.5)];
     canvas.polygon(&corners, CYAN);
 }
