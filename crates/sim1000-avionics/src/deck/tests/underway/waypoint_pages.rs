@@ -320,7 +320,7 @@ fn nothing_but_the_waypoint_stays_when_the_page_is_left() {
     }
 }
 
-/// [2: WPT-014] [2: WPT-015] [2: WPT-018] [2: WPT-020]
+/// [2: WPT-014] [2: WPT-015] [2: WPT-020]
 #[test]
 fn it_has_all_that_the_database_says_of_an_airport() {
     let crew = Crew::on(0, &[]);
@@ -338,6 +338,30 @@ fn it_has_all_that_the_database_says_of_an_airport() {
     assert_eq!(runway.surface.word(), "Hard");
     assert_eq!(runway.lights, RunwayLights::Piloted(123_000));
     assert_eq!((runway.place, runway.all), (0, 2));
+}
+
+/// Who may land there. A heliport is one for whomever it is.
+///
+/// [2: WPT-018] [2: WPT-107 invalid]
+#[test]
+fn it_says_who_may_land_there() {
+    for (site, usage, says) in [
+        (Site::Land, Usage::Public, Some(Kind::Public)),
+        (Site::Water, Usage::Private, Some(Kind::Private)),
+        (Site::Land, Usage::Military, Some(Kind::Military)),
+        (Site::Heliport, Usage::Private, Some(Kind::Heliport)),
+        (Site::Heliport, Usage::Unknown, Some(Kind::Heliport)),
+        (Site::Land, Usage::Unknown, None),
+    ] {
+        // The airport at the end of the plan is shown whatever it is.
+        let mut crew =
+            Crew::new(&[&|plan, numbers| plan.set_destination(end("KLSD", [0.5, 0.0]), numbers)]);
+        let field = crew.world.fields.first_mut().unwrap();
+        (field.site, field.usage) = (site, usage);
+        crew.open(0);
+        assert_eq!(crew.ident(), some("KLSD"));
+        assert_eq!(crew.airport().kind, says, "{site:?} {usage:?}");
+    }
 }
 
 /// What the database does not have is not known, and nothing is made up for it.
