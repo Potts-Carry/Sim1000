@@ -15,6 +15,7 @@ use avionics_base::step::{Events, Pacer};
 use avionics_base::time::STEP;
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
+use sim1000_avionics::tuning::Listen;
 use sim1000_cockpit::{Observation, Turn};
 
 use self::flight::Flight;
@@ -98,6 +99,11 @@ impl Simulator for Aircraft {
 
     fn tune(&mut self, tune: &Tune, _: Instant) -> Result<(), impl Display> {
         self.units.tune(tune);
+        Ok::<(), Infallible>(())
+    }
+
+    fn listen(&mut self, listen: &Listen, _: Instant) -> Result<(), impl Display> {
+        self.units.listen(listen);
         Ok::<(), Infallible>(())
     }
 

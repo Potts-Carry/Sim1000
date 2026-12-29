@@ -10,8 +10,6 @@ use avionics_base::step::{
     Clock, Event, Gate, HandedOver, Happening, OtherNumber, StepError, Tick,
 };
 use avionics_base::time::Time;
-use avionics_base::transponder::Squawk;
-use avionics_base::tuning::Tune;
 
 use crate::altimeter::Altimeter;
 use crate::chimes::{Chime, Sounds};
@@ -38,6 +36,7 @@ use crate::waypoint::Index;
 use above_sea::Reference;
 
 mod above_sea;
+mod asks;
 mod hands;
 
 /// What a hand does, and on which display.
@@ -377,19 +376,6 @@ impl Deck {
             self.altimeter = Altimeter::default();
             self.counted.setup.qfe = Qfe::NONE;
         }
-    }
-
-    /// What the last step asks of the radios. Only a hand on a knob or a transfer key makes it ask. A
-    /// host hands this on after each step, once: what is lost is not asked for again.
-    pub fn asks(&self) -> impl Iterator<Item = Tune> + use<> {
-        self.tuning.asks()
-    }
-
-    /// What the last step asks of the transponder. A host hands it on as it does with what
-    /// [`asks`](Self::asks) gives, once.
-    #[must_use]
-    pub fn squawks(&self) -> Option<Squawk> {
-        self.transponder.squawks()
     }
 
     /// What the crew is to hear after the last step. A host tells it to whatever makes sounds, after each step taken:

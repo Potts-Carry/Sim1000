@@ -111,6 +111,22 @@ fn the_knobs_and_keys_of_the_radios_are_heard_on_both_displays() {
                 let act = Act::Radios(does);
                 assert_eq!(moved(place, control, movement), Some(Hand { on, act }));
             }
+            let volume = Control::Key(match kind {
+                Kind::Com => Key::ComVolume,
+                Kind::Nav => Key::NavVolume,
+            });
+            for (movement, does) in [
+                (Movement::Turn(-3), Some(tuning::Hand::Volume(kind, -3))),
+                (Movement::Press, Some(tuning::Hand::PushVolume(kind))),
+                (Movement::Release, None),
+            ] {
+                let act = does.map(Act::Radios);
+                assert_eq!(
+                    moved(place, volume, movement),
+                    act.map(|act| Hand { on, act })
+                );
+            }
+            assert_eq!(moved(place, key, Movement::Turn(1)), None);
             // The deck has a clock of its own for that.
             assert_eq!(moved(place, key, Movement::Held), None);
             assert_eq!(moved(place, small, Movement::Release), None);

@@ -3,19 +3,27 @@
 //! A hardware unit works the deck. A pseudo terminal stands for its cable.
 
 use std::io::Write as _;
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::{SendError, Sender, channel};
 
-use avionics_base::readings::{Kilohertz, Unit, UnitKind};
+use avionics_base::readings::{Kilohertz, Percent, Unit, UnitKind};
 use avionics_base::step::{Events, Pacer};
 use avionics_base::time::STEP;
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 use serialport::{SerialPort as _, TTYPort};
+use sim1000_avionics::tuning::Listen;
 use sim1000_cockpit::Turn;
 
 use super::*;
 use crate::demo::Aircraft;
 use crate::panels::PanelPorts;
+
+/// What the deck asks of a radio.
+#[derive(Debug, PartialEq)]
+enum Asked {
+    Tune(Tune),
+    Listen(Listen),
+}
 
 /// The demonstration, until a radio is asked for something or it has gone on for long enough.
 struct Watched<'a> {
@@ -30,7 +38,14 @@ struct Watched<'a> {
     turn: u32,
     /// The turn in which it is enough.
     last: u32,
-    asked: Sender<Tune>,
+    asked: Sender<Asked>,
+}
+
+impl Watched<'_> {
+    fn hear(&self, asked: Asked) -> Result<(), SendError<Asked>> {
+        self.pane.close();
+        self.asked.send(asked)
+    }
 }
 
 /// The deck asks nothing before it has heard to what the radios are set, so the unit waits for this turn.
@@ -78,8 +93,11 @@ impl Simulator for Watched<'_> {
     }
 
     fn tune(&mut self, tune: &Tune, _: Instant) -> Result<(), impl std::fmt::Display> {
-        self.pane.close();
-        self.asked.send(*tune)
+        self.hear(Asked::Tune(*tune))
+    }
+
+    fn listen(&mut self, listen: &Listen, _: Instant) -> Result<(), impl std::fmt::Display> {
+        self.hear(Asked::Listen(*listen))
     }
 
     fn squawk(&mut self, squawk: &Squawk, now: Instant) -> Result<(), impl std::fmt::Display> {
@@ -89,7 +107,7 @@ impl Simulator for Watched<'_> {
 
 /// What a radio is asked for when the left unit `says` this: from the line on the cable, through the deck, to the radio.
 /// Its plug may be `pulled` after so many turns, and after `last` turns it is enough.
-fn asked_by(says: &'static [u8], pulled: Option<u32>, last: u32) -> Option<Tune> {
+fn asked_by(says: &'static [u8], pulled: Option<u32>, last: u32) -> Option<Asked> {
     let (unit, mut port) = TTYPort::pair().unwrap();
     port.set_exclusive(false).unwrap();
     let name = port.name().unwrap();
@@ -127,16 +145,17 @@ fn asked_by(says: &'static [u8], pulled: Option<u32>, last: u32) -> Option<Tune>
 /// More turns than any of this takes, also on a busy computer.
 const LONG: u32 = 3_000;
 
+const fn first(kind: UnitKind) -> Unit {
+    Unit { kind, number: 1 }
+}
+
 /// Both radios of the demonstration have something to exchange.
-fn com(active: f64, standby: Option<f64>) -> Tune {
-    Tune {
-        radio: Unit {
-            kind: UnitKind::Com,
-            number: 1,
-        },
+fn com(active: f64, standby: Option<f64>) -> Asked {
+    Asked::Tune(Tune {
+        radio: first(UnitKind::Com),
         active: Some(Kilohertz(active)),
         standby: standby.map(Kilohertz),
-    }
+    })
 }
 
 /// [2: SYS-033]
@@ -156,4 +175,16 @@ fn a_key_that_is_held_counts_only_for_as_long_as_its_unit_is_there() {
     assert_eq!(held, Some(com(121_500.0, None)));
     let pulled = asked_by(b"BTN_COM_FF=1\n", Some(FIRST + 20), FIRST + 150);
     assert_eq!(pulled, None);
+}
+
+/// [2: SYS-018]
+#[test]
+fn the_knob_of_a_unit_makes_a_radio_lower() {
+    let lower = Asked::Listen(Listen {
+        radio: first(UnitKind::Nav),
+        volume: Some(Percent(49.0)),
+        squelch_off: None,
+        ident_audio: None,
+    });
+    assert_eq!(asked_by(b"ENC_NAV_VOL_DN\n", None, LONG), Some(lower));
 }

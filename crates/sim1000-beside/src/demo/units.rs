@@ -15,6 +15,7 @@ use avionics_base::readings::{
 use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
+use sim1000_avionics::tuning::Listen;
 use sim1000_cockpit::{NOMINAL_V, variation};
 
 use self::radios::Radios;
@@ -93,6 +94,10 @@ impl Units {
 
     pub(super) fn tune(&mut self, tune: &Tune) {
         self.radios.tune(tune);
+    }
+
+    pub(super) fn listen(&mut self, listen: &Listen) {
+        self.radios.listen(listen);
     }
 
     /// The transponder does what is asked, `now` that the flight has lasted so long.

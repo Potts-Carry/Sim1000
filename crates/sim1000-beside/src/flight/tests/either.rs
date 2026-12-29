@@ -9,6 +9,7 @@ use avionics_base::step::{Events, Pacer};
 use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
+use sim1000_avionics::tuning::Listen;
 use sim1000_cockpit::{Observation, Turn};
 
 use super::*;
@@ -80,6 +81,10 @@ impl Simulator for Script<'_> {
     }
 
     fn tune(&mut self, _: &Tune, _: Instant) -> Result<(), impl Say> {
+        Err("it has no radio")
+    }
+
+    fn listen(&mut self, _: &Listen, _: Instant) -> Result<(), impl Say> {
         Err("it has no radio")
     }
 

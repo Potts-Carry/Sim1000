@@ -8,6 +8,7 @@ use std::time::Instant;
 use avionics_base::step::{Events, Pacer};
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
+use sim1000_avionics::tuning::Listen;
 use sim1000_cockpit::{Observation, Turn};
 
 use crate::flight::FlightError;
@@ -44,6 +45,9 @@ pub(crate) trait Simulator {
 
     /// Tunes a radio, or says why it does not.
     fn tune(&mut self, tune: &Tune, now: Instant) -> Result<(), impl Display>;
+
+    /// Sets how the crew listens to a radio, or says why it does not.
+    fn listen(&mut self, listen: &Listen, now: Instant) -> Result<(), impl Display>;
 
     /// Sets the transponder, or says why it does not.
     fn squawk(&mut self, squawk: &Squawk, now: Instant) -> Result<(), impl Display>;

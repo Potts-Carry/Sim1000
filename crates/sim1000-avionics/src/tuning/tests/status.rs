@@ -184,7 +184,7 @@ fn nav_volume_shows_for_two_seconds_after_change_and_not_initially() {
     assert_eq!(flight.nav().volume, Some(25));
 }
 
-/// COM volume banner display without tagging CNS-059 (knob commanding is not wired).
+/// The same when the radio itself is turned.
 #[test]
 fn com_volume_shows_for_two_seconds_after_change_and_clears_on_event() {
     let mut flight = StatusFlight::new();

@@ -18,7 +18,7 @@ use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
 use sim1000_avionics::setup::Setup;
 use sim1000_avionics::softkeys::Display;
-use sim1000_avionics::tuning;
+use sim1000_avionics::tuning::{self, Listen};
 use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_points::UserPoints;
 
@@ -74,6 +74,8 @@ pub struct Beside<O> {
     has_acted: bool,
     /// What the deck has asked of the radios in the last turn.
     asks: Vec<Tune>,
+    /// What it has asked of how they are listened to.
+    listens: Vec<Listen>,
     /// The same of the transponder.
     squawks: Vec<Squawk>,
     /// What the crew was to hear in its steps.
@@ -112,6 +114,7 @@ impl<O: Observation> Beside<O> {
             changes: Vec::new(),
             has_acted: false,
             asks: Vec::new(),
+            listens: Vec::new(),
             sounds: Sounds::default(),
             squawks: Vec::new(),
             power: [Power::Unknown; 2],
@@ -202,6 +205,12 @@ impl<O: Observation> Beside<O> {
         &self.asks
     }
 
+    /// What the deck asked of how the radios are listened to in the last turn, handed on in the same way.
+    #[must_use]
+    pub fn listens(&self) -> &[Listen] {
+        &self.listens
+    }
+
     /// What the deck asked of the transponder in the last turn, the first of it first. It is handed on as
     /// what is asked of the radios, and each only once: an identification that is handed on again begins
     /// anew.
@@ -231,6 +240,7 @@ impl<O: Observation> Beside<O> {
         listen: impl FnOnce(&mut Pacer, &mut Events) -> Turn<O>,
     ) -> Result<(), DeckError> {
         self.asks.clear();
+        self.listens.clear();
         self.sounds = Sounds::default();
         self.squawks.clear();
         self.has_acted = false;
@@ -338,6 +348,7 @@ impl<O: Observation> Beside<O> {
             // A step that was not taken asks for nothing.
             if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {
                 self.asks.extend(self.deck.asks());
+                self.listens.extend(self.deck.listens());
                 self.sounds = self.sounds.and_then(self.deck.sounds());
                 self.squawks.extend(self.deck.squawks());
             }
