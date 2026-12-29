@@ -77,6 +77,26 @@ impl NavDb for Few {
     ) -> Result<Went, NavDbError> {
         Ok(self.give(near, most, |point| point.ident.starts_with(prefix), each))
     }
+
+    /// Also where the text is not at the beginning.
+    fn searching(
+        &self,
+        text: &str,
+        city: bool,
+        near: LatLon,
+        most: usize,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Went, NavDbError> {
+        let has = |point: &NavPoint| {
+            let mut all = self.0.iter();
+            let of = all.find(|(one, _)| one == point);
+            let city_of = of.map_or("", |(_, city)| city);
+            let name = if city { city_of } else { &*point.name };
+            let large = |text: &str| text.to_uppercase();
+            large(name).contains(&large(text))
+        };
+        Ok(self.give(near, most, has, each))
+    }
 }
 
 /// One that gives so many of what a search finds, and fails then.
@@ -104,6 +124,23 @@ impl NavDb for Failing {
             .starting_with(prefix, near, self.1, each)
             .and(Err(self.2))
     }
+
+    fn airport(&self, ident: &str, take: &mut dyn FnMut(&Airport<'_>)) -> Result<bool, NavDbError> {
+        self.0.airport(ident, take)
+    }
+
+    fn searching(
+        &self,
+        text: &str,
+        city: bool,
+        near: LatLon,
+        _most: usize,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Went, NavDbError> {
+        self.0
+            .searching(text, city, near, self.1, each)
+            .and(Err(self.2))
+    }
 }
 
 /// One of whose entries one cannot be read, whatever is looked for.
@@ -117,11 +154,29 @@ impl NavDb for Lacking {
         most: usize,
         each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
     ) -> Result<Went, NavDbError> {
-        let went = self.0.named(ident, near, most, each)?;
-        Ok(Went {
-            left_out: 1,
-            ..went
-        })
+        self.0.named(ident, near, most, each).map(less_one)
+    }
+
+    fn airport(&self, ident: &str, take: &mut dyn FnMut(&Airport<'_>)) -> Result<bool, NavDbError> {
+        self.0.airport(ident, take)
+    }
+
+    fn searching(
+        &self,
+        text: &str,
+        city: bool,
+        near: LatLon,
+        most: usize,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Went, NavDbError> {
+        self.0.searching(text, city, near, most, each).map(less_one)
+    }
+}
+
+fn less_one(went: Went) -> Went {
+    Went {
+        left_out: 1,
+        ..went
     }
 }
 
@@ -230,7 +285,10 @@ fn a_database_that_fails_meanwhile_has_told_nothing() {
 fn only_a_database_that_was_read_says_that_there_is_none() {
     let points = UserPoints::default();
     let failing = |error| Failing(few(), 0, error);
-    let may_have = |database: &dyn NavDb| Index::new(&points, database, HERE).may_have(ident("KX"));
+    let may_have = |database: &dyn NavDb| {
+        let index = Index::new(&points, database, HERE);
+        index.confirm(ident("KX"), None) == Confirmed::Unreadable
+    };
     assert!(!may_have(&few()));
     assert!(may_have(&Lacking(few())));
     for (error, is_unsure) in [
@@ -381,4 +439,23 @@ fn the_highlight_stays_on_its_waypoint_while_the_aircraft_moves() {
     assert_eq!(later.turned(&all, 0), Some(all));
     let next = later.turned(&all, 1).unwrap();
     assert_eq!(north(next.chosen().unwrap()), 5.0);
+}
+
+/// Fewer are left than when the window came, down to one of the crew. The last of them is highlighted.
+#[test]
+fn a_list_that_has_become_shorter_shows_its_end() {
+    let beacon = |north| (point("IA", PointKind::Ndb, f64::from(north)), "");
+    let some = |last: i32| Few((1..=last).map(beacon).collect());
+    let points = UserPoints::default();
+    let six = some(6);
+    let index = Index::new(&points, &six, HERE);
+    let all = index.duplicates(ident("IA"), 5, 0).unwrap();
+    let five = some(5);
+    let index = Index::new(&points, &five, HERE);
+    let left = index.turned(&all, 0).unwrap();
+    assert_eq!((left.all, left.selected, left.above), (5, 4, 2));
+    let norths: Vec<_> = left.lines.iter().flatten().map(north).collect();
+    assert_eq!(norths, [3.0, 4.0, 5.0]);
+    // The last one is another now, and the crew has not seen it highlighted.
+    assert_eq!(index.confirm_of(&all), Confirmed::Several(left));
 }

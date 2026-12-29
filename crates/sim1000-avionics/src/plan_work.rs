@@ -18,7 +18,7 @@ use crate::navigation_status::Ahead;
 use crate::pages::Group;
 use crate::plan_list::spots;
 use crate::user_page::Entry;
-use crate::waypoint::{Duplicates, Found, Index};
+use crate::waypoint::{Duplicates, Found, Index, Search};
 
 /// Where the cursor can stand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -125,10 +125,10 @@ pub enum PlanFault {
 )]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PlanWindow {
-    /// A name is being entered.
+    /// A waypoint is being entered.
     Entry {
         /// The letters.
-        entry: Entry,
+        search: Search,
         /// The cursor is in the dark half of its flashing.
         is_dark: bool,
         /// The waypoint that it has found.
@@ -166,7 +166,7 @@ pub enum PlanWindow {
 enum Step {
     #[default]
     Nothing,
-    Entry(Entry, Option<Found>),
+    Entry(Search, Option<Found>),
     Duplicates(Duplicates),
     Make(Ident, bool),
     Remove(LegId, Ident, bool),
@@ -239,15 +239,17 @@ impl PlanWork {
     /// Looks again for what an entry has found, or not found, once the crew has deleted or made a waypoint on the
     /// other display. True: the window shows something else now.
     pub(crate) fn renew(&mut self, index: Index<'_>) -> bool {
-        let Step::Entry(entry, found) = &mut self.step else {
+        let Step::Entry(search, found) = &mut self.step else {
             return false;
         };
-        let is_stale = match found {
-            Some(found) => index.is_gone(&found.waypoint),
-            None => index.has_own(entry.ident()),
-        };
+        // A waypoint of the crew is found by its identifier alone.
+        let is_stale = search.is_by_ident()
+            && match found {
+                Some(found) => index.is_gone(&found.waypoint),
+                None => index.has_own(search.ident.ident()),
+            };
         if is_stale {
-            *found = index.follow(entry);
+            *found = index.follow(&mut search.ident);
         }
         is_stale
     }
@@ -329,7 +331,7 @@ impl PlanWork {
             return;
         }
         match &mut self.step {
-            Step::Entry(entry, _) => entry.go(clicks),
+            Step::Entry(search, found) => search.go(clicks, found.as_ref()),
             Step::Nothing => {
                 let now = self.spot(navigation);
                 let place = spots(navigation).position(|spot| Some(spot) == now);
@@ -351,16 +353,12 @@ impl PlanWork {
             return;
         }
         match &mut self.step {
-            Step::Entry(entry, found) => {
-                entry.turn(clicks);
-                *found = index.follow(entry);
-            }
+            Step::Entry(search, found) => *found = search.turn(clicks, index),
             Step::Nothing => {
-                let mut entry = Entry::of(None);
-                entry.turn(clicks.saturating_sub(clicks.signum()));
+                let mut search = Search::of(Entry::of(None));
                 self.opened_at = self.spot(navigation);
-                let found = index.follow(&mut entry);
-                self.step = Step::Entry(entry, found);
+                let found = search.turn(clicks.saturating_sub(clicks.signum()), index);
+                self.step = Step::Entry(search, found);
             }
             _ => {}
         }
@@ -422,9 +420,9 @@ impl PlanWork {
         };
         let (what, is_yes) = match self.step {
             Step::Nothing => return None,
-            Step::Entry(entry, found) => {
+            Step::Entry(search, found) => {
                 return Some(PlanWindow::Entry {
-                    entry,
+                    search,
                     is_dark,
                     found,
                     way: way(found.map(|found| found.waypoint.at)),

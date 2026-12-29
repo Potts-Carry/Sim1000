@@ -67,7 +67,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, plan: &PlanList<PLAN_LINES>) {
     let rule = |y| Rect::new(FIELD.x + EDGE_WIDTH, y, FIELD.w - 2.0 * EDGE_WIDTH, 1.0);
     match &plan.window {
         Some(PlanWindow::Entry {
-            entry,
+            search,
             is_dark,
             found,
             way: _,
@@ -75,7 +75,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, plan: &PlanList<PLAN_LINES>) {
             corner::draw(canvas, TITLE);
             canvas.fill(rule(RULE), WHITE);
             let found = found.as_ref().map(|found| &found.waypoint);
-            plan_window::waypoint(canvas, &PLACES, *entry, *is_dark, found);
+            plan_window::waypoint(canvas, &PLACES, search, *is_dark, found);
             if let Some(found) = found {
                 let ends = AT.map(|y| pt(PLACES.left, y));
                 place::draw(canvas, ends, VALUE, Some(found.at));

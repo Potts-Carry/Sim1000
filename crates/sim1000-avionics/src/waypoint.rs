@@ -1,24 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! A waypoint that the crew looks for by its identifier: one that it has made, or one of the database.
+//! A waypoint that the crew looks for: one that it has made, or one of the database.
 //!
 //! A database that fails while it is asked has told nothing: what it gave before that need not be the first or
 //! the nearest, and the crew must not take it for that.
 //!
-//! Not here yet: the search by the name of the facility and by the city, and what the crew is told of a
-//! database whose time is over.
+//! Not here yet: what the crew is told of a database whose time is over.
 
 use core::cmp::Ordering;
 use core::ops::ControlFlow;
 
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
-use avionics_base::navdata::{
-    EmptyNavDb, NavDb, NavDbError, NavPoint, PlaceName, PointKind, Region,
-};
+use avionics_base::navdata::{NavDb, NavDbError, NavPoint, PlaceName, PointKind, Region};
 
 use crate::user_page::Entry;
 use crate::user_points::{LETTERS, UserPoint, UserPoints};
+
+mod confirmed;
+mod search;
+
+pub(crate) use confirmed::Confirmed;
+pub use search::{Field, Search};
 
 /// So many of the waypoints with one identifier the window shows at a time. Basis: assumed, by the room in
 /// 02177-03b#fig-5-24, where there are three and below them the height of one more.
@@ -133,7 +136,7 @@ impl Waypoint {
 pub struct Found {
     /// The nearest one with this identifier.
     pub waypoint: Waypoint,
-    /// There are others that have the same one.
+    /// There are others that have the same one, of which the crew has not chosen yet.
     pub has_others: bool,
 }
 
@@ -162,6 +165,17 @@ impl Duplicates {
         let line = self.selected.checked_sub(self.above)?;
         self.lines.get(line)?.as_ref()
     }
+}
+
+/// What is known of an identifier.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Asked {
+    /// All that have it. While the database fails, that is one of the crew.
+    all: Option<Duplicates>,
+    /// The database may have more than it says, because it cannot be read there.
+    may_have_more: bool,
+    /// It said nothing at all.
+    has_failed: bool,
 }
 
 /// Where a waypoint is looked for.
@@ -198,16 +212,6 @@ impl<'a> Index<'a> {
     /// Whether the crew has a waypoint of its own with this identifier.
     pub(crate) fn has_own(&self, ident: Ident) -> bool {
         self.points.get(ident).is_some()
-    }
-
-    /// Whether the database may have this identifier and not say so, because it cannot be read there.
-    pub(crate) fn may_have(&self, ident: Ident) -> bool {
-        let go_on = &mut |_: &NavPoint| ControlFlow::Continue(());
-        match self.database.named(&ident, self.near, usize::MAX, go_on) {
-            Ok(search) => search.left_out > 0,
-            Err(NavDbError::Missing | NavDbError::NotCovered) => false,
-            Err(NavDbError::Unreadable | NavDbError::TooLong | NavDbError::OtherEdition) => true,
-        }
     }
 
     /// The first identifier that begins so, in the order of the alphabet with the figures before it, and the
@@ -301,66 +305,86 @@ impl<'a> Index<'a> {
         selected: usize,
         above: usize,
     ) -> Option<Duplicates> {
-        if ident.is_empty() {
-            return None;
+        self.asked(ident, selected, above).all
+    }
+
+    /// The same ones as they are now, with the highlight so many places further on. None: there is none left, or
+    /// the database cannot be read now and does not say.
+    pub(crate) fn turned(&self, all: &Duplicates, clicks: i8) -> Option<Duplicates> {
+        let selected = all.selected.saturating_add_signed(isize::from(clicks));
+        let asked = self.as_from(all.near).asked(all.ident, selected, all.above);
+        asked.all.filter(|_| !asked.has_failed)
+    }
+
+    /// The same with the aircraft there.
+    const fn as_from(&self, near: LatLon) -> Self {
+        Self { near, ..*self }
+    }
+
+    /// What is known of those that are called `ident`.
+    fn asked(&self, ident: Ident, selected: usize, above: usize) -> Asked {
+        let asked = self.asked_once(ident, selected, above);
+        match &asked.all {
+            // There are fewer than before, and the last of them is another than those that were taken down.
+            Some(all) if all.selected >= all.all => {
+                self.asked_once(ident, all.all.saturating_sub(1), above)
+            }
+            _ => asked,
         }
-        let (index, all) = self.count(ident);
-        let selected = selected.min(all.checked_sub(1)?);
+    }
+
+    /// The same in one question, so that how many there are and which they are always goes together.
+    fn asked_once(&self, ident: Ident, selected: usize, above: usize) -> Asked {
+        if ident.is_empty() {
+            return Asked::default();
+        }
         // The window follows the cursor and does not move without need.
         let lowest = selected.saturating_sub(LINES.saturating_sub(1));
         let above = above.clamp(lowest, selected);
-        let mut lines = [None; LINES];
-        let put = |place: usize, waypoint: &dyn Fn() -> Waypoint| {
-            let line = place.checked_sub(above).and_then(|at| lines.get_mut(at));
-            if let Some(line) = line {
-                *line = Some(waypoint());
-            }
-        };
-        // It has just been counted. Where it fails now, there are fewer lines.
-        index.each_named(ident, put).ok();
-        Some(Duplicates {
+        let mut found = Duplicates {
             ident,
             near: self.near,
-            lines,
+            lines: [None; LINES],
             above,
-            all,
+            all: 0,
             selected,
-        })
-    }
-
-    /// The same ones as they are now, with the highlight so many places further on. None: there is none left.
-    pub(crate) fn turned(&self, all: &Duplicates, clicks: i8) -> Option<Duplicates> {
-        let selected = all.selected.saturating_add_signed(isize::from(clicks));
-        let then = Self {
-            near: all.near,
-            ..*self
         };
-        then.duplicates(all.ident, selected, all.above)
-    }
-
-    /// How many are called `ident`, and where they are: in this index, or where its database fails in one without
-    /// a database.
-    fn count(&self, ident: Ident) -> (Self, usize) {
-        let mut all = 0;
-        match self.each_named(ident, |_, _| all = usize::saturating_add(all, 1)) {
-            Ok(()) => (*self, all),
-            Err(_) => {
-                let of_the_crew = Self {
-                    database: &EmptyNavDb,
-                    ..*self
-                };
-                (of_the_crew, usize::from(self.has_own(ident)))
+        let put = |place: usize, waypoint: &dyn Fn() -> Waypoint| {
+            let line = place.checked_sub(above);
+            if let Some(line) = line.and_then(|line| found.lines.get_mut(line)) {
+                *line = Some(waypoint());
             }
+            found.all = found.all.saturating_add(1);
+        };
+        let searched = self.each_named(ident, put);
+        if searched.is_err() {
+            let own = self.points.get(ident).map(Waypoint::of_the_crew);
+            let mut lines = [None; LINES];
+            let [first, ..] = &mut lines;
+            *first = own;
+            found = Duplicates {
+                lines,
+                above: 0,
+                all: usize::from(own.is_some()),
+                selected: 0,
+                ..found
+            };
+        }
+        let has_failed = searched.is_err_and(may_hide);
+        Asked {
+            may_have_more: has_failed || searched == Ok(true),
+            has_failed,
+            all: (found.all > 0).then_some(found),
         }
     }
 
-    /// Goes through all that are called `ident`, the nearest first, each with its place. The one of the crew is
-    /// among them also where the database fails.
+    /// Goes through all that are called `ident`, the nearest first, each with its place. True: the database has
+    /// entries that it could not read, and one of them may be called so too.
     fn each_named(
         &self,
         ident: Ident,
         mut each: impl FnMut(usize, &dyn Fn() -> Waypoint),
-    ) -> Result<(), NavDbError> {
+    ) -> Result<bool, NavDbError> {
         let own = self.points.get(ident);
         let far = |at: LatLon| at.distance_nm(self.near);
         let mut own = own.map(|point| (far(point.at), point));
@@ -382,7 +406,15 @@ impl<'a> Index<'a> {
         if let Some((_, own)) = own {
             each(place, &|| Waypoint::of_the_crew(own));
         }
-        searched.map(|_| ())
+        searched.map(|search| search.left_out > 0)
+    }
+}
+
+/// Whether a database that answers so may have what was looked for.
+const fn may_hide(why: NavDbError) -> bool {
+    match why {
+        NavDbError::Missing | NavDbError::NotCovered => false,
+        NavDbError::Unreadable | NavDbError::TooLong | NavDbError::OtherEdition => true,
     }
 }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! A name that is being entered, letter by letter.
+//! What is being entered, letter by letter.
 
 use sim_glass::{Canvas, Rect, Text, pt};
 use sim1000_avionics::user_page::Entry;
@@ -42,4 +42,41 @@ pub(crate) fn draw(
         );
         left += wide;
     }
+}
+
+/// Draws `words` in `room`, of which so many letters are entered and the last of them is dark on cyan. Without
+/// any the whole field is. Basis: assumed, for the guide shows it with the identifier only. Of longer ones the
+/// beginning is cut off, so that the cursor stays in the room, and the letters keep their size.
+pub(crate) fn draw_words(
+    canvas: &mut Canvas<'_>,
+    room: Rect,
+    style: Text,
+    words: &str,
+    entered: usize,
+) {
+    let y = room.centre().y;
+    let (begun, behind) = words.split_at_checked(entered).unwrap_or((words, ""));
+    let Some((last, at)) = begun.char_indices().next_back().map(|(at, ch)| (ch, at)) else {
+        canvas.fill(room, CYAN);
+        let dark = style.coloured(BLACK).left();
+        canvas.text_within(pt(room.x, y), dark, room.w, words);
+        return;
+    };
+    let mut before = begun.get(..at).unwrap_or_default();
+    // A blank has too little width to be seen.
+    let last = if last == ' ' { '_' } else { last };
+    let last = last.encode_utf8(&mut [0; 4]).to_owned();
+    let lit = canvas.width(style, &last);
+    while canvas.width(style, before) + lit > room.w && !before.is_empty() {
+        let mut fewer = before.chars();
+        fewer.next();
+        before = fewer.as_str();
+    }
+    let x = room.x + canvas.width(style, before);
+    canvas.text(pt(room.x, y), style.left(), before);
+    canvas.fill(Rect::new(x, room.y, lit, room.h), CYAN);
+    canvas.text(pt(x, y), style.coloured(BLACK).left(), &last);
+    canvas.clipped(room, |canvas| {
+        canvas.text(pt(x + lit, y), style.left(), behind)
+    });
 }

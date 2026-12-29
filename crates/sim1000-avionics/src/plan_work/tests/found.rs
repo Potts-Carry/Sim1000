@@ -7,10 +7,10 @@ use std::string::ToString;
 use avionics_base::navdata::NavDbError;
 
 use super::*;
-use crate::waypoint::tests::{Failing, few};
+use crate::waypoint::tests::{Failing, Lacking, few};
 
 /// An empty plan with a database beside the two waypoints of the crew.
-fn tried() -> Tried {
+pub(super) fn tried() -> Tried {
     Tried {
         database: Box::new(few()),
         ..Tried::empty()
@@ -18,7 +18,7 @@ fn tried() -> Tried {
 }
 
 /// So many clicks of the small ring from the blank to a letter, one after the other.
-fn letters(tried: &mut Tried, clicks: &[i8]) {
+pub(super) fn letters(tried: &mut Tried, clicks: &[i8]) {
     // The first click opens the entry.
     tried.small(1);
     for (place, clicks) in clicks.iter().enumerate() {
@@ -28,11 +28,11 @@ fn letters(tried: &mut Tried, clicks: &[i8]) {
 }
 
 /// The letters of the entry, and what it has found.
-fn entry(tried: &Tried) -> (String, Option<Found>) {
-    let Some(PlanWindow::Entry { entry, found, .. }) = tried.window() else {
+pub(super) fn entry(tried: &Tried) -> (String, Option<Found>) {
+    let Some(PlanWindow::Entry { search, found, .. }) = tried.window() else {
         panic!("{:?}", tried.window());
     };
-    let letters = entry.letters.map(char::from).iter().collect();
+    let letters = search.ident.letters.map(char::from).iter().collect();
     (letters, found)
 }
 
@@ -185,7 +185,8 @@ fn a_choice_goes_with_its_line() {
     assert_eq!(tried.window(), None);
 }
 
-/// A blank ends the name. The cursor does not go beyond it, so that none is left among the letters.
+/// A blank ends the name. The cursor does not go beyond it but to the other fields, so that none is left among
+/// the letters.
 #[test]
 fn no_letter_comes_behind_a_blank() {
     let mut tried = tried();
@@ -194,6 +195,7 @@ fn no_letter_comes_behind_a_blank() {
     tried.small(-1);
     assert_eq!(entry(&tried).0, "K     ");
     tried.large(3);
+    tried.large(-2);
     tried.small(1);
     assert_eq!(entry(&tried).0, "KAAA  ");
     tried.enter();
@@ -220,6 +222,37 @@ fn a_database_that_cannot_be_read_is_told() {
         assert_eq!((tried.window(), tried.names().len()), (None, 0));
         assert_eq!(tried.points.all().len(), 2);
     }
+}
+
+/// So it is with the facility and with the city, of which the cursor passes the identifier and the facility.
+#[test]
+fn a_database_that_cannot_be_read_is_told_with_a_name_too() {
+    let told = Some(PlanWindow::Fault(PlanFault::DatabaseUnreadable));
+    for (fields, letter, given) in [(1, 3, 0), (1, 3, 1), (2, 23, 0), (2, 23, 1)] {
+        let mut tried = tried();
+        tried.database = Box::new(Failing(few(), given, NavDbError::Unreadable));
+        tried.small(1);
+        tried.large(fields);
+        tried.small(letter);
+        assert_eq!(entry(&tried).1, None);
+        tried.enter();
+        assert_eq!(tried.window(), told);
+        assert!(tried.names().is_empty());
+    }
+    let mut lacking = tried();
+    lacking.database = Box::new(Lacking(few()));
+    lacking.small(1);
+    lacking.large(2);
+    // With X no city begins that can be read, and with W one does.
+    lacking.small(24);
+    lacking.enter();
+    assert_eq!(lacking.window(), told);
+    lacking.enter();
+    lacking.small(1);
+    lacking.large(2);
+    lacking.small(23);
+    lacking.enter();
+    assert_eq!(lacking.names(), ["KAAO"]);
 }
 
 /// The other display deletes what an entry has found, or makes what it has not. The window shows what is there
@@ -256,4 +289,25 @@ fn what_nobody_knows_is_made() {
     letters(&mut tried, &[11, 23]);
     tried.enter();
     assert_eq!(tried.asks(), Some((PlanQuestion::Make(name("KX")), true)));
+}
+
+/// The one that is shown goes into the plan, though another airport has the same city. The large ring goes past
+/// the empty identifier and the name of the facility. Of the name nothing is made where nothing has it.
+///
+/// [2: WPT-002]
+#[test]
+fn one_that_is_found_by_its_city_goes_into_the_plan() {
+    let mut tried = tried();
+    tried.small(1);
+    tried.large(2);
+    // W for Wichita, and X, with which no city begins.
+    tried.small(24);
+    tried.enter();
+    let still = entry(&tried);
+    assert_eq!(still, ("      ".to_string(), None));
+    tried.small(-1);
+    assert_eq!(&*entry(&tried).1.unwrap().waypoint.ident, "KAAO");
+    tried.enter();
+    assert_eq!(tried.window(), None);
+    assert_eq!(tried.names(), ["KAAO"]);
 }
