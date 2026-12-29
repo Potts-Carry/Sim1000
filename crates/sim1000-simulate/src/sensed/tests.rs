@@ -7,6 +7,7 @@ use avionics_base::readings::{
 use avionics_simulate::Sensed;
 use glam::{DQuat, DVec3};
 use sim_avionics_bay::{AirData, Attitude, SatelliteFix};
+use sim_core::analog::auxiliary::EngineSources;
 use sim_core::{AirframeArticulation, SimInstant, SourceValidity, StampedReading};
 use sim_geo::UtcTime;
 use sim_gnss::Bounds;
@@ -52,7 +53,15 @@ fn at(millis: u64) -> SimInstant {
 fn with_engine(rpm: f64) -> AirframeArticulation {
     let mut airframe = AirframeArticulation::default();
     airframe.gauges.fuel_tanks_lbs = [Some(120.0), Some(90.0), None, None, None];
+    airframe.gauges.engine_count = 1;
     for engine in &mut airframe.gauges.engines {
+        engine.sources = EngineSources {
+            rpm: true,
+            flow: true,
+            egt: true,
+            temperature: true,
+            pressure: true,
+        };
         engine.rpm = rpm;
         engine.fuel_flow_gph = 9.0;
         engine.egt_deg_f = 1_400.0;
