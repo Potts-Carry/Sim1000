@@ -108,7 +108,7 @@ fn the_deck_tells_the_crew_of_a_damaged_memory() {
         ..arguments(([127, 0, 0, 1], 0).into())
     };
     let kept = Kept::read_blocking(&arguments).unwrap();
-    let mut beside = deck(&arguments, &kept);
+    let mut beside = deck(&arguments, &kept, Database::default());
     let mut aircraft = crate::demo::Aircraft::new();
     for turn in 0..100 {
         if turn == 90 {

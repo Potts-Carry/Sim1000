@@ -52,18 +52,21 @@ fn the_demonstration_leaves_the_hours_of_the_engine_alone() {
 }
 
 /// The window with the nearest airports, from the key on the flight display to the lines in it. Beside X-Plane the crew
-/// must not find what is made up.
+/// must not find what is made up, nor in a demonstration for which data are named.
 ///
 /// [2: WPT-033]
 #[test]
 fn only_the_crew_of_the_demonstration_finds_its_airports() {
-    for demo in [true, false] {
+    let nowhere = Some("no such folder".into());
+    for (demo, navigation_data) in [(true, None), (false, None), (true, nowhere)] {
+        let made_up = demo && navigation_data.is_none();
         let arguments = Arguments {
             demo,
+            navigation_data,
             ..arguments(([127, 0, 0, 1], 0).into())
         };
         let kept = Kept::read_blocking(&arguments).unwrap();
-        let mut beside = deck(&arguments, &kept);
+        let mut beside = deck(&arguments, &kept, database_blocking(&arguments));
         let mut aircraft = crate::demo::Aircraft::new();
         for turn in 0..150 {
             if turn == 50 {
@@ -77,7 +80,7 @@ fn only_the_crew_of_the_demonstration_finds_its_airports() {
         assert_ne!(shown, "None");
         let places = ["DMHB", "DMVY", "DMPL"].map(|name| shown.find(name));
         assert!(
-            places.iter().all(|place| place.is_some() == demo),
+            places.iter().all(|place| place.is_some() == made_up),
             "{shown}"
         );
         assert!(places.is_sorted(), "{shown}");

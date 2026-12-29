@@ -17,7 +17,7 @@ mod stored_plans;
 mod variation;
 
 pub use beside::{Beside, NOMINAL_V, Observation, Turn};
-pub use database::Database;
+pub use database::{Database, Folders};
 pub use hands::hand;
 pub use pictures::{Frames, Pictures};
 pub use serving::{OWN_SIZE, Serving, ServingError};

@@ -7,7 +7,6 @@ use std::fmt;
 use std::rc::Rc;
 use std::time::Duration;
 
-use avionics_base::navdata::EmptyNavDb;
 use avionics_base::step::{EventNumber, Events, HandedOver, Happening, Of};
 use avionics_base::time::Time;
 use avionics_simulate::{Hands, Sensed, Sensors};
@@ -19,6 +18,7 @@ use sim1000_avionics::stored_plans::StoredPlans;
 use sim1000_avionics::tuning;
 use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_points::UserPoints;
+use sim1000_cockpit::Database;
 use sim1000_cockpit::variation;
 use tracing::{error, info, warn};
 
@@ -103,6 +103,8 @@ pub(crate) struct Lasting {
     setup: Cell<Setup>,
     /// The flight plans that it has stored. None before the first set, and without a memory for them.
     stored: Cell<Option<Box<StoredPlans>>>,
+    /// Where the crew finds waypoints.
+    database: Database,
 }
 
 impl fmt::Debug for Lasting {
@@ -114,6 +116,14 @@ impl fmt::Debug for Lasting {
 }
 
 impl Lasting {
+    /// Nothing yet but a database.
+    pub(crate) fn with_database(database: Database) -> Self {
+        Self {
+            database,
+            ..Self::default()
+        }
+    }
+
     /// A new deck that goes on with it.
     fn deck(&self) -> Box<Deck> {
         let mut deck = Box::<Deck>::default();
@@ -253,7 +263,9 @@ impl Set {
             let kept = &self.shared.kept.stored;
             let mut stored = kept.take();
             let lent = stored.as_deref_mut();
-            let step = self.deck.step_with(now, handed, &hands, &EmptyNavDb, lent);
+            let step =
+                self.deck
+                    .step_with(now, handed, &hands, self.shared.kept.database.get(), lent);
             kept.set(stored);
             // A step that was not taken asks for nothing.
             if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {

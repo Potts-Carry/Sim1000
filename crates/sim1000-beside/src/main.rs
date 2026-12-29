@@ -9,7 +9,8 @@ use std::process::ExitCode;
 use sim1000_avionics::softkeys::Display;
 use sim1000_beside::arguments::{self, Arguments, USAGE, Wanted};
 use sim1000_beside::pane::Pane;
-use sim1000_beside::{Card, fly_blocking, window};
+use sim1000_beside::{Card, database_blocking, fly_blocking, window};
+use sim1000_cockpit::Database;
 use tracing_subscriber::EnvFilter;
 
 fn main() -> ExitCode {
@@ -34,11 +35,13 @@ fn main() -> ExitCode {
             "this build is for tests and draws slowly; --help says how to build one to fly with"
         );
     }
+    let database = database_blocking(&arguments);
     let windows: Vec<_> = arguments.in_windows().collect();
     let ended = if windows.is_empty() {
-        fly_blocking(arguments, Card::both_blocking(), &Pane::new(&[])).map_err(Into::into)
+        let nobody = Pane::new(&[]);
+        fly_blocking(arguments, Card::both_blocking(), &nobody, database).map_err(Into::into)
     } else {
-        in_windows_blocking(arguments, &windows)
+        in_windows_blocking(arguments, &windows, database)
     };
     let Err(error) = ended else {
         return ExitCode::SUCCESS;
@@ -57,7 +60,11 @@ impl Drop for Closes<'_> {
 }
 
 /// Flies on a thread of its own, since a window has to be on the first.
-fn in_windows_blocking(arguments: Arguments, windows: &[Display]) -> Result<(), Box<dyn Error>> {
+fn in_windows_blocking(
+    arguments: Arguments,
+    windows: &[Display],
+    database: Database,
+) -> Result<(), Box<dyn Error>> {
     let pane = Pane::new(windows);
     let fills = arguments.full_screen.then(|| window::Wish {
         named: arguments.screens,
@@ -66,7 +73,7 @@ fn in_windows_blocking(arguments: Arguments, windows: &[Display]) -> Result<(), 
     std::thread::scope(|scope| {
         let flight = scope.spawn(|| {
             let _closes = Closes(&pane);
-            fly_blocking(arguments, Card::both_blocking(), &pane)
+            fly_blocking(arguments, Card::both_blocking(), &pane, database)
         });
         let shown = window::show_blocking(&pane, windows, fills);
         pane.close();

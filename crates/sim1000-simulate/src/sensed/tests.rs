@@ -126,7 +126,7 @@ fn what_the_sensors_measure_is_on_the_flight_display() {
 
 /// Steps `set` at `millis` with a receiver that finds the aircraft at this place, on its way to true north
 /// at 100 knots.
-fn fly_over(set: &mut Set, millis: u64, [lat_deg, lon_deg]: [f64; 2]) {
+pub(crate) fn fly_over(set: &mut Set, millis: u64, [lat_deg, lon_deg]: [f64; 2]) {
     let ticks = u128::from(TICKS_PER_SECOND) / 1_000 * u128::from(millis);
     let now = SimInstant::from_ticks_u128(ticks);
     let fix = SatelliteFix {

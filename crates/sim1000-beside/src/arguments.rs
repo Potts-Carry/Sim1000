@@ -16,7 +16,8 @@ pub const USAGE: &str = "\
 sim1000 [--xplane 127.0.0.1:49000 | --demo] [--cockpit 127.0.0.1:48100]
         [--window] [--window-right] [--full-screen] [--screen-left N] [--screen-right N]
         [--panels] [--panel-left PORT] [--panel-right PORT] [--panel-speed 115200] [--instants] [--metric] [--silent]
-        [--engine-hours FILE] [--user-waypoints FILE] [--memory FOLDER] [--fault HEAD]
+        [--engine-hours FILE] [--user-waypoints FILE] [--memory FOLDER]
+        [--navigation-data FOLDER] [--fault HEAD]
 
   --xplane        where X-Plane listens
   --demo          flies a made-up flight instead, without any simulator. It adds nothing to the file of
@@ -49,6 +50,10 @@ sim1000 [--xplane 127.0.0.1:49000 | --demo] [--cockpit 127.0.0.1:48100]
                   for each with its name, latitude, longitude and comment. Without it they end with the program
   --memory        keeps what the crew sets on the setup page in this folder, every half minute and when the last
                   window is closed. Without it that ends with the program
+  --navigation-data  looks for airports, navaids and fixes in this folder first, in the place of the folder that
+                  the simulator keeps on this computer. Those of its flight bag count too, where they are newer.
+                  The log says which there are, and until when they are good. For --demo they are made up. With
+                  none there are the airports that the program carries within itself
   --fault         for training: a unit reports the fault whose message has this head, such as \"COM1 SERVICE\".
                   Several faults can have the same head, and the option can be given several times
 
@@ -94,6 +99,8 @@ pub struct Arguments {
     pub user_waypoints: Option<PathBuf>,
     /// The folder for what the crew sets.
     pub memory: Option<PathBuf>,
+    /// The folder with the navigation data. None for those that this computer has for the simulator.
+    pub navigation_data: Option<PathBuf>,
     /// The faults that the units report of themselves.
     pub faults: Faults,
 }
@@ -128,6 +135,7 @@ impl Default for Arguments {
             engine_hours: None,
             user_waypoints: None,
             memory: None,
+            navigation_data: None,
             faults: Faults::NONE,
         }
     }
@@ -236,12 +244,13 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageErr
                 }
                 continue;
             }
-            "--engine-hours" | "--user-waypoints" | "--memory" => {
+            "--engine-hours" | "--user-waypoints" | "--memory" | "--navigation-data" => {
                 // Another option is no name of a file.
                 let file = words.next().filter(|word| !word.starts_with("--"));
                 let place = match option.as_str() {
                     "--engine-hours" => &mut arguments.engine_hours,
                     "--memory" => &mut arguments.memory,
+                    "--navigation-data" => &mut arguments.navigation_data,
                     _ => &mut arguments.user_waypoints,
                 };
                 *place = Some(file.ok_or(UsageError::File(option))?.into());
