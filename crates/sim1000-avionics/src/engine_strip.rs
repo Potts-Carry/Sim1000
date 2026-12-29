@@ -129,7 +129,7 @@ impl Counted {
             let flown = Flown {
                 courses,
                 is_reckoning: self.plan.is_reckoning(),
-                arrives: arrival::reached(&self.plan, here, self.setup.arrival),
+                arrival: arrival::nearness(&self.plan, here, self.setup.arrival),
                 turns_steeply: turn_ahead::is_steep(&self.plan, &ground.either()),
                 north: self.setup.units.north,
             };

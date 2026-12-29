@@ -5,7 +5,6 @@
 use core::time::Duration;
 
 use avionics_base::earth::{LatLon, wrap_180};
-use avionics_base::memory::Ident;
 use avionics_base::readings::{
     AirData, Attitude, Failure, Heading, NavSignal, Position, Reading, Readings, State,
     Transponder, UnitKind,
@@ -13,6 +12,7 @@ use avionics_base::readings::{
 use avionics_base::time::Time;
 
 use super::{About, Localizer, SystemMessages};
+use crate::arrival::Nearness;
 use crate::engine_strip::is_silent as interface_is_silent;
 use crate::integrity;
 use crate::messages::Notice;
@@ -86,8 +86,8 @@ pub(crate) struct Flown {
     pub(crate) courses: Option<[u16; 2]>,
     /// Whether the place is reckoned, because no satellites tell it.
     pub(crate) is_reckoning: bool,
-    /// The end of the flight, once it is as near as the crew has set.
-    pub(crate) arrives: Option<Ident>,
+    /// How near the end of the flight is.
+    pub(crate) arrival: Nearness,
     /// Whether a steep turn is seconds ahead.
     pub(crate) turns_steeply: bool,
     /// From which north the directions count.
@@ -252,7 +252,7 @@ impl<'a> Heard<'a> {
             About::PathFailed => self.has_silent_unit(),
             About::NotMagnetic => !self.was_magnetic,
             About::SteepTurn => self.flown.turns_steeply,
-            About::Arrival => self.flown.arrives.is_some(),
+            About::Arrival => matches!(self.flown.arrival, Nearness::Reached(_)),
         }
     }
 }
@@ -278,9 +278,13 @@ impl SystemMessages {
         // What the crew chooses itself needs no message.
         self.was_magnetic |= flown.north == North::Magnetic;
         let heard = Heard::new(now, readings, self.known, (flown, self.was_magnetic));
+        let arrives = match flown.arrival {
+            Nearness::Reached(ident) => Some(ident),
+            Nearness::Far | Nearness::Unknown => None,
+        };
         // The end of another flight is reached anew.
-        let is_another = flown.arrives.is_some() && self.arrived != flown.arrives;
-        self.arrived = flown.arrives.or(self.arrived);
+        let is_another = arrives.is_some() && self.arrived != arrives;
+        self.arrived = arrives.or(self.arrived);
         let [first, second] = &mut self.localizers;
         let entries = self.held.iter_mut().zip(&mut self.notices);
         for (about, (held, notice)) in About::ALL.into_iter().zip(entries) {
@@ -289,7 +293,9 @@ impl SystemMessages {
                 About::SteepTurn | About::Arrival => Duration::ZERO,
                 _ => SETTLED,
             };
-            let holds = heard.holds(about);
+            // A position that is lost for a while is no reason to say again that the end is reached.
+            let is_open = about == About::Arrival && flown.arrival == Nearness::Unknown;
+            let holds = heard.holds(about) || (is_open && held.is_some());
             let has_held = |held: Option<Duration>| held.is_some_and(|held| held >= after);
             *held = held.filter(|_| about != About::Arrival || !is_another);
             let had_come = has_held(*held);
