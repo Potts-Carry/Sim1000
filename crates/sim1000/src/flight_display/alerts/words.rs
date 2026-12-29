@@ -52,6 +52,10 @@ fn system(message: &SystemMessage, north: North) -> [String; 2] {
         ],
         About::TransponderTests => ["XPDR1 TEST MODE", "Transponder: Test mode active."],
         About::PathFailed => ["FAILED PATH", "A data path has failed."],
+        About::NotMagnetic => [
+            "NON-MAGNETIC UNITS",
+            "Non-magnetic NAV ANGLE display units are active.",
+        ],
         About::Arrival => {
             let waypoint = message.waypoint;
             let waypoint = waypoint.map_or_else(|| "____".to_owned(), |is| is.to_string());

@@ -129,6 +129,7 @@ impl Counted {
                 courses,
                 is_reckoning: self.plan.is_reckoning(),
                 arrives: arrival::reached(&self.plan, here, self.setup.arrival),
+                north: self.setup.units.north,
             };
             system.follow([last, now], readings, flown);
             system.hear(&self.faults.and(faults::reported(readings, now)));

@@ -40,16 +40,16 @@ const BAR: Bar = Bar {
 
 const BELOW: Rgba8 = Rgba8::rgb(127, 128, 123);
 
-/// What a message says behind its head, broken between two words where this room in the first row is full. The
+/// What a message says behind its head, broken `behind` one of these where this room in the first row is full. The
 /// second row takes the rest.
-fn broken(canvas: &mut Canvas<'_>, words: &str, room: f32) -> Vec<String> {
+fn broken(canvas: &mut Canvas<'_>, words: &str, room: f32, behind: &[char]) -> Vec<String> {
     let mut rows = Vec::new();
-    let mut row = String::from("  -");
-    for word in words.split(' ') {
-        let longer = format!("{row} {word}");
-        if rows.is_empty() && canvas.width(WORDS, &longer) > room {
-            rows.push(row);
-            row = word.to_owned();
+    let mut row = String::from("  - ");
+    for part in words.split_inclusive(behind) {
+        let longer = format!("{row}{part}");
+        if rows.is_empty() && canvas.width(WORDS, longer.trim_end()) > room {
+            rows.push(row.trim_end().to_owned());
+            row = part.to_owned();
         } else {
             row = longer;
         }
@@ -70,10 +70,16 @@ impl Message {
     fn new(canvas: &mut Canvas<'_>, [head, words]: [String; 2]) -> Self {
         let wide = canvas.width(WORDS, &head);
         let room = RIGHT - LEFT;
-        let mut rows = broken(canvas, &words, room - wide);
-        let is_too_long = |row: &String| canvas.width(WORDS, row) > room;
-        if rows.get(1).is_some_and(is_too_long) {
-            rows = broken(canvas, &words, (room - wide) / CLOSER);
+        let mut rows = broken(canvas, &words, room - wide, &[' ']);
+        // Closer letters make room for all messages but one, whose head and whose first word are long.
+        for behind in [&[' '][..], &[' ', '-']] {
+            if rows
+                .last()
+                .is_none_or(|row| canvas.width(WORDS, row) <= room)
+            {
+                break;
+            }
+            rows = broken(canvas, &words, (room - wide) / CLOSER, behind);
         }
         Self { head, wide, rows }
     }

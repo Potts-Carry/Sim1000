@@ -54,6 +54,8 @@ pub enum About {
     TransponderTests,
     /// A unit is no longer heard.
     PathFailed,
+    /// The directions have counted from true north ever since the power came.
+    NotMagnetic,
     /// The end of the flight is as near as the crew has set.
     Arrival,
 }
@@ -61,7 +63,7 @@ pub enum About {
 impl About {
     /// Each of them, in the order of the window. The guide says that they have an order by weight, and not
     /// which. Basis: assumed, requirement ANN-344.
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::Magnetometer,
         Self::TooFarNorthOrSouth,
         Self::NoAirspeed,
@@ -82,6 +84,7 @@ impl About {
         Self::NoPositionSent,
         Self::TransponderTests,
         Self::PathFailed,
+        Self::NotMagnetic,
         Self::Arrival,
     ];
 
@@ -141,6 +144,8 @@ pub(crate) struct SystemMessages {
     localizers: [Option<Localizer>; 2],
     /// The end of the flight that was reached last.
     arrived: Option<Ident>,
+    /// Whether the directions have counted from magnetic north since the power came.
+    was_magnetic: bool,
     known: causes::Known,
     /// The faults that the units reported the last time.
     reported: Faults,

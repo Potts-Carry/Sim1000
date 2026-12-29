@@ -19,6 +19,7 @@ use crate::messages::Notice;
 use crate::navigation_source::{heard, radio};
 use crate::radios::Which;
 use crate::reach;
+use crate::setup::North;
 use crate::unit::{once_round, told, true_airspeed};
 
 /// A cause that lasts no longer makes no message: a unit that falls silent has no value first and has failed
@@ -87,6 +88,8 @@ pub(crate) struct Flown {
     pub(crate) is_reckoning: bool,
     /// The end of the flight, once it is as near as the crew has set.
     pub(crate) arrives: Option<Ident>,
+    /// From which north the directions count.
+    pub(crate) north: North,
 }
 
 /// What the units say at one moment.
@@ -100,10 +103,17 @@ struct Heard<'a> {
     position: Position,
     transponder: Transponder,
     flown: Flown,
+    /// Whether the directions have counted from magnetic north since the power came.
+    was_magnetic: bool,
 }
 
 impl<'a> Heard<'a> {
-    fn new(now: Time, readings: &'a Readings<'a>, known: Known, flown: Flown) -> Self {
+    fn new(
+        now: Time,
+        readings: &'a Readings<'a>,
+        known: Known,
+        (flown, was_magnetic): (Flown, bool),
+    ) -> Self {
         Self {
             now,
             readings,
@@ -114,6 +124,7 @@ impl<'a> Heard<'a> {
             position: told(readings.position, UnitKind::SatelliteReceiver, 1, now),
             transponder: told(readings.transponders, UnitKind::Transponder, 1, now),
             flown,
+            was_magnetic,
         }
     }
 
@@ -237,6 +248,7 @@ impl<'a> Heard<'a> {
             About::NoPositionSent => is_on(self.transponder.is_on) && self.has_no_position(),
             About::TransponderTests => is_on(self.transponder.testing),
             About::PathFailed => self.has_silent_unit(),
+            About::NotMagnetic => !self.was_magnetic,
             About::Arrival => self.flown.arrives.is_some(),
         }
     }
@@ -260,7 +272,9 @@ impl SystemMessages {
     /// Goes on from the instant `last` to `now`, with what the deck knows itself.
     pub(crate) fn follow(&mut self, [last, now]: [Time; 2], readings: &Readings<'_>, flown: Flown) {
         let passed = now.since(last).unwrap_or_default();
-        let heard = Heard::new(now, readings, self.known, flown);
+        // What the crew chooses itself needs no message.
+        self.was_magnetic |= flown.north == North::Magnetic;
+        let heard = Heard::new(now, readings, self.known, (flown, self.was_magnetic));
         // The end of another flight is reached anew.
         let is_another = flown.arrives.is_some() && self.arrived != flown.arrives;
         self.arrived = flown.arrives.or(self.arrived);
