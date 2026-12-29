@@ -170,6 +170,26 @@ fn a_window_that_is_opened_takes_the_knob_and_gives_it_back() {
     assert_eq!(flight.codes(), [0o4522]);
 }
 
+/// The key Code takes the knob from a window that is open already, and so that can be closed meanwhile.
+///
+/// [2: CNS-201 limit]
+#[test]
+fn a_code_goes_on_when_the_window_behind_it_is_closed() {
+    for key in [Act::FlightPlan, Act::DirectTo, Act::Softkey(ALERTS)] {
+        let mut flight = Flight::new();
+        flight.does(key);
+        flight.digits(&[]);
+        flight.does(Act::SmallFms(1));
+        let begun = ([4, 6, 9, 9], Some(Pair::First));
+        assert_eq!(flight.entry(), begun, "{key:?}");
+        flight.does(key);
+        assert!(!flight.has_plan());
+        assert_eq!(flight.entry(), begun, "{key:?}");
+        flight.does(Act::SmallFms(1));
+        assert_eq!(flight.shows(), [4, 7, 9, 9], "{key:?}");
+    }
+}
+
 /// [2: CNS-125] [2: CNS-197] [2: CNS-201]
 #[test]
 fn the_digits_stay_while_the_knob_is_turned_and_leaving_them_ends_the_code() {
