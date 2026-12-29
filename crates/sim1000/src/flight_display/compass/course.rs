@@ -10,7 +10,7 @@
 //! What stands there while the plan stays on its leg is measured in #fig-2-16 and #fig-2-30.
 
 use sim_glass::{Align, Canvas, FaceId, Point, Rect, Rgba8, Text, pt};
-use sim1000_avionics::flight_plan::{Held, Phase};
+use sim1000_avionics::flight_plan::{Approach, Held, Phase};
 use sim1000_avionics::navigation_source::{Course, Deviation, Leads, Source};
 use sim1000_avionics::radios::Which;
 
@@ -80,6 +80,15 @@ pub(super) fn named(canvas: &mut Canvas<'_>, course: &Course) {
         Phase::Departure => "DPRT",
         Phase::Terminal => "TERM",
         Phase::Enroute => "ENR",
+        Phase::Approach(level) => match level {
+            Approach::Lnav => "LNAV",
+            Approach::LnavPlusV => "LNAV+V",
+            Approach::Visual => "VISUAL",
+            Approach::LnavVnav => "L/VNAV",
+            Approach::Lp => "LP",
+            Approach::LpPlusV => "LP+V",
+            Approach::Lpv => "LPV",
+        },
         Phase::MissedApproach => "MAPR",
     });
     if let Some(phase) = phase {

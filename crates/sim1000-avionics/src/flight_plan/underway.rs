@@ -5,6 +5,7 @@
 use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::laws;
 use avionics_base::legs::{Moving, Pace, Path, Turning, Wind};
+use avionics_base::navdata::NavDb;
 use avionics_base::readings::{Bearing, Degrees, Feet, Knots, Readings, UnitKind};
 use avionics_base::time::Time;
 use avionics_systems::selected::SelectedHeading;
@@ -46,38 +47,52 @@ impl Turns {
 }
 
 impl FlightPlan {
-    /// Goes on to the next leg where the one that is flown is over. `altitude` is what the altimeter
-    /// shows. Without a place, or a direction in which the aircraft moves, nothing is over; a place alone tells
-    /// the phase of the flight.
-    pub(crate) fn follow(&mut self, now: Time, readings: &Readings<'_>, altitude: Option<Feet>) {
+    /// Goes on to the next leg where the one that is flown is over, with what the `database` has of an
+    /// approach. `altitude` is what the altimeter shows. Without a place, or a direction in which the aircraft
+    /// moves, nothing is over; a place alone tells the phase of the flight.
+    pub(crate) fn follow(
+        &mut self,
+        now: Time,
+        readings: &Readings<'_>,
+        altitude: Option<Feet>,
+        database: &dyn NavDb,
+    ) {
+        self.follow_approach(database);
         let moving = moving(now, readings, altitude, &self.turns);
         let east = variation(readings, now).valid();
         self.seen = moving.map(|moving| Seen { moving, east });
         match moving {
             Some(moving) => self.go_on(&moving),
-            None => self.phase = self.phase_at(here(readings, now)),
+            None => self.phase = self.phase_at(here(readings, now), None),
         }
     }
 
-    /// Goes on along the plan, and brings the phase of the flight and the scale of the bar to where the aircraft
-    /// is. That is for the place where it really is: the scale changes with the way that was flown.
+    /// Goes on along the plan, and brings the phase of the flight and the scale of the bar to where the
+    /// aircraft is. That is for the place where it really is: the scale changes with the way that was flown.
     pub(super) fn go_on(&mut self, moving: &Moving) {
         let _outcome = self.navigation.step(moving);
-        // Assumed: on an approach the scale is that near an airport until its own is here.
-        self.phase = self.phase_at(Some(moving.at));
+        self.phase = self.phase_at(Some(moving.at), Some(moving.track_deg));
+        self.begin_approach(matches!(self.phase, Some(Phase::Approach(_))));
         let phase = self.phase.unwrap_or(Phase::Terminal);
-        let scale = CourseScale::next(self.scale, moving.at, phase);
+        let on_final = self.final_course();
+        let full_nm = match (phase, on_final) {
+            (Phase::Approach(_), Some((_, course))) => course.full_nm(moving.at),
+            _ => phase.full_nm(),
+        };
+        let scale = CourseScale::next(self.scale, moving.at, phase, full_nm);
         self.scale = self.navigation.active().map(|_| scale);
     }
 
-    /// The phase of the flight with the aircraft `at` this place. While none is known the last one stays, as in
-    /// 02177-03b#tab-1-1 and #fig-5-83. Without a leg the flight is enroute, and so it is assumed to be until a
-    /// place says otherwise.
-    pub(super) fn phase_at(&self, at: Option<LatLon>) -> Option<Phase> {
+    /// The phase of the flight with the aircraft `at` this place on this true track. While no place is known
+    /// the last one stays, as in 02177-03b#tab-1-1 and #fig-5-83. Without a leg the flight is enroute, and so
+    /// it is assumed to be until a place says otherwise.
+    pub(super) fn phase_at(&self, at: Option<LatLon>, track_deg: Option<f64>) -> Option<Phase> {
         if self.navigation.active().is_none() {
             return Some(Phase::Enroute);
         }
-        at.map_or(self.phase, |at| Phase::of(&self.navigation, at))
+        at.map_or(self.phase, |at| {
+            Phase::of(&self.navigation, at, || self.approach_at(at, track_deg))
+        })
     }
 
     /// The course along the active leg with the aircraft `at` this place, where magnetic north lies `east` of
@@ -106,7 +121,7 @@ impl FlightPlan {
                 }
             }),
             across_nm,
-            phase: self.phase_at(at),
+            phase: self.phase_at(at, None),
             is_heading: matches!(path, Path::Heading { .. }),
             held: self.held(),
             ..Course::default()
@@ -150,7 +165,7 @@ pub(crate) fn moving(
             turning: turns.planned,
         },
         // The line that halves the turn ends a leg, however far from the point it is crossed.
-        // Basis: 190-02177-03 Rev B, appendix D, page 553.
+        // Basis: ADD-293.
         near_nm: f64::INFINITY,
     })
 }

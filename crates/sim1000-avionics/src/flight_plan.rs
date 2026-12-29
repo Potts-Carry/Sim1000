@@ -17,11 +17,13 @@ use avionics_plan::{
 
 use crate::temperature_compensation::{DestinationAir, EnteredTemperature};
 
+mod approach;
 mod direct;
 pub(crate) mod held;
 pub(crate) mod phases;
 pub(crate) mod underway;
 
+pub use approach::Approach;
 pub(crate) use direct::Destination;
 pub use held::Held;
 pub use phases::Phase;
@@ -87,7 +89,7 @@ pub(crate) struct FlightPlan {
     pub(crate) turns: Turns,
     /// The scale of the deviation, once the plan has been flown.
     scale: Option<phases::CourseScale>,
-    /// The phase of the flight where its place was known last. None is one that is not here yet.
+    /// The phase of the flight where its place was known last. None: it was never known on this leg.
     phase: Option<phases::Phase>,
     /// The aircraft at the last step. None without a place, or a direction in which it moves.
     seen: Option<held::Seen>,
@@ -95,6 +97,8 @@ pub(crate) struct FlightPlan {
     selected: Option<u16>,
     /// What the crew has entered of the air at its end.
     entered: EnteredTemperature,
+    /// What is kept of the approach in it.
+    approach: approach::OnApproach,
 }
 
 impl Default for FlightPlan {
@@ -116,6 +120,7 @@ impl FlightPlan {
         seen: None,
         selected: None,
         entered: EnteredTemperature::NONE,
+        approach: approach::OnApproach::NONE,
     };
 
     pub(crate) const fn navigation(&self) -> &Navigation {
@@ -180,6 +185,9 @@ impl FlightPlan {
                 | PlanCommand::DirectTo { .. }
                 | PlanCommand::DirectToPoint { .. }
         );
+        if begins_a_leg {
+            self.approach.begin_anew();
+        }
         if is_turned || begins_a_leg || outcome.active_changed {
             self.take_up();
         }
@@ -238,7 +246,7 @@ impl FlightPlan {
     /// Without a leg nothing stays of what belonged to the last one, so that it does not go over to another
     /// plan while no place is known.
     fn settle(&mut self, at: Option<LatLon>) {
-        self.phase = self.phase_at(at);
+        self.phase = self.phase_at(at, None);
         self.scale = self.scale.filter(|_| self.navigation.active().is_some());
     }
 }

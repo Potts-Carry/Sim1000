@@ -2,15 +2,15 @@
 // Copyright (C) 2026 Fang Luo
 //! The phase of a flight along the plan, and the scale of the deviation that belongs to it.
 //!
-//! Not here yet: the phases on an approach, the oceanic one, a scale that the crew chooses, and that the
-//! phase is amber under cautionary conditions.
+//! Not here yet: the oceanic one, a scale that the crew chooses, and that the phase is amber under cautionary
+//! conditions.
 
 use avionics_base::earth::{LatLon, wrap_180};
-use avionics_base::legs::{Code, Path};
+use avionics_base::legs::{Code, Flown, Path, Segment};
 use avionics_base::navdata::FixRole;
 use avionics_plan::{FlightPhase, Part, PhaseReach, PlanLeg, TerminalAirports};
 
-use super::Navigation;
+use super::{Approach, Navigation};
 
 /// The phase of the flight.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -21,37 +21,42 @@ pub enum Phase {
     Terminal,
     /// Between the two.
     Enroute,
+    /// On the final course of an approach, or near it.
+    Approach(Approach),
     /// Straight on along a missed approach.
     MissedApproach,
 }
 
 impl Phase {
-    /// The one of a flight along the plan with the aircraft `at` this place. None for one that is not here
-    /// yet, and without a leg that is flown.
-    pub(super) fn of(navigation: &Navigation, at: LatLon) -> Option<Self> {
-        match navigation.phase(at, &REACH)? {
-            FlightPhase::Terminal if departs_straight(navigation) => Some(Self::Departure),
-            FlightPhase::MissedApproach if misses_straight(navigation) => {
-                Some(Self::MissedApproach)
-            }
-            FlightPhase::Terminal | FlightPhase::MissedApproach => Some(Self::Terminal),
-            FlightPhase::Enroute => Some(Self::Enroute),
-            FlightPhase::Approach => None,
-        }
+    /// The one of a flight along the plan with the aircraft `at` this place, on the `approach` that there is
+    /// for it there. None without a leg that is flown.
+    pub(super) fn of(
+        navigation: &Navigation,
+        at: LatLon,
+        approach: impl FnOnce() -> Option<Approach>,
+    ) -> Option<Self> {
+        Some(match navigation.phase(at, &REACH)? {
+            FlightPhase::Terminal if departs_straight(navigation) => Self::Departure,
+            FlightPhase::MissedApproach if misses_straight(navigation) => Self::MissedApproach,
+            FlightPhase::Terminal | FlightPhase::MissedApproach => Self::Terminal,
+            FlightPhase::Enroute => Self::Enroute,
+            FlightPhase::Approach => approach().map_or(Self::Terminal, Self::Approach),
+        })
     }
 
-    /// The deviation at the second dot, nautical miles: 02177-03b#tab-2-3.
-    const fn full_nm(self) -> f64 {
+    /// The deviation at the second dot, nautical miles: 02177-03b#tab-2-3. That of an approach is this one where
+    /// it begins, and its final course says how it goes on.
+    pub(super) const fn full_nm(self) -> f64 {
         match self {
             Self::Departure | Self::MissedApproach => 0.3,
-            Self::Terminal => WIDE_NM,
+            Self::Terminal | Self::Approach(_) => WIDE_NM,
             Self::Enroute => 2.0,
         }
     }
 }
 
-/// The scale is narrower than this only at the beginning of a procedure, where it changes at once.
-const WIDE_NM: f64 = 1.0;
+/// The scale is narrower than this only on an approach and at the beginning of a procedure.
+pub(super) const WIDE_NM: f64 = 1.0;
 /// A leg is aligned with a course up to so many degrees. Basis: assumed.
 const ALIGNED_DEG: f64 = 3.0;
 /// The kinds of leg that belong to the narrow scale at the beginning of a procedure:
@@ -87,16 +92,26 @@ fn departs_straight(navigation: &Navigation) -> bool {
         && course.is_some_and(|course| is_straight(navigation, places.start, course))
 }
 
-/// Whether the flight goes on straight along the final course.
+/// Whether the flight goes on straight along the final course, and has not begun to turn away from it.
 fn misses_straight(navigation: &Navigation) -> bool {
     let plan = navigation.plan();
     let mut legs = plan.legs().iter().zip(plan.figures());
     let to_the_point = legs.find(|(leg, _)| leg.role() == FixRole::MissedApproachPoint);
     let course = to_the_point.and_then(|(_, figures)| figures.course_deg);
     let first = plan.legs().iter().position(|leg| leg.role().is_missed());
-    first
+    let is_aligned = first
         .zip(course)
-        .is_some_and(|(first, course)| is_straight(navigation, first, course))
+        .is_some_and(|(first, course)| is_straight(navigation, first, course));
+    is_aligned && !is_turning_away(navigation)
+}
+
+/// Whether the aircraft is in a turn along the active leg that leads away from its course.
+fn is_turning_away(navigation: &Navigation) -> bool {
+    let piece = navigation.flown().and_then(Flown::piece);
+    piece.is_some_and(|piece| match piece {
+        Segment::Arc { sweep_deg, .. } => sweep_deg.abs() > ALIGNED_DEG,
+        Segment::Line { .. } => false,
+    })
 }
 
 /// Whether all legs from the `first` to the active one keep to this course, those before the active one end
@@ -138,8 +153,9 @@ pub(super) const REACH: PhaseReach = PhaseReach {
     inside_final_fix: true,
 };
 
-/// The scale. From two miles to one, or back, it goes over along the way, while the aircraft flies one mile.
-/// To the narrow one of a procedure, and from there, it goes at once.
+/// The scale. From two miles to one, or back, it goes over along the way, while the aircraft flies one mile. As
+/// fast it narrows on an approach that is joined late, so that the bar does not jump: PFD-290. To that of
+/// another procedure, and to a wider one from there, it goes at once.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct CourseScale {
     at: LatLon,
@@ -148,11 +164,14 @@ pub(crate) struct CourseScale {
 }
 
 impl CourseScale {
-    /// The scale with the aircraft `at` this place, where it was `before` until now. A first one is that of
-    /// its phase.
-    pub(super) fn next(before: Option<Self>, at: LatLon, phase: Phase) -> Self {
-        let to = phase.full_nm();
-        let goes_over = |before: &Self| before.full_nm >= WIDE_NM && to >= WIDE_NM;
+    /// The scale with the aircraft `at` this place in this phase, where it was `before` until now and has to
+    /// come `to` so many nautical miles.
+    pub(super) fn next(before: Option<Self>, at: LatLon, phase: Phase, to: f64) -> Self {
+        let is_approach = matches!(phase, Phase::Approach(_));
+        let goes_over = |before: &Self| {
+            let is_wide = before.full_nm >= WIDE_NM && to >= WIDE_NM;
+            is_wide || (is_approach && to < before.full_nm)
+        };
         let full_nm = before.filter(goes_over).map_or(to, |before| {
             let flown_nm = before.at.distance_nm(at);
             before.full_nm + (to - before.full_nm).min(flown_nm).max(-flown_nm)
