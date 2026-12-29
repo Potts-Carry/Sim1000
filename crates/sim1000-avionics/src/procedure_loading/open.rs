@@ -20,6 +20,9 @@ pub(crate) struct Loading {
     pub(super) kind: ProcedureKind,
     /// The number with which the stored plan was opened that it is for. None: it is for the plan that is flown.
     stored: Option<u32>,
+    /// It is for no plan: the procedures of the airport are only looked at.
+    pub(super) is_viewed: bool,
+    pub(super) has_cursor: bool,
     pub(super) cursor: Cursor,
     pub(super) search: Search,
     pub(super) airport: Option<Found>,
@@ -78,9 +81,16 @@ impl Loading {
             database.airport(&point.ident, take).ok();
             Waypoint::of_the_database(&known.unwrap_or(point), database)
         });
+        Self::at(kind, airport)
+    }
+
+    /// The page with this `airport`, of which nothing is chosen yet.
+    pub(super) fn at(kind: ProcedureKind, airport: Option<Waypoint>) -> Self {
         Self {
             kind,
             stored: None,
+            is_viewed: false,
+            has_cursor: true,
             cursor: Cursor::Airport,
             search: Search::whole(airport.map(|airport| airport.ident)),
             airport: airport.map(Found::alone),
@@ -104,6 +114,11 @@ impl Loading {
     /// For which stored plan it is. None: for the one that is flown.
     pub(crate) const fn stored(&self) -> Option<u32> {
         self.stored
+    }
+
+    /// Whether something can be loaded into the plan that is flown.
+    pub(crate) const fn is_flown(&self) -> bool {
+        self.stored.is_none() && !self.is_viewed
     }
 
     /// What is chosen on it.
@@ -130,6 +145,8 @@ impl Loading {
         let minimum = in_force.map(|in_force| self.page_minimum(plan, in_force, zero_ft));
         LoadingPage {
             kind: self.kind,
+            is_viewed: self.is_viewed,
+            has_cursor: self.has_cursor,
             cursor: self.cursor,
             is_dark: is_dark && is_entering,
             search: self.search,

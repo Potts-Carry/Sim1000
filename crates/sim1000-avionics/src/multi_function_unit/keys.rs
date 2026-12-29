@@ -77,7 +77,7 @@ impl MultiFunctionUnit {
         if let Some(title) = Part::title_of(key.label) {
             self.open(self.titled(title)?, now)?;
         }
-        Ok(())
+        self.open(self.led_by(key.label)?, now)
     }
 
     /// What the key for a leg asks: whether to fly the one at the cursor. None where the plan does not allow that.
@@ -125,6 +125,7 @@ impl MultiFunctionUnit {
                 KeyState::Ready
             }
             (ACTIVATE_KEY, _) if self.activation(navigation).is_some() => KeyState::Ready,
+            (label, _) if self.leads(label) => KeyState::Ready,
             (label, _) if Part::title_of(label) == Some(self.shown.title) => KeyState::On,
             (label, _) if Part::title_of(label).is_some() => KeyState::Ready,
             _ => KeyState::Unavailable,

@@ -75,7 +75,12 @@ impl MultiFunctionFace {
         let edges = [ground, title, navigation, talking, softkeys, engine];
         let over = match &shown.key {
             Some(KeyWindow::Loading(page)) => {
-                [loading(buffers, page, shown.units.north)?, Vec::new()]
+                let over = if page.is_viewed {
+                    windows(buffers, shown)?
+                } else {
+                    Vec::new()
+                };
+                [loading(buffers, page, shown.units.north)?, over]
             }
             _ => [page(buffers, shown)?, windows(buffers, shown)?],
         };

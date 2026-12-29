@@ -19,6 +19,7 @@ const STATUS: &str = "Aux - System Status";
 const TRIP: &str = "Aux - Trip Planning";
 
 /// Pages of the multi-function display with keys of their own beside those of the navigation map.
+const AIRPORT: &str = "WPT - Airport Information";
 const NEAREST_AIRPORTS: &str = "NRST - Nearest Airports";
 const NEAREST_VOR: &str = "NRST - Nearest VOR";
 const FLIGHT_PLAN: &str = "FPL - Active Flight Plan";
@@ -26,10 +27,11 @@ const CATALOGUE: &str = "FPL - Flight Plan Catalog";
 const STORED: &str = "FPL - Stored Flight Plan";
 
 /// Where a strip of softkeys can be seen.
-const PLACES: [(Display, &str); 11] = [
+const PLACES: [(Display, &str); 12] = [
     (Display::Flight, NORMAL),
     (Display::Flight, REVERSION),
     (Display::MultiFunction, NAVIGATION_MAP),
+    (Display::MultiFunction, AIRPORT),
     (Display::MultiFunction, NEAREST_AIRPORTS),
     (Display::MultiFunction, NEAREST_VOR),
     (Display::MultiFunction, TRIP),

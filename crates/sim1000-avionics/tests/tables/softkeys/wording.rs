@@ -6,14 +6,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use sim1000_avionics::softkeys::{Display, Key, Kind, REVERSION, TOP};
 
 use super::{
-    CATALOGUE, FLIGHT_PLAN, NAVIGATION_MAP, NEAREST_AIRPORTS, NEAREST_VOR, SETUP, STATUS, STORED,
-    TRIP, all, cited, place,
+    AIRPORT, CATALOGUE, FLIGHT_PLAN, NAVIGATION_MAP, NEAREST_AIRPORTS, NEAREST_VOR, SETUP, STATUS,
+    STORED, TRIP, all, cited, place,
 };
 use crate::requirements::rows;
 use crate::words::Words;
 
 /// Labels that a key shows for a time, or that another part of the originals writes otherwise.
-const OTHER_NAMES: [(&str, &str); 9] = [
+const OTHER_NAMES: [(&str, &str); 10] = [
     ("OBS", "SUSP"),
     ("Alerts", "WARNING"),
     ("Alerts", "CAUTION"),
@@ -23,6 +23,7 @@ const OTHER_NAMES: [(&str, &str); 9] = [
     ("CAS Down", "CAS Dn"),
     ("Fit WDTH", "Fit WIDTH"),
     ("ADF/DME", "ADF, DME"),
+    ("Info 1", "Info"),
 ];
 
 fn plain(text: &str) -> String {
@@ -104,7 +105,14 @@ fn says_slot(text: &str, key: &Key<'_>) -> bool {
             && key.slot.checked_sub(1) == Some(digit)
             && says(&plain(text), "0 to 7 (slots 1 to 8)");
     }
-    slots(text, key.label).contains(&key.slot)
+    names_of(key).any(|name| slots(text, name).contains(&key.slot))
+}
+
+/// The label of a key, and what else it is called.
+fn names_of<'a>(key: &Key<'a>) -> impl Iterator<Item = &'a str> + use<'a> {
+    let label = key.label;
+    let others = OTHER_NAMES.iter().filter(move |(its, _)| *its == label);
+    others.map(|(_, name)| *name).chain([label])
 }
 
 fn says_level(text: &str, key: &Key<'_>) -> bool {
@@ -121,7 +129,9 @@ fn says_level(text: &str, key: &Key<'_>) -> bool {
                 Some(NEAREST_VOR) => "Top level of the nearest VOR page",
                 Some(FLIGHT_PLAN) => "Top level of the active flight plan page",
                 // Their requirements name no level, for each has this one alone.
-                Some(SETUP | STATUS | TRIP | CATALOGUE | STORED) => return text.is_empty(),
+                Some(SETUP | STATUS | AIRPORT | TRIP | CATALOGUE | STORED) => {
+                    return text.is_empty();
+                }
                 Some(_) => return false,
             };
             says(text, level)
@@ -262,10 +272,9 @@ fn each_cited_requirement_names_the_key() {
     for key in all() {
         for row in cited(&key, &table) {
             let text = plain(&words.ours(&row.text));
-            let other = OTHER_NAMES.iter().filter(|(label, _)| *label == key.label);
-            let mut names = other.map(|(_, name)| *name).chain([key.label]);
             let digit = key.label.parse::<u8>().is_ok();
-            let named = names.any(|name| says(&text, name)) || digit && text.contains("ode");
+            let named =
+                names_of(&key).any(|name| says(&text, name)) || digit && text.contains("ode");
             assert!(named, "{}: {}", place(&key), row.text);
         }
     }

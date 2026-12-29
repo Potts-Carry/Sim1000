@@ -156,6 +156,18 @@ impl MultiFunctionUnit {
         act: Act,
         given: Given<'_>,
         counted: &mut Counted,
+        stored: Option<&mut StoredPlans>,
+    ) -> Result<(), DeckError> {
+        let went = self.work_hand(act, given, counted, stored);
+        self.view_procedures(given, counted);
+        went
+    }
+
+    fn work_hand(
+        &mut self,
+        act: Act,
+        given: Given<'_>,
+        counted: &mut Counted,
         mut stored: Option<&mut StoredPlans>,
     ) -> Result<(), DeckError> {
         let now = given.now;
@@ -172,6 +184,7 @@ impl MultiFunctionUnit {
         if self.work_load(act, now)
             || self.work_procedures(act, given, counted, stored.as_deref_mut())?
             || self.work_direct(act, given, counted, stored.as_deref_mut())
+            || self.work_viewed(act, given, counted)?
         {
             return Ok(());
         }
@@ -326,7 +339,12 @@ impl MultiFunctionUnit {
         let north = counted.setup.units.north;
         self.waypoints
             .follow(self.shown.title, given, &counted.plan, north);
-        self.shown.waypoint = self.waypoints.page(given, &counted.plan, north);
+        let waypoint = || self.waypoints.page(given, &counted.plan, north);
+        self.shown.waypoint = if self.has_procedures() {
+            None
+        } else {
+            waypoint()
+        };
         self.nearest.follow(self.shown.title, given, counted);
         self.shown.nearest = self.nearest.page(now);
         self.system.follow(given);
@@ -382,3 +400,4 @@ mod stored_page;
 #[cfg(test)]
 mod tests;
 mod trip;
+mod viewed;

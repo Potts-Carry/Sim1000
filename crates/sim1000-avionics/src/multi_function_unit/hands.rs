@@ -307,6 +307,9 @@ impl MultiFunctionUnit {
             let spot = self.plan.spot(navigation);
             let on_ground = is_on_ground(readings, now);
             let is_available = |label: &str| {
+                if self.key.offers(label) {
+                    return true;
+                }
                 if page == USER_POINTS {
                     return self
                         .user

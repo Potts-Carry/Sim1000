@@ -6,6 +6,8 @@
 //! What is highlighted in a list stands in the boxes at once, with the first runway and the first transition of it,
 //! so that there is always a whole procedure of which the legs are shown. Basis: derived from 02177-03b#fig-5-68.
 //!
+//! The pages on which the procedures of an airport are only looked at are the same without the buttons.
+//!
 //! Not here yet: the preview on the map, and an approach chosen by its channel number,
 //! which the database does not tell.
 
@@ -25,6 +27,7 @@ mod confirmed;
 mod minimum;
 mod open;
 mod sequence;
+mod viewed;
 mod work;
 
 pub(crate) use again::again;
@@ -196,7 +199,11 @@ pub struct PageMinimum {
 pub struct LoadingPage {
     /// What is chosen on it.
     pub kind: ProcedureKind,
-    /// Where its cursor stands.
+    /// The procedures of the airport are only looked at. It has no buttons then, and its cursor can be off.
+    pub is_viewed: bool,
+    /// Its cursor is on.
+    pub has_cursor: bool,
+    /// Where that stands.
     pub cursor: Cursor,
     /// The cursor is in the dark half of its flashing, as it is where letters are being entered.
     pub is_dark: bool,

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 //! A made-up flight, for showing the deck where there is no simulator: the same turns and climbs again and again,
-//! with a station to tune to and some waypoints around. Nobody can fly it. Its radios and its transponder do what the crew asks.
+//! with a station to tune to and some waypoints and procedures around. Nobody can fly it. Its radios and its
+//! transponder do what the crew asks.
 
 mod flight;
 mod units;
@@ -24,7 +25,7 @@ use self::world::World;
 use crate::flight::FlightError;
 use crate::simulator::Simulator;
 
-/// The waypoints around it.
+/// The waypoints around it, and the procedures of its airports.
 pub(crate) fn database() -> Database {
     Database::new(World)
 }

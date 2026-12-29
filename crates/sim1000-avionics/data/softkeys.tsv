@@ -1,9 +1,9 @@
-# The softkeys, one on a line: every level of the flight display, and of the multi-function display
-# those of the navigation map page, of that with the active flight plan and of the two with the stored ones, of two
-# with the nearest waypoints, those of the pages for a trip, for the setup and for the state of the system, and the two of every
-# page. Of the two in slot 6 of that one is there: the page says which. That with the sign of the direct-to beside
-# `VNV` in slot 8 of the flight plan is not there yet. Those of the two pages with the stored plans that are for the
-# map or for a card are there and do nothing yet. A slot without a line is blank.
+# The softkeys, one on a line: every level of the flight display, and of the multi-function display those of the
+# navigation map page, of that with an airport, of that with the active flight plan and of the two with the stored
+# ones, of two with the nearest waypoints, those of the pages for a trip, for the setup and for the state of the
+# system, and the two of every page. Of the two in slot 6 of that one is there: the page says which. That with the
+# sign of the direct-to beside `VNV` in slot 8 of the flight plan is not there yet. Those of the two pages with the
+# stored plans that are for the map or for a card are there and do nothing yet. A slot without a line is blank.
 # rows: the requirements that name the key, its own first. display, page, level: where the key is; `-`
 # stands for any. The pages of the flight display are Normal and Reversion, in which either display
 # shows it with the engine strip; those of the multi-function display have the group and the name of
@@ -101,7 +101,7 @@ SYS-213 SYS-444 EIS-002	MFD	-	Top	1	Engine	level	Engine	-	-	-
 SYS-227 MAP-081	MFD	Map - Navigation Map	Top	3	Map Opt	level	Map Opt	-	-	-
 SYS-238 MAP-008 MAP-081 MAP-195 ADD-019 MAP-200	MFD	Map - Navigation Map	Top	10	Detail	choice	-	All/3/2/1	-	-
 SYS-239 SYS-303 MAP-081 ADD-069	MFD	Map - Navigation Map	Top	11	Charts	level	Charts	-	bar	-
-SYS-257 SYS-443 MAP-081 FPL-063 FPL-214 ADD-256 ADD-257 TRP-032	MFD	-	Top	12	Checklist	do	-	-	-	-
+SYS-257 SYS-443 MAP-081 WPT-027 FPL-063 FPL-214 ADD-256 ADD-257 TRP-032	MFD	-	Top	12	Checklist	do	-	-	-	-
 SYS-311	MFD	Aux - System Setup 1/2	Top	6	Setup 1	switch	-	-	bar	-
 SYS-311	MFD	Aux - System Setup 1/2	Top	7	Setup 2	switch	-	-	bar	-
 SYS-330	MFD	Aux - System Setup 1/2	Top	8	Import	do	-	-	-	-
@@ -178,6 +178,14 @@ SYS-247 ADD-113 ADD-118	MFD	Map - Navigation Map	CHRT Opt	7	Minimums	switch	-	-	
 SYS-248 ADD-083 ADD-113 ADD-119	MFD	Map - Navigation Map	CHRT Opt	8	Fit WDTH	do	-	-	-	-
 SYS-249 FPL-069 ADD-084 ADD-113	MFD	Map - Navigation Map	CHRT Opt	9	Full SCN	switch	-	-	bar	-
 SYS-414 ADD-085 ADD-113	MFD	Map - Navigation Map	CHRT Opt	11	Back	level	Charts	-	-	-
+WPT-027	MFD	WPT - Airport Information	Top	3	Map Opt	do	-	-	-	-
+WPT-027	MFD	WPT - Airport Information	Top	4	Chart	do	-	-	-	-
+WPT-027 WPT-017 PRC-013	MFD	WPT - Airport Information	Top	5	Info 1	do	-	-	-	-
+WPT-027 PRC-010	MFD	WPT - Airport Information	Top	6	DP	do	-	-	-	-
+WPT-027 PRC-010	MFD	WPT - Airport Information	Top	7	STAR	do	-	-	-	-
+WPT-027 PRC-010	MFD	WPT - Airport Information	Top	8	APR	do	-	-	-	-
+WPT-027	MFD	WPT - Airport Information	Top	9	WX	do	-	-	-	-
+WPT-027	MFD	WPT - Airport Information	Top	10	NOTAM	do	-	-	-	-
 WPT-046 WPT-111	MFD	NRST - Nearest Airports	Top	5	APT	do	-	-	-	-
 WPT-046 WPT-111	MFD	NRST - Nearest Airports	Top	6	RNWY	do	-	-	-	-
 WPT-046 WPT-111 CNS-084	MFD	NRST - Nearest Airports	Top	7	FREQ	do	-	-	-	-

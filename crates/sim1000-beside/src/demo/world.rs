@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The waypoints of the demonstration, so that there is something to find, to fly to and to make a plan of. All of them
-//! are made up: a real place that is called the same has nothing to do with them.
+//! The waypoints and the procedures of the demonstration, so that there is something to find, to fly to and to make a
+//! plan of. All of them are made up: a real place that is called the same has nothing to do with them.
 
 use std::ops::ControlFlow;
 
@@ -9,10 +9,13 @@ use avionics_base::earth::{FEET_PER_NM, LatLon};
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{
     Airport, AirportFrequency, Count, Found, FrequencyUse, FuelKind, NavDb, NavDbError, NavPoint,
-    PlaceName, PointKind, Region, Runway, RunwayEnd, RunwayLights, RunwaySurface, Site, Usage,
+    PathPoint, PlaceName, PointKind, ProcedureHead, ProcedureLeg, Region, Runway, RunwayEnd,
+    RunwayLights, RunwaySurface, Site, Usage,
 };
 
 use super::units::{LETTERS, STATION, STATION_KHZ};
+
+mod procedures;
 
 /// Where all of it is said to be.
 const REGION: &str = "DEMO";
@@ -224,6 +227,7 @@ fn points() -> impl Iterator<Item = NavPoint> {
         .filter_map(Field::point)
         .chain(station())
         .chain(fixes)
+        .chain(procedures::points())
 }
 
 type Each<'a> = &'a mut dyn FnMut(&NavPoint) -> ControlFlow<()>;
@@ -315,6 +319,35 @@ impl NavDb for World {
         each: Each<'_>,
     ) -> Result<Found, NavDbError> {
         Ok(give(near, most, |point| point.kind == kind, each))
+    }
+
+    fn procedures(
+        &self,
+        ident: &str,
+        most: usize,
+        each: &mut dyn FnMut(&ProcedureHead<'_>) -> ControlFlow<()>,
+    ) -> Result<Found, NavDbError> {
+        let mut count = Count::of(most);
+        for head in procedures::heads(ident) {
+            if count.give(|| each(head)).is_break() {
+                break;
+            }
+        }
+        Ok(count.found())
+    }
+
+    fn procedure(
+        &self,
+        ident: &str,
+        key: &str,
+        transition: Option<&str>,
+        each: &mut dyn FnMut(&ProcedureLeg),
+    ) -> Result<bool, NavDbError> {
+        procedures::give(ident, key, transition, each)
+    }
+
+    fn path_point(&self, ident: &str, key: &str) -> Result<Option<PathPoint>, NavDbError> {
+        Ok(procedures::path_point(ident, key))
     }
 }
 

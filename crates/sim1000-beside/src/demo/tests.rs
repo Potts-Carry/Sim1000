@@ -11,6 +11,8 @@ use sim1000_avionics::unit::Act;
 use sim1000_cockpit::Beside;
 
 use super::*;
+use crate::arguments::Arguments;
+use crate::flight::database_blocking;
 use crate::journal::lost;
 
 /// Flies on for so many seconds, step by step.
@@ -166,4 +168,73 @@ fn the_units_say_what_such_a_flight_brings() {
     let magnetic = new(after.readings().heading[0]).magnetic.valid().unwrap();
     let off = (aircraft.flight.heading_deg - magnetic.0).rem_euclid(360.0);
     assert!((11.0..15.0).contains(&off), "{off}");
+}
+
+/// The departure from the page of the airport nearby, and the others through the window with the options. They are there
+/// unless real data are asked for.
+#[test]
+fn the_crew_loads_one_of_each_kind() {
+    let mut aircraft = Aircraft::new();
+    let arguments = Arguments {
+        demo: true,
+        ..Arguments::default()
+    };
+    let mut beside = Beside::default().with_database(database_blocking(&arguments));
+    fly(&mut aircraft, &mut beside, 1);
+    let mut work = |acts: &[Act]| {
+        for act in acts {
+            let on = Display::MultiFunction;
+            beside.take(Hand { on, act: *act });
+            let turn = |pacer: &mut Pacer, events: &mut Events| aircraft.turn(&STEP, pacer, events);
+            beside.go_on(turn).unwrap();
+        }
+        *beside.right().unwrap().unit.shown()
+    };
+    let shown = work(&[Act::LargeFms(2), Act::Softkey(6)]);
+    assert_eq!(shown.title, "Departure Information");
+    let page = format!("{:?}", shown.loading().unwrap());
+    for name in ["DMHB", "DEMO1", "DEMOF", "DEMOB"] {
+        assert!(page.contains(name), "{name}: {page}");
+    }
+    let plan = format!("{:?}", work(&[Act::Menu, Act::Enter]).plan);
+    assert!(plan.contains("DEMO1") && plan.contains("DEMOF"), "{plan}");
+    // The third option of the window, and then the letters of the airport. Behind the first one stand those of the
+    // nearest airport that begins with it.
+    let options = [
+        Act::Procedures,
+        Act::LargeFms(5),
+        Act::LargeFms(-2),
+        Act::Enter,
+    ];
+    work(&options);
+    let shown = work(&[
+        Act::SmallFms(1),
+        Act::SmallFms(4),
+        Act::LargeFms(2),
+        Act::SmallFms(8),
+        Act::Enter,
+    ]);
+    let page = format!("{:?}", shown.loading().unwrap());
+    for name in ["DMPL", "RNAV 12", "VISUAL 12", "VISUAL 30", "RW12"] {
+        assert!(page.contains(name), "{name}: {page}");
+    }
+    // With its one transition, and with the button before the last.
+    work(&[Act::Enter, Act::SmallFms(1), Act::Enter]);
+    work(&[Act::LargeFms(9), Act::LargeFms(-1), Act::Enter]);
+    // The arrival at the airport where the plan ends now, with what is highlighted.
+    let options = [
+        Act::Procedures,
+        Act::LargeFms(5),
+        Act::LargeFms(-1),
+        Act::Enter,
+    ];
+    work(&options);
+    work(&[Act::Enter, Act::PushFms, Act::LargeFms(9)]);
+    let plan = work(&[Act::Enter]).plan.unwrap();
+    let loaded = plan
+        .procedures
+        .map(|own| own.map(|own| own.title.as_str().to_owned()));
+    let mut loaded: Vec<_> = loaded.into_iter().flatten().collect();
+    loaded.sort();
+    assert_eq!(loaded, ["DEMO1", "DEMO2", "RNAV 12"]);
 }

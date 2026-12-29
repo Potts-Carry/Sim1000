@@ -72,12 +72,14 @@ impl Loading {
     /// Whether the cursor can stand there now.
     fn has(&self, cursor: Cursor, around: &Around<'_>) -> bool {
         let is_chosen = self.selection.is_some();
-        let is_flown = is_chosen && around.is_flown();
+        let is_flown = is_chosen && around.is_flown() && !self.is_viewed;
         let minimum = || self.minimum((around.minimum, around.minimum_of));
         match cursor {
             Cursor::Airport => true,
             Cursor::Title => self.airport.is_some(),
-            Cursor::Runway | Cursor::Transition | Cursor::Sequence | Cursor::Load => is_chosen,
+            Cursor::Runway | Cursor::Transition => is_chosen,
+            Cursor::Sequence => is_chosen,
+            Cursor::Load => is_chosen && !self.is_viewed,
             // Into a stored plan an approach is only loaded: PRC-083.
             Cursor::Minimum | Cursor::Activate => is_flown,
             Cursor::MinimumFeet => is_flown && minimum().is_on(),
@@ -236,7 +238,7 @@ impl Loading {
             let Some(next) = self.beside(true, around) else {
                 return;
             };
-            if next == Cursor::Sequence {
+            if next == Cursor::Sequence && !self.is_viewed {
                 self.cursor = next;
                 continue;
             }
@@ -261,7 +263,7 @@ impl Loading {
     }
 
     /// Says why there is no list. That the airport has nothing of the kind stands in the box itself.
-    fn refuse(&mut self, trouble: Trouble) {
+    pub(super) fn refuse(&mut self, trouble: Trouble) {
         if trouble == Trouble::NoneThere {
             self.forget();
             self.fault = Some(trouble);

@@ -137,7 +137,8 @@ impl Work {
         self.part = Part::FIRST;
     }
 
-    const fn drop_cursor(&mut self) {
+    /// The cursor goes with what is not confirmed.
+    pub(crate) const fn drop_cursor(&mut self) {
         self.cursor = None;
         self.duplicates = None;
         self.is_unreadable = false;
@@ -195,7 +196,8 @@ impl Work {
             .or(self.around)
     }
 
-    fn choose(&mut self, waypoint: Waypoint, plan: &FlightPlan) {
+    /// Takes this waypoint for the page that is open.
+    pub(crate) fn choose(&mut self, waypoint: Waypoint, plan: &FlightPlan) {
         let Some(sort) = self.open.as_ref().map(|open| open.sort) else {
             return;
         };

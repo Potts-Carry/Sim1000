@@ -13,6 +13,7 @@ use crate::procedure_loading::{Cursor, Item, LoadingPage, Over, Trouble};
 use crate::softkeys::levels::Look;
 use world::{Fails, Shared};
 
+mod another;
 mod approaches;
 mod begun;
 mod boxes;
@@ -21,6 +22,7 @@ mod failing;
 mod minimums;
 mod removals;
 mod stored;
+mod viewed;
 mod world;
 
 /// A crew with the plan and the database of these tests, and the database for the test.
