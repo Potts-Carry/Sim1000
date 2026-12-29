@@ -81,6 +81,7 @@ pub(crate) fn attitude(pitch: f64, bank: f64, side_force: f64) -> FlightDisplay 
 pub(crate) fn answering() -> TransponderStatus {
     TransponderStatus {
         code: [6, 6, 4, 5].map(Some),
+        cursor: None,
         mode: ShownMode::Mode(Mode::Altitude),
         identifies: false,
         replies: true,

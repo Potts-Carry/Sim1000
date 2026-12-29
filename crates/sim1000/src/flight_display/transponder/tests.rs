@@ -4,7 +4,8 @@ use sim_glass::Rgba8;
 use sim1000_avionics::flight_display::FlightDisplay;
 
 use super::*;
-use crate::seen::{Seen, Shape, answering, instrument, lines, texts};
+use crate::colours::{BLACK, CYAN};
+use crate::seen::{Seen, Shape, answering, areas, instrument, lines, texts};
 
 mod reply;
 
@@ -80,6 +81,42 @@ fn a_line_stands_for_a_digit_that_is_missing() {
         ..answering()
     };
     assert_eq!(shown(entered, GREEN)[0], "40__");
+}
+
+/// The digits stand where they stand without the cursor, dark on its ground.
+///
+/// [2: CNS-201]
+#[test]
+fn the_cursor_of_the_knob_stands_on_two_digits() {
+    let entered = |cursor| TransponderStatus {
+        cursor,
+        ..answering()
+    };
+    let whole = texts(&told(Some(entered(None))), GREEN)[0].1;
+    for (pair, dark, light) in [(Pair::First, "66", "45"), (Pair::Last, "45", "66")] {
+        let seen = told(Some(entered(Some(pair))));
+        assert_eq!(shown(entered(Some(pair)), GREEN), [light, "ALT"]);
+        let [(word, [x, y])] = &texts(&seen, BLACK)[..] else {
+            panic!("{pair:?}");
+        };
+        assert_eq!(word, dark);
+        let grounds = areas(&seen, CYAN);
+        let [corners] = &grounds[..] else {
+            panic!("{grounds:?}");
+        };
+        let ends = |at: usize| {
+            let along = || corners.iter().map(|corner| corner[at]);
+            (
+                along().fold(f32::MAX, f32::min),
+                along().fold(f32::MIN, f32::max),
+            )
+        };
+        let ((left, right), (top, bottom)) = (ends(0), ends(1));
+        assert!((left - x).abs() < 0.1 && right > left + 10.0);
+        assert!(top < *y && *y < bottom);
+        assert_eq!(pair == Pair::First, (x - whole[0]).abs() < 0.1);
+        assert!(FIELD.contains(pt(left, top)) && FIELD.contains(pt(right, bottom)));
+    }
 }
 
 /// [2: SYS-092] [2: CNS-195]

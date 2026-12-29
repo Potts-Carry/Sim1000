@@ -105,6 +105,11 @@ impl Alerts {
         }
     }
 
+    /// Whether the window is open.
+    pub(crate) const fn is_open(&self) -> bool {
+        self.open.is_some()
+    }
+
     /// Closes the window. The messages stay as they are.
     pub(crate) const fn close(&mut self) {
         self.open = None;

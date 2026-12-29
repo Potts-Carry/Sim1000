@@ -206,6 +206,7 @@ CNS-197	the guide says that the key Back leads to the modes and that an entry en
 CNS-198	the guide names SQ, RX and TX and does not say which wins when more than one is true, nor how to highlight both COM radios when both report selected for transmitting
 CNS-199	the guide does not specify box text or softkey state when the transponder reports switched off or running a self-test
 CNS-200	the guide does not specify single-field failure when only standby or active frequency is unknown; crossing out only the missing field preserves the valid frequency and 121.500 MHz emergency tuning
+CNS-201	the guide gives the order of the turns, what ends them and the ten seconds after which a finished code is active (looked at 02177-03b, 02177-03a and 02177-00b); it says neither what the digits begin with, nor how long an unfinished code waits, nor which of a code and a window has the knob
 ADD-308	the guide does not say what happens when a leg is activated with the aircraft already beyond its end; keeping the chosen leg active until crossed was chosen
 WPT-104	the guide gives the 1,000-waypoint limit and the creation prompt but does not specify notice wording when the list is full or the waypoint was created concurrently on the other display
 WPT-105	the guide has a new user waypoint offered for an identifier that is in no database, and does not say what happens while the database cannot be read; its system messages tell of a database with an error and not what an entry does then, so the words are made here in the manner of the notice of a full list

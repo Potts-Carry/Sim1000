@@ -5,7 +5,7 @@
 //! What it has and what it was asked for belong to the deck, as with the radios, and so they outlast a
 //! display without power. The digits that are being entered belong to the display and go with it.
 //!
-//! Not here yet: a code entered with the knob, and the flight identification.
+//! Not here yet: the flight identification.
 
 use core::time::Duration;
 
@@ -18,6 +18,9 @@ use crate::softkeys::{Key, Kind};
 use crate::tuning::{ON_ITS_WAY, PATIENCE};
 use crate::unit::told;
 
+use entry::Entry;
+pub use entry::Pair;
+
 /// The level with the modes.
 pub(crate) const MODES: &str = "XPDR";
 /// The level with the digits.
@@ -27,10 +30,6 @@ pub(crate) const DIGITS: &str = "Code";
 const IDENTIFIES: Duration = Duration::from_secs(18);
 /// How long the sign of a reply stays. Basis: assumed; the original says for a moment.
 const REPLIES: Duration = Duration::from_millis(500);
-/// The most time from one digit to the next: 02177-03b#s4-4-entering-a-transponder-code-with-softkeys.
-const NEXT_DIGIT: Duration = Duration::from_secs(10);
-/// A whole code takes effect after so long: the same place.
-const TAKES_EFFECT: Duration = Duration::from_secs(5);
 
 const UNIT: Unit = Unit {
     kind: UnitKind::Transponder,
@@ -53,6 +52,8 @@ pub enum ShownMode {
 pub struct TransponderStatus {
     /// The digits of the code, or of the one that is being entered, in which some are missing.
     pub code: [Option<u8>; 4],
+    /// The digits on which the cursor of the knob is, with which the code is being entered.
+    pub cursor: Option<Pair>,
     /// The mode.
     pub mode: ShownMode,
     /// It identifies itself.
@@ -272,62 +273,23 @@ impl Shared {
     }
 }
 
-/// A code that is being entered.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Entry {
-    digits: [Option<u8>; 4],
-    /// When a key was pressed for it last.
-    last: Time,
-}
-
-impl Entry {
-    /// The code, once it has four digits.
-    fn code(&self) -> Option<Code> {
-        let [first, second, third, fourth] = self.digits;
-        Code::from_digits([first?, second?, third?, fourth?])
-    }
-}
-
 /// The transponder as one display works it.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct Panel {
     pub(crate) shared: Shared,
     entry: Option<Entry>,
+    /// The knob for groups and pages works the code and not a window.
+    has_knob: bool,
 }
 
 impl Panel {
-    /// Goes on to `now`, at which the level `open` is: ends an entry that has waited too long, and asks
-    /// for a code that is whole.
-    pub(crate) fn advance(&mut self, now: Time, open: &str) {
-        self.leave(open);
-        let Some(entry) = &mut self.entry else {
-            return;
-        };
-        // When the clock was set back the time begins anew.
-        entry.last = entry.last.min(now);
-        let waited = now.since(entry.last).unwrap_or_default();
-        match entry.code() {
-            _ if self.shared.says.is_none() => self.entry = None,
-            Some(code) if waited >= TAKES_EFFECT => {
-                self.shared.ask_code(now, code);
-                self.entry = None;
-            }
-            None if waited > NEXT_DIGIT => self.entry = None,
-            _ => {}
-        }
-    }
-
-    /// Cancels an entry that lacks digits when their level is left. One that is whole goes on.
-    fn leave(&mut self, open: &str) {
-        self.entry = self
-            .entry
-            .filter(|entry| open == DIGITS || entry.code().is_some());
-    }
-
     /// Does what `key` does, after which the level `open` is there. The answer is whether the display
     /// goes back to its first level.
     pub(crate) fn press(&mut self, key: &Key<'_>, open: &str, now: Time) -> bool {
         self.leave(open);
+        if key.kind == Kind::Level(DIGITS) {
+            self.take_knob();
+        }
         match (key.level, key.label) {
             (_, IDENT) => {
                 self.shared.identify(now);
@@ -344,15 +306,7 @@ impl Panel {
                     self.shared.ask_mode(now, mode);
                 }
             }
-            (Some(DIGITS), BACKSPACE) => {
-                if let Some(entry) = &mut self.entry {
-                    if let Some(last) = entry.digits.iter_mut().rev().find(|digit| digit.is_some())
-                    {
-                        *last = None;
-                    }
-                    entry.last = now;
-                }
-            }
+            (Some(DIGITS), BACKSPACE) => self.step_back(now),
             (Some(DIGITS), label) => {
                 if let Ok(digit) = label.parse() {
                     self.enter(digit, now);
@@ -361,23 +315,6 @@ impl Panel {
             _ => {}
         }
         false
-    }
-
-    /// Cancels an entry that lacks digits, so that the former code is there again. False: there is none.
-    pub(crate) fn cancel(&mut self) -> bool {
-        let is_open = self.entry.is_some_and(|entry| entry.code().is_none());
-        self.entry = self.entry.filter(|_| !is_open);
-        is_open
-    }
-
-    /// Enters one more digit. After the fourth there is no place for another.
-    fn enter(&mut self, digit: u8, now: Time) {
-        let digits = [None; 4];
-        let entry = self.entry.get_or_insert(Entry { digits, last: now });
-        if let Some(next) = entry.digits.iter_mut().find(|digit| digit.is_none()) {
-            *next = Some(digit);
-            entry.last = now;
-        }
     }
 
     /// How `key` stands, if it is one of the transponder's that does more than open a level.
@@ -401,7 +338,7 @@ impl Panel {
             (Some(MODES), _, Kind::Switch) => Some(switch(|set, label| {
                 mode(label).map(ShownMode::Mode) == Some(set.mode)
             })),
-            (Some(DIGITS), _, Kind::Do) => Some(ready(set.is_some())),
+            (Some(DIGITS), _, Kind::Do) => Some(ready(set.is_some() && !self.is_by_knob())),
             _ => None,
         }
     }
@@ -420,6 +357,7 @@ impl Panel {
         Some(TransponderStatus {
             code: code
                 .unwrap_or_else(|| set.code.map_or([None; 4], |code| code.digits().map(Some))),
+            cursor: self.cursor(),
             mode: set.mode,
             identifies: answers
                 && matches!(
@@ -446,5 +384,6 @@ fn mode(label: &str) -> Option<Mode> {
     }
 }
 
+mod entry;
 #[cfg(test)]
 mod tests;
