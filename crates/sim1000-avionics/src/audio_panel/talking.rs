@@ -159,6 +159,11 @@ impl Talking {
         is_on(self.receivers, which)
     }
 
+    /// Whether both receivers are on.
+    pub(super) const fn hears_both(&self) -> bool {
+        matches!(self.receivers, [true, true])
+    }
+
     const fn since(&self, seat: Seat) -> Option<Time> {
         let [pilot, copilot] = self.talks;
         match seat {

@@ -6,7 +6,7 @@
 //! [lamps](lamps) and the bar of the level, which are plain values here for whoever shows them.
 //!
 //! Not here yet: the test of the lamps when the power comes, the pairing with wireless devices and what their
-//! lamp shows, and what becomes of music while something else is heard.
+//! lamp shows, and a way to the volume of a radio whose display is dark.
 
 use core::time::Duration;
 
@@ -18,6 +18,7 @@ use crate::radios::Which;
 use crate::tuning::Kind;
 use crate::unit::{marker, told};
 
+pub mod hearing;
 mod knob;
 pub mod lamps;
 mod marker_sound;

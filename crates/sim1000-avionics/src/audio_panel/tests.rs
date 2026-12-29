@@ -18,6 +18,7 @@ use crate::deck::{self, Deck};
 use crate::softkeys::Display;
 use crate::unit::Act;
 
+mod hearing;
 mod knob;
 mod marker;
 mod power;

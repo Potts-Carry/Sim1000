@@ -2774,6 +2774,7 @@ dependencies = [
 name = "sim1000-aircraft"
 version = "0.1.0"
 dependencies = [
+ "avionics-base",
  "serde_json",
  "sha2 0.11.3",
  "sim-pack",
