@@ -45,6 +45,25 @@ sim-pack = { git = "https://github.com/SokolySystems/Simulate", rev = "32648c28e
 sim-render = { git = "https://github.com/SokolySystems/Simulate", rev = "32648c28e76498c2acf5a6ba742a9186ad487310" }
 sim-rf = { git = "https://github.com/SokolySystems/Simulate", rev = "32648c28e76498c2acf5a6ba742a9186ad487310" }
 
+# The tests fly for hours of the clock, step by step, and spend their time in these crates. The others are only built.
+# Overflow checks and debug assertions stay on, since they do not hang on the level.
+[profile.test.package.avionics-base]
+opt-level = 2
+[profile.test.package.avionics-plan]
+opt-level = 2
+[profile.test.package.avionics-scales]
+opt-level = 2
+[profile.test.package.avionics-systems]
+opt-level = 2
+[profile.test.package.glass-instruments]
+opt-level = 2
+[profile.test.package.sim-glass]
+opt-level = 2
+[profile.test.package.sim1000]
+opt-level = 2
+[profile.test.package.sim1000-avionics]
+opt-level = 2
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "deny"
