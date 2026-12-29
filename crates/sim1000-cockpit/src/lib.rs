@@ -13,6 +13,7 @@ mod hands;
 mod instants;
 mod pictures;
 mod serving;
+mod stored_plans;
 mod variation;
 
 pub use beside::{Beside, NOMINAL_V, Observation, Turn};
@@ -20,4 +21,5 @@ pub use database::Database;
 pub use hands::hand;
 pub use pictures::{Face, Frames, Pictures};
 pub use serving::{OWN_SIZE, Serving, ServingError};
+pub use stored_plans::stored_plans;
 pub use variation::variation;

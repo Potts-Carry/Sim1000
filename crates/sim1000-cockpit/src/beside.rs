@@ -17,11 +17,13 @@ use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
 use sim1000_avionics::setup::Setup;
 use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::stored_plans::StoredPlans;
 use sim1000_avionics::tuning::{self, Listen};
 use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_points::UserPoints;
 
 use crate::database::Database;
+use crate::stored_plans::stored_plans;
 use crate::variation::variation;
 
 /// What the bus of this aircraft should have, for a cockpit that tells only a share of it. Basis: assumed.
@@ -60,6 +62,8 @@ pub struct Beside<O> {
     deck: Box<Deck>,
     /// Where the crew finds waypoints.
     database: Database,
+    /// The flight plans that the crew has stored, for as long as this runs.
+    stored: Option<Box<StoredPlans>>,
     events: Events,
     pacer: Pacer,
     /// The sensors have been heard, so there is an aircraft to be in.
@@ -108,6 +112,7 @@ impl<O: Observation> Beside<O> {
         Self {
             deck,
             database: Database::default(),
+            stored: stored_plans(),
             events: Events::new(),
             pacer: Pacer::new(0),
             is_aboard: false,
@@ -354,7 +359,9 @@ impl<O: Observation> Beside<O> {
                 })
                 .chain(hands)
                 .collect();
-            let step = self.deck.step(now, handed, &all, self.database.get());
+            let stored = self.stored.as_deref_mut();
+            let database = self.database.get();
+            let step = self.deck.step_with(now, handed, &all, database, stored);
             // A step that was not taken asks for nothing.
             if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {
                 self.asks.extend(self.deck.asks());
