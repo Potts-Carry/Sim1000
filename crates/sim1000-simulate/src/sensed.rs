@@ -16,7 +16,7 @@ use avionics_base::tuning::Tune;
 use avionics_simulate::{
     EngineSensors, MarkerSensitivity, Powerplant, Ranges, Receivers, Sensors, instant,
 };
-use sim_avionics_bay::{InstalledAvionics, PanelKey, Readings, ServoDemand, Units};
+use sim_avionics_bay::{InstalledAvionics, LampLight, PanelKey, Readings, ServoDemand, Units};
 use sim_core::{TICKS_PER_SECOND, TickSpan};
 use sim1000_avionics::unit::Act;
 use tracing::error;
@@ -73,7 +73,7 @@ const POWERPLANT: Powerplant = Powerplant {
 };
 
 /// The receivers to talk and navigate by, the same as beside the other simulator. That for the markers
-/// hears them only from near by, as when nobody has pressed the key for more. Basis: assumed.
+/// hears them only from near by until the crew presses the key for more. Basis: assumed.
 const RECEIVERS: Receivers = Receivers {
     coms: 2,
     navs: 2,
@@ -173,6 +173,14 @@ impl InstalledAvionics for Set {
 
     fn take_autopilot(&mut self) -> bool {
         false
+    }
+
+    fn hold_talk_key(&mut self, held: bool) {
+        self.talk(held);
+    }
+
+    fn lamps(&self) -> &[LampLight] {
+        self.lights()
     }
 
     /// The pressure of the field below is not looked up: the crew hears it by radio.

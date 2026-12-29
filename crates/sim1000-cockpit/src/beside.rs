@@ -11,6 +11,7 @@ use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::{Listen, Tune};
 use cockpit_link::Power;
+use sim1000_avionics::audio_panel::{self, AudioPanel};
 use sim1000_avionics::checklists::Checklists;
 use sim1000_avionics::chimes::{Chime, Sounds};
 use sim1000_avionics::deck::{Deck, DeckError, Hand, Lent, Running, Screen};
@@ -207,7 +208,13 @@ impl<O: Observation> Beside<O> {
         // A key whose release is lost would be held for ever, so there is room left for that.
         let let_go = matches!(
             hand.act,
-            Act::Radios(tuning::Hand::Release(_) | tuning::Hand::Gone) | Act::ClearReleased
+            Act::Radios(tuning::Hand::Release(_) | tuning::Hand::Gone)
+                | Act::Audio(
+                    audio_panel::Hand::Release(_)
+                        | audio_panel::Hand::Hush(_)
+                        | audio_panel::Hand::Gone
+                )
+                | Act::ClearReleased
         );
         let most = if let_go {
             MOST_HANDS.saturating_mul(2)
@@ -224,6 +231,20 @@ impl<O: Observation> Beside<O> {
         for act in [Act::Radios(tuning::Hand::Gone), Act::ClearReleased] {
             self.take(Hand { on, act });
         }
+    }
+
+    /// Hears that an audio panel has ended, and with it the hands on its keys.
+    pub fn leave_audio(&mut self) {
+        self.take(Hand {
+            on: Display::Flight,
+            act: Act::Audio(audio_panel::Hand::Gone),
+        });
+    }
+
+    /// The audio panel, with its lamps, after the last step.
+    #[must_use]
+    pub const fn audio_panel(&self) -> &AudioPanel {
+        self.deck.audio_panel()
     }
 
     /// Whether the deck took something the crew has done in the last turn. A host shows it at once.

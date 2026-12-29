@@ -10,6 +10,7 @@ use sim1000_avionics::unit::Act;
 
 use super::*;
 
+mod audio;
 mod changes;
 mod flight_reset;
 mod held;

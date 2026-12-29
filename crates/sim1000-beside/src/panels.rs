@@ -72,6 +72,8 @@ pub(crate) enum Did {
     Moved(Hand),
     /// The one with this display is gone, and with it the hands on its keys.
     Left(Display),
+    /// The audio panel is gone in the same way.
+    LeftAudio,
 }
 
 /// The hardware units, if there are to be any.
@@ -119,6 +121,8 @@ impl Panels {
 struct Seats {
     /// The ports of the units that have a place, from the left.
     taken: [Option<Arc<str>>; 2],
+    /// The port on which a key of an audio panel came last. Such a unit needs no place, since there is one of it.
+    audio: Option<Arc<str>>,
     /// The first unit is the one on the right, by the command line and by what is shown now.
     wants_right: bool,
     begins_right: bool,
@@ -138,6 +142,7 @@ impl Seats {
             wants_right: begins_right(shown),
             begins_right: begins_right(shown),
             taken,
+            audio: None,
             idle: Vec::new(),
             garbled: Vec::new(),
         }
@@ -175,6 +180,10 @@ impl Seats {
                 let why = why.as_deref().unwrap_or("it was closed");
                 warn!(%port, why, "a hardware display unit is gone");
                 self.garbled.retain(|(its, _)| its != port);
+                if self.audio.as_ref() == Some(port) {
+                    self.audio = None;
+                    return Some(Did::LeftAudio);
+                }
                 let mut seats = self.taken.iter_mut().zip(Display::ALL);
                 let (seat, display) = seats.find(|(taken, _)| taken.as_ref() == Some(port))?;
                 if !self.is_named {
@@ -201,6 +210,7 @@ impl Seats {
 
     fn moved(&mut self, port: &Arc<str>, control: Control, movement: Movement) -> Option<Hand> {
         let place = if is_audio(control) {
+            self.audio = Some(Arc::clone(port));
             Place::AUDIO
         } else {
             self.place(port)?

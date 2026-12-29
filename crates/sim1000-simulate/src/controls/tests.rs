@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+mod audio_panel;
 mod places;
 
 use std::collections::BTreeSet;
@@ -33,15 +34,19 @@ fn named() -> Vec<PanelControl> {
 /// What is on the bezel and does nothing on this deck yet. One that begins to do something leaves here.
 const IDLE: [&str; 2] = ["stick", "stick_push"];
 
-/// Every key and knob that does something on a display has a place in the cockpit, and of the others only
-/// those that the bezel has.
+/// Every key and knob that does something on a display or on the audio panel is offered to the cockpit, and of the
+/// others only those that the bezel has.
 #[test]
 fn the_cockpit_has_what_does_something_and_what_is_idle_on_the_bezel() {
     let ids: Vec<String> = named().iter().map(PanelControl::id).collect();
     let found: BTreeSet<String> = ids.iter().cloned().collect();
     assert_eq!(found.len(), ids.len(), "a name stands twice");
     let mut expected = BTreeSet::new();
-    for (place, unit) in [(Place::LEFT, FLIGHT), (Place::RIGHT, MULTI_FUNCTION)] {
+    for (place, unit) in [
+        (Place::LEFT, FLIGHT),
+        (Place::RIGHT, MULTI_FUNCTION),
+        (Place::AUDIO, audio::AUDIO),
+    ] {
         for (number, way) in (0..=255).flat_map(|number| [(number, Press), (number, Turn)]) {
             let control = Control::of(number);
             // A press of the large ring is one of the small, and there are twelve softkeys.

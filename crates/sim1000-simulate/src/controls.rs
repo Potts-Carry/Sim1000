@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The keys and knobs of both displays, as they stand in the cockpit of the simulator.
+//! The keys and knobs of both displays and of the audio panel, as they stand in the cockpit of the simulator.
 //!
 //! All of the bezel are named. A few of them move and do nothing yet: the deck has no use for them so far.
+
+pub(crate) mod audio;
 
 use avionics_simulate::Fitted;
 use cockpit_link::Way::{Press, Turn};
@@ -153,8 +155,8 @@ const BESIDE_SOFTKEYS: [(Control, Way, &str, Option<PanelUse>); 42] = [
     (Control::Key(Key::Enter), Press, "ENT key", None),
 ];
 
-/// All of them, those of the flight display first. The keyboard turns the knobs of that one, and has the
-/// softkeys of both.
+/// All of them, those of the flight display first and those of the audio panel last. The keyboard turns the knobs of
+/// the flight display, and has the softkeys of both.
 pub(crate) fn fitted() -> Vec<Fitted> {
     let displays = [(Place::LEFT, FLIGHT), (Place::RIGHT, MULTI_FUNCTION)];
     let on_one = |(place, unit)| {
@@ -176,7 +178,8 @@ pub(crate) fn fitted() -> Vec<Fitted> {
         });
         softkeys.chain(beside)
     };
-    displays.into_iter().flat_map(on_one).collect()
+    let displays = displays.into_iter().flat_map(on_one);
+    displays.chain(audio::fitted()).collect()
 }
 
 #[cfg(test)]

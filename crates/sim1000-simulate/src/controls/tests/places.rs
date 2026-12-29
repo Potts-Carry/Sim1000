@@ -14,7 +14,7 @@ use sim_core::{CockpitControls, ControlWork, CrewAction};
 use sim_pack::LoadedSyspack;
 use sim1000_aircraft::Aircraft;
 
-use super::{AUTOPILOT, FLIGHT, MULTI_FUNCTION, called, named};
+use super::{AUTOPILOT, FLIGHT, MULTI_FUNCTION, audio, called, named};
 
 /// The list of the places in the package, as text.
 fn list() -> String {
@@ -128,8 +128,14 @@ fn touched(list: &serde_json::Value, name: &str) -> Option<DVec3> {
 #[test]
 fn every_control_of_the_deck_has_a_place_and_no_place_is_without_one() {
     let bench = Bench::new();
-    let names: Vec<String> = named().iter().map(PanelControl::id).collect();
-    assert_eq!(names.len(), 108);
+    // The model of the aircraft has no audio panel yet.
+    let is_on_a_display = |id: &String| !id.starts_with(audio::AUDIO);
+    let names = named().iter().map(PanelControl::id).collect::<Vec<_>>();
+    let (names, missing): (Vec<_>, Vec<_>) = names.into_iter().partition(is_on_a_display);
+    assert_eq!((names.len(), missing.len()), (108, 23));
+    for name in &missing {
+        assert!(!bench.scene.reaches(bench.id(name)), "{name} has a place");
+    }
     for name in &names {
         assert!(bench.scene.reaches(bench.id(name)), "{name} has no place");
         assert!(bench.scene.contains_control(bench.id(name)), "{name}");
@@ -173,7 +179,8 @@ fn a_hand_finds_each_control_where_it_is() {
     let positions = bench.cockpit.at_rest();
     let poses = bench.poses(&positions);
     let mut found = 0;
-    for name in named().iter().map(PanelControl::id) {
+    let names = named().into_iter().map(|named| named.id());
+    for name in names.filter(|id| !id.starts_with(audio::AUDIO)) {
         let Some(mut at) = touched(&list, &name) else {
             continue;
         };

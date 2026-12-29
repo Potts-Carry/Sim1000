@@ -3,6 +3,8 @@
 use std::time::{Duration, Instant};
 
 use cockpit_link::Key;
+use panel_link::NAMES;
+use sim1000_avionics::audio_panel;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
 
@@ -152,9 +154,39 @@ fn a_unit_that_was_named_has_its_place_from_the_beginning() {
 #[test]
 fn the_audio_panel_takes_no_place_of_a_display() {
     let mut seats = Seats::new([None, None], [true; 2]);
-    let spoken = What::Moved(Control::Key(Key::Marker), Movement::Press);
-    assert_eq!(seats.hear(&news("audio", spoken)), None);
+    let marker = audio_panel::Key::Marker;
+    for (movement, does) in [
+        (Movement::Press, audio_panel::Hand::Press(marker)),
+        (Movement::Release, audio_panel::Hand::Release(marker)),
+    ] {
+        let spoken = What::Moved(Control::Key(Key::Marker), movement);
+        let did = Did::Moved(Hand {
+            on: Display::Flight,
+            act: Act::Audio(does),
+        });
+        assert_eq!(seats.hear(&news("audio", spoken)), Some(did));
+    }
     assert_eq!(seats.taken, [None, None]);
+    assert!(seats.idle.is_empty());
+    // Its plug is pulled, once.
+    assert_eq!(seats.hear(&news("other", What::Gone(None))), None);
+    let gone = || news("audio", What::Gone(None));
+    assert_eq!(seats.hear(&gone()), Some(Did::LeftAudio));
+    assert_eq!(seats.hear(&gone()), None);
+}
+
+/// Of the keys of an audio panel that a unit can send all work but those that this aircraft has no use for.
+#[test]
+fn the_keys_of_the_audio_panel_work_but_for_two() {
+    let mut idle = Vec::new();
+    for named in NAMES.iter().filter(|named| is_audio(named.control)) {
+        let mut seats = Seats::new([None, None], [true; 2]);
+        let pressed = What::Moved(named.control, Movement::Press);
+        if seats.hear(&news("audio", pressed)).is_none() {
+            idle.push(named.name);
+        }
+    }
+    assert_eq!(idle, ["BTN_DME", "BTN_ADF"]);
 }
 
 #[test]

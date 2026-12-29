@@ -9,8 +9,9 @@ use std::time::Duration;
 
 use avionics_base::step::{EventNumber, Events, HandedOver, Happening, Of};
 use avionics_base::time::Time;
-use avionics_simulate::{Hands, Sensed, Sensors};
-use sim_avionics_bay::Signal;
+use avionics_simulate::{Hands, MarkerSensitivity, Sensed, Sensors};
+use sim_avionics_bay::{LampLight, Signal};
+use sim1000_avionics::audio_panel::{self, Seat, lamps};
 use sim1000_avionics::checklists::Checklists;
 use sim1000_avionics::deck::{Deck, DeckError, Hand, Lent};
 use sim1000_avionics::setup::Setup;
@@ -52,6 +53,12 @@ fn merge_hand(prev: &mut Hand, next: Hand) -> bool {
         {
             add(a, b)
         }
+        // The simulator tells of a key for talking as often as it likes while that is held.
+        (Act::Audio(a), Act::Audio(b))
+            if *a == b && matches!(b, audio_panel::Hand::Talk(_) | audio_panel::Hand::Hush(_)) =>
+        {
+            Some(())
+        }
         _ => None,
     };
     merged.is_some()
@@ -60,7 +67,13 @@ fn merge_hand(prev: &mut Hand, next: Hand) -> bool {
 const fn is_release(act: Act) -> bool {
     matches!(
         act,
-        Act::Radios(tuning::Hand::Release(_) | tuning::Hand::Gone) | Act::ClearReleased
+        Act::Radios(tuning::Hand::Release(_) | tuning::Hand::Gone)
+            | Act::Audio(
+                audio_panel::Hand::Release(_)
+                    | audio_panel::Hand::Hush(_)
+                    | audio_panel::Hand::Gone
+            )
+            | Act::ClearReleased
     )
 }
 
@@ -75,6 +88,8 @@ pub struct Set {
     controls: Hands,
     /// What the crew has done since the last step.
     hands: Vec<Hand>,
+    /// How the lamps of the audio panel are lit after the last step.
+    lights: [LampLight; lamps::COUNT],
     /// The instant of its last step.
     now: Time,
     /// The last event that the deck has heard of.
@@ -165,6 +180,7 @@ impl Clone for Set {
             sensors: self.sensors.clone(),
             controls: self.controls.clone(),
             hands: self.hands.clone(),
+            lights: self.lights,
             now: self.now,
             heard: self.heard,
             shared: Rc::clone(&self.shared),
@@ -181,6 +197,7 @@ impl Set {
             sensors,
             controls: Hands::new(&[], &[]),
             hands: Vec::new(),
+            lights: [LampLight::default(); lamps::COUNT],
             now: Time::START,
             heard: Events::new().last(),
             shared: Rc::new(Shared {
@@ -253,6 +270,20 @@ impl Set {
         });
     }
 
+    /// The pilot holds the key for talking, or has let it go.
+    pub(crate) fn talk(&mut self, is_held: bool) {
+        self.work(Act::Audio(if is_held {
+            audio_panel::Hand::Talk(Seat::Pilot)
+        } else {
+            audio_panel::Hand::Hush(Seat::Pilot)
+        }));
+    }
+
+    /// How the lamps of the audio panel are lit.
+    pub(crate) const fn lights(&self) -> &[LampLight] {
+        &self.lights
+    }
+
     /// Goes on to `now`, by the clock of the flight, with what is `sensed` then. When the last step of
     /// this set is not the last that it or a copy of it took, the flight has been taken back, and the
     /// deck hears of it first.
@@ -281,6 +312,7 @@ impl Set {
             }
             step
         });
+        self.lights = controls::audio::lights(self.deck.audio_panel());
         self.now = now;
         self.shared.last.set(now);
         self.shared.kept.note(&self.deck);
@@ -291,8 +323,16 @@ impl Set {
     }
 
     /// Hands on what the deck asks of its radios and its transponder, once. No radio here tells how loud it is, so the
-    /// deck asks for no volume.
+    /// deck asks for no volume. The receiver for the marker beacons hears as far as the audio panel says.
     fn hand_on(&mut self) {
+        let hears = if self.deck.audio_panel().is_sensitive() {
+            MarkerSensitivity::High
+        } else {
+            MarkerSensitivity::Low
+        };
+        if let Err(why) = self.sensors.listen_for_markers(hears) {
+            error!(%why, "the receiver for the marker beacons is not set");
+        }
         for tune in self.deck.asks() {
             crate::sensed::tune(&mut self.sensors, &tune);
         }
