@@ -20,8 +20,9 @@ use crate::waypoint::Waypoint;
 use crate::waypoint_page::VIEW_DESTINATION;
 
 impl MultiFunctionUnit {
-    /// Works the window that loads a frequency while it is open. Any other key closes it and does what it does
-    /// without the window, which is assumed. False: the hand is for something else.
+    /// Works the window that loads a frequency while it is open. A key that opens something else closes it and does
+    /// what it does without the window; the softkeys and the other knobs leave it open. Both are assumed. False: the
+    /// hand is for something else.
     pub(super) fn work_load(&mut self, act: Act, now: Time) -> bool {
         let Some(window) = &mut self.shown.load else {
             return false;

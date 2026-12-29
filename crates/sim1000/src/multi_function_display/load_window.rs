@@ -30,8 +30,9 @@ const FIRST: f32 = FIELD.y + 69.5;
 const PITCH: f32 = 30.0;
 const LEFT: f32 = FIELD.x + 28.0;
 const ROOM: f32 = 316.0;
-/// The ground of the line that is highlighted.
-const LIT: [f32; 2] = [298.0, 24.0];
+/// How high the ground of the line that is highlighted is, and how far it goes beyond the words.
+const LIT: f32 = 24.0;
+const AROUND: f32 = 2.0;
 const FOOT: [(f32, &str); 2] = [
     (215.5, "Press the FMS CRSR knob to"),
     (245.5, "return to base page"),
@@ -62,11 +63,6 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &LoadWindow) {
     };
     let mut y = FIRST;
     for (line, place) in LoadWindow::places().into_iter().enumerate() {
-        let is_lit = line == window.highlighted;
-        if is_lit {
-            let [wide, high] = LIT;
-            canvas.fill(Rect::new(LEFT - 2.0, y - high / 2.0, wide, high), CYAN);
-        }
         let number = match place.radio {
             Which::First => 1,
             Which::Second => 2,
@@ -76,6 +72,11 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &LoadWindow) {
         } else {
             format!("Load {khz} to {kind}{number} Standby")
         };
+        let is_lit = line == window.highlighted;
+        if is_lit {
+            let wide = canvas.width(LINE, &words).min(ROOM) + 2.0 * AROUND;
+            canvas.fill(Rect::new(LEFT - AROUND, y - LIT / 2.0, wide, LIT), CYAN);
+        }
         let colour = if is_lit { BLACK } else { WHITE };
         canvas.text_within(pt(LEFT, y), LINE.coloured(colour).left(), ROOM, &words);
         y += PITCH;

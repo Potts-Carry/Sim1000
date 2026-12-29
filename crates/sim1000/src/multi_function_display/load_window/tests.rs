@@ -4,7 +4,7 @@ use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 
 use super::*;
 use crate::multi_function_display::named_box::tests::boxes;
-use crate::seen::{Seen, right, texts};
+use crate::seen::{Seen, Shape, right, texts};
 
 fn seen(kind: Kind, khz: u32, highlighted: usize) -> Vec<Seen> {
     let display = MultiFunctionDisplay {
@@ -62,5 +62,27 @@ fn a_zero_at_the_end_is_left_out() {
         (121_225, "121.225"),
     ] {
         assert_eq!(megahertz(khz), is);
+    }
+}
+
+/// The figure has a frequency of two decimals. That of a channel between those has three, and its letters are as
+/// dark as the ground of the window beside the highlight.
+#[test]
+fn the_highlight_is_below_all_of_its_words() {
+    // From the figure, whose bar is 298 units wide.
+    let mut least = 293.0;
+    for khz in [119_350, 121_825] {
+        let seen = seen(Kind::Com, khz, 1);
+        let ground = seen.iter().find_map(|seen| match &seen.shape {
+            Shape::Area(corners) if seen.colour == CYAN => Some(corners.clone()),
+            _ => None,
+        });
+        let ground = ground.unwrap();
+        let ends = ground.iter().map(|corner| corner[0]);
+        let right = ends.fold(f32::MIN, f32::max);
+        let wide = right - (LEFT - AROUND);
+        assert!(wide > least && wide <= ROOM + 2.0 * AROUND, "{wide}");
+        least = wide + 3.0;
+        assert!(right < LIST.x + LIST.w, "{right}");
     }
 }

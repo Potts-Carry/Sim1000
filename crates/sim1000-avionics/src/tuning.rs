@@ -316,12 +316,15 @@ impl Tuning {
     }
 
     /// Puts a frequency into a field. The one that was active goes into the standby field, as with the frequency of
-    /// an approach: CNS-088. Basis for any other frequency: assumed.
+    /// an approach: CNS-088. Basis for any other frequency: assumed. One that is active already leaves the standby
+    /// field as it is.
     pub(crate) fn load(&mut self, window: LoadWindow, place: Place, now: Time) {
         let khz = Some(window.khz);
         let (pair, _) = self.pair(window.kind);
         pair.radio(place.radio).ask(now, |has| {
-            if place.is_active {
+            if place.is_active && has.active == khz {
+                Fields::default()
+            } else if place.is_active {
                 Fields {
                     active: khz,
                     standby: has.active,

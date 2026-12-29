@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::load_frequency::LoadWindow;
+use crate::multi_function_unit::HELD;
 use crate::tuning::Kind;
 
 /// What a radio is asked for: its kind and number, and the frequencies of its active and its standby field.
@@ -23,9 +24,13 @@ impl Crew {
     /// Goes with the cursor of the page of the airport to this frequency, and presses the key that enters.
     fn choose(&mut self, place: usize) {
         self.work(&[Act::PushFms, Act::LargeFms(3)]);
-        while self.page().cursor != Some(Cursor::Frequency(place)) {
+        for _ in 0..40 {
+            if self.page().cursor == Some(Cursor::Frequency(place)) {
+                break;
+            }
             self.work(&[Act::LargeFms(1)]);
         }
+        assert_eq!(self.page().cursor, Some(Cursor::Frequency(place)));
         self.work(&[Act::Enter]);
     }
 }
@@ -58,21 +63,57 @@ fn a_frequency_of_an_airport_goes_into_the_field_that_is_chosen() {
         crew.work(&[Act::Enter]);
         assert_eq!(crew.asks(), [to]);
         assert_eq!(crew.display().load, None);
-        // Once is enough, and the crew goes on where it was.
-        crew.work(&[]);
-        assert_eq!(crew.asks(), []);
+        // Once is enough, also when another key is pressed, and the crew goes on where it was.
+        for hands in [&[][..], &[Act::LargeFms(0)]] {
+            crew.work(hands);
+            assert_eq!(crew.asks(), []);
+        }
         assert_eq!(crew.page().cursor, Some(Cursor::Frequency(1)));
     }
 }
 
 /// So does that of the lights, which a pilot switches on with the key to talk.
 ///
-/// [2: WPT-018] [2: CNS-061]
+/// [2: WPT-020] [2: CNS-061]
 #[test]
 fn the_frequency_of_the_lights_can_be_loaded() {
     let mut crew = Crew::on(0, &[]);
     crew.work(&[Act::PushFms, Act::LargeFms(4), Act::Enter, Act::Enter]);
     assert_eq!(crew.asks(), [(UnitKind::Com, 1, [None, Some(123_000)])]);
+}
+
+/// The standby field keeps what the crew has put there.
+///
+/// [2: CNS-061 invalid]
+#[test]
+fn what_is_active_already_changes_nothing() {
+    let mut crew = Crew::on(0, &[]);
+    crew.world.fields[0].frequencies[1].khz = 118_000;
+    crew.open(1);
+    crew.open(0);
+    crew.choose(1);
+    crew.work(&[Act::SmallFms(-1), Act::Enter]);
+    assert_eq!(crew.display().load, None);
+    assert_eq!(crew.asks(), []);
+}
+
+/// The key that takes back closes the window, and is held for the map like everywhere. A window that opens while it
+/// is held goes with the page below it.
+///
+/// [2: SYS-040]
+#[test]
+fn the_window_does_not_stay_over_the_map() {
+    for hands in [[Act::Enter, Act::Clear], [Act::Clear, Act::Enter]] {
+        let mut crew = Crew::on(0, &[]);
+        crew.work(&[Act::PushFms, Act::LargeFms(5)]);
+        crew.work(&hands);
+        for _ in 0..HELD.as_millis().div_ceil(STEP.as_millis()) {
+            assert_ne!(crew.display().title, "Navigation Map");
+            crew.work(&[]);
+        }
+        assert_eq!(crew.display().title, "Navigation Map", "{hands:?}");
+        assert_eq!(crew.display().load, None, "{hands:?}");
+    }
 }
 
 /// [2: CNS-083]
