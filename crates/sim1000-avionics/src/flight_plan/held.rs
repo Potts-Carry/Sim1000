@@ -280,6 +280,8 @@ impl FlightPlan {
 
     /// Takes up the leg as it is now, so that its line is there with the next picture.
     pub(super) fn take_up(&mut self) {
+        // The arrow of the leg that a hand has chosen has not turned over.
+        self.turned = None;
         if let Some(seen) = self.seen {
             let _is_turned = self.go_on(&seen.moving);
         }

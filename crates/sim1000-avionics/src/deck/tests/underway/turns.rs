@@ -4,7 +4,7 @@
 
 use avionics_base::legs::{Length, Side};
 
-use super::held::hold;
+use super::held::{hold, rounds};
 use super::*;
 use crate::flight_plan::Variation;
 use crate::messages::Came;
@@ -276,5 +276,167 @@ fn a_turn_to_the_right_angle_is_not_steep() {
     for seconds in [14.0, 5.0, -1.0] {
         flight.is_before(TO_ONE_NM - LEAD_NM, seconds);
         assert!(!flight.turns_steeply(), "{seconds}");
+    }
+}
+
+/// Along the way to DEPA, from there as these legs say, and on along a course.
+fn turns_at(legs: [ProcedureLeg; 2]) -> Flight {
+    let first = ProcedureLeg::to(fix("DEPA", 0.1), FixRole::Enroute);
+    let [second, third] = legs;
+    let legs = [first, second, third];
+    let departure = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
+        plan.load(made(ProcedureKind::Departure, "AAAA"), &legs, numbers)
+    };
+    let mut flight = Flight::new(&[&two_points, &departure]);
+    flight.says.east_deg = Some(-10.0);
+    flight.activate(1);
+    flight
+}
+
+fn along(code: Code, point: NavPoint, course_deg: f64) -> ProcedureLeg {
+    let given = Given {
+        fix: Some(Fix {
+            ident: point.ident,
+            at: point.at,
+        }),
+        course_deg: Some(course_deg),
+        turn: (code == Code::Pi).then_some(Side::Left),
+        length: Some(Length::Distance(10.0)),
+        ..Given::default()
+    };
+    ProcedureLeg {
+        leg: Leg::coded(code, &given).unwrap(),
+        point: Some(point),
+    }
+}
+
+/// A leg that ends where it meets the line of the next one turns there with no half of the turn before it. That
+/// line can be miles long, and none of them is a part of the turn.
+///
+/// [2: MAP-244] [2: ADD-297 normal]
+#[test]
+fn before_a_line_that_is_met_the_turn_is_not_told_too_early() {
+    let beyond = NavPoint {
+        at: LatLon::new(0.5, 0.1),
+        ..fix("DEPB", 0.5)
+    };
+    let back = fix("DEPA", 0.1);
+    for (code, course_deg, next, onto_deg, shown) in [
+        (Code::Ci, 45.0, &beyond, 0.0, 10),
+        (Code::Vi, 45.0, &beyond, 0.0, 10),
+        (Code::Pi, 45.0, &back, 180.0, 190),
+    ] {
+        let mut flight = turns_at([
+            along(code, back.clone(), course_deg),
+            along(Code::Cf, next.clone(), onto_deg),
+        ]);
+        let mut flown_nm = 0.0;
+        while flight.deck.navigation().active_place() != Some(2) {
+            flight.fly(STEP_NM / 2.0);
+        }
+        let (mut told, mut at_once) = (0.0, 0.0);
+        while flight.deck.navigation().active_place() == Some(2) && flown_nm < 40.0 {
+            flight.fly(STEP_NM / 2.0);
+            flown_nm += STEP_NM;
+            if let Some((_, degrees, seconds)) = flight.is_told() {
+                assert_eq!(degrees, shown, "{code:?}");
+                told += STEP_NM;
+                at_once += seconds.map_or(STEP_NM, |_| 0.0);
+            }
+        }
+        assert_eq!(flight.deck.navigation().active_place(), Some(3), "{code:?}");
+        let [told_s, at_once_s] = [told, at_once].map(|nm| nm / SECOND_NM);
+        assert!((9.0..=12.0).contains(&told_s), "{code:?}: {told_s} s");
+        assert!(at_once_s < 2.0, "{code:?}: {at_once_s} s");
+    }
+}
+
+/// To the missed approach point, behind which the missed approach turns nearly round.
+fn missed() -> Flight {
+    let approach = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
+        let end = LatLon::new(0.2, 0.0).moved(170.0, 6.0);
+        let end = NavPoint::new(Ident::new("MISS").unwrap(), PointKind::Fix, end);
+        let legs = [
+            ProcedureLeg::to(fix("FAF", 0.1), FixRole::Final),
+            ProcedureLeg::to(fix("MAP", 0.2), FixRole::MissedApproachPoint),
+            ProcedureLeg::to(end, FixRole::Missed),
+        ];
+        plan.set_destination(airport("BBBB", -0.1), numbers)?;
+        plan.load(made(ProcedureKind::Approach, "BBBB"), &legs, numbers)
+    };
+    let mut flight = Flight::new(&[&approach]);
+    flight.says.east_deg = Some(-10.0);
+    flight.activate(1);
+    flight.work(&[Act::Softkey(12)]);
+    flight.fly(7.0);
+    assert_eq!(flight.goal(), "MAP");
+    flight
+}
+
+/// The plan stops at the missed approach point, so nothing is said of the turn behind it until the crew has
+/// chosen the missed approach.
+///
+/// [2: MAP-244 limit] [2: ANN-266 limit]
+#[test]
+fn no_turn_is_told_before_the_plan_stops_for_the_landing() {
+    let mut flight = missed();
+    let mut flown_nm = 0.0;
+    while flight.deck.navigation().waits().is_none() {
+        assert_eq!(flight.is_told(), None);
+        assert!(!flight.turns_steeply());
+        flight.fly(STEP_NM / 2.0);
+        flown_nm += STEP_NM;
+        assert!(flown_nm < 14.0);
+    }
+    assert_eq!(flight.goal(), "MAP");
+
+    let mut flight = missed();
+    let here = Here { at: flight.at };
+    let plan = &mut flight.deck.counted.plan;
+    plan.command_at(&PlanCommand::GoMissed, here);
+    let mut told = Vec::new();
+    while flight.goal() == "MAP" {
+        flight.fly(STEP_NM / 2.0);
+        told.extend(flight.is_told());
+    }
+    assert_eq!(told.first(), Some(&(RIGHT, 180, Some(10))));
+    assert!(flight.turns_steeply());
+}
+
+/// The arrow is that of the leg that was turned onto. One that the crew chooses a moment later has its own.
+///
+/// [2: PFD-294 normal]
+#[test]
+fn the_arrow_of_another_leg_does_not_turn_over() {
+    let mut flight = Flight::to_the_turn(&[&corner]);
+    flight.is_before(TO_ONE_NM - LEAD_NM, -1.0);
+    flight.at = Some(LatLon::new(0.0965, 0.0055));
+    flight.step();
+    assert_eq!(held::course(&flight).leads, Some(Leads::From));
+    let here = Here { at: flight.at };
+    let plan = &mut flight.deck.counted.plan;
+    let last = plan.navigation().plan().legs()[3].id();
+    plan.carry_out(&PlanCommand::Activate(last), here).unwrap();
+    flight.step();
+    assert_eq!(held::course(&flight).leads, Some(Leads::To));
+}
+
+/// The way into a hold is another one than along the next leg.
+///
+/// [2: MAP-244 normal]
+#[test]
+fn no_turn_is_told_before_a_hold() {
+    for code in [Code::Hf, Code::Hm] {
+        let mut flight = rounds(code);
+        flight.says.east_deg = Some(-10.0);
+        let mut steps_before = 0;
+        while flight.goal() == "DEPA" && flight.deck.navigation().active_place() == Some(1) {
+            flight.fly(STEP_NM / 2.0);
+            assert_eq!(flight.is_told(), None, "{code:?}");
+            steps_before += 1;
+            assert!(steps_before < 1_000);
+        }
+        assert!(steps_before > 200, "{steps_before}");
+        assert_eq!(flight.deck.navigation().active_place(), Some(2));
     }
 }

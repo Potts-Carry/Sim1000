@@ -3,7 +3,8 @@
 //! The turn from the active leg to the next one, before it begins: 02177-03b#when-does-turn-anticipation-begin.
 
 use avionics_base::earth::{LatLon, wrap_180, wrap_360};
-use avionics_base::legs::{Path, Side};
+use avionics_base::legs::{Path, Segment, Side};
+use avionics_base::navdata::FixRole;
 use avionics_base::readings::Bearing;
 use avionics_base::time::Time;
 use avionics_systems::selected::SelectedHeading;
@@ -21,6 +22,8 @@ const STEEP_DEG: f64 = 90.0;
 /// A smaller change of the course is no turn to one side. Basis: assumed, requirement MAP-244.
 const LEAST_DEG: f64 = 5.0;
 const SECONDS: f64 = 3_600.0;
+/// Two centres that are nearer to each other are one, nautical miles. The smallest turn is wider by far.
+const ONE_CENTRE_NM: f64 = 0.01;
 
 /// How the crew is told of what follows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,18 +70,26 @@ impl Corner {
         let place = navigation
             .next_place()
             .filter(|_| navigation.waits().is_none())?;
+        // It waits only once it is there, and is not going on before that either.
+        let is_final = navigation.active()?.leg().role() == FixRole::MissedApproachPoint;
+        if is_final && !navigation.goes_missed() {
+            return None;
+        }
         let next = navigation.plan().legs().get(place)?;
         let row = navigation.flown().map(|flown| flown.row())?;
         if row.open || matches!(next.leg().path(), Path::Hold { .. }) {
             return None;
         }
         let to_go_nm = navigation.guidance(at)?.to_go_nm;
-        // The first half of a turn that cuts the corner belongs to the active leg.
-        if let Some((first, rest)) = row.segments.last().zip(row.next.turning.as_ref()) {
+        if let Some(rest) = &row.next.turning {
+            // The first half of a turn that cuts the corner belongs to the active leg. One onto a line that is
+            // met on the way begins where the leg ends.
+            let first = row.segments.last().filter(|last| is_one_turn(last, rest));
+            let [nm, by_deg] = first.map_or([0.0; 2], |half| [half.length_nm(), half.turned_deg()]);
             return Some(Self {
-                nm: to_go_nm - first.length_nm(),
+                nm: to_go_nm - nm,
                 onto_deg: rest.end_course_deg(),
-                by_deg: first.turned_deg() + rest.turned_deg(),
+                by_deg: by_deg + rest.turned_deg(),
                 is_heading: false,
             });
         }
@@ -104,6 +115,16 @@ impl Corner {
             by if by.abs() < LEAST_DEG => Follows::Course,
             by => Follows::Turn(Side::of(by)),
         }
+    }
+}
+
+/// Whether both are parts of one turn: they go round one centre, which was worked out for each of them.
+fn is_one_turn(one: &Segment, other: &Segment) -> bool {
+    match (one, other) {
+        (Segment::Arc { centre, .. }, Segment::Arc { centre: about, .. }) => {
+            centre.distance_nm(*about) < ONE_CENTRE_NM
+        }
+        _ => false,
     }
 }
 
