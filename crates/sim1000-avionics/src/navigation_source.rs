@@ -155,6 +155,11 @@ impl Courses {
         self.source
     }
 
+    /// The courses selected for the first and the second radio, in whole degrees from 1 to 360.
+    pub(crate) const fn selected(&self) -> [u16; 2] {
+        [self.first, self.second]
+    }
+
     /// Goes on to the next source.
     pub(crate) const fn choose(&mut self) {
         self.source = match self.source {

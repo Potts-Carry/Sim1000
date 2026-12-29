@@ -148,7 +148,9 @@ fn only_what_was_acknowledged_is_deleted() {
     scheduler.step(SECOND, None);
     scheduler.delete_read();
     assert_eq!(scheduler.came().count(), 1);
-    scheduler.acknowledge();
+    scheduler
+        .notices_mut()
+        .for_each(|notice| *notice = Notice::Read);
     scheduler.delete_read();
     assert_eq!(scheduler.came().count(), 0);
 }
