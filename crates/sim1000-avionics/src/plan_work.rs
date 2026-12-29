@@ -51,8 +51,9 @@ enum Step {
     Comment(CommentEntry),
     Duplicates(Duplicates),
     Make(Ident, bool),
-    Remove(LegId, Ident, bool),
+    Remove(LegId, PlanQuestion, bool),
     Altitude(LegId, AltitudeStep),
+    Along(AlongEntry),
     Down(LegId, PlanQuestion, bool),
     Chosen(PlanOption, bool),
     Fault(PlanFault),
@@ -238,6 +239,7 @@ impl PlanWork {
             let is_available = |label: &str| {
                 let option = PlanOption::of(label, navigation, spot);
                 option.is_some_and(|option| option.is_available(navigation, can_store))
+                    || self.offers_along(label, navigation)
             };
             let menu = Menu::of(Group::FlightPlan.name(), ACTIVE_PLAN, is_available)?;
             self.menu = Some(menu);
@@ -328,6 +330,7 @@ impl PlanWork {
             Step::Entry(search, found) => search.go(clicks, found.as_ref()),
             Step::Comment(entry) => entry.go(clicks),
             Step::Altitude(_, AltitudeStep::Entry(entry)) => entry.go(clicks),
+            Step::Along(entry) => entry.nm.go(clicks),
             Step::Nothing => {
                 let now = self.spot(navigation);
                 let stops = || stops(navigation, of);
@@ -367,6 +370,7 @@ impl PlanWork {
             Step::Entry(search, found) => *found = search.turn(clicks, index),
             Step::Comment(entry) => entry.turn(clicks),
             Step::Altitude(_, AltitudeStep::Entry(entry)) => entry.turn(clicks),
+            Step::Along(entry) => entry.nm.turn(clicks),
             Step::Nothing if let Some(Spot::Altitude(id)) = spot => {
                 self.open_altitude(id, clicks, navigation);
             }
@@ -412,6 +416,7 @@ impl PlanWork {
             | Step::Entry(..)
             | Step::Comment(_)
             | Step::Altitude(_, AltitudeStep::Entry(_))
+            | Step::Along(_)
             | Step::Lists(_)
             | Step::Fault(_)
             | Step::Modified => return false,
@@ -452,14 +457,20 @@ impl PlanWork {
         };
         let mut legs = navigation.plan().legs().iter();
         let leg = legs.find(|leg| leg.id() == id);
-        let Some(point) = leg.and_then(|leg| leg.ends_at()) else {
+        let Some((leg, point)) = leg.and_then(|leg| Some((leg, leg.ends_at()?))) else {
             return false;
         };
-        self.step = Step::Remove(id, point.ident, true);
+        let question = if is_along(leg) {
+            PlanQuestion::RemoveAlong
+        } else {
+            PlanQuestion::Remove(point.ident)
+        };
+        self.step = Step::Remove(id, question, true);
         true
     }
 }
 
+mod along;
 mod altitude;
 mod confirmed;
 mod down;
@@ -468,6 +479,7 @@ mod option;
 mod tests;
 mod window;
 
+use along::{AlongEntry, is_along};
 pub(crate) use altitude::Stops;
 use altitude::{AltitudeStep, has_altitude, stops};
 pub(crate) use option::ACTIVATE;

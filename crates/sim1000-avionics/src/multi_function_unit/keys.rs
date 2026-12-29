@@ -67,6 +67,7 @@ impl MultiFunctionUnit {
                     self.catalogue.load(kind);
                 }
             }
+            label if self.press_along(label, counted.plan.navigation()) => {}
             ACTIVATE_KEY => {
                 if let Some(option) = self.activation(counted.plan.navigation()) {
                     self.shown.menu = None;
@@ -87,6 +88,23 @@ impl MultiFunctionUnit {
         let spot = self.plan.spot(navigation).filter(|_| is_free);
         PlanOption::of(ACTIVATE, navigation, spot)
             .filter(|option| option.is_available(navigation, false))
+    }
+
+    /// Whether this softkey or option puts a point on the way of the plan beside the one at the cursor.
+    pub(super) fn offers_along(&self, label: &str, navigation: &Navigation) -> bool {
+        self.shown.page == ACTIVE_PLAN
+            && !self.key.is_direct()
+            && self.plan.offers_along(label, navigation)
+    }
+
+    /// Begins that. False: it is for something else, or does nothing now.
+    pub(super) fn press_along(&mut self, label: &str, navigation: &Navigation) -> bool {
+        let is_begun =
+            self.offers_along(label, navigation) && self.plan.begin_along(label, navigation);
+        if is_begun {
+            self.shown.menu = None;
+        }
+        is_begun
     }
 
     /// Whether the softkeys are for the page with the stored plans. None of them does what needs the aircraft on
@@ -128,6 +146,7 @@ impl MultiFunctionUnit {
             (label, _) if self.offer(label, counted).is_some() => KeyState::Ready,
             (ACTIVATE_KEY, _) if self.activation(navigation).is_some() => KeyState::Ready,
             (label, _) if self.offers_vertical(label, counted) => KeyState::Ready,
+            (label, _) if self.offers_along(label, navigation) => KeyState::Ready,
             (label, _) if self.leads(label) => KeyState::Ready,
             (label, _) if Part::title_of(label) == Some(self.shown.title) => KeyState::On,
             (label, _) if Part::title_of(label).is_some() => KeyState::Ready,

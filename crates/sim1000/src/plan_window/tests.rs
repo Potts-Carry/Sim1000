@@ -23,6 +23,7 @@ use super::*;
 use crate::colours::{BLACK, WHITE};
 use crate::seen::{Seen, instrument, right, texts};
 
+mod along;
 mod down;
 mod faults;
 

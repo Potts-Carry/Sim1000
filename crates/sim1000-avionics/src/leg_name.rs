@@ -8,7 +8,7 @@
 use avionics_base::legs::{End, Path};
 use avionics_base::memory::Ident;
 use avionics_base::navdata::FixRole;
-use avionics_plan::PlanLeg;
+use avionics_plan::{LegSource, PlanLeg};
 
 /// What ends a leg.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -33,6 +33,9 @@ pub struct LegName {
     pub is_heading: bool,
     /// What its waypoint is for.
     pub role: FixRole,
+    /// It lies on the way of the plan so many nautical miles behind the waypoint of this name, or before it where that is
+    /// below zero.
+    pub along_nm: Option<i16>,
 }
 
 impl LegName {
@@ -49,6 +52,10 @@ impl LegName {
             end,
             is_heading: matches!(its.path(), Path::Heading { .. }),
             role: leg.role(),
+            along_nm: match leg.source() {
+                LegSource::Along(way) => Some(libm::round(way.nm) as i16),
+                LegSource::Own | LegSource::Airway(_) => None,
+            },
         }
     }
 

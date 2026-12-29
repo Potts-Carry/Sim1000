@@ -119,7 +119,9 @@ pub(crate) fn draw<const LINES: usize>(
                     procedure_name::heading(procedure).draw(canvas, pt(x, y), letters, width);
                 }
             }
-            Line::Room => line_name(canvas, places, y, ROOM, (CYAN, is_lit)),
+            Line::Room => {
+                line_name(canvas, places, y, [ROOM, ""], (CYAN, is_lit));
+            }
             Line::Point(point) => {
                 leg(canvas, places, y, point, (is_lit, north));
                 altitude(canvas, places, y, point, on_altitude);
@@ -177,21 +179,25 @@ fn insertion(canvas: &mut Canvas<'_>, left: f32, y: f32) {
     canvas.polygon(&corners, CYAN);
 }
 
-/// The name at the left of a line. Under the cursor it is dark, and its colour is that of the ground.
+/// The name at the left of a line with its unit, and where it ends. Under the cursor it is dark, and its colour is that
+/// of the ground.
 fn line_name(
     canvas: &mut Canvas<'_>,
     places: &Places,
     y: f32,
-    name: &str,
+    [name, unit]: [&str; 2],
     (colour, is_lit): (Rgba8, bool),
-) {
+) -> f32 {
+    let wide = canvas.width(places.names, name) + canvas.width(places.units, unit);
     if is_lit {
-        let wide = canvas.width(places.names, name) + 4.0;
-        let ground = Rect::new(places.point - 2.0, y - LIT / 2.0, wide, LIT);
+        let ground = Rect::new(places.point - 2.0, y - LIT / 2.0, wide + 4.0, LIT);
         canvas.fill(ground, colour);
     }
     let colour = if is_lit { BLACK } else { colour };
-    canvas.text(pt(places.point, y), places.names.coloured(colour), name);
+    let [names, units] = [places.names, places.units].map(|letters| letters.coloured(colour));
+    let at = pt(places.point, y);
+    canvas.runs(at, Align::Left, &[(names, name), (units, unit)]);
+    places.point + wide
 }
 
 /// A point with the course and the length of its leg.
@@ -210,15 +216,9 @@ fn leg(
     };
     if point.name.end != LegEnd::Nameless {
         let (word, unit, role) = procedure_loading::leg(&point.name);
-        line_name(canvas, places, y, &word, (name, is_lit));
-        let behind = places.point + canvas.width(places.names, &word);
-        let [unit_style, role_style] = [(places.units, name), (places.names, value)]
-            .map(|(text, colour)| text.coloured(colour));
-        canvas.runs(
-            pt(behind, y),
-            Align::Left,
-            &[(unit_style, unit), (role_style, role)],
-        );
+        let behind = line_name(canvas, places, y, [&word, unit], (name, is_lit));
+        let role_style = places.names.left().coloured(value);
+        canvas.text(pt(behind, y), role_style, role);
     }
     if point.stands == Stands::First {
         return;

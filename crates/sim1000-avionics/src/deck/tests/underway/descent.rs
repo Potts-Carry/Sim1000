@@ -5,6 +5,7 @@
 //! At 120 knots the aircraft flies two miles in a minute, and the usual path goes down 265.3 feet in each. From
 //! 5,000 feet it comes down to 3,000 over 7.54 miles, so that the descent begins so far before ONE.
 
+mod along;
 mod by_hand;
 mod counts;
 mod direct;

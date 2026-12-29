@@ -40,6 +40,12 @@ impl Entry {
         }
     }
 
+    /// The same with the sign of a number below zero, which noughts can have too.
+    pub(crate) const fn negative(mut self) -> Self {
+        self.is_minus = self.shape.has_sign;
+        self
+    }
+
     /// Goes so many places on, and not beyond the first and the last.
     pub(crate) fn go(&mut self, clicks: i8) {
         let signs = usize::from(self.shape.has_sign);

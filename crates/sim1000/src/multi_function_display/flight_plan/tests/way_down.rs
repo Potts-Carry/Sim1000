@@ -259,6 +259,23 @@ fn the_box_has_dashes_until_there_is_a_way_down() {
     assert_eq!(below(begun, WHITE)[2..], told);
 }
 
+/// A flight level has no unit behind it.
+#[test]
+fn the_box_tells_a_flight_level_as_the_list_does() {
+    let target = |altitude| VerticalProfile {
+        target: Some((LegName::default(), altitude)),
+        ..VerticalProfile::default()
+    };
+    let units = |altitude| {
+        let told = below(target(altitude), WHITE);
+        let feet = told.iter().filter(|word| *word == "FT").count();
+        (told.contains(&"FL180".to_owned()), feet)
+    };
+    // The distance to the path keeps its own.
+    assert_eq!(units(CrossingAltitude::Level(180)), (true, 1));
+    assert_eq!(units(CrossingAltitude::Feet(8_100.0)), (false, 2));
+}
+
 /// Dark on cyan with its unit, and the other one as before.
 ///
 /// [2: VNV-049] [2: VNV-104]

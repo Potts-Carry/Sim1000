@@ -85,11 +85,10 @@ fn a_leg_that_is_activated_twice_keeps_its_course_and_its_bar() {
 /// [2: FPL-199]
 #[test]
 fn a_plan_that_is_turned_round_has_its_course_and_its_bar() {
-    // How many lines of the menu stand before the one that turns it round. The page has one more.
-    for (on, before) in [(Display::Flight, 2), (Display::MultiFunction, 3)] {
+    for on in Display::ALL {
         let mut flight = opened_on(on);
-        let turned = [Act::Menu, Act::LargeFms(before), Act::Enter, Act::Enter];
-        flight.work_on(on, &turned);
+        assert!(flight.choose(on, "Invert Flight Plan"));
+        flight.work_on(on, &[Act::Enter]);
         assert_eq!(flight.goal(), "TWO", "{on:?}");
         let course = course(&flight);
         assert_eq!(course.degrees, Some(270), "{on:?}");

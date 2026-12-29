@@ -18,7 +18,7 @@ const EDGE_WIDTH: f32 = 3.0;
 /// answers, of which two stand so far to both sides, and three have the same distance.
 const WORDS_Y: f32 = 28.0;
 const PITCH: f32 = 20.0;
-const ANSWERS_Y: f32 = 84.0;
+pub(crate) const ANSWERS_Y: f32 = 84.0;
 const ASIDE: f32 = 50.0;
 const LIT: f32 = 19.0;
 

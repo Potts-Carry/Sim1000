@@ -159,7 +159,10 @@ impl MultiFunctionUnit {
                 counted.utility.reset(reset, now);
                 self.shown.menu = None;
             }
-            if chosen.is_some_and(|label| self.press_vertical(label, counted)) {
+            if chosen.is_some_and(|label| {
+                self.press_vertical(label, counted)
+                    || self.press_along(label, counted.plan.navigation())
+            }) {
                 return;
             }
             if chosen == Some(VIEW_DESTINATION) {
@@ -320,6 +323,7 @@ impl MultiFunctionUnit {
                 Reset::of(label).is_some()
                     || label == RESTORE
                     || self.offers_vertical(label, counted)
+                    || self.offers_along(label, navigation)
                     || option
                         .is_some_and(|option| option.is_available(navigation, counted.can_store))
             };

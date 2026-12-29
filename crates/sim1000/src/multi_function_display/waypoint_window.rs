@@ -114,7 +114,10 @@ pub(super) fn field(window: &PlanWindow) -> Rect {
     match window {
         PlanWindow::Duplicates { .. } => ALIKE,
         PlanWindow::Entry { .. } => WINDOW,
-        PlanWindow::Question { .. } | PlanWindow::Fault(_) | PlanWindow::Modified => ASKED,
+        PlanWindow::Along { .. }
+        | PlanWindow::Question { .. }
+        | PlanWindow::Fault(_)
+        | PlanWindow::Modified => ASKED,
     }
 }
 
@@ -133,7 +136,10 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &PlanWindow, units: Units) {
             alike(canvas, all, *way, units);
             return;
         }
-        PlanWindow::Question { .. } | PlanWindow::Fault(_) | PlanWindow::Modified => {
+        PlanWindow::Along { .. }
+        | PlanWindow::Question { .. }
+        | PlanWindow::Fault(_)
+        | PlanWindow::Modified => {
             plan_window::said(canvas, ASKED, window);
             return;
         }

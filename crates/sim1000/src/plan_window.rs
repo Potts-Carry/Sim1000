@@ -206,6 +206,10 @@ pub(crate) fn waypoint(
 
 /// Draws what is asked or said over `field`. While a waypoint is entered or chosen that is nothing.
 pub(crate) fn said(canvas: &mut Canvas<'_>, field: Rect, window: &PlanWindow) {
+    if let PlanWindow::Along { of, nm, is_dark } = window {
+        along::draw(canvas, field, of.as_str(), (nm, *is_dark));
+        return;
+    }
     let Some((words, answers)) = words(window) else {
         return;
     };
@@ -215,7 +219,9 @@ pub(crate) fn said(canvas: &mut Canvas<'_>, field: Rect, window: &PlanWindow) {
 fn words(window: &PlanWindow) -> Option<([String; 2], Option<Answers>)> {
     let says = |words: [&str; 2]| (words.map(str::to_owned), None);
     Some(match window {
-        PlanWindow::Entry { .. } | PlanWindow::Duplicates { .. } => return None,
+        PlanWindow::Entry { .. } | PlanWindow::Duplicates { .. } | PlanWindow::Along { .. } => {
+            return None;
+        }
         PlanWindow::Question { what, is_yes } => {
             let (words, answers) = asked(what, *is_yes);
             (words, Some(answers))
@@ -261,6 +267,10 @@ fn asked(what: &PlanQuestion, is_yes: bool) -> ([String; 2], Answers) {
         ),
         PlanQuestion::Remove(ident) => (
             [format!("Remove {}?", ident.as_str()), String::new()],
+            two(&["OK", "Cancel"], is_yes),
+        ),
+        PlanQuestion::RemoveAlong => (
+            ["Remove VNAV along-track".to_owned(), "waypoint".to_owned()],
             two(&["OK", "Cancel"], is_yes),
         ),
         PlanQuestion::RemoveAltitude { published_ft: None } => (
@@ -317,5 +327,6 @@ fn asked(what: &PlanQuestion, is_yes: bool) -> ([String; 2], Answers) {
     }
 }
 
+mod along;
 #[cfg(test)]
 pub(crate) mod tests;

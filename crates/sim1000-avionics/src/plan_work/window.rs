@@ -12,6 +12,7 @@ use crate::altitude_entry::CrossingAltitude;
 use crate::dead_reckoning::Placed;
 use crate::leg_name::LegName;
 use crate::navigation_status::Ahead;
+use crate::setup_page::NumberEntry;
 use crate::stored_plans::StoredFault;
 use crate::submenu::Submenu;
 use crate::waypoint::{Duplicates, Found, Search};
@@ -23,6 +24,8 @@ pub enum PlanQuestion {
     Make(Ident),
     /// Whether to take the point of this name out of the plan.
     Remove(Ident),
+    /// Whether to take out a point that lies on the way of the plan at a distance from another one.
+    RemoveAlong,
     /// Whether to take away the altitude at the cursor. The other answer is to keep it, or to have the published one back
     /// where the database has another one.
     RemoveAltitude {
@@ -101,6 +104,15 @@ pub enum PlanWindow {
         /// The way to the one that is highlighted.
         way: Placed<Ahead>,
     },
+    /// A distance is being entered at which a new point lies on the way of the plan.
+    Along {
+        /// The point from which it is measured.
+        of: Ident,
+        /// The nautical miles: below zero before that point.
+        nm: NumberEntry,
+        /// The cursor is in the dark half of its flashing.
+        is_dark: bool,
+    },
     /// Something is asked.
     Question {
         /// What it is.
@@ -153,13 +165,18 @@ impl PlanWork {
                 let way = way(all.chosen().map(|chosen| chosen.at));
                 return Some(PlanWindow::Duplicates { all, way });
             }
+            Step::Along(entry) => {
+                let (of, nm) = (entry.ident, entry.nm);
+                return Some(PlanWindow::Along { of, nm, is_dark });
+            }
             Step::Fault(fault) => return Some(PlanWindow::Fault(fault)),
             Step::Modified => return Some(PlanWindow::Modified),
             Step::Make(ident, is_yes) => (PlanQuestion::Make(ident), is_yes),
-            Step::Remove(_, ident, is_yes) => (PlanQuestion::Remove(ident), is_yes),
             // What is entered stands where the altitude does.
             Step::Altitude(_, step) => step.question()?,
-            Step::Down(_, question, is_yes) => (question, is_yes),
+            Step::Remove(_, question, is_yes) | Step::Down(_, question, is_yes) => {
+                (question, is_yes)
+            }
             Step::Chosen(option, is_yes) => (PlanQuestion::Chosen(option), is_yes),
         };
         Some(PlanWindow::Question { what, is_yes })

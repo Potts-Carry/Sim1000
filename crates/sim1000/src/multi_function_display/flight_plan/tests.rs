@@ -128,6 +128,7 @@ fn a_procedure_has_its_name_above_and_its_legs_say_how_they_end() {
                     end,
                     is_heading,
                     role,
+                    along_nm: None,
                 },
                 ..point
             }),
@@ -158,6 +159,58 @@ fn a_procedure_has_its_name_above_and_its_legs_say_how_they_end() {
     plan.procedures = window().loaded;
     let above = "Departure - KAAA-RW01.AWAY4.AWAYS".to_owned();
     assert!(all(&drawn(plan, None), CYAN).contains(&above));
+}
+
+/// As in 02177-03b#fig-5-60, where the ground of the cursor reaches to the end of the unit.
+///
+/// [2: FPL-247]
+#[test]
+fn a_point_on_the_way_has_its_distance_behind_its_name() {
+    let line = |along_nm| {
+        let line = point("ICT", Stands::Ahead, None, None);
+        line.map(|line| match line {
+            Line::Point(point) => Line::Point(Point {
+                name: LegName {
+                    along_nm,
+                    ..point.name
+                },
+                ..point
+            }),
+            line => line,
+        })
+    };
+    let mut lines = [None; PLAN_LINES];
+    for (place, nm) in [Some(-12), Some(5), None].into_iter().enumerate() {
+        lines[place] = line(nm);
+    }
+    let on = |line, is_dark| {
+        let on = CursorOn::Name;
+        let cursor = Some(ListCursor { line, on, is_dark });
+        let plan = list(lines, 3, None);
+        drawn(PlanList { cursor, ..plan }, None)
+    };
+    let cyan = all(&on(0, true), CYAN);
+    for name in ["ICT -12", "ICT +5", "ICT"] {
+        assert!(cyan.contains(&name.to_owned()), "{cyan:?}");
+    }
+    let mut wide = [0, 2].map(|line| {
+        let seen = on(line, false);
+        let written: &[&str] = if line == 0 {
+            &["ICT -12", "NM"]
+        } else {
+            &["ICT"]
+        };
+        assert_eq!(all(&seen, BLACK), written);
+        let near = PLACES.first + PLACES.pitch * line as f32;
+        let lit = areas(&seen, CYAN)
+            .into_iter()
+            .filter(|area| area.len() == 4 && (area[0][1] + area[2][1] - 2.0 * near).abs() < 1.0);
+        let widths = lit.map(|area| area[1][0] - area[0][0]);
+        widths.fold(0.0, f32::max)
+    });
+    wide[0] -= wide[1];
+    // Four letters and a smaller unit.
+    assert!(wide[0] > 40.0, "{wide:?}");
 }
 
 /// The line of a procedure is lit over its whole width, and dark for the other half of the second: 02177-03b#fig-5-71
