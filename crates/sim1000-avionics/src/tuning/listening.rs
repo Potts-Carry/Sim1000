@@ -122,9 +122,14 @@ impl Listening {
         (!is_nothing).then_some(asks)
     }
 
+    /// The volume that the radio has or will have.
+    pub(super) fn volume(&self) -> Option<u8> {
+        self.volume.has()
+    }
+
     /// The volume, for as long as it is shown.
     pub(super) fn shown(&self) -> Option<u8> {
-        self.volume.has().filter(|_| self.turned.is_some())
+        self.volume().filter(|_| self.turned.is_some())
     }
 
     pub(super) fn is_squelch_off(&self) -> bool {

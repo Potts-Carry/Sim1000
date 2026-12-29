@@ -10,6 +10,7 @@
 //! Not here yet: the channels of 8.33 kHz between those of 25.
 
 mod approach;
+mod from_the_panel;
 mod listening;
 
 use core::time::Duration;

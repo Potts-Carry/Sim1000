@@ -118,7 +118,8 @@ fn only_a_radio_with_the_localizer_of_the_approach_becomes_the_source() {
         if let Source::Radio(which) = want {
             let unit = crew.flight.deck.flight_display().unwrap().unit;
             let radios = unit.shown().navigation_radios;
-            assert_eq!((radios.tuned, radios.selected), (which, Some(which)));
+            let is = [Which::First, Which::Second].map(|one| one == which);
+            assert_eq!((radios.tuned, radios.selected), (which, is));
         }
     }
 }

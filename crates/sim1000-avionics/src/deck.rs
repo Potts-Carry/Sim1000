@@ -9,6 +9,7 @@ use avionics_base::step::{
 };
 use avionics_base::time::Time;
 
+use crate::audio_panel::AudioPanel;
 use crate::chimes::{Chime, Sounds};
 use crate::crew_alerts::CrewAlerts;
 use crate::crew_alerts::causes::Watched;
@@ -33,6 +34,7 @@ use place::Place;
 use screens::{InStep, Second};
 
 mod asks;
+mod audio;
 mod hands;
 mod installed;
 mod lent;
@@ -106,6 +108,7 @@ pub struct Deck {
     multi_function: Place<Second>,
     reversion: Reversion,
     tuning: Tuning,
+    audio: AudioPanel,
     paused: bool,
     /// What sounds once has not been told since the last step, and nothing has come between.
     is_fresh: bool,
@@ -130,6 +133,7 @@ impl Deck {
             multi_function,
             reversion,
             tuning,
+            audio,
             paused,
             is_fresh,
             counted,
@@ -141,6 +145,7 @@ impl Deck {
         self.multi_function.clone_from(multi_function);
         self.reversion = *reversion;
         self.tuning = *tuning;
+        self.audio = *audio;
         self.paused = *paused;
         self.is_fresh = *is_fresh;
         self.counted.copy_from(counted);
@@ -196,6 +201,8 @@ impl Deck {
         let log = &mut self.counted.utility.log;
         log.step(now, lent.has_card, multi_function);
         self.tuning.hear(now, readings, works);
+        let works_too = reach::panel_works(readings, self.counted.faults, now);
+        self.audio.hear(now, readings, works_too);
         self.counted.transponder.hear(now, readings);
         let counted = &mut self.counted;
         let left = self.flight.next(flight, || FlightUnit::new(now));
@@ -212,11 +219,12 @@ impl Deck {
             readings,
             database,
         };
-        let tuning = &mut self.tuning;
-        hands::dispatch(tuning, counted, hands, given, lent.again(), &mut displays);
+        let shared = (&mut self.tuning, &mut self.audio);
+        hands::dispatch(shared, counted, hands, given, lent.again(), &mut displays);
         self.tuning
             .tune_for(self.counted.plan.take_event(database), now);
         self.tuning.finish(now, works);
+        self.audio.finish(self.tuning.volumes());
         // After the hands: what the crew acknowledges is what it has seen.
         let watched = self.counted.watch([last, now], readings, has_power);
         let mut went = watched.map_err(DeckError::from);
@@ -329,6 +337,7 @@ impl Deck {
         self.is_fresh = false;
         // What was asked for before it is not to come after it.
         self.tuning.forget();
+        self.audio.forget(event.what == Happening::ClockSet);
         if let Some(units) = &mut self.multi_function.unit {
             units.pages_mut().let_go();
         }
