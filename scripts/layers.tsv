@@ -1,8 +1,9 @@
 # One crate on a line: its name, its layer, and every crate that may stand below it, itself aside.
 # Layers: logic (no std, no allocation, bounded loops), drawing (makes scenes and may allocate; knows no
 # simulator, window or graphics card), host (joins the deck to a simulator or a screen, and nothing but
-# another host, an adapter or a program stands on it), adapter (joins the deck to the cockpit that one
-# simulator draws, with its graphics card, and nothing but a program stands on it), program (what is
+# another host, an adapter or a program stands on it), adapter (joins the deck to a cockpit: to the one that
+# a simulator draws, with its graphics card, or to real keys and knobs, with their port. Nothing but a
+# program stands on it), program (what is
 # started: it may know a window and the graphics card, and nothing stands on it), tool (not part of the
 # product; `*`: anything). The line of an adapter or a program names our crates, those of the core and
 # those of the simulator, and the rest is for check-licenses.
@@ -12,5 +13,6 @@ sim1000-cockpit	host	sim1000 sim1000-avionics avionics-base avionics-plan avioni
 sim1000-aircraft	host	block-buffer ccsds-ndm cfg-if const-oid cpufeatures crypto-common digest flate2 generic-array geodesy glam hybrid-array itoa libc libm mbd-aero mbd-airdata mbd-core mbd-design mbd-multibody mbd-provenance mbd-systems memchr pin-project-lite ppv-lite86 proc-macro2 quick-xml quote rand_chacha rand_core serde serde_core serde_derive serde_json sha2 sim-atmosphere sim-core sim-devices sim-geo sim-pack sim-spacetime syn syspack thiserror thiserror-impl tracing tracing-attributes tracing-core typenum unicode-ident version_check world-aloft world-atmosphere world-core world-thermosphere zerocopy zerocopy-derive zlib-rs zmij
 sim1000-simulate	adapter	sim1000 sim1000-avionics sim1000-cockpit avionics-base avionics-plan avionics-scales avionics-screens avionics-systems avionics-simulate avionics-variation cockpit-link cockpit-screen geodesy glass-instruments great-circle sim-apollo sim-atmosphere sim-avionics-bay sim-avionics-panel sim-core sim-geo sim-glass sim-glass-screen sim-glass-view sim-gnss sim-indicate sim-navaids sim-render sim-rf sim-scenery sim-spacetime sim-transponder
 panel-link	logic	avionics-base cockpit-link libm proc-macro2 quote serde serde_core serde_derive syn unicode-ident
+panel-serial	adapter	panel-link avionics-base cockpit-link
 sim1000-beside	program	sim1000 sim1000-avionics sim1000-cockpit avionics-base avionics-memory avionics-plan avionics-scales avionics-systems avionics-variation avionics-xplane cockpit-link cockpit-screen geodesy glass-instruments great-circle sim-apollo sim-atmosphere sim-core sim-geo sim-glass sim-glass-screen sim-glass-view sim-indicate sim-render sim-scenery sim-spacetime
 no-alloc	tool	*

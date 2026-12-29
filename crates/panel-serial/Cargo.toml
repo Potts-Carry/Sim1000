@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+[package]
+name = "panel-serial"
+description = "Finds hardware display units with keys and knobs on the USB ports, and hears what a hand does on them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "panel-keys"
+path = "src/main.rs"
+
+[dependencies]
+cockpit-link = { workspace = true }
+panel-link = { path = "../panel-link" }
+# Without its default feature it needs no library of the system on Linux and finds the ports in /sys.
+serialport = { version = "4.10.1", default-features = false }
+thiserror = "2"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+
+[lints]
+workspace = true

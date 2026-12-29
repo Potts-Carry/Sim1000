@@ -33,3 +33,5 @@ It needs stable Rust with the target `thumbv7em-none-eabihf`, `cargo-deny`, `car
 ## Licence
 
 Copyright (C) 2026 Fang Luo. AGPL-3.0-or-later, see `LICENSE`.
+
+`sim1000` and `panel-keys` contain the crate `serialport`, unchanged and under the MPL-2.0. Its source is at <https://crates.io/crates/serialport>.
