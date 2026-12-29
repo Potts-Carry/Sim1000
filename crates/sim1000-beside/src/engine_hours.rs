@@ -45,6 +45,11 @@ impl EngineHours {
         })
     }
 
+    /// The same, but the file stays as it is.
+    pub fn left_alone(self) -> Self {
+        Self { file: None, ..self }
+    }
+
     /// What the file held at the start, or holds since.
     pub const fn kept(&self) -> Duration {
         self.kept

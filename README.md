@@ -4,6 +4,15 @@
 
 A flight deck on the [shared avionics core](https://github.com/luofang34/avionics-core): two displays, their controls and the autopilot of a light single-engine aircraft.
 
+## Show it without a simulator, on hardware display units
+
+```sh
+cargo build --locked --release -p sim1000-beside -p panel-serial
+target/release/sim1000 --demo --window --window-right
+```
+
+`--demo` flies a made-up flight, so no simulator is needed. With `--panels` the keys and knobs of hardware display units on USB work the deck, there and beside X-Plane; press any key first on the unit that is to be on the left. The keys of the autopilot, PROC, the stick, the two volume knobs and the audio panel do nothing on this deck yet. With `--full-screen` each display fills the screen of its unit. One unit alone shows either display: `--window` or `--window-right`. `target/release/panel-keys` writes down what a unit sends and which of the known keys have not come; it opens only units that it knows by their USB numbers, or the port that `--port` names, and never writes to one. **The names of the keys were taken from programs of others and have not been checked on a unit yet.**
+
 ## Fly it beside X-Plane
 
 ```bash

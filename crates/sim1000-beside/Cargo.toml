@@ -16,7 +16,10 @@ path = "src/main.rs"
 avionics-base = { workspace = true }
 avionics-memory = { workspace = true }
 avionics-xplane = { workspace = true }
+cockpit-link = { workspace = true }
 cockpit-screen = { workspace = true }
+panel-link = { path = "../panel-link" }
+panel-serial = { path = "../panel-serial" }
 pollster = "0.4"
 sim-glass = { workspace = true }
 sim-glass-screen = { workspace = true }
@@ -33,6 +36,7 @@ winit = "0.30.13"
 
 [dev-dependencies]
 avionics-xplane = { workspace = true, features = ["stand-in"] }
+serialport = { version = "4.10.1", default-features = false }
 
 [lints]
 workspace = true

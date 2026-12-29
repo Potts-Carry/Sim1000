@@ -12,6 +12,7 @@
 
 pub mod arguments;
 mod card;
+mod demo;
 mod engine_hours;
 mod flight;
 #[cfg(test)]
@@ -20,6 +21,7 @@ mod journal;
 mod kept_setup;
 mod pace;
 pub mod pane;
+mod panels;
 mod simulator;
 mod sounds;
 mod user_waypoints;
@@ -30,4 +32,5 @@ mod xplane;
 pub use card::{Card, CardError};
 pub use engine_hours::EngineHoursError;
 pub use flight::{FlightError, fly_blocking};
+pub use panels::PanelPorts;
 pub use user_waypoints::UserWaypointsError;

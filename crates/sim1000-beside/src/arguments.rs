@@ -8,16 +8,29 @@ use std::path::PathBuf;
 use sim1000_avionics::faults::{self, Faults};
 use sim1000_avionics::softkeys::Display;
 
+use crate::panels::PanelPorts;
+
 /// How the program is called.
 pub const USAGE: &str = "\
-sim1000 [--xplane 127.0.0.1:49000] [--cockpit 127.0.0.1:48100] [--window] [--window-right]
+sim1000 [--xplane 127.0.0.1:49000 | --demo] [--cockpit 127.0.0.1:48100]
+        [--window] [--window-right] [--full-screen] [--panels] [--panel-left PORT] [--panel-right PORT]
         [--instants] [--metric] [--silent]
         [--engine-hours FILE] [--user-waypoints FILE] [--memory FOLDER] [--fault HEAD]
 
   --xplane        where X-Plane listens
+  --demo          flies a made-up flight instead, without any simulator. It adds nothing to the file of
+                  --engine-hours
   --cockpit       where the plugin in the cockpit calls this program
   --window        shows the display on the left in a window too
   --window-right  shows the display on the right in a window too
+  --full-screen   each display fills a screen instead of a window: that of a hardware display unit if there is
+                  one, and otherwise another than the main one. The display on the left gets the screen that
+                  is further to the left. The key Escape ends the program
+  --panels        the keys and knobs of hardware display units on USB work the deck. The first unit on which
+                  something is pressed or turned is the one on the left, or with --window-right alone the
+                  one on the right
+  --panel-left    the port of the unit on the left, which `panel-keys --list` names
+  --panel-right   the port of the unit on the right
   --instants      for measuring: the log says when a key was heard and when its picture was sent
   --metric        shows altitude and vertical speed in meters and meters per second
   --silent        makes no sound. Without it the chimes, the tones and the voice of the deck are heard
@@ -41,16 +54,22 @@ To fly with it, build it with `cargo build --release -p sim1000-beside`. Without
 only about a third of the pictures.
 With RUST_LOG=info,wgpu_hal=error,sim1000_beside=debug the log says what the display shows.";
 
-/// Where the program finds X-Plane, where the cockpit finds the program, and what it shows and keeps.
+/// What the program flies beside, where the cockpit finds the program, and what it shows and keeps.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Arguments {
     /// Where X-Plane listens.
     pub xplane: SocketAddr,
+    /// Whether a made-up flight takes the place of X-Plane.
+    pub demo: bool,
     /// Where the plugin in the cockpit calls the deck. Windows gives ports from 49152 on to whoever asks
     /// for any, so it is one below.
     pub cockpit: SocketAddr,
     /// The displays that are shown in a window too, from the left, for a screen of their own.
     pub windows: [bool; 2],
+    /// Whether each of those fills a screen.
+    pub full_screen: bool,
+    /// The hardware display units that work the deck, if there are to be any.
+    pub panels: Option<PanelPorts>,
     /// Whether the log says when a key was heard, and when the picture after it was made and sent.
     pub instants: bool,
     /// Whether altitude and vertical speed use metric units.
@@ -80,7 +99,10 @@ impl Default for Arguments {
         Self {
             xplane: ([127, 0, 0, 1], 49_000).into(),
             cockpit: ([127, 0, 0, 1], 48_100).into(),
+            demo: false,
             windows: [false; 2],
+            full_screen: false,
+            panels: None,
             instants: false,
             metric: false,
             silent: false,
@@ -110,6 +132,9 @@ pub enum UsageError {
     /// This option has no address behind it.
     #[error("{0} needs an address, such as 127.0.0.1:48100")]
     Address(String),
+    /// This option has no port behind it.
+    #[error("{0} needs the name of a port, which `panel-keys --list` shows")]
+    Port(String),
     /// This option has no file or folder behind it.
     #[error("{0} needs the name of a file or a folder")]
     File(String),
@@ -118,34 +143,48 @@ pub enum UsageError {
     Fault(String),
 }
 
+/// Takes an option that needs nothing behind it; false if this is none.
+fn switch(arguments: &mut Arguments, option: &str) -> bool {
+    let [left, right] = &mut arguments.windows;
+    let it = match option {
+        "--window" => left,
+        "--window-right" => right,
+        "--full-screen" => &mut arguments.full_screen,
+        "--demo" => &mut arguments.demo,
+        "--instants" => &mut arguments.instants,
+        "--silent" => &mut arguments.silent,
+        "--metric" => &mut arguments.metric,
+        "--panels" => {
+            arguments.panels.get_or_insert_default();
+            return true;
+        }
+        _ => return false,
+    };
+    *it = true;
+    true
+}
+
 /// Reads what stands behind the name of the program.
 pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageError> {
     let mut arguments = Arguments::default();
     let mut heads = Vec::new();
     let mut words = words.into_iter();
     while let Some(option) = words.next() {
-        let [left, right] = &mut arguments.windows;
+        if switch(&mut arguments, &option) {
+            continue;
+        }
         let place = match option.as_str() {
             "--xplane" => &mut arguments.xplane,
             "--cockpit" => &mut arguments.cockpit,
-            "--window" => {
-                *left = true;
-                continue;
-            }
-            "--window-right" => {
-                *right = true;
-                continue;
-            }
-            "--instants" => {
-                arguments.instants = true;
-                continue;
-            }
-            "--silent" => {
-                arguments.silent = true;
-                continue;
-            }
-            "--metric" => {
-                arguments.metric = true;
+            "--panel-left" | "--panel-right" => {
+                let port = words.next().filter(|word| !word.starts_with("--"));
+                let panels = arguments.panels.get_or_insert_default();
+                let place = if option == "--panel-left" {
+                    &mut panels.left
+                } else {
+                    &mut panels.right
+                };
+                *place = Some(port.ok_or(UsageError::Port(option))?);
                 continue;
             }
             "--engine-hours" | "--user-waypoints" | "--memory" => {

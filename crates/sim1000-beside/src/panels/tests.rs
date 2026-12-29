@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+use std::time::{Duration, Instant};
+
+use cockpit_link::Key;
+use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::unit::Act;
+
+use super::*;
+
+const ENTER: Control = Control::Key(Key::Enter);
+
+fn news(port: &str, what: What) -> News {
+    News {
+        port: port.into(),
+        at: Instant::now(),
+        what,
+    }
+}
+
+impl Panels {
+    /// What is written to a port before it is open may be lost.
+    pub(crate) fn until_one_is_there_blocking(&self) {
+        let news = self
+            .units
+            .as_ref()
+            .unwrap()
+            .wait_blocking(Duration::from_secs(30));
+        assert_eq!(news.unwrap().what, What::Came);
+    }
+}
+
+impl Seats {
+    /// What a press of ENT on the unit at this port does.
+    fn press(&mut self, port: &str) -> Option<Display> {
+        let did = self.hear(&news(port, What::Moved(ENTER, Movement::Press)))?;
+        let Did::Moved(hand) = did else {
+            panic!("{did:?}");
+        };
+        assert_eq!(hand.act, Act::Enter);
+        Some(hand.on)
+    }
+}
+
+#[test]
+fn the_first_unit_that_is_touched_is_the_one_on_the_left() {
+    let mut seats = Seats::new([None, None], [true; 2]);
+    for port in ["a", "b"] {
+        assert_eq!(seats.hear(&news(port, What::Came)), None);
+    }
+    // This only gives it its place.
+    assert_eq!(seats.press("b"), None);
+    assert_eq!(seats.press("b"), Some(Display::Flight));
+    // There is only one place left, so this is no question.
+    assert_eq!(seats.press("a"), Some(Display::MultiFunction));
+    assert_eq!(seats.press("b"), Some(Display::Flight));
+    // Nobody has a third.
+    assert_eq!(seats.press("c"), None);
+    assert_eq!(seats.press("a"), Some(Display::MultiFunction));
+}
+
+/// With one unit only its display is on a screen, and its keys have to work that one.
+#[test]
+fn the_first_unit_is_the_one_on_the_right_if_only_that_display_is_shown() {
+    let mut seats = Seats::new([None, None], [false, true]);
+    assert_eq!(seats.press("a"), None);
+    assert_eq!(seats.press("a"), Some(Display::MultiFunction));
+    assert_eq!(seats.press("b"), Some(Display::Flight));
+    let mut seats = Seats::new([None, None], [true, false]);
+    assert_eq!(seats.press("a"), None);
+    assert_eq!(seats.press("a"), Some(Display::Flight));
+}
+
+#[test]
+fn units_are_heard_only_if_somebody_wants_them() {
+    let nobody = Panels::listen(None, [true; 2]).unwrap();
+    assert!(nobody.units.is_none());
+    let ports = PanelPorts {
+        left: Some("no such port".to_string()),
+        right: None,
+    };
+    let panels = Panels::listen(Some(ports), [true; 2]).unwrap();
+    let news = panels.units.unwrap().wait_blocking(Duration::from_secs(30));
+    assert!(matches!(news.unwrap().what, What::Refused(_)));
+}
+
+#[test]
+fn a_unit_that_comes_back_takes_the_place_that_is_free() {
+    let mut seats = Seats::new([None, None], [true; 2]);
+    seats.press("a");
+    seats.press("b");
+    let left = seats.hear(&news("a", What::Gone(None)));
+    assert_eq!(left, Some(Did::Left(Display::Flight)));
+    assert_eq!(seats.press("b"), Some(Display::MultiFunction));
+    // Its port has another name now.
+    assert_eq!(seats.press("c"), Some(Display::Flight));
+}
+
+#[test]
+fn a_unit_that_was_named_has_its_place_from_the_beginning() {
+    let mut seats = Seats::new([None, Some("a".to_string())], [true; 2]);
+    assert_eq!(seats.press("a"), Some(Display::MultiFunction));
+    let left = seats.hear(&news("a", What::Gone(None)));
+    assert_eq!(left, Some(Did::Left(Display::MultiFunction)));
+    assert_eq!(seats.press("a"), Some(Display::MultiFunction));
+    assert_eq!(seats.press("b"), None);
+    // One without a place leaves nothing behind.
+    assert_eq!(seats.hear(&news("b", What::Gone(None))), None);
+}
+
+#[test]
+fn the_audio_panel_takes_no_place_of_a_display() {
+    let mut seats = Seats::new([None, None], [true; 2]);
+    let spoken = What::Moved(Control::Key(Key::Marker), Movement::Press);
+    assert_eq!(seats.hear(&news("audio", spoken)), None);
+    assert_eq!(seats.taken, [None, None]);
+}
+
+#[test]
+fn a_control_that_does_nothing_yet_is_told_of_once() {
+    let mut seats = Seats::new([Some("a".to_string()), None], [true; 2]);
+    let volume = Control::Key(Key::NavVolume);
+    for clicks in [1, 2] {
+        let turned = What::Moved(volume, Movement::Turn(clicks));
+        assert_eq!(seats.hear(&news("a", turned)), None);
+    }
+    // To let a key go is not to do nothing with it.
+    seats.press("a");
+    seats.hear(&news("a", What::Moved(ENTER, Movement::Release)));
+    assert_eq!(seats.idle, [volume]);
+}

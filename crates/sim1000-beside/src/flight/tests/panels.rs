@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! A hardware unit works the deck. A pseudo terminal stands for its cable.
+
+use std::io::Write as _;
+use std::sync::mpsc::{Sender, channel};
+
+use avionics_base::readings::{Kilohertz, Unit, UnitKind};
+use avionics_base::step::{Events, Pacer};
+use avionics_base::time::STEP;
+use avionics_base::transponder::Squawk;
+use avionics_base::tuning::Tune;
+use serialport::{SerialPort as _, TTYPort};
+use sim1000_cockpit::Turn;
+
+use super::*;
+use crate::demo::Aircraft;
+use crate::panels::PanelPorts;
+
+/// The demonstration, until a radio is asked for something or it has gone on for long enough.
+struct Watched<'a> {
+    aircraft: Aircraft,
+    /// None once its plug was pulled.
+    unit: Option<TTYPort>,
+    /// What the unit says, once.
+    says: &'static [u8],
+    /// The turn in which its plug is pulled.
+    pulled: Option<u32>,
+    pane: &'a Pane,
+    turn: u32,
+    /// The turn in which it is enough.
+    last: u32,
+    asked: Sender<Tune>,
+}
+
+/// The deck asks nothing before it has heard to what the radios are set, so the unit waits for this turn.
+const FIRST: u32 = 5;
+
+impl Simulator for Watched<'_> {
+    const NAME: &'static str = Aircraft::NAME;
+    const SILENT: Self::Simulation = Aircraft::SILENT;
+    type Simulation = <Aircraft as Simulator>::Simulation;
+    type Heard = Duration;
+    type Seen = <Aircraft as Simulator>::Seen;
+
+    /// For the deck every turn is one step long, however slowly a busy computer goes on: how long a key is held is
+    /// counted in turns, and a second has fifty.
+    fn turn_blocking(&mut self, now: Instant) -> Result<Duration, FlightError> {
+        self.turn = self.turn.wrapping_add(1);
+        if self.turn == FIRST {
+            self.unit.as_mut().unwrap().write_all(self.says).unwrap();
+        }
+        if self.pulled == Some(self.turn) {
+            self.unit = None;
+        }
+        if self.turn == self.last {
+            self.pane.close();
+        }
+        self.aircraft.turn_blocking(now)?;
+        Ok(STEP)
+    }
+
+    fn simulation(heard: &Self::Heard) -> Self::Simulation {
+        Aircraft::simulation(heard)
+    }
+
+    fn is_paused(simulation: Self::Simulation) -> bool {
+        Aircraft::is_paused(simulation)
+    }
+
+    fn turn(
+        &mut self,
+        heard: &Self::Heard,
+        pacer: &mut Pacer,
+        events: &mut Events,
+    ) -> Turn<Self::Seen> {
+        self.aircraft.turn(heard, pacer, events)
+    }
+
+    fn tune(&mut self, tune: &Tune, _: Instant) -> Result<(), impl std::fmt::Display> {
+        self.pane.close();
+        self.asked.send(*tune)
+    }
+
+    fn squawk(&mut self, squawk: &Squawk, now: Instant) -> Result<(), impl std::fmt::Display> {
+        self.aircraft.squawk(squawk, now)
+    }
+}
+
+/// What a radio is asked for when the left unit `says` this: from the line on the cable, through the deck, to the radio.
+/// Its plug may be `pulled` after so many turns, and after `last` turns it is enough.
+fn asked_by(says: &'static [u8], pulled: Option<u32>, last: u32) -> Option<Tune> {
+    let (unit, mut port) = TTYPort::pair().unwrap();
+    port.set_exclusive(false).unwrap();
+    let name = port.name().unwrap();
+    drop(port);
+    let ports = PanelPorts {
+        left: Some(name),
+        right: None,
+    };
+    let pane = Pane::new(&[]);
+    let nobody = ([127, 0, 0, 1], 0).into();
+    let mut kept = Kept::read_blocking(&arguments(nobody)).unwrap();
+    let mut serving = Serving::new(nobody, [Black, Black], || {}).unwrap();
+    let (sent, asked) = channel();
+    let watched = Watched {
+        aircraft: Aircraft::new(),
+        unit: Some(unit),
+        says,
+        pulled,
+        pane: &pane,
+        turn: 0,
+        last,
+        asked: sent,
+    };
+    // A pseudo terminal has no speed.
+    let panels = Panels::listen_at(Some(ports), [true; 2], 0).unwrap();
+    panels.until_one_is_there_blocking();
+    let cabin = Cabin {
+        panels,
+        ..cabin(&pane, Speaker::default())
+    };
+    go_on_blocking(watched, &mut serving, &mut kept, cabin, Pace::new(PICTURE)).unwrap();
+    asked.try_recv().ok()
+}
+
+/// More turns than any of this takes, also on a busy computer.
+const LONG: u32 = 3_000;
+
+/// Both radios of the demonstration have something to exchange.
+fn com(active: f64, standby: Option<f64>) -> Tune {
+    Tune {
+        radio: Unit {
+            kind: UnitKind::Com,
+            number: 1,
+        },
+        active: Some(Kilohertz(active)),
+        standby: standby.map(Kilohertz),
+    }
+}
+
+/// [2: SYS-033]
+#[test]
+fn the_transfer_key_of_a_unit_exchanges_the_frequencies() {
+    let asked = asked_by(b"BTN_COM_FF=1\nBTN_COM_FF=0\n", None, LONG);
+    assert_eq!(asked, Some(com(121_900.0, Some(118_300.0))));
+}
+
+/// Held for two seconds the key sets the frequency for emergencies. A plug that is pulled before that lets nobody
+/// have done anything, neither that nor the exchange that a release brings.
+///
+/// [2: SYS-034] [2: SYS-033 failure]
+#[test]
+fn a_key_that_is_held_counts_only_for_as_long_as_its_unit_is_there() {
+    let held = asked_by(b"BTN_COM_FF=1\n", None, LONG);
+    assert_eq!(held, Some(com(121_500.0, None)));
+    let pulled = asked_by(b"BTN_COM_FF=1\n", Some(FIRST + 20), FIRST + 150);
+    assert_eq!(pulled, None);
+}

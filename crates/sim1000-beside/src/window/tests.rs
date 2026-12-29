@@ -43,6 +43,15 @@ fn the_function_keys_are_the_softkeys_and_the_arrows_the_knobs() {
 }
 
 /// [2: SYS-040]
+/// In a window the key may be pressed by mistake, and there it does nothing.
+#[test]
+fn escape_ends_the_program_where_nothing_else_can() {
+    let escape = Key::Named(NamedKey::Escape);
+    assert!(ends(true, &escape) && !ends(false, &escape));
+    assert!(!ends(true, &Key::Named(NamedKey::Enter)));
+    assert_eq!(act(&escape), None);
+}
+
 #[test]
 fn only_the_knobs_repeat_and_only_the_key_that_takes_back_is_let_go() {
     use ElementState::{Pressed, Released};

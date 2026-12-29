@@ -5,12 +5,13 @@
 use std::time::{Duration, Instant};
 
 use avionics_xplane::LinkError;
+use panel_serial::UnitsError;
 use sim_glass_screen::Camera;
 use sim1000_avionics::deck::DeckError;
 use sim1000_avionics::faults::{DATA_LOST, Faults};
 use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::softkeys::Display;
-use sim1000_cockpit::{Beside, Serving, ServingError};
+use sim1000_cockpit::{Beside, Observation, Serving, ServingError};
 use tracing::{info, warn};
 
 use crate::arguments::Arguments;
@@ -19,10 +20,11 @@ use crate::journal::Journal;
 use crate::kept_setup::KeptSetup;
 use crate::pace::Pace;
 use crate::pane::Pane;
+use crate::panels::{Did, Panels};
 use crate::simulator::Simulator;
 use crate::sounds::Speaker;
 use crate::user_waypoints::{UserWaypoints, UserWaypointsError};
-use crate::xplane;
+use crate::{demo, xplane};
 
 /// The least time between two pictures, but for what the crew has done.
 const PICTURE: Duration = Duration::from_millis(33);
@@ -45,6 +47,9 @@ pub enum FlightError {
     /// The file with the waypoints of the crew cannot be used.
     #[error("the waypoints of the crew are not known")]
     UserWaypoints(#[from] UserWaypointsError),
+    /// The hardware display units cannot be heard.
+    #[error("the hardware display units cannot be heard")]
+    Panels(#[from] UnitsError),
     /// What is fitted in the aircraft makes no sense.
     #[error("the ranges of the sensors are none")]
     Fitted,
@@ -59,16 +64,44 @@ struct Kept {
 
 impl Kept {
     fn read_blocking(arguments: &Arguments) -> Result<Self, FlightError> {
+        let hours = EngineHours::read_blocking(arguments.engine_hours.as_deref())?;
         Ok(Self {
-            hours: EngineHours::read_blocking(arguments.engine_hours.as_deref())?,
+            // No engine has run in a flight that is made up.
+            hours: if arguments.demo {
+                hours.left_alone()
+            } else {
+                hours
+            },
             setup: KeptSetup::read_blocking(arguments.memory.as_deref()),
             waypoints: UserWaypoints::read_blocking(arguments.user_waypoints.as_deref())?,
         })
     }
 }
 
-/// Flies beside X-Plane until `pane` is closed. The `cameras` draw the displays, from the left, and `pane`
-/// has the pictures too.
+/// What the crew sees, hears and works beside the cockpit of the simulator.
+struct Cabin<'a> {
+    pane: &'a Pane,
+    speaker: Speaker,
+    panels: Panels,
+}
+
+impl Cabin<'_> {
+    /// Hands the deck what the crew has done here since the last call.
+    fn work<O: Observation>(&mut self, beside: &mut Beside<O>) {
+        for hand in self.pane.hands() {
+            beside.take(hand);
+        }
+        for did in self.panels.did() {
+            match did {
+                Did::Moved(hand) => beside.take(hand),
+                Did::Left(display) => beside.leave(display),
+            }
+        }
+    }
+}
+
+/// Flies beside X-Plane, or the demonstration, until `pane` is closed. The `cameras` draw the displays, from the
+/// left, and `pane` has the pictures too.
 pub fn fly_blocking<C: Camera>(
     arguments: Arguments,
     cameras: [C; 2],
@@ -79,6 +112,22 @@ pub fn fly_blocking<C: Camera>(
 
 /// The same, drawing at that `pace`.
 fn fly_at_blocking<C: Camera>(
+    arguments: Arguments,
+    cameras: [C; 2],
+    pane: &Pane,
+    pace: Pace,
+) -> Result<(), FlightError> {
+    if arguments.demo {
+        return fly_in_blocking(demo::Aircraft::new(), arguments, cameras, pane, pace);
+    }
+    let xplane = xplane::Aircraft::open(arguments.xplane)?;
+    info!(address = %arguments.xplane, "asks X-Plane");
+    fly_in_blocking(xplane, arguments, cameras, pane, pace)
+}
+
+/// The same with this `simulator`.
+fn fly_in_blocking<S: Simulator, C: Camera>(
+    simulator: S,
     arguments: Arguments,
     cameras: [C; 2],
     pane: &Pane,
@@ -97,17 +146,22 @@ fn fly_at_blocking<C: Camera>(
         .with_setup(kept.setup.begins())
         .with_height_unit(height_unit)
         .with_faults(faults(arguments.faults, &kept.setup));
-    let xplane = xplane::Aircraft::open(arguments.xplane)?;
-    info!(cockpit = %serving.address(), xplane = %arguments.xplane, "waits");
+    let panels = Panels::listen(arguments.panels, arguments.windows)?;
+    info!(cockpit = %serving.address(), "waits for {}", S::NAME);
     if arguments.instants {
         serving.note_instants();
     }
-    let mut speaker = if arguments.silent {
+    let speaker = if arguments.silent {
         Speaker::default()
     } else {
         Speaker::start_blocking()
     };
-    let ended = go_on_blocking(xplane, &mut serving, &mut kept, (pane, &mut speaker), pace);
+    let cabin = Cabin {
+        pane,
+        speaker,
+        panels,
+    };
+    let ended = go_on_blocking(simulator, &mut serving, &mut kept, cabin, pace);
     kept.hours
         .keep_blocking(serving.beside().engine_in_service());
     kept.setup.keep_blocking(serving.beside().setup());
@@ -127,9 +181,10 @@ fn go_on_blocking<S: Simulator, C: Camera>(
     mut simulator: S,
     serving: &mut Serving<S::Seen, C>,
     kept: &mut Kept,
-    (pane, speaker): (&Pane, &mut Speaker),
+    mut cabin: Cabin<'_>,
     mut pace: Pace,
 ) -> Result<(), FlightError> {
+    let pane = cabin.pane;
     let begun = Instant::now();
     let mut before = S::SILENT;
     let mut journal = Journal::default();
@@ -141,9 +196,7 @@ fn go_on_blocking<S: Simulator, C: Camera>(
             before = simulation;
         }
         serving.attend();
-        for hand in pane.hands() {
-            serving.beside().take(hand);
-        }
+        cabin.work(serving.beside());
         if simulation == S::SILENT {
             serving.beside().fall_silent();
         }
@@ -165,7 +218,7 @@ fn go_on_blocking<S: Simulator, C: Camera>(
         if S::is_paused(simulation) {
             serving.beside().pause();
         }
-        speaker.hear(serving.beside().sounds());
+        cabin.speaker.hear(serving.beside().sounds());
         let beside = serving.beside();
         journal.note(beside.left(), beside.right());
         if pace.is_due(Instant::now(), serving.beside().has_acted()) {

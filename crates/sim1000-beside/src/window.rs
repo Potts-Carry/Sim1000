@@ -7,6 +7,8 @@
 //! the right the large ring of the knob for the pages, and page up and down its small ring. Home pushes this
 //! knob. Enter, Backspace and M are the keys ENT, CLR and MENU.
 
+mod screens;
+
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -24,8 +26,10 @@ use winit::dpi::LogicalSize;
 use winit::event::{ElementState, MouseButton, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, NamedKey};
-use winit::window::{Window, WindowId};
+use winit::monitor::MonitorHandle;
+use winit::window::{Fullscreen, Window, WindowId};
 
+use self::screens::{Screen, places};
 use crate::pane::{News, Pane, Picture};
 
 /// How often the window looks for something new.
@@ -52,11 +56,13 @@ impl From<RenderError> for WindowError {
 }
 
 /// Shows what comes to `pane` for these displays until all `windows` or the pane are closed. It has to be
-/// called on the thread that the program began with.
-pub fn show_blocking(pane: &Pane, windows: &[Display]) -> Result<(), WindowError> {
+/// called on the thread that the program began with. With `fills` each display fills a screen, and the key Escape
+/// closes them all.
+pub fn show_blocking(pane: &Pane, windows: &[Display], fills: bool) -> Result<(), WindowError> {
     let mut app = App {
         pane,
         windows,
+        fills,
         stages: Vec::new(),
         failure: None,
     };
@@ -68,6 +74,8 @@ pub fn show_blocking(pane: &Pane, windows: &[Display]) -> Result<(), WindowError
 struct App<'a> {
     pane: &'a Pane,
     windows: &'a [Display],
+    /// Whether each display fills a screen.
+    fills: bool,
     stages: Vec<Stage>,
     failure: Option<WindowError>,
 }
@@ -90,11 +98,35 @@ impl App<'_> {
         event_loop.exit();
     }
 
+    /// The screen that each display fills, or none.
+    fn screens(&self, event_loop: &ActiveEventLoop) -> Vec<Option<MonitorHandle>> {
+        let windows = vec![None; self.windows.len()];
+        if !self.fills {
+            return windows;
+        }
+        let main = event_loop.primary_monitor();
+        let monitors: Vec<_> = event_loop.available_monitors().collect();
+        let all = monitors
+            .iter()
+            .map(|monitor| Screen::of(monitor, main.as_ref() == Some(monitor)));
+        let all: Vec<_> = all.collect();
+        tracing::info!(screens = ?all, "this computer has");
+        let Some(places) = places(&all, self.windows) else {
+            tracing::warn!("there are too few screens, so the displays are in windows");
+            return windows;
+        };
+        let screens = places.into_iter();
+        screens.map(|place| monitors.get(place).cloned()).collect()
+    }
+
     /// Something changed in the window of `stage`.
     fn turn(&self, stage: &mut Stage, event: &WindowEvent) -> Result<(), WindowError> {
         match event {
             WindowEvent::RedrawRequested => stage.draw()?,
             WindowEvent::Resized(_) => stage.window.request_redraw(),
+            WindowEvent::KeyboardInput { event, .. } if ends(self.fills, &event.logical_key) => {
+                self.pane.close();
+            }
             WindowEvent::KeyboardInput { event, .. } => {
                 self.work(stage, moved(&event.logical_key, event.state, event.repeat));
             }
@@ -118,6 +150,11 @@ impl App<'_> {
             self.pane.work(Hand { on, act });
         }
     }
+}
+
+/// Whether a key ends the program. A display that fills its screen has nothing else to close it with.
+fn ends(fills: bool, key: &Key) -> bool {
+    fills && *key == Key::Named(NamedKey::Escape)
 }
 
 /// What a key does that goes down or up. Only a knob turns on while its key is held.
@@ -189,7 +226,12 @@ fn place(window: [u32; 2], at: [f64; 2]) -> Option<Point> {
 }
 
 impl Stage {
-    fn new(event_loop: &ActiveEventLoop, which: Display) -> Result<Self, WindowError> {
+    /// It fills the `screen`, if there is one for it.
+    fn new(
+        event_loop: &ActiveEventLoop,
+        which: Display,
+        screen: Option<MonitorHandle>,
+    ) -> Result<Self, WindowError> {
         let [width, height] = OWN_SIZE;
         let title = match which {
             Display::Flight => "Sim1000",
@@ -198,7 +240,14 @@ impl Stage {
         let attributes = Window::default_attributes()
             .with_title(title)
             .with_inner_size(LogicalSize::new(width, height));
-        let window = Arc::new(event_loop.create_window(attributes)?);
+        let is_on_a_unit = screen
+            .as_ref()
+            .is_some_and(|screen| Screen::of(screen, false).is_of_a_unit());
+        let fills = screen.map(|screen| Fullscreen::Borderless(Some(screen)));
+        let window = event_loop.create_window(attributes.with_fullscreen(fills))?;
+        // A unit has softkeys of its own, so there is nothing to point at.
+        window.set_cursor_visible(!is_on_a_unit);
+        let window = Arc::new(window);
         let size = window.inner_size();
         let renderer = Renderer::new(Arc::clone(&window), size.width.max(1), size.height.max(1));
         let mut renderer = pollster::block_on(renderer)?;
@@ -279,8 +328,9 @@ impl ApplicationHandler for App<'_> {
         if !self.stages.is_empty() {
             return;
         }
-        let stages = self.windows.iter();
-        match stages.map(|which| Stage::new(event_loop, *which)).collect() {
+        let stages = self.windows.iter().zip(self.screens(event_loop));
+        let stages = stages.map(|(which, screen)| Stage::new(event_loop, *which, screen));
+        match stages.collect() {
             Ok(stages) => self.stages = stages,
             Err(error) => self.stop(event_loop, error),
         }

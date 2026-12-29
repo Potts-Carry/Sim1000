@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 mod at_once;
+mod demo;
 mod either;
+#[cfg(unix)]
+mod panels;
 mod setup;
 mod sounds;
 mod transponder;
@@ -13,7 +16,6 @@ use std::net::{SocketAddr, UdpSocket};
 use avionics_xplane::StandIn;
 use sim_glass::UnitFrame;
 use sim1000_avionics::deck::Hand;
-use sim1000_avionics::faults::Faults;
 use sim1000_avionics::tuning::{self, Kind};
 use sim1000_avionics::unit::Act;
 
@@ -54,13 +56,17 @@ fn arguments(xplane: SocketAddr) -> Arguments {
         xplane,
         cockpit: ([127, 0, 0, 1], 0).into(),
         windows: [true; 2],
-        instants: false,
-        metric: false,
         silent: true,
-        engine_hours: None,
-        user_waypoints: None,
-        memory: None,
-        faults: Faults::NONE,
+        ..Arguments::default()
+    }
+}
+
+/// Without hardware units.
+fn cabin(pane: &Pane, speaker: Speaker) -> Cabin<'_> {
+    Cabin {
+        pane,
+        speaker,
+        panels: Panels::default(),
     }
 }
 

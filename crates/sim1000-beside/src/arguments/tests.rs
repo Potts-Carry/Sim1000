@@ -107,3 +107,24 @@ fn what_is_not_understood_is_refused() {
         Err(UsageError::Unknown("--msfs".to_owned()))
     );
 }
+
+#[test]
+fn a_demonstration_on_hardware_units_can_be_asked_for() {
+    let nothing = read("--window").unwrap();
+    assert_eq!((nothing.demo, nothing.full_screen), (false, false));
+    assert_eq!(nothing.panels, None);
+    let any = read("--demo --window --full-screen --panels").unwrap();
+    assert_eq!((any.demo, any.full_screen), (true, true));
+    assert_eq!(any.panels, Some(PanelPorts::default()));
+    // To name a unit is to want it.
+    let named = read("--panel-right COM4 --panel-left /dev/cu.a").unwrap();
+    let ports = PanelPorts {
+        left: Some("/dev/cu.a".to_owned()),
+        right: Some("COM4".to_owned()),
+    };
+    assert_eq!(named.panels, Some(ports));
+    for line in ["--panel-left", "--panel-right --window"] {
+        let option = line.split_whitespace().next().unwrap().to_owned();
+        assert_eq!(read(line), Err(UsageError::Port(option)));
+    }
+}

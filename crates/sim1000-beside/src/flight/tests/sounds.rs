@@ -13,7 +13,7 @@ const OIL: &str = "sim/cockpit2/engine/indicators/oil_pressure_psi[0]";
 fn a_warning_in_the_flight_is_heard() {
     let folder = Folder::new("flight-sounds");
     let heard = folder.file("heard");
-    let mut speaker = Speaker::writing_blocking(&heard);
+    let speaker = Speaker::writing_blocking(&heard);
     let mut stand_in = StandIn::start().unwrap();
     let arguments = arguments(stand_in.address());
     let pane = Pane::new(&Display::ALL);
@@ -23,10 +23,8 @@ fn a_warning_in_the_flight_is_heard() {
     let pace = Pace::new(PICTURE);
     std::thread::scope(|scope| {
         let closes = Closes(&pane);
-        let flight = scope.spawn(|| {
-            let out = (&pane, &mut speaker);
-            go_on_blocking(xplane, &mut serving, &mut kept, out, pace)
-        });
+        let out = cabin(&pane, speaker);
+        let flight = scope.spawn(|| go_on_blocking(xplane, &mut serving, &mut kept, out, pace));
         waypoints::until_it_is_there(&mut stand_in, &pane);
         frames(&mut stand_in, 50);
         assert!(!heard.exists());
@@ -38,7 +36,6 @@ fn a_warning_in_the_flight_is_heard() {
         drop(closes);
         assert!(flight.join().unwrap().is_ok());
     });
-    drop(speaker);
     let text = std::fs::read_to_string(&heard).unwrap();
     assert!(
         text.lines().all(|line| line.ends_with("warning.wav")),
