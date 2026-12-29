@@ -13,6 +13,7 @@ use avionics_base::memory::Ident;
 use avionics_base::readings::{Bearing, Readings, UnitKind};
 use avionics_base::time::Time;
 use avionics_systems::selected::SelectedHeading;
+use serde::{Deserialize, Serialize};
 
 use crate::dead_reckoning::Placed;
 use crate::engine_strip::{Counted, EngineStrip};
@@ -32,7 +33,7 @@ const DAY_S: f64 = 24.0 * 3_600.0;
 const HOUR_S: f64 = 3_600.0;
 
 /// What a field of the bar can tell: 02177-03b#s5-1-pfd-navigation-status-box-and-mfd-data-bar.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Item {
     /// The direction to the waypoint of the active leg.
     Bearing,

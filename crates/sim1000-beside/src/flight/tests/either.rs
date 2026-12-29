@@ -96,6 +96,7 @@ fn after(does: &[Does]) -> (bool, Option<State>) {
     let mut serving = Serving::new(nobody, [Black, Black], || {}).unwrap();
     let mut kept = Kept {
         hours: EngineHours::read_blocking(None).unwrap(),
+        setup: KeptSetup::read_blocking(None),
         waypoints: UserWaypoints::read_blocking(None).unwrap(),
     };
     let script = Script(does.to_vec(), &pane);

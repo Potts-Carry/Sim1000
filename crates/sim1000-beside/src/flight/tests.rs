@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 mod at_once;
 mod either;
+mod setup;
 mod transponder;
 mod waypoints;
 mod written;
@@ -56,6 +57,7 @@ fn arguments(xplane: SocketAddr) -> Arguments {
         metric: false,
         engine_hours: None,
         user_waypoints: None,
+        memory: None,
         faults: Faults::NONE,
     }
 }

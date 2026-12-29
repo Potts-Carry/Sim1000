@@ -9,9 +9,12 @@ use core::time::Duration;
 
 use avionics_base::calendar::{DAY_S, Date};
 use avionics_base::readings::Utc;
+use serde::{Deserialize, Serialize};
+
+use super::limits::offset;
 
 /// The form.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum TimeFormat {
     /// Local time in two halves of a day.
     LocalTwelve,
@@ -23,11 +26,13 @@ pub enum TimeFormat {
 }
 
 /// The form with what makes local time.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct TimeSetting {
     /// The form.
     pub format: TimeFormat,
     /// How many minutes local time is ahead of universal time. Behind it that is below zero.
+    #[serde(deserialize_with = "offset")]
     pub offset_min: i16,
 }
 

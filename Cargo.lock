@@ -130,6 +130,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "avionics-memory"
+version = "0.1.0"
+source = "git+https://github.com/luofang34/avionics-core?rev=0eacc7c87b70923f5f0e7639ec08a6d738f5d447#0eacc7c87b70923f5f0e7639ec08a6d738f5d447"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "avionics-plan"
 version = "0.1.0"
 source = "git+https://github.com/luofang34/avionics-core?rev=0eacc7c87b70923f5f0e7639ec08a6d738f5d447#0eacc7c87b70923f5f0e7639ec08a6d738f5d447"
@@ -2621,6 +2631,7 @@ dependencies = [
  "avionics-scales",
  "avionics-systems",
  "rows",
+ "serde",
  "source-rules",
  "thiserror 2.0.24",
 ]
@@ -2630,6 +2641,7 @@ name = "sim1000-beside"
 version = "0.1.0"
 dependencies = [
  "avionics-base",
+ "avionics-memory",
  "avionics-xplane",
  "cockpit-screen",
  "pollster",

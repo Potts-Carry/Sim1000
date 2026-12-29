@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use avionics_xplane::LinkError;
 use sim_glass_screen::Camera;
 use sim1000_avionics::deck::DeckError;
+use sim1000_avionics::faults::{DATA_LOST, Faults};
 use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::softkeys::Display;
 use sim1000_cockpit::{Beside, Serving, ServingError};
@@ -15,6 +16,7 @@ use tracing::{info, warn};
 use crate::arguments::Arguments;
 use crate::engine_hours::{EngineHours, EngineHoursError};
 use crate::journal::Journal;
+use crate::kept_setup::KeptSetup;
 use crate::pace::Pace;
 use crate::pane::Pane;
 use crate::simulator::Simulator;
@@ -50,6 +52,7 @@ pub enum FlightError {
 /// What outlasts the program, each in a file if one is named.
 struct Kept {
     hours: EngineHours,
+    setup: KeptSetup,
     waypoints: UserWaypoints,
 }
 
@@ -72,6 +75,7 @@ fn fly_at_blocking<C: Camera>(
 ) -> Result<(), FlightError> {
     let mut kept = Kept {
         hours: EngineHours::read_blocking(arguments.engine_hours.as_deref())?,
+        setup: KeptSetup::read_blocking(arguments.memory.as_deref()),
         waypoints: UserWaypoints::read_blocking(arguments.user_waypoints.as_deref())?,
     };
     // The loop comes round with every record, so that nobody has to ring for it.
@@ -83,8 +87,9 @@ fn fly_at_blocking<C: Camera>(
     };
     *serving.beside() = Beside::with_engine(kept.hours.kept())
         .with_user_points(kept.waypoints.kept())
+        .with_setup(kept.setup.begins())
         .with_height_unit(height_unit)
-        .with_faults(arguments.faults);
+        .with_faults(faults(arguments.faults, &kept.setup));
     let xplane = xplane::Aircraft::open(arguments.xplane)?;
     info!(cockpit = %serving.address(), xplane = %arguments.xplane, "waits");
     if arguments.instants {
@@ -93,8 +98,16 @@ fn fly_at_blocking<C: Camera>(
     let ended = go_on_blocking(xplane, &mut serving, &mut kept, pane, pace);
     kept.hours
         .keep_blocking(serving.beside().engine_in_service());
+    kept.setup.keep_blocking(serving.beside().setup());
     kept.waypoints.keep_blocking();
     ended
+}
+
+/// The faults that were `asked` for, and that of the display when its memory is damaged.
+fn faults(asked: Faults, setup: &KeptSetup) -> Faults {
+    asked.and(Faults::of(|fault| {
+        fault.head == DATA_LOST && setup.is_lost()
+    }))
 }
 
 /// The loop itself, until `pane` is closed or something cannot go on.
@@ -125,6 +138,7 @@ fn go_on_blocking<S: Simulator, C: Camera>(
         serving.go_on(|pacer, events| simulator.turn(&heard, pacer, events))?;
         let beside = serving.beside();
         kept.hours.go_on_blocking(beside.engine_in_service());
+        kept.setup.go_on_blocking(Instant::now(), beside.setup());
         kept.waypoints.go_on_blocking(beside.user_points());
         for tune in serving.beside().asks() {
             if let Err(refused) = simulator.tune(tune, Instant::now()) {

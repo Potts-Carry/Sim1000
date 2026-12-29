@@ -9,7 +9,7 @@ const MAKE: [Act; 3] = [Act::SmallFms(1), Act::Enter, Act::Enter];
 /// So many frames of the stand-in take three seconds.
 const LONG: usize = 150;
 
-fn work(pane: &Pane, acts: &[Act]) {
+pub(super) fn work(pane: &Pane, acts: &[Act]) {
     for act in acts {
         let on = Display::MultiFunction;
         pane.work(Hand { on, act: *act });
@@ -17,7 +17,7 @@ fn work(pane: &Pane, acts: &[Act]) {
 }
 
 /// Flies until there is a picture.
-fn until_it_is_there(stand_in: &mut StandIn, pane: &Pane) {
+pub(super) fn until_it_is_there(stand_in: &mut StandIn, pane: &Pane) {
     assert!((0..6_000).any(|_| {
         frames(stand_in, 1);
         matches!(pane.news(Display::MultiFunction), News::Picture(_))

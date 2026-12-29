@@ -12,7 +12,7 @@ use sim1000_avionics::softkeys::Display;
 pub const USAGE: &str = "\
 sim1000 [--xplane 127.0.0.1:49000] [--cockpit 127.0.0.1:48100] [--window] [--window-right]
         [--instants] [--metric]
-        [--engine-hours FILE] [--user-waypoints FILE] [--fault HEAD]
+        [--engine-hours FILE] [--user-waypoints FILE] [--memory FOLDER] [--fault HEAD]
 
   --xplane        where X-Plane listens
   --cockpit       where the plugin in the cockpit calls this program
@@ -24,6 +24,8 @@ sim1000 [--xplane 127.0.0.1:49000] [--cockpit 127.0.0.1:48100] [--window] [--win
                   the engine is new at every start
   --user-waypoints  keeps the waypoints that the crew makes in this file, but for the temporary ones: a line
                   for each with its name, latitude, longitude and comment. Without it they end with the program
+  --memory        keeps what the crew sets on the setup page in this folder. Without it that ends with the
+                  program
   --fault         for training: a unit reports the fault whose message has this head, such as \"COM1 SERVICE\".
                   Several faults can have the same head, and the option can be given several times
 
@@ -56,6 +58,8 @@ pub struct Arguments {
     pub engine_hours: Option<PathBuf>,
     /// The file with the waypoints of the crew.
     pub user_waypoints: Option<PathBuf>,
+    /// The folder for what the crew sets.
+    pub memory: Option<PathBuf>,
     /// The faults that the units report of themselves.
     pub faults: Faults,
 }
@@ -78,6 +82,7 @@ impl Default for Arguments {
             metric: false,
             engine_hours: None,
             user_waypoints: None,
+            memory: None,
             faults: Faults::NONE,
         }
     }
@@ -101,8 +106,8 @@ pub enum UsageError {
     /// This option has no address behind it.
     #[error("{0} needs an address, such as 127.0.0.1:48100")]
     Address(String),
-    /// This option has no file behind it.
-    #[error("{0} needs the name of a file")]
+    /// This option has no file or folder behind it.
+    #[error("{0} needs the name of a file or a folder")]
     File(String),
     /// No fault has this head.
     #[error("no unit reports a fault {0:?}")]
@@ -135,13 +140,13 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageErr
                 arguments.metric = true;
                 continue;
             }
-            "--engine-hours" | "--user-waypoints" => {
+            "--engine-hours" | "--user-waypoints" | "--memory" => {
                 // Another option is no name of a file.
                 let file = words.next().filter(|word| !word.starts_with("--"));
-                let place = if option == "--engine-hours" {
-                    &mut arguments.engine_hours
-                } else {
-                    &mut arguments.user_waypoints
+                let place = match option.as_str() {
+                    "--engine-hours" => &mut arguments.engine_hours,
+                    "--memory" => &mut arguments.memory,
+                    _ => &mut arguments.user_waypoints,
                 };
                 *place = Some(file.ok_or(UsageError::File(option))?.into());
                 continue;

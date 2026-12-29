@@ -11,6 +11,7 @@
 use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::readings::{Bearing, Degrees, Range, Reading};
 use avionics_systems::selected::SelectedHeading;
+use serde::{Deserialize, Serialize};
 
 use crate::flight_plan::Variation;
 use crate::unit::magnetic;
@@ -19,7 +20,7 @@ use crate::unit::magnetic;
 const EITHER_SIDE: Option<Range<Degrees>> = Range::new(-180.0, 180.0);
 
 /// The north from which directions are counted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum North {
     /// The one of the compass.
     #[default]

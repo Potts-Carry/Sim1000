@@ -15,6 +15,7 @@ use sim1000_avionics::deck::{Deck, DeckError, Hand, Running};
 use sim1000_avionics::faults::Faults;
 use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
+use sim1000_avionics::setup::Setup;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::tuning;
 use sim1000_avionics::unit::Act;
@@ -120,6 +121,13 @@ impl<O: Observation> Beside<O> {
         self
     }
 
+    /// The same with what the crew has set on the pages for that.
+    #[must_use]
+    pub const fn with_setup(mut self, setup: Setup) -> Self {
+        self.deck.take_setup(setup);
+        self
+    }
+
     /// The same with this installation unit for altitude and vertical speed.
     #[must_use]
     pub fn with_height_unit(mut self, unit: HeightUnit) -> Self {
@@ -138,6 +146,12 @@ impl<O: Observation> Beside<O> {
     #[must_use]
     pub const fn user_points(&self) -> &UserPoints {
         self.deck.user_points()
+    }
+
+    /// What the crew has set on the pages for that.
+    #[must_use]
+    pub const fn setup(&self) -> &Setup {
+        self.deck.setup()
     }
 
     /// How long the engine has been in service.

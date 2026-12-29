@@ -3,8 +3,9 @@
 //! The faults with which the table begins: those of the units behind the panel.
 
 use super::{Fault, fault};
+use crate::faults::DATA_LOST;
 
-pub(super) const ALL: [Fault; 97] = [
+pub(super) const ALL: [Fault; 98] = [
     fault(
         "ANN-064",
         "ADC1 ALT EC",
@@ -158,6 +159,11 @@ pub(super) const ALL: [Fault; 97] = [
         "ANN-108",
         "COPILOT SEC PTT KEYSTK",
         "Copilot secondary push-to-talk key is stuck.",
+    ),
+    fault(
+        "ANN-109",
+        DATA_LOST,
+        "Pilot stored data was lost. Recheck settings.",
     ),
     fault(
         "ANN-118",

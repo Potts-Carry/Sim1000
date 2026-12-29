@@ -17,6 +17,7 @@ mod flight;
 #[cfg(test)]
 mod folder;
 mod journal;
+mod kept_setup;
 mod pace;
 pub mod pane;
 mod simulator;

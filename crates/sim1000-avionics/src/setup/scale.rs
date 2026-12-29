@@ -2,8 +2,10 @@
 // Copyright (C) 2026 Fang Luo
 //! The scale that the crew chooses for the course from the satellites.
 
+use serde::{Deserialize, Serialize};
+
 /// How wide it may be: 02177-03b#s2-1-changing-the-selected-gps-cdi-setting.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum ScaleChoice {
     /// It goes by the phase of the flight alone.
     #[default]
