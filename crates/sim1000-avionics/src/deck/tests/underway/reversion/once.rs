@@ -159,7 +159,7 @@ fn who_answers_is_asked_once_and_named_as_long_as_the_radio_is_heard() {
         let services = [("Tower", TOWER), ("Ground", OTHER)];
         cockpit.database.fields = Vec::from([with("KCCC", 20.0, &services)]);
         let names = |cockpit: &Cockpit, name: Option<&str>| {
-            let all = cockpit.each(|shown| shown.facility.map(|its| its.airport));
+            let all = cockpit.each(|shown| shown.heard.facility.map(|its| its.airport));
             let is_so = |its: &Option<Ident>| its.as_deref() == name;
             assert!(
                 all.iter().all(is_so),

@@ -85,7 +85,7 @@ impl Shown {
             altitude: display.altitude,
             unit: display.height_unit,
             has_other_unit: display.settings.has_other_unit,
-            marker: display.marker,
+            marker: display.heard.marker,
             qfe: display.settings.qfe,
             is_low: display.navigation.is_low,
             vertical_speed: display.vertical_speed,

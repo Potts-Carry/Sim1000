@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::flight_display::{FlightDisplay, Heard};
 
 use super::*;
 use crate::seen::{Seen, areas, instrument, texts};
@@ -8,7 +8,10 @@ use crate::seen::{Seen, areas, instrument, texts};
 /// What is seen of the marker without an altitude, which it does not need.
 fn told(marker: Option<Marker>) -> Vec<Seen> {
     let display = FlightDisplay {
-        marker,
+        heard: Heard {
+            marker,
+            ..Heard::default()
+        },
         ..FlightDisplay::default()
     };
     instrument(&display, 3)

@@ -9,6 +9,7 @@ use super::FlightUnit;
 use super::readout::{attitude, first, marker, nose, true_airspeed};
 use crate::dead_reckoning::Placed;
 use crate::engine_strip::{Counted, is_dark};
+use crate::flight_display::Heard;
 use crate::glideslope;
 use crate::temperatures::Temperatures;
 use crate::wind_box::Flown;
@@ -36,8 +37,10 @@ impl FlightUnit {
         settings.flight_id = self.references.flight_id(instruments.flight_id);
         shown.outside.true_airspeed = true_airspeed(&air);
         shown.outside.temperatures = Temperatures::of(&air);
-        shown.marker = marker(readings, now);
-        shown.facility = instruments.facility.named();
+        shown.heard = Heard {
+            facility: instruments.facility.named(),
+            marker: marker(readings, now),
+        };
         shown.transponder = self.transponder.shown(&counted.transponder);
         self.read_directions(now, readings, counted);
     }

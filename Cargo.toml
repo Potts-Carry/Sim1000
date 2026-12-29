@@ -12,6 +12,7 @@ publish = false
 
 # One revision for all of the core. It is also that of scripts/tool.sh.
 [workspace.dependencies]
+avionics-afcs = { git = "https://github.com/luofang34/avionics-core", rev = "c57fc315ea2273f5e79203293704d08a61199c0e" }
 avionics-base = { git = "https://github.com/luofang34/avionics-core", rev = "c57fc315ea2273f5e79203293704d08a61199c0e" }
 avionics-memory = { git = "https://github.com/luofang34/avionics-core", rev = "c57fc315ea2273f5e79203293704d08a61199c0e" }
 avionics-navfiles = { git = "https://github.com/luofang34/avionics-core", rev = "c57fc315ea2273f5e79203293704d08a61199c0e" }
