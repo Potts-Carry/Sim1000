@@ -10,6 +10,7 @@ use avionics_base::readings::{Bearing, Knots, Reading};
 
 use crate::direct_to::DirectWindow;
 use crate::engine_strip::EngineStrip;
+use crate::load_frequency::LoadWindow;
 use crate::menu::Menu;
 use crate::pages::Group;
 use crate::plan_list::PlanList;
@@ -69,6 +70,8 @@ pub struct MultiFunctionDisplay {
     pub user: Option<UserPage>,
     /// What stands on a page with a waypoint of the database, while one is open.
     pub waypoint: Option<WaypointPage>,
+    /// The window over the page that loads a frequency, for as long as it is open.
+    pub load: Option<LoadWindow>,
     /// The window over the page in which a waypoint is chosen to fly to direct, for as long as it is open.
     pub direct: Option<DirectWindow>,
     /// The page menu, for as long as it is open.
@@ -97,6 +100,7 @@ impl Default for MultiFunctionDisplay {
             plan: None,
             user: None,
             waypoint: None,
+            load: None,
             direct: None,
             menu: None,
             softkeys: Row::default(),

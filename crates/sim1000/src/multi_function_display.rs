@@ -7,6 +7,7 @@
 mod direct_to;
 mod engine_strip;
 mod flight_plan;
+pub(crate) mod load_window;
 pub(crate) mod menu;
 mod named_box;
 mod title;
@@ -134,6 +135,11 @@ fn windows(
         let words = words.each_ref().map(String::as_str);
         add(&mut scenes, buffers, user_page::ASKED, |canvas| {
             question::draw(canvas, user_page::ASKED, words, answers);
+        })?;
+    }
+    if let Some(window) = &shown.load {
+        add(&mut scenes, buffers, load_window::FIELD, |canvas| {
+            load_window::draw(canvas, window);
         })?;
     }
     let entered = shown.plan.as_ref().and_then(|plan| plan.window.as_ref());

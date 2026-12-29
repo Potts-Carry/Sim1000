@@ -201,6 +201,9 @@ fn dispatch_hands(
             && let Some((unit, went)) = right.as_mut()
         {
             *went = went.and(unit.work_one(hand.act, given, counted));
+            if let Some((window, place)) = unit.take_loaded() {
+                tuning.load(window, place, given.now);
+            }
         }
     }
 }

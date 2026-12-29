@@ -102,9 +102,30 @@ impl Open {
         matches!(lights, Some(RunwayLights::Piloted(_)))
     }
 
-    /// The last of the frequencies, counted from the first.
+    /// The last of the frequencies, counted from the first. A VOR has one, and a beacon none for a radio.
     fn last_frequency(&self) -> Option<usize> {
+        let (waypoint, _) = self.of?;
+        if self.sort == Sort::Vor {
+            return waypoint.khz().map(|_| 0);
+        }
         self.airport()?.all.checked_sub(1)
+    }
+
+    /// The frequency at the cursor.
+    fn frequency(&self, at: Cursor) -> Option<u32> {
+        match at {
+            Cursor::Waypoint | Cursor::Runway => None,
+            Cursor::Lights => match self.runway()?.lights {
+                RunwayLights::Piloted(khz) => Some(khz),
+                _ => None,
+            },
+            Cursor::Frequency(_) if self.sort == Sort::Vor => self.of?.0.khz(),
+            Cursor::Frequency(place) => {
+                let airport = self.airport()?;
+                let line = place.checked_sub(airport.above)?;
+                Some(airport.frequencies.get(line)?.as_ref()?.khz)
+            }
+        }
     }
 
     /// Whether the cursor can stand there.
@@ -156,6 +177,11 @@ impl Work {
     /// Whether the knobs belong to the page.
     pub(crate) const fn has_cursor(&self) -> bool {
         self.cursor.is_some()
+    }
+
+    /// The frequency at the cursor, in kilohertz.
+    pub(crate) fn frequency(&self) -> Option<u32> {
+        self.open.as_ref()?.frequency(self.cursor?.at)
     }
 
     /// Pushes the knob: the cursor comes, or goes with what was not confirmed.

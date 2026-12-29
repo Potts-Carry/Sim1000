@@ -7,7 +7,7 @@ use core::num::NonZeroU8;
 use avionics_base::navdata::{
     FuelKind, NavDb, NavaidKind, RunwayLights, Site, StationClass, Usage,
 };
-use avionics_base::readings::{Display as Supply, Engine, Utc};
+use avionics_base::readings::{Display as Supply, Engine, Kilohertz, Radio, Unit, Utc};
 
 use super::*;
 use crate::flight_plan::Variation;
@@ -16,6 +16,7 @@ use crate::waypoint::tests::Failing;
 use crate::waypoint_page::{AirportFacts, Cursor, Facts, Kind, WaypointPage};
 
 mod choosing;
+mod loading;
 mod navaids;
 mod unread;
 mod world;
@@ -35,6 +36,14 @@ const TITLES: [&str; 5] = [
     "NDB Information",
     "VOR Information",
     "VRP Information",
+];
+
+/// What the radios have, first in the active field and then in the other one.
+const RADIOS: [(UnitKind, u8, [f64; 2]); 4] = [
+    (UnitKind::Com, 1, [118_000.0, 121_800.0]),
+    (UnitKind::Com, 2, [118_000.0, 122_800.0]),
+    (UnitKind::Nav, 1, [108_000.0, 110_500.0]),
+    (UnitKind::Nav, 2, [109_000.0, 113_900.0]),
 ];
 
 /// A crew at the display, with this database.
@@ -114,6 +123,15 @@ impl Crew {
             ..Supply::default()
         };
         let displays = [Message::measured(now, UnitKind::Display, 2, supply)];
+        let radios = RADIOS.map(|(kind, number, [active, standby])| {
+            let khz = |khz| is(Some(khz), 100_000.0, 140_000.0);
+            let radio = Radio {
+                active: khz(active),
+                standby: khz(standby),
+                ..Radio::default()
+            };
+            Message::measured(now, kind, number, radio)
+        });
         let utc = self.utc.map(Utc::of);
         let utc = utc.map(|utc| Message::measured(now, UnitKind::SatelliteReceiver, 1, utc));
         let database: &dyn NavDb = match &self.broken {
@@ -125,6 +143,7 @@ impl Crew {
                 engines: &engines,
                 utc: utc.as_slice(),
                 displays: &displays,
+                radios: &radios,
                 ..*readings
             };
             let handed = HandedOver::new(last, &readings);
