@@ -15,7 +15,7 @@ use crate::entry;
 use crate::multi_function_display::catalogue_page::fault_words;
 use crate::plan_list::distance;
 use crate::question::{self, Answers, two};
-use crate::{direction, place, placed, waypoint_sign};
+use crate::{direction, place, placed, procedure_name, waypoint_sign};
 
 /// What the window is called in which a name is entered.
 pub(crate) const TITLE: &str = "Waypoint Information";
@@ -243,11 +243,23 @@ fn words(window: &PlanWindow) -> Option<([String; 2], Option<Answers>)> {
                 ["Store flight plan?".to_owned(), String::new()],
                 Some(two(&["OK", "Cancel"], *is_yes)),
             ),
+            // The guide says that it names the procedure. The words are assumed after those for an airway:
+            // 02177-03b#s5-5-removing-an-entire-airway-from-a-flight-plan.
+            PlanQuestion::Chosen(PlanOption::Remove(procedure)) => (
+                [
+                    format!("Remove {}", procedure_name::whole(procedure).in_one_size()),
+                    "from flight plan?".to_owned(),
+                ],
+                Some(two(&["OK", "Cancel"], *is_yes)),
+            ),
         },
         PlanWindow::Fault(PlanFault::Full) => {
             says(["Flight plan is full.", "Remove unnecessary waypoints."])
         }
         PlanWindow::Fault(PlanFault::NoFreePlace) => says(fault_words(StoredFault::Full)),
+        PlanWindow::Fault(PlanFault::NoProcedure) => {
+            says(["Procedure is no longer available.", "It has been removed."])
+        }
         PlanWindow::Fault(PlanFault::UserPointsFull) => says([
             "User waypoint list is full.",
             "Delete unnecessary waypoints.",

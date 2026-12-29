@@ -7,8 +7,9 @@
 //! active plan. Every change is stored as soon as it is confirmed. A push of the knob takes the cursor away, with
 //! whatever was not confirmed, and the next one leads back to the list of all plans.
 //!
-//! Not here yet: procedures and airways, and the menu, which offers those.
+//! Not here yet: airways, and what else than procedures its menu has.
 
+use avionics_base::navdata::ProcedureKind;
 use avionics_base::time::Time;
 
 use super::MultiFunctionUnit;
@@ -16,8 +17,11 @@ use crate::around::Around;
 use crate::catalogue_page::{CATALOGUE, STORED};
 use crate::deck::{DeckError, Given};
 use crate::engine_strip::{Counted, is_dark};
+use crate::flight_plan::FlightPlan;
+use crate::menu::Menu;
+use crate::pages::Group;
 use crate::plan_list::PlanList;
-use crate::plan_work::PlanFault;
+use crate::plan_work::{PlanFault, PlanOption};
 use crate::stored_plans::StoredPlans;
 use crate::unit::Act;
 use crate::user_page::here;
@@ -25,6 +29,16 @@ use crate::waypoint::Waypoint;
 
 /// The softkey that opens an empty entry.
 pub(super) const NEW_POINT: &str = "New WPT";
+
+/// The kind of the procedure that the softkey or the option of the menu with this label loads.
+pub(super) fn loaded_by(label: &str) -> Option<ProcedureKind> {
+    match label {
+        "LD DP" | "Load Departure" => Some(ProcedureKind::Departure),
+        "LD STAR" | "Load Arrival" => Some(ProcedureKind::Arrival),
+        "LD APR" | "Load Approach" => Some(ProcedureKind::Approach),
+        _ => None,
+    }
+}
 
 impl MultiFunctionUnit {
     /// Whether the page with one stored plan is open.
@@ -44,18 +58,27 @@ impl MultiFunctionUnit {
     /// Opens the plan that the crew has just chosen for that in the list.
     pub(super) fn open_stored(
         &mut self,
-        now: Time,
+        given: Given<'_>,
         counted: &Counted,
         stored: Option<&mut StoredPlans>,
     ) -> Result<(), DeckError> {
         let Some((place, stored)) = self.catalogue.take_opens().zip(stored) else {
             return Ok(());
         };
-        match stored.open(place, counted.plan.variation) {
-            Ok(number) => {
+        match stored.open(place, counted.plan.variation, given.database) {
+            Ok((number, lacks)) => {
                 self.turned = None;
                 self.catalogue.open(place, number);
-                self.open(self.titled(STORED)?, now)
+                self.open(self.titled(STORED)?, given.now)?;
+                if let Some(lacks) = lacks {
+                    self.write_stored(stored);
+                    if let Some(plan) = stored.opened(number) {
+                        // Not a change of the other display.
+                        self.plan.notice(plan);
+                    }
+                    self.plan.refuse(PlanFault::from(lacks));
+                }
+                Ok(())
             }
             Err(fault) => {
                 self.catalogue.refuse(fault);
@@ -67,7 +90,95 @@ impl MultiFunctionUnit {
     /// Goes back to the list, where the cursor stands on the plan.
     fn close_stored(&mut self, now: Time) -> Result<(), DeckError> {
         self.catalogue.close();
+        if self.key.page().is_some_and(|page| page.stored().is_some()) {
+            self.key.close();
+        }
         self.open(self.titled(CATALOGUE)?, now)
+    }
+
+    /// Opens the page for the kind of procedure that the crew has just chosen to load into the plan that is open.
+    pub(super) fn load_into_stored(&mut self, given: Given<'_>, stored: Option<&mut StoredPlans>) {
+        let Some((kind, stored)) = self.catalogue.take_loads().zip(stored) else {
+            return;
+        };
+        let number = self.catalogue.opened;
+        if let Some(plan) = number.and_then(|number| stored.opened(number)) {
+            self.close_questions();
+            self.key.open_loading(kind, (plan, number), given.database);
+        }
+    }
+
+    /// Does what this hand does on the page on which a procedure is chosen for the stored plan with this number. Once
+    /// it is loaded the plan is stored, and the cursor stands on the line above the points of what is new. That page
+    /// closes if another plan was opened meanwhile.
+    pub(super) fn work_loading_stored(
+        &mut self,
+        (act, number): (Act, u32),
+        given: Given<'_>,
+        counted: &mut Counted,
+        stored: Option<&mut StoredPlans>,
+    ) {
+        let Some(stored) = stored else {
+            return;
+        };
+        let Some(plan) = stored.opened(number) else {
+            self.key.close();
+            return;
+        };
+        if !self.plan.is_working() {
+            self.plan.notice(plan);
+        }
+        let all = Around::of(given, counted);
+        let active = all.plan;
+        let mut around = Around {
+            plan,
+            active: Some(active),
+            ..all
+        };
+        if let Some(kind) = self.key.work(act, &mut around) {
+            self.plan.open_loaded(kind, around.plan.navigation());
+            self.write_stored(stored);
+        }
+    }
+
+    /// Stores what has become of the plan that is open.
+    fn write_stored(&mut self, stored: &mut StoredPlans) {
+        if let Err(fault) = stored.write_opened() {
+            self.plan.refuse(PlanFault::from(fault));
+        }
+    }
+
+    /// Opens the menu of the page. One that is open stays as it is, and what was entered and not confirmed is lost, as
+    /// on the page with the active plan.
+    fn open_stored_menu(&mut self, plan: &FlightPlan) -> Result<(), DeckError> {
+        if self.shown.menu.is_none() {
+            self.close_questions();
+            let navigation = plan.navigation();
+            let spot = self.plan.spot(navigation);
+            let is_available = |label: &str| {
+                let option = PlanOption::of(label, navigation, spot);
+                loaded_by(label).is_some()
+                    || option.is_some_and(|option| option.is_available(navigation, false))
+            };
+            self.shown.menu = Some(Menu::of(Group::FlightPlan.name(), STORED, is_available)?);
+        }
+        Ok(())
+    }
+
+    /// Does what is highlighted in the menu.
+    fn choose_stored(&mut self, plan: &FlightPlan) {
+        let menu = self.shown.menu.as_ref();
+        let Some(label) = menu.and_then(Menu::chosen) else {
+            return;
+        };
+        self.shown.menu = None;
+        let navigation = plan.navigation();
+        let spot = self.plan.spot(navigation);
+        if let Some(kind) = loaded_by(label) {
+            self.catalogue.load(kind);
+        } else if let Some(option) = PlanOption::of(label, navigation, spot) {
+            self.plan.ask(option);
+        }
     }
 
     /// Works the page. Without the plan that it had opened, which happens when the flight was taken back, the page
@@ -86,7 +197,14 @@ impl MultiFunctionUnit {
         if !self.plan.is_working() {
             self.plan.notice(plan);
         }
+        if act == Act::Menu {
+            self.open_stored_menu(plan)?;
+            return Ok(true);
+        }
         if self.shown.menu.is_some() {
+            if act == Act::Enter {
+                self.choose_stored(plan);
+            }
             return Ok(act == Act::Enter);
         }
         if act == Act::Clear {
@@ -132,7 +250,8 @@ impl MultiFunctionUnit {
             ..all
         };
         let work = &mut self.plan;
-        let has_cursor = work.has_cursor();
+        // The menu asks without a cursor too, and then the rings are for the answers.
+        let has_cursor = work.is_working();
         if matches!(act, Act::LargeFms(_) | Act::SmallFms(_)) {
             // Either ring brings it back that was pushed away, from the number as at first. Basis: assumed.
             self.catalogue.is_on_plan = true;
@@ -155,9 +274,7 @@ impl MultiFunctionUnit {
                 work.clear(around.plan.navigation());
             }
         }
-        if let Err(fault) = stored.write_opened() {
-            self.plan.refuse(PlanFault::from(fault));
-        }
+        self.write_stored(stored);
     }
 
     /// The waypoint that is selected on the page, and not its leg: one of the active plan can have the same number.

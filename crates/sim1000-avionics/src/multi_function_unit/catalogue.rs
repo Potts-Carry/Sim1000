@@ -22,7 +22,7 @@ impl MultiFunctionUnit {
         let Some(stored) = stored.filter(|_| self.shown.page == CATALOGUE) else {
             return Ok(false);
         };
-        if self.catalogue.look(stored) && act == Act::Enter {
+        if self.catalogue.look(stored, given.database, given.now) && act == Act::Enter {
             // The crew has not seen yet that there is nothing to confirm any more.
             return Ok(true);
         }
@@ -66,7 +66,8 @@ impl MultiFunctionUnit {
         let here = ground.either().here();
         let on_ground = is_on_ground(given.readings, given.now);
         let active = &mut counted.plan;
-        self.catalogue.enter(stored, active, here, on_ground);
+        self.catalogue
+            .enter(stored, active, (here, on_ground), given.database);
     }
 
     /// Stores the active flight plan if the crew has just confirmed that.
@@ -83,11 +84,12 @@ impl MultiFunctionUnit {
     ) -> Result<(), DeckError> {
         (self.shown.catalogue, self.shown.stored) = (None, None);
         let mut stored = stored;
-        self.trip.look(counted, stored.as_deref_mut());
+        self.trip
+            .look(counted, stored.as_deref_mut(), (given.database, given.now));
         let Some(stored) = stored.filter(|_| self.shown.page == CATALOGUE) else {
             return Ok(());
         };
-        self.catalogue.look(stored);
+        self.catalogue.look(stored, given.database, given.now);
         if self.is_stored() {
             self.show_stored(given, counted, stored)?;
         }

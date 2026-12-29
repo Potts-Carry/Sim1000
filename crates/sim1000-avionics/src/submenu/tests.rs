@@ -12,6 +12,7 @@ use avionics_plan::{Here, Numbers, Plan, PlanCommand};
 
 use super::*;
 use crate::flight_plan::{FlightPlan, LEGS};
+use crate::minimum_altitude::{Minimum, MinimumOf};
 use crate::nearest::tests::{Mood, around, field};
 use crate::setup::{NearAirports, North};
 use crate::user_points::{Comment, UserPoint, UserPoints};
@@ -65,6 +66,8 @@ impl Crew {
             database: &self.database,
             here: self.here,
             north: North::Magnetic,
+            minimum: &mut Minimum::default(),
+            minimum_of: &mut MinimumOf::default(),
             airports: NearAirports::default().criteria(),
         })
     }

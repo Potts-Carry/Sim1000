@@ -27,6 +27,7 @@ pub(crate) mod held;
 mod low_altitude;
 mod ocean;
 pub(crate) mod phases;
+mod procedures;
 pub(crate) mod reckoned;
 mod scale;
 mod stored;
@@ -196,6 +197,16 @@ impl FlightPlan {
     /// The air at its end.
     pub(crate) fn destination_air(&self) -> Option<DestinationAir> {
         Some(self.entered.at(self.destination()?))
+    }
+
+    /// The temperature that the crew has entered, whichever airport it is for.
+    pub(crate) const fn temperature(&self) -> EnteredTemperature {
+        self.entered
+    }
+
+    /// Goes by the `temperature` that the crew has entered on another page.
+    pub(crate) const fn set_temperature(&mut self, temperature: EnteredTemperature) {
+        self.entered = temperature;
     }
 
     /// Makes the air at its end so many degrees warmer. Without an airport there nothing can be entered.

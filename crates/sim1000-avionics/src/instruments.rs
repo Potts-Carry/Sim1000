@@ -23,7 +23,7 @@ use crate::facility;
 use crate::flight_display::HeightUnit;
 use crate::flight_id::Letters;
 use crate::integrity::{self, Integrity};
-use crate::minimum_altitude::Minimum;
+use crate::minimum_altitude::{Minimum, MinimumOf};
 use crate::navigation_source::{Courses, Source};
 use crate::selected_altitude::{Alerter, LARGE, SMALL};
 use crate::speed_references::{Reference, SPEEDS, first_speeds};
@@ -49,6 +49,8 @@ pub(crate) struct Instruments {
     pub(crate) bearings: Bearings,
     pub(crate) speeds: [Reference; SPEEDS],
     pub(crate) minimum: Minimum,
+    /// For which approach that is.
+    pub(crate) minimum_of: MinimumOf,
     pub(crate) flight_id: Letters,
     pub(crate) wind: wind_box::Choice,
     /// Whether the altitude and the selected one are shown in the other unit too.
@@ -79,6 +81,7 @@ impl Default for Instruments {
             bearings: Bearings::default(),
             speeds: first_speeds(),
             minimum: Minimum::default(),
+            minimum_of: MinimumOf::default(),
             flight_id: Letters::default(),
             wind: wind_box::Choice::default(),
             has_other_unit: false,
@@ -233,6 +236,8 @@ impl Counted {
         let on_ground = airframe.unwrap_or_default().on_ground.known() == Some(true);
         let altitude = altitude.map(|altitude| altitude.0);
         let air = self.plan.destination_air().map(|air| (air, zero_ft));
+        let flown = self.plan.approach().filter(|_| self.plan.is_on_approach());
+        its.minimum_of.follow(&mut its.minimum, flown);
         its.minimum.step(altitude, on_ground, air);
         its.courses.hear(now, readings);
         // By what the satellites say themselves: they are lost also while the place is reckoned.

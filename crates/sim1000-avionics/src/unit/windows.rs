@@ -29,8 +29,15 @@ impl FlightUnit {
             self.turn_direct(given, counted);
             return;
         }
-        if self.direct.is_open() && act != Act::FlightPlan {
-            self.direct.work(act, &mut Around::of(given, counted));
+        if act == Act::Procedures {
+            self.turn_procedures(counted);
+            return;
+        }
+        if self.key.is_open() && act != Act::FlightPlan {
+            // That the plan comes after loading is assumed: 02177-03b#fig-5-69 has it on the other display.
+            if let Some(kind) = self.key.work(act, &mut Around::of(given, counted)) {
+                self.plan.open_loaded(kind, counted.plan.navigation());
+            }
             return;
         }
         if self.nearest.is_open() && act != Act::FlightPlan {
@@ -82,14 +89,25 @@ impl FlightUnit {
     /// Opens the window for a direct course in the place of the others, or closes it. Basis of that: assumed,
     /// as with the flight plan.
     fn turn_direct(&mut self, given: Given<'_>, counted: &Counted) {
-        let opens = !self.direct.is_open() && !self.shown.is_unusual;
+        let opens = !self.key.is_direct() && !self.shown.is_unusual;
         let (leg, waypoint) = self.plan.selected(counted.plan.navigation());
         let database = given.database;
         let near = waypoint.or_else(|| self.nearest.chosen(database));
         self.close_windows();
         if opens {
             self.transponder.release_knob();
-            self.direct.open(leg, near, &counted.plan, database);
+            self.key.open_direct(leg, near, &counted.plan, database);
+        }
+    }
+
+    /// Opens the window with the procedures in the place of the others, or closes it, which is assumed for this
+    /// display.
+    fn turn_procedures(&mut self, counted: &Counted) {
+        let opens = !self.key.has_procedures() && !self.shown.is_unusual;
+        self.close_windows();
+        if opens {
+            self.transponder.release_knob();
+            self.key.open_procedures(&counted.plan);
         }
     }
 
@@ -98,7 +116,7 @@ impl FlightUnit {
         self.alerts.is_open()
             || self.references.is_open()
             || self.plan.has_cursor()
-            || self.direct.is_open()
+            || self.key.is_open()
             || self.nearest.is_open()
     }
 
@@ -107,7 +125,7 @@ impl FlightUnit {
         self.alerts.close();
         self.references.close();
         self.plan.leave();
-        self.direct.close();
+        self.key.close();
         self.nearest.close();
     }
 

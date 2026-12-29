@@ -364,7 +364,7 @@ fn the_direct_to_key_takes_the_waypoint_of_the_page() {
     let mut crew = Crew::on(3, &[]);
     crew.enter("BVO");
     crew.work(&[Act::DirectTo]);
-    let window = crew.display().direct.unwrap();
+    let window = *crew.display().direct().unwrap();
     assert_eq!(window.found.unwrap().waypoint.ident, *"BVO");
     crew.work(&[Act::Enter]);
     crew.work(&[Act::Enter]);

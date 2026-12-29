@@ -14,12 +14,13 @@ use std::vec::Vec;
 use avionics_base::earth::LatLon;
 use avionics_base::navdata::{EmptyNavDb, NavDb, PointKind};
 use avionics_base::readings::Degrees;
-use avionics_plan::PlanLeg;
+use avionics_plan::{Here, PlanCommand, PlanLeg};
 
 use super::*;
 use crate::dead_reckoning::Placed;
 use crate::flight_plan::LEGS;
 use crate::flight_plan::tests::two_points;
+use crate::minimum_altitude::{Minimum, MinimumOf};
 use crate::navigation_status::Ahead;
 use crate::plan_list::PlanList;
 use crate::setup::{NearAirports, North};
@@ -78,6 +79,8 @@ impl Tried {
             database: &*self.database,
             here: self.here,
             north: North::Magnetic,
+            minimum: &mut Minimum::default(),
+            minimum_of: &mut MinimumOf::default(),
             airports: NearAirports::default().criteria(),
         };
         act(&mut self.work, &mut around);
@@ -113,6 +116,7 @@ impl Tried {
             None => String::from("nowhere"),
             Some(Spot::Room) => String::from("room"),
             Some(Spot::Comment) => String::from("name"),
+            Some(Spot::Procedure(kind)) => std::format!("{kind:?}"),
             Some(Spot::Leg(id)) => {
                 let mut legs = self.plan.navigation().plan().legs().iter();
                 let leg = legs.find(|leg| leg.id() == id).unwrap();

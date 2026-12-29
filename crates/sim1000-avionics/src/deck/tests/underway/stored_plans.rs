@@ -49,7 +49,7 @@ impl Flight {
     }
 
     /// Chooses this in the menu of the page on this display. False: it is not offered.
-    fn choose(&mut self, on: Display, label: &str) -> bool {
+    pub(super) fn choose(&mut self, on: Display, label: &str) -> bool {
         self.work_on(on, &[Act::Menu]);
         for _ in 0..20 {
             let menu = match on {

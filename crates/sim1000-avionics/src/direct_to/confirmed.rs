@@ -4,14 +4,14 @@
 
 use avionics_base::navdata::PointKind;
 
-use super::{Cursor, Open, Origin, Over};
+use super::{Cursor, DirectTo, Origin, Over};
 use crate::around::Around;
 use crate::flight_plan::Destination;
 use crate::plan_work::PlanFault;
 use crate::submenu::Taken;
 use crate::waypoint::{Confirmed, Found, Index, Search, Waypoint};
 
-impl Open {
+impl DirectTo {
     /// Confirms. The first time it accepts the waypoint, or the course, and the second time that is flown.
     pub(super) fn enter(&mut self, around: &mut Around<'_>) -> bool {
         if self.has_menu {

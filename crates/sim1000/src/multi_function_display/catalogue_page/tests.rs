@@ -168,15 +168,28 @@ fn a_question_stands_over_the_page_with_its_answers() {
     assert_eq!(all(&scenes[1], WHITE)[0], "Activate stored flight plan?");
     assert_eq!(all(&scenes[1], CYAN), ["OK", "Cancel"]);
     assert_eq!(all(&scenes[1], BLACK), ["Edit"]);
-    let page = CataloguePage {
-        fault: Some(StoredFault::Full),
-        ..three()
-    };
-    let scenes = told(page);
-    let white = all(&scenes[1], WHITE);
-    assert!(
-        white.contains(&"Flight plan memory is full.".to_owned()),
-        "{white:?}"
-    );
-    assert!(all(&scenes[1], BLACK).is_empty());
+    for (fault, words) in [
+        (StoredFault::Full, "Flight plan memory is full."),
+        (
+            StoredFault::Unreadable,
+            "Navigation database cannot be read.",
+        ),
+        (
+            StoredFault::NoProcedure,
+            "Procedure is no longer available. Edit stored flight plan.",
+        ),
+        (
+            StoredFault::NoRoom,
+            "Procedures no longer fit in flight plan. Create a new flight plan.",
+        ),
+    ] {
+        let page = CataloguePage {
+            fault: Some(fault),
+            ..three()
+        };
+        let scenes = told(page);
+        let white = all(&scenes[1], WHITE).join(" ");
+        assert!(white.starts_with(words), "{white:?}");
+        assert!(all(&scenes[1], BLACK).is_empty());
+    }
 }

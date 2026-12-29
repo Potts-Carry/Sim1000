@@ -55,6 +55,7 @@ fn none<const LINES: usize>(window: PlanWindow) -> PlanList<LINES> {
             ..PlanName::default()
         },
         lines: [None; LINES],
+        procedures: [None; 3],
         above: 0,
         all: 0,
         active: None,
@@ -401,9 +402,29 @@ fn the_crew_is_asked_before_a_plan_is_stored_and_told_that_there_is_no_place() {
     }
 }
 
+/// It names the procedure as the line above its points does.
+///
+/// [2: PRC-115]
+#[test]
+fn what_is_asked_before_a_procedure_goes_names_it() {
+    let loaded = crate::procedures::tests::window().loaded;
+    let names = ["KBBB-FAR.INTO3.ALL", "KAAA-RW01.AWAY4.AWAYS"];
+    for (procedure, name) in loaded.into_iter().flatten().zip(names) {
+        let what = PlanQuestion::Chosen(PlanOption::Remove(procedure));
+        for (is_yes, lit) in [(true, "OK"), (false, "Cancel")] {
+            for seen in both(PlanWindow::Question { what, is_yes }) {
+                let white = all(&seen, WHITE);
+                let asked = [format!("Remove {name}"), "from flight plan?".to_owned()];
+                assert!(asked.iter().all(|line| white.contains(line)), "{white:?}");
+                assert_eq!(all(&seen, BLACK), [lit]);
+            }
+        }
+    }
+}
+
 /// [2: WPT-104]
 #[test]
-fn user_waypoint_creation_faults_stand_without_answers() {
+fn faults_stand_without_answers() {
     for (fault, words) in [
         (
             PlanFault::UserPointsFull,
@@ -415,6 +436,10 @@ fn user_waypoint_creation_faults_stand_without_answers() {
         (
             PlanFault::UserPointExists,
             &["User waypoint already exists."][..],
+        ),
+        (
+            PlanFault::NoProcedure,
+            &["Procedure is no longer available.", "It has been removed."][..],
         ),
         (
             PlanFault::DatabaseUnreadable,

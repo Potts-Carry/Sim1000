@@ -213,7 +213,7 @@ fn the_courses_are_counted_from_magnetic_north() {
     assert_eq!(courses, [None, Some(350)]);
 }
 
-/// Those for the map, for a card and for a procedure.
+/// Those for the map and for a card.
 #[test]
 fn the_keys_that_do_nothing_yet_are_subdued() {
     let mut flight = with_three();
@@ -222,7 +222,8 @@ fn the_keys_that_do_nothing_yet_are_subdued() {
         assert_eq!(flight.look(label), Look::Subdued, "{label}");
     }
     flight.set_up(&[EDIT]);
-    for label in ["Map Opt", "LD DP", "LD STAR", "LD APR"] {
-        assert_eq!(flight.look(label), Look::Subdued, "{label}");
+    assert_eq!(flight.look("Map Opt"), Look::Subdued);
+    for label in ["LD DP", "LD STAR", "LD APR"] {
+        assert_eq!(flight.look(label), Look::Plain, "{label}");
     }
 }

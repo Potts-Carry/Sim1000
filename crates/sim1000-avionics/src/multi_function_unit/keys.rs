@@ -4,7 +4,7 @@
 
 use avionics_base::time::Time;
 
-use super::stored_page::NEW_POINT;
+use super::stored_page::{NEW_POINT, loaded_by};
 use super::{MultiFunctionUnit, is_installed};
 use crate::catalogue_page::CATALOGUE;
 use crate::deck::DeckError;
@@ -61,6 +61,11 @@ impl MultiFunctionUnit {
                 self.catalogue.drop_unconfirmed();
                 self.plan.begin();
             }
+            label if self.is_stored() && self.is_catalogue() => {
+                if let Some(kind) = loaded_by(label) {
+                    self.catalogue.load(kind);
+                }
+            }
             ACTIVATE_KEY => {
                 if let Some(option) = self.activation(counted.plan.navigation()) {
                     self.shown.menu = None;
@@ -77,15 +82,16 @@ impl MultiFunctionUnit {
 
     /// What the key for a leg asks: whether to fly the one at the cursor. None where the plan does not allow that.
     fn activation(&self, navigation: &Navigation) -> Option<PlanOption> {
-        let is_free = self.shown.page == ACTIVE_PLAN && !self.direct.is_open();
+        let is_free = self.shown.page == ACTIVE_PLAN && !self.key.is_direct();
         let spot = self.plan.spot(navigation).filter(|_| is_free);
-        PlanOption::of(ACTIVATE, spot).filter(|option| option.is_available(navigation, false))
+        PlanOption::of(ACTIVATE, navigation, spot)
+            .filter(|option| option.is_available(navigation, false))
     }
 
     /// Whether the softkeys are for the page with the stored plans. None of them does what needs the aircraft on
     /// the ground.
     fn is_catalogue(&self) -> bool {
-        self.shown.page == CATALOGUE && !self.direct.is_open()
+        self.shown.page == CATALOGUE && !self.key.is_direct()
     }
 
     /// How a key stands, with what is counted.
@@ -108,7 +114,13 @@ impl MultiFunctionUnit {
             (label, _) if self.trip.has(label).is_some() => KeyState::Ready,
             (label, _) if self.view.has(label) == Some(true) => KeyState::On,
             (label, _) if self.view.has(label).is_some() => KeyState::Ready,
-            (NEW_POINT, _) if self.is_stored() && self.is_catalogue() => KeyState::Ready,
+            (label, _)
+                if self.is_stored()
+                    && self.is_catalogue()
+                    && (label == NEW_POINT || loaded_by(label).is_some()) =>
+            {
+                KeyState::Ready
+            }
             (label, _) if self.is_catalogue() && self.catalogue.offers(label, false) => {
                 KeyState::Ready
             }

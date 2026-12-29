@@ -36,6 +36,7 @@ fn both(menu: Menu) -> [Vec<Seen>; 2] {
             ..PlanName::default()
         },
         lines: [None; sim1000_avionics::flight_display::PLAN_LINES],
+        procedures: [None; 3],
         above: 0,
         all: 0,
         active: None,

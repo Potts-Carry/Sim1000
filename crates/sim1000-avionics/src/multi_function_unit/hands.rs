@@ -37,7 +37,7 @@ impl MultiFunctionUnit {
             Act::Enter => self.loaded = window.chosen().map(|place| (*window, place)),
             Act::PushFms => {}
             Act::Clear => self.clear_held = Some(now),
-            Act::Menu | Act::DirectTo | Act::FlightPlan => {
+            Act::Menu | Act::DirectTo | Act::Procedures | Act::FlightPlan => {
                 self.shown.load = None;
                 return false;
             }
@@ -64,13 +64,13 @@ impl MultiFunctionUnit {
         match act {
             Act::DirectTo => self.turn_direct(given, counted, stored),
             Act::LargeFms(_) | Act::SmallFms(_) | Act::PushFms | Act::Enter | Act::Menu
-                if self.direct.is_open() =>
+                if self.key.is_direct() =>
             {
-                self.direct.work(act, &mut Around::of(given, counted));
+                self.key.work(act, &mut Around::of(given, counted));
             }
-            Act::Clear if self.direct.is_open() => {
+            Act::Clear if self.key.is_direct() => {
                 self.clear_held = Some(given.now);
-                self.direct.work(act, &mut Around::of(given, counted));
+                self.key.work(act, &mut Around::of(given, counted));
             }
             _ => return false,
         }
@@ -85,8 +85,8 @@ impl MultiFunctionUnit {
         counted: &Counted,
         stored: Option<&mut StoredPlans>,
     ) {
-        if self.direct.is_open() {
-            self.direct.close();
+        if self.key.is_direct() {
+            self.key.close();
             return;
         }
         let (leg, waypoint) = match self.plan.listed_leg() {
@@ -99,15 +99,9 @@ impl MultiFunctionUnit {
             .or_else(|| page.map(Waypoint::of_the_crew))
             .or_else(|| self.waypoints.chosen(&counted.plan, given.database))
             .or_else(|| self.nearest.chosen());
-        self.shown.menu = None;
-        self.turned = None;
-        self.plan.drop_unconfirmed();
-        self.user.drop_unconfirmed();
-        self.waypoints.drop_unconfirmed();
-        self.setup.drop_unconfirmed();
-        self.catalogue.drop_unconfirmed();
-        self.trip.drop_unconfirmed();
-        self.direct.open(leg, page, &counted.plan, given.database);
+        self.close_questions();
+        self.key
+            .open_direct(leg, page, &counted.plan, given.database);
     }
 
     /// Presses the key that takes back: a menu closes, and otherwise what is entered at the cursor goes.
@@ -183,8 +177,10 @@ impl MultiFunctionUnit {
                 self.setup.ask();
                 self.shown.menu = None;
             }
-            let spot = self.plan.spot(counted.plan.navigation());
-            if let Some(option) = chosen.and_then(|label| PlanOption::of(label, spot)) {
+            let navigation = counted.plan.navigation();
+            let spot = self.plan.spot(navigation);
+            let option = |label| PlanOption::of(label, navigation, spot);
+            if let Some(option) = chosen.and_then(option) {
                 self.plan.ask(option);
                 self.shown.menu = None;
             }
@@ -327,7 +323,7 @@ impl MultiFunctionUnit {
                 {
                     return true;
                 }
-                let option = PlanOption::of(label, spot);
+                let option = PlanOption::of(label, navigation, spot);
                 Reset::of(label).is_some()
                     || label == RESTORE
                     || option

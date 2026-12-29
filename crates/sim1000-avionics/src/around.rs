@@ -4,11 +4,14 @@
 //! direct course, on both displays.
 
 use avionics_base::navdata::{AirportCriteria, NavDb};
+use avionics_base::time::Time;
 use avionics_plan::Here;
 
 use crate::deck::Given;
-use crate::engine_strip::Counted;
+use crate::engine_strip::{Counted, is_dark};
 use crate::flight_plan::FlightPlan;
+use crate::minimum_altitude::{Minimum, MinimumOf};
+use crate::procedure_loading::{Loading, LoadingPage};
 use crate::setup::North;
 use crate::submenu::Recent;
 use crate::user_points::UserPoints;
@@ -28,8 +31,24 @@ pub(crate) struct Around<'a> {
     pub(crate) here: Here,
     /// From which the display counts its courses, and the crew those that are entered.
     pub(crate) north: North,
+    /// The minimum altitude, and for which approach it is.
+    pub(crate) minimum: &'a mut Minimum,
+    pub(crate) minimum_of: &'a mut MinimumOf,
     /// The airports that the crew wants among the nearest.
     pub(crate) airports: AirportCriteria,
+}
+
+impl Counted {
+    /// The page on which the crew chooses a procedure. Without a minimum altitude it is for a stored plan.
+    pub(crate) fn loading_page(&self, loading: &Loading, now: Time) -> LoadingPage {
+        let zero_ft = self.setup.qfe.zero_ft(self.instruments.altimeter.setting());
+        let its = &self.instruments;
+        let in_force = loading
+            .stored()
+            .is_none()
+            .then_some((&its.minimum, &its.minimum_of));
+        loading.page((&self.plan, in_force), zero_ft, is_dark(now))
+    }
 }
 
 impl<'a> Around<'a> {
@@ -44,6 +63,8 @@ impl<'a> Around<'a> {
             database: given.database,
             here: ground.here(),
             north: counted.setup.units.north,
+            minimum: &mut counted.instruments.minimum,
+            minimum_of: &mut counted.instruments.minimum_of,
             airports: counted.setup.near_airports.criteria(),
         }
     }

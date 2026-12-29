@@ -151,7 +151,7 @@ fn the_window_closes_without_a_change() {
     crew.choose(0);
     crew.work(&[Act::DirectTo]);
     assert_eq!(crew.display().load, None);
-    assert!(crew.display().direct.is_some());
+    assert!(crew.display().direct().is_some());
 }
 
 /// On a waypoint, a runway or a beacon the key does not open it, and neither does a frequency that no radio has.

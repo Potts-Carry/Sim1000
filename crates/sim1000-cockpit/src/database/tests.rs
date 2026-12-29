@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use std::path::Path;
+
 use avionics_base::earth::LatLon;
 use avionics_base::navdata::{Holds, NavDbError, PointKind};
 
@@ -27,6 +29,57 @@ fn a_deck_that_nobody_gives_a_database_has_none() {
 fn without_a_file_there_are_the_airports_that_the_program_carries() {
     let database = Database::in_folders_blocking(&Folders::default(), 1_798_102_860);
     assert_eq!(airports(&database), Ok(9));
+}
+
+/// A folder for a test, which goes with it.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new(name: &str) -> Self {
+        let own = format!("sim1000-{name}-{}", std::process::id());
+        let path = std::env::temp_dir().join(own);
+        std::fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.0).ok();
+    }
+}
+
+/// The published procedures lie beside the airports, and the deck can ask for them. Without that file it is told that
+/// they are missing, and not that an airport has none.
+#[test]
+fn a_folder_with_published_procedures_gives_them_to_the_deck() {
+    let folder = Folder::new("procedures");
+    let folders = Folders {
+        named: Some(folder.path().to_owned()),
+        ..Folders::default()
+    };
+    let departures = || {
+        let database = Database::in_folders_blocking(&folders, 1_798_102_860);
+        let mut titles = Vec::new();
+        let asked = database.get().procedures("QAAA", 9, &mut |head| {
+            titles.push(head.title.to_owned());
+            ControlFlow::Continue(())
+        });
+        asked.map(|_| titles)
+    };
+    assert_eq!(departures(), Err(NavDbError::Missing));
+    let lines = [
+        "HDR01FAACIFP18         P013200000022613",
+        "SQQQP QAAAQQA        0          N40000000W075000000",
+        "SQQQP QAAAQQDAWAYS45      010QAAA QQPA0        IF",
+    ];
+    let text = lines.map(|line| format!("{line:132}\r\n")).concat();
+    std::fs::write(folder.path().join("FAACIFP18"), text).unwrap();
+    assert_eq!(departures(), Ok(vec!["AWAYS4".to_owned()]));
 }
 
 /// What the user tells this program goes before what the computer tells all of them, and the rest stays.

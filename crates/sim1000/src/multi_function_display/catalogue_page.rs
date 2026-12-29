@@ -148,7 +148,7 @@ pub(super) fn notice(shown: &MultiFunctionDisplay) -> Option<([String; 2], Optio
     Some((words, Some((answers, lit.unwrap_or_default()))))
 }
 
-/// Why nothing was stored or changed. The guide has no words for either. Those for a full memory are assumed after
+/// Why nothing was stored, changed or flown. The guide has no words for any of it. Those for a full memory are assumed after
 /// the name it has there and after those for a full plan, and the others are its words for a change that cannot be.
 pub(crate) const fn fault_words(fault: StoredFault) -> [&'static str; 2] {
     match fault {
@@ -157,6 +157,15 @@ pub(crate) const fn fault_words(fault: StoredFault) -> [&'static str; 2] {
             "Delete unnecessary flight plans.",
         ],
         StoredFault::Invalid => ["Invalid flight plan modification", ""],
+        StoredFault::Unreadable => ["Navigation database cannot be read.", ""],
+        StoredFault::NoProcedure => [
+            "Procedure is no longer available.",
+            "Edit stored flight plan.",
+        ],
+        StoredFault::NoRoom => [
+            "Procedures no longer fit in flight plan.",
+            "Create a new flight plan.",
+        ],
     }
 }
 

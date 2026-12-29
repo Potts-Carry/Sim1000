@@ -37,6 +37,7 @@ fn told(of: impl Fn(Coming) -> Placed<Coming>) -> Vec<Seen> {
             ..PlanName::default()
         },
         lines,
+        procedures: [None; 3],
         above: 0,
         all: 3,
         active: None,

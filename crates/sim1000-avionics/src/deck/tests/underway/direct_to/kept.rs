@@ -391,19 +391,19 @@ fn on_the_other_display_it_is_over_the_page() {
     let mut crew = Crew::along_the_corner(Display::MultiFunction);
     crew.work(&[Act::FlightPlan, Act::Menu, Act::DirectTo]);
     let page = crew.page();
-    assert!(page.menu.is_none() && page.plan.is_some() && page.direct.is_some());
+    assert!(page.menu.is_none() && page.plan.is_some() && page.direct().is_some());
     // Its knob does not turn the pages meanwhile.
     crew.work(&[Act::LargeFms(1), Act::SmallFms(-1)]);
     assert_eq!((crew.page().page, crew.page().window), (page.page, None));
     crew.work(&[Act::FlightPlan]);
-    assert!(crew.page().direct.is_none() && crew.page().page != page.page);
+    assert!(crew.page().direct().is_none() && crew.page().page != page.page);
     // The key that takes back leads to the map, held for long enough.
     crew.work(&[Act::FlightPlan, Act::DirectTo, Act::Menu]);
     crew.work(&[Act::Clear]);
-    assert!(crew.page().direct.is_some());
+    assert!(crew.page().direct().is_some());
     for _ in 0..200 {
         crew.work(&[]);
     }
-    assert!(crew.page().direct.is_none());
+    assert!(crew.page().direct().is_none());
     assert_eq!(crew.page().page, "Navigation Map");
 }

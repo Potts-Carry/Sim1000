@@ -18,11 +18,11 @@ use crate::bearings;
 use crate::crew_window::{self, Scroll};
 use crate::dead_reckoning::Placed;
 use crate::deck::{DeckError, Given};
-use crate::direct_to::DirectTo;
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_display::{FlightDisplay, HeightUnit, Window};
 use crate::glideslope;
 use crate::instruments::Instruments;
+use crate::key_window::KeyWork;
 use crate::menu::MenusError;
 use crate::navigation_source::{Course, Source};
 use crate::navigation_status::NavigationStatus;
@@ -96,6 +96,8 @@ pub enum Act {
     FlightPlan,
     /// Presses the key for the direct course to a waypoint.
     DirectTo,
+    /// Presses the key for the procedures.
+    Procedures,
     /// Works the knobs and the transfer keys of the radios.
     Radios(tuning::Hand),
     /// Presses the button for the displays on the audio panel, which is on neither bezel. It begins the reversion
@@ -119,7 +121,8 @@ pub struct FlightUnit {
     alerts: Alerts,
     /// What the crew does with the flight plan. Its cursor is on for as long as its window is open.
     plan: PlanWork,
-    direct: DirectTo,
+    /// What the keys for a direct course and for procedures have opened.
+    key: KeyWork,
     nearest: NearestAirports,
     /// The frequency that the crew takes over from a window.
     taken: Option<u32>,
@@ -137,7 +140,7 @@ impl FlightUnit {
             levels: Levels::new(Display::Flight, NORMAL, now),
             alerts: Alerts::default(),
             plan: PlanWork::default(),
-            direct: DirectTo::default(),
+            key: KeyWork::default(),
             nearest: NearestAirports::default(),
             taken: None,
             references: References::default(),
@@ -223,10 +226,10 @@ impl FlightUnit {
             Act::LargeFms(_) | Act::SmallFms(_) | Act::PushFms => {
                 self.work_window(act, given, counted);
             }
-            Act::Enter | Act::Clear | Act::FlightPlan | Act::DirectTo => {
+            Act::Enter | Act::Clear | Act::FlightPlan | Act::DirectTo | Act::Procedures => {
                 self.work_window(act, given, counted);
             }
-            Act::Menu if self.direct.is_open() => self.work_window(act, given, counted),
+            Act::Menu if self.key.is_open() => self.work_window(act, given, counted),
             Act::Menu => step.menus = step.menus.and(self.open_menu(counted)),
             // There is no window yet in which this would do anything.
             Act::ClearReleased => {}
@@ -306,9 +309,8 @@ impl FlightUnit {
         }
         let north = counted.setup.units.north;
         let ground = counted.plan.whereabouts(now, readings);
-        let direct = &self.direct;
-        let direct = direct.window(&counted.plan, &ground, north, is_dark(now));
-        self.shown.window = direct.map(Window::Direct).or(self.shown.window);
+        let key = self.key.shown(counted, &ground, now);
+        self.shown.window = key.map(Window::from).or(self.shown.window);
         if let Some(nearest) = self.nearest.follow(given, counted) {
             self.shown.window = Some(nearest);
         }

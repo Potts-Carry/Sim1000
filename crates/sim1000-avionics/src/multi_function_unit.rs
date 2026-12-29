@@ -14,8 +14,8 @@ use avionics_base::time::Time;
 use crate::catalogue_page;
 use crate::data_bar::Sources;
 use crate::deck::{DeckError, Given};
-use crate::direct_to::DirectTo;
 use crate::engine_strip::{Counted, is_dark};
+use crate::key_window::KeyWork;
 use crate::load_frequency::{LoadWindow, Place};
 use crate::multi_function_display::MultiFunctionDisplay;
 use crate::nearest_page;
@@ -77,8 +77,8 @@ pub struct MultiFunctionUnit {
     view: PlanView,
     /// What it does on the page with the stored ones.
     catalogue: catalogue_page::Work,
-    /// The window for a direct course, over whichever page is open.
-    direct: DirectTo,
+    /// What the keys for a direct course and for procedures have opened, over whichever page is open.
+    key: KeyWork,
     /// The frequency that the crew has just loaded, and into which field, until the deck takes it.
     loaded: Option<(LoadWindow, Place)>,
     /// The page from which the crew came to those of the flight plan.
@@ -104,7 +104,7 @@ impl MultiFunctionUnit {
             plan: PlanWork::default(),
             view: PlanView::default(),
             catalogue: catalogue_page::Work::default(),
-            direct: DirectTo::default(),
+            key: KeyWork::default(),
             loaded: None,
             before_plan: None,
         }
@@ -169,7 +169,9 @@ impl MultiFunctionUnit {
             // On the page with a stored plan it goes by the changes of that one.
             self.plan.notice(&counted.plan);
         }
-        if self.work_load(act, now) || self.work_direct(act, given, counted, stored.as_deref_mut())
+        if self.work_load(act, now)
+            || self.work_procedures(act, given, counted, stored.as_deref_mut())?
+            || self.work_direct(act, given, counted, stored.as_deref_mut())
         {
             return Ok(());
         }
@@ -180,7 +182,9 @@ impl MultiFunctionUnit {
         } else {
             self.work_page(act, given, counted, stored.as_deref_mut())
         };
-        went.and(self.open_stored(now, counted, stored))
+        went.and(self.open_stored(given, counted, stored.as_deref_mut()))?;
+        self.load_into_stored(given, stored);
+        Ok(())
     }
 
     /// Does on any page what the hand does there.
@@ -217,7 +221,7 @@ impl MultiFunctionUnit {
             Act::FlightPlan => self.turn_plan(now),
             // The deck does these for both displays.
             Act::AltimeterSetting(_) | Act::Radios(_) | Act::DisplayBackup => Ok(()),
-            Act::DirectTo => Ok(()),
+            Act::DirectTo | Act::Procedures => Ok(()),
             Act::SelectedHeading(_) | Act::PushHeading | Act::SelectHeading(_) => Ok(()),
             Act::SelectedCourse(_) | Act::PushCourse => Ok(()),
             Act::SelectAltimeter(_)
@@ -255,7 +259,7 @@ impl MultiFunctionUnit {
         let names = self.turned.map(|_| self.names()).transpose();
         self.shown.window = names.unwrap_or_default();
         let row = self.levels.row(|key| self.state(key, counted));
-        self.shown.softkeys = row.unwrap_or_default();
+        self.shown.softkeys = self.labels(row.unwrap_or_default());
         went.and(names.map(|_| ()).map_err(DeckError::from))
             .and(row.map(|_| ()).map_err(DeckError::from))
     }
@@ -302,7 +306,7 @@ impl MultiFunctionUnit {
         self.shown.menu = None;
         self.turned = None;
         self.shown.load = None;
-        self.direct.close();
+        self.key.close();
         self.open(self.first(group)?, now)
     }
 
@@ -348,8 +352,7 @@ impl MultiFunctionUnit {
         let list = list.filter(|_| self.shown.page == ACTIVE_PLAN);
         self.shown.plan_columns = list.and_then(|list| self.view.show(list, &sources));
         let ground = counted.plan.whereabouts(now, readings);
-        let direct = &self.direct;
-        self.shown.direct = direct.window(&counted.plan, &ground, north, is_dark(now));
+        self.shown.key = self.key.shown(counted, &ground, now);
     }
 
     /// Whether the crew has asked for the tone of the alerts in the last step.
@@ -374,6 +377,7 @@ mod catalogue;
 mod hands;
 mod keys;
 mod paging;
+mod procedures;
 mod stored_page;
 #[cfg(test)]
 mod tests;

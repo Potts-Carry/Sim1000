@@ -58,7 +58,7 @@ impl Flight {
     pub(super) fn idents(&self) -> Vec<String> {
         let points = self.points().into_iter();
         points
-            .map(|point| point.ident.unwrap().as_str().to_owned())
+            .map(|point| point.name.ident().unwrap().as_str().to_owned())
             .collect()
     }
 

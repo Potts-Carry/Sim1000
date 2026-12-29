@@ -160,6 +160,7 @@ fn the_keys_beside_the_knob_for_the_pages_and_its_push_are_heard_on_both_display
             (Control::Key(Key::Menu), Act::Menu, None),
             (Control::Key(Key::FlightPlan), Act::FlightPlan, None),
             (Control::Key(Key::DirectTo), Act::DirectTo, None),
+            (Control::Key(Key::Procedures), Act::Procedures, None),
             (
                 Control::Key(Key::Clear),
                 Act::Clear,
@@ -182,7 +183,7 @@ fn the_keys_beside_the_knob_for_the_pages_and_its_push_are_heard_on_both_display
 #[test]
 fn a_control_without_work_does_nothing() {
     for control in [
-        Control::Key(Key::Procedures),
+        Control::Key(Key::Stick),
         Control::Knob(TwoRings::Left, Ring::Large),
         Control::Other(999),
     ] {

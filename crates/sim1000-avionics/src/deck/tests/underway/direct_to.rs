@@ -19,16 +19,16 @@ mod kept;
 mod listed;
 mod worked;
 
-const BOTH: [Display; 2] = Display::ALL;
+pub(super) const BOTH: [Display; 2] = Display::ALL;
 
 /// How far the magnetic north of these tests lies to the east.
 const EAST_DEG: f64 = 10.0;
 
 /// A crew that works on one of the displays, with a database.
-struct Crew {
-    flight: Flight,
-    on: Display,
-    database: Box<dyn NavDb>,
+pub(super) struct Crew {
+    pub(super) flight: Flight,
+    pub(super) on: Display,
+    pub(super) database: Box<dyn NavDb>,
 }
 
 impl Crew {
@@ -39,7 +39,7 @@ impl Crew {
         crew
     }
 
-    fn with(on: Display, changes: &[Change<'_>]) -> Self {
+    pub(super) fn with(on: Display, changes: &[Change<'_>]) -> Self {
         let mut flight = Flight::new(changes);
         flight.says.east_deg = Some(EAST_DEG);
         flight.deck.set_variation(Variation(|_| Some(EAST_DEG)));
@@ -50,22 +50,29 @@ impl Crew {
         }
     }
 
-    fn work(&mut self, acts: &[Act]) {
+    pub(super) fn work(&mut self, acts: &[Act]) {
         self.work_on(self.on, acts);
     }
 
-    fn work_on(&mut self, on: Display, acts: &[Act]) {
+    pub(super) fn work_on(&mut self, on: Display, acts: &[Act]) {
         let hands: Vec<_> = acts.iter().map(|act| Hand { on, act: *act }).collect();
+        self.hands(&hands);
+    }
+
+    /// All these hands come in one step.
+    pub(super) fn hands(&mut self, hands: &[Hand]) {
         let flight = &mut self.flight;
         flight.now = flight.now.after(STEP);
         let (now, deck, last) = (flight.now, &mut flight.deck, flight.events.last());
+        let stored = Some(&mut *flight.stored);
         flight.says.hand(flight.at, now, |readings| {
             let handed = HandedOver::new(last, readings);
-            deck.step(now, handed, &hands, &*self.database).unwrap();
+            deck.step_with(now, handed, hands, &*self.database, stored)
+                .unwrap();
         });
     }
 
-    fn page(&self) -> MultiFunctionDisplay {
+    pub(super) fn page(&self) -> MultiFunctionDisplay {
         *self
             .flight
             .deck
@@ -82,7 +89,7 @@ impl Crew {
                 let unit = self.flight.deck.flight_display().unwrap().unit;
                 unit.shown().direct().copied()
             }
-            Display::MultiFunction => self.page().direct,
+            Display::MultiFunction => self.page().direct().copied(),
         }
     }
 

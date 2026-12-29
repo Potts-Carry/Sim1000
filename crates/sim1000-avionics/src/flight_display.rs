@@ -28,6 +28,8 @@ use crate::navigation_source::Course;
 use crate::navigation_status::NavigationStatus;
 use crate::nearest_window::{AirportWindow, NearestWindow};
 use crate::plan_list::PlanList;
+use crate::procedure_loading::LoadingPage;
+use crate::procedures::ProceduresWindow;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::selected_altitude::SelectedAltitude;
 use crate::setup::{QfeMode, TimeFormat, Units};
@@ -112,6 +114,10 @@ pub struct Clocks {
 }
 
 /// What is open in the lower right corner, where there is room for one window at a time.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "nothing here allocates, and there is one at a time"
+)]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Window {
     /// The messages of the system.
@@ -122,6 +128,10 @@ pub enum Window {
     Plan(PlanList<PLAN_LINES>),
     /// The waypoint that the crew chooses to fly to direct.
     Direct(DirectWindow),
+    /// What can be done with procedures.
+    Procedures(ProceduresWindow),
+    /// That on which a departure, an arrival or an approach is chosen.
+    Loading(LoadingPage),
     /// The nearest airports.
     Nearest(NearestWindow),
     /// What there is to know of one of them.

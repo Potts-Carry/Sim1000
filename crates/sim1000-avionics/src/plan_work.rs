@@ -5,9 +5,9 @@
 //!
 //! Not here yet: the airports where the plan begins and ends, and most of what the menu offers.
 
-use avionics_base::command::Decide;
 use avionics_base::memory::Ident;
-use avionics_plan::{Here, LegId, PlanCommand, Progress};
+use avionics_base::navdata::ProcedureKind;
+use avionics_plan::LegId;
 
 use crate::around::Around;
 use crate::flight_plan::{FlightPlan, Navigation};
@@ -24,6 +24,8 @@ use crate::waypoint::{Duplicates, Found, Index, Search, Waypoint};
 pub(crate) enum Spot {
     /// On the name of the plan above the list, where the crew can write a comment.
     Comment,
+    /// On the line above the points of the procedure of this kind.
+    Procedure(ProcedureKind),
     /// On the point to which this leg leads.
     Leg(LegId),
     /// On the line below the points of the crew, in which another one can be entered.
@@ -32,65 +34,6 @@ pub(crate) enum Spot {
 
 /// The page with the active flight plan, the first of its group.
 pub(crate) const ACTIVE_PLAN: &str = "Active Flight Plan";
-
-/// The option of the menu that flies the leg at the cursor.
-pub(crate) const ACTIVATE: &str = "Activate Leg";
-
-/// What the menu does with the plan.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PlanOption {
-    /// This leg is flown from now on.
-    Activate(LegId),
-    /// It is flown the other way.
-    Invert,
-    /// Everything goes out of it, and no leg is flown any more.
-    Delete,
-    /// It is stored too, and flown on.
-    Store,
-}
-
-impl PlanOption {
-    /// What the option with this label does while the cursor is at `spot`. None: nothing there, or nothing yet.
-    pub(crate) fn of(label: &str, spot: Option<Spot>) -> Option<Self> {
-        match label {
-            ACTIVATE => match spot? {
-                Spot::Leg(id) => Some(Self::Activate(id)),
-                Spot::Room | Spot::Comment => None,
-            },
-            "Invert Flight Plan" => Some(Self::Invert),
-            "Delete Flight Plan" => Some(Self::Delete),
-            "Store Flight Plan" => Some(Self::Store),
-            _ => None,
-        }
-    }
-
-    /// Whether the plan allows it now, on a deck that `can_store` plans or cannot.
-    pub(crate) fn is_available(self, navigation: &Navigation, can_store: bool) -> bool {
-        let command = match self {
-            Self::Activate(id) if can_come(navigation, id) => PlanCommand::Activate(id),
-            Self::Activate(_) => return false,
-            Self::Invert => PlanCommand::Invert,
-            Self::Delete => PlanCommand::Clear,
-            Self::Store => return can_store && !navigation.plan().legs().is_empty(),
-        };
-        navigation.decide(&command, &Here::default()).is_ok()
-    }
-}
-
-/// Whether this leg can be the next one to be flown: it lies behind the active one, or nothing of the plan is
-/// flown. That the active leg can be activated too while its point is flown direct to is assumed.
-fn can_come(navigation: &Navigation, id: LegId) -> bool {
-    let mut legs = navigation.plan().legs().iter();
-    let place = legs.position(|leg| leg.id() == id);
-    match place.and_then(|place| navigation.progress(place)) {
-        None | Some(Progress::Next | Progress::Ahead) => true,
-        Some(Progress::Active) => {
-            let active = navigation.active();
-            active.is_some_and(|active| active.direct().is_some())
-        }
-        Some(Progress::Behind) => false,
-    }
-}
 
 /// What is going on over the list.
 #[expect(
@@ -196,6 +139,19 @@ impl PlanWork {
         self.step = Step::Fault(fault);
     }
 
+    /// The cursor comes for a procedure of this `kind` that this display has just loaded, of which the crew need not
+    /// be told: on the line above its points, as in 02177-03b#fig-5-71 and #fig-5-75, or on the active leg where that
+    /// is one of them, as in #fig-5-69.
+    pub(crate) fn open_loaded(&mut self, kind: ProcedureKind, navigation: &Navigation) {
+        self.open();
+        self.known = self.known.wrapping_add(1);
+        let its = navigation.plan().places(kind.into());
+        let is_flown = navigation
+            .active_place()
+            .is_some_and(|place| its.contains(&place));
+        self.spot = (!is_flown).then_some(Spot::Procedure(kind));
+    }
+
     /// Looks whether the other display has changed the plan. True: the crew was at work here, and is told so
     /// now. What was not confirmed is lost then, which is assumed.
     pub(crate) fn notice(&mut self, plan: &FlightPlan) -> bool {
@@ -263,7 +219,7 @@ impl PlanWork {
             self.drop_unconfirmed();
             let spot = self.spot(navigation);
             let is_available = |label: &str| {
-                let option = PlanOption::of(label, spot);
+                let option = PlanOption::of(label, navigation, spot);
                 option.is_some_and(|option| option.is_available(navigation, can_store))
             };
             let menu = Menu::of(Group::FlightPlan.name(), ACTIVE_PLAN, is_available)?;
@@ -312,7 +268,7 @@ impl PlanWork {
     pub(crate) fn leg(&self, navigation: &Navigation) -> Option<LegId> {
         match self.spot(navigation)? {
             Spot::Leg(id) => Some(id),
-            Spot::Room | Spot::Comment => None,
+            Spot::Procedure(_) | Spot::Room | Spot::Comment => None,
         }
     }
 
@@ -432,7 +388,7 @@ impl PlanWork {
     }
 
     /// Takes back: a menu or a window closes, and the lists of waypoints leave an empty entry. Otherwise it asks
-    /// whether to take out the point at the cursor. False: there is nothing for it to do.
+    /// whether to take out the point or the procedure at the cursor. False: there is nothing for it to do.
     pub(crate) fn clear(&mut self, navigation: &Navigation) -> bool {
         if self.menu.take().is_some() {
             return true;
@@ -445,8 +401,16 @@ impl PlanWork {
             }
             _ => return true,
         }
-        let Some(Spot::Leg(id)) = self.spot(navigation) else {
-            return false;
+        let id = match self.spot(navigation) {
+            Some(Spot::Leg(id)) => id,
+            Some(Spot::Procedure(kind)) => {
+                let its = navigation.plan().procedure(kind);
+                if let Some(procedure) = its {
+                    self.ask(PlanOption::Remove(*procedure));
+                }
+                return its.is_some();
+            }
+            Some(Spot::Room | Spot::Comment) | None => return false,
         };
         let mut legs = navigation.plan().legs().iter();
         let leg = legs.find(|leg| leg.id() == id);
@@ -464,8 +428,11 @@ fn stops(navigation: &Navigation) -> impl Iterator<Item = Spot> {
 }
 
 mod confirmed;
+mod option;
 #[cfg(test)]
 mod tests;
 mod window;
 
+pub(crate) use option::ACTIVATE;
+pub use option::PlanOption;
 pub use window::{PlanFault, PlanQuestion, PlanWindow};

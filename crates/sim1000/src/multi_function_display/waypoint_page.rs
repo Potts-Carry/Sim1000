@@ -52,7 +52,7 @@ pub(super) const LOOK: Look = Look {
     edge: (1.0, EDGE),
 };
 /// The lines of the first box.
-const WAYPOINT: Places = Places {
+pub(super) const WAYPOINT: Places = Places {
     left: TEXT_X,
     ident: 102.3,
     whole: 94.0,

@@ -9,12 +9,15 @@ use crate::data_bar::{Datum, FIELDS};
 use crate::dead_reckoning::Placed;
 use crate::direct_to::DirectWindow;
 use crate::engine_strip::EngineStrip;
+use crate::key_window::KeyWindow;
 use crate::load_frequency::LoadWindow;
 use crate::menu::Menu;
 use crate::nearest_page::NearestPage;
 use crate::pages::Group;
 use crate::plan_list::PlanList;
 use crate::plan_view::Columns;
+use crate::procedure_loading::LoadingPage;
+use crate::procedures::ProceduresWindow;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::setup::{DataBar, Units};
 use crate::setup_page::SetupPage;
@@ -80,8 +83,8 @@ pub struct MultiFunctionDisplay {
     pub units: Units,
     /// The window over the page that loads a frequency, for as long as it is open.
     pub load: Option<LoadWindow>,
-    /// The window over the page in which a waypoint is chosen to fly to direct, for as long as it is open.
-    pub direct: Option<DirectWindow>,
+    /// What the keys for a direct course and for procedures have opened, over the page or in its place.
+    pub key: Option<KeyWindow>,
     /// The page menu, for as long as it is open.
     pub menu: Option<Menu>,
     /// The labels of the softkeys.
@@ -113,9 +116,38 @@ impl Default for MultiFunctionDisplay {
             trip: None,
             units: Units::default(),
             load: None,
-            direct: None,
+            key: None,
             menu: None,
             softkeys: Row::default(),
+        }
+    }
+}
+
+impl MultiFunctionDisplay {
+    /// The window in which a waypoint is chosen to fly to direct, if it is open.
+    #[must_use]
+    pub const fn direct(&self) -> Option<&DirectWindow> {
+        match &self.key {
+            Some(KeyWindow::Direct(window)) => Some(window),
+            _ => None,
+        }
+    }
+
+    /// The window with what can be done with procedures, if it is open.
+    #[must_use]
+    pub const fn procedures(&self) -> Option<&ProceduresWindow> {
+        match &self.key {
+            Some(KeyWindow::Procedures(window)) => Some(window),
+            _ => None,
+        }
+    }
+
+    /// The page on which a procedure is chosen, if it is open.
+    #[must_use]
+    pub const fn loading(&self) -> Option<&LoadingPage> {
+        match &self.key {
+            Some(KeyWindow::Loading(page)) => Some(page),
+            _ => None,
         }
     }
 }

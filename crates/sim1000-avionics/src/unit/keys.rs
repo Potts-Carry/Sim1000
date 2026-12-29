@@ -76,14 +76,14 @@ impl FlightUnit {
                 }
                 self.references.close();
                 self.plan.leave();
-                self.direct.close();
+                self.key.close();
                 self.nearest.close();
                 self.alerts.press(counted.utility.messages_mut());
             }
             speed_references::KEY => {
                 self.alerts.close();
                 self.plan.leave();
-                self.direct.close();
+                self.key.close();
                 self.nearest.close();
                 self.references.press();
             }

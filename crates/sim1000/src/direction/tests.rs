@@ -50,6 +50,7 @@ fn list<const LINES: usize>() -> PlanList<LINES> {
     PlanList {
         name: PlanName::default(),
         lines,
+        procedures: [None; 3],
         above: 0,
         all: 2,
         active: None,

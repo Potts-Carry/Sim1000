@@ -3,6 +3,7 @@
 //! The lines of a flight plan, which both displays draw alike and each in its own places.
 
 use sim_glass::{Align, Canvas, Rect, Rgba8, Text, pt};
+use sim1000_avionics::leg_name::LegEnd;
 use sim1000_avionics::plan_list::{ActiveLines, Line, PlanList, Point, Stands};
 use sim1000_avionics::setup::North;
 use sim1000_avionics::stored_plans::PlanName;
@@ -10,10 +11,13 @@ use sim1000_avionics::stored_plans::PlanName;
 use crate::colours::{BLACK, CYAN, MAGENTA, WHITE};
 use crate::entry::{self, LIT};
 use crate::scroll_bar::{self, Bar};
-use crate::{direction, placed};
+use crate::{direction, placed, procedure_loading, procedure_name};
 
 /// Where a point can be entered, and what stands for a value that nobody knows or needs.
 pub(crate) const ROOM: &str = "______";
+/// What a heading has for an airport and for a runway that is not chosen: 02177-03b#fig-5-69.
+const NO_AIRPORT: &str = "____";
+const NO_RUNWAY: &str = "RW__";
 const NO_COURSE: &str = "___";
 const NO_DISTANCE: &str = "____";
 const NO_ALTITUDE: &str = "_____";
@@ -21,6 +25,9 @@ const NO_ALTITUDE: &str = "_____";
 /// How far the triangle of a new point begins before the names, and how much of a line it is above the middle.
 /// Measured in 02177-03b#fig-5-42, which shows the page; that it is so in the window too is assumed.
 const INSERTION: [f32; 2] = [8.4, 0.39];
+/// How much of a line is under the cursor on the line of a procedure, and how far before the letters it begins.
+/// Measured in 02177-03b#fig-5-71.
+const PROCEDURE_LIT: [f32; 2] = [0.7, 1.5];
 
 /// Where a display has what belongs to its list, and how large.
 #[derive(Debug, Clone, Copy)]
@@ -69,7 +76,13 @@ pub(crate) fn draw<const LINES: usize>(
         let y = places.first + places.pitch * number as f32;
         let its = cursor.filter(|cursor| cursor.line == shown.above + number);
         if its.is_some() {
-            insertion(canvas, places, y);
+            let is_procedure = matches!(line, Line::Procedure(_));
+            let left = if is_procedure {
+                places.heading[0]
+            } else {
+                places.point
+            };
+            insertion(canvas, left, y - places.pitch * INSERTION[1]);
         }
         let is_lit = its.is_some_and(|cursor| !cursor.is_dark);
         match line {
@@ -79,12 +92,27 @@ pub(crate) fn draw<const LINES: usize>(
                 runway,
             } => {
                 // The original has a longer dash, which the letters here do not have.
-                let more = [airport, runway].into_iter().flatten();
-                let heading = more.fold((*name).to_owned(), |all, one| {
-                    format!("{all} - {}", one.as_str())
-                });
+                let airport = airport.as_ref().map_or(NO_AIRPORT, |ident| ident.as_str());
+                let runway = runway.as_ref().map_or(NO_RUNWAY, |ident| ident.as_str());
                 let [x, width] = places.heading;
+                let heading = format!("{name} - {airport} - {runway}");
                 canvas.text_within(pt(x, y), places.names, width, &heading);
+            }
+            Line::Enroute => {
+                let [x, width] = places.heading;
+                canvas.text_within(pt(x, y), places.names, width, "Enroute");
+            }
+            Line::Procedure(kind) => {
+                if let Some(procedure) = shown.procedure(*kind) {
+                    let [x, width] = places.heading;
+                    if is_lit {
+                        let [high, before] = [places.pitch * PROCEDURE_LIT[0], PROCEDURE_LIT[1]];
+                        canvas.fill(Rect::new(x - before, y - high / 2.0, width, high), CYAN);
+                    }
+                    let colour = if is_lit { BLACK } else { CYAN };
+                    let letters = (places.names.coloured(colour), places.units.coloured(colour));
+                    procedure_name::heading(procedure).draw(canvas, pt(x, y), letters, width);
+                }
             }
             Line::Room => line_name(canvas, places, y, ROOM, (CYAN, is_lit)),
             Line::Point(point) => leg(canvas, places, y, point, (is_lit, north)),
@@ -134,10 +162,9 @@ pub(crate) fn written(plan: &PlanName) -> String {
     format!("{from} / {to}")
 }
 
-/// The small triangle that says where a new point goes: above the line of the cursor.
-fn insertion(canvas: &mut Canvas<'_>, places: &Places, y: f32) {
-    let [aside, up] = INSERTION;
-    let (x, y) = (places.point - aside, y - places.pitch * up);
+/// The small triangle that says where a new point goes: before what begins at `left`, above the line of the cursor.
+fn insertion(canvas: &mut Canvas<'_>, left: f32, y: f32) {
+    let x = left - INSERTION[0];
     let corners = [pt(x, y - 4.5), pt(x + 4.0, y), pt(x, y + 4.5)];
     canvas.polygon(&corners, CYAN);
 }
@@ -173,8 +200,17 @@ fn leg(
     } else {
         [CYAN, WHITE]
     };
-    if let Some(ident) = &point.ident {
-        line_name(canvas, places, y, ident.as_str(), (name, is_lit));
+    if point.name.end != LegEnd::Nameless {
+        let (word, unit, role) = procedure_loading::leg(&point.name);
+        line_name(canvas, places, y, &word, (name, is_lit));
+        let behind = places.point + canvas.width(places.names, &word);
+        let [unit_style, role_style] = [(places.units, name), (places.names, value)]
+            .map(|(text, colour)| text.coloured(colour));
+        canvas.runs(
+            pt(behind, y),
+            Align::Left,
+            &[(unit_style, unit), (role_style, role)],
+        );
     }
     if point.stands == Stands::First {
         return;
@@ -187,6 +223,7 @@ fn leg(
         pt(places.course, y),
         Align::Right,
         &[
+            (style, if point.name.is_heading { "hdg " } else { "" }),
             (style, &course),
             (style, "°"),
             (unit, direction::letter(north)),

@@ -4,7 +4,7 @@
 //!
 //! The words for a box to which nothing belongs are assumed.
 
-use avionics_base::navdata::{ApproachGuidance, RunwaySurface};
+use avionics_base::navdata::RunwaySurface;
 use sim_glass::{Align, Canvas, Rect, pt};
 use sim1000_avionics::nearest_page::{
     APPROACHES, ApproachList, Cursor, FREQUENCIES, NearestPage, Selected, ShownApproach,
@@ -16,8 +16,8 @@ use super::{BAR_X, NOTHING, PITCH, TEXT_X, UNIT, VALUE, boxed, list, said, told}
 use crate::colours::{BLACK, CYAN, WHITE};
 use crate::multi_function_display::waypoint_page::airport::{draw_ends, draw_frequency, draw_size};
 use crate::nearest_words::UNREADABLE;
-use crate::plan_window;
 use crate::scroll_bar::{self, Bar};
+use crate::{plan_window, procedure_name};
 
 const LIST_FOOT: f32 = 242.2;
 /// The sign of an airport is wider than the others.
@@ -155,8 +155,7 @@ fn approaches(canvas: &mut Canvas<'_>, selected: &Selected, lit: Option<Cursor>,
     scroll_bar::draw(canvas, bar, [list.above, APPROACHES, list.all]);
 }
 
-/// The approach behind the identifier of its airport. One by satellites has small letters that say so, and at its
-/// end how it guides.
+/// The approach behind the identifier of its airport.
 fn draw_approach(
     canvas: &mut Canvas<'_>,
     y: f32,
@@ -164,44 +163,14 @@ fn draw_approach(
     approach: &ShownApproach,
     is_lit: bool,
 ) {
-    let level = level(approach.guidance);
-    let title = approach.title.as_str();
-    let (before, small, behind) = match title.strip_prefix("RNAV").filter(|_| level.is_some()) {
-        Some(behind) => ("RNAV", "GPS", behind.trim_start_matches(" (GPS)")),
-        None => (title, "", ""),
-    };
-    let before = format!("{airport}-{before}");
-    let behind = match level {
-        Some(level) => format!("{behind} {level}"),
-        None => behind.to_owned(),
-    };
+    let before = format!("{airport}-");
+    let name = procedure_name::approach(&before, &approach.title, approach.guidance);
     let colour = if is_lit { BLACK } else { CYAN };
-    let [value, unit] = [VALUE, UNIT].map(|text| text.coloured(colour));
-    let runs = [(value, before.as_str()), (unit, small), (value, &behind)];
-    let wide: f32 = runs
-        .iter()
-        .map(|(style, word)| canvas.width(*style, word))
-        .sum();
+    let letters = (VALUE.coloured(colour), UNIT.coloured(colour));
     if is_lit {
-        let ground = Rect::new(TEXT_X - 1.0, y - 12.0, wide.min(ROOM) + 2.0, 24.0);
+        let wide = name.width(canvas, letters.0, letters.1).min(ROOM);
+        let ground = Rect::new(TEXT_X - 1.0, y - 12.0, wide + 2.0, 24.0);
         canvas.fill(ground, CYAN);
     }
-    canvas.runs(pt(TEXT_X, y), Align::Left, &runs);
-}
-
-/// How satellites guide on it, as 02177-03b#fig-5-72 writes it.
-const fn level(guidance: ApproachGuidance) -> Option<&'static str> {
-    Some(match guidance {
-        ApproachGuidance::Lnav => "LNAV",
-        ApproachGuidance::LnavPlusV => "LNAV+V",
-        ApproachGuidance::LnavVnav => "LNAV/VNAV",
-        ApproachGuidance::Lp => "LP",
-        ApproachGuidance::LpPlusV => "LP+V",
-        ApproachGuidance::Lpv => "LPV",
-        ApproachGuidance::Ils
-        | ApproachGuidance::Localizer
-        | ApproachGuidance::Vor
-        | ApproachGuidance::Ndb
-        | ApproachGuidance::Visual => return None,
-    })
+    name.draw(canvas, pt(TEXT_X, y), letters, ROOM);
 }
