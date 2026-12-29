@@ -145,6 +145,27 @@ fn a_message_that_comes_while_the_window_is_open_is_not_deleted_unread() {
     );
 }
 
+/// The softkey alone says that the crew has done with it. Behind another window it stays.
+///
+/// [2: SYS-372] [2: ANN-343 normal]
+#[test]
+fn a_message_that_was_read_stays_when_another_window_takes_the_place() {
+    const REFERENCES: Act = Act::Softkey(10);
+    let mut tried = Tried::with(&["CALL"]);
+    tried.after(&[]);
+    tried.after(&[]);
+    tried.after(&[ALERTS]);
+    assert_eq!(tried.window(), Some(([1].into(), 0)));
+    tried.after(&[REFERENCES]);
+    assert!(tried.unit.shown().references().is_some());
+    assert_eq!(tried.window(), None);
+    tried.after(&[ALERTS]);
+    assert_eq!(tried.window(), Some(([1].into(), 0)));
+    tried.after(&[ALERTS]);
+    tried.after(&[ALERTS]);
+    assert_eq!(tried.window(), Some(([].into(), 0)));
+}
+
 /// [2: ANN-006]
 #[test]
 fn either_ring_of_the_knob_selects_a_message_in_the_window() {
