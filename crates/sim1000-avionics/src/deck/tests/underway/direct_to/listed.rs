@@ -108,6 +108,86 @@ fn a_direct_course_takes_a_waypoint_of_the_plan() {
     }
 }
 
+/// A plan can go over a waypoint twice. The leg of the line that the crew has chosen is flown to, and the plan goes on
+/// from there.
+///
+/// [2: FPL-227 normal]
+#[test]
+fn the_line_that_is_chosen_tells_the_leg() {
+    let twice = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
+        corner(plan, numbers)?;
+        let one = plan.legs().iter().find_map(|leg| {
+            let point = leg.ends_at()?;
+            (*point.ident == *"ONE").then(|| point.clone())
+        });
+        plan.add(one.unwrap(), numbers)
+    };
+    for on in BOTH {
+        for (line, place) in [(2, 1), (4, 3)] {
+            let mut crew = Crew::with(on, &[&twice]);
+            crew.flight.activate(2);
+            assert_eq!(crew.plan(), ["AAAA", "ONE", "TWO", "ONE", "BBBB"]);
+            crew.work(&[Act::DirectTo, LEFT, Act::LargeFms(line)]);
+            assert_eq!(crew.stands(), whole("ONE", Cursor::Waypoint));
+            crew.work(&[Act::Enter, Act::Enter]);
+            assert_eq!(crew.goes(), (true, "ONE"));
+            let active = crew.flight.deck.navigation().active_place();
+            assert_eq!(active, Some(place), "line {line}");
+        }
+    }
+}
+
+/// The menu of the window takes the place of the lists, which do not come back with the cursor.
+///
+/// [2: FPL-225 normal]
+#[test]
+fn the_menu_closes_the_lists() {
+    for on in BOTH {
+        let mut crew = Crew::along_the_corner(on);
+        crew.work(&[Act::DirectTo, LEFT, Act::LargeFms(3)]);
+        crew.work(&[Act::Menu]);
+        let window = crew.window().unwrap();
+        assert!(window.menu.is_some());
+        assert_eq!(window.lists, None);
+        crew.work(&[Act::PushFms]);
+        assert_eq!(crew.window().unwrap().lists, None);
+        assert_eq!(crew.stands(), whole("ONE", Cursor::Waypoint));
+    }
+}
+
+/// The waypoint of a list goes before the line at the cursor as it was when the lists were opened, whatever leg
+/// the aircraft has come to since. Once that line is gone the lists close, and the page says why.
+///
+/// [2: FPL-094 normal]
+#[test]
+fn the_lists_keep_the_line_of_the_plan() {
+    for on in BOTH {
+        let mut crew = Crew::among_airports(on);
+        crew.open_plan();
+        // The cursor begins at the end of the active leg.
+        crew.work(&[LEFT, RIGHT, Act::LargeFms(1)]);
+        crew.flight.activate(3);
+        crew.work(&[Act::Enter]);
+        assert_eq!(crew.plan(), ["AAAA", "KAAO", "ONE", "TWO", "BBBB"]);
+
+        let mut crew = Crew::among_airports(on);
+        crew.open_plan();
+        crew.work(&[LEFT, RIGHT, Act::LargeFms(1)]);
+        let there = other(on);
+        crew.work_on(there, &[Act::FlightPlan]);
+        if there == Display::MultiFunction {
+            crew.work_on(there, &[Act::PushFms]);
+        }
+        crew.work_on(there, &[Act::Clear, Act::Enter]);
+        assert_eq!(crew.plan(), ["AAAA", "TWO", "BBBB"]);
+        let told = (on == Display::MultiFunction).then_some(PlanWindow::Modified);
+        assert_eq!(crew.over_the_plan(), told);
+        crew.work(&[Act::Enter]);
+        assert_eq!(crew.over_the_plan(), None);
+        assert_eq!(crew.plan(), ["AAAA", "TWO", "BBBB"]);
+    }
+}
+
 /// What was in the window stays there, also its course. That is not the course to another waypoint of the lists.
 ///
 /// [2: FPL-029] [2: FPL-225]

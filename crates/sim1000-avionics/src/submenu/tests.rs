@@ -8,10 +8,10 @@ use std::vec::Vec;
 use std::{format, vec};
 
 use avionics_base::navdata::{NavDb, NavDbError, NavPoint};
-use avionics_plan::Here;
+use avionics_plan::{Here, Numbers, Plan, PlanCommand};
 
 use super::*;
-use crate::flight_plan::FlightPlan;
+use crate::flight_plan::{FlightPlan, LEGS};
 use crate::nearest::tests::{Mood, around, field};
 use crate::setup::North;
 use crate::user_points::{Comment, UserPoint, UserPoints};
@@ -224,6 +224,32 @@ fn why_there_is_no_nearest_one_is_told() {
     );
 }
 
+/// The place is that of the first list, also when the crew comes to the nearest from another one later.
+///
+/// [2: FPL-226 normal]
+#[test]
+fn the_nearest_do_not_change_on_the_way_through_the_other_lists() {
+    let mut crew = Crew::new(40);
+    let mut lists = crew.open(List::Recent);
+    crew.here.at = Some(LatLon::new(1.0, 0.0));
+    crew.try_with(|around| lists.small(-1, around));
+    assert_eq!(seen(&lists), ["K01", "K02", "K03", "K04"]);
+}
+
+/// What the database has given before it fails need not be the nearest.
+///
+/// [2: WPT-108 failure]
+#[test]
+fn a_list_that_breaks_off_is_not_shown() {
+    let mut crew = Crew::new(3);
+    crew.database.mood.set(Mood::BreaksOff);
+    let mut lists = crew.open(List::Nearest);
+    crew.try_with(|around| lists.large(2, around));
+    assert_eq!((seen(&lists), stands(&lists)), (vec![], (0, 0, None)));
+    assert_eq!(lists.shown.nobody, Some(Nobody::Unreadable));
+    assert_eq!(lists.chosen(), None);
+}
+
 /// The database fails before the crew confirms, or the other display deletes the waypoint. The list is shown as it
 /// is then, and nothing is taken.
 ///
@@ -325,4 +351,53 @@ fn a_waypoint_of_the_crew_is_listed_as_it_is_now() {
     let chosen = *chosen;
     crew.recent.remember(chosen);
     assert_eq!(seen(&crew.open(List::Recent)), ["OWN01"]);
+}
+
+/// A waypoint of the crew in the plan has the comment that the crew has given it since, and the leg to it is told.
+///
+/// [2: FPL-227 normal]
+#[test]
+fn the_list_of_the_plan_tells_the_leg_and_the_comment() {
+    let mut crew = Crew::new(0);
+    let at = LatLon::new(0.5, 0.0);
+    let set = |crew: &mut Crew, at, comment| {
+        crew.points.delete(name("POND"));
+        assert!(crew.points.add(UserPoint {
+            ident: name("POND"),
+            at,
+            comment: Comment::new(comment).unwrap(),
+            is_temporary: false,
+        }));
+    };
+    set(&mut crew, at, "Pond");
+    let pond = Waypoint::of_the_crew(crew.points.get(name("POND")).unwrap());
+    let far = fix("FAR", 1.0);
+    let both = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
+        plan.add(far.point(), numbers)?;
+        plan.add(pond.point(), numbers)
+    };
+    crew.plan.change(&both).unwrap();
+    let legs = |crew: &Crew| -> Vec<_> {
+        let legs = crew.plan.navigation().plan().legs().iter();
+        legs.map(|leg| leg.id()).collect()
+    };
+    let last = legs(&crew)[1];
+    crew.plan
+        .command_at(&PlanCommand::Activate(last), crew.here);
+    let take = |crew: &mut Crew| {
+        let mut lists = crew.open(List::Plan);
+        assert_eq!(seen(&lists), ["FAR", "POND"]);
+        crew.try_with(|around| {
+            lists.large(2, around);
+            let Taken::It(listed) = lists.confirm(around) else {
+                panic!("it was not taken")
+            };
+            (listed.leg, String::from(&*listed.waypoint.name))
+        })
+    };
+    set(&mut crew, at, "Our pond");
+    assert_eq!(take(&mut crew), (Some(last), "Our pond".into()));
+    // Another place under the same name is another waypoint, whose comment does not belong to that of the plan.
+    set(&mut crew, LatLon::new(5.0, 0.0), "Moved");
+    assert_eq!(take(&mut crew), (Some(last), "Pond".into()));
 }
