@@ -35,8 +35,8 @@ pub(crate) fn database() -> Database {
 pub(crate) struct Aircraft {
     flight: Flight,
     units: Units,
-    /// What a clock shows that began with this program.
-    clock: Duration,
+    /// What a clock shows that began with this program, microseconds.
+    clock: u64,
     /// When the last turn was; none before the first.
     turned: Option<Instant>,
 }
@@ -57,7 +57,7 @@ impl Aircraft {
         Self {
             flight: Flight::new(),
             units: Units::new(since.unwrap_or_default()),
-            clock: Duration::ZERO,
+            clock: 0,
             turned: None,
         }
     }
@@ -92,9 +92,11 @@ impl Simulator for Aircraft {
     fn turn(&mut self, took: &Duration, pacer: &mut Pacer, _: &mut Events) -> Turn<Said> {
         let steps = pacer.frame(*took);
         self.flight.go_on(*took);
-        self.clock = self.clock.saturating_add(*took);
-        let clock = u64::try_from(self.clock.as_micros()).ok();
-        let at = clock.and_then(|micros| pacer.time_of(micros));
+        // The time of the deck goes on by the whole microseconds of each turn. A clock that had the rest of them
+        // too would be ahead of it by a little more with every turn, and the deck believes no unit that is ahead.
+        let micros = u64::try_from(took.as_micros()).unwrap_or(u64::MAX);
+        self.clock = self.clock.saturating_add(micros);
+        let at = pacer.time_of(self.clock);
         Turn {
             steps,
             clock_set: None,

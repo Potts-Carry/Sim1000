@@ -56,6 +56,21 @@ fn everything_is_known_and_nobody_is_alerted() {
     }
 }
 
+/// No turn is a whole number of microseconds, nor as long as a step. After a quarter of an hour the units are as much
+/// believed as at the beginning.
+#[test]
+fn the_clock_of_the_units_keeps_to_that_of_the_deck() {
+    let took = Duration::from_nanos(20_900_900);
+    let (mut aircraft, mut pacer) = (Aircraft::new(), Pacer::new(0));
+    let mut events = Events::new();
+    for turn in 0..43_000 {
+        let Turn { steps, seen, .. } = aircraft.turn(&took, &mut pacer, &mut events);
+        let now = steps.last().unwrap();
+        let attitude = seen.unwrap().readings().attitude[0].read_at(now);
+        assert_eq!(attitude.pitch.state(), State::Valid, "in turn {turn}");
+    }
+}
+
 /// [2: CNS-059]
 #[test]
 fn a_radio_is_as_loud_as_its_knob_says() {
