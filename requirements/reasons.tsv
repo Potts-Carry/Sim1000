@@ -197,6 +197,9 @@ WPT-107	the guide lists what the pages show and has the word `Unknown` for the s
 WPT-108	the guide has words for a list without a waypoint alone, which would be wrong here: a crew that has to land would take them for the truth
 WPT-109	the guide shows a tower or a shared frequency in its figures and the short names of the first two approaches and of none, and gives neither the order nor what private ones and heliports do
 WPT-110	the guide turns the knob to a frequency or an airport without saying which ring, and enters a frequency into the standby field without saying of which radio
+WPT-114	the guide opens the pages and moves the cursor and does not say with which waypoint a page begins the second time, nor what the key of a box does that has nothing to choose (looked at 02177-03b#s5-3-nearest-waypoints, #s5-3-nearest-airport and #fig-5-29)
+WPT-115	the guide names the boxes and shows one station in each and does not say which one it is or from how far (looked at 02177-03b#s5-3-nearest-waypoints, #fig-5-32 and #s5-3-user-waypoints)
+WPT-116	the guide says that a box without items has a text and does not give it; an airport whose approaches the database does not know has others than one without any
 FPL-220	the guide says that the plan is inverted and activated, for the way back to the original departure point, and does not say which leg is active then
 FPL-221	the guide says that changes of the active flight plan affect navigation as soon as they are entered, and does not say when the first leg of a plan that is entered by hand becomes active
 FPL-222	the guide names no way to leave the window; the key that takes back closes it as other windows, and the flight plan key closes its own window when it is pressed again

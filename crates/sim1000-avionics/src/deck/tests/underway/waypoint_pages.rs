@@ -18,6 +18,7 @@ use crate::waypoint_page::{AirportFacts, Cursor, Facts, Kind, WaypointPage};
 mod choosing;
 mod loading;
 mod navaids;
+mod nearest;
 mod unread;
 mod world;
 

@@ -7,9 +7,10 @@ use core::ops::ControlFlow;
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{
-    Airport, AirportFrequency, Count, Found, FrequencyUse, FuelKind, NavDb, NavDbError, NavPoint,
-    NavaidKind, NavaidMark, PlaceName, PointKind, Region, Runway, RunwayEnd, RunwayLights,
-    RunwaySurface, Site, StationClass, StationFacts, TimeZone, Usage,
+    Airport, AirportFrequency, ApproachGuidance, Count, Found, FrequencyUse, FuelKind, NavDb,
+    NavDbError, NavPoint, NavaidKind, NavaidMark, PlaceName, PointKind, ProcedureHead,
+    ProcedureKind, Region, Runway, RunwayEnd, RunwayLights, RunwaySurface, Site, StationClass,
+    StationFacts, TimeZone, Usage,
 };
 
 use super::*;
@@ -25,6 +26,8 @@ pub(super) struct Field {
     pub(super) runways: Vec<Runway<'static>>,
     pub(super) frequencies: Vec<AirportFrequency<'static>>,
     pub(super) zone: Option<TimeZone>,
+    /// The ways to approach it. None: it does not say.
+    pub(super) approaches: Option<Vec<(&'static str, ApproachGuidance)>>,
 }
 
 /// A navaid with what it sends, its city and its class.
@@ -41,6 +44,8 @@ pub(super) struct World {
     pub(super) others: Vec<NavPoint>,
     /// The entry with this identifier cannot be read.
     pub(super) unread: Option<&'static str>,
+    /// There are no other procedures than those it has.
+    pub(super) knows_all_ways: bool,
 }
 
 /// A point so far north and so far east of where the aircraft begins.
@@ -124,6 +129,7 @@ pub(super) fn large() -> Field {
             standard_min: -360,
             daylight: true,
         }),
+        approaches: None,
     }
 }
 
@@ -139,6 +145,7 @@ pub(super) fn bare(ident: &str, site: Site, place: [f64; 2]) -> Field {
         runways: Vec::new(),
         frequencies: Vec::new(),
         zone: None,
+        approaches: None,
     }
 }
 
@@ -198,6 +205,7 @@ impl World {
                 },
             ],
             unread: None,
+            knows_all_ways: true,
         }
     }
 
@@ -329,6 +337,39 @@ impl NavDb for World {
                 kind: *kind,
             };
             if is_in && count.give(|| each(&mark)).is_break() {
+                break;
+            }
+        }
+        Ok(count.found())
+    }
+
+    fn procedures(
+        &self,
+        ident: &str,
+        most: usize,
+        each: &mut dyn FnMut(&ProcedureHead<'_>) -> ControlFlow<()>,
+    ) -> Result<Found, NavDbError> {
+        let mut fields = self.fields.iter();
+        let field = fields.find(|field| *field.point.ident == *ident);
+        let approaches = field.and_then(|field| field.approaches.as_ref());
+        let approaches = approaches.ok_or(NavDbError::Missing)?;
+        let approaches = approaches.iter().map(|way| (ProcedureKind::Approach, *way));
+        // Not every procedure is an approach.
+        let away = (ProcedureKind::Departure, ("AWAY1", ApproachGuidance::Lnav));
+        let mut count = Count::of(most);
+        if !self.knows_all_ways {
+            count.uncovered();
+        }
+        for (kind, (title, guidance)) in core::iter::once(away).chain(approaches) {
+            let head = ProcedureHead {
+                key: title,
+                title,
+                kind,
+                runway: None,
+                guidance,
+                transitions: &[],
+            };
+            if count.give(|| each(&head)).is_break() {
                 break;
             }
         }

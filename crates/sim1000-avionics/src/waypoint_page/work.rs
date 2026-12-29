@@ -133,10 +133,7 @@ impl Work {
         self.around = None;
         self.asked_at = None;
         self.drop_cursor();
-        self.part = Part {
-            runway: 0,
-            above: 0,
-        };
+        self.part = Part::FIRST;
     }
 
     const fn drop_cursor(&mut self) {

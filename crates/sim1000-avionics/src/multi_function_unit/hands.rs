@@ -86,7 +86,8 @@ impl MultiFunctionUnit {
         let page = (self.shown.page == USER_POINTS).then(user).flatten();
         let page = page
             .map(Waypoint::of_the_crew)
-            .or_else(|| self.waypoints.chosen(&counted.plan, given.database));
+            .or_else(|| self.waypoints.chosen(&counted.plan, given.database))
+            .or_else(|| self.nearest.chosen());
         self.shown.menu = None;
         self.turned = None;
         self.plan.drop_unconfirmed();
@@ -121,6 +122,7 @@ impl MultiFunctionUnit {
             self.plan.push();
         }
         self.waypoints.push();
+        self.nearest.push();
         self.cursor = match self.cursor {
             None if self.shown.page == UTILITY => Some(Cursor::default()),
             _ => None,
@@ -151,6 +153,9 @@ impl MultiFunctionUnit {
                     .view_destination(&counted.plan, given.database);
                 self.shown.menu = None;
             }
+            if chosen.is_some_and(|label| self.nearest.go_to(label)) {
+                self.shown.menu = None;
+            }
             let spot = self.plan.spot(counted.plan.navigation());
             if let Some(option) = chosen.and_then(|label| PlanOption::of(label, spot)) {
                 self.plan.ask(option);
@@ -161,14 +166,22 @@ impl MultiFunctionUnit {
         } else if self.plan.is_working() {
             let (points, plan) = (&mut counted.points, &mut counted.plan);
             self.plan.enter(points, plan, given.database, Here { at });
-        } else if let Some(khz) = self.waypoints.frequency() {
+        } else if let Some(khz) = self.frequency() {
             self.shown.load = LoadWindow::of(khz);
+        } else if self.nearest.has_cursor() {
+            self.nearest.enter();
         } else if self.waypoints.is_to_enter() {
             let index = given.index(&counted.points, &counted.plan);
             self.waypoints.enter(index, &counted.plan);
         } else {
             self.user.enter(&mut counted.points, at, on_ground);
         }
+    }
+
+    /// The frequency at the cursor of a page, kilohertz.
+    fn frequency(&self) -> Option<u32> {
+        let nearest = || self.nearest.frequency();
+        self.waypoints.frequency().or_else(nearest)
     }
 
     pub(super) fn turn_large(
@@ -189,6 +202,10 @@ impl MultiFunctionUnit {
             _ if self.waypoints.has_cursor() && self.shown.menu.is_none() => {
                 self.waypoints
                     .large(clicks, given.index(&counted.points, &counted.plan));
+                Ok(())
+            }
+            _ if self.nearest.has_cursor() && self.shown.menu.is_none() => {
+                self.nearest.large(clicks);
                 Ok(())
             }
             _ if self.plan.is_working() && self.shown.menu.is_none() => {
@@ -224,6 +241,10 @@ impl MultiFunctionUnit {
                     .small(clicks, index, &counted.plan, given.database);
                 Ok(())
             }
+            _ if self.nearest.has_cursor() && self.shown.menu.is_none() => {
+                self.nearest.small(clicks);
+                Ok(())
+            }
             _ if self.plan.is_working() && self.shown.menu.is_none() => {
                 self.plan.small(
                     clicks,
@@ -255,7 +276,7 @@ impl MultiFunctionUnit {
                         .offers(label, &counted.points, on_ground)
                         .is_some();
                 }
-                if self.waypoints.offers(label, &counted.plan) {
+                if self.waypoints.offers(label, &counted.plan) || self.nearest.offers(label) {
                     return true;
                 }
                 let option = PlanOption::of(label, spot);

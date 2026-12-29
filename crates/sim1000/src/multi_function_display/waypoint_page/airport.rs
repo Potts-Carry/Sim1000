@@ -94,8 +94,14 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage) {
     scroll_bar::draw(canvas, &BAR, [facts.above, LINES, facts.all]);
 }
 
-fn draw_runway(canvas: &mut Canvas<'_>, runway: &ShownRunway, lit: Option<Cursor>) {
-    let [name_y, size_y, surface_y, lights_y] = RUNWAY_Y;
+/// The designation of a runway with an arrow at each side, which is green where there is another one.
+pub(in super::super) fn draw_ends(
+    canvas: &mut Canvas<'_>,
+    name_y: f32,
+    runway: &ShownRunway,
+    is_lit: bool,
+    usual: Rgba8,
+) {
     let [one, other] = runway.ends.each_ref().map(|end| end.as_str());
     let ends = [one, other].map(|end| end.trim_start_matches("RW"));
     let name = if ends.iter().any(|end| end.is_empty()) {
@@ -104,14 +110,11 @@ fn draw_runway(canvas: &mut Canvas<'_>, runway: &ShownRunway, lit: Option<Cursor
         ends.join("-")
     };
     let wide = canvas.width(VALUE, &name);
-    let is_lit = lit == Some(Cursor::Runway);
     if is_lit {
-        canvas.fill(
-            Rect::new(RUNWAY_X - 1.0, name_y - 12.0, wide + 2.0, 24.0),
-            CYAN,
-        );
+        let ground = Rect::new(RUNWAY_X - 1.0, name_y - 12.0, wide + 2.0, 24.0);
+        canvas.fill(ground, CYAN);
     }
-    let colour = if is_lit { BLACK } else { CYAN };
+    let colour = if is_lit { BLACK } else { usual };
     canvas.text(pt(RUNWAY_X, name_y), VALUE.coloured(colour).left(), &name);
     let [far, high] = ARROW;
     let after = RUNWAY_X + wide + 3.0;
@@ -130,6 +133,10 @@ fn draw_runway(canvas: &mut Canvas<'_>, runway: &ShownRunway, lit: Option<Cursor
         ];
         canvas.polygon(&corners, if is_there { GREEN } else { GREY });
     }
+}
+
+/// How long and how wide it is.
+pub(in super::super) fn draw_size(canvas: &mut Canvas<'_>, y: f32, runway: &ShownRunway) {
     let [long, across] = runway.size_ft.map(|feet| format!("{feet:.0}"));
     let size = [
         (VALUE, long.as_str()),
@@ -138,7 +145,14 @@ fn draw_runway(canvas: &mut Canvas<'_>, runway: &ShownRunway, lit: Option<Cursor
         (VALUE, &across),
         (UNIT, "FT"),
     ];
-    canvas.runs(pt(INSET_X, size_y), Align::Left, &size);
+    canvas.runs(pt(INSET_X, y), Align::Left, &size);
+}
+
+fn draw_runway(canvas: &mut Canvas<'_>, runway: &ShownRunway, lit: Option<Cursor>) {
+    let [name_y, size_y, surface_y, lights_y] = RUNWAY_Y;
+    let is_lit = lit == Some(Cursor::Runway);
+    draw_ends(canvas, name_y, runway, is_lit, CYAN);
+    draw_size(canvas, size_y, runway);
     let surface = format!("{} Surface", runway.surface.word());
     canvas.text(pt(INSET_X, surface_y), VALUE.left(), &surface);
     if let RunwayLights::Piloted(khz) = runway.lights {
@@ -160,7 +174,13 @@ const fn frame(y: f32) -> Rect {
     Rect::new(FRAME_X, y - high / 2.0, wide, high)
 }
 
-fn draw_frequency(canvas: &mut Canvas<'_>, y: f32, frequency: &ShownFrequency, is_lit: bool) {
+/// A line with what a frequency is for, and that in its frame.
+pub(in super::super) fn draw_frequency(
+    canvas: &mut Canvas<'_>,
+    y: f32,
+    frequency: &ShownFrequency,
+    is_lit: bool,
+) {
     let mut end = USE_END;
     let small: Text = UNIT;
     let part_time = frequency.is_part_time.then_some("PT");

@@ -58,6 +58,16 @@ impl NavDb for Few {
         Ok(one.is_some())
     }
 
+    fn nearest(
+        &self,
+        kind: PointKind,
+        near: LatLon,
+        most: usize,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Went, NavDbError> {
+        Ok(self.give(near, most, |point| point.kind == kind, each))
+    }
+
     fn named(
         &self,
         ident: &str,

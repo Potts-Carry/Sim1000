@@ -13,6 +13,7 @@ use crate::direct_to::DirectWindow;
 use crate::engine_strip::EngineStrip;
 use crate::load_frequency::LoadWindow;
 use crate::menu::Menu;
+use crate::nearest_page::NearestPage;
 use crate::pages::Group;
 use crate::plan_list::PlanList;
 use crate::radios::{ComRadio, NavRadio, Radios};
@@ -71,6 +72,8 @@ pub struct MultiFunctionDisplay {
     pub user: Option<UserPage>,
     /// What stands on a page with a waypoint of the database, while one is open.
     pub waypoint: Option<WaypointPage>,
+    /// What stands on a page with the nearest waypoints, while one is open.
+    pub nearest: Option<NearestPage>,
     /// The window over the page that loads a frequency, for as long as it is open.
     pub load: Option<LoadWindow>,
     /// The window over the page in which a waypoint is chosen to fly to direct, for as long as it is open.
@@ -101,6 +104,7 @@ impl Default for MultiFunctionDisplay {
             plan: None,
             user: None,
             waypoint: None,
+            nearest: None,
             load: None,
             direct: None,
             menu: None,

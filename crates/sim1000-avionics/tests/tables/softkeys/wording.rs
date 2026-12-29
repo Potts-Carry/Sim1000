@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use sim1000_avionics::softkeys::{Display, Key, Kind, REVERSION, TOP};
 
-use super::{NAVIGATION_MAP, all, cited, place};
+use super::{NAVIGATION_MAP, NEAREST_AIRPORTS, NEAREST_VOR, all, cited, place};
 use crate::requirements::rows;
 use crate::words::Words;
 
@@ -114,6 +114,8 @@ fn says_level(text: &str, key: &Key<'_>) -> bool {
             let level = match key.page {
                 None => "Top level of every page of the multi-function display",
                 Some(NAVIGATION_MAP) => "Top level of the navigation map page",
+                Some(NEAREST_AIRPORTS) => "Top level of the nearest airports page",
+                Some(NEAREST_VOR) => "Top level of the nearest VOR page",
                 Some(_) => return false,
             };
             says(text, level)

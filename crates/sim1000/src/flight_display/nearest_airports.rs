@@ -7,15 +7,15 @@
 //! window has units. That the cursor is dark on cyan is assumed, as neither has one in the list.
 
 use sim_glass::{Align, Canvas, FaceId, Rect, Rgba8, Text, pt};
-use sim1000_avionics::dead_reckoning::Placed;
-use sim1000_avionics::nearest::{Near, Nobody};
+use sim1000_avionics::nearest::Near;
 use sim1000_avionics::nearest_window::{AirportWindow, Cursor, LINES, NearestWindow};
 
 use super::corner::{self, EDGE_WIDTH, FIELD};
 use crate::airport_words::{self, megahertz};
 use crate::colours::{AMBER, BLACK, CYAN, WHITE};
+use crate::nearest_words::{self, INCOMPLETE, UNREADABLE};
 use crate::scroll_bar::{self, Bar};
-use crate::{place, placed, plan_window, waypoint_sign};
+use crate::{place, plan_window, waypoint_sign};
 
 const VALUE: Text = Text::new(FaceId::Regular, 15.0, WHITE);
 const SMALL: Text = VALUE.sized(12.0);
@@ -44,8 +44,6 @@ const BAR: Bar = Bar {
 };
 /// How far the ground of the cursor stands out around the words.
 const AROUND: [f32; 2] = [1.0, 3.0];
-/// What stands where the database cannot be read.
-const UNREADABLE: &str = "Navigation database cannot be read.";
 /// Beside the title.
 const LACKS: f32 = FIELD.x + 296.0;
 
@@ -56,21 +54,15 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &NearestWindow) {
     let lines = match &list.lines {
         Ok(lines) => lines,
         Err(why) => {
-            // The guide has the first words. The others are assumed, as in the window of the flight plan.
-            let words = match why {
-                Nobody::NoneNear => "None Within 200nm",
-                Nobody::NoPosition => "NO GPS POSITION",
-                Nobody::Unreadable => UNREADABLE,
-            };
             let [y, _] = FIRST;
-            canvas.text(pt(FIELD.centre().x, y), VALUE, words);
+            canvas.text(pt(FIELD.centre().x, y), VALUE, nearest_words::nobody(*why));
             return;
         }
     };
     if list.may_lack {
         // There is room for no more. Basis: assumed.
         let end = pt(LACKS, FIELD.y + 13.0);
-        canvas.text(end, SMALL.sized(9.0).coloured(AMBER).right(), "INCOMPLETE");
+        canvas.text(end, SMALL.sized(9.0).coloured(AMBER).right(), INCOMPLETE);
     }
     for (line, near) in lines.iter().flatten().enumerate() {
         let down = PITCH * line as f32;
@@ -101,12 +93,7 @@ fn entry(
     let is_lit = cursor == Some(Cursor::Ident);
     word(canvas, [LEFT, first], ident, is_lit);
     waypoint_sign::draw(canvas, pt(SIGN, first + 1.0), &near.sign);
-    let way = if is_reckoned {
-        Placed::Reckoned(near.way)
-    } else {
-        Placed::Measured(near.way)
-    };
-    let (way, colour) = placed::coloured(way, WHITE);
+    let (way, colour) = nearest_words::way(near, is_reckoned);
     let [value, unit] = [VALUE, SMALL].map(|text| text.coloured(colour));
     let [degrees, _] = plan_window::written_way(&way);
     canvas.text(pt(BEARING, first), value.right(), &degrees);

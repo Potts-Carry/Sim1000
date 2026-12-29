@@ -376,6 +376,7 @@ fn without_a_database_there_is_nothing() {
         navaids: Vec::new(),
         others: Vec::new(),
         unread: None,
+        knows_all_ways: true,
     };
     for page in 0..TITLES.len() {
         crew.open(page);

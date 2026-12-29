@@ -7,6 +7,7 @@ use std::vec;
 use avionics_base::navdata::NavPoint;
 
 use super::*;
+use crate::nearest_page;
 use crate::pages::Group;
 use crate::waypoint::tests::{Few, few, point};
 use crate::waypoint_page::Sort;
@@ -95,4 +96,36 @@ fn the_page_of_a_waypoint_goes_by_the_reckoned_place() {
     let page = page(&trip).waypoint.unwrap();
     assert_eq!(page.waypoint.unwrap().ident.as_str(), "VRPTT");
     trip.is_so_far(1.5, reckoned(page.way));
+}
+
+/// Each list of the nearest goes by the reckoned place, and says that it does.
+///
+/// [2: MAP-229 normal]
+#[test]
+fn the_pages_of_the_nearest_go_by_the_reckoned_place() {
+    use nearest_page::Sort::{Ndbs, VisualPoints, Vors};
+    let on = Display::MultiFunction;
+    let mut points = two_of_one_name();
+    points.push((point("VRPTT", PointKind::VisualPoint, 1.5), ""));
+    points.push((point("TOP", PointKind::Vor, 1.5), ""));
+    let mut trip = Trip::new();
+    trip.database = Box::leak(Box::new(Few(points)));
+    let page = |trip: &Trip| {
+        let unit = trip.deck.multi_function_display().unwrap().unit;
+        *unit.shown()
+    };
+    while page(&trip).group != Group::Nearest {
+        trip.work(ONE_STEP, on, &[Act::LargeFms(1)]);
+    }
+    trip.lose(Receiver::Empty);
+    trip.go_for(60);
+    for sort in [Ndbs, Vors, VisualPoints] {
+        while page(&trip).nearest.map(|page| page.sort) != Some(sort) {
+            trip.work(ONE_STEP, on, &[Act::SmallFms(1)]);
+        }
+        let list = page(&trip).nearest.unwrap().list;
+        assert!(list.is_reckoned, "{sort:?}");
+        let first = list.lines.unwrap()[0].unwrap();
+        trip.is_so_far(1.5, first.way.distance_nm.unwrap());
+    }
 }

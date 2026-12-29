@@ -8,10 +8,10 @@ use crate::multi_function_unit::HELD;
 use crate::tuning::Kind;
 
 /// What a radio is asked for: its kind and number, and the frequencies of its active and its standby field.
-type Asked = (UnitKind, u8, [Option<u32>; 2]);
+pub(super) type Asked = (UnitKind, u8, [Option<u32>; 2]);
 
 impl Crew {
-    fn asks(&self) -> Vec<Asked> {
+    pub(super) fn asks(&self) -> Vec<Asked> {
         let khz = |khz: Option<Kilohertz>| khz.map(|khz| khz.0 as u32);
         let asks = self.flight.deck.asks();
         let asks = asks.map(|tune| {

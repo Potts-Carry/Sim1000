@@ -1,5 +1,6 @@
 # The softkeys, one on a line: every level of the flight display, and of the multi-function display
-# those of the navigation map page and the two of every page. A slot without a line is blank.
+# those of the navigation map page, of two pages with the nearest waypoints and the two of every page. A slot
+# without a line is blank.
 # rows: the requirements that name the key, its own first. display, page, level: where the key is; `-`
 # stands for any. The pages of the flight display are Normal and Reversion, in which either display
 # shows it with the engine strip; those of the multi-function display have the group and the name of
@@ -158,3 +159,10 @@ SYS-247 ADD-113 ADD-118	MFD	Map - Navigation Map	CHRT Opt	7	Minimums	switch	-	-	
 SYS-248 ADD-083 ADD-113 ADD-119	MFD	Map - Navigation Map	CHRT Opt	8	Fit WDTH	do	-	-	-	-
 SYS-249 FPL-069 ADD-084 ADD-113	MFD	Map - Navigation Map	CHRT Opt	9	Full SCN	switch	-	-	bar	-
 SYS-414 ADD-085 ADD-113	MFD	Map - Navigation Map	CHRT Opt	11	Back	level	Charts	-	-	-
+WPT-046 WPT-111	MFD	NRST - Nearest Airports	Top	5	APT	do	-	-	-	-
+WPT-046 WPT-111	MFD	NRST - Nearest Airports	Top	6	RNWY	do	-	-	-	-
+WPT-046 WPT-111 CNS-084	MFD	NRST - Nearest Airports	Top	7	FREQ	do	-	-	-	-
+WPT-046 WPT-111	MFD	NRST - Nearest Airports	Top	8	APR	do	-	-	-	-
+WPT-046 WPT-111	MFD	NRST - Nearest Airports	Top	10	LD APR	do	-	-	-	-
+WPT-083 WPT-112 CNS-086	MFD	NRST - Nearest VOR	Top	5	VOR	do	-	-	-	-
+WPT-073 WPT-112 CNS-084 CNS-086	MFD	NRST - Nearest VOR	Top	6	FREQ	do	-	-	-	-

@@ -21,8 +21,8 @@ use crate::colours::{BLACK, CYAN, LABEL, WHITE};
 use crate::plan_window::{self, Places};
 use crate::{place, placed, waypoint_sign};
 
-mod airport;
-mod navaid;
+pub(super) mod airport;
+pub(super) mod navaid;
 
 /// The right part of the page, beside the map.
 pub(super) const FIELD: Rect = user_page::FIELD;
@@ -41,7 +41,7 @@ const SIGN_X: f32 = 878.5;
 const BEHIND_X: f32 = 910.5;
 
 pub(super) const VALUE: Text = Text::new(FaceId::Regular, 14.5, WHITE);
-const UNIT: Text = VALUE.sized(11.0);
+pub(super) const UNIT: Text = VALUE.sized(11.0);
 const WORD: Text = VALUE.coloured(LABEL);
 pub(super) const LOOK: Look = Look {
     name: Text::new(FaceId::Regular, 12.0, WHITE).left(),
@@ -95,7 +95,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage) {
 }
 
 /// A box with this name, from its upper to its lower edge.
-fn boxed(canvas: &mut Canvas<'_>, name: &str, [top, foot]: [f32; 2]) {
+pub(super) fn boxed(canvas: &mut Canvas<'_>, name: &str, [top, foot]: [f32; 2]) {
     let whole = Rect::new(BOX_X, top, BOX_WIDTH, foot - top);
     named_box::draw_in(canvas, &LOOK, name, NAME_X, whole);
 }
@@ -153,7 +153,7 @@ fn named_way(
 }
 
 /// A frequency in its frame, or whatever stands in place of one.
-fn framed(canvas: &mut Canvas<'_>, frame: Rect, word: &str, is_lit: bool) {
+pub(super) fn framed(canvas: &mut Canvas<'_>, frame: Rect, word: &str, is_lit: bool) {
     canvas.rounded(frame, 9.5, is_lit.then_some(CYAN), Some((1.0, EDGE)));
     let colour = if is_lit { BLACK } else { WHITE };
     canvas.text(frame.centre(), FREQUENCY.coloured(colour), word);

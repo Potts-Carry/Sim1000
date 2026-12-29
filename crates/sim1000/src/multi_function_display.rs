@@ -10,6 +10,7 @@ mod flight_plan;
 pub(crate) mod load_window;
 pub(crate) mod menu;
 mod named_box;
+mod nearest_page;
 mod title;
 pub(crate) mod user_page;
 mod utility;
@@ -104,6 +105,11 @@ fn page(
     if let Some(page) = &shown.waypoint {
         add(&mut scenes, buffers, waypoint_page::FIELD, |canvas| {
             waypoint_page::draw(canvas, page);
+        })?;
+    }
+    if let Some(page) = &shown.nearest {
+        add(&mut scenes, buffers, nearest_page::FIELD, |canvas| {
+            nearest_page::draw(canvas, page);
         })?;
     }
     Ok(scenes)

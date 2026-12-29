@@ -12,14 +12,20 @@ use crate::requirements::rows;
 mod cited;
 mod wording;
 
-/// The page whose softkeys the table has.
+/// The page to which most of the softkeys of its display belong.
 const NAVIGATION_MAP: &str = "Map - Navigation Map";
 
+/// Pages of the multi-function display with keys of their own beside those of the navigation map.
+const NEAREST_AIRPORTS: &str = "NRST - Nearest Airports";
+const NEAREST_VOR: &str = "NRST - Nearest VOR";
+
 /// Where a strip of softkeys can be seen.
-const PLACES: [(Display, &str); 3] = [
+const PLACES: [(Display, &str); 5] = [
     (Display::Flight, NORMAL),
     (Display::Flight, REVERSION),
     (Display::MultiFunction, NAVIGATION_MAP),
+    (Display::MultiFunction, NEAREST_AIRPORTS),
+    (Display::MultiFunction, NEAREST_VOR),
 ];
 
 fn all() -> Vec<Key<'static>> {
@@ -202,7 +208,7 @@ fn reversion_changes_nothing_else() {
             .filter(|key| (from..=to).contains(&key.slot))
             .collect()
     };
-    let [normal, reversion, map] = PLACES;
+    let [normal, reversion, map, ..] = PLACES;
     for level in levels(&all, normal).into_keys() {
         let from = if level == TOP { 4 } else { 1 };
         let same = slots(normal, level, from, 12) == slots(reversion, level, from, 12);

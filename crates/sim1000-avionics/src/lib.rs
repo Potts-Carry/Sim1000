@@ -37,6 +37,7 @@ pub mod multi_function_unit;
 pub mod navigation_source;
 pub mod navigation_status;
 pub mod nearest;
+pub mod nearest_page;
 pub mod nearest_window;
 pub mod pages;
 pub mod plan_list;

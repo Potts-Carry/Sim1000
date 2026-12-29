@@ -8,7 +8,7 @@ use avionics_base::navdata::{
 use avionics_base::readings::Bearing;
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::navigation_status::Ahead;
-use sim1000_avionics::nearest::{Approach, Landing, NearestList, Talk};
+use sim1000_avionics::nearest::{Approach, Landing, NearestList, Nobody, Talk};
 use sim1000_avionics::waypoint::Waypoint;
 use sim1000_avionics::waypoint_page::{AirportFacts, Kind, Service};
 
