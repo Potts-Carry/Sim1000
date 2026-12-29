@@ -16,6 +16,7 @@ use crate::deck::{Deck, Hand};
 mod at_stop;
 mod failure;
 use crate::glideslope::Glideslope;
+use crate::setup::{North, Setup};
 use crate::softkeys::Display;
 use crate::unit::Act;
 
@@ -382,6 +383,12 @@ fn the_glideslope_is_that_of_the_radio_that_is_the_source() {
     flight.work(&[]);
     assert_eq!(glideslope(&flight), Some(Glideslope::Missing));
     flight.work(&[Act::Softkey(6)]);
+    assert_eq!(glideslope(&flight), Some(Glideslope::Above(0.4)));
+    // Course and heading are both told from magnetic north, however far that is from the true one.
+    let mut setup = Setup::default();
+    setup.units.north = North::True;
+    flight.deck.take_setup(setup);
+    flight.work(&[]);
     assert_eq!(glideslope(&flight), Some(Glideslope::Above(0.4)));
     flight.work(&[Act::Softkey(6)]);
     assert_eq!(glideslope(&flight), None);

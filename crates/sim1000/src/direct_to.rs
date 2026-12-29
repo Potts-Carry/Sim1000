@@ -7,9 +7,10 @@
 
 use sim_glass::{Canvas, Point, Rect, Rgba8, Text, pt};
 use sim1000_avionics::direct_to::{Cursor, DirectWindow};
+use sim1000_avionics::setup::North;
 
 use crate::colours::{BLACK, CYAN, LABEL, WHITE};
-use crate::plan_window;
+use crate::{direction, plan_window};
 
 #[cfg(test)]
 pub(crate) mod tests;
@@ -41,7 +42,7 @@ pub(crate) struct Places {
 }
 
 /// Draws all that stands in the window.
-pub(crate) fn draw(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWindow) {
+pub(crate) fn draw(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWindow, north: North) {
     let found = window.found.as_ref().map(|found| &found.waypoint);
     // The window of a waypoint has no other field to which its cursor could go.
     let is_dark = window.is_dark || window.cursor != Cursor::Waypoint;
@@ -61,8 +62,8 @@ pub(crate) fn draw(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWind
         );
     }
     let [figures, unit] = [places.value, places.small].map(|text| text.coloured(WHITE));
-    plan_window::way_to(canvas, places.way, [figures, unit], window.way);
-    course(canvas, places, window);
+    plan_window::way_to(canvas, places.way, [figures, unit], (window.way, north));
+    course(canvas, places, window, north);
     let [activate, hold] = places.buttons;
     let is_here = window.cursor == Cursor::Activate;
     button(canvas, activate, places.button, ("Activate?", is_here));
@@ -71,7 +72,7 @@ pub(crate) fn draw(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWind
 
 /// Draws the course: the figures that are entered, with the cursor on one of them, or else those of the way
 /// straight there.
-fn course(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWindow) {
+fn course(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWindow, north: North) {
     let figures = match (&window.course, window.straight) {
         (Some(entry), _) => entry
             .figures
@@ -95,7 +96,9 @@ fn course(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWindow) {
         canvas.text(left, places.value.coloured(colour).left(), &figure);
         left.x += wide;
     }
-    canvas.text(left, places.value.coloured(CYAN).left(), "\u{b0}");
+    let [value, small] = [places.value, places.small].map(|text| text.coloured(CYAN));
+    let runs = [(value, "\u{b0}"), (small, direction::letter(north))];
+    canvas.runs(left, sim_glass::Align::Left, &runs);
 }
 
 /// Draws a button, whose word is dark on cyan under the cursor.

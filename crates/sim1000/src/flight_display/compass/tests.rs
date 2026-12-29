@@ -274,7 +274,7 @@ fn the_bug_stands_on_the_card_at_the_selected_heading_and_its_box_is_always_ther
     let seen = |heading: Reading<Bearing>| {
         let display = FlightDisplay {
             heading,
-            selected_heading: 174,
+            selected_heading: Some(174),
             ..by_radio()
         };
         instrument(&display, 5)

@@ -14,6 +14,7 @@ use crate::flight_plan::FlightPlan;
 use crate::flight_plan::reckoned::Whereabouts;
 use crate::navigation_source::{Source, heard, is_localizer, radio};
 use crate::radios::Which;
+use crate::setup::North;
 use crate::tuning::whole;
 
 /// The words on the softkey of each pointer.
@@ -35,7 +36,7 @@ pub struct Pointer {
     pub source: Source,
     /// How that is called; nothing while there is none.
     pub name: Option<Name>,
-    /// Where it lies, in degrees from magnetic north. Without that there is a window and no pointer.
+    /// Where it lies, in degrees from the same north as the heading. Without that there is a window and no pointer.
     pub to: Option<Placed<f64>>,
     /// The way straight to the waypoint, nautical miles.
     pub distance_nm: Option<Placed<f64>>,
@@ -68,10 +69,17 @@ impl Bearings {
         now: Time,
         readings: &Readings<'_>,
         plan: &FlightPlan,
+        north: North,
     ) -> [Option<Pointer>; 2] {
+        let ground = plan.whereabouts(now, readings);
+        let east = ground.either().east.valid();
+        let ground = ground.map(|ground| ground.seen_from(north));
         self.chosen.map(|source| match source? {
-            Source::Satellites => Some(by_satellites(plan, &plan.whereabouts(now, readings))),
-            Source::Radio(which) => by_radio(which, now, readings),
+            Source::Satellites => Some(by_satellites(plan, &ground)),
+            Source::Radio(which) => {
+                let turned = |degrees| north.turned(degrees, east);
+                by_radio(which, now, readings, turned)
+            }
         })
     }
 }
@@ -109,8 +117,14 @@ fn by_satellites(plan: &FlightPlan, ground: &Placed<Whereabouts>) -> Pointer {
     }
 }
 
-/// What this radio says. On the frequency of a localizer there is neither a pointer nor a window.
-fn by_radio(which: Which, now: Time, readings: &Readings<'_>) -> Option<Pointer> {
+/// What this radio says. On the frequency of a localizer there is neither a pointer nor a window. The radials of
+/// a station go by magnetic north, and `turned` makes a direction from that one into what is shown.
+fn by_radio(
+    which: Which,
+    now: Time,
+    readings: &Readings<'_>,
+    turned: impl FnOnce(f64) -> Option<f64>,
+) -> Option<Pointer> {
     let frequency = radio(readings, which, now).active.valid();
     if is_localizer(frequency) {
         return None;
@@ -124,7 +138,9 @@ fn by_radio(which: Which, now: Time, readings: &Readings<'_>) -> Option<Pointer>
         name: letters
             .map(Name::Letters)
             .or(frequency.map(|khz| Name::Frequency(whole(khz)))),
-        to: radial.map(|radial| Placed::Measured((radial.0 + 180.0) % 360.0)),
+        to: radial
+            .and_then(|radial| turned((radial.0 + 180.0) % 360.0))
+            .map(Placed::Measured),
         distance_nm: None,
     })
 }

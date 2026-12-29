@@ -88,7 +88,8 @@ impl Deck {
         for hand in hands {
             let is_finished = matches!(hand.act, Act::SelectAltimeter(_));
             if hand.on == Display::MultiFunction || is_finished {
-                self.altimeter.work(hand.act, PressureUnit::Inches);
+                let qfe = &mut self.counted.setup.qfe;
+                self.altimeter.work(hand.act, PressureUnit::Inches, qfe);
             }
         }
     }

@@ -7,6 +7,7 @@ use avionics_base::time::STEP;
 use avionics_base::transponder::{Code, Mode, Squawk};
 use avionics_simulate::NoTransponder;
 use sim_avionics_bay::{AirData, InstalledAvionics, PanelKey};
+use sim1000_avionics::setup::TemperatureUnit;
 use sim1000_avionics::user_points::{Comment, UserPoint};
 
 use super::*;
@@ -240,6 +241,24 @@ fn the_waypoints_of_the_crew_outlast_the_set() {
     // The flight is taken back to where there was only one.
     run_engine(&mut before, 40, 2_300.0);
     assert_eq!(next_names(&kept), ["A"]);
+}
+
+/// The next set is set up as the crew left the one before it, in the flight that goes on.
+#[test]
+fn what_the_crew_has_set_up_outlasts_the_set() {
+    let kept = Rc::new(Lasting::default());
+    let mut set = Set::switched_on(Rc::clone(&kept));
+    let next = || *Set::switched_on(Rc::clone(&kept)).deck.setup();
+    run_engine(&mut set, 20, 2_300.0);
+    let mut before = set.clone();
+    let first = *set.deck.setup();
+    let mut other = first;
+    other.units.temperature = TemperatureUnit::Fahrenheit;
+    set.deck.take_setup(other);
+    run_engine(&mut set, 40, 2_300.0);
+    assert_eq!(next(), other);
+    run_engine(&mut before, 40, 2_300.0);
+    assert_eq!(next(), first);
 }
 
 #[test]

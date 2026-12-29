@@ -15,6 +15,7 @@ use avionics_plan::{ActiveLeg, Direct, Guidance, Here, LegId, Part, PlanCommand,
 use avionics_systems::selected::SelectedHeading;
 
 use super::FlightPlan;
+use crate::setup::North;
 use crate::softkeys::levels::{KeyState, Row};
 use crate::unit::once_round;
 
@@ -58,6 +59,13 @@ impl FlightPlan {
     /// has its own.
     pub(crate) fn selected(&self) -> Option<u16> {
         self.selected.filter(|_| self.held() == Some(Held::ByCrew))
+    }
+
+    /// The same as a display shows it that counts from this `north`, which is that of the waypoint too.
+    pub(crate) fn selected_from(&self, north: North) -> Option<u16> {
+        let degrees = self.selected()?;
+        let waypoint = self.navigation.active()?.leg().ends_at()?.at;
+        north.whole(degrees, (self.variation.0)(waypoint).map(Degrees))
     }
 
     /// How the softkey stands on a display that goes by the satellites, or by a radio. A plan that is held can
@@ -124,7 +132,7 @@ impl FlightPlan {
     pub(crate) fn centre(&mut self) {
         let straight = || {
             let there = self.navigation.active()?.leg().ends_at()?.at;
-            self.course_into(there, self.seen?.moving.at)
+            self.course_into(there, self.seen?.moving.at, North::Magnetic)
         };
         if let Some(course) = self.selected().and_then(|_| straight()) {
             self.go_by(course);
@@ -214,7 +222,8 @@ impl FlightPlan {
         if self.is_fixed(active) {
             return None;
         }
-        self.course(Some(seen.moving.at), seen.east)?.degrees
+        self.course(Some(seen.moving.at), seen.east, North::Magnetic)?
+            .degrees
     }
 
     /// The course at its waypoint with which that is flown to direct, from the magnetic north there.

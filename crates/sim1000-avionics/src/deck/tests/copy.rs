@@ -8,6 +8,14 @@ use super::*;
 use crate::flight_plan::tests::two_points;
 use crate::navigation_source::Source;
 use crate::radios::Which;
+use crate::setup::{PositionFormat, Setup};
+
+/// Another setup than that of a new deck.
+fn seconds() -> Setup {
+    let mut setup = Setup::default();
+    setup.units.position = PositionFormat::Seconds;
+    setup
+}
 
 /// Every part of the deck differs from that of a new one, so none can be left out.
 #[test]
@@ -38,6 +46,7 @@ fn a_copy_has_every_part_of_the_deck() {
     let mut points = Box::<UserPoints>::default();
     assert!(points.make(Ident::new("A").unwrap(), LatLon::new(1.0, 2.0)));
     deck.take_user_points(&points);
+    deck.take_setup(seconds());
     deck.counted.plan.change(&two_points).unwrap();
     deck.counted.fuel.flow(10.0, Duration::from_secs(360));
     let crew = &mut deck.counted.crew;
@@ -61,10 +70,11 @@ fn a_copy_has_every_part_of_the_deck() {
         deck.counted.fuel == new.counted.fuel,
         deck.counted.utility == new.counted.utility,
         deck.counted.points == new.counted.points,
+        deck.counted.setup == new.counted.setup,
         deck.counted.plan == new.counted.plan,
         deck.counted.crew == new.counted.crew,
     ];
-    assert_eq!(same, [false; 15]);
+    assert_eq!(same, [false; 16]);
     assert!(*copy_of(&deck) == *deck);
     // What the copy had before goes.
     let mut other = copy_of(&deck);

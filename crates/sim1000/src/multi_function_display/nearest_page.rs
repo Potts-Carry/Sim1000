@@ -11,6 +11,7 @@
 use sim_glass::{Align, Canvas, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::nearest::Near;
 use sim1000_avionics::nearest_page::{Cursor, NearestPage, Selected, Sort};
+use sim1000_avionics::setup::{North, PositionFormat, Units};
 use sim1000_avionics::waypoint::Waypoint;
 use sim1000_avionics::waypoint_page::{Beside, Facts};
 
@@ -20,7 +21,7 @@ use super::waypoint_page::{PLACE_X, TEXT_X, UNIT, VALUE, boxed, framed};
 use crate::colours::{AMBER, BLACK, CYAN, WHITE};
 use crate::nearest_words::{self, INCOMPLETE, UNREADABLE};
 use crate::scroll_bar::{self, Bar};
-use crate::{place, plan_window, waypoint_sign};
+use crate::{direction, place, plan_window, waypoint_sign};
 
 mod airport;
 
@@ -52,6 +53,9 @@ const DISTANCE_END: f32 = 1005.0;
 /// The figures of the way. They are a little lower than the other letters: ours are wider than those of the guide, and
 /// the bearing would run into the distance.
 const WAY: Text = VALUE.sized(13.0);
+/// The figures and the units of a way whose bearing has the letter of true north behind it, for which there would be
+/// no room otherwise. Basis: assumed.
+const WAY_BY_TRUE: [f32; 2] = [12.0, 10.0];
 /// The upper edge of the box below the list, and its lines.
 const TOLD: f32 = 476.8;
 const LINES: [f32; 5] = [500.3, 530.3, 559.8, 589.8, 613.8];
@@ -80,11 +84,11 @@ const REFERENCES_Y: [[f32; 2]; 2] = [[618.3, 647.8], [677.3, 706.8]];
 const NOTHING: &str = "_______";
 
 /// Draws the page.
-pub(super) fn draw(canvas: &mut Canvas<'_>, page: &NearestPage) {
+pub(super) fn draw(canvas: &mut Canvas<'_>, page: &NearestPage, units: Units) {
     canvas.layer(LayerId::Annunciation);
     canvas.fill(FIELD, GROUND);
     if page.sort == Sort::Airports {
-        airport::draw(canvas, page);
+        airport::draw(canvas, page, units.north);
         return;
     }
     let name = match page.sort {
@@ -95,31 +99,32 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &NearestPage) {
         Sort::VisualPoints => "Nearest VRP",
         Sort::UserPoints => "Nearest User",
     };
-    list(canvas, page, name, (LIST_FOOT, SIGN_X), &LIST_BAR);
-    let selected = page.selected.as_ref();
+    let places = (LIST_FOOT, SIGN_X, &LIST_BAR);
+    list(canvas, page, name, places, units.north);
+    let (selected, format) = (page.selected.as_ref(), units.position);
     match page.sort {
         Sort::Airports => {}
-        Sort::Intersections => intersection(canvas, selected),
-        Sort::Ndbs | Sort::Vors => navaid(canvas, page),
+        Sort::Intersections => intersection(canvas, selected, format),
+        Sort::Ndbs | Sort::Vors => navaid(canvas, page, format),
         Sort::VisualPoints => {
             boxed(canvas, "Information", [TOLD, 600.8]);
             let [name, country, lat, _, _] = LINES;
             let waypoint = selected.map(|selected| &selected.waypoint);
             said(canvas, name, waypoint.map(|waypoint| &*waypoint.name));
             said(canvas, country, waypoint.map(|waypoint| &*waypoint.region));
-            lies(canvas, [lat, lat + CLOSE], waypoint);
+            lies(canvas, [lat, lat + CLOSE], (waypoint, format));
         }
-        Sort::UserPoints => user_point(canvas, selected),
+        Sort::UserPoints => user_point(canvas, selected, format),
     }
 }
 
-/// The box with the waypoints, down to `foot`, with the middle of their signs at `sign`.
+/// The box with the waypoints, down to `foot`, with the middle of their signs at `sign` and this scroll bar.
 fn list(
     canvas: &mut Canvas<'_>,
     page: &NearestPage,
     name: &str,
-    (foot, sign): (f32, f32),
-    bar: &Bar,
+    (foot, sign, bar): (f32, f32, &Bar),
+    north: North,
 ) {
     boxed(canvas, name, [TOP, foot]);
     let list = &page.list;
@@ -148,17 +153,26 @@ fn list(
         let ident = near.ident.as_str();
         lit_word(canvas, [IDENT_X, y], ident, is_selected && has_cursor, CYAN);
         waypoint_sign::draw(canvas, pt(sign, y), &near.sign);
-        way_to(canvas, y, near, list.is_reckoned);
+        way_to(canvas, y, near, (list.is_reckoned, north));
     }
     scroll_bar::draw(canvas, bar, [list.above, page.sort.lines(), list.all]);
 }
 
+/// The letters of the figures of a way, and those of its units.
+fn way_letters(north: North) -> [Text; 2] {
+    match north {
+        North::Magnetic => [WAY, UNIT],
+        North::True => WAY_BY_TRUE.map(|size| VALUE.sized(size)),
+    }
+}
+
 /// The bearing, and the distance with its end below that of the others.
-fn way_to(canvas: &mut Canvas<'_>, y: f32, near: &Near, is_reckoned: bool) {
+fn way_to(canvas: &mut Canvas<'_>, y: f32, near: &Near, (is_reckoned, north): (bool, North)) {
     let (way, colour) = nearest_words::way(near, is_reckoned);
-    let [value, unit] = [WAY, UNIT].map(|text| text.coloured(colour));
+    let [value, unit] = way_letters(north).map(|text| text.coloured(colour));
     let [degrees, nm] = plan_window::written_way(&way);
-    canvas.text(pt(BEARING_X, y), value.left(), &degrees);
+    let from = [(value, degrees.as_str()), (unit, direction::letter(north))];
+    canvas.runs(pt(BEARING_X, y), Align::Left, &from);
     let runs = [(value, nm.as_str()), (unit, "NM")];
     canvas.runs(pt(DISTANCE_END, y), Align::Right, &runs);
 }
@@ -198,18 +212,23 @@ fn said(canvas: &mut Canvas<'_>, y: f32, word: Option<&str>) {
     told(canvas, y, word.unwrap_or(NOTHING));
 }
 
-/// The latitude and the longitude.
-fn lies(canvas: &mut Canvas<'_>, lines: [f32; 2], waypoint: Option<&Waypoint>) {
+/// The latitude and the longitude, in this format.
+fn lies(
+    canvas: &mut Canvas<'_>,
+    lines: [f32; 2],
+    (waypoint, format): (Option<&Waypoint>, PositionFormat),
+) {
     let ends = lines.map(|y| pt(PLACE_X, y));
-    place::draw(canvas, ends, VALUE, waypoint.map(|waypoint| waypoint.at));
+    let at = waypoint.map(|waypoint| waypoint.at);
+    place::draw(canvas, ends, VALUE, (at, format));
 }
 
 /// Where the intersection is, and the VOR that is nearest to it.
-fn intersection(canvas: &mut Canvas<'_>, selected: Option<&Selected>) {
+fn intersection(canvas: &mut Canvas<'_>, selected: Option<&Selected>, format: PositionFormat) {
     boxed(canvas, "Information", [TOLD, 542.9]);
     let [lat, _, _, _, _] = LINES;
     let waypoint = selected.map(|selected| &selected.waypoint);
-    lies(canvas, [lat, lat + CLOSE], waypoint);
+    lies(canvas, [lat, lat + CLOSE], (waypoint, format));
     boxed(canvas, "Reference VOR", REFERENCE);
     let nearest = match selected.and_then(|selected| selected.facts.as_ref()) {
         Some(Facts::Intersection(nearest)) => nearest.as_ref(),
@@ -237,7 +256,7 @@ fn intersection(canvas: &mut Canvas<'_>, selected: Option<&Selected>) {
 }
 
 /// A beacon or a VOR, and on which frequency it sends.
-fn navaid(canvas: &mut Canvas<'_>, page: &NearestPage) {
+fn navaid(canvas: &mut Canvas<'_>, page: &NearestPage, format: PositionFormat) {
     boxed(canvas, "Information", [TOLD, 631.3]);
     let selected = page.selected.as_ref();
     let waypoint = selected.map(|selected| &selected.waypoint);
@@ -259,7 +278,7 @@ fn navaid(canvas: &mut Canvas<'_>, page: &NearestPage) {
         let begins = pt(VARIATION_X, class_y);
         canvas.text(begins, VALUE.left(), &written_variation(variation));
     }
-    lies(canvas, [lat, lon], waypoint);
+    lies(canvas, [lat, lon], (waypoint, format));
     boxed(canvas, "Frequency", SENT);
     let khz = waypoint.and_then(Waypoint::khz);
     if is_range {
@@ -274,7 +293,7 @@ fn navaid(canvas: &mut Canvas<'_>, page: &NearestPage) {
 }
 
 /// What the crew has written of its waypoint, where that is, and from where it is told.
-fn user_point(canvas: &mut Canvas<'_>, selected: Option<&Selected>) {
+fn user_point(canvas: &mut Canvas<'_>, selected: Option<&Selected>, format: PositionFormat) {
     boxed(canvas, "Information", [TOLD, 570.8]);
     let waypoint = selected.map(|selected| &selected.waypoint);
     let [comment, lat, _, _, _] = LINES;
@@ -283,7 +302,7 @@ fn user_point(canvas: &mut Canvas<'_>, selected: Option<&Selected>) {
         Some(waypoint) => told(canvas, comment, &waypoint.name),
         None => told(canvas, comment, NOTHING),
     }
-    lies(canvas, [lat, lat + CLOSE], waypoint);
+    lies(canvas, [lat, lat + CLOSE], (waypoint, format));
     boxed(canvas, "Reference Waypoints", REFERENCES);
     let [first, second] = REFERENCES_Y;
     if selected.is_some_and(|selected| selected.is_unreadable) {

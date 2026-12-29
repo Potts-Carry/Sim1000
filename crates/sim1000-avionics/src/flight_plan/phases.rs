@@ -2,8 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The phase of a flight along the plan, and the scale of the deviation that belongs to it.
 //!
-//! Not here yet: the oceanic one, a scale that the crew chooses, and the cautionary conditions besides a
-//! reckoned place under which the phase is amber.
+//! Not here yet: the cautionary conditions besides a reckoned place under which the phase is amber.
 
 use avionics_base::earth::{LatLon, wrap_180};
 use avionics_base::legs::{Code, Flown, Path, Segment};
@@ -21,6 +20,8 @@ pub enum Phase {
     Terminal,
     /// Between the two.
     Enroute,
+    /// Between them where the nearest airport is far away.
+    Oceanic,
     /// On the final course of an approach, or near it.
     Approach(Approach),
     /// Straight on along a missed approach.
@@ -51,6 +52,7 @@ impl Phase {
             Self::Departure | Self::MissedApproach => 0.3,
             Self::Terminal | Self::Approach(_) => WIDE_NM,
             Self::Enroute => 2.0,
+            Self::Oceanic => 4.0,
         }
     }
 }

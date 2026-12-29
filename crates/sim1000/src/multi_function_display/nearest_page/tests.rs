@@ -21,6 +21,7 @@ use crate::seen::{At, Seen, Shape, areas, right, texts};
 use crate::waypoint_sign::PURPLE;
 
 mod of_an_airport;
+mod units;
 
 fn waypoint(ident: &str, kind: PointKind, [name, city, region]: [&str; 3]) -> Waypoint {
     let point = NavPoint {

@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What the crew has set on the pages `Aux - System Setup`, for both displays.
+//!
+//! It is plain data. The deck keeps it whichever display has power, and whoever runs the deck can hand it
+//! to the next one. That it outlives a loss of power is assumed: the guide says only that it can be saved
+//! under the name of a crew.
+//!
+//! Not here yet: the grids among the formats of a position, and everything on the second page.
+
+mod north;
+mod qfe;
+mod scale;
+mod time;
+mod transition;
+
+pub use north::North;
+pub(crate) use qfe::elevation;
+pub use qfe::{Qfe, QfeMode, QfeReference};
+pub use scale::ScaleChoice;
+pub use time::{TimeFormat, TimeSetting};
+pub use transition::{Transition, TransitionAlert};
+
+/// The unit of the temperatures on the flight display. Those of the engine have their own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum TemperatureUnit {
+    /// Degrees Celsius.
+    #[default]
+    Celsius,
+    /// Degrees Fahrenheit.
+    Fahrenheit,
+}
+
+/// How a position is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum PositionFormat {
+    /// Degrees, minutes and hundredths of a minute.
+    #[default]
+    Minutes,
+    /// Degrees, minutes, seconds and tenths of a second.
+    Seconds,
+}
+
+/// The units in which the displays show what they know.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Units {
+    /// The north from which directions are counted.
+    pub north: North,
+    /// That of the temperatures.
+    pub temperature: TemperatureUnit,
+    /// How a position is written.
+    pub position: PositionFormat,
+}
+
+/// Everything that is set. The default is what the pages go back to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Setup {
+    /// The units of both displays.
+    pub units: Units,
+    /// How the time of day is told.
+    pub time: TimeSetting,
+    /// Where the altimeter setting flashes.
+    pub transition: Transition,
+    /// The scale of the course from the satellites.
+    pub scale: ScaleChoice,
+    /// The altimeter for heights above a field. This alone goes with the altimeter setting and not with the rest.
+    pub qfe: Qfe,
+}

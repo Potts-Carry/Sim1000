@@ -120,6 +120,7 @@ impl NearestAirports {
             database,
         } = given;
         let ground = counted.plan.whereabouts(now, readings);
+        let ground = ground.map(|ground| ground.seen_from(counted.setup.units.north));
         let wanted = Wanted::Airports(WANTED);
         let by = (database, now);
         open.list.follow(wanted, LINES, ground, &counted.points, by);

@@ -8,6 +8,7 @@
 use sim_glass::{Canvas, FaceId, Rect, Text, pt};
 use sim1000_avionics::flight_display::PLAN_LINES;
 use sim1000_avionics::plan_list::PlanList;
+use sim1000_avionics::setup::North;
 
 use super::corner::{self, EDGE_WIDTH, FIELD};
 use crate::colours::{CYAN, WHITE};
@@ -46,13 +47,13 @@ const PLACES: Places = Places {
 };
 
 /// Draws the window over the display.
-pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &PlanList<PLAN_LINES>) {
+pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &PlanList<PLAN_LINES>, north: North) {
     corner::draw(canvas, "Flight Plan");
     let rule = Rect::new(FIELD.x + EDGE_WIDTH, RULE, FIELD.w - 2.0 * EDGE_WIDTH, 1.0);
     canvas.fill(rule, WHITE);
     canvas.text(pt(DTK_X, NAMES), VALUE, "DTK");
     canvas.text(pt(DIS_X, NAMES), VALUE, "DIS");
-    plan_list::draw(canvas, &PLACES, shown);
+    plan_list::draw(canvas, &PLACES, shown, north);
 }
 
 #[cfg(test)]

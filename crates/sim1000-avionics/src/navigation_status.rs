@@ -14,6 +14,7 @@ use crate::dead_reckoning::Placed;
 use crate::flight_plan::reckoned::Whereabouts;
 use crate::flight_plan::{FlightPlan, Navigation};
 use crate::integrity::Integrity;
+use crate::setup::North;
 
 /// What is flown now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,7 +23,8 @@ pub enum Leg {
     Direct(Ident),
     /// From one waypoint to the next.
     Between(Ident, Ident),
-    /// Along this course to or from a waypoint, which the crew has selected, from 1 to 360 degrees.
+    /// Along this course to or from a waypoint, which the crew has selected, from 1 to 360 degrees from the
+    /// north of the display.
     Selected(u16, Ident),
 }
 
@@ -36,18 +38,18 @@ pub struct Ahead {
 }
 
 impl Ahead {
-    /// Straight to a `place` with the aircraft `here`, where magnetic north lies `east` of true north.
+    /// Straight to a `place` with the aircraft `here`, where the north of the display lies `east` of true north.
     pub(crate) fn straight(place: LatLon, here: Here, east: Option<Degrees>) -> Self {
         let bearing = here.at.map(|at| at.course_deg(place)).zip(east);
         Self {
             distance_nm: here.at.map(|at| at.distance_nm(place)),
-            bearing: bearing.map(|(deg, east)| from_magnetic(deg, east)),
+            bearing: bearing.map(|(deg, east)| from_north(deg, east)),
         }
     }
 }
 
-/// A bearing from true north as one from magnetic north.
-fn from_magnetic(deg: f64, east: Degrees) -> Bearing {
+/// A bearing from true north as one from the north that lies `east` of it.
+fn from_north(deg: f64, east: Degrees) -> Bearing {
     Bearing(wrap_360(deg - east.0))
 }
 
@@ -63,20 +65,21 @@ pub struct NavigationStatus {
 }
 
 impl NavigationStatus {
-    /// What there is to say with the aircraft where `ground` has it. Of the satellites it says nothing: that
-    /// takes a memory, which the unit has.
-    pub(crate) fn of(plan: &FlightPlan, ground: &Placed<Whereabouts>) -> Self {
+    /// What there is to say with the aircraft where `ground` has it, by this `north`. Of the satellites it says
+    /// nothing: that takes a memory, which the unit has.
+    pub(crate) fn of(plan: &FlightPlan, ground: &Placed<Whereabouts>, north: North) -> Self {
         let navigation = plan.navigation();
+        let ground = ground.map(|ground| ground.seen_from(north));
         let ahead = |ground: &Whereabouts| {
             let figures = navigation.to_active(ground.here()).unwrap_or_default();
             let bearing = figures.course_deg.zip(ground.east.valid());
             Ahead {
                 distance_nm: figures.nm,
-                bearing: bearing.map(|(deg, east)| from_magnetic(deg, east)),
+                bearing: bearing.map(|(deg, east)| from_north(deg, east)),
             }
         };
         Self {
-            leg: selected(plan).or_else(|| leg(navigation)),
+            leg: selected(plan, north).or_else(|| leg(navigation)),
             ahead: ground.as_ref().map(ahead),
             integrity: Integrity::default(),
         }
@@ -84,9 +87,9 @@ impl NavigationStatus {
 }
 
 /// The waypoint while the crew selects the course.
-fn selected(plan: &FlightPlan) -> Option<Leg> {
+fn selected(plan: &FlightPlan, north: North) -> Option<Leg> {
     let to = plan.navigation().active()?.leg().ends_at()?.ident;
-    Some(Leg::Selected(plan.selected()?, to))
+    Some(Leg::Selected(plan.selected_from(north)?, to))
 }
 
 /// The active leg. There is none for a kind that is not here yet, and for one that ends at no waypoint.

@@ -9,6 +9,7 @@ use avionics_plan::{Direct, Here, LegId, PlanCommand};
 use avionics_systems::selected::SelectedHeading;
 
 use super::FlightPlan;
+use crate::setup::North;
 
 /// To what the crew flies direct.
 #[derive(Debug, Clone, PartialEq)]
@@ -50,19 +51,25 @@ impl FlightPlan {
     }
 
     /// The course with which the great circle from the place `from` arrives at a waypoint, in whole degrees from
-    /// the magnetic north there, as a course of the crew counts. From far away it is another figure than the
-    /// bearing: 02177-03b#fig-5-38.
-    pub(crate) fn course_into(&self, waypoint: LatLon, from: LatLon) -> Option<u16> {
+    /// this `north` there, as a course of the crew counts. From far away it is another figure than the bearing:
+    /// 02177-03b#fig-5-38.
+    pub(crate) fn course_into(&self, waypoint: LatLon, from: LatLon, north: North) -> Option<u16> {
         let back = waypoint.course_deg(from);
-        let magnetic = wrap_360(back + 180.0 - (self.variation.0)(waypoint)?);
-        SelectedHeading::next_to(Bearing(magnetic)).map(SelectedHeading::degrees)
+        let east = (north.everywhere(self.variation).0)(waypoint)?;
+        let into = Bearing(wrap_360(back + 180.0 - east));
+        SelectedHeading::next_to(into).map(SelectedHeading::degrees)
     }
 
     /// Flies there from where the aircraft is `here`, on the great circle or on the `course` that the crew has
-    /// entered, in whole degrees from the magnetic north at the waypoint. False: the plan does not allow it, or
-    /// nobody knows where north is there, and nothing has changed.
-    pub(crate) fn fly_direct(&mut self, to: Destination, course: Option<u16>, here: Here) -> bool {
-        let east = (self.variation.0)(to.point.at);
+    /// entered, in whole degrees from this north at the waypoint. False: the plan does not allow it, or nobody
+    /// knows where north is there, and nothing has changed.
+    pub(crate) fn fly_direct(
+        &mut self,
+        to: Destination,
+        (course, north): (Option<u16>, North),
+        here: Here,
+    ) -> bool {
+        let east = (north.everywhere(self.variation).0)(to.point.at);
         let course_deg = course
             .zip(east)
             .map(|(degrees, east)| wrap_360(f64::from(degrees) + east));

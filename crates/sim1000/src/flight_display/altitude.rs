@@ -14,6 +14,7 @@ use sim1000_avionics::glideslope::Glideslope;
 use sim1000_avionics::minimum_altitude::MinimumAltitude;
 use sim1000_avionics::scales::Scale;
 use sim1000_avionics::selected_altitude::SelectedAltitude;
+use sim1000_avionics::setup::QfeMode;
 
 use super::Scales;
 use super::tape::{HEIGHT, Pointer, TOP, Tape, room_for_a_sign};
@@ -24,6 +25,7 @@ mod glideslope;
 mod marker;
 mod minimum;
 mod other_unit;
+mod qfe;
 mod selected;
 mod trend;
 
@@ -64,9 +66,11 @@ pub(super) struct Shown {
     unit: HeightUnit,
     has_other_unit: bool,
     marker: Option<Marker>,
+    qfe: Option<QfeMode>,
     vertical_speed: Reading<FeetPerMinute>,
     /// These go at an unusual attitude.
-    setting: Option<AltimeterSetting>,
+    /// With the word whether it is dark, because it flashes.
+    setting: Option<(AltimeterSetting, bool)>,
     selected: Option<SelectedAltitude>,
     glideslope: Option<Glideslope>,
     minimum: Option<MinimumAltitude>,
@@ -80,8 +84,9 @@ impl Shown {
             unit: display.height_unit,
             has_other_unit: display.has_other_unit,
             marker: display.marker,
+            qfe: display.settings.qfe,
             vertical_speed: display.vertical_speed,
-            setting: stays.then_some(display.altimeter),
+            setting: stays.then_some((display.altimeter, display.settings.is_altimeter_dark)),
             selected: stays.then_some(display.selected_altitude),
             glideslope: display.glideslope.filter(|_| stays),
             minimum: display.settings.minimum.filter(|_| stays),
@@ -135,15 +140,7 @@ pub(super) fn draw(
         selected::boxed(canvas, shown, unit.feet);
     }
     let selected = shown.selected.and_then(|selected| selected.feet);
-    if let Some(shown) = shown.glideslope {
-        glideslope::draw(canvas, shown);
-    }
-    if let Some(minimum) = shown.minimum {
-        minimum::boxed(canvas, minimum);
-    }
-    if let Some(marker) = shown.marker {
-        marker::draw(canvas, marker);
-    }
+    beside(canvas, shown);
     let tape = Tape {
         scale: unit.scale,
         field: FIELD,
@@ -201,6 +198,22 @@ pub(super) fn draw(
     Ok(())
 }
 
+/// Draws what stands at the left of the tape.
+fn beside(canvas: &mut Canvas<'_>, shown: &Shown) {
+    if let Some(shown) = shown.glideslope {
+        glideslope::draw(canvas, shown);
+    }
+    if let Some(minimum) = shown.minimum {
+        minimum::boxed(canvas, minimum);
+    }
+    if let Some(marker) = shown.marker {
+        marker::draw(canvas, marker);
+    }
+    if let Some(mode) = shown.qfe {
+        qfe::draw(canvas, mode);
+    }
+}
+
 /// A figure of the tape.
 fn label(canvas: &mut Canvas<'_>, y: f32, value: f32) {
     let (tall, low) = parts(value);
@@ -221,10 +234,14 @@ fn parts(value: f32) -> (String, String) {
     }
 }
 
-/// The altimeter setting in its box, in the unit in which it was chosen.
-fn setting(canvas: &mut Canvas<'_>, setting: AltimeterSetting) {
+/// The altimeter setting in its box, in the unit in which it was chosen. That its figures flash and not the box
+/// is assumed.
+fn setting(canvas: &mut Canvas<'_>, (setting, is_dark): (AltimeterSetting, bool)) {
     let corners = plate(SETTING, Outer::Right, ROUND, [false, true]);
     canvas.polygon(&corners, BOX);
+    if is_dark {
+        return;
+    }
     let (figure, unit) = match setting {
         AltimeterSetting::Standard => {
             // Assumed: as high as the letters of the unit above. No figure has been measured.

@@ -11,6 +11,7 @@ use super::{APPROACHES, Cursor, FREQUENCIES, NearestPage, Selected, Sort};
 use crate::deck::Given;
 use crate::engine_strip::{Counted, is_dark};
 use crate::nearest::{Nearest, WANTED, Wanted};
+use crate::setup::North;
 use crate::waypoint::Waypoint;
 use crate::waypoint_page::{AirportFacts, Facts};
 
@@ -22,8 +23,8 @@ pub(crate) struct Work(Option<Open>);
 struct Open {
     sort: Sort,
     list: Nearest,
-    /// Of which waypoint and which part of it `selected` is.
-    of: Option<(Ident, LatLon, Sight)>,
+    /// Of which waypoint and which part of it `selected` is, and by which north.
+    of: Option<(Ident, LatLon, Sight, North)>,
     selected: Option<Selected>,
     sight: Sight,
     cursor: Option<Cursor>,
@@ -144,7 +145,9 @@ impl Open {
             readings,
             database,
         } = given;
+        let north = counted.setup.units.north;
         let ground = counted.plan.whereabouts(now, readings);
+        let ground = ground.map(|ground| ground.seen_from(north));
         let wanted = match self.sort {
             Sort::Airports => Wanted::Airports(WANTED),
             _ => Wanted::Points(self.sort.kind()),
@@ -154,14 +157,14 @@ impl Open {
             .follow(wanted, lines, ground, &counted.points, (database, now));
         let near = self.list.chosen().copied();
         let is_another =
-            near.map(|near| (near.ident, near.at)) != self.of.map(|(ident, at, _)| (ident, at));
+            near.map(|near| (near.ident, near.at)) != self.of.map(|(ident, at, ..)| (ident, at));
         if is_another {
             self.sight = Sight::default();
         }
-        let of = near.map(|near| (near.ident, near.at, self.sight));
+        let of = near.map(|near| (near.ident, near.at, self.sight, north));
         if self.of != of {
             self.of = of;
-            let (points, variation) = (&counted.points, counted.plan.variation);
+            let (points, variation) = (&counted.points, (counted.plan.variation, north));
             self.selected =
                 near.map(|near| selected(&near, self.sight, database, points, variation));
         }

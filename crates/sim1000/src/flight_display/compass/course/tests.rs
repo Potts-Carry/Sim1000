@@ -349,6 +349,7 @@ fn the_phase_of_the_flight_stands_beside_the_aircraft() {
         (Phase::Departure, "DPRT"),
         (Phase::Terminal, "TERM"),
         (Phase::Enroute, "ENR"),
+        (Phase::Oceanic, "OCN"),
         (Phase::Approach(Approach::Lnav), "LNAV"),
         (Phase::Approach(Approach::LnavPlusV), "LNAV+V"),
         (Phase::Approach(Approach::Visual), "VISUAL"),

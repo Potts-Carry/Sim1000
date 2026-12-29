@@ -12,10 +12,11 @@ use avionics_systems::selected::SelectedHeading;
 
 use super::FlightPlan;
 use super::held::Seen;
-use super::phases::{CourseScale, Phase};
+use super::phases::Phase;
 use super::reckoned::Whereabouts;
 use crate::dead_reckoning::Placed;
 use crate::navigation_source::{Course, Deviation, Leads};
+use crate::setup::{North, ScaleChoice};
 use crate::unit::{told, true_airspeed};
 
 /// How an aircraft turns from one leg to the next. That belongs to its installation, which can give it.
@@ -48,18 +49,23 @@ impl Turns {
 }
 
 impl FlightPlan {
-    /// Goes on to the next leg where the one that is flown is over, with what the `database` has of an
-    /// approach. `altitude` is what the altimeter shows. Without a place, or a direction in which the aircraft
-    /// moves, nothing is over; a place alone tells the phase of the flight.
+    /// Goes on to the next leg where the one that is flown is over, with what the database has of an approach
+    /// and of airports near, and with the scale that the crew has chosen. `altitude` is what the altimeter shows.
+    /// Without a place, or a direction in which the aircraft moves, nothing is over; a place alone tells the phase
+    /// of the flight.
     pub(crate) fn follow(
         &mut self,
         now: Time,
         readings: &Readings<'_>,
         altitude: Option<Feet>,
-        database: &dyn NavDb,
+        (database, chosen): (&dyn NavDb, ScaleChoice),
     ) {
         self.follow_approach(database);
+        self.choose_scale(chosen);
         let (Placed::Measured(ground) | Placed::Reckoned(ground)) = self.find(now, readings);
+        if let Some(at) = ground.at.filter(|at| self.is_between(*at)) {
+            self.ocean.look(at, database);
+        }
         let moving = moving(now, readings, altitude, &self.turns, &ground);
         let east = ground.east.valid();
         self.seen = moving.map(|moving| Seen { moving, east });
@@ -75,14 +81,7 @@ impl FlightPlan {
         let _outcome = self.navigation.step(moving);
         self.phase = self.phase_at(Some(moving.at), Some(moving.track_deg));
         self.begin_approach(matches!(self.phase, Some(Phase::Approach(_))));
-        let phase = self.phase.unwrap_or(Phase::Terminal);
-        let on_final = self.final_course();
-        let full_nm = match (phase, on_final) {
-            (Phase::Approach(_), Some((_, course))) => course.full_nm(moving.at),
-            _ => phase.full_nm(),
-        };
-        let scale = CourseScale::next(self.scale, moving.at, phase, full_nm);
-        self.scale = self.navigation.active().map(|_| scale);
+        self.scale_at(moving);
     }
 
     /// The phase of the flight with the aircraft `at` this place on this true track. While no place is known
@@ -93,13 +92,29 @@ impl FlightPlan {
             return Some(Phase::Enroute);
         }
         at.map_or(self.phase, |at| {
-            Phase::of(&self.navigation, at, || self.approach_at(at, track_deg))
+            let phase = Phase::of(&self.navigation, at, || self.approach_at(at, track_deg));
+            phase.map(|phase| match phase {
+                Phase::Enroute if self.ocean.is_there() => Phase::Oceanic,
+                phase => phase,
+            })
         })
     }
 
-    /// The course along the active leg with the aircraft `at` this place, where magnetic north lies `east` of
-    /// true north. None without a leg.
-    pub(crate) fn course(&self, at: Option<LatLon>, east: Option<Degrees>) -> Option<Course> {
+    /// Whether the flight along the plan is between its ends, over land or over an ocean, with the aircraft `at`
+    /// this place.
+    pub(super) fn is_between(&self, at: LatLon) -> bool {
+        let phase = self.phase_at(Some(at), None);
+        self.navigation.active().is_some() && matches!(phase, Some(Phase::Enroute | Phase::Oceanic))
+    }
+
+    /// The course along the active leg with the aircraft `at` this place, counted from this `north`, which lies
+    /// `east` of true north there. None without a leg.
+    pub(crate) fn course(
+        &self,
+        at: Option<LatLon>,
+        east: Option<Degrees>,
+        north: North,
+    ) -> Option<Course> {
         let path = self.navigation.active()?.leg().leg().path();
         let along = |at| {
             self.along_selected(at)
@@ -112,7 +127,9 @@ impl FlightPlan {
         let across_nm = guidance.and_then(|guidance| guidance.across_nm);
         let deviation = across_nm.zip(self.scale);
         Some(Course {
-            degrees: self.selected().or(shown.map(SelectedHeading::degrees)),
+            degrees: self
+                .selected_from(north)
+                .or(shown.map(SelectedHeading::degrees)),
             // The bar stands where the course is, which is on the other side than the aircraft.
             deviation: deviation.map(|(nm, scale)| Deviation::Right(-nm / scale.full_nm)),
             leads: guidance.map(|guidance| {
@@ -124,6 +141,7 @@ impl FlightPlan {
             }),
             across_nm,
             phase: self.phase_at(at, None),
+            chosen_nm: self.narrowed(),
             is_heading: matches!(path, Path::Heading { .. }),
             held: self.held(),
             ..Course::default()

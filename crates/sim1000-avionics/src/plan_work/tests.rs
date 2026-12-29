@@ -19,6 +19,7 @@ use super::*;
 use crate::flight_plan::LEGS;
 use crate::flight_plan::tests::two_points;
 use crate::plan_list::PlanList;
+use crate::setup::North;
 use crate::user_points::UserPoints;
 
 /// The deck without its displays, and what one of them does.
@@ -174,7 +175,13 @@ fn the_line_of_the_cursor_is_always_shown() {
     let mut tried = Tried::new();
     let shown = |tried: &Tried| {
         let spot = tried.work.spot(tried.plan.navigation());
-        let list = PlanList::<4>::of(&tried.plan, Placed::Measured(tried.here), spot, true);
+        let list = PlanList::<4>::of(
+            &tried.plan,
+            North::Magnetic,
+            Placed::Measured(tried.here),
+            spot,
+            true,
+        );
         let cursor = list.cursor.unwrap();
         assert!(cursor.is_dark);
         (list.above, cursor.line)

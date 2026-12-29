@@ -12,6 +12,7 @@
 
 use avionics_base::memory::Ident;
 use sim_glass::{Canvas, LayerId, Rect, Rgba8, Text, pt};
+use sim1000_avionics::setup::Units;
 use sim1000_avionics::user_page::{Cursor, Field, Question, UserFault, UserPage};
 
 use super::named_box::{self, EDGE, GROUND};
@@ -74,7 +75,7 @@ const GREEN: Rgba8 = Rgba8::rgb(40, 220, 60);
 const NO_IDENT: &str = "______";
 
 /// Draws the page.
-pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UserPage) {
+pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UserPage, units: Units) {
     canvas.layer(LayerId::Annunciation);
     canvas.fill(FIELD, GROUND);
     for (name, [top, high]) in [
@@ -110,7 +111,8 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UserPage) {
     };
     canvas.text(pt(RIGHT_END, TYPE_Y), FIELD_VALUE.right(), kind);
     let ends = PLACE_Y.map(|y| pt(PLACE_X, y));
-    place::draw(canvas, ends, FIELD_VALUE, shown.point.map(|point| point.at));
+    let at = shown.point.map(|point| point.at);
+    place::draw(canvas, ends, FIELD_VALUE, (at, units.position));
     if let Some(point) = &shown.point {
         symbol(canvas, SYMBOL);
         let (end, comment) = (pt(TEXT_X, COMMENT_Y), point.comment.as_str());

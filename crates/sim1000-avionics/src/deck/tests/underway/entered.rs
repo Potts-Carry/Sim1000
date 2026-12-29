@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_base::earth::wrap_180;
 use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::Bearing;
 
 use super::*;
 use crate::plan_work::PlanWindow;
+use crate::setup::North;
 use crate::user_points::UserPoints;
 
 /// Half a degree north of the aircraft, where the compass has its north ten degrees to the west.
+///
+/// [2: SYS-448]
 #[test]
 fn the_window_of_a_waypoint_has_the_way_there_from_the_aircraft() {
     let mut points = UserPoints::default();
@@ -38,6 +42,12 @@ fn the_window_of_a_waypoint_has_the_way_there_from_the_aircraft() {
     assert!((there.distance_nm.unwrap() - 30.0).abs() < 0.1);
     let Bearing(deg) = there.bearing.unwrap();
     assert!((deg - 10.0).abs() < 0.01, "{deg}");
+    let mut setup = *flight.deck.setup();
+    setup.units.north = North::True;
+    flight.deck.take_setup(setup);
+    flight.step();
+    let Bearing(deg) = way(&flight).1.bearing.unwrap();
+    assert!(wrap_180(deg).abs() < 0.01, "{deg}");
     // Without a place neither is known.
     flight.at = None;
     flight.step();

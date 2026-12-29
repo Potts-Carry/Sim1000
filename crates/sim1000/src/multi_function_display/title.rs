@@ -10,11 +10,12 @@ use std::time::Duration;
 use glass_instruments::whole_degrees;
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::multi_function_display::{Datum, MultiFunctionDisplay};
+use sim1000_avionics::setup::North;
 
 use crate::bar::{self, FOOT};
 use crate::colours::{CYAN, LABEL, MAGENTA};
-use crate::placed;
 use crate::screen::SCREEN;
+use crate::{direction, placed};
 
 /// The whole box.
 pub(super) const FIELD: Rect = Rect::new(250.5, 0.0, 523.0, FOOT);
@@ -41,7 +42,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &MultiFunctionDisplay) {
     let (data, colour) = placed::coloured(shown.data, MAGENTA);
     let [value, small] = [FIGURES, UNIT].map(|text| text.coloured(colour));
     for datum in &data {
-        let (name, figures, unit) = written(datum);
+        let (name, figures, unit) = written(datum, shown.units.north);
         canvas.text(pt(left, Y + 1.0), NAME, name);
         let runs = [(value, figures.as_str()), (small, unit)];
         canvas.runs(pt(left + FIGURES_FROM, Y), Align::Left, &runs);
@@ -57,13 +58,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &MultiFunctionDisplay) {
 
 /// The name of a field, its figures and their unit. In the place of figures that are not known there
 /// are lines.
-fn written(datum: &Datum) -> (&'static str, String, &'static str) {
-    let degrees = |degrees: Option<u16>| {
-        degrees.map_or_else(
-            || "___\u{b0}".to_owned(),
-            |degrees| format!("{degrees:03}\u{b0}"),
-        )
-    };
+fn written(datum: &Datum, north: North) -> (&'static str, String, &'static str) {
     match datum {
         Datum::GroundSpeed(speed) => {
             let known = speed.valid().map(|speed| speed.0);
@@ -71,14 +66,13 @@ fn written(datum: &Datum) -> (&'static str, String, &'static str) {
             let figures = known.map_or_else(|| "___".to_owned(), |knots| format!("{knots:.0}"));
             ("GS", figures, "KT")
         }
-        Datum::DesiredTrack(course) => ("DTK", degrees(*course), ""),
+        Datum::DesiredTrack(course) => {
+            ("DTK", direction::figures(*course), direction::letter(north))
+        }
         Datum::Track(track) => {
             let known = track.valid();
-            (
-                "TRK",
-                degrees(known.and_then(|track| whole_degrees(track.0 as f32))),
-                "",
-            )
+            let degrees = known.and_then(|track| whole_degrees(track.0 as f32));
+            ("TRK", direction::figures(degrees), direction::letter(north))
         }
         Datum::TimeEnroute(time) => {
             let figures = time.map_or_else(|| "__:__".to_owned(), hours_or_minutes);

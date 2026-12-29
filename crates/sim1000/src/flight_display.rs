@@ -88,7 +88,7 @@ impl FlightFace {
             compass::draw(canvas, scales, &compass::Shown::of(shown))
         })?;
         let status = instrument(&mut self.buffers, navigation_status::FIELD, |canvas| {
-            navigation_status::draw(canvas, &shown.navigation);
+            navigation_status::draw(canvas, &shown.navigation, shown.units.north);
             Ok(())
         })?;
         let [navigation, talking, softkeys] = edges(
@@ -143,12 +143,14 @@ const SMALL: [(Rect, Draw); 6] = [
 /// The window of the lower right corner, or what stands there while none is open.
 fn lower_right(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
     match &shown.window {
-        Some(Window::Alerts(window)) => alerts::draw(canvas, window),
+        Some(Window::Alerts(window)) => alerts::draw(canvas, window, shown.units.north),
         Some(Window::References(window)) => references::draw(canvas, shown, window),
-        Some(Window::Plan(plan)) => plan_window::draw(canvas, plan),
-        Some(Window::Direct(window)) => direct_to::draw(canvas, window),
-        Some(Window::Nearest(window)) => nearest_airports::draw(canvas, window),
-        Some(Window::Airport(window)) => nearest_airports::airport(canvas, window),
+        Some(Window::Plan(plan)) => plan_window::draw(canvas, plan, shown.units),
+        Some(Window::Direct(window)) => direct_to::draw(canvas, window, shown.units),
+        Some(Window::Nearest(window)) => nearest_airports::draw(canvas, window, shown.units.north),
+        Some(Window::Airport(window)) => {
+            nearest_airports::airport(canvas, window, shown.units.position)
+        }
         None if shown.is_unusual => {}
         None => timer::at_foot(canvas, shown.clocks.timer.time),
     }

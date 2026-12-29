@@ -172,6 +172,28 @@ fn the_standard_setting_is_named_and_has_no_figure() {
     );
 }
 
+/// [2: PFD-271]
+#[test]
+fn a_setting_that_flashes_leaves_its_box_empty_for_a_while() {
+    let mut display = FlightDisplay {
+        altimeter: AltimeterSetting::InchesOfMercury { hundredths: 3_005 },
+        ..FlightDisplay::default()
+    };
+    let seen = |display: &FlightDisplay| {
+        let seen = instrument(display, 3);
+        let box_there = crate::seen::areas(&seen, BOX).len();
+        let words = words(&seen, CYAN).into_iter().map(|(word, _)| word);
+        (box_there, words.collect::<Vec<_>>().join(" "))
+    };
+    let (boxes, said) = seen(&display);
+    assert!(said.contains("30.05"), "{said}");
+    display.settings.is_altimeter_dark = true;
+    assert_eq!(
+        seen(&display),
+        (boxes, said.replace("30.05 IN", "").trim().to_owned())
+    );
+}
+
 /// [2: PFD-032 limit]
 #[test]
 fn the_sign_comes_when_the_nearest_figure_is_no_longer_the_zero() {

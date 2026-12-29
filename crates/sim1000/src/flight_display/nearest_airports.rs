@@ -9,13 +9,14 @@
 use sim_glass::{Align, Canvas, FaceId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::nearest::Near;
 use sim1000_avionics::nearest_window::{AirportWindow, Cursor, LINES, NearestWindow};
+use sim1000_avionics::setup::{North, PositionFormat};
 
 use super::corner::{self, EDGE_WIDTH, FIELD};
 use crate::airport_words::{self, megahertz};
 use crate::colours::{AMBER, BLACK, CYAN, WHITE};
 use crate::nearest_words::{self, INCOMPLETE, UNREADABLE};
 use crate::scroll_bar::{self, Bar};
-use crate::{place, plan_window, waypoint_sign};
+use crate::{direction, place, plan_window, waypoint_sign};
 
 const VALUE: Text = Text::new(FaceId::Regular, 15.0, WHITE);
 const SMALL: Text = VALUE.sized(12.0);
@@ -26,7 +27,7 @@ const PITCH: f32 = 63.0;
 /// So much lower stands a smaller word, which has the same foot.
 const LOWER: f32 = 1.5;
 const SIGN: f32 = FIELD.x + 87.5;
-/// The right end of the bearing, and where the distance and the approach begin.
+/// The right end of the figures of the bearing, behind which the letter of true north has room, and where the distance and the approach begin.
 const BEARING: f32 = FIELD.x + 156.0;
 const DISTANCE: f32 = FIELD.x + 172.5;
 const APPROACH: f32 = FIELD.x + 241.5;
@@ -48,7 +49,7 @@ const AROUND: [f32; 2] = [1.0, 3.0];
 const LACKS: f32 = FIELD.x + 296.0;
 
 /// Draws the window with the list.
-pub(super) fn draw(canvas: &mut Canvas<'_>, window: &NearestWindow) {
+pub(super) fn draw(canvas: &mut Canvas<'_>, window: &NearestWindow, north: North) {
     corner::draw(canvas, "Nearest Airports");
     let list = &window.list;
     let lines = match &list.lines {
@@ -68,7 +69,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &NearestWindow) {
         let down = PITCH * line as f32;
         let is_here = list.above.saturating_add(line) == list.selected && !window.is_dark;
         let cursor = is_here.then_some(window.cursor);
-        entry(canvas, near, down, cursor, list.is_reckoned);
+        entry(canvas, near, down, cursor, (list.is_reckoned, north));
         canvas.fill(
             Rect {
                 y: UNDER.y + down,
@@ -86,7 +87,7 @@ fn entry(
     near: &Near,
     down: f32,
     cursor: Option<Cursor>,
-    is_reckoned: bool,
+    (is_reckoned, north): (bool, North),
 ) {
     let [first, second] = FIRST.map(|y| y + down);
     let ident = near.ident.as_str();
@@ -97,6 +98,8 @@ fn entry(
     let [value, unit] = [VALUE, SMALL].map(|text| text.coloured(colour));
     let [degrees, _] = plan_window::written_way(&way);
     canvas.text(pt(BEARING, first), value.right(), &degrees);
+    let from = pt(BEARING, first + LOWER);
+    canvas.text(from, unit.left(), direction::letter(north));
     let nm = way.distance_nm.map_or_else(|| "__._".to_owned(), distance);
     let runs = [(value, nm.as_str()), (unit, "NM")];
     canvas.runs(pt(DISTANCE, first), Align::Left, &runs);
@@ -164,7 +167,7 @@ const PLACE: [f32; 2] = [FIELD.y + 151.5, FIELD.y + 175.5];
 const BACK: Rect = Rect::new(FIELD.x + 234.0, FIELD.y + 168.0, 64.0, 26.0);
 
 /// Draws the window with what there is to know of an airport.
-pub(super) fn airport(canvas: &mut Canvas<'_>, window: &AirportWindow) {
+pub(super) fn airport(canvas: &mut Canvas<'_>, window: &AirportWindow, format: PositionFormat) {
     corner::draw(canvas, "Airport Information");
     let waypoint = &window.waypoint;
     let [first, second] = NAMES;
@@ -188,7 +191,7 @@ pub(super) fn airport(canvas: &mut Canvas<'_>, window: &AirportWindow) {
         told(canvas, window);
     }
     let ends = PLACE.map(|y| pt(FIELD.x + 13.0, y));
-    place::draw(canvas, ends, VALUE, Some(waypoint.at));
+    place::draw(canvas, ends, VALUE, (Some(waypoint.at), format));
     canvas.rounded(BACK, 6.0, Some(CYAN), Some((1.0, LINE)));
     canvas.text(BACK.centre(), VALUE.coloured(BLACK), "BACK");
 }

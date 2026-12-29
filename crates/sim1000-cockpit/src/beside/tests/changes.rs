@@ -38,7 +38,7 @@ fn paused_dial_changes_coalesce_per_dial_and_preserve_final_values() {
     hear(&mut beside, micros + 20_000, 20_000);
     assert!(!beside.has_acted());
     let shown = *beside.left().unwrap().unit.shown();
-    assert_eq!(shown.selected_heading, 120);
+    assert_eq!(shown.selected_heading, Some(120));
     assert_eq!(
         shown.altimeter,
         AltimeterSetting::InchesOfMercury { hundredths: 3_015 }
@@ -62,7 +62,10 @@ fn a_dial_that_was_turned_before_the_clock_was_set_still_counts() {
     push_changes(&mut beside, false, vec![Act::SelectHeading(250)]);
     push_changes(&mut beside, true, Vec::new());
     hear(&mut beside, micros + 20_000, 20_000);
-    assert_eq!(beside.left().unwrap().unit.shown().selected_heading, 250);
+    assert_eq!(
+        beside.left().unwrap().unit.shown().selected_heading,
+        Some(250)
+    );
 }
 
 /// A display that gets power back has forgotten its settings, and the simulator tells none of them again.
@@ -87,7 +90,7 @@ fn a_flight_display_that_gets_power_begins_as_the_cockpit_is_set() {
     beside.supply(Display::Flight, Power::Switched(true));
     go_on(&mut beside);
     let shown = *beside.left().unwrap().unit.shown();
-    assert_eq!(shown.selected_heading, 90);
+    assert_eq!(shown.selected_heading, Some(90));
     assert_eq!(shown.selected_altitude.feet, Some(8_500));
 }
 
@@ -104,7 +107,10 @@ fn a_dial_that_rests_does_not_take_the_setting_of_the_display_back() {
     for step in 2..5 {
         hear(&mut beside, micros + step * 20_000, 20_000);
     }
-    assert_eq!(beside.left().unwrap().unit.shown().selected_heading, 251);
+    assert_eq!(
+        beside.left().unwrap().unit.shown().selected_heading,
+        Some(251)
+    );
 }
 
 /// The deck keeps the altimeter setting while either display has power, and the knob of the other one turns it.
@@ -169,5 +175,8 @@ fn a_new_flight_does_not_turn_the_settings_of_the_crew_back() {
     };
     beside.go_on(begin).unwrap();
     hear(&mut beside, micros + 40_000, 20_000);
-    assert_eq!(beside.left().unwrap().unit.shown().selected_heading, 251);
+    assert_eq!(
+        beside.left().unwrap().unit.shown().selected_heading,
+        Some(251)
+    );
 }

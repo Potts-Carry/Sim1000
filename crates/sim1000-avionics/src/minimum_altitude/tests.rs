@@ -120,6 +120,11 @@ fn air(celsius: Option<i8>) -> Option<DestinationAir> {
     })
 }
 
+/// The same for an altimeter that shows altitudes above the sea.
+fn by(air: Option<DestinationAir>) -> Option<(DestinationAir, i16)> {
+    air.map(|air| (air, 0))
+}
+
 /// One at 1200 feet that goes by the temperature, which makes 1295 feet of it at 29 degrees below zero.
 fn cold() -> Minimum {
     let mut minimum = Minimum::default();
@@ -133,7 +138,7 @@ fn cold() -> Minimum {
 fn in_cold_air_it_is_told_where_the_temperature_puts_it() {
     let mut minimum = cold();
     let mut stage = |altitude: f64| {
-        minimum.step(Some(altitude), false, air(Some(-29)));
+        minimum.step(Some(altitude), false, by(air(Some(-29))));
         let shown = minimum.shown().unwrap();
         assert_eq!((shown.feet, shown.told_at()), (1_200, Some(1_295)));
         let compensated = shown.compensated.unwrap();
@@ -163,7 +168,7 @@ fn without_a_temperature_or_an_airport_it_tells_nothing() {
     for air in [None, air(None)] {
         let mut minimum = cold();
         for altitude in [5_000.0, 1_250.0, 1_100.0] {
-            minimum.step(Some(altitude), false, air);
+            minimum.step(Some(altitude), false, by(air));
             let shown = minimum.shown().unwrap();
             assert_eq!((shown.stage, shown.told_at()), (Stage::Set, None));
             assert_eq!(shown.compensated, Some(Compensated { air, feet: None }));
@@ -178,7 +183,7 @@ fn without_a_temperature_or_an_airport_it_tells_nothing() {
 fn a_temperature_that_comes_late_is_told_at_once() {
     let mut minimum = cold();
     let mut stage = |altitude: f64, celsius: Option<i8>| {
-        minimum.step(Some(altitude), false, air(celsius));
+        minimum.step(Some(altitude), false, by(air(celsius)));
         minimum.shown().unwrap().stage
     };
     assert_eq!(stage(3_000.0, None), Stage::Set);
@@ -193,7 +198,7 @@ fn a_temperature_that_comes_late_is_told_at_once() {
 fn another_temperature_moves_it_and_leaves_the_warning_ready() {
     let mut minimum = cold();
     let mut stage = |altitude: f64, celsius: i8| {
-        minimum.step(Some(altitude), false, air(Some(celsius)));
+        minimum.step(Some(altitude), false, by(air(Some(celsius))));
         minimum.shown().unwrap().stage
     };
     assert_eq!(stage(2_000.0, -29), Stage::Set);
@@ -205,7 +210,7 @@ fn another_temperature_moves_it_and_leaves_the_warning_ready() {
     // The one as it was set does not go by it.
     minimum.choose(-1);
     let mut stage = |altitude: f64, celsius: i8| {
-        minimum.step(Some(altitude), false, air(Some(celsius)));
+        minimum.step(Some(altitude), false, by(air(Some(celsius))));
         let shown = minimum.shown().unwrap();
         assert_eq!((shown.compensated, shown.told_at()), (None, Some(1_200)));
         shown.stage
@@ -250,7 +255,7 @@ fn the_voice_speaks_once_when_the_altitude_is_reached() {
 fn the_voice_goes_by_the_altitude_that_the_temperature_makes() {
     let mut minimum = cold();
     let mut speaks = |altitude| {
-        minimum.step(Some(altitude), false, air(Some(-29)));
+        minimum.step(Some(altitude), false, by(air(Some(-29))));
         minimum.speaks()
     };
     assert_eq!(
@@ -266,7 +271,7 @@ fn the_voice_goes_by_the_altitude_that_the_temperature_makes() {
 #[test]
 fn the_voice_speaks_when_the_temperature_lifts_the_altitude_to_the_aircraft() {
     let step = |minimum: &mut Minimum, altitude: f64, celsius| {
-        minimum.step(Some(altitude), false, air(celsius));
+        minimum.step(Some(altitude), false, by(air(celsius)));
         minimum.speaks()
     };
     let mut late = cold();
@@ -318,7 +323,7 @@ fn another_setting_and_a_new_flight_take_the_voice_back() {
 #[test]
 fn the_voice_is_ready_again_for_a_new_descent_and_for_another_altitude() {
     let step = |minimum: &mut Minimum, altitude: f64, celsius| {
-        minimum.step(Some(altitude), false, air(celsius));
+        minimum.step(Some(altitude), false, by(air(celsius)));
         minimum.speaks()
     };
     let told = || {

@@ -165,7 +165,7 @@ impl<'a> Heard<'a> {
         let is_off = wrap_180(inbound - f64::from(selected)).abs() > OFF_DEG;
         is_off.then(|| Localizer {
             letters,
-            course: once_round((inbound + 0.5) as i32),
+            course: Some(once_round((inbound + 0.5) as i32)),
         })
     }
 
@@ -241,8 +241,9 @@ impl<'a> Heard<'a> {
 impl Localizer {
     /// Whether it is the one that is `heard` now.
     fn is_still(self, heard: Self) -> bool {
-        let away = wrap_180(f64::from(self.course) - f64::from(heard.course));
-        self.letters == heard.letters && away.abs() <= SAME_DEG
+        let courses = self.course.zip(heard.course);
+        let away = courses.map(|(is, now)| wrap_180(f64::from(is) - f64::from(now)).abs());
+        self.letters == heard.letters && away.is_some_and(|away| away <= SAME_DEG)
     }
 }
 

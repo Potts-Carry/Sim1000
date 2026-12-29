@@ -10,6 +10,7 @@
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::multi_function_display::PLAN_LINES;
 use sim1000_avionics::plan_list::PlanList;
+use sim1000_avionics::setup::North;
 
 use super::named_box::{self, GROUND};
 use super::utility;
@@ -61,7 +62,7 @@ const PLACES: Places = Places {
 };
 
 /// Draws the page.
-pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &PlanList<PLAN_LINES>) {
+pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &PlanList<PLAN_LINES>, north: North) {
     canvas.layer(LayerId::Annunciation);
     canvas.fill(FIELD, GROUND);
     named_box::draw(canvas, "Active Flight Plan", NAME_X, BOX);
@@ -71,7 +72,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &PlanList<PLAN_LINES>) {
     }
     let [x, y] = HINT_AT;
     canvas.text(pt(x, y), COLUMN.sized(11.0), HINT);
-    plan_list::draw(canvas, &PLACES, shown);
+    plan_list::draw(canvas, &PLACES, shown, north);
 }
 
 #[cfg(test)]

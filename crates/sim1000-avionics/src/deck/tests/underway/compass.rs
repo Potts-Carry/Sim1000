@@ -252,7 +252,7 @@ fn press_label(flight: &mut Flight, label: &str) {
 }
 
 /// Selects GPS for Bearing Pointer 1 via the PFD Opt softkey menu.
-fn select_gps_bearing_one(flight: &mut Flight) {
+pub(super) fn select_gps_bearing_one(flight: &mut Flight) {
     press_label(flight, "PFD Opt");
     for _ in 0..3 {
         press_label(flight, "Bearing 1");

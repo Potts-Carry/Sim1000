@@ -12,6 +12,7 @@ use crate::flight_display::{FlightDisplay, Window};
 use crate::nearest::tests::{Around, Mood, around, field};
 use crate::nearest::{MOST, Nobody};
 use crate::nearest_window::{AirportWindow, Cursor, LINES, NearestWindow};
+use crate::setup::North;
 
 const NEAREST: Act = Act::Softkey(11);
 const ALERTS: Act = Act::Softkey(12);
@@ -122,6 +123,23 @@ fn the_softkey_opens_the_list_with_the_cursor_on_the_nearest() {
         ["K01", "K02", "K03"]
     );
     assert_eq!(crew.at(), on("K01", Cursor::Ident));
+}
+
+/// [2: SYS-448]
+#[test]
+fn the_ways_of_the_list_count_from_the_north_that_is_set() {
+    let mut crew = Crew::new(1);
+    crew.work(&[NEAREST]);
+    let to = |crew: &Crew| {
+        let near = crew.list().list.lines.unwrap()[0].unwrap();
+        near.way.bearing.map(|to| to.0.round())
+    };
+    assert_eq!(to(&crew), Some(350.0));
+    let mut setup = *crew.flight.deck.setup();
+    setup.units.north = North::True;
+    crew.flight.deck.take_setup(setup);
+    crew.work(&[]);
+    assert_eq!(to(&crew).map(|to| to % 360.0), Some(0.0));
 }
 
 /// [2: WPT-039] [2: WPT-110]

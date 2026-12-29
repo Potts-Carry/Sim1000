@@ -17,6 +17,7 @@ use crate::engine_strip::{Counted, is_dark};
 use crate::flight_plan::{FlightPlan, Navigation, Variation};
 use crate::menu::Menu;
 use crate::plan_work::{PlanWindow, PlanWork, Spot};
+use crate::setup::North;
 
 /// How the leg to a point is flown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -38,8 +39,8 @@ pub struct Point {
     pub ident: Option<Ident>,
     /// How the leg stands.
     pub stands: Stands,
-    /// Its course where it begins, from magnetic north there, in whole degrees from 1 to 360. That it is
-    /// not the north where the aircraft is, is assumed.
+    /// Its course where it begins, from the north of the display, in whole degrees from 1 to 360. That it is
+    /// the magnetic north there, and not the one where the aircraft is, is assumed.
     pub course: Option<u16>,
     /// Its length in nautical miles; of the active one what is left of it.
     pub distance_nm: Option<Placed<f64>>,
@@ -159,7 +160,7 @@ fn heading(navigation: &Navigation, part: Part) -> Line {
 }
 
 /// A true course as one from magnetic north, which lies `east_deg` to the east of true north.
-fn magnetic(true_deg: f64, east_deg: f64) -> Option<u16> {
+fn from_north(true_deg: f64, east_deg: f64) -> Option<u16> {
     let degrees = Bearing(wrap_360(true_deg - east_deg));
     SelectedHeading::next_to(degrees).map(SelectedHeading::degrees)
 }
@@ -172,14 +173,16 @@ impl<const LINES: usize> PlanList<LINES> {
         now: Time,
         work: &PlanWork,
     ) -> Self {
+        let north = counted.setup.units.north;
         let ground = counted.plan.whereabouts(now, readings);
+        let ground = ground.map(|ground| ground.seen_from(north));
         let here = ground.map(|ground| ground.here());
         let (cursor, is_dark) = (work.spot(counted.plan.navigation()), is_dark(now));
         let with_north = ground.map(|ground| (ground.here(), ground.east.valid()));
         Self {
             window: work.window(with_north, is_dark),
             menu: work.menu(),
-            ..Self::of(&counted.plan, here, cursor, is_dark)
+            ..Self::of(&counted.plan, north, here, cursor, is_dark)
         }
     }
 
@@ -188,11 +191,13 @@ impl<const LINES: usize> PlanList<LINES> {
     /// there it moves no further than the cursor needs it to, which is assumed too.
     pub(crate) fn of(
         plan: &FlightPlan,
+        north: North,
         here: Placed<Here>,
         cursor: Option<Spot>,
         is_dark: bool,
     ) -> Self {
-        let (navigation, variation) = (plan.navigation(), plan.variation);
+        let navigation = plan.navigation();
+        let variation = north.everywhere(plan.variation);
         let plan = navigation.plan();
         let line_of = |place: usize| kinds(navigation).position(|kind| kind == Kind::Leg(place));
         let active = navigation.active_place().and_then(|place| {
@@ -253,9 +258,9 @@ fn point(navigation: &Navigation, place: usize, here: Placed<Here>, variation: V
     };
     let figures = plan.figures().nth(place).unwrap_or_default();
     // One that begins nowhere known has none. Only those of procedures can have a course by themselves.
-    let magnetic_from = |from: Option<LatLon>, course: Option<f64>| {
+    let course_from = |from: Option<LatLon>, course: Option<f64>| {
         let true_deg = course?;
-        magnetic(true_deg, (variation.0)(from?)?)
+        from_north(true_deg, (variation.0)(from?)?)
     };
     let (course, distance_nm) = match stands {
         Stands::First | Stands::Behind => (None, None),
@@ -266,7 +271,7 @@ fn point(navigation: &Navigation, place: usize, here: Placed<Here>, variation: V
             let course = flown.and_then(|flown| {
                 // A place that is reckoned says no more here than how far off north is.
                 let from = flown.from().or_else(|| flown.leg().known_end()).or(at);
-                magnetic_from(from, flown.figures().course_deg)
+                course_from(from, flown.figures().course_deg)
             });
             let left = here.map(|here| navigation.to_active(here).and_then(|left| left.nm));
             (course, left.transpose())
@@ -277,7 +282,7 @@ fn point(navigation: &Navigation, place: usize, here: Placed<Here>, variation: V
                 .and_then(|place| plan.legs().get(place));
             let from = before.and_then(|leg| leg.known_end());
             let long = figures.nm.map(Placed::Measured);
-            (magnetic_from(from, figures.course_deg), long)
+            (course_from(from, figures.course_deg), long)
         }
     };
     Point {

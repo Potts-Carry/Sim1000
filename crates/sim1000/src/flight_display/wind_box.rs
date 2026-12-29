@@ -6,12 +6,12 @@
 //! original size, to about half a unit.
 
 use avionics_base::readings::{Bearing, Knots};
-use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Rgba8, Text, pt};
+use sim_glass::{Align, Canvas, FaceId, LayerId, Point, Rect, Rgba8, Text, pt};
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::wind_box::{Form, Wind};
 
 use crate::colours::WHITE;
-use crate::placed;
+use crate::{direction, placed};
 
 pub(super) const FIELD: Rect = Rect::new(243.0, 455.3, 88.0, 56.0);
 const ROUND: f32 = 5.0;
@@ -56,7 +56,11 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
         }
         Form::Whole => {
             blowing(canvas, &wind, colour);
-            canvas.text(at(35.8, 17.9), smaller, &direction(wind.from));
+            let runs = [
+                (smaller, &*comes(wind.from)),
+                (unit, direction::letter(shown.units.north)),
+            ];
+            canvas.runs(at(35.8, 17.9), Align::Left, &runs);
             let speed = whole(wind.speed);
             canvas.text(at(35.8, 37.8), smaller, &speed);
             let end = 35.8 + canvas.width(smaller, &speed) + 1.0;
@@ -115,11 +119,11 @@ fn whole(speed: Knots) -> String {
     format!("{:.0}", speed.0.abs())
 }
 
-/// A direction in whole degrees from 1 to 360.
-fn direction(from: Bearing) -> String {
-    let degrees = from.0.round() as i32;
-    let degrees = if degrees == 0 { 360 } else { degrees };
-    format!("{degrees:03}°")
+/// From where it comes, in whole degrees from 1 to 360.
+fn comes(from: Bearing) -> String {
+    let whole = from.0.round() as i32;
+    let whole = if whole == 0 { 360 } else { whole };
+    direction::figures(u16::try_from(whole).ok())
 }
 
 #[cfg(test)]

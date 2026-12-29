@@ -10,6 +10,7 @@ mod words;
 use sim_glass::{Canvas, Rect, Rgba8, pt};
 use sim1000_avionics::alerts_window::{AlertsWindow, LINES};
 use sim1000_avionics::messages::Came;
+use sim1000_avionics::setup::North;
 
 use super::corner::{self, FIELD, WORDS};
 use crate::colours::{BLACK, WHITE};
@@ -92,14 +93,14 @@ impl Message {
     }
 }
 
-/// Draws the window over the display.
-pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &AlertsWindow) {
+/// Draws the window over the display, which counts directions from this `north`.
+pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &AlertsWindow, north: North) {
     corner::draw(canvas, "Alerts");
     let all = shown.messages.iter().flatten();
     let count = all.clone().count();
     let mut y = FIRST;
     for (place, came) in all.enumerate().skip(shown.above).take(LINES) {
-        let message = Message::new(canvas, words::of(came));
+        let message = Message::new(canvas, words::of(came, north));
         message.draw(canvas, y, place == shown.selected);
         // Below one of the scheduler there is none in #fig-1-19, where no other follows.
         let is_last = place.saturating_add(1) == count;

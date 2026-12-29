@@ -11,16 +11,16 @@ use super::*;
 pub(super) const BOTH: [f64; 2] = [28.0, 28.0];
 pub(super) const DARK: [f64; 2] = [0.0, 28.0];
 const OTHER_DARK: [f64; 2] = [28.0, 0.0];
-const NEITHER: [f64; 2] = [0.0, 0.0];
+pub(super) const NEITHER: [f64; 2] = [0.0, 0.0];
 
 const HIGH: AltimeterSetting = inches(3_042);
 const LOW: AltimeterSetting = inches(2_942);
 
-const fn inches(hundredths: u16) -> AltimeterSetting {
+pub(super) const fn inches(hundredths: u16) -> AltimeterSetting {
     AltimeterSetting::InchesOfMercury { hundredths }
 }
 
-const fn hand(on: Display, act: Act) -> Hand {
+pub(super) const fn hand(on: Display, act: Act) -> Hand {
     Hand { on, act }
 }
 
@@ -69,7 +69,7 @@ fn climbs_with(setting: AltimeterSetting) -> Flight {
 }
 
 /// Whether the leg to the altitude is still flown.
-fn waits(flight: &Flight) -> bool {
+pub(super) fn waits(flight: &Flight) -> bool {
     let navigation = flight.deck.navigation();
     let is_there = navigation.active_place() == Some(2);
     assert_eq!(navigation.waits() == Some(Waits::ForAltitude), is_there);

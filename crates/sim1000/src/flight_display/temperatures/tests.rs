@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_base::readings::{Celsius, Reading};
 use sim1000_avionics::flight_display::Outside;
 use sim1000_avionics::temperatures::Temperatures;
 
@@ -55,6 +56,22 @@ fn each_temperature_has_its_name_whole_degrees_and_its_unit() {
     assert_eq!(words(&seen), ["OAT", "C", "0°", "ISA", "C", "+0°"]);
     let seen = told(is(-21.6), is(-12.5), false);
     assert_eq!(words(&seen), ["OAT", "C", "-22°", "ISA", "C", "-13°"]);
+}
+
+/// A difference is only stretched: it has no other zero.
+///
+/// [2: PFD-167]
+#[test]
+fn both_are_written_in_degrees_fahrenheit_when_the_crew_wants_that() {
+    let temperatures = Temperatures {
+        outside: is(-10.2),
+        above_standard: is(-5.0),
+    };
+    let mut display = FlightDisplay::default();
+    display.outside.temperatures = temperatures;
+    display.units.temperature = TemperatureUnit::Fahrenheit;
+    let seen = instrument(&display, SCENE);
+    assert_eq!(words(&seen), ["OAT", "F", "14°", "ISA", "F", "-9°"]);
 }
 
 /// [2: SYS-091 invalid] [2: PFD-260]

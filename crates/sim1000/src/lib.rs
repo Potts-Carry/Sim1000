@@ -8,8 +8,10 @@
 
 mod airport_words;
 mod bar;
+mod clock;
 mod colours;
 mod direct_to;
+mod direction;
 mod entry;
 mod error;
 mod flight_display;

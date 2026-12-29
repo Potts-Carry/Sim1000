@@ -11,6 +11,7 @@ pub(crate) mod load_window;
 pub(crate) mod menu;
 mod named_box;
 mod nearest_page;
+mod setup_page;
 mod title;
 pub(crate) mod user_page;
 mod utility;
@@ -86,7 +87,7 @@ fn page(
     buffers: &mut CanvasBuffers,
     shown: &MultiFunctionDisplay,
 ) -> Result<Vec<Vec<u8>>, FaceError> {
-    let mut scenes = Vec::new();
+    let (mut scenes, units) = (Vec::new(), shown.units);
     if let Some(page) = &shown.utility {
         add(&mut scenes, buffers, utility::FIELD, |canvas| {
             utility::draw(canvas, page)
@@ -94,22 +95,27 @@ fn page(
     }
     if let Some(plan) = &shown.plan {
         add(&mut scenes, buffers, flight_plan::FIELD, |canvas| {
-            flight_plan::draw(canvas, plan);
+            flight_plan::draw(canvas, plan, units.north);
         })?;
     }
     if let Some(page) = &shown.user {
         add(&mut scenes, buffers, user_page::FIELD, |canvas| {
-            user_page::draw(canvas, page)
+            user_page::draw(canvas, page, units)
         })?;
     }
     if let Some(page) = &shown.waypoint {
         add(&mut scenes, buffers, waypoint_page::FIELD, |canvas| {
-            waypoint_page::draw(canvas, page);
+            waypoint_page::draw(canvas, page, units);
+        })?;
+    }
+    if let Some(page) = &shown.setup {
+        add(&mut scenes, buffers, setup_page::FIELD, |canvas| {
+            setup_page::draw(canvas, page);
         })?;
     }
     if let Some(page) = &shown.nearest {
         add(&mut scenes, buffers, nearest_page::FIELD, |canvas| {
-            nearest_page::draw(canvas, page);
+            nearest_page::draw(canvas, page, units);
         })?;
     }
     Ok(scenes)
@@ -120,12 +126,12 @@ fn windows(
     buffers: &mut CanvasBuffers,
     shown: &MultiFunctionDisplay,
 ) -> Result<Vec<Vec<u8>>, FaceError> {
-    let mut scenes = Vec::new();
+    let (mut scenes, units) = (Vec::new(), shown.units);
     let of_page = shown.waypoint.as_ref();
     if let Some((page, all)) = of_page.and_then(|page| Some((page, page.duplicates.as_ref()?))) {
         add(&mut scenes, buffers, waypoint_window::ALIKE, |canvas| {
             canvas.layer(LayerId::Annunciation);
-            waypoint_window::alike(canvas, all, page.way);
+            waypoint_window::alike(canvas, all, page.way, units);
         })?;
     }
     if of_page.is_some_and(|page| page.is_unreadable) {
@@ -134,13 +140,20 @@ fn windows(
             &mut scenes,
             buffers,
             waypoint_window::field(&told),
-            |canvas| waypoint_window::draw(canvas, &told),
+            |canvas| waypoint_window::draw(canvas, &told, units),
         )?;
     }
     if let Some((words, answers)) = user_notice(shown) {
         let words = words.each_ref().map(String::as_str);
         add(&mut scenes, buffers, user_page::ASKED, |canvas| {
             question::draw(canvas, user_page::ASKED, words, answers);
+        })?;
+    }
+    let setup = shown.setup.as_ref();
+    if let Some((page, is_yes)) = setup.and_then(|page| Some((page, page.restores?))) {
+        add(&mut scenes, buffers, setup_page::ASKED, |canvas| {
+            let answers = Some((["OK", "Cancel"], is_yes));
+            question::draw(canvas, setup_page::ASKED, setup_page::words(page), answers);
         })?;
     }
     if let Some(window) = &shown.load {
@@ -155,13 +168,13 @@ fn windows(
             buffers,
             waypoint_window::field(window),
             |canvas| {
-                waypoint_window::draw(canvas, window);
+                waypoint_window::draw(canvas, window, units);
             },
         )?;
     }
     if let Some(window) = &shown.direct {
         add(&mut scenes, buffers, direct_to::field(window), |canvas| {
-            direct_to::draw(canvas, window);
+            direct_to::draw(canvas, window, units);
         })?;
     }
     if let Some(names) = &shown.window {

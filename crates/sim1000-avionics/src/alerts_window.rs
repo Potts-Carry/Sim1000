@@ -4,8 +4,11 @@
 //!
 //! Not here yet: the order of the messages by weight, which nobody has published.
 
+use avionics_base::readings::Degrees;
+
 use crate::engine_strip::Counted;
 use crate::messages::{Came, MOST, Messages};
+use crate::setup::North;
 use crate::softkeys::levels::{KeyState, Look, Row};
 
 /// The softkey, and what stands on it while a message waits for the crew.
@@ -125,12 +128,21 @@ impl Alerts {
         }
     }
 
-    /// The window, if it is open.
-    pub(crate) fn window(self, messages: &Messages) -> Option<AlertsWindow> {
+    /// The window, if it is open, with its directions counted from this `north`. Magnetic north lies `east` of true
+    /// north.
+    pub(crate) fn window(
+        self,
+        messages: &Messages,
+        north: North,
+        east: Option<Degrees>,
+    ) -> Option<AlertsWindow> {
         let Open { above, selected } = self.open?;
         let mut lines = [None; MOST];
         for (place, came) in lines.iter_mut().zip(messages.came()) {
-            *place = Some(came);
+            *place = Some(match came {
+                Came::System(message) => Came::System(message.seen_from(north, east)),
+                came => came,
+            });
         }
         Some(AlertsWindow {
             messages: lines,

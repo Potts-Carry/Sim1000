@@ -12,6 +12,7 @@ use sim1000_avionics::flight_display::PLAN_LINES;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_list::PlanList;
 use sim1000_avionics::plan_work::PlanWindow;
+use sim1000_avionics::setup::Units;
 use sim1000_avionics::waypoint::Duplicates;
 
 use super::corner::{self, EDGE_WIDTH, FIELD};
@@ -70,19 +71,19 @@ fn rule(canvas: &mut Canvas<'_>, y: f32) {
 }
 
 /// Draws the window with the waypoints of one name.
-pub(super) fn alike(canvas: &mut Canvas<'_>, all: &Duplicates, way: Placed<Ahead>) {
+pub(super) fn alike(canvas: &mut Canvas<'_>, all: &Duplicates, way: Placed<Ahead>, units: Units) {
     corner::draw(canvas, DUPLICATES);
     let ident = pt(PLACES.left, PLACES.ident);
     canvas.text(ident, ALIKE_LETTERS.left(), &all.ident);
     rule(canvas, ALIKE_RULE);
-    plan_window::duplicates(canvas, &ALIKE, all, way);
+    plan_window::duplicates(canvas, &ALIKE, all, way, units);
     let foot = pt(FIELD.centre().x, FIELD.y + 208.0);
     let words = "Press \"ENT\" to select duplicate or \"CLR\" to cancel";
     canvas.text_within(foot, FOOT, FIELD.w - 14.0, words);
 }
 
 /// Draws the plan, with what is asked or said over it. The entry of a waypoint takes its place.
-pub(super) fn draw(canvas: &mut Canvas<'_>, plan: &PlanList<PLAN_LINES>) {
+pub(super) fn draw(canvas: &mut Canvas<'_>, plan: &PlanList<PLAN_LINES>, units: Units) {
     if let Some(open) = &plan.menu {
         menu::draw(canvas, open);
         return;
@@ -100,12 +101,12 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, plan: &PlanList<PLAN_LINES>) {
             plan_window::waypoint(canvas, &PLACES, search, *is_dark, found);
             if let Some(found) = found {
                 let ends = AT.map(|y| pt(PLACES.left, y));
-                place::draw(canvas, ends, VALUE, Some(found.at));
+                place::draw(canvas, ends, VALUE, (Some(found.at), units.position));
             }
         }
-        Some(PlanWindow::Duplicates { all, way }) => alike(canvas, all, *way),
+        Some(PlanWindow::Duplicates { all, way }) => alike(canvas, all, *way, units),
         window => {
-            flight_plan::draw(canvas, plan);
+            flight_plan::draw(canvas, plan, units.north);
             if let Some(window) = window {
                 plan_window::said(canvas, ASKED, window);
             }

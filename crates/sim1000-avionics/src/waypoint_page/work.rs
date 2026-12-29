@@ -14,6 +14,7 @@ use crate::engine_strip::{is_dark, is_turning};
 use crate::flight_plan::FlightPlan;
 use crate::flight_plan::reckoned::Whereabouts;
 use crate::navigation_status::Ahead;
+use crate::setup::North;
 use crate::waypoint::{Confirmed, Duplicates, Field, Found, Index, Search, Waypoint};
 
 mod knobs;
@@ -50,8 +51,8 @@ struct WorkCursor {
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Open {
     sort: Sort,
-    /// Of which waypoint and which part of it the facts are.
-    of: Option<(Waypoint, Part)>,
+    /// Of which waypoint and which part of it the facts are, and by which north.
+    of: Option<(Waypoint, Part, North)>,
     facts: Option<Facts>,
     /// They could not be read, and the crew has not been told so yet.
     is_to_tell: bool,
@@ -91,7 +92,7 @@ impl Open {
 
     /// The last of the frequencies, counted from the first. A VOR has one, and a beacon none for a radio.
     fn last_frequency(&self) -> Option<usize> {
-        let (waypoint, _) = self.of?;
+        let (waypoint, ..) = self.of?;
         if self.sort == Sort::Vor {
             return waypoint.khz().map(|_| 0);
         }
@@ -184,7 +185,7 @@ impl Work {
         let of_the_plan = || {
             let planned = planned?;
             // While it is the one that is shown it need not be asked for again.
-            let shown = open.of.map(|(waypoint, _)| waypoint);
+            let shown = open.of.map(|(waypoint, ..)| waypoint);
             let shown = shown.filter(|it| (it.ident, it.at) == (planned.ident, planned.at));
             Some(shown.unwrap_or_else(|| Waypoint::of_the_database(planned, database)))
         };
@@ -287,7 +288,13 @@ impl Work {
     /// Goes on with the page that has this title, if it is one of these. What the database has on its waypoint
     /// is asked again only when that is another one, or another part of it is shown: a host hands the same
     /// database over for as long as the page is open.
-    pub(crate) fn follow(&mut self, title: &str, given: Given<'_>, plan: &FlightPlan) {
+    pub(crate) fn follow(
+        &mut self,
+        title: &str,
+        given: Given<'_>,
+        plan: &FlightPlan,
+        north: North,
+    ) {
         let Given {
             now,
             readings,
@@ -324,14 +331,15 @@ impl Work {
         let Some(open) = &mut self.open else {
             return;
         };
-        let is_another = open.of.map(|(waypoint, _)| waypoint) != shown;
+        let is_another = open.of.map(|(waypoint, ..)| waypoint) != shown;
         if is_another {
             self.part = Part::default();
         }
-        let of = shown.map(|waypoint| (waypoint, self.part));
+        let of = shown.map(|waypoint| (waypoint, self.part, north));
         if open.of != of {
             open.of = of;
-            let read = of.map(|(waypoint, part)| facts(&waypoint, part, database, plan.variation));
+            let variation = (plan.variation, north);
+            let read = of.map(|(waypoint, part, _)| facts(&waypoint, part, database, variation));
             let read = read.unwrap_or(Ok(None));
             open.is_to_tell = read.is_err();
             open.facts = read.unwrap_or_default();
@@ -357,7 +365,12 @@ impl Work {
     }
 
     /// What the page shows, if one of these is open.
-    pub(crate) fn page(&self, given: Given<'_>, plan: &FlightPlan) -> Option<WaypointPage> {
+    pub(crate) fn page(
+        &self,
+        given: Given<'_>,
+        plan: &FlightPlan,
+        north: North,
+    ) -> Option<WaypointPage> {
         let Given {
             now,
             readings,
@@ -377,6 +390,7 @@ impl Work {
         let highlighted = self.duplicates.as_ref().and_then(Duplicates::chosen);
         let to = highlighted.copied().or(waypoint);
         let straight = |ground: Whereabouts| {
+            let ground = ground.seen_from(north);
             to.map(|to| Ahead::straight(to.at, ground.here(), ground.east.valid()))
         };
         let way = plan.whereabouts(now, readings).map(straight);

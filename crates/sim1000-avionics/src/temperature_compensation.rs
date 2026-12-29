@@ -39,10 +39,15 @@ impl DestinationAir {
     /// lies between 6187.1 and 6190.3 feet and the other between 655.2 and 660.7.
     #[must_use]
     pub fn compensated(&self, feet: u16) -> Option<u16> {
+        self.compensated_above(feet, 0)
+    }
+
+    /// The same for `feet` that are counted from a point so high above the sea.
+    pub(crate) fn compensated_above(&self, feet: u16, zero_ft: i16) -> Option<u16> {
         let elevation_ft = self.elevation_ft.filter(|feet| LAND_FT.contains(feet))?;
         let celsius = f64::from(self.celsius?);
         let colder = SEA_C - LAPSE_C_FT * elevation_ft - celsius;
-        let above = f64::from(feet) - elevation_ft;
+        let above = f64::from(feet) + f64::from(zero_ft) - elevation_ft;
         // The mean temperature between the airport and the altitude, and how the two atmospheres differ.
         let mean_k = FREEZING_K + celsius - LAPSE_C_FT * above / 2.0;
         let more = above.max(0.0) * colder.max(0.0) / mean_k;

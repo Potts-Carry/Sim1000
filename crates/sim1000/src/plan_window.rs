@@ -6,13 +6,14 @@ use sim_glass::{Align, Canvas, FaceId, Point, Rect, Text, pt};
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_work::{PlanFault, PlanOption, PlanQuestion, PlanWindow};
+use sim1000_avionics::setup::{North, Units};
 use sim1000_avionics::waypoint::{Duplicates, Field, Search, Waypoint};
 
 use crate::colours::{BLACK, CYAN, WHITE};
 use crate::entry;
 use crate::plan_list::distance;
 use crate::question::{self, Answers};
-use crate::{place, placed, waypoint_sign};
+use crate::{direction, place, placed, waypoint_sign};
 
 /// What the window is called in which a name is entered.
 pub(crate) const TITLE: &str = "Waypoint Information";
@@ -66,6 +67,7 @@ pub(crate) fn duplicates(
     places: &Lines,
     all: &Duplicates,
     way: Placed<Ahead>,
+    units: Units,
 ) {
     let letters = places.letters.coloured(WHITE).left();
     for (line, waypoint) in all.lines.iter().flatten().enumerate() {
@@ -93,8 +95,18 @@ pub(crate) fn duplicates(
     let wide = places.region + places.lit[0] - places.kind;
     canvas.text_within(city, letters, wide, &written_city(chosen));
     canvas.text_within(name, letters, wide, &chosen.name);
-    place::draw(canvas, [lat, lon], letters, Some(chosen.at));
-    way_to(canvas, places.way, [letters, places.unit], way);
+    place::draw(
+        canvas,
+        [lat, lon],
+        letters,
+        (Some(chosen.at), units.position),
+    );
+    way_to(
+        canvas,
+        places.way,
+        [letters, places.unit],
+        (way, units.north),
+    );
 }
 
 /// Draws the bearing and the distance of a waypoint, with lines for what is not known, as in the bar of the
@@ -103,12 +115,13 @@ pub(crate) fn way_to(
     canvas: &mut Canvas<'_>,
     [bearing, far]: [Point; 2],
     letters: [Text; 2],
-    way: Placed<Ahead>,
+    (way, north): (Placed<Ahead>, North),
 ) {
     let (way, colour) = placed::coloured(way, WHITE);
     let [figures, unit] = letters.map(|text| text.coloured(colour));
     let [degrees, nm] = written_way(&way);
-    canvas.text(bearing, figures.left(), &degrees);
+    let from = direction::letter(north);
+    canvas.runs(bearing, Align::Left, &[(figures, &degrees), (unit, from)]);
     canvas.runs(far, Align::Left, &[(figures, &nm), (unit, "NM")]);
 }
 
@@ -117,12 +130,11 @@ pub(crate) fn written_way(way: &Ahead) -> [String; 2] {
     let degrees = way
         .bearing
         .and_then(|bearing| glass_instruments::whole_degrees(bearing.0 as f32));
-    let degrees = degrees.map_or_else(
-        || "___\u{b0}".to_owned(),
-        |degrees| format!("{degrees:03}\u{b0}"),
-    );
     let nm = way.distance_nm.map(distance);
-    [degrees, nm.unwrap_or_else(|| "__._".to_owned())]
+    [
+        direction::figures(degrees),
+        nm.unwrap_or_else(|| "__._".to_owned()),
+    ]
 }
 
 /// The city with the state in which it lies, as in 02177-03b#fig-5-23. Nothing where there is no city.

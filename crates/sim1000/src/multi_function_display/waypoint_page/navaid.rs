@@ -5,6 +5,7 @@
 use avionics_base::navdata::{NavaidKind, StationClass};
 use sim_glass::{Canvas, Rect, pt};
 use sim1000_avionics::dead_reckoning::Placed;
+use sim1000_avionics::setup::Units;
 use sim1000_avionics::waypoint::Waypoint;
 use sim1000_avionics::waypoint_page::{Beside, Cursor, Facts, Sort, WaypointPage};
 
@@ -22,7 +23,7 @@ const WAY_Y: f32 = 473.2;
 /// Where the bearing and the distance of the airport begin.
 const WAY_X: [f32; 2] = [781.5, 867.5];
 
-pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage) {
+pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage, units: Units) {
     let (sort, shown) = (page.sort, page.waypoint.as_ref());
     let (class, variation, nearest) = match &page.facts {
         Some(Facts::Navaid {
@@ -48,7 +49,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage) {
             canvas.text(end, VALUE.right(), &written_variation(variation));
         }
     }
-    lies(canvas, shown, [258.8, 288.5, 312.7]);
+    lies(canvas, shown, [258.8, 288.5, 312.7], units);
     boxed(canvas, "Frequency", [353.0, 397.7]);
     if let Some(khz) = shown.and_then(Waypoint::khz) {
         if sort == Sort::Vor {
@@ -63,7 +64,12 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage) {
     boxed(canvas, "Nearest Airport", [421.0, 494.0]);
     let way = nearest.map(|nearest| nearest.way).unwrap_or_default();
     let ends = WAY_X.map(|x| pt(x, WAY_Y));
-    plan_window::way_to(canvas, ends, [VALUE, UNIT], Placed::Measured(way));
+    plan_window::way_to(
+        canvas,
+        ends,
+        [VALUE, UNIT],
+        (Placed::Measured(way), units.north),
+    );
     if let Some(Beside { waypoint, .. }) = nearest {
         let line = pt(TEXT_X, AIRPORT_Y);
         canvas.text(line, VALUE.left(), waypoint.ident.as_str());
@@ -103,7 +109,7 @@ pub(in super::super) fn of_a_range(khz: u32) -> String {
 }
 
 /// How far magnetic north lies from true north, in whole degrees with its side.
-pub(in super::super) fn written_variation(east_deg: Option<f64>) -> String {
+pub(in crate::multi_function_display) fn written_variation(east_deg: Option<f64>) -> String {
     let Some(east) = east_deg.map(f64::round) else {
         return "__\u{b0}_".to_owned();
     };

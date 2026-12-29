@@ -21,6 +21,7 @@ use crate::nearest_page;
 use crate::pages::{Group, Title};
 use crate::plan_list::PlanList;
 use crate::plan_work::{ACTIVE_PLAN, PlanWork};
+use crate::setup_page::{self, Moment, Part};
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, TOP};
 use crate::totalizer::Entry;
@@ -45,6 +46,9 @@ const UTILITY: &str = "Utility";
 
 /// The page with the waypoints of the crew.
 const USER_POINTS: &str = "User Waypoint Information";
+
+/// The key that asks whether to set the page back.
+const DEFAULTS_KEY: &str = "Defaults";
 
 /// The key that is there and dead without charts.
 const CHARTS_KEY: &str = "Charts";
@@ -71,6 +75,8 @@ pub struct MultiFunctionUnit {
     waypoints: waypoint_page::Work,
     /// What it does on those with the nearest waypoints.
     nearest: nearest_page::Work,
+    /// What it does on those on which the system is set up.
+    setup: setup_page::Work,
     /// What it does with the flight plan.
     plan: PlanWork,
     /// The window for a direct course, over whichever page is open.
@@ -95,6 +101,7 @@ impl MultiFunctionUnit {
             user: Work::default(),
             waypoints: waypoint_page::Work::default(),
             nearest: nearest_page::Work::default(),
+            setup: setup_page::Work::default(),
             plan: PlanWork::default(),
             direct: DirectTo::default(),
             loaded: None,
@@ -148,9 +155,10 @@ impl MultiFunctionUnit {
         counted: &mut Counted,
     ) -> Result<(), DeckError> {
         let Given { now, readings, .. } = given;
+        let north = counted.setup.units.north;
         // The act before may have opened the page.
         self.waypoints
-            .follow(self.shown.title, given, &counted.plan);
+            .follow(self.shown.title, given, &counted.plan, north);
         self.nearest.follow(self.shown.title, given, counted);
         if self.work_load(act, now) || self.work_direct(act, given, counted) {
             return Ok(());
@@ -197,13 +205,19 @@ impl MultiFunctionUnit {
         mut went: Result<(), DeckError>,
     ) -> Result<(), DeckError> {
         went = went.and(self.go_to_map(now));
-        self.shown.data = data_bar::read(self.shown.data, now, readings, &counted.plan);
+        let plan = (&counted.plan, counted.setup.units.north);
+        self.shown.data = data_bar::read(self.shown.data, now, readings, plan);
         let gauges = self.shown.engine.read(now, readings, counted);
         self.leaning.follow(&mut self.shown.engine);
         went = went.and(gauges.map_err(DeckError::from));
         self.shown.utility = self.utility(now, &counted.utility);
         let user = || self.user.page(&counted.points, is_dark(now));
         self.shown.user = (self.shown.page == USER_POINTS).then(user);
+        self.shown.units = counted.setup.units;
+        self.shown.setup = Part::titled(self.shown.title).map(|part| {
+            let moment = Moment::of(now, readings, counted);
+            self.setup.page(part, &counted.setup, moment, is_dark(now))
+        });
         let names = self.turned.map(|_| self.names()).transpose();
         self.shown.window = names.unwrap_or_default();
         let row = self.levels.row(|key| self.state(key));
@@ -244,7 +258,11 @@ impl MultiFunctionUnit {
         match key.label {
             NEXT_CYLINDER => self.leaning.select_next(self.shown.engine.selected),
             ASSISTANCE => self.leaning.turn_assistance(),
+            DEFAULTS_KEY => self.setup.ask(),
             _ => {}
+        }
+        if let Some(title) = Part::title_of(key.label) {
+            self.open(self.titled(title)?, now)?;
         }
         if let Some(entry) = Entry::of(key.label) {
             counted.fuel.enter(entry);
@@ -271,8 +289,10 @@ impl MultiFunctionUnit {
             (label, _) if Entry::of(label).is_some() => KeyState::Ready,
             (NEXT_CYLINDER, _) if !assisting && !self.shown.engine.is_alarming => KeyState::Ready,
             (ASSISTANCE, _) if assisting => KeyState::On,
-            (ASSISTANCE, _) => KeyState::Ready,
+            (ASSISTANCE | DEFAULTS_KEY, _) => KeyState::Ready,
             (label, _) if self.nearest.offers(label) => KeyState::Ready,
+            (label, _) if Part::title_of(label) == Some(self.shown.title) => KeyState::On,
+            (label, _) if Part::title_of(label).is_some() => KeyState::Ready,
             _ => KeyState::Unavailable,
         }
     }
@@ -322,9 +342,10 @@ impl MultiFunctionUnit {
     /// Shows the flight plan of the deck, or what the database has on a waypoint, if a page for that is open.
     pub(crate) fn show_plan(&mut self, given: Given<'_>, counted: &Counted) {
         let Given { now, readings, .. } = given;
+        let north = counted.setup.units.north;
         self.waypoints
-            .follow(self.shown.title, given, &counted.plan);
-        self.shown.waypoint = self.waypoints.page(given, &counted.plan);
+            .follow(self.shown.title, given, &counted.plan, north);
+        self.shown.waypoint = self.waypoints.page(given, &counted.plan, north);
         self.nearest.follow(self.shown.title, given, counted);
         self.shown.nearest = self.nearest.page(now);
         // The menu closes too, or it would stand over the window. Basis: assumed.
@@ -335,7 +356,8 @@ impl MultiFunctionUnit {
         let list = || PlanList::now(counted, readings, now, &self.plan);
         self.shown.plan = (self.shown.page == ACTIVE_PLAN).then(list);
         let ground = counted.plan.whereabouts(now, readings);
-        self.shown.direct = self.direct.window(&counted.plan, &ground, is_dark(now));
+        let direct = &self.direct;
+        self.shown.direct = direct.window(&counted.plan, &ground, north, is_dark(now));
     }
 
     /// What stands on the page with the timers, if it is open.

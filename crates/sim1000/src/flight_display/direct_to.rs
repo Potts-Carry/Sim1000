@@ -8,6 +8,7 @@
 use sim_glass::{Canvas, FaceId, Point, Rect, Text, pt};
 use sim1000_avionics::direct_to::{DirectWindow, Over};
 use sim1000_avionics::plan_work::PlanWindow;
+use sim1000_avionics::setup::Units;
 
 use super::corner::{self, EDGE_WIDTH, FIELD};
 use super::{menu, plan_window};
@@ -63,13 +64,13 @@ const fn at(x: f32, y: f32) -> Point {
 }
 
 /// Draws the window, or what stands over it.
-pub(super) fn draw(canvas: &mut Canvas<'_>, window: &DirectWindow) {
+pub(super) fn draw(canvas: &mut Canvas<'_>, window: &DirectWindow, units: Units) {
     if let Some(open) = &window.menu {
         menu::draw(canvas, open);
         return;
     }
     if let Some(Over::Duplicates(all)) = &window.over {
-        plan_window::alike(canvas, all, window.way);
+        plan_window::alike(canvas, all, window.way, units);
         return;
     }
     corner::draw(canvas, TITLE);
@@ -77,7 +78,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &DirectWindow) {
         let rule = Rect::new(FIELD.x + EDGE_WIDTH, y, FIELD.w - 2.0 * EDGE_WIDTH, 1.0);
         canvas.fill(rule, WHITE);
     }
-    direct_to::draw(canvas, &PLACES, window);
+    direct_to::draw(canvas, &PLACES, window, units.north);
     if let Some(Over::Fault(why)) = window.over {
         waypoint_fields::said(canvas, plan_window::ASKED, &PlanWindow::Fault(why));
     }

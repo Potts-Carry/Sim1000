@@ -14,6 +14,7 @@ use avionics_plan::{LegId, LoadedProcedure};
 use super::*;
 use crate::flight_plan::{Approach, Phase};
 use crate::navigation_source::Course;
+use crate::setup::ScaleChoice;
 
 /// The final fix is so far north, and the line leads to the north.
 const FIX_DEG: f64 = 3.8;
@@ -292,6 +293,20 @@ fn without_its_path_point_an_approach_has_the_scale_of_one_without_a_width() {
         flown.database.0 = Ok(point);
         flown.assert_scale(4.0, on, two_degrees(1.0));
     }
+}
+
+/// [2: PFD-128 limit]
+#[test]
+fn a_scale_that_the_crew_has_chosen_has_no_part_in_an_approach() {
+    let mut flown = Approaching::new(ApproachGuidance::Lnav, 5.0);
+    let mut setup = *flown.flight.deck.setup();
+    setup.scale = ScaleChoice::ThreeTenths;
+    flown.flight.deck.take_setup(setup);
+    flown.assert_scale(-2.5, Phase::Terminal, 0.3);
+    let on = Phase::Approach(Approach::Lnav);
+    let at_fix = two_degrees(5.0);
+    flown.assert_scale(-1.0, on, f64::midpoint(1.0, at_fix));
+    assert_eq!(flown.step(flown.flight.at).chosen_nm, None);
 }
 
 /// [2: PFD-266 invalid]

@@ -6,13 +6,15 @@
 //! #fig-2-51, to about half a unit. How it looks as long as something is missing is assumed.
 
 use sim_glass::{Canvas, FaceId, Rect, Rgba8, Text, pt};
-use sim1000_avionics::minimum_altitude::{Compensated, MinimumAltitude};
+use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::minimum_altitude::Compensated;
+use sim1000_avionics::setup::TemperatureUnit;
 use sim1000_avionics::speed_references::Field;
 
 use super::{UNIT, arrows, coloured, under};
 use crate::colours::{BLACK, CYAN, LABEL, WHITE};
 use crate::flight_display::corner::{EDGE_WIDTH, FIELD, WORDS};
-use crate::flight_display::missing;
+use crate::flight_display::{missing, temperatures};
 
 const RULE: f32 = FIELD.y + 143.0;
 /// The middle of the line, where its name begins and where the word ends.
@@ -38,7 +40,8 @@ const TWIG: [f32; 2] = [4.5, 3.0];
 const TWIG_WIDTH: f32 = 1.2;
 
 /// Draws the line, with the cursor on this field of the window.
-pub(super) fn draw(canvas: &mut Canvas<'_>, shown: Option<MinimumAltitude>, cursor: Field) {
+pub(super) fn draw(canvas: &mut Canvas<'_>, display: &FlightDisplay, cursor: Field) {
+    let shown = display.settings.minimum;
     let inside = FIELD.w - 2.0 * EDGE_WIDTH;
     canvas.fill(Rect::new(FIELD.x + EDGE_WIDTH, RULE, inside, 1.0), WHITE);
     canvas.text(pt(NAME, LINE), WORDS.coloured(LABEL).left(), "MINS");
@@ -65,7 +68,8 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: Option<MinimumAltitude>, curs
     };
     feet_at(canvas, [FIGURES_END, LINE], figures.as_deref(), colour);
     if let Some(compensated) = compensated {
-        second(canvas, &compensated, cursor == Field::MinimumCelsius);
+        let unit = display.units.temperature;
+        second(canvas, &compensated, unit, cursor == Field::MinimumCelsius);
     }
 }
 
@@ -81,8 +85,9 @@ fn feet_at(canvas: &mut Canvas<'_>, [x, y]: [f32; 2], figures: Option<&str>, col
     }
 }
 
-/// The temperature at the destination and what it makes of the altitude.
-fn second(canvas: &mut Canvas<'_>, shown: &Compensated, is_here: bool) {
+/// The temperature at the destination and what it makes of the altitude. Each click of the crew is a degree
+/// Celsius, in which the guide gives the limits, whatever the unit that is shown. Basis of that: assumed.
+fn second(canvas: &mut Canvas<'_>, shown: &Compensated, unit: TemperatureUnit, is_here: bool) {
     canvas.text(pt(NAME, SECOND), WORDS.coloured(LABEL).left(), "Temp At");
     let airport = VALUE.coloured(WHITE).left();
     match &shown.air {
@@ -97,11 +102,12 @@ fn second(canvas: &mut Canvas<'_>, shown: &Compensated, is_here: bool) {
     };
     let [_, end] = CELSIUS;
     let low = SECOND + (VALUE.size - UNIT.size) / 2.0;
-    canvas.text(pt(end, low), UNIT.coloured(colour), "C");
-    let end = end - canvas.width(UNIT, "C");
+    let (scale, letter) = temperatures::scale(unit);
+    canvas.text(pt(end, low), UNIT.coloured(colour), letter);
+    let end = end - canvas.width(UNIT, letter);
     match shown.air.and_then(|air| air.celsius) {
         Some(celsius) => {
-            let written = format!("{celsius}°");
+            let written = temperatures::written(f64::from(celsius), scale);
             canvas.text(pt(end, SECOND), VALUE.coloured(colour), &written);
         }
         None => missing::draw(canvas, pt(end - 2.0, SECOND), 3, colour),

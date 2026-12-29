@@ -4,6 +4,7 @@
 
 use avionics_base::navdata::RunwayLights;
 use sim_glass::{Align, Canvas, Rect, Rgba8, Text, pt};
+use sim1000_avionics::setup::Units;
 use sim1000_avionics::waypoint::Waypoint;
 use sim1000_avionics::waypoint_page::{
     Cursor, Facts, LINES, ShownFrequency, ShownRunway, WaypointPage,
@@ -54,14 +55,14 @@ pub(super) const LETTER: Rgba8 = Rgba8::rgb(42, 74, 140);
 /// The room of the name of a frequency without signs before it.
 const NAME_ROOM: f32 = USE_END - TEXT_X;
 
-pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage) {
+pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage, units: Units) {
     let shown = page.waypoint.as_ref();
     let lit = page.cursor.filter(|_| !page.is_dark);
     let facts = match &page.facts {
         Some(Facts::Airport(facts)) => Some(facts),
         _ => None,
     };
-    lies(canvas, shown, [192.1, 221.2, 245.0]);
+    lies(canvas, shown, [192.1, 221.2, 245.0], units);
     if let Some(elevation) = shown.and_then(Waypoint::elevation_ft) {
         let feet = format!("{elevation:.0}");
         let runs = [(VALUE, feet.as_str()), (UNIT, "FT")];

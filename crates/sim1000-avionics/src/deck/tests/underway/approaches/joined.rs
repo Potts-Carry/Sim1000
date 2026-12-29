@@ -7,6 +7,7 @@ use avionics_plan::Direct;
 use super::super::held::hold;
 use super::*;
 use crate::flight_plan::Variation;
+use crate::setup::North;
 
 const LNAV: Phase = Phase::Approach(Approach::Lnav);
 const LPV: Phase = Phase::Approach(Approach::Lpv);
@@ -31,6 +32,22 @@ fn an_approach_that_is_joined_late_narrows_as_it_is_flown() {
             flown.assert_scale(behind_it, LNAV, two_degrees(5.0 - behind_it));
         }
     }
+}
+
+/// What the crew chooses for the scale has no part in that of an approach, and does not make it jump.
+///
+/// [2: PFD-290] [2: PFD-128 limit]
+#[test]
+fn another_choice_of_the_crew_leaves_the_scale_on_its_way() {
+    let mut flown = Approaching::new(ApproachGuidance::Lnav, 5.0);
+    flown.flight.says.track_deg = Some(50.0);
+    flown.assert_scale(-1.0, Phase::Terminal, 1.0);
+    flown.flight.says.track_deg = Some(40.0);
+    flown.assert_scale(-0.9, LNAV, 0.9);
+    let mut setup = *flown.flight.deck.setup();
+    setup.scale = ScaleChoice::ThreeTenths;
+    flown.flight.deck.take_setup(setup);
+    flown.assert_scale(-0.8, LNAV, 0.8);
 }
 
 /// A leg behind the final fix that is activated by hand lies on the final course, however far the aircraft is.
@@ -169,7 +186,7 @@ fn an_approach_does_not_take_the_width_of_the_one_before() {
     flown.flight.deck.counted.plan.change(&load).unwrap();
     flown.lead_to("MISSED");
     let plan = &flown.flight.deck.counted.plan;
-    let course = plan.course(flown.flight.at, None).unwrap();
+    let course = plan.course(flown.flight.at, None, North::Magnetic).unwrap();
     let full_nm = course.across_nm.unwrap() / -course.deviation.unwrap().right();
     assert!((full_nm - HALF[1]).abs() < 1e-3, "{full_nm}");
 }

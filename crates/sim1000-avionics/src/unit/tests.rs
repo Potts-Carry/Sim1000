@@ -7,7 +7,7 @@ use std::vec::Vec;
 
 use avionics_base::readings::{
     AirData, Bearing, Celsius, Degrees, Failure, Feet, FeetPerMinute, Heading, Knots, Mach,
-    Markers, Message, Part, Quantity, Range, Reading, State, Track, Unit, Utc, Variation,
+    Markers, Message, Part, Quantity, Range, Reading, State, Track, Unit, UnitKind, Utc, Variation,
 };
 use avionics_base::step::Clock;
 use avionics_base::time::STEP;
@@ -295,7 +295,7 @@ fn what_is_no_number_is_not_shown() {
 fn the_selected_heading_goes_round_and_a_push_takes_the_present_one() {
     let turned = |clicks: &[i8]| {
         let acts: Vec<_> = clicks.iter().copied().map(Act::SelectedHeading).collect();
-        after(&acts).shown().selected_heading
+        after(&acts).shown().selected_heading.unwrap()
     };
     assert_eq!([turned(&[]), turned(&[1]), turned(&[-1])], [360, 1, 359]);
     assert_eq!([turned(&[120; 4]), turned(&[-120; 7])], [120, 240]);
@@ -314,10 +314,10 @@ fn the_selected_heading_goes_round_and_a_push_takes_the_present_one() {
         // Nobody knows the heading yet.
         unit.step(at(1_010), &Readings::NONE, &mut counted, [Act::PushHeading])
             .unwrap();
-        assert_eq!(unit.shown().selected_heading, 77);
+        assert_eq!(unit.shown().selected_heading, Some(77));
         unit.step(at(1_020), &readings, &mut counted, [Act::PushHeading])
             .unwrap();
-        assert_eq!(unit.shown().selected_heading, selected);
+        assert_eq!(unit.shown().selected_heading, Some(selected));
     }
 }
 

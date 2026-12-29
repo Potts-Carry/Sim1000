@@ -3,6 +3,7 @@
 use avionics_base::memory::Ident;
 use sim_glass::Rgba8;
 use sim1000_avionics::flight_display::{FlightDisplay, Settings, Window};
+use sim1000_avionics::minimum_altitude::MinimumAltitude;
 use sim1000_avionics::speed_references::ReferencesWindow;
 use sim1000_avionics::temperature_compensation::DestinationAir;
 
@@ -22,7 +23,11 @@ fn told(field: Field, feet: Option<u16>) -> Vec<Seen> {
 
 /// The window with the cursor on this field, and with this minimum altitude.
 fn window(field: Field, minimum: Option<MinimumAltitude>) -> Vec<Seen> {
-    let display = FlightDisplay {
+    instrument(&display(field, minimum), 12)
+}
+
+fn display(field: Field, minimum: Option<MinimumAltitude>) -> FlightDisplay {
+    FlightDisplay {
         settings: Settings {
             minimum,
             ..Settings::default()
@@ -33,8 +38,7 @@ fn window(field: Field, minimum: Option<MinimumAltitude>) -> Vec<Seen> {
             menu: None,
         })),
         ..FlightDisplay::default()
-    };
-    instrument(&display, 12)
+    }
 }
 
 /// The words of a colour on the line, or a little lower.
@@ -102,18 +106,29 @@ fn what_the_cursor_stands_on_is_black_on_cyan() {
 
 /// 1200 feet in this air, of which 1295 are made if it is known.
 fn compensated(field: Field, celsius: Option<i8>, has_airport: bool) -> Vec<Seen> {
+    window(field, Some(in_air(celsius, has_airport)))
+}
+
+fn in_air(celsius: Option<i8>, has_airport: bool) -> MinimumAltitude {
     let air = has_airport.then(|| DestinationAir {
         airport: Ident::new("KLSE").unwrap(),
         elevation_ft: Some(655.4),
         celsius,
     });
     let feet = celsius.map(|_| 1_295);
-    let minimum = MinimumAltitude {
+    MinimumAltitude {
         feet: 1_200,
         compensated: Some(Compensated { air, feet }),
         ..MinimumAltitude::default()
-    };
-    window(field, Some(minimum))
+    }
+}
+
+#[test]
+fn the_temperature_has_the_unit_of_the_setup() {
+    let mut shown = display(Field::Minimum, Some(in_air(Some(-29), true)));
+    shown.units.temperature = TemperatureUnit::Fahrenheit;
+    let seen = below(&instrument(&shown, 12), CYAN);
+    assert_eq!(seen, ["F", "-20°"]);
 }
 
 /// The words of a colour on the second line, or a little lower.
