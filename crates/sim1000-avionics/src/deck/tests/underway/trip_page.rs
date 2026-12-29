@@ -388,7 +388,7 @@ fn the_times_are_told_in_the_form_that_the_crew_has_set() {
 
 /// Without the receiver the place and the speed over the ground are reckoned, and so is what goes by them.
 ///
-/// [2: MAP-239] [2: TRP-005 failure] [2: TRP-044]
+/// [2: MAP-228] [2: TRP-005 failure] [2: TRP-044]
 #[test]
 fn what_goes_by_a_reckoned_place_says_so() {
     let mut planner = Planner::new(&[&two_points]);
