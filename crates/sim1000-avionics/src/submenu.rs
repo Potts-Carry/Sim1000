@@ -13,7 +13,7 @@ use avionics_base::navdata::{NavPoint, PointKind};
 use avionics_plan::LegId;
 
 use crate::around::Around;
-use crate::nearest::{MOST, Nobody, WANTED};
+use crate::nearest::{MOST, Nobody};
 use crate::waypoint::Waypoint;
 
 mod recent;
@@ -265,7 +265,7 @@ impl Lists {
         };
         let mut is_empty = true;
         let database = around.database;
-        let searched = database.nearest_airports(near, &WANTED, MOST, &mut |airport| {
+        let searched = database.nearest_airports(near, &around.airports, MOST, &mut |airport| {
             is_empty = false;
             put(airport.point.ident, &|| {
                 Waypoint::of_the_database(&airport.point, database)

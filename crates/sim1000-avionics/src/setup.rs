@@ -10,6 +10,7 @@
 
 mod arrival;
 mod data_bar;
+mod near_airports;
 mod north;
 mod qfe;
 mod scale;
@@ -18,6 +19,7 @@ mod transition;
 
 pub use arrival::ArrivalAlert;
 pub use data_bar::DataBar;
+pub use near_airports::NearAirports;
 pub use north::North;
 pub(crate) use qfe::elevation;
 pub use qfe::{Qfe, QfeMode, QfeReference};
@@ -71,6 +73,8 @@ pub struct Setup {
     pub data_bar: DataBar,
     /// The scale of the course from the satellites.
     pub scale: ScaleChoice,
+    /// Which airports are among the nearest.
+    pub near_airports: NearAirports,
     /// The altimeter for heights above a field. This alone goes with the altimeter setting and not with the rest.
     pub qfe: Qfe,
 }

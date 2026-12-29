@@ -3,6 +3,8 @@
 //! The fields in which the crew sets something, and what the knob does in each.
 
 use super::entry::{Entry, Shape};
+use avionics_base::navdata::WantedSurface;
+
 use crate::data_bar::Item;
 use crate::setup::{
     DataBar, North, PositionFormat, QfeReference, ScaleChoice, Setup, TemperatureUnit, TimeFormat,
@@ -52,9 +54,13 @@ pub enum Field {
     DataFourth,
     /// The scale of the course from the satellites.
     Scale,
+    /// The surface of a runway where an airport is among the nearest.
+    Surface,
+    /// The least length of it.
+    RunwayLength,
 }
 
-const FIELDS: [Field; 19] = [
+const FIELDS: [Field; 21] = [
     Field::TimeFormat,
     Field::TimeOffset,
     Field::Angle,
@@ -74,6 +80,8 @@ const FIELDS: [Field; 19] = [
     Field::DataThird,
     Field::DataFourth,
     Field::Scale,
+    Field::Surface,
+    Field::RunwayLength,
 ];
 
 const TIMES: [TimeFormat; 3] = [
@@ -93,6 +101,13 @@ const SCALES: [ScaleChoice; 4] = [
     ScaleChoice::Two,
     ScaleChoice::One,
     ScaleChoice::ThreeTenths,
+];
+/// As 02177-03b#s5-3-selecting-nearest-airport-surface-and-minimum-runway-length has them.
+const SURFACES: [WantedSurface; 4] = [
+    WantedSurface::Any,
+    WantedSurface::HardOnly,
+    WantedSurface::HardOrSoft,
+    WantedSurface::WaterOnly,
 ];
 const POSITIONS: [PositionFormat; 2] = [PositionFormat::Minutes, PositionFormat::Seconds];
 
@@ -115,6 +130,11 @@ const DISTANCE: Shape = Shape {
     has_sign: false,
     largest: &[9, 9, 9],
 };
+/// The length of a runway in feet.
+const LENGTH: Shape = Shape {
+    has_sign: false,
+    largest: &[2, 9, 9, 9, 9],
+};
 /// An elevation in feet. That it can be below the sea is assumed.
 const ELEVATION: Shape = Shape {
     has_sign: true,
@@ -125,6 +145,9 @@ const HIGHEST_FT: u16 = 50_000;
 const HIGHEST_LEVEL: u16 = 500;
 /// The largest distance of the alert of the arrival, in tenths of a nautical mile.
 const FARTHEST: u16 = 999;
+
+/// The longest runway that an airport can be asked for.
+const LONGEST_FT: u16 = 25_000;
 
 /// So many clicks on from `is` among `all`, and not beyond the first and the last. Basis of the ends: assumed,
 /// as on the page with the timers.
@@ -195,12 +218,13 @@ impl Field {
 
     /// Where the cursor goes when this field is confirmed. By itself it goes on from the form of the time to what
     /// that needs, and through the box for heights above a field to its switch:
-    /// 02177-03b#s1-4-configuring-the-system-time, 02177-03b#s2-1-setting-baro-qfe-while-on-the-ground.
+    /// 02177-03b#s1-4-configuring-the-system-time, 02177-03b#s2-1-setting-baro-qfe-while-on-the-ground. And from the surface to the length of a runway.
     pub(super) fn next(self, setup: &Setup) -> Self {
         match self {
             Self::TimeFormat if Self::TimeOffset.is_open(setup) => Self::TimeOffset,
             Self::QfeReference if Self::QfeElevation.is_open(setup) => Self::QfeElevation,
             Self::QfeReference | Self::QfeElevation if Self::Qfe.is_open(setup) => Self::Qfe,
+            Self::Surface => Self::RunwayLength,
             _ => self,
         }
     }
@@ -222,6 +246,7 @@ impl Field {
             arrival,
             data_bar,
             scale,
+            near_airports,
             qfe,
         } = setup;
         match self {
@@ -240,12 +265,16 @@ impl Field {
                 }
             }
             Self::Scale => *scale = moved(&SCALES, *scale, clicks),
+            Self::Surface => {
+                near_airports.surface = moved(&SURFACES, near_airports.surface, clicks);
+            }
             Self::QfeReference => qfe.reference = moved(&REFERENCES, qfe.reference, clicks),
             Self::Qfe => qfe.is_on = clicks > 0 && qfe.elevation_ft.is_some(),
             Self::TimeOffset
             | Self::TransitionAltitude
             | Self::TransitionLevel
             | Self::ArrivalDistance
+            | Self::RunwayLength
             | Self::QfeElevation => {}
         }
     }
@@ -264,6 +293,7 @@ impl Field {
             arrival,
             mut data_bar,
             scale,
+            near_airports,
             qfe,
         } = *chosen;
         match self {
@@ -293,6 +323,8 @@ impl Field {
                 }
             }
             Self::Scale => to.scale = scale,
+            Self::Surface => to.near_airports.surface = near_airports.surface,
+            Self::RunwayLength => to.near_airports.runway_ft = near_airports.runway_ft,
         }
     }
 
@@ -316,6 +348,10 @@ impl Field {
             Self::ArrivalDistance => {
                 let its = i32::from(setup.arrival.tenths_nm);
                 Some(Entry::of(Some(its), DISTANCE))
+            }
+            Self::RunwayLength => {
+                let its = i32::from(setup.near_airports.runway_ft);
+                Some(Entry::of(Some(its), LENGTH))
             }
             Self::QfeElevation => {
                 let its = setup.qfe.elevation_ft.map(i32::from);
@@ -341,6 +377,7 @@ impl Field {
             Self::TransitionAltitude => set(&mut setup.transition.altitude.at, number, HIGHEST_FT),
             Self::TransitionLevel => set(&mut setup.transition.level.at, number, HIGHEST_LEVEL),
             Self::ArrivalDistance => set(&mut setup.arrival.tenths_nm, number, FARTHEST),
+            Self::RunwayLength => set(&mut setup.near_airports.runway_ft, number, LONGEST_FT),
             Self::QfeElevation => {
                 let feet = elevation(f64::from(number));
                 if feet.is_some() {

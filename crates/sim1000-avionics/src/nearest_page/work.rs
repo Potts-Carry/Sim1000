@@ -10,7 +10,7 @@ use super::facts::{Sight, selected};
 use super::{APPROACHES, Cursor, FREQUENCIES, NearestPage, Selected, Sort};
 use crate::deck::Given;
 use crate::engine_strip::{Counted, is_dark};
-use crate::nearest::{Nearest, WANTED, Wanted};
+use crate::nearest::{Nearest, Wanted};
 use crate::setup::North;
 use crate::waypoint::Waypoint;
 use crate::waypoint_page::{AirportFacts, Facts};
@@ -149,7 +149,7 @@ impl Open {
         let ground = counted.plan.whereabouts(now, readings);
         let ground = ground.map(|ground| ground.seen_from(north));
         let wanted = match self.sort {
-            Sort::Airports => Wanted::Airports(WANTED),
+            Sort::Airports => Wanted::Airports(counted.setup.near_airports.criteria()),
             _ => Wanted::Points(self.sort.kind()),
         };
         let lines = self.sort.lines();

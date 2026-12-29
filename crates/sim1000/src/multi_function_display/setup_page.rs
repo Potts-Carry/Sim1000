@@ -6,15 +6,16 @@
 //! and its softkeys lie where they do here, to about a unit. As there, what can be changed is cyan. What the
 //! guide calls fixed is white here, though the figure has some of it in cyan.
 //!
-//! Not here yet: the boxes for the profiles of the crew, the alerts of airspaces and of the
-//! runway, and the airports that count as near. Their places are empty.
+//! Not here yet: the boxes for the profiles of the crew and for the alerts of airspaces and of the runway. Their
+//! places are empty.
 
 use avionics_base::calendar::Date;
+use avionics_base::navdata::WantedSurface;
 use sim_glass::{Canvas, LayerId, Rect};
 use sim1000_avionics::data_bar::Item;
 use sim1000_avionics::setup::{
-    ArrivalAlert, DataBar, North, PositionFormat, Qfe, QfeReference, ScaleChoice, TemperatureUnit,
-    TimeFormat, Transition,
+    ArrivalAlert, DataBar, NearAirports, North, PositionFormat, Qfe, QfeReference, ScaleChoice,
+    TemperatureUnit, TimeFormat, Transition,
 };
 use sim1000_avionics::setup_page::{Field, Part, SetupPage};
 
@@ -79,6 +80,11 @@ const COM: Box = Box {
     ends: [452.0, 494.7],
     name: "COM Configuration",
 };
+const NEAREST: Box = Box {
+    column: 2,
+    ends: [516.4, 588.2],
+    name: "Nearest Airport",
+};
 
 /// Draws the page. Of the second one there is the ground alone.
 pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
@@ -109,6 +115,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
     course(&mut pen, shown);
     pen.open(&COM);
     pen.fixed(COM.line(0), "Channel Spacing", &[("25.0 kHz", "")]);
+    near_airports(&mut pen, shown.setup.near_airports);
 }
 
 /// Draws the box with the date and the time, with lines for what no receiver tells.
@@ -236,6 +243,22 @@ fn course(pen: &mut Pen<'_, '_>, shown: &SetupPage) {
     let now = shown.moment.scale_nm;
     let now = now.map_or_else(|| "_.__".to_owned(), |nm| format!("{nm:.2}"));
     pen.fixed(COURSE.line(1), "System CDI", &[(&now, "NM")]);
+}
+
+/// Draws the box that says which airports are among the nearest.
+fn near_airports(pen: &mut Pen<'_, '_>, shown: NearAirports) {
+    pen.open(&NEAREST);
+    let surface = match shown.surface {
+        WantedSurface::Any => "Any",
+        WantedSurface::HardOnly => "Hard Only",
+        WantedSurface::HardOrSoft => "Hard/Soft",
+        WantedSurface::WaterOnly => "Water",
+    };
+    let line = NEAREST.line(0);
+    pen.field(line, "Runway Surface", (&[(surface, "")], Field::Surface));
+    let feet = shown.runway_ft.to_string();
+    let length = (feet.as_str(), "FT", Field::RunwayLength);
+    pen.number(NEAREST.line(1), "Minimum Length", length);
 }
 
 /// Draws the box with the reference point for heights above a field.

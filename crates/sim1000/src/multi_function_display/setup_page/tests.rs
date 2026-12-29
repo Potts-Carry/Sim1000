@@ -112,6 +112,13 @@ fn each_line_has_its_label_and_its_value_and_only_what_can_be_changed_is_cyan() 
     for (number, (all, cyan)) in (0..).zip(data_bar) {
         assert_eq!(line(&seen, &DATA_BAR, number), (all.into(), cyan.into()));
     }
+    let nearest = [
+        ("Runway SurfaceHard Only", "Hard Only"),
+        ("Minimum Length3000FT", "3000FT"),
+    ];
+    for (number, (all, cyan)) in (0..).zip(nearest) {
+        assert_eq!(line(&seen, &NEAREST, number), (all.into(), cyan.into()));
+    }
     let names: Vec<_> = texts(&seen, WHITE)
         .into_iter()
         .map(|(word, _)| word)
@@ -126,6 +133,7 @@ fn each_line_has_its_label_and_its_value_and_only_what_can_be_changed_is_cyan() 
         &DATA_BAR,
         &COURSE,
         &COM,
+        &NEAREST,
     ] {
         assert!(names.contains(&whole.name.to_owned()), "{}", whole.name);
     }
@@ -401,5 +409,21 @@ fn it_asks_before_it_goes_back_and_the_second_page_is_empty() {
             let highlighted = texts(&question, BLACK);
             assert_eq!(highlighted[0].0, lit);
         }
+    }
+}
+
+/// [2: WPT-050]
+#[test]
+fn each_surface_has_its_words() {
+    for (surface, said) in [
+        (WantedSurface::Any, "Any"),
+        (WantedSurface::HardOnly, "Hard Only"),
+        (WantedSurface::HardOrSoft, "Hard/Soft"),
+        (WantedSurface::WaterOnly, "Water"),
+    ] {
+        let mut page = page();
+        page.setup.near_airports.surface = surface;
+        let seen = told(page).remove(0);
+        assert_eq!(line(&seen, &NEAREST, 0).1, said);
     }
 }

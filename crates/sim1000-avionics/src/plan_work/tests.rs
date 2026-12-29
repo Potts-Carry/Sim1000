@@ -22,7 +22,7 @@ use crate::flight_plan::LEGS;
 use crate::flight_plan::tests::two_points;
 use crate::navigation_status::Ahead;
 use crate::plan_list::PlanList;
-use crate::setup::North;
+use crate::setup::{NearAirports, North};
 use crate::submenu::Recent;
 use crate::user_points::UserPoints;
 
@@ -77,6 +77,7 @@ impl Tried {
             database: &*self.database,
             here: self.here,
             north: North::Magnetic,
+            airports: NearAirports::default().criteria(),
         };
         act(&mut self.work, &mut around);
     }

@@ -220,6 +220,7 @@ WPT-110	the guide turns the knob to a frequency or an airport without saying whi
 WPT-114	the guide opens the pages and moves the cursor and does not say with which waypoint a page begins the second time, nor what the key of a box does that has nothing to choose (looked at 02177-03b#s5-3-nearest-waypoints, #s5-3-nearest-airport and #fig-5-29)
 WPT-115	the guide names the boxes and shows one station in each and does not say which one it is or from how far (looked at 02177-03b#s5-3-nearest-waypoints, #fig-5-32 and #s5-3-user-waypoints)
 WPT-116	the guide says that a box without items has a text and does not give it; an airport whose approaches the database does not know has others than one without any
+WPT-117	the guide names the page of the MFD with the nearest airports alone (looked at 02177-03b#s5-3-nearest-airport and #s5-3-viewing-information-for-a-nearest-airport-on-the-pfd); two lists that differ would mislead a crew that must land. It gives the range of the length and not what a longer one does
 FPL-220	the guide says that the plan is inverted and activated, for the way back to the original departure point, and does not say which leg is active then
 FPL-221	the guide says that changes of the active flight plan affect navigation as soon as they are entered, and does not say when the first leg of a plan that is entered by hand becomes active
 FPL-222	the guide names no way to leave the window; the key that takes back closes it as other windows, and the flight plan key closes its own window when it is pressed again

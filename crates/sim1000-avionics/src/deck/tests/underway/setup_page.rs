@@ -8,6 +8,7 @@ use crate::setup::{PositionFormat, Setup, TemperatureUnit};
 use crate::setup_page::{Field, Part, SetupPage};
 use crate::softkeys::levels::Look;
 
+mod near_airports;
 mod north;
 mod time;
 mod transition;

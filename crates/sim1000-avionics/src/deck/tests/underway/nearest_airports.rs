@@ -4,7 +4,7 @@
 
 use std::{format, iter, vec};
 
-use avionics_base::navdata::{FrequencyUse, NavDbError};
+use avionics_base::navdata::{FrequencyUse, NavDbError, WantedSurface};
 use avionics_base::readings::{Kilohertz, Radio, Unit};
 
 use super::*;
@@ -12,7 +12,7 @@ use crate::flight_display::{FlightDisplay, Window};
 use crate::nearest::tests::{Around, Mood, around, field};
 use crate::nearest::{MOST, Nobody};
 use crate::nearest_window::{AirportWindow, Cursor, LINES, NearestWindow};
-use crate::setup::North;
+use crate::setup::{NearAirports, North, Setup};
 
 const NEAREST: Act = Act::Softkey(11);
 const ALERTS: Act = Act::Softkey(12);
@@ -388,4 +388,48 @@ fn an_unusual_attitude_closes_it() {
     assert_eq!(crew.shown().window, None);
     crew.work(&[NEAREST]);
     assert_eq!(crew.at(), on("K01", Cursor::Ident));
+}
+
+/// [2: WPT-049]
+#[test]
+fn the_list_has_the_airports_with_the_runway_that_the_crew_wants() {
+    let mut crew = Crew::new(3);
+    let fields = [
+        field("K01", 3.0, 2_900.0),
+        field("K02", 6.0, 3_000.0),
+        field("K03", 9.0, 6_000.0),
+    ];
+    crew.database = around(fields.to_vec(), Vec::new());
+    crew.work(&[NEAREST]);
+    let listed = |crew: &Crew| {
+        let lines = crew.list().list.lines.unwrap().into_iter().flatten();
+        lines.map(|near| near.ident).collect::<Vec<_>>()
+    };
+    let named = |names: &[&str]| -> Vec<_> {
+        let names = names.iter().map(|name| Ident::new(name).unwrap());
+        names.collect()
+    };
+    assert_eq!(listed(&crew), named(&["K02", "K03"]));
+    for (surface, runway_ft, names) in [
+        (WantedSurface::HardOnly, 3_001, &["K03"][..]),
+        (WantedSurface::Any, 0, &["K01", "K02", "K03"]),
+        (WantedSurface::HardOrSoft, 2_900, &["K01", "K02", "K03"]),
+    ] {
+        crew.flight.deck.take_setup(Setup {
+            near_airports: NearAirports { surface, runway_ft },
+            ..Setup::default()
+        });
+        crew.work(&[]);
+        assert_eq!(listed(&crew), named(names), "{surface:?} {runway_ft}");
+    }
+    let near_airports = NearAirports {
+        surface: WantedSurface::WaterOnly,
+        runway_ft: 0,
+    };
+    crew.flight.deck.take_setup(Setup {
+        near_airports,
+        ..Setup::default()
+    });
+    crew.work(&[]);
+    assert_eq!(crew.list().list.lines, Err(Nobody::NoneNear));
 }
