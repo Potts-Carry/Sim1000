@@ -118,18 +118,26 @@ fn fly_at_blocking<C: Camera>(
     pace: Pace,
 ) -> Result<(), FlightError> {
     if arguments.demo {
-        let (aircraft, database) = (demo::Aircraft::new(), demo::database());
-        return fly_in_blocking(aircraft, database, arguments, cameras, pane, pace);
+        let aircraft = demo::Aircraft::new();
+        return fly_in_blocking(aircraft, arguments, cameras, pane, pace);
     }
     let xplane = xplane::Aircraft::open(arguments.xplane)?;
     info!(address = %arguments.xplane, "asks X-Plane");
-    fly_in_blocking(xplane, Database::default(), arguments, cameras, pane, pace)
+    fly_in_blocking(xplane, arguments, cameras, pane, pace)
 }
 
-/// The same with this `simulator` and this navigation `database`.
+/// Where the crew finds its waypoints. What the demonstration has is made up, and nobody may fly to that in X-Plane.
+fn database(arguments: &Arguments) -> Database {
+    if arguments.demo {
+        demo::database()
+    } else {
+        Database::default()
+    }
+}
+
+/// The same with this `simulator`.
 fn fly_in_blocking<S: Simulator, C: Camera>(
     simulator: S,
-    database: Database,
     arguments: Arguments,
     cameras: [C; 2],
     pane: &Pane,
@@ -138,7 +146,7 @@ fn fly_in_blocking<S: Simulator, C: Camera>(
     let mut kept = Kept::read_blocking(&arguments)?;
     // The loop comes round with every record, so that nobody has to ring for it.
     let mut serving = Serving::new(arguments.cockpit, cameras, || {})?;
-    *serving.beside() = deck(&arguments, &kept).with_database(database);
+    *serving.beside() = deck(&arguments, &kept);
     let panels = Panels::listen(&arguments)?;
     info!(cockpit = %serving.address(), "waits for {}", S::NAME);
     if arguments.instants {
@@ -174,6 +182,7 @@ fn deck<O: Observation>(arguments: &Arguments, kept: &Kept) -> Beside<O> {
         .with_setup(kept.setup.begins())
         .with_height_unit(height_unit)
         .with_faults(faults(arguments.faults, &kept.setup))
+        .with_database(database(arguments))
 }
 
 /// The faults that were `asked` for, and that of the display when its memory is damaged.

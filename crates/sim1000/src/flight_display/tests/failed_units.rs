@@ -5,7 +5,8 @@ use core::time::Duration;
 
 use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{
-    AirData, Attitude, Failure, Heading, Message, Reading, Readings, State, Transponder, UnitKind,
+    AirData, Attitude, Failure, Heading, Message, Quantity, Reading, Readings, State, Transponder,
+    UnitKind,
 };
 use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::Time;
@@ -24,19 +25,24 @@ const ALTITUDE: usize = 3;
 const VERTICAL_SPEED: usize = 4;
 const MESSAGES: usize = 12;
 
-/// The left upper corners of what is crossed out when the unit fails.
-const ATTITUDE: [f32; 2] = [266.0, 67.0];
-const AIRSPEED: [f32; 2] = [154.5, 115.0];
-const ALTIMETER: [f32; 2] = [703.5, 115.0];
-const CLIMB: [f32; 2] = [808.5, 132.5];
-const HEADING: [f32; 2] = [426.3, 396.0];
-const CODE: [f32; 2] = [719.0, 715.0];
+/// A left upper corner and the right lower one.
+type Corners = [[f32; 2]; 2];
+
+/// What is crossed out when the unit fails.
+const ATTITUDE: Corners = [[266.0, 67.0], [654.0, 407.0]];
+const AIRSPEED: Corners = [[154.5, 115.0], [240.5, 455.0]];
+const ALTIMETER: Corners = [[703.5, 115.0], [808.5, 455.0]];
+const CLIMB: Corners = [[808.5, 132.5], [855.0, 437.5]];
+const HEADING: Corners = [[426.3, 396.0], [493.7, 429.3]];
+const CODE: Corners = [[719.0, 715.0], [899.0, 737.0]];
 
 struct Aircraft {
     deck: Box<Deck>,
     now: Time,
     /// The one that says nothing any more.
     silent: Option<UnitKind>,
+    /// The one that says of all that it measures that it has failed.
+    broken: Option<UnitKind>,
     transponder: Transponder,
     magnetometer: State,
 }
@@ -48,6 +54,7 @@ impl Aircraft {
             deck: Box::default(),
             now: Time::START,
             silent: None,
+            broken: None,
             transponder: Transponder {
                 is_on: Reading::told(true),
                 code: Reading::told(Code::VISUAL),
@@ -68,29 +75,38 @@ impl Aircraft {
         }
     }
 
+    /// What this unit measures.
+    fn measures<Q: Quantity>(&self, unit: UnitKind, value: f64) -> Reading<Q> {
+        if self.broken == Some(unit) {
+            Reading::failed(Failure::Told)
+        } else {
+            is(value)
+        }
+    }
+
     fn step(&mut self, acts: &[Act]) {
         let (now, silent) = (self.now, self.silent);
         let says = |kind| silent != Some(kind);
         let level = Attitude {
-            pitch: is(0.0),
-            bank: is(0.0),
+            pitch: self.measures(UnitKind::Attitude, 0.0),
+            bank: self.measures(UnitKind::Attitude, 0.0),
             ..Attitude::default()
         };
         // Without its magnetometer the unit has no heading.
         let nose = Heading {
             magnetic: if self.magnetometer == State::Valid {
-                is(90.0)
+                self.measures(UnitKind::Attitude, 90.0)
             } else {
                 Reading::failed(Failure::Told)
             },
             magnetometer: self.magnetometer,
         };
         let air = AirData {
-            airspeed: is(110.0),
-            mach: is(0.2),
-            pressure_altitude: is(4_000.0),
-            vertical_speed: is(0.0),
-            outside_temperature: is(15.0),
+            airspeed: self.measures(UnitKind::AirData, 110.0),
+            mach: self.measures(UnitKind::AirData, 0.2),
+            pressure_altitude: self.measures(UnitKind::AirData, 4_000.0),
+            vertical_speed: self.measures(UnitKind::AirData, 0.0),
+            outside_temperature: self.measures(UnitKind::AirData, 15.0),
         };
         let [ahrs, adc, answers] = [UnitKind::Attitude, UnitKind::AirData, UnitKind::Transponder];
         let attitude = [Message::measured(now, ahrs, 1, level)];
@@ -115,10 +131,10 @@ impl Aircraft {
         self.deck.flight_display().unwrap().unit.shown()
     }
 
-    /// The left upper corner of each cross.
-    fn crosses(&self) -> Vec<[f32; 2]> {
+    /// The corners of each cross, of which the first line begins in the left upper one.
+    fn crosses(&self) -> Vec<Corners> {
         let all = lines(&seen(self.shown()), GAUGE_RED, 1.5).into_iter();
-        all.step_by(2).map(|[from, _]| from).collect()
+        all.step_by(2).collect()
     }
 
     /// The words of the messages, of any colour.
@@ -131,41 +147,55 @@ impl Aircraft {
     }
 }
 
+fn covers([from, to]: Corners, [first, last]: Corners) -> bool {
+    near(from, first) && near(to, last)
+}
+
 /// Whether `now` has the crosses of `before` and these.
-fn has_also(now: &[[f32; 2]], before: &[[f32; 2]], new: &[[f32; 2]]) -> bool {
-    let has = |all: &[[f32; 2]], one| all.iter().any(|it| near(*it, one));
+fn has_also(now: &[Corners], before: &[Corners], new: &[Corners]) -> bool {
+    let has = |all: &[Corners], one| all.iter().any(|it| covers(*it, one));
     now.len() == before.len() + new.len()
         && before.iter().chain(new).all(|one| has(now, *one))
         && new.iter().all(|one| !has(before, *one))
 }
 
+/// Whether the unit says that it has failed, or nothing any more. With the attitude goes the picture of the turn below
+/// it.
+///
 /// [2: ANN-009 normal]
 #[test]
 fn a_cross_covers_each_instrument_of_a_unit_that_has_failed() {
-    let cases: [(UnitKind, &[[f32; 2]]); 2] = [
+    let cases: [(UnitKind, &[Corners]); 2] = [
         (UnitKind::Attitude, &[ATTITUDE, HEADING]),
         (UnitKind::AirData, &[AIRSPEED, ALTIMETER, CLIMB]),
     ];
     for (kind, new) in cases {
-        let mut aircraft = Aircraft::new();
-        let before = aircraft.crosses();
-        aircraft.silent = Some(kind);
-        aircraft.go(6, &[]);
-        let now = aircraft.crosses();
-        let also: Vec<_> = now
-            .iter()
-            .filter(|one| new.iter().any(|new| near(**one, *new)))
-            .collect();
-        assert_eq!(also.len(), new.len(), "{kind:?}: {now:?}");
-        assert!(
-            !before
-                .iter()
-                .any(|one| new.iter().any(|new| near(*one, *new)))
-        );
-        // It comes back with the unit.
-        aircraft.silent = None;
-        aircraft.go(3, &[]);
-        assert_eq!(aircraft.crosses(), before, "{kind:?}");
+        for is_told in [false, true] {
+            let mut aircraft = Aircraft::new();
+            let before = aircraft.crosses();
+            let failed = Some(kind);
+            (aircraft.silent, aircraft.broken) = if is_told {
+                (None, failed)
+            } else {
+                (failed, None)
+            };
+            aircraft.go(6, &[]);
+            let now = aircraft.crosses();
+            assert!(
+                !new.iter()
+                    .any(|new| before.iter().any(|it| covers(*it, *new)))
+            );
+            for new in new {
+                assert!(
+                    now.iter().any(|it| covers(*it, *new)),
+                    "{kind:?} {is_told}: {now:?}"
+                );
+            }
+            // It comes back with the unit.
+            (aircraft.silent, aircraft.broken) = (None, None);
+            aircraft.go(3, &[]);
+            assert_eq!(aircraft.crosses(), before, "{kind:?} {is_told}");
+        }
     }
 }
 
@@ -209,15 +239,11 @@ fn a_failed_altimeter_is_dark_red_and_what_stands_above_and_below_it_is_not() {
     aircraft.go(6, &[]);
     assert_eq!(around(&aircraft), before);
     let ground = LOST.over(BLACK);
-    let whole: [(usize, [f32; 2], [f32; 2]); 2] = [
-        (ALTITUDE, ALTIMETER, [808.5, 455.0]),
-        (VERTICAL_SPEED, CLIMB, [855.0, 437.5]),
-    ];
-    for (scene, from, to) in whole {
+    for (scene, [from, to]) in [(ALTITUDE, ALTIMETER), (VERTICAL_SPEED, CLIMB)] {
         let seen: Vec<Seen> = instrument(aircraft.shown(), scene);
         let tinted = areas(&seen, ground);
-        let covers = |area: &Vec<[f32; 2]>| near(area[0], from) && near(area[2], to);
-        assert!(tinted.iter().any(covers), "{tinted:?}");
+        let is_whole = |area: &Vec<[f32; 2]>| covers([area[0], area[2]], [from, to]);
+        assert!(tinted.iter().any(is_whole), "{tinted:?}");
         let cross = lines(&seen, GAUGE_RED, 1.5);
         assert_eq!(cross.len(), 2);
         assert!(near(cross[0][0], from) && near(cross[0][1], to));

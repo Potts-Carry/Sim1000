@@ -52,6 +52,9 @@ fn an_airport_is_as_its_table_says() {
         let known = World.airport(field.ident, &mut |airport| {
             seen += 1;
             assert_eq!(airport.runways.len(), field.runways.len());
+            assert_eq!(airport.point.towered, field.towered);
+            let has_tower = airport.frequencies.iter().any(|it| it.service == "Tower");
+            assert_eq!(has_tower, field.towered, "{}", field.ident);
             assert_eq!(
                 airport.point.longest_runway_ft,
                 Some(airport.runways[0].length_ft)
@@ -73,4 +76,17 @@ fn an_airport_is_as_its_table_says() {
         assert_eq!((known, seen), (Ok(true), 1));
     }
     assert_eq!(World.airport("KSFO", &mut |_| {}), Ok(false));
+}
+
+/// A radio that is tuned to what the page says hears the station.
+#[test]
+fn the_station_is_on_its_frequency() {
+    let mut khz = None;
+    let found = World.named(LETTERS, HERE, 9, &mut |point| {
+        assert_eq!((point.kind, point.at), (PointKind::Vor, STATION));
+        khz = point.khz;
+        ControlFlow::Continue(())
+    });
+    assert!(found.is_ok());
+    assert_eq!(khz.map(f64::from), Some(STATION_KHZ));
 }

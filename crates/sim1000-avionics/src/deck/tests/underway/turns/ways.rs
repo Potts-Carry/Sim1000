@@ -98,7 +98,7 @@ fn an_arc_is_no_part_of_the_turn_behind_it() {
 
 /// The published way round is the long one here.
 ///
-/// [2: ADD-297 normal] [2: ANN-266 normal]
+/// [2: ADD-297 normal]
 #[test]
 fn a_turn_goes_to_the_side_that_is_published() {
     let there = off("DEPB", 0.0, 6.0);

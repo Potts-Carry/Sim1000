@@ -2,6 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! The loop without any simulator.
 
+use avionics_base::step::{Events, Pacer};
+use avionics_base::time::STEP;
+
 use super::*;
 
 /// The demonstration needs no X-Plane: with nobody at its address both displays get a picture.
@@ -45,5 +48,40 @@ fn the_demonstration_leaves_the_hours_of_the_engine_alone() {
         assert_eq!(kept.hours.kept(), Duration::from_secs(3_600));
         kept.hours.keep_blocking(Duration::from_secs(7_200));
         assert_eq!(std::fs::read_to_string(&file).unwrap(), holds);
+    }
+}
+
+/// The window with the nearest airports, from the key on the flight display to the lines in it. Beside X-Plane the crew
+/// must not find what is made up.
+///
+/// [2: WPT-033]
+#[test]
+fn only_the_crew_of_the_demonstration_finds_its_airports() {
+    for demo in [true, false] {
+        let arguments = Arguments {
+            demo,
+            ..arguments(([127, 0, 0, 1], 0).into())
+        };
+        let kept = Kept::read_blocking(&arguments).unwrap();
+        let mut beside = deck(&arguments, &kept);
+        let mut aircraft = crate::demo::Aircraft::new();
+        for turn in 0..150 {
+            if turn == 50 {
+                let (on, act) = (Display::Flight, Act::Softkey(11));
+                beside.take(Hand { on, act });
+            }
+            let turn = |pacer: &mut Pacer, events: &mut Events| aircraft.turn(&STEP, pacer, events);
+            beside.go_on(turn).unwrap();
+        }
+        let shown = format!("{:?}", beside.left().unwrap().unit.shown().window);
+        assert_ne!(shown, "None");
+        let places = ["DMHB", "DMVY", "DMPL"].map(|name| shown.find(name));
+        assert!(
+            places.iter().all(|place| place.is_some() == demo),
+            "{shown}"
+        );
+        assert!(places.is_sorted(), "{shown}");
+        // Its runway is too short for the setting that the crew begins with.
+        assert!(!shown.contains("DMRG"), "{shown}");
     }
 }

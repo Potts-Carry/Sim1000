@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 //! The waypoints of the demonstration, so that there is something to find, to fly to and to make a plan of. All of them
-//! are made up, and no name is that of a real place.
+//! are made up: a real place that is called the same has nothing to do with them.
 
 use std::ops::ControlFlow;
 
