@@ -15,7 +15,7 @@ use avionics_base::readings::{
 use avionics_base::time::Time;
 use avionics_plan::Here;
 
-use super::{FlightPlan, Phase};
+use super::FlightPlan;
 use crate::dead_reckoning::{Motion, Placed};
 use crate::navigation_source::Course;
 use crate::setup::North;
@@ -150,7 +150,7 @@ impl FlightPlan {
     }
 
     fn may_reckon(&self, at: LatLon) -> bool {
-        self.navigation.active().is_some() && self.phase_at(Some(at), None) == Some(Phase::Enroute)
+        self.is_between(at)
     }
 
     /// The course along the active leg from there, as a display shows it that counts from this north. The bar of

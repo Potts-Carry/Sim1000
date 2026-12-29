@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! When the place is reckoned, for how long, and what ends it.
 
+use super::super::scale::Coast;
 use super::*;
 use crate::flight_plan::tests::Change;
 
@@ -257,4 +258,20 @@ fn a_flight_that_is_taken_back_repeats_itself() {
     let (deck, last) = (after.deck, after.last);
     let (third, _) = record(Trip { deck, last, ..kept });
     assert!(first == third);
+}
+
+/// Over an ocean it begins too, and the phase stays.
+#[test]
+fn it_goes_on_over_an_ocean() {
+    // Nothing is asked of it twice at the same time.
+    let database: &'static dyn NavDb = Box::leak(Box::new(Coast::at(Ok(None))));
+    let mut trip = Trip::along(&[&two_points], 2, START);
+    trip.database = database;
+    trip.go(ONE_STEP);
+    let phase = |trip: &Trip| trip.course().map(|course| course.phase);
+    assert_eq!(phase(&trip), Placed::Measured(Some(Phase::Oceanic)));
+    trip.lose(Receiver::Empty);
+    trip.go_for(60);
+    assert!(trip.deck.is_reckoning());
+    assert_eq!(phase(&trip), Placed::Reckoned(Some(Phase::Oceanic)));
 }

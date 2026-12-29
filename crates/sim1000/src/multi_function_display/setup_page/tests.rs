@@ -30,6 +30,7 @@ fn page() -> SetupPage {
                 month: 2,
                 day: 16,
             }),
+            scale_nm: Some(2.0),
             ..Moment::default()
         },
         cursor: None,
@@ -99,6 +100,7 @@ fn each_line_has_its_label_and_its_value_and_only_what_can_be_changed_is_cyan() 
         (&DATA_BAR, 1, "Field 2DTK"),
         (&DATA_BAR, 2, "Field 3TRK"),
         (&DATA_BAR, 3, "Field 4ETE"),
+        (&COURSE, 1, "System CDI2.00NM"),
         (&COM, 0, "Channel Spacing25.0 kHz"),
     ] {
         assert_eq!(line(&seen, whole, number), (all.into(), String::new()));
@@ -113,6 +115,7 @@ fn each_line_has_its_label_and_its_value_and_only_what_can_be_changed_is_cyan() 
         &TRANSITION,
         &FLIGHT_DIRECTOR,
         &DATA_BAR,
+        &COURSE,
         &COM,
     ] {
         assert!(names.contains(&whole.name.to_owned()), "{}", whole.name);
@@ -204,6 +207,33 @@ fn it_has_lines_for_a_date_and_a_time_that_nobody_tells() {
     let seen = told(shown).remove(0);
     let said = [0, 1].map(|number| line(&seen, &TIME, number).0);
     assert_eq!(said, ["Date__-___-__", "Time__:__:__UTC"]);
+}
+
+/// [2: PFD-127]
+#[test]
+fn the_scale_of_the_course_has_what_is_allowed_and_what_there_is() {
+    let mut shown = page();
+    for (chosen, said) in [
+        (ScaleChoice::Automatic, "Auto"),
+        (ScaleChoice::Two, "2.00NM"),
+        (ScaleChoice::One, "1.00NM"),
+        (ScaleChoice::ThreeTenths, "0.30NM"),
+    ] {
+        shown.setup.scale = chosen;
+        let seen = told(shown).remove(0);
+        let all = format!("Format Allowed{said}");
+        assert_eq!(line(&seen, &COURSE, 0), (all, said.to_owned()));
+    }
+    for (scale_nm, said) in [
+        (Some(0.3), "System CDI0.30NM"),
+        (Some(1.625), "System CDI1.62NM"),
+        (Some(4.0), "System CDI4.00NM"),
+        (None, "System CDI_.__NM"),
+    ] {
+        shown.moment.scale_nm = scale_nm;
+        let seen = told(shown).remove(0);
+        assert_eq!(line(&seen, &COURSE, 1), (said.to_owned(), String::new()));
+    }
 }
 
 /// The arrow to the side to which a switch can be turned is green.

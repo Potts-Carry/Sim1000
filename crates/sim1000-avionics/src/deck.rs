@@ -272,7 +272,7 @@ impl Deck {
             self.go_without_flight_display(multi_function, hands);
         }
         let altitude = self.altitude(now, readings, flight);
-        self.counted.plan.follow(now, readings, altitude, database);
+        self.counted.fly(now, readings, altitude, database);
         self.counted.utility.step(&tick, readings, has_power);
         self.tuning.hear(now, readings, power);
         self.transponder.hear(now, readings);

@@ -78,6 +78,8 @@ pub struct Moment {
     pub time_of_day: Option<Duration>,
     /// The date at that time.
     pub date: Option<Date>,
+    /// The scale of the course from the satellites now: the deviation at the second dot, nautical miles.
+    pub scale_nm: Option<f64>,
 }
 
 impl Moment {
@@ -90,6 +92,7 @@ impl Moment {
             variation: variation(readings, now).valid().map(|east| east.0),
             time_of_day: utc.and_then(|utc| time.time_of_day(utc)),
             date: utc.and_then(|utc| time.date(&message, utc)),
+            scale_nm: counted.plan.full_nm(),
         }
     }
 }

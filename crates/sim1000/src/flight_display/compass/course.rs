@@ -93,6 +93,7 @@ pub(super) fn named(canvas: &mut Canvas<'_>, course: &Placed<Course>) {
         Phase::Departure => "DPRT",
         Phase::Terminal => "TERM",
         Phase::Enroute => "ENR",
+        Phase::Oceanic => "OCN",
         Phase::Approach(level) => match level {
             Approach::Lnav => "LNAV",
             Approach::LnavPlusV => "LNAV+V",
@@ -104,7 +105,9 @@ pub(super) fn named(canvas: &mut Canvas<'_>, course: &Placed<Course>) {
         },
         Phase::MissedApproach => "MAPR",
     });
-    if let Some(phase) = phase {
+    // In which form a scale stands there is assumed: that of the page on which it is chosen.
+    let chosen = course.chosen_nm.map(|nm| format!("{nm:.2}NM"));
+    if let Some(phase) = chosen.as_deref().or(phase) {
         canvas.text(PHASE_AT, NAME.coloured(by_place), phase);
     }
     if let Some(held) = course.held {

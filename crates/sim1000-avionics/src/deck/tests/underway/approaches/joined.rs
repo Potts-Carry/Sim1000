@@ -34,6 +34,22 @@ fn an_approach_that_is_joined_late_narrows_as_it_is_flown() {
     }
 }
 
+/// What the crew chooses for the scale has no part in that of an approach, and does not make it jump.
+///
+/// [2: PFD-290] [2: PFD-128 limit]
+#[test]
+fn another_choice_of_the_crew_leaves_the_scale_on_its_way() {
+    let mut flown = Approaching::new(ApproachGuidance::Lnav, 5.0);
+    flown.flight.says.track_deg = Some(50.0);
+    flown.assert_scale(-1.0, Phase::Terminal, 1.0);
+    flown.flight.says.track_deg = Some(40.0);
+    flown.assert_scale(-0.9, LNAV, 0.9);
+    let mut setup = *flown.flight.deck.setup();
+    setup.scale = ScaleChoice::ThreeTenths;
+    flown.flight.deck.take_setup(setup);
+    flown.assert_scale(-0.8, LNAV, 0.8);
+}
+
 /// A leg behind the final fix that is activated by hand lies on the final course, however far the aircraft is.
 ///
 /// [2: PFD-290] [2: PFD-266 limit]

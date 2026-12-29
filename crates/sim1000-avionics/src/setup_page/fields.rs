@@ -4,7 +4,8 @@
 
 use super::entry::{Entry, Shape};
 use crate::setup::{
-    North, PositionFormat, Setup, TemperatureUnit, TimeFormat, TimeSetting, Transition, Units,
+    North, PositionFormat, ScaleChoice, Setup, TemperatureUnit, TimeFormat, TimeSetting,
+    Transition, Units,
 };
 
 /// Where the cursor can stand, in the order of the large ring: down each column of boxes, from the left.
@@ -30,9 +31,11 @@ pub enum Field {
     LevelAlert,
     /// That flight level.
     TransitionLevel,
+    /// The scale of the course from the satellites.
+    Scale,
 }
 
-const FIELDS: [Field; 9] = [
+const FIELDS: [Field; 10] = [
     Field::TimeFormat,
     Field::TimeOffset,
     Field::Angle,
@@ -42,6 +45,7 @@ const FIELDS: [Field; 9] = [
     Field::TransitionAltitude,
     Field::LevelAlert,
     Field::TransitionLevel,
+    Field::Scale,
 ];
 
 const TIMES: [TimeFormat; 3] = [
@@ -51,6 +55,12 @@ const TIMES: [TimeFormat; 3] = [
 ];
 const NORTHS: [North; 2] = [North::Magnetic, North::True];
 const TEMPERATURES: [TemperatureUnit; 2] = [TemperatureUnit::Celsius, TemperatureUnit::Fahrenheit];
+const SCALES: [ScaleChoice; 4] = [
+    ScaleChoice::Automatic,
+    ScaleChoice::Two,
+    ScaleChoice::One,
+    ScaleChoice::ThreeTenths,
+];
 const POSITIONS: [PositionFormat; 2] = [PositionFormat::Minutes, PositionFormat::Seconds];
 
 /// Hours and minutes with a sign.
@@ -141,6 +151,7 @@ impl Field {
             units,
             time,
             transition,
+            scale,
         } = setup;
         match self {
             Self::TimeFormat => time.format = moved(&TIMES, time.format, clicks),
@@ -151,6 +162,7 @@ impl Field {
             Self::Position => units.position = moved(&POSITIONS, units.position, clicks),
             Self::AltitudeAlert => transition.altitude.is_on = clicks > 0,
             Self::LevelAlert => transition.level.is_on = clicks > 0,
+            Self::Scale => *scale = moved(&SCALES, *scale, clicks),
             Self::TimeOffset | Self::TransitionAltitude | Self::TransitionLevel => {}
         }
     }
@@ -166,6 +178,7 @@ impl Field {
                 },
             time: TimeSetting { format, offset_min },
             transition: Transition { altitude, level },
+            scale,
         } = *chosen;
         match self {
             Self::TimeFormat => to.time.format = format,
@@ -177,6 +190,7 @@ impl Field {
             Self::TransitionAltitude => to.transition.altitude.at = altitude.at,
             Self::LevelAlert => to.transition.level.is_on = level.is_on,
             Self::TransitionLevel => to.transition.level.at = level.at,
+            Self::Scale => to.scale = scale,
         }
     }
 

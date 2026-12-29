@@ -11,9 +11,10 @@ use core::num::NonZeroU8;
 use core::time::Duration;
 
 use avionics_base::cause::FaultKind;
+use avionics_base::navdata::NavDb;
 use avionics_base::readings::{
-    Battery, Celsius, Cylinder, Engine, Failure, Message, Quantity, Reading, Readings, State, Tank,
-    Told, UnitKind,
+    Battery, Celsius, Cylinder, Engine, Failure, Feet, Message, Quantity, Reading, Readings, State,
+    Tank, Told, UnitKind,
 };
 use avionics_base::time::Time;
 
@@ -156,6 +157,18 @@ impl Counted {
         self.setup = *setup;
         self.plan.clone_from(plan);
         self.crew = *crew;
+    }
+
+    /// Goes on along the plan, with the scale that the crew has chosen.
+    pub(crate) fn fly(
+        &mut self,
+        now: Time,
+        readings: &Readings<'_>,
+        altitude: Option<Feet>,
+        database: &dyn NavDb,
+    ) {
+        let by = (database, self.setup.scale);
+        self.plan.follow(now, readings, altitude, by);
     }
 
     /// Counts from the instant `last` to `now`.

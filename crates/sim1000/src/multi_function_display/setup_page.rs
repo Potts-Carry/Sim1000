@@ -7,12 +7,13 @@
 //! guide calls fixed is white here, though the figure has some of it in cyan.
 //!
 //! Not here yet: the boxes for the profiles of the crew, the alerts of airspaces, of the arrival and of the
-//! runway, the altimeter for heights above a field, the scale of the course and the airports that count as near.
-//! Their places are empty.
+//! runway, the altimeter for heights above a field, and the airports that count as near. Their places are empty.
 
 use avionics_base::calendar::Date;
 use sim_glass::{Canvas, LayerId, Rect};
-use sim1000_avionics::setup::{North, PositionFormat, TemperatureUnit, TimeFormat, Transition};
+use sim1000_avionics::setup::{
+    North, PositionFormat, ScaleChoice, TemperatureUnit, TimeFormat, Transition,
+};
 use sim1000_avionics::setup_page::{Field, Part, SetupPage};
 
 use super::named_box::GROUND;
@@ -54,6 +55,11 @@ const DATA_BAR: Box = Box {
     ends: [202.1, 334.6],
     name: "MFD Data Bar Fields",
 };
+const COURSE: Box = Box {
+    column: 2,
+    ends: [357.4, 429.2],
+    name: "GPS CDI",
+};
 const COM: Box = Box {
     column: 2,
     ends: [452.0, 494.7],
@@ -88,6 +94,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
     for (line, (label, name)) in (0..).zip(fields) {
         pen.fixed(DATA_BAR.line(line), label, &[(name, "")]);
     }
+    course(&mut pen, shown);
     pen.open(&COM);
     pen.fixed(COM.line(0), "Channel Spacing", &[("25.0 kHz", "")]);
 }
@@ -193,6 +200,21 @@ fn transition(pen: &mut Pen<'_, '_>, shown: Transition) {
     pen.switch(line, level.is_on, Field::LevelAlert);
     let hundreds = format!("FL{:03}", level.at);
     pen.number(line, "Level", (&hundreds, "", Field::TransitionLevel));
+}
+
+/// Draws the box with the scale of the course from the satellites: what may be, and what is.
+fn course(pen: &mut Pen<'_, '_>, shown: &SetupPage) {
+    pen.open(&COURSE);
+    let chosen = match shown.setup.scale {
+        ScaleChoice::Automatic => &[("Auto", "")],
+        ScaleChoice::Two => &[("2.00", "NM")],
+        ScaleChoice::One => &[("1.00", "NM")],
+        ScaleChoice::ThreeTenths => &[("0.30", "NM")],
+    };
+    pen.field(COURSE.line(0), "Format Allowed", (chosen, Field::Scale));
+    let now = shown.moment.scale_nm;
+    let now = now.map_or_else(|| "_.__".to_owned(), |nm| format!("{nm:.2}"));
+    pen.fixed(COURSE.line(1), "System CDI", &[(&now, "NM")]);
 }
 
 /// The two lines of the question whether to go back to what was set at first.

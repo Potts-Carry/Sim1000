@@ -6,14 +6,16 @@
 //! to the next one. That it outlives a loss of power is assumed: the guide says only that it can be saved
 //! under the name of a crew.
 //!
-//! Not here yet: the grids among the formats of a position, the scale of the course from the satellites, the
-//! altimeter that shows heights above a field, and everything on the second page.
+//! Not here yet: the grids among the formats of a position, the altimeter that shows heights above a field, and
+//! everything on the second page.
 
 mod north;
+mod scale;
 mod time;
 mod transition;
 
 pub use north::North;
+pub use scale::ScaleChoice;
 pub use time::{TimeFormat, TimeSetting};
 pub use transition::{Transition, TransitionAlert};
 
@@ -57,4 +59,6 @@ pub struct Setup {
     pub time: TimeSetting,
     /// Where the altimeter setting flashes.
     pub transition: Transition,
+    /// The scale of the course from the satellites.
+    pub scale: ScaleChoice,
 }

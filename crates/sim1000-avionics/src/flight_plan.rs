@@ -15,13 +15,16 @@ use avionics_plan::{
     PlanLeg, PlanRefusal, PlanRules, ProcedureAirport, TurnedAirway, UnitNumber,
 };
 
+use crate::setup::ScaleChoice;
 use crate::temperature_compensation::{DestinationAir, EnteredTemperature};
 
 mod approach;
 mod direct;
 pub(crate) mod held;
+mod ocean;
 pub(crate) mod phases;
 pub(crate) mod reckoned;
+mod scale;
 pub(crate) mod underway;
 
 use crate::dead_reckoning::DeadReckoning;
@@ -92,6 +95,10 @@ pub(crate) struct FlightPlan {
     pub(crate) turns: Turns,
     /// The scale of the deviation, once the plan has been flown.
     scale: Option<phases::CourseScale>,
+    /// The one that the crew has chosen.
+    chosen: ScaleChoice,
+    /// Whether airports are far away.
+    ocean: ocean::Ocean,
     /// The phase of the flight where its place was known last. None: it was never known on this leg.
     phase: Option<phases::Phase>,
     /// The aircraft at the last step. None without a place, or a direction in which it moves.
@@ -121,6 +128,8 @@ impl FlightPlan {
         variation: Variation::NOWHERE,
         turns: Turns::USUAL,
         scale: None,
+        chosen: ScaleChoice::Automatic,
+        ocean: ocean::Ocean::NONE,
         phase: Some(phases::Phase::Enroute),
         seen: None,
         selected: None,
