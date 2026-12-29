@@ -49,14 +49,17 @@ fn the_folder_that_the_user_names_is_the_one_that_counts() {
 
 /// The log warns of all but the first.
 #[test]
-fn an_edition_is_out_of_date_from_the_second_on_in_which_it_ends() {
+fn an_edition_is_in_force_from_the_second_in_which_it_begins_to_that_in_which_it_ends() {
     let ends = |expires_utc_s| Edition {
         holds: Holds::default(),
+        effective_utc_s: Some(500),
         expires_utc_s,
         ..Edition::default()
     };
     for (expires, at, wanted) in [
         (Some(1_000), 999, Trust::InForce),
+        (Some(1_000), 500, Trust::InForce),
+        (Some(1_000), 499, Trust::NotYet),
         (Some(1_000), 1_000, Trust::OutOfDate),
         (None, 999, Trust::Undated),
     ] {
