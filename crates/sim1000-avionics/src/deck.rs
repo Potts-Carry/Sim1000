@@ -397,7 +397,7 @@ impl Deck {
     /// sounds once is not told after an event. A host without sound leaves it.
     #[must_use]
     pub fn sounds(&self) -> Sounds {
-        if self.paused {
+        if self.paused || self.counted.utility.messages().system.is_mute() {
             return Sounds::default();
         }
         let flight = self.flight.unit.as_ref().filter(|_| self.is_fresh);

@@ -21,6 +21,10 @@ unused-allowed-license = "allow"
 # `LicenseRef-none` is no licence: it says that there is none. Only these crates may go without, and
 # check-licenses.sh takes them only from their own address at the pinned revision.
 exceptions = [
+    # Opens the serial port of a hardware display unit. The MPL holds for the files of this crate and for no
+    # other, with whatever licence our code goes out. Whoever gives out the program has to say where the source
+    # of these files is, changed or not: README.md does. They come unchanged from crates.io.
+    { crate = "serialport", allow = ["MPL-2.0"] },
     { crate = "indicate-alerts", allow = ["LicenseRef-none"] },
     { crate = "indicate-frames", allow = ["LicenseRef-none"] },
     { crate = "indicate-instrument-analog", allow = ["LicenseRef-none"] },

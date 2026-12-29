@@ -96,10 +96,12 @@ fn after(does: &[Does]) -> (bool, Option<State>) {
     let mut serving = Serving::new(nobody, [Black, Black], || {}).unwrap();
     let mut kept = Kept {
         hours: EngineHours::read_blocking(None).unwrap(),
+        setup: KeptSetup::read_blocking(None),
         waypoints: UserWaypoints::read_blocking(None).unwrap(),
     };
     let script = Script(does.to_vec(), &pane);
-    go_on_blocking(script, &mut serving, &mut kept, &pane, Pace::new(PICTURE)).unwrap();
+    let out = cabin(&pane, Speaker::default());
+    go_on_blocking(script, &mut serving, &mut kept, out, Pace::new(PICTURE)).unwrap();
     let beside = serving.beside();
     let heading = beside.left().map(|left| left.unit.shown().heading.state());
     (beside.is_paused(), heading)

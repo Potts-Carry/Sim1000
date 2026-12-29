@@ -3,13 +3,18 @@
 //! Which airports the crew wants among the nearest: 02177-03b#s5-3-nearest-airport.
 
 use avionics_base::navdata::{AirportCriteria, WantedSurface};
+use serde::{Deserialize, Serialize};
+
+use super::limits::{LONGEST_FT, at_most};
 
 /// What a runway of the airport must be.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct NearAirports {
     /// What it is made of.
     pub surface: WantedSurface,
     /// How long it is at least, in feet.
+    #[serde(deserialize_with = "at_most::<LONGEST_FT, _>")]
     pub runway_ft: u16,
 }
 

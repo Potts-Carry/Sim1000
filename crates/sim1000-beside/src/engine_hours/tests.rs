@@ -92,3 +92,18 @@ fn a_file_that_cannot_be_written_does_not_end_the_flight() {
     hours.go_on_blocking(HOUR + Duration::from_secs(60));
     assert!(file.exists());
 }
+
+/// A flight that is made up adds nothing to the age of a real engine.
+#[test]
+fn a_file_that_is_left_alone_is_read_and_never_written() {
+    let folder = Folder::new("left-alone");
+    let file = folder.file("engine");
+    std::fs::write(&file, "7200\n").unwrap();
+    let mut hours = EngineHours::read_blocking(Some(&file))
+        .unwrap()
+        .left_alone();
+    assert_eq!(hours.kept(), HOUR * 2);
+    hours.go_on_blocking(HOUR * 3);
+    hours.keep_blocking(HOUR * 4);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "7200\n");
+}

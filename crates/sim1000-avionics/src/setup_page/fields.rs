@@ -6,6 +6,7 @@ use super::entry::{Entry, Shape};
 use avionics_base::navdata::WantedSurface;
 
 use crate::data_bar::Item;
+use crate::setup::limits::{FARTHEST, HIGHEST_FT, HIGHEST_LEVEL, LONGEST_FT};
 use crate::setup::{
     DataBar, North, PositionFormat, QfeReference, ScaleChoice, Setup, TemperatureUnit, TimeFormat,
     TimeSetting, Transition, Units, elevation,
@@ -140,14 +141,6 @@ const ELEVATION: Shape = Shape {
     has_sign: true,
     largest: &[9, 9, 9, 9],
 };
-/// The highest of each, as high as an altitude can be selected. Basis: assumed.
-const HIGHEST_FT: u16 = 50_000;
-const HIGHEST_LEVEL: u16 = 500;
-/// The largest distance of the alert of the arrival, in tenths of a nautical mile.
-const FARTHEST: u16 = 999;
-
-/// The longest runway that an airport can be asked for.
-const LONGEST_FT: u16 = 25_000;
 
 /// So many clicks on from `is` among `all`, and not beyond the first and the last. Basis of the ends: assumed,
 /// as on the page with the timers.

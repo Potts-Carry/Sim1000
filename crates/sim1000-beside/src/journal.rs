@@ -44,7 +44,7 @@ impl Seen {
 type Page = (&'static str, &'static str, String, String);
 
 /// The names of what the engine strip does not know.
-fn lost(strip: &EngineStrip) -> String {
+pub(crate) fn lost(strip: &EngineStrip) -> String {
     let [left, right] = strip.fuel;
     let [main, essential] = strip.volts;
     let [battery, standby] = strip.amperes;

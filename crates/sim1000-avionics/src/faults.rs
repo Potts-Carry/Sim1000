@@ -7,6 +7,8 @@
 //! readings, and each has a message. What a fault takes from
 //! the crew is not known here: a radio that does not work any more says so in its readings.
 //!
+//! That the display has lost what the crew had set is one of them: whoever keeps it for the deck knows that.
+//!
 //! Not here yet: the faults of the databases and of what works with them, that a unit was replaced or a display has
 //! other software, the failures of the traffic and of the terrain voices, and that a key of a display is stuck.
 
@@ -15,6 +17,9 @@ mod reported;
 
 pub use list::{COUNT, all};
 pub(crate) use reported::reported;
+
+/// The head of the fault that what the crew had set is lost.
+pub const DATA_LOST: &str = "DATA LOST";
 
 /// A fault that a unit reports of itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,7 +51,8 @@ impl Faults {
     }
 
     /// Those of both.
-    pub(crate) fn and(self, others: Self) -> Self {
+    #[must_use]
+    pub fn and(self, others: Self) -> Self {
         let both = self.0.into_iter().zip(others.0);
         Self::from_each(both.map(|(one, other)| one || other))
     }

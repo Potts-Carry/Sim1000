@@ -59,12 +59,13 @@ impl Drop for Closes<'_> {
 /// Flies on a thread of its own, since a window has to be on the first.
 fn in_windows_blocking(arguments: Arguments, windows: &[Display]) -> Result<(), Box<dyn Error>> {
     let pane = Pane::new(windows);
+    let (fills, lone) = (arguments.full_screen, arguments.of_a_lone_unit());
     std::thread::scope(|scope| {
         let flight = scope.spawn(|| {
             let _closes = Closes(&pane);
             fly_blocking(arguments, Card::both_blocking(), &pane)
         });
-        let shown = window::show_blocking(&pane, windows);
+        let shown = window::show_blocking(&pane, windows, fills, lone);
         pane.close();
         flight.join().map_err(|_| "the flight broke off")??;
         Ok(shown?)

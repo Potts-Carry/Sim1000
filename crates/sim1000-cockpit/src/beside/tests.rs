@@ -15,6 +15,7 @@ mod flight_reset;
 mod held;
 mod new_flight;
 mod radios;
+mod sounds;
 mod stack;
 
 /// One heading, measured at one moment.

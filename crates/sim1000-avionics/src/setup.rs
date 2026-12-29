@@ -3,13 +3,14 @@
 //! What the crew has set on the pages `Aux - System Setup`, for both displays.
 //!
 //! It is plain data. The deck keeps it whichever display has power, and whoever runs the deck can hand it
-//! to the next one. That it outlives a loss of power is assumed: the guide says only that it can be saved
-//! under the name of a crew.
+//! to the next one, or write it down for the next flight. That it outlives a loss of power is assumed: the guide
+//! says only that it can be saved under the name of a crew.
 //!
 //! Not here yet: the grids among the formats of a position, and everything on the second page.
 
 mod arrival;
 mod data_bar;
+pub(crate) mod limits;
 mod near_airports;
 mod north;
 mod qfe;
@@ -27,8 +28,10 @@ pub use scale::ScaleChoice;
 pub use time::{TimeFormat, TimeSetting};
 pub use transition::{Transition, TransitionAlert};
 
+use serde::{Deserialize, Serialize};
+
 /// The unit of the temperatures on the flight display. Those of the engine have their own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum TemperatureUnit {
     /// Degrees Celsius.
     #[default]
@@ -38,7 +41,7 @@ pub enum TemperatureUnit {
 }
 
 /// How a position is written.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum PositionFormat {
     /// Degrees, minutes and hundredths of a minute.
     #[default]
@@ -48,7 +51,8 @@ pub enum PositionFormat {
 }
 
 /// The units in which the displays show what they know.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Units {
     /// The north from which directions are counted.
     pub north: North,
@@ -59,7 +63,8 @@ pub struct Units {
 }
 
 /// Everything that is set. The default is what the pages go back to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Setup {
     /// The units of both displays.
     pub units: Units,
@@ -75,6 +80,8 @@ pub struct Setup {
     pub scale: ScaleChoice,
     /// Which airports are among the nearest.
     pub near_airports: NearAirports,
-    /// The altimeter for heights above a field. This alone goes with the altimeter setting and not with the rest.
+    /// The altimeter for heights above a field. This alone goes with the altimeter setting and not with the rest,
+    /// so it is not written down.
+    #[serde(skip)]
     pub qfe: Qfe,
 }

@@ -20,7 +20,7 @@ use crate::seen::of_scene;
 /// [2: ANN-238, ANN-239, ANN-240, ANN-244, ANN-245, ANN-246, ANN-247, ANN-248, ANN-249, ANN-250]
 /// [2: ANN-251, ANN-252, ANN-257, ANN-258, ANN-260, ANN-267, ANN-276, ANN-277, ANN-288, ANN-290]
 /// [2: ANN-291, ANN-292, ANN-293, ANN-294, ANN-296, ANN-297, ANN-298, ANN-299, ANN-301, ANN-303]
-/// [2: ANN-304]
+/// [2: ANN-304, ANN-109]
 #[test]
 fn each_fault_that_a_unit_reports_has_its_words_in_the_window() {
     const ALERTS: Act = Act::Softkey(12);

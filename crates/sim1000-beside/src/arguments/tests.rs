@@ -44,7 +44,13 @@ fn metric_is_enabled_only_when_asked_for() {
 }
 
 #[test]
-fn the_files_of_the_engine_and_the_waypoints_can_be_named() {
+fn it_sounds_unless_it_is_told_not_to() {
+    assert!(!read("--window").unwrap().silent);
+    assert!(read("--silent --window").unwrap().silent);
+}
+
+#[test]
+fn the_files_and_the_folder_for_what_is_kept_can_be_named() {
     assert_eq!(read("--window").unwrap().engine_hours, None);
     let read = read("--engine-hours engine.txt --window").unwrap();
     assert_eq!(read.engine_hours, Some("engine.txt".into()));
@@ -52,7 +58,9 @@ fn the_files_of_the_engine_and_the_waypoints_can_be_named() {
     assert_eq!(read.user_waypoints, None);
     let read = self::read("--user-waypoints points.txt").unwrap();
     assert_eq!(read.user_waypoints, Some("points.txt".into()));
-    assert_eq!(read.engine_hours, None);
+    assert_eq!((read.engine_hours, read.memory), (None, None));
+    let read = self::read("--memory deck --window").unwrap();
+    assert_eq!(read.memory, Some("deck".into()));
 }
 
 #[test]
@@ -98,4 +106,25 @@ fn what_is_not_understood_is_refused() {
         read("--msfs"),
         Err(UsageError::Unknown("--msfs".to_owned()))
     );
+}
+
+#[test]
+fn a_demonstration_on_hardware_units_can_be_asked_for() {
+    let nothing = read("--window").unwrap();
+    assert_eq!((nothing.demo, nothing.full_screen), (false, false));
+    assert_eq!(nothing.panels, None);
+    let any = read("--demo --window --full-screen --panels").unwrap();
+    assert_eq!((any.demo, any.full_screen), (true, true));
+    assert_eq!(any.panels, Some(PanelPorts::default()));
+    // To name a unit is to want it.
+    let named = read("--panel-right COM4 --panel-left /dev/cu.a").unwrap();
+    let ports = PanelPorts {
+        left: Some("/dev/cu.a".to_owned()),
+        right: Some("COM4".to_owned()),
+    };
+    assert_eq!(named.panels, Some(ports));
+    for line in ["--panel-left", "--panel-right --window"] {
+        let option = line.split_whitespace().next().unwrap().to_owned();
+        assert_eq!(read(line), Err(UsageError::Port(option)));
+    }
 }

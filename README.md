@@ -4,6 +4,15 @@
 
 A flight deck on the [shared avionics core](https://github.com/luofang34/avionics-core): two displays, their controls and the autopilot of a light single-engine aircraft.
 
+## Show it without a simulator, on hardware display units
+
+```sh
+cargo build --locked --release -p sim1000-beside -p panel-serial
+target/release/sim1000 --demo --window --window-right
+```
+
+`--demo` flies a made-up flight, so no simulator is needed. With `--panels` the keys and knobs of hardware display units on USB work the deck, there and beside X-Plane; press any key first on the unit that is to be on the left. The keys of the autopilot, PROC, the stick, the two volume knobs and the audio panel do nothing on this deck yet. With `--full-screen` each display fills the screen of its unit. One unit alone shows either display: `--window` or `--window-right`. `target/release/panel-keys` writes down what a unit sends and which of the known keys have not come; it opens only units that it knows by their USB numbers, or the port that `--port` names, and never writes to one. **The names of the keys were taken from programs of others and have not been checked on a unit yet.**
+
 ## Fly it beside X-Plane
 
 ```bash
@@ -11,7 +20,7 @@ cargo build --locked --release -p sim1000-beside
 target/release/sim1000 --window
 ```
 
-`--release` matters: without it the program draws only about a third of the pictures. It flies beside an X-Plane on the same computer, in any order of starting. `--window` shows the display on the left in a window, `--window-right` the one on the right. In the cockpit of X-Plane they are shown by the plugin of the shared core, `cockpit-xplane-plugin`, once that is installed and has a line for each of them. With `--engine-hours FILE` the hours of the engine go on from one flight to the next, and with `--user-waypoints FILE` the waypoints that the crew has made. `target/release/sim1000 --help` has the rest.
+`--release` matters: without it the program draws only about a third of the pictures. It flies beside an X-Plane on the same computer, in any order of starting. `--window` shows the display on the left in a window, `--window-right` the one on the right. In the cockpit of X-Plane they are shown by the plugin of the shared core, `cockpit-xplane-plugin`, once that is installed and has a line for each of them. With `--engine-hours FILE` the hours of the engine go on from one flight to the next, with `--user-waypoints FILE` the waypoints that the crew has made, and with `--memory FOLDER` what the crew has set on the setup page. The chimes and the voice of the deck come from this program, unless it has `--silent`. `target/release/sim1000 --help` has the rest.
 
 The tuning knobs and the transfer keys of both displays set the active and standby frequencies of X-Plane's COM and NAV radios. The softkeys of the transponder set its code and its mode, and have it identify the aircraft. The program writes nothing else to X-Plane, and that only when a hand moves one of them.
 
@@ -33,3 +42,5 @@ It needs stable Rust with the target `thumbv7em-none-eabihf`, `cargo-deny`, `car
 ## Licence
 
 Copyright (C) 2026 Fang Luo. AGPL-3.0-or-later, see `LICENSE`.
+
+`sim1000` and `panel-keys` contain the crate `serialport`, unchanged and under the MPL-2.0. Its source is at <https://crates.io/crates/serialport>.
