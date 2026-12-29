@@ -15,8 +15,7 @@ use avionics_base::readings::Readings;
 use avionics_base::step::{Events, Pacer};
 use avionics_base::time::STEP;
 use avionics_base::transponder::Squawk;
-use avionics_base::tuning::Tune;
-use sim1000_avionics::tuning::Listen;
+use avionics_base::tuning::{Listen, Tune};
 use sim1000_cockpit::{Database, Observation, Turn};
 
 use self::flight::Flight;

@@ -8,7 +8,7 @@ use avionics_base::readings::{self, Message, Range, Reading, Readings, UnitKind,
 use avionics_base::step::{Event, Events, HandedOver, Pacer, Steps};
 use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
-use avionics_base::tuning::Tune;
+use avionics_base::tuning::{Listen, Tune};
 use cockpit_link::Power;
 use sim1000_avionics::chimes::{Chime, Sounds};
 use sim1000_avionics::deck::{Deck, DeckError, Hand, Running, Screen};
@@ -18,7 +18,7 @@ use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
 use sim1000_avionics::setup::Setup;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::stored_plans::StoredPlans;
-use sim1000_avionics::tuning::{self, Listen};
+use sim1000_avionics::tuning;
 use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_points::UserPoints;
 

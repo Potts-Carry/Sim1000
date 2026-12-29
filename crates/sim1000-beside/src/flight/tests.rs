@@ -8,6 +8,7 @@ mod panels;
 mod setup;
 mod sounds;
 mod transponder;
+mod volume;
 mod waypoints;
 mod written;
 

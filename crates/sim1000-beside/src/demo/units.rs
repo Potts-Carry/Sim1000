@@ -14,8 +14,7 @@ use avionics_base::readings::{
 };
 use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
-use avionics_base::tuning::Tune;
-use sim1000_avionics::tuning::Listen;
+use avionics_base::tuning::{Listen, Tune};
 use sim1000_cockpit::{NOMINAL_V, variation};
 
 use self::radios::Radios;

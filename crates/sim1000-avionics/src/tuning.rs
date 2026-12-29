@@ -16,9 +16,7 @@ use core::time::Duration;
 use avionics_base::memory::Ident;
 use avionics_base::readings::{Kilohertz, Radio, Readings, Unit, UnitKind};
 use avionics_base::time::Time;
-use avionics_base::tuning::{Channels, Tune};
-
-pub use listening::Listen;
+use avionics_base::tuning::{Channels, Listen, Tune};
 
 use self::listening::Listening;
 use crate::load_frequency::{LoadWindow, Place};

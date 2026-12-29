@@ -12,6 +12,8 @@ fn in_words(path: &str) -> &'static str {
         Some("transponder_code") => "its code",
         Some("transponder_mode") => "its mode",
         Some(field) if field.contains("frequency_hz") => "the frequencies",
+        Some(field) if field.starts_with("audio_volume") => "the volume",
+        Some(field) if field.starts_with("audio_selection") => "the letters",
         _ if path == "sim/transponder/transponder_ident" => "identify the aircraft",
         _ => panic!("the help does not say that {path} is written"),
     }
@@ -44,6 +46,8 @@ fn hands() -> Vec<Act> {
             tuning::Hand::Push(kind),
             tuning::Hand::Press(kind),
             tuning::Hand::Release(kind),
+            tuning::Hand::Volume(kind, 1),
+            tuning::Hand::PushVolume(kind),
         ]
     });
     let softkeys = [8, 3, 5, 7, 9].into_iter().chain(1..=12);
@@ -91,6 +95,8 @@ fn the_help_says_what_is_written_to_x_plane() {
     });
     let known = [
         "the frequencies",
+        "the volume",
+        "the letters",
         "its code",
         "its mode",
         "identify the aircraft",

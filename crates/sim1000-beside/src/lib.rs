@@ -6,9 +6,10 @@
 //! The simulator says over one link what the sensors measure. Over another the deck waits for the plugin
 //! in its cockpit, which shows the pictures and tells what the crew does. Nothing listens to the network.
 //!
-//! Two things are written to the simulator: the active and the standby frequency of its four radios, and the
-//! code and the mode of its transponder, with the command to identify. The deck asks for that when a hand
-//! turns a tuning knob, presses a transfer key or works the softkeys of the transponder, and never else.
+//! Two things are written to the simulator: what its four radios are set to, which is the active and the standby
+//! frequency, the volume and whether the letters of a station are heard, and the code and the mode of its
+//! transponder, with the command to identify. The deck asks for that when a hand turns a knob for tuning or for the
+//! volume, presses that or a transfer key, or works the softkeys of the transponder, and never else.
 
 pub mod arguments;
 mod card;
