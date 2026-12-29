@@ -197,3 +197,16 @@ fn with_both_dark_the_setting_is_forgotten() {
     step(&mut flight, Some(2_600.0), BOTH, &[]);
     assert_eq!(shown(&flight), inches(2_992));
 }
+
+/// [2: ADD-286]
+#[test]
+fn switching_the_power_off_erases_the_active_flight_plan() {
+    let mut flight = climbs();
+    step(&mut flight, Some(2_000.0), BOTH, &[]);
+    assert!(!flight.deck.navigation().plan().legs().is_empty());
+    for power in [NEITHER, BOTH, BOTH] {
+        step(&mut flight, Some(2_000.0), power, &[]);
+    }
+    assert!(flight.deck.navigation().plan().legs().is_empty());
+    assert_eq!(flight.deck.navigation().active_place(), None);
+}
