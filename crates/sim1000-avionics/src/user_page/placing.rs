@@ -201,12 +201,17 @@ impl Work {
         true
     }
 
-    /// Puts the waypoint where the fields have it, if they have a place.
+    /// Puts the waypoint where the fields have it, if they have a place. One that is flown to stays where it is, and
+    /// can be told in another way.
     fn settle(&mut self, form: &Form, point: UserPoint, around: &mut Around<'_>) {
         match form.settled(around.variation()) {
             Ok(None) => {}
             Ok(Some((reference, at))) => {
-                around.points.replace(point.moved(reference, at));
+                if at != point.at && around.active().has_own(point.ident) {
+                    self.fault = Some(UserFault::Flown);
+                } else {
+                    around.points.replace(point.moved(reference, at));
+                }
                 self.changing = None;
             }
             Err(why) => self.fault = Some(why.into()),

@@ -400,7 +400,7 @@ fn a_list_that_is_put_away_is_not_drawn() {
     );
 }
 
-/// [2: WPT-104] [2: WPT-121] [2: WPT-124]
+/// [2: WPT-104] [2: WPT-121] [2: WPT-124] [2: WPT-135]
 #[test]
 fn a_fault_stands_over_the_page_without_answers() {
     for (fault, first, second) in [
@@ -424,6 +424,11 @@ fn a_fault_stands_over_the_page_without_answers() {
             UserFault::NoCrossing,
             "The radials do not cross.",
             "The waypoint is not moved.",
+        ),
+        (
+            UserFault::Flown,
+            "Waypoint is in the flight plan",
+            "and cannot be moved or renamed.",
         ),
         (
             UserFault::NoVariation,

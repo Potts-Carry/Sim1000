@@ -6,7 +6,7 @@ use super::*;
 
 const NEW: &str = "Create New User Waypoint";
 const RENAME: &str = "Rename User Waypoint";
-const PRESENT: &str = "Use Present Position";
+pub(super) const PRESENT: &str = "Use Present Position";
 const AUTO: &str = "Auto Comment";
 
 impl Crew {

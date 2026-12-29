@@ -10,7 +10,7 @@ use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 
 use super::confirmed::Naming;
-use super::{Field, Question, Work, WorkField};
+use super::{Field, Question, UserFault, Work, WorkField};
 use crate::around::Around;
 use crate::softkeys::levels::Row;
 use crate::user_points::{Reference, UserPoint, UserPoints, nearest};
@@ -72,11 +72,14 @@ impl Work {
     }
 
     /// Does it. The entry of a new name begins empty, that of another one with the name that is there, and what was
-    /// entered goes. Basis of all three: assumed.
+    /// entered goes. One that is flown to keeps its name and its place, and the crew is told so. Basis of all: assumed.
     pub(crate) fn take(&mut self, offer: Offer, around: &mut Around<'_>) {
         self.drop_unconfirmed();
         match offer {
             Offer::Create => self.begin_name(None, Naming::Make),
+            Offer::Rename(ident) | Offer::Move(ident, _) if around.active().has_own(ident) => {
+                self.fault = Some(UserFault::Flown);
+            }
             Offer::Rename(ident) => {
                 self.chosen = Some(ident);
                 self.begin_name(Some(ident), Naming::Rename(ident));

@@ -71,6 +71,8 @@ pub enum UserFault {
     NoCrossing,
     /// Nobody knows where magnetic north is at the waypoint from which its place is told.
     NoVariation,
+    /// It is in the active flight plan or flown to, which would not follow it.
+    Flown,
 }
 
 /// The cursor of the page, and what is done with it.

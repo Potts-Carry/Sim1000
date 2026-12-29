@@ -100,6 +100,11 @@ impl Work {
                 }
                 return;
             }
+            // The other display may have put it in the plan while the question stood.
+            Question::Rename { from, .. } if around.active().has_own(from) => {
+                self.fault = Some(UserFault::Flown);
+                return;
+            }
             Question::Rename { from, to } => {
                 let renamed = around.points.rename(from, to);
                 self.name(to, renamed);

@@ -279,6 +279,10 @@ pub(super) fn fault_words(fault: UserFault) -> [&'static str; 2] {
         ],
         UserFault::Itself => ["A waypoint cannot be", "its own reference."],
         UserFault::NoCrossing => ["The radials do not cross.", "The waypoint is not moved."],
+        UserFault::Flown => [
+            "Waypoint is in the flight plan",
+            "and cannot be moved or renamed.",
+        ],
         UserFault::NoVariation => [
             "Magnetic variation is not known.",
             "The waypoint is not changed.",

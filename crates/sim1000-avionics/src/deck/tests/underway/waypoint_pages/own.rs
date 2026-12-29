@@ -15,6 +15,7 @@ use crate::waypoint::tests::few;
 mod commented;
 mod edited;
 mod entered;
+mod flown;
 mod limits;
 mod looked_for;
 
