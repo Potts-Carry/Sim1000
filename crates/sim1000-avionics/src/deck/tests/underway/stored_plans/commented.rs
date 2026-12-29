@@ -4,14 +4,14 @@
 
 use std::format;
 
+use super::changed::{A, EDIT, NEW, NEW_POINT};
 use super::*;
 use crate::plan_comment::{CommentEntry, LETTERS};
 
-const EDIT: Act = Act::Softkey(7);
 /// From the active leg, or from the line for a new waypoint, to the name of the plan.
-const UP: Act = Act::LargeFms(-20);
+pub(super) const UP: Act = Act::LargeFms(-20);
 /// Writes "GO" over what is there.
-const GO: [Act; 5] = [
+pub(super) const GO: [Act; 5] = [
     Act::SmallFms(1),
     Act::SmallFms(7),
     Act::LargeFms(1),
@@ -21,7 +21,7 @@ const GO: [Act; 5] = [
 
 impl Flight {
     /// The name on this display with the cursor there, if it stands there.
-    fn named(&self, on: Display) -> (String, Option<Option<CommentEntry>>) {
+    pub(super) fn named(&self, on: Display) -> (String, Option<Option<CommentEntry>>) {
         let (name, cursor) = match on {
             Display::Flight => (self.left().name, self.left().on_name),
             Display::MultiFunction => {
@@ -88,7 +88,7 @@ fn the_crew_writes_about_a_stored_plan() {
     assert_eq!(flight.named(OTHER_SIDE), (String::new(), Some(None)));
     flight.set_up(&GO);
     assert_eq!(flight.named(OTHER_SIDE), ("GO".to_owned(), Some(None)));
-    flight.set_up(&[Act::PushFms]);
+    flight.set_up(&[Act::PushFms, Act::PushFms]);
     assert_eq!(flight.comments(), ["", "GO", ""]);
     // A copy has it too, and so has the active plan that takes the place of the other.
     flight.set_up(&[Act::Softkey(8), Act::Enter]);
@@ -106,7 +106,7 @@ fn the_crew_writes_about_a_stored_plan() {
     ];
     flight.set_up(&clear);
     assert_eq!(flight.named(OTHER_SIDE).0, "");
-    flight.set_up(&[Act::PushFms]);
+    flight.set_up(&[Act::PushFms, Act::PushFms]);
     assert_eq!(flight.comments(), ["", "", "", "GO"]);
 }
 
@@ -121,9 +121,13 @@ fn a_comment_that_is_not_confirmed_is_lost() {
             flight.work_on(on, &[Act::SmallFms(1), Act::SmallFms(1), refuse]);
             flight.work_on(on, &[Act::ClearReleased]);
             assert_eq!(flight.deck.counted.plan.comment().as_str(), "GO");
-            // The window of the flight display goes with its cursor.
-            if refuse != Act::PushFms {
-                assert_eq!(flight.named(on), ("GO".to_owned(), Some(None)));
+            let (comment, cursor) = flight.named(on);
+            assert_eq!(comment, "GO");
+            match (on, refuse) {
+                // The cursor of the page goes too. That of the window has nothing to do with the push.
+                (OTHER_SIDE, Act::PushFms) => assert_eq!(cursor, None),
+                (_, Act::PushFms) => assert!(cursor.flatten().is_some()),
+                _ => assert_eq!(cursor, Some(None)),
             }
         }
     }
@@ -140,8 +144,24 @@ fn a_comment_has_twenty_five_letters_and_blanks_between_them() {
     flight.set_up(&[Act::SmallFms(3), Act::Enter]);
     let written = format!("A 9{}C", " ".repeat(21));
     assert_eq!(flight.named(OTHER_SIDE).0, written);
-    flight.set_up(&[Act::PushFms]);
+    flight.set_up(&[Act::PushFms, Act::PushFms]);
     assert_eq!(flight.comments()[0], written);
+}
+
+/// A blank plan has no name in the list, and shows what is written about it all the same.
+///
+/// [2: FPL-219 limit]
+#[test]
+fn the_comment_on_a_blank_plan_is_there_before_its_first_point() {
+    let mut flight = with_three().with_own();
+    flight.set_up(&[NEW, Act::LargeFms(1)]);
+    flight.set_up(&GO);
+    assert_eq!(flight.named(OTHER_SIDE), ("GO".to_owned(), Some(None)));
+    assert_eq!(flight.stored.used(), 3);
+    flight.set_up(&[NEW_POINT, Act::SmallFms(A), Act::Enter]);
+    assert_eq!(flight.named(OTHER_SIDE).0, "GO");
+    flight.set_up(&[Act::PushFms, Act::PushFms]);
+    assert_eq!(flight.comments(), ["", "", "", "GO"]);
 }
 
 /// The other display learns of it as of every change.

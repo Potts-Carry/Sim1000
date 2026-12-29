@@ -208,12 +208,17 @@ impl Flight {
     /// Takes a step in which this is done on `on`.
     fn work_on(&mut self, on: Display, acts: &[Act]) {
         let hands: Vec<_> = acts.iter().map(|act| Hand { on, act: *act }).collect();
+        self.give(&hands);
+    }
+
+    /// Takes a step in which this is done, whichever display it is on.
+    fn give(&mut self, hands: &[Hand]) {
         self.now = self.now.after(STEP);
         let (now, deck, last) = (self.now, &mut self.deck, self.events.last());
         let stored = Some(&mut *self.stored);
         self.says.hand(self.at, now, |readings| {
             let handed = HandedOver::new(last, readings);
-            deck.step_with(now, handed, &hands, &EmptyNavDb, stored)
+            deck.step_with(now, handed, hands, &EmptyNavDb, stored)
                 .unwrap();
         });
     }

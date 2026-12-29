@@ -52,7 +52,7 @@ impl PlanName {
 pub struct PlanInfo {
     /// Where it begins and ends, as in its [name](PlanName::ends).
     pub ends: [Option<Ident>; 2],
-    /// How long the way along it is, in nautical miles. None where that is not known of every leg.
+    /// How long the way along its waypoints is, in nautical miles. None where the plan cannot be read.
     pub nm: Option<f64>,
 }
 
@@ -84,7 +84,7 @@ struct Opened {
     place: usize,
     /// It is stored there. A blank one is not until it has a point.
     is_there: bool,
-    /// How often one was opened.
+    /// How often one was opened, or deleted while it was.
     number: u32,
     /// Up to which of its changes it is stored.
     written: u32,
@@ -156,7 +156,7 @@ impl StoredPlans {
         let mut catalogue = Catalogue::on(&mut self.shelf, &mut self.lent);
         let opened = catalogue.open(place, &mut self.plan, &mut numbers);
         let way = self.plan.distance(self.plan.to_landing());
-        let nm = opened.ok().filter(|()| way.is_whole).map(|()| way.nm);
+        let nm = opened.ok().map(|()| way.nm);
         Some(PlanInfo { ends, nm })
     }
 
@@ -198,10 +198,15 @@ impl StoredPlans {
         Ok(place)
     }
 
-    /// Deletes the plan at `place`. The others keep their places.
+    /// Deletes the plan at `place`. The others keep their places. If it is opened that ends too: a flight that is
+    /// taken back would store it again, at a place that another plan can have by then.
     pub(crate) fn delete(&mut self, place: usize) -> Result<(), StoredFault> {
         Catalogue::on(&mut self.shelf, &mut self.lent).remove(place)?;
         self.note(place, None);
+        if self.opened.is_there && self.opened.place == place {
+            self.opened.is_there = false;
+            self.opened.number = self.opened.number.wrapping_add(1);
+        }
         Ok(())
     }
 
@@ -233,17 +238,18 @@ impl StoredPlans {
         Ok(opened.number)
     }
 
-    /// The plan that was opened with this `number`. None: another one was opened since.
+    /// The plan that was opened with this `number`. None: another one was opened since, or it was deleted.
     pub(crate) fn opened(&mut self, number: u32) -> Option<&mut FlightPlan> {
         (self.opened.number == number).then_some(&mut self.opened.plan)
     }
 
-    /// Its place, and what it is called there. A blank one has no name.
-    pub(crate) fn opened_at(&self) -> (usize, Option<&PlanName>) {
+    /// The place of that plan, and what it is called there. A blank one is not there yet and has no name.
+    pub(crate) fn opened_at(&self, number: u32) -> Option<(usize, Option<&PlanName>)> {
         let Opened {
             place, is_there, ..
         } = self.opened;
-        (place, self.name(place).filter(|_| is_there))
+        let name = self.name(place).filter(|_| is_there);
+        (self.opened.number == number).then_some((place, name))
     }
 
     /// Stores what the crew has changed in it. Without a point it has no place any more, and a blank one goes to the
@@ -257,6 +263,7 @@ impl StoredPlans {
         let place = self.opened.place;
         let is_blank = self.opened.plan.navigation().plan().legs().is_empty();
         if is_blank && self.opened.is_there {
+            // The crew goes on with it as with a blank one.
             self.opened.is_there = false;
             return self.delete(place);
         }

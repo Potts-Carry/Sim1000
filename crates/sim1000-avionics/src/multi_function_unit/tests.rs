@@ -11,6 +11,7 @@ use avionics_base::time::STEP;
 
 use super::*;
 use crate::data_bar::Says;
+use crate::engine_strip::StripPage;
 use crate::menu::Menu;
 use crate::multi_function_display::PageNames;
 use crate::pages::pages;

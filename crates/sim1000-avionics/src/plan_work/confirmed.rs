@@ -29,10 +29,11 @@ impl PlanWork {
             }
             return;
         }
-        // The other display may have been first in this step.
-        self.lose_entry(around.plan.navigation());
+        // The other display may have been first in this step, and the crew has not seen yet what it would confirm.
+        if self.step != Step::Nothing && self.notice(around.plan) {
+            return;
+        }
         if self.renew(around.index()) {
-            // The crew has not seen yet what it would confirm.
             return;
         }
         let spot = self.spot(around.plan.navigation());
@@ -126,7 +127,7 @@ impl PlanWork {
         }
         around.recent.remember(*waypoint);
         let navigation = around.plan.navigation();
-        if around.is_flown
+        if around.is_flown()
             && let [_, second] = navigation.plan().legs()
             && navigation.active().is_none()
         {

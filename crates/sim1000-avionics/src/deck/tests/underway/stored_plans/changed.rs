@@ -10,29 +10,29 @@ use crate::plan_list::Point;
 use crate::stored_plans::StoredFault;
 use crate::user_points::UserPoints;
 
-const NEW: Act = Act::Softkey(4);
-const NEW_POINT: Act = Act::Softkey(4);
-const EDIT: Act = Act::Softkey(7);
-const ACTIVATE: Act = Act::Softkey(10);
+pub(super) const NEW: Act = Act::Softkey(4);
+pub(super) const NEW_POINT: Act = Act::Softkey(4);
+pub(super) const EDIT: Act = Act::Softkey(7);
+pub(super) const ACTIVATE: Act = Act::Softkey(10);
 
 /// Where the cursor stands on the page.
 #[derive(Debug, PartialEq, Eq)]
-enum Stood {
+pub(super) enum Stood {
     Number,
     Name,
     Line(usize),
 }
 
 /// Clicks of the small ring from a blank to these letters.
-const A: i8 = 1;
-const B: i8 = 2;
+pub(super) const A: i8 = 1;
+pub(super) const B: i8 = 2;
 
 impl Flight {
-    fn stored_page(&self) -> StoredPage {
+    pub(super) fn stored_page(&self) -> StoredPage {
         self.right().stored.unwrap()
     }
 
-    fn stands(&self) -> Stood {
+    pub(super) fn stands(&self) -> Stood {
         let list = self.right().plan.unwrap();
         match (list.on_name, list.cursor) {
             (Some(_), _) => Stood::Name,
@@ -41,12 +41,12 @@ impl Flight {
         }
     }
 
-    fn title(&self) -> &'static str {
+    pub(super) fn title(&self) -> &'static str {
         self.right().title
     }
 
     /// The points on the page, and what stands beside each.
-    fn points(&self) -> Vec<Point> {
+    pub(super) fn points(&self) -> Vec<Point> {
         let lines = self.right().plan.unwrap().lines;
         let points = lines.into_iter().filter_map(|line| match line? {
             Line::Point(point) => Some(point),
@@ -55,7 +55,7 @@ impl Flight {
         points.collect()
     }
 
-    fn idents(&self) -> Vec<String> {
+    pub(super) fn idents(&self) -> Vec<String> {
         let points = self.points().into_iter();
         points
             .map(|point| point.ident.unwrap().as_str().to_owned())
@@ -63,7 +63,7 @@ impl Flight {
     }
 
     /// What is stored at this place, by the names of its points.
-    fn lies(&self, place: usize) -> Vec<String> {
+    pub(super) fn lies(&self, place: usize) -> Vec<String> {
         let plan = self.stored.on_the_shelf(place);
         let legs = plan.legs.items().iter();
         legs.map(|leg| leg.point.ident.as_str().to_owned())
@@ -71,13 +71,13 @@ impl Flight {
     }
 
     /// Enters the waypoint of the crew that so many clicks lead to.
-    fn enter(&mut self, letter: i8) {
+    pub(super) fn enter(&mut self, letter: i8) {
         self.set_up(&[Act::SmallFms(1), Act::SmallFms(letter), Act::Enter]);
         assert_eq!(self.window(OTHER_SIDE), None);
     }
 
     /// The crew has a waypoint A, and B a degree to the north of it.
-    fn with_own(mut self) -> Self {
+    pub(super) fn with_own(mut self) -> Self {
         let mut points = UserPoints::default();
         for (name, north) in [("A", 1.0), ("B", 2.0)] {
             assert!(points.make(Ident::new(name).unwrap(), LatLon::new(north, 0.0)));
@@ -128,8 +128,8 @@ fn a_new_plan_is_made_at_the_first_empty_place() {
                 .iter()
                 .all(|point| point.stands != Stands::Active)
         );
-        // A push leads back to the list, with the cursor on it.
-        flight.set_up(&[Act::PushFms]);
+        // The second push leads back to the list, with the cursor on it.
+        flight.set_up(&[Act::PushFms, Act::PushFms]);
         assert_eq!(flight.title(), "Flight Plan Catalog");
         assert_eq!(flight.catalogue().cursor, Some(1));
         assert_eq!(flight.listed()[1], ["A", "B"]);
@@ -162,10 +162,10 @@ fn the_ring_goes_down_from_the_number_and_a_blank_plan_takes_no_place() {
         flight.set_up(&[Act::LargeFms(-1)]);
         assert_eq!(flight.stands(), at);
     }
-    flight.set_up(&[Act::PushFms]);
+    flight.set_up(&[Act::PushFms, Act::PushFms]);
     assert_eq!(flight.title(), "Flight Plan Catalog");
 
-    flight.set_up(&[NEW, Act::PushFms]);
+    flight.set_up(&[NEW, Act::PushFms, Act::PushFms]);
     assert_eq!(flight.stored.used(), 3);
     flight.set_up(&[NEW]);
     flight.enter(A);
@@ -243,6 +243,7 @@ fn a_point_is_taken_out_of_a_stored_plan_once_that_is_confirmed() {
         flight.set_up(&[refuse, Act::ClearReleased]);
         assert_eq!(flight.lies(0), ["A", "B"]);
     }
+    flight.set_up(&[Act::PushFms]);
     assert_eq!(flight.title(), "Flight Plan Catalog");
     flight.set_up(&[
         EDIT,
@@ -307,7 +308,7 @@ fn a_new_plan_whose_place_is_taken_meanwhile_goes_to_the_next() {
     assert_eq!(flight.stored_page().number, 5);
     assert_eq!(flight.lies(3), ["ONE", "TWO"]);
     assert_eq!(flight.lies(4), ["A"]);
-    flight.set_up(&[Act::PushFms]);
+    flight.set_up(&[Act::PushFms, Act::PushFms]);
     assert_eq!(flight.catalogue().cursor, Some(4));
 }
 
@@ -344,31 +345,9 @@ fn the_softkeys_are_those_of_the_page_and_one_flies_the_plan() {
     assert_eq!(flight.goal(), "D");
     assert_eq!(flight.title(), "Stored Flight Plan");
     // A blank one cannot be flown.
-    flight.set_up(&[Act::PushFms, NEW, ACTIVATE]);
+    flight.set_up(&[Act::PushFms, Act::PushFms, NEW, ACTIVATE]);
     assert_eq!(flight.stored_page().question, None);
     assert_eq!(flight.right().softkeys[9].unwrap().look, Look::Subdued);
-}
-
-/// The flight can be taken back to a deck that had another plan open, or the same before it was changed.
-#[test]
-fn a_deck_that_is_taken_back_does_not_go_on_with_another_plan() {
-    let mut flight = with_three().with_own();
-    flight.set_up(&[Act::PushFms, EDIT, Act::LargeFms(2)]);
-    let mut before = Box::<Deck>::default();
-    before.copy_from(&flight.deck);
-    flight.enter(B);
-    flight.deck.copy_from(&before);
-    flight.step();
-    assert_eq!(flight.window(OTHER_SIDE), Some(PlanWindow::Modified));
-    assert_eq!(flight.idents(), ["B", "A", "B"]);
-    // Now another one is open there.
-    flight.set_up(&[Act::PushFms]);
-    flight.set_up(&[Act::LargeFms(1), EDIT]);
-    flight.deck.copy_from(&before);
-    flight.set_up(&[Act::SmallFms(1)]);
-    assert_eq!(flight.title(), "Flight Plan Catalog");
-    assert_eq!(flight.catalogue().cursor, Some(0));
-    assert_eq!([flight.lies(1), flight.lies(2)], [["C", "D"], ["E", "F"]]);
 }
 
 /// The legs of a stored plan are none of the active one, so its waypoint is selected and not its leg.

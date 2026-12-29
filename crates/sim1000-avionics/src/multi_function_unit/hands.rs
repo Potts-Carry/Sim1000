@@ -89,11 +89,9 @@ impl MultiFunctionUnit {
             self.direct.close();
             return;
         }
-        let (leg, waypoint) = if self.is_stored() {
-            // Its legs are none of the active plan.
-            (None, self.selected_stored(given, stored))
-        } else {
-            self.plan.selected(counted.plan.navigation())
+        let (leg, waypoint) = match self.plan.listed_leg() {
+            None if self.is_stored() => (None, self.selected_stored(given, stored)),
+            _ => self.plan.selected(counted.plan.navigation()),
         };
         let user = || self.user.point(&counted.points);
         let page = (self.shown.page == USER_POINTS).then(user).flatten();

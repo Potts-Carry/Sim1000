@@ -53,7 +53,7 @@ fn all(seen: &[Seen], colour: Rgba8) -> Vec<String> {
     texts.map(|(word, _)| word).collect()
 }
 
-/// [2: FPL-056]
+/// [2: FPL-056] [2: FPL-232]
 #[test]
 fn the_page_has_the_counts_the_list_and_the_chosen_plan() {
     let [seen] = &told(three())[..] else {
@@ -79,6 +79,8 @@ fn the_page_has_the_counts_the_list_and_the_chosen_plan() {
 }
 
 /// In the dark half of its flashing the cursor is not seen, and without a plan there are lines.
+///
+/// [2: FPL-232 limit]
 #[test]
 fn what_is_not_there_has_lines() {
     let dark = CataloguePage {

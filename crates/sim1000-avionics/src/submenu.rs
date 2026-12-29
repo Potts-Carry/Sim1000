@@ -238,7 +238,7 @@ impl Lists {
         };
         match self.shown.list {
             List::Plan => {
-                let navigation = around.plan.navigation();
+                let navigation = around.active().navigation();
                 let is_flown = navigation.active_place().is_some();
                 let legs = navigation.plan().legs().iter();
                 for leg in legs.filter(|_| is_flown) {

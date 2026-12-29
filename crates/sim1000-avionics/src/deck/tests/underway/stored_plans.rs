@@ -4,7 +4,10 @@
 
 mod changed;
 mod commented;
+mod cursor;
 mod flown;
+mod left_and_right;
+mod taken_back;
 
 use super::*;
 use crate::catalogue_page::{Answer, CataloguePage, CatalogueQuestion, LINES};
@@ -13,7 +16,7 @@ use crate::plan_list::PlanList;
 use crate::plan_work::{PlanFault, PlanOption, PlanQuestion, PlanWindow};
 use crate::softkeys::levels::Look;
 use crate::stored_plans::tests::{plan, through};
-use crate::stored_plans::{PLANS, PlanName};
+use crate::stored_plans::{PLANS, PlanComment, PlanName};
 
 const DELETE: Act = Act::Softkey(9);
 
@@ -120,6 +123,77 @@ fn the_page_has_the_places_the_list_and_what_there_is_to_tell_of_the_plan_at_the
     assert_eq!((page.cursor, page.info), (Some(3), None));
 }
 
+/// Each of the 99 places has its line, of which twelve are in sight, and either ring goes from one to the next.
+///
+/// [2: FPL-232]
+#[test]
+fn the_list_calls_every_plan_by_its_comment_or_by_its_ends() {
+    let mut flight = Flight::new(&[]);
+    let mut written = plan(&[&corner]);
+    written.rename(PlanComment::new("A COMMENT OF 25 CHARACTERS").unwrap_or_default());
+    assert!(written.comment().is_empty(), "one letter too many");
+    written.rename(PlanComment::new("A COMMENT OF 25 LETTERS X").unwrap());
+    for stored in [&plan(&[&corner]), &written, &through(&["C", "D"])] {
+        flight.stored.keep(stored).unwrap();
+    }
+    flight.stored.copy(2).unwrap();
+    flight.stored.delete(2).unwrap();
+    flight.open_catalogue();
+    flight.set_up(&[Act::PushFms]);
+    let told = |flight: &Flight| {
+        let lines = flight.catalogue().lines.map(|line| {
+            let name = line?;
+            let ends = name.ends.map(|end| end.unwrap().as_str().to_owned());
+            Some((name.comment.as_str().to_owned(), ends.concat()))
+        });
+        lines.to_vec()
+    };
+    let of = |comment: &str, ends: &str| Some((comment.to_owned(), ends.to_owned()));
+    let mut wanted = Vec::from([
+        of("", "AAAABBBB"),
+        of("A COMMENT OF 25 LETTERS X", "AAAABBBB"),
+        None,
+        of("", "CD"),
+    ]);
+    wanted.resize(PLANS, None);
+    assert_eq!(told(&flight), wanted[..LINES]);
+    let mut above = 0;
+    for place in 0..PLANS {
+        let page = flight.catalogue();
+        assert_eq!(page.cursor, Some(place));
+        above = page.above;
+        assert_eq!(told(&flight), wanted[above..above + LINES]);
+        let rings = [Act::LargeFms(1), Act::SmallFms(1)];
+        flight.set_up(&[rings[place % 2]]);
+    }
+    assert_eq!(flight.catalogue().cursor, Some(PLANS - 1));
+    assert_eq!(above, PLANS - LINES);
+    flight.set_up(&[Act::PushFms]);
+    assert_eq!(flight.catalogue().cursor, None);
+}
+
+/// A push of the knob closes the window with the names of the pages, which would hide the end of the list.
+#[test]
+fn the_window_of_the_pages_goes_with_a_push() {
+    let mut flight = with_three();
+    assert!(flight.right().window.is_some());
+    flight.set_up(&[Act::PushFms]);
+    assert_eq!(flight.right().window, None);
+}
+
+/// As on every other page, it leads to the map when it is held, whatever its press has asked there.
+#[test]
+fn the_key_that_takes_back_is_held_on_the_list() {
+    let mut flight = with_three();
+    flight.set_up(&[Act::PushFms, Act::Clear]);
+    assert!(flight.asks().is_some());
+    for _ in 0..200 {
+        flight.step();
+    }
+    assert_eq!(flight.right().title, "Navigation Map");
+    assert_eq!(flight.stored.used(), 3);
+}
+
 /// The first click opens the window with the names of the pages, as in every group.
 ///
 /// [2: FPL-212]
@@ -152,7 +226,7 @@ fn the_cursor_stops_at_the_first_place_and_at_the_ninety_ninth() {
     assert_eq!(flight.right().catalogue, None);
 }
 
-/// [2: FPL-213]
+/// [2: FPL-213] [2: FPL-233 normal]
 #[test]
 fn either_display_stores_the_active_plan_at_the_first_free_place() {
     for on in BOTH {
@@ -195,7 +269,7 @@ fn either_display_stores_the_active_plan_at_the_first_free_place() {
 
 /// Nothing goes in silence: the display says that every place is taken, and what was there stays.
 ///
-/// [2: FPL-213 limit]
+/// [2: FPL-213 limit] [2: FPL-233]
 #[test]
 fn a_plan_that_has_no_place_is_refused_in_words() {
     for on in BOTH {
@@ -213,6 +287,15 @@ fn a_plan_that_has_no_place_is_refused_in_words() {
         assert_eq!(flight.stored.changes(), changes);
         flight.work_on(on, &[Act::Enter]);
         assert_eq!(flight.window(on), None);
+        // The key that takes back closes it too, and on the page a push of the knob.
+        for (act, closes) in [(Act::Clear, true), (Act::PushFms, on == OTHER_SIDE)] {
+            assert!(flight.choose(on, "Store Flight Plan"));
+            flight.work_on(on, &[Act::Enter]);
+            assert_eq!(flight.window(on), full);
+            flight.work_on(on, &[act, Act::ClearReleased]);
+            assert_eq!(flight.window(on).is_none(), closes);
+        }
+        assert_eq!(flight.stored.changes(), changes);
     }
 }
 

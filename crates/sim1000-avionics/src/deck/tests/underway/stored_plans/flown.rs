@@ -4,7 +4,10 @@
 
 use avionics_plan::Direct;
 
+use super::super::compensated::{TO_THE_TEMPERATURE, made, there};
+use super::super::held::course;
 use super::*;
+use crate::flight_plan::Phase;
 use crate::stored_plans::StoredFault;
 
 const ACTIVATE: Act = Act::Softkey(5);
@@ -16,7 +19,7 @@ type Way<'a> = (&'a dyn Fn(&mut Flight), CatalogueQuestion);
 
 impl Flight {
     /// The points of the active plan in their order.
-    fn active_plan(&self) -> Vec<String> {
+    pub(super) fn active_plan(&self) -> Vec<String> {
         let legs = self.deck.navigation().plan().legs().iter();
         let points = legs.filter_map(|leg| leg.point());
         points
@@ -26,7 +29,7 @@ impl Flight {
 }
 
 /// A flight along the corner, with that plan and one over three points in the memory. The cursor is on that.
-fn over_three() -> Flight {
+pub(super) fn over_three() -> Flight {
     let mut flight = Flight::new(&[&corner]);
     flight.activate(1);
     flight.stored.keep(&plan(&[&corner])).unwrap();
@@ -83,8 +86,8 @@ fn a_stored_plan_is_flown_in_the_place_of_the_active_one() {
         assert_eq!(flight.active_plan(), ["A", "B", "C"]);
         assert_eq!(flight.goal(), "B");
         assert_eq!(flight.deck.counted.plan.changes(), changes.wrapping_add(1));
-        // The line on which that was entered is gone.
-        assert_eq!(flight.left().window, None);
+        // What was entered there is gone with the line on which that was.
+        assert_eq!(flight.left().window, Some(PlanWindow::Modified));
         // The stored one stays as it is, also when the active one is changed.
         flight.deck.counted.plan.command(&PlanCommand::Clear);
         flight.step();
@@ -144,6 +147,58 @@ fn the_flight_goes_on_along_the_leg_that_is_not_over() {
     flight.set_up(&[Act::LargeFms(1), ACTIVATE, Act::Enter]);
     assert_eq!(flight.active_plan(), ["D"]);
     assert!(flight.deck.navigation().active().is_none());
+}
+
+/// By where the aircraft is reckoned to be, the first leg is over. Where that is not known either it is the first one.
+///
+/// [2: FPL-234 failure]
+#[test]
+fn without_satellites_the_reckoned_place_says_which_leg_is_over() {
+    for (from, goal) in [(Some(LatLon::new(1.2, 0.0)), "C"), (None, "B")] {
+        let mut flight = Flight::new(&[&two_points]);
+        flight.at = from;
+        flight.activate(2);
+        flight.stored.keep(&through(&["A", "B", "C"])).unwrap();
+        flight.open_catalogue();
+        flight.at = None;
+        flight.set_up(&[Act::PushFms, ACTIVATE]);
+        assert_eq!(flight.deck.is_reckoning(), from.is_some());
+        flight.set_up(&[Act::Enter]);
+        assert_eq!(flight.goal(), goal);
+    }
+}
+
+/// The phase that the flight has at a place without a track or a heading stays when that is lost with the next step.
+#[test]
+fn a_stored_plan_flown_without_a_direction_keeps_its_phase() {
+    let mut flight = Flight::new(&[&two_points]);
+    flight.says.track_deg = None;
+    flight.at = Some(LatLon::new(0.0, 0.0));
+    flight.stored.keep(&plan(&[&there])).unwrap();
+    flight.open_catalogue();
+    assert_eq!(course(&flight).phase, Some(Phase::Enroute));
+    flight.set_up(&[Act::PushFms, ACTIVATE, Act::Enter]);
+    assert_eq!(flight.goal(), "KBBB");
+    flight.at = None;
+    flight.step();
+    assert_eq!(course(&flight).phase, Some(Phase::Terminal));
+}
+
+/// The plan that comes has the same airport at its end.
+///
+/// [2: FPL-234 limit]
+#[test]
+fn the_temperature_at_the_destination_goes_with_the_plan_before() {
+    let mut flight = Flight::new(&[&there]);
+    flight.stored.keep(&plan(&[&there])).unwrap();
+    flight.work(&TO_THE_TEMPERATURE);
+    flight.work(&[Act::SmallFms(-29)]);
+    let air = |flight: &Flight| made(flight).0.unwrap();
+    assert_eq!(air(&flight), ("KBBB".to_owned(), Some(-29)));
+    flight.open_catalogue();
+    flight.set_up(&[Act::PushFms, ACTIVATE, Act::Enter]);
+    assert_eq!(flight.active_plan(), ["KAAA", "KBBB"]);
+    assert_eq!(air(&flight), ("KBBB".to_owned(), None));
 }
 
 /// A direct course goes with the plan to which it led.

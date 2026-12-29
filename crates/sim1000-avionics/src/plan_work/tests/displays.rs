@@ -182,7 +182,7 @@ fn an_entry_goes_with_its_line_that_the_other_display_takes_out() {
                 flown.hands(&[&taken[..], &sure].concat());
             } else {
                 flown.hands(&taken);
-                assert_eq!(flown.left(), [true, true, false]);
+                assert_eq!(flown.left(), [true; 3]);
                 flown.hands(&sure);
             }
             assert_eq!((flown.left(), flown.points()), ([true, true, false], 2));
@@ -336,7 +336,7 @@ fn the_page_says_when_the_flight_display_has_changed_the_plan() {
     }
 }
 
-/// Both displays change it in one step. The page has made its own change, and hears of the other one.
+/// Both displays change it in one step. The page hears of the other one before it makes its own change.
 ///
 /// [2: FPL-090 limit]
 #[test]
@@ -359,7 +359,7 @@ fn a_change_in_the_same_step_is_told_too() {
         .deck
         .step(flown.now, handed, &hands, &EmptyNavDb)
         .unwrap();
-    assert_eq!((flown.points(), is_told(&flown)), (1, true));
+    assert_eq!((flown.points(), is_told(&flown)), (0, true));
 }
 
 /// The page has to have its cursor on a leg. The other display flies the same one then, and is told of no

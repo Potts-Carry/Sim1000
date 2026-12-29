@@ -17,9 +17,10 @@ use crate::waypoint::Index;
 /// What a deck has for the hands of a step.
 pub(crate) struct Around<'a> {
     pub(crate) points: &'a mut UserPoints,
+    /// The one that is worked on.
     pub(crate) plan: &'a mut FlightPlan,
-    /// Whether it is the one that is flown, and not a stored one.
-    pub(crate) is_flown: bool,
+    /// The active one, where that is another.
+    pub(crate) active: Option<&'a FlightPlan>,
     /// The waypoints that the crew has taken last.
     pub(crate) recent: &'a mut Recent,
     pub(crate) database: &'a dyn NavDb,
@@ -38,13 +39,23 @@ impl<'a> Around<'a> {
         Self {
             points: &mut counted.points,
             plan: &mut counted.plan,
-            is_flown: true,
+            active: None,
             recent: &mut counted.recent,
             database: given.database,
             here: ground.here(),
             north: counted.setup.units.north,
             airports: counted.setup.near_airports.criteria(),
         }
+    }
+
+    /// Whether the plan that is worked on is the active one, and not a stored one.
+    pub(crate) const fn is_flown(&self) -> bool {
+        self.active.is_none()
+    }
+
+    /// The active plan, whichever one is worked on.
+    pub(crate) fn active(&self) -> &FlightPlan {
+        self.active.unwrap_or(self.plan)
     }
 
     /// Where the crew finds a waypoint by its name.

@@ -4,7 +4,8 @@
 //!
 //! The cursor stands on the number of the plan at first, as in 02177-03b#fig-5-66, and from there the large ring
 //! takes it to the name, to the list and back, which is assumed. In the list the crew works as in that of the
-//! active plan. Every change is stored as soon as it is confirmed.
+//! active plan. Every change is stored as soon as it is confirmed. A push of the knob takes the cursor away, with
+//! whatever was not confirmed, and the next one leads back to the list of all plans.
 //!
 //! Not here yet: procedures and airways, and the menu, which offers those.
 
@@ -69,8 +70,8 @@ impl MultiFunctionUnit {
         self.open(self.titled(CATALOGUE)?, now)
     }
 
-    /// Works the page. A push of the knob closes it. Without the plan that it had opened, which happens when the
-    /// flight was taken back, the page closes too, and the hand is lost. False: the hand is for something else.
+    /// Works the page. Without the plan that it had opened, which happens when the flight was taken back, the page
+    /// closes, and the hand is lost. False: the hand is for something else.
     pub(super) fn work_stored(
         &mut self,
         act: Act,
@@ -101,6 +102,10 @@ impl MultiFunctionUnit {
             Act::Enter => self.confirm_catalogue(given, counted, stored),
             Act::Clear => self.catalogue.clear(),
             Act::PushFms if self.catalogue.is_asking() => self.catalogue.drop_unconfirmed(),
+            Act::PushFms if self.plan.is_working() || self.catalogue.is_on_plan => {
+                self.plan.leave();
+                self.catalogue.is_on_plan = false;
+            }
             Act::PushFms => self.close_stored(given.now)?,
             _ => return Ok(false),
         }
@@ -119,13 +124,19 @@ impl MultiFunctionUnit {
             return;
         };
         let measured = here(given.readings, given.now);
+        let all = Around::of(given, counted);
+        let active = all.plan;
         let mut around = Around {
             plan,
-            is_flown: false,
-            ..Around::of(given, counted)
+            active: Some(active),
+            ..all
         };
         let work = &mut self.plan;
         let has_cursor = work.has_cursor();
+        if matches!(act, Act::LargeFms(_) | Act::SmallFms(_)) {
+            // Either ring brings it back that was pushed away, from the number as at first. Basis: assumed.
+            self.catalogue.is_on_plan = true;
+        }
         match act {
             Act::LargeFms(1..) if !has_cursor => work.open_at_comment(),
             Act::SmallFms(_) if !has_cursor => work.open(),
@@ -147,11 +158,9 @@ impl MultiFunctionUnit {
         if let Err(fault) = stored.write_opened() {
             self.plan.refuse(PlanFault::from(fault));
         }
-        let (place, _) = stored.opened_at();
-        self.catalogue.move_to(place);
     }
 
-    /// The waypoint that is selected on the page.
+    /// The waypoint that is selected on the page, and not its leg: one of the active plan can have the same number.
     pub(super) fn selected_stored(
         &self,
         given: Given<'_>,
@@ -181,13 +190,16 @@ impl MultiFunctionUnit {
         }
         self.plan.renew(given.index(&counted.points, &counted.plan));
         let list = PlanList::now((plan, counted), readings, now, &self.plan);
-        let (place, name) = stored.opened_at();
+        let at = self.catalogue.opened.and_then(|it| stored.opened_at(it));
+        // A blank one is not there, and may have a comment all the same.
+        let name = at.and_then(|(_, name)| name.copied());
         self.shown.plan = Some(PlanList {
-            name: name.copied().unwrap_or_default(),
+            name: name.unwrap_or(list.name),
             ..list
         });
-        let is_lit = !self.plan.has_cursor() && !is_dark(now);
-        self.shown.stored = Some(self.catalogue.stored_page(place, is_lit));
+        let is_on_number = self.catalogue.is_on_plan && !self.plan.has_cursor();
+        let is_lit = is_on_number && !is_dark(now);
+        self.shown.stored = Some(self.catalogue.stored_page(is_lit));
         Ok(())
     }
 }

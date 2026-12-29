@@ -207,12 +207,11 @@ impl PlanWork {
         is_told
     }
 
-    /// An entry goes with the line on which it was opened, once the other display has taken that out: its
-    /// waypoint has no place in the list any more. Basis: assumed.
-    pub(crate) fn lose_entry(&mut self, navigation: &Navigation) {
-        let is_there = |line: Spot| spots(navigation).any(|spot| spot == line);
-        if self.is_entering() && self.opened_at.is_some_and(|line| !is_there(line)) {
-            self.step = Step::Nothing;
+    /// Takes the plan as it is while nothing is entered or asked. The window of the flight display has its cursor for
+    /// as long as it is open, so that this alone says nothing of whether the crew is at work there. Basis: assumed.
+    pub(crate) fn keep_up(&mut self, plan: &FlightPlan) {
+        if self.step == Step::Nothing {
+            self.known = plan.changes();
         }
     }
 
@@ -317,14 +316,22 @@ impl PlanWork {
         }
     }
 
+    /// The leg of the active plan that is highlighted in the list of that.
+    pub(crate) fn listed_leg(&self) -> Option<LegId> {
+        match &self.step {
+            Step::Lists(lists) => lists.chosen_leg(),
+            _ => None,
+        }
+    }
+
     /// What is selected for the key of the direct course: the waypoint in the window over the list, or without one
     /// the leg at the cursor.
     pub(crate) fn selected(&self, navigation: &Navigation) -> (Option<LegId>, Option<Waypoint>) {
+        if let Some(listed) = self.listed_leg() {
+            return (Some(listed), None);
+        }
         let waypoint = match &self.step {
             Step::Entry(_, found) => found.map(|found| found.waypoint),
-            Step::Lists(lists) if lists.chosen_leg().is_some() => {
-                return (lists.chosen_leg(), None);
-            }
             Step::Lists(lists) => lists.chosen().copied(),
             Step::Duplicates(all) => all.chosen().copied(),
             _ => None,

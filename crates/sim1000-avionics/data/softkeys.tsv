@@ -2,7 +2,8 @@
 # those of the navigation map page, of that with the active flight plan and of the two with the stored ones, of two
 # with the nearest waypoints, those of the pages for the setup and for the state of the system, and the two of every
 # page. Of the two in slot 6 of that one is there: the page says which. That with the sign of the direct-to beside
-# `VNV` in slot 8 of the flight plan is not there yet. A slot without a line is blank.
+# `VNV` in slot 8 of the flight plan is not there yet. Those of the two pages with the stored plans that are for the
+# map, for a card or for a procedure are there and do nothing yet. A slot without a line is blank.
 # rows: the requirements that name the key, its own first. display, page, level: where the key is; `-`
 # stands for any. The pages of the flight display are Normal and Reversion, in which either display
 # shows it with the engine strip; those of the multi-function display have the group and the name of

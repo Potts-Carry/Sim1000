@@ -34,6 +34,8 @@ impl FlightUnit {
             self.taken = self.nearest.work(act, given.database);
             return;
         }
+        // What the other display has done before in this step is no news to what is begun only now.
+        self.plan.keep_up(&counted.plan);
         match act {
             Act::LargeFms(clicks) => {
                 self.plan.large(clicks, &Around::of(given, counted));

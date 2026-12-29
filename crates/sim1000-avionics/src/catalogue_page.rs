@@ -107,6 +107,8 @@ pub struct StoredPage {
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Seen {
     place: usize,
+    /// The number of the plan that was open.
+    opened: Option<u32>,
     changes: u32,
     info: Option<PlanInfo>,
 }
@@ -128,6 +130,8 @@ pub(crate) struct Work {
     opens: Option<usize>,
     /// The number of the plan that is open.
     pub(crate) opened: Option<u32>,
+    /// The page with that plan has its cursor: on the number, unless it is on the name or in the list.
+    pub(crate) is_on_plan: bool,
 }
 
 /// What a softkey or an option of the menu does.
@@ -157,14 +161,10 @@ impl Work {
 
     /// The plan at `place` is open now, known by this number.
     pub(crate) const fn open(&mut self, place: usize, number: u32) {
-        self.move_to(place);
-        self.opened = Some(number);
-    }
-
-    /// The cursor of the list goes to `place`.
-    pub(crate) const fn move_to(&mut self, place: usize) {
         self.has_cursor = true;
         self.place = place;
+        self.opened = Some(number);
+        self.is_on_plan = true;
     }
 
     /// Says why nothing was opened or stored.
@@ -187,9 +187,16 @@ impl Work {
     /// Looks at the plan at the cursor, unless that is known. A plan can also change on the other display, or
     /// because the flight was taken back and the plans were not. What was asked before that goes, which is assumed:
     /// it may have been of another plan. True: it has gone now.
+    ///
+    /// While a plan is open the cursor is on that, wherever it was stored last. Of a blank one there is nothing to
+    /// tell, whatever lies at its place.
     pub(crate) fn look(&mut self, stored: &mut StoredPlans) -> bool {
-        let (place, changes) = (self.place, stored.changes());
-        let is_known = |seen: &Seen| (seen.place, seen.changes) == (place, changes);
+        let opened = self.opened.and_then(|number| stored.opened_at(number));
+        let is_blank = opened.is_some_and(|(_, name)| name.is_none());
+        self.place = opened.map_or(self.place, |(place, _)| place);
+        let (place, opened, changes) = (self.place, self.opened, stored.changes());
+        let is_known =
+            |seen: &Seen| (seen.place, seen.opened, seen.changes) == (place, opened, changes);
         if self.seen.as_ref().is_some_and(is_known) {
             return false;
         }
@@ -198,8 +205,9 @@ impl Work {
         (self.used, self.free) = (stored.used(), stored.free());
         self.seen = Some(Seen {
             place,
+            opened,
             changes,
-            info: stored.info(place),
+            info: stored.info(place).filter(|_| !is_blank),
         });
         is_lost
     }
@@ -334,10 +342,10 @@ impl Work {
         self.fault = done.err();
     }
 
-    /// What the page shows above the list of the plan that is open, and belongs to this `place`.
-    pub(crate) const fn stored_page(&self, place: usize, is_lit: bool) -> StoredPage {
+    /// What the page shows above the list of the plan that is open.
+    pub(crate) const fn stored_page(&self, is_lit: bool) -> StoredPage {
         StoredPage {
-            number: place.saturating_add(1),
+            number: self.place.saturating_add(1),
             is_lit,
             question: self.question,
             fault: self.fault,

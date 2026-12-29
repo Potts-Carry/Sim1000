@@ -8,8 +8,8 @@ use super::{EnteredTemperature, FlightPlan, LEGS, carry_out};
 use crate::stored_plans::{PlanComment, StoredFault, StoredPlans};
 
 impl FlightPlan {
-    /// Flies the plan at `place` in the place of the one that was there, turned round if it is to be. The stored
-    /// one stays as it is. When it is refused, the active one does.
+    /// Flies the plan at `place` in the place of the one that was there, turned round if it is to be, with the
+    /// aircraft `here`, measured or reckoned. The stored one stays as it is. When it is refused, the active one does.
     ///
     /// The guide does not say which leg is flown then: that between the first two points, or a later one where the
     /// aircraft has the end of that behind it. Basis: assumed, as when the active plan is turned round.
@@ -27,10 +27,6 @@ impl FlightPlan {
         self.comment = comment.unwrap_or_default();
         // That was for the end of the other plan.
         self.entered = EnteredTemperature::NONE;
-        self.approach.begin_anew();
-        let here = Here {
-            at: here.at.or_else(|| self.reckoned().map(|(at, _)| at)),
-        };
         if let [first, second, ..] = self.navigation.plan().legs() {
             let (from, to) = (first.known_end(), PlanLeg::id(second));
             carry_out(&mut self.navigation, &PlanCommand::Activate(to), &here).ok();
