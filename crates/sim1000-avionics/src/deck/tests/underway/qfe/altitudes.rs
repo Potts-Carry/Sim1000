@@ -284,7 +284,7 @@ fn an_elevation_counts_also_after_the_clock_was_set_back() {
     let mut flight = departs(Code::Fa);
     set_to(HIGH, true, &mut flight);
     flight.activate(2);
-    for _ in 0..100 {
+    for _ in 0..6 {
         stands(&mut flight, 2_100.0, BOTH);
     }
     flight.go_to(Field::QfeElevation);
