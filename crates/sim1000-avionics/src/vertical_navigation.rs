@@ -30,7 +30,7 @@ use crate::instruments::Sea;
 use crate::system_messages::Bar;
 use crate::voices::Saying;
 pub use altitudes::PointAltitude;
-pub(crate) use altitudes::is_open;
+pub(crate) use altitudes::{is_open, leads_down};
 pub use by_hand::ProfileField;
 use numbers::Numbers;
 pub use numbers::VerticalNumbersError;
@@ -144,10 +144,11 @@ fn designated_ft(plan: &Plan<LEGS>, leg: &PlanLeg, sea: Sea) -> Option<f64> {
     }
 }
 
-/// The leg with this number: of the plan, or the one outside it that is flown direct to.
+/// The leg with this number: the one that is flown, as a direct course to it can have an altitude of its own, or
+/// another one of the plan.
 fn leg_of(navigation: &Navigation, id: LegId) -> Option<&PlanLeg> {
-    let direct = navigation.active().map(|active| active.leg());
-    let mut legs = navigation.plan().legs().iter().chain(direct);
+    let flown = navigation.active().map(|active| active.leg());
+    let mut legs = flown.into_iter().chain(navigation.plan().legs());
     legs.find(|leg| leg.id() == id)
 }
 

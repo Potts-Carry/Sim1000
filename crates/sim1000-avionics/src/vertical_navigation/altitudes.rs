@@ -66,10 +66,12 @@ pub(crate) fn is_open(navigation: &Navigation, place: usize) -> bool {
     let plan = navigation.plan();
     let is_ahead = !matches!(navigation.progress(place), Some(Progress::Behind));
     let leg = plan.legs().get(place).filter(|_| is_ahead && place > 0);
-    leg.is_some_and(|leg| {
-        let is_flown_down = !leg.role().is_missed() && !is_behind_final(plan, leg);
-        leg.ends_at().is_some() && is_flown_down && !is_hold(leg)
-    })
+    leg.is_some_and(|leg| leg.ends_at().is_some() && leads_down(plan, leg) && !is_hold(leg))
+}
+
+/// Whether a way down can lead to the end of this leg: not behind the final fix, nor in a missed approach.
+pub(crate) fn leads_down(plan: &Plan<LEGS>, leg: &PlanLeg) -> bool {
+    !leg.role().is_missed() && !is_behind_final(plan, leg)
 }
 
 const fn is_hold(leg: &PlanLeg) -> bool {

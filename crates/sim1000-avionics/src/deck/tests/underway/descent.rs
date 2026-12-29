@@ -7,6 +7,7 @@
 
 mod by_hand;
 mod counts;
+mod direct;
 mod entered;
 mod goes;
 mod messages;

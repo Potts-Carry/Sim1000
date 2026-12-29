@@ -6,7 +6,7 @@ use avionics_base::navdata::PointKind;
 
 use super::{Cursor, DirectTo, Origin, Over};
 use crate::around::Around;
-use crate::flight_plan::Destination;
+use crate::flight_plan::{Destination, How};
 use crate::plan_work::PlanFault;
 use crate::submenu::Taken;
 use crate::waypoint::{Confirmed, Found, Index, Search, Waypoint};
@@ -14,9 +14,8 @@ use crate::waypoint::{Confirmed, Found, Index, Search, Waypoint};
 impl DirectTo {
     /// Confirms. The first time it accepts the waypoint, or the course, and the second time that is flown.
     pub(super) fn enter(&mut self, around: &mut Around<'_>) -> bool {
-        if self.has_menu {
-            // The menu stays while nothing in it can be chosen.
-            return !around.plan.cancel_direct(around.here);
+        if self.menu.is_some() {
+            return self.choose_option(around);
         }
         if let Some(lists) = self.lists.take() {
             match lists.confirm(around) {
@@ -41,6 +40,7 @@ impl DirectTo {
         }
         match self.cursor {
             Cursor::Waypoint => self.accept(around.index()),
+            Cursor::Altitude | Cursor::Before => self.enter_crossing(around),
             Cursor::Course => {
                 let is_course = self.course.is_none_or(|course| course.degrees().is_some());
                 if is_course {
@@ -77,7 +77,7 @@ impl DirectTo {
             Confirmed::Several(all) => self.over = Some(Over::Duplicates(all)),
             Confirmed::Another(found) => {
                 self.found = Some(found);
-                self.course = None;
+                self.forget();
                 self.cursor = Cursor::Waypoint;
             }
             Confirmed::Unreadable => self.over = Some(Over::Fault(PlanFault::DatabaseUnreadable)),
@@ -95,15 +95,15 @@ impl DirectTo {
             };
         if is_stale {
             self.found = index.follow(&mut self.search.ident);
-            self.course = None;
+            self.forget();
         }
         is_stale
     }
 
     fn take(&mut self, waypoint: &Waypoint) {
-        // A course that was entered belongs to the one that was shown then.
-        let is_shown = self.found.map(|found| found.waypoint.at) == Some(waypoint.at);
-        self.course = self.course.filter(|_| is_shown);
+        if self.found.map(|found| found.waypoint.at) != Some(waypoint.at) {
+            self.forget();
+        }
         self.search = Search::whole(Some(waypoint.ident));
         self.found = Some(Found::alone(*waypoint));
         self.origin = Origin::Chosen;
@@ -141,10 +141,13 @@ impl DirectTo {
             leg,
             point: waypoint.point(),
         };
-        let course = self.course.and_then(|course| course.degrees());
-        let is_flown = around
-            .plan
-            .fly_direct(to, (course, around.north), around.here);
+        let how = How {
+            course: self.course.and_then(|course| course.degrees()),
+            north: around.north,
+            altitude: self.crossing.altitude,
+            before_nm: self.crossing.before_nm,
+        };
+        let is_flown = around.plan.fly_direct(to, how, around.here);
         if is_flown {
             around.recent.remember(waypoint);
         } else {

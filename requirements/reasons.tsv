@@ -319,3 +319,6 @@ VNV-103	the guide has nothing on it; what is confirmed then could otherwise hit 
 VNV-104	the guide says to turn the knobs and then to push the knob, and names no key that confirms; the 100 feet are those of the rate of the autopilot, 02177-03b#s7-4-changing-the-vertical-speed-reference, and the tenth is the last figure of the box in 02177-03b#fig-5-57
 VNV-105	the left half of the figure has both keys subdued and the right half has not; that it goes for a missing path too and that there is one cursor on the page are assumed (looked at 02177-03b#s5-5-active-vnav-profile)
 VNV-106	the guide says nothing of an altitude that is above the aircraft or too near (looked at 02177-03b#s5-5-vertical-navigation-direct-to)
+VNV-107	the guide names the steps and no figure shows an entry; the rest follows the altitudes in the list of the plan, 02177-03b#s5-5-altitude-constraints
+VNV-108	the guide has each option highlighted as the menu opens and shows no figure of it (looked at 02177-03b#s5-5-direct-to-navigation)
+VNV-109	the range, the whole miles and the sign are those of an offset in the plan, 02177-03b#s5-5-along-track-offsets; the guide does not say how the sign is entered in this window, nor what an offset behind the waypoint of a direct-to would be

@@ -170,6 +170,16 @@ impl PlanWork {
         is_told
     }
 
+    /// Whether nobody has changed the plan since this display last looked.
+    pub(crate) const fn has_seen(&self, plan: &FlightPlan) -> bool {
+        self.known == plan.changes()
+    }
+
+    /// Takes the plan as it is, as this display has changed it itself.
+    pub(crate) const fn see(&mut self, plan: &FlightPlan) {
+        self.known = plan.changes();
+    }
+
     /// Takes the plan as it is while nothing is entered or asked. The window of the flight display has its cursor for
     /// as long as it is open, so that this alone says nothing of whether the crew is at work there. Basis: assumed.
     pub(crate) fn keep_up(&mut self, plan: &FlightPlan) {

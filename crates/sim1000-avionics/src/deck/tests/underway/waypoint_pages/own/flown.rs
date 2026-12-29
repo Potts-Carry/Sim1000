@@ -6,7 +6,7 @@ use avionics_plan::PlanLeg;
 
 use super::edited::PRESENT;
 use super::*;
-use crate::flight_plan::Destination;
+use crate::flight_plan::{Destination, How};
 use crate::user_page::Form;
 use crate::waypoint::Waypoint;
 
@@ -33,7 +33,7 @@ impl Crew {
         let here = Here { at: self.flight.at };
         let to = Destination { leg: None, point };
         let plan = &mut self.flight.deck.counted.plan;
-        assert!(plan.fly_direct(to, (None, North::Magnetic), here));
+        assert!(plan.fly_direct(to, How::default(), here));
         assert!(plan.navigation().plan().legs().is_empty());
     }
 

@@ -197,11 +197,11 @@ fn the_lists_keep_the_line_of_the_plan() {
 fn the_key_that_takes_back_closes_the_lists_alone() {
     for on in BOTH {
         let mut crew = Crew::along_the_corner(on);
-        // Over the facility and the city to the course, and back.
-        crew.work(&[Act::DirectTo, Act::LargeFms(3), RIGHT]);
+        // To the course and back.
+        crew.work(&[Act::DirectTo, TO_COURSE, RIGHT]);
         let course = crew.window().unwrap().course;
         assert!(course.is_some());
-        crew.work(&[Act::LargeFms(-3)]);
+        crew.work(&[Act::LargeFms(-5)]);
         assert_eq!(crew.stands(), whole("ONE", Cursor::Waypoint));
         crew.work(&[LEFT, Act::LargeFms(3)]);
         crew.work(&[Act::PushFms]);

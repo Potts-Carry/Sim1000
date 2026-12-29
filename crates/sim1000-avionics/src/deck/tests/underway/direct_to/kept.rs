@@ -277,7 +277,7 @@ fn without_a_position_the_way_is_not_known() {
         let way = crew.window().unwrap().way.measured().unwrap();
         assert_eq!((way.distance_nm, way.bearing), (None, None));
         // The figures of a course begin with noughts then.
-        crew.work(&[Act::LargeFms(3), Act::SmallFms(1)]);
+        crew.work(&[TO_COURSE, Act::SmallFms(1)]);
         assert_eq!(crew.window().unwrap().course.unwrap().figures, [1, 0, 0]);
         crew.work(&[Act::SmallFms(-1), Act::DirectTo, Act::DirectTo]);
         crew.work(&[Act::Enter, Act::Enter]);
@@ -301,7 +301,7 @@ fn a_course_without_a_north_is_refused() {
     for on in BOTH {
         let mut crew = Crew::along_the_corner(on);
         crew.flight.deck.set_variation(Variation(|_| None));
-        crew.work(&[Act::DirectTo, Act::LargeFms(3), Act::SmallFms(1)]);
+        crew.work(&[Act::DirectTo, TO_COURSE, Act::SmallFms(1)]);
         crew.work(&[Act::Enter, Act::Enter]);
         assert_eq!(
             crew.window().unwrap().over,
@@ -324,7 +324,7 @@ fn a_course_is_entered_figure_by_figure() {
     for on in BOTH {
         let mut crew = Crew::along_the_corner(on);
         let figures = |crew: &Crew| crew.window().unwrap().course.map(|course| course.figures);
-        crew.work(&[Act::DirectTo, Act::LargeFms(3)]);
+        crew.work(&[Act::DirectTo, TO_COURSE]);
         crew.work(&[Act::LargeFms(1), Act::LargeFms(-1), Act::SmallFms(4)]);
         // 350 was shown, and the first figure has gone round once.
         assert_eq!(figures(&crew), Some([3, 5, 0]));
@@ -347,7 +347,7 @@ fn a_course_is_entered_figure_by_figure() {
         crew.work(&[Act::Enter, Act::Enter]);
         assert_eq!(crew.active().direct().unwrap().course_deg, Some(10.0));
 
-        crew.work(&[Act::DirectTo, Act::LargeFms(3), Act::SmallFms(1)]);
+        crew.work(&[Act::DirectTo, TO_COURSE, Act::SmallFms(1)]);
         crew.work(&[Act::LargeFms(-9)]);
         assert!(figures(&crew).is_some());
         crew.letters(&[11]);

@@ -48,7 +48,7 @@ const PLACES: Places = Places {
         (pt(WINDOW.x + 132.0, LOCATION + 0.5), "DIS"),
     ],
     altitude: pt(LEFT, ALTITUDE),
-    offset: pt(WINDOW.x + 202.5, ALTITUDE),
+    offset: pt(WINDOW.x + 249.5, ALTITUDE),
     way: [
         pt(WINDOW.x + 61.0, LOCATION),
         pt(WINDOW.x + 171.0, LOCATION),

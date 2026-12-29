@@ -35,7 +35,7 @@ pub(crate) mod underway;
 
 use crate::dead_reckoning::DeadReckoning;
 pub use approach::Approach;
-pub(crate) use direct::Destination;
+pub(crate) use direct::{Destination, How};
 
 pub use held::Held;
 pub use phases::Phase;
@@ -238,6 +238,13 @@ impl FlightPlan {
         self.changes
     }
 
+    /// The place where the aircraft is, or else where it is reckoned to be.
+    fn or_reckoned(&self, here: Here) -> Here {
+        Here {
+            at: here.at.or_else(|| self.reckoned().map(|(at, _)| at)),
+        }
+    }
+
     /// Does what a hand asks for, with the aircraft `here`, or where it is reckoned to be. True: that changed the
     /// plan.
     pub(crate) fn carry_out(
@@ -245,9 +252,7 @@ impl FlightPlan {
         command: &PlanCommand,
         here: Here,
     ) -> Result<bool, PlanRefusal> {
-        let here = Here {
-            at: here.at.or_else(|| self.reckoned().map(|(at, _)| at)),
-        };
+        let here = self.or_reckoned(here);
         let is_turned = matches!(command, PlanCommand::Invert);
         if is_turned && self.navigation.active_place().is_some() && self.selected().is_some() {
             // The way back begins with the leg that the aircraft is on, and not at the waypoint of the course
