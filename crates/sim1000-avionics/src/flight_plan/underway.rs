@@ -2,12 +2,15 @@
 // Copyright (C) 2026 Fang Luo
 //! The aircraft on its way along the plan: when the next leg follows.
 
+use core::time::Duration;
+
 use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::laws;
-use avionics_base::legs::{Moving, Pace, Path, Turning, Wind};
+use avionics_base::legs::{Flown, Moving, Pace, Path, Turning, Wind};
 use avionics_base::navdata::NavDb;
 use avionics_base::readings::{Bearing, Degrees, Feet, Knots, Readings, UnitKind};
 use avionics_base::time::Time;
+use avionics_plan::TurnAhead;
 use avionics_systems::selected::SelectedHeading;
 
 use super::FlightPlan;
@@ -18,6 +21,9 @@ use crate::dead_reckoning::Placed;
 use crate::navigation_source::{Course, Deviation, Leads};
 use crate::setup::{North, ScaleChoice};
 use crate::unit::{told, true_airspeed};
+
+/// For so long the arrow of the course is turned over in the middle of a turn. Basis: assumed, requirement PFD-294.
+const OVER: Duration = Duration::from_secs(1);
 
 /// How an aircraft turns from one leg to the next. That belongs to its installation, which can give it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -60,6 +66,8 @@ impl FlightPlan {
         altitude: Option<Feet>,
         (database, chosen): (&dyn NavDb, ScaleChoice),
     ) {
+        let is_over = |turned: &Time| now.since(*turned).is_none_or(|passed| passed >= OVER);
+        self.turned = self.turned.filter(|turned| !is_over(turned));
         self.follow_approach(now, database);
         self.choose_scale(chosen);
         let found = self.find(now, readings);
@@ -72,17 +80,21 @@ impl FlightPlan {
         let east = ground.east.valid();
         self.seen = moving.map(|moving| Seen { moving, east });
         match (moving, ground.at) {
-            (Some(moving), _) => self.go_on(&moving),
+            (Some(moving), _) if self.go_on(&moving) => self.turned = Some(now),
+            (Some(_), _) => {}
             (None, Some(at)) => self.go_to(at, None),
             (None, None) => self.phase = self.phase_at(None, None),
         }
         self.watch_altitude(now, readings, altitude.filter(|_| is_measured));
     }
 
-    /// Goes on along the plan with the aircraft where it really is.
-    pub(super) fn go_on(&mut self, moving: &Moving) {
-        let _outcome = self.navigation.step(moving);
+    /// Goes on along the plan with the aircraft where it really is. Whether it has come through the middle of a
+    /// turn that cuts a corner.
+    pub(super) fn go_on(&mut self, moving: &Moving) -> bool {
+        let outcome = self.navigation.step(moving);
         self.go_to(moving.at, Some(moving.track_deg));
+        let flown = self.navigation.flown();
+        outcome.active_changed && flown.is_some_and(Flown::is_turned_onto)
     }
 
     /// Brings the phase of the flight and the scale of the bar to where the aircraft is, on this true track. That
@@ -109,6 +121,12 @@ impl FlightPlan {
                 phase => phase,
             })
         })
+    }
+
+    /// The next turn along the line of the active leg. None while the plan does not go on by itself.
+    pub(crate) fn turn_along(&self) -> Option<TurnAhead> {
+        let seen = self.seen.filter(|_| self.navigation.waits().is_none())?;
+        self.navigation.turn_ahead(&seen.moving)
     }
 
     /// Whether the flight along the plan is between its ends, over land or over an ocean, with the aircraft `at`
@@ -144,7 +162,7 @@ impl FlightPlan {
             // The bar stands where the course is, which is on the other side than the aircraft.
             deviation: deviation.map(|(nm, scale)| Deviation::Right(-nm / scale.full_nm)),
             leads: guidance.map(|guidance| {
-                if guidance.is_to {
+                if guidance.is_to && self.turned.is_none() {
                     Leads::To
                 } else {
                     Leads::From

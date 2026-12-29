@@ -105,6 +105,8 @@ pub(crate) struct FlightPlan {
     phase: Option<phases::Phase>,
     /// The aircraft at the last step. None without a place, or a direction in which it moves.
     seen: Option<held::Seen>,
+    /// When the aircraft came through the middle of a turn, for as long as the arrow of the course says so.
+    turned: Option<Time>,
     /// The course that the crew has selected last.
     selected: Option<u16>,
     /// What the crew has entered of the air at its end.
@@ -136,6 +138,7 @@ impl FlightPlan {
         ocean: ocean::Ocean::NONE,
         phase: Some(phases::Phase::Enroute),
         seen: None,
+        turned: None,
         selected: None,
         entered: EnteredTemperature::NONE,
         approach: approach::OnApproach::NONE,

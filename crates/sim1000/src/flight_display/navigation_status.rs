@@ -5,14 +5,16 @@
 //! Places and sizes are derived: measured in 02177-03b#fig-4-1 and #fig-5-83, which have the original
 //! size, to about half a unit.
 //!
-//! Not here yet: the symbols of turns, holds, arcs and vectors, the messages of the flight plan but for that of the arrival, and
-//! the modes of the autopilot, for which the lower half is empty.
+//! Not here yet: the symbols of turns, holds, arcs and vectors, the words of vertical navigation, and the
+//! modes of the autopilot, for which the lower half is empty.
 
+use avionics_base::legs::Side;
 use glass_instruments::whole_degrees;
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::arrival::Arrival;
 use sim1000_avionics::navigation_status::{Leg, NavigationStatus};
 use sim1000_avionics::setup::North;
+use sim1000_avionics::turn_ahead::{Announced, Follows};
 
 use crate::bar::{self, FOOT};
 use crate::colours::{BAR_LINE, LABEL, MAGENTA, WHITE};
@@ -53,6 +55,13 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, status: &NavigationStatus, north: No
     for x in LOWER {
         canvas.line(pt(x, HALF), pt(x, FOOT), 1.0, BAR_LINE);
     }
+    if let Some(next) = status.announced {
+        if !next.is_dark {
+            let words = announced(next, north);
+            canvas.text_within(pt(LEG_X, Y), ANNUNCIATION, LEG, &words);
+        }
+        return ahead(canvas, status, north);
+    }
     if let Some(arrival) = status.arrival {
         let words = match arrival {
             Arrival::Reached => "Arrival at waypoint",
@@ -72,6 +81,22 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, status: &NavigationStatus, north: No
         None => {}
     }
     ahead(canvas, status, north);
+}
+
+/// What follows the active leg, in the words of 02177-03b#when-does-turn-anticipation-begin.
+fn announced(next: Announced, north: North) -> String {
+    let (what, now) = match next.follows {
+        Follows::Turn(Side::Left) => ("Turn left to", "Turn left to"),
+        Follows::Turn(Side::Right) => ("Turn right to", "Turn right to"),
+        Follows::Course => ("Next DTK", "Next DTK to"),
+        Follows::Heading => ("Next HDG", "Next HDG to"),
+    };
+    let onto = direction::figures(Some(next.degrees));
+    let letter = direction::letter(north);
+    next.seconds.map_or_else(
+        || format!("{now} {onto}{letter} now"),
+        |seconds| format!("{what} {onto}{letter} in {seconds} seconds"),
+    )
 }
 
 /// The letters of the leg, small enough for `room`.

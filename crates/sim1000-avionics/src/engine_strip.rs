@@ -28,6 +28,7 @@ use crate::submenu::Recent;
 use crate::system_messages::SystemMessages;
 use crate::system_messages::causes::Flown;
 use crate::totalizer::Totalizer;
+use crate::turn_ahead;
 use crate::unit::told;
 use crate::user_points::UserPoints;
 use crate::utility::Utility;
@@ -129,6 +130,7 @@ impl Counted {
                 courses,
                 is_reckoning: self.plan.is_reckoning(),
                 arrives: arrival::reached(&self.plan, here, self.setup.arrival),
+                turns_steeply: turn_ahead::is_steep(&self.plan, &ground.either()),
                 north: self.setup.units.north,
             };
             system.follow([last, now], readings, flown);

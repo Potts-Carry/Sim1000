@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_base::legs::Side;
 use avionics_base::memory::Ident;
 use avionics_base::readings::Bearing;
 use sim_glass::Rgba8;
@@ -7,6 +8,7 @@ use sim1000_avionics::arrival::Arrival;
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::navigation_status::Ahead;
+use sim1000_avionics::turn_ahead::{Announced, Follows};
 
 use super::*;
 use crate::colours::AMBER;
@@ -63,6 +65,44 @@ fn the_arrival_stands_in_the_place_of_the_leg() {
         assert_eq!(all, [(words.to_owned(), [LEG_X, Y])]);
         assert_eq!(shown(&seen, MAGENTA), ["1.0", "NM", "090\u{b0}"]);
         assert!(areas(&seen, MAGENTA).is_empty());
+    }
+}
+
+/// [2: MAP-023] [2: ADD-296, ADD-297] [2: MAP-244]
+#[test]
+fn what_follows_stands_in_the_place_of_the_leg_and_of_the_arrival() {
+    let (left, right) = (Follows::Turn(Side::Left), Follows::Turn(Side::Right));
+    for (follows, seconds, words) in [
+        (right, Some(8), "Turn right to 021\u{b0} in 8 seconds"),
+        (left, Some(10), "Turn left to 021\u{b0} in 10 seconds"),
+        (right, None, "Turn right to 021\u{b0} now"),
+        (Follows::Course, Some(3), "Next DTK 021\u{b0} in 3 seconds"),
+        (Follows::Course, None, "Next DTK to 021\u{b0} now"),
+        (Follows::Heading, Some(3), "Next HDG 021\u{b0} in 3 seconds"),
+        (Follows::Heading, None, "Next HDG to 021\u{b0} now"),
+    ] {
+        let mut announced = Announced {
+            follows,
+            degrees: 21,
+            seconds,
+            is_dark: false,
+        };
+        let shows = |announced| {
+            told(NavigationStatus {
+                leg: Some(Leg::Between(name("TIFTO"), name("TOP"))),
+                arrival: Some(Arrival::Reached),
+                announced: Some(announced),
+                ..at(1.0, 90.0)
+            })
+        };
+        let seen = shows(announced);
+        assert_eq!(texts(&seen, WHITE), [(words.to_owned(), [LEG_X, Y])]);
+        assert_eq!(shown(&seen, MAGENTA), ["1.0", "NM", "090\u{b0}"]);
+        // In the dark half nothing takes its place.
+        announced.is_dark = true;
+        let seen = shows(announced);
+        assert!(texts(&seen, WHITE).is_empty());
+        assert_eq!(shown(&seen, MAGENTA).len(), 3);
     }
 }
 

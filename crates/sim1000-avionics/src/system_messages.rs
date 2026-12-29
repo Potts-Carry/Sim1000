@@ -56,6 +56,8 @@ pub enum About {
     PathFailed,
     /// The directions have counted from true north ever since the power came.
     NotMagnetic,
+    /// A steep turn is seconds ahead.
+    SteepTurn,
     /// The end of the flight is as near as the crew has set.
     Arrival,
 }
@@ -63,7 +65,7 @@ pub enum About {
 impl About {
     /// Each of them, in the order of the window. The guide says that they have an order by weight, and not
     /// which. Basis: assumed, requirement ANN-344.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::Magnetometer,
         Self::TooFarNorthOrSouth,
         Self::NoAirspeed,
@@ -85,6 +87,7 @@ impl About {
         Self::TransponderTests,
         Self::PathFailed,
         Self::NotMagnetic,
+        Self::SteepTurn,
         Self::Arrival,
     ];
 

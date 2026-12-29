@@ -338,6 +338,7 @@ impl FlightUnit {
         self.shown.navigation = NavigationStatus {
             integrity,
             arrival: counted.arrival(&ground.either()),
+            announced: counted.announced(now, &ground.either()),
             is_low: counted.plan.has_low_sign(now),
             ..NavigationStatus::of(&counted.plan, &ground, north)
         };

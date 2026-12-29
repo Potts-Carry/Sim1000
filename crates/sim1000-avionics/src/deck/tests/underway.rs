@@ -24,6 +24,7 @@ mod scale;
 mod setup_page;
 mod status_box;
 mod turned_round;
+mod turns;
 mod waypoint_pages;
 
 use core::num::NonZeroU8;

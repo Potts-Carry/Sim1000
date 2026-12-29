@@ -88,6 +88,8 @@ pub(crate) struct Flown {
     pub(crate) is_reckoning: bool,
     /// The end of the flight, once it is as near as the crew has set.
     pub(crate) arrives: Option<Ident>,
+    /// Whether a steep turn is seconds ahead.
+    pub(crate) turns_steeply: bool,
     /// From which north the directions count.
     pub(crate) north: North,
 }
@@ -249,6 +251,7 @@ impl<'a> Heard<'a> {
             About::TransponderTests => is_on(self.transponder.testing),
             About::PathFailed => self.has_silent_unit(),
             About::NotMagnetic => !self.was_magnetic,
+            About::SteepTurn => self.flown.turns_steeply,
             About::Arrival => self.flown.arrives.is_some(),
         }
     }
@@ -283,7 +286,7 @@ impl SystemMessages {
         for (about, (held, notice)) in About::ALL.into_iter().zip(entries) {
             let after = match about {
                 About::KeyStuck(_) => TALKS,
-                About::Arrival => Duration::ZERO,
+                About::SteepTurn | About::Arrival => Duration::ZERO,
                 _ => SETTLED,
             };
             let holds = heard.holds(about);

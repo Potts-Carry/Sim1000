@@ -65,6 +65,7 @@ pub mod totalizer;
 mod transition_alert;
 pub mod transponder;
 pub mod tuning;
+pub mod turn_ahead;
 pub mod unit;
 pub mod unusual_attitude;
 pub mod user_page;

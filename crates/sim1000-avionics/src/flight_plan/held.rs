@@ -281,7 +281,7 @@ impl FlightPlan {
     /// Takes up the leg as it is now, so that its line is there with the next picture.
     pub(super) fn take_up(&mut self) {
         if let Some(seen) = self.seen {
-            self.go_on(&seen.moving);
+            let _is_turned = self.go_on(&seen.moving);
         }
     }
 

@@ -199,6 +199,13 @@ fn the_message_of_the_arrival_names_the_waypoint() {
     }
 }
 
+/// [2: ANN-266 normal]
+#[test]
+fn the_message_of_a_steep_turn_has_the_words_of_the_guide() {
+    let words = words::of(&system(About::SteepTurn), North::Magnetic);
+    assert_eq!(words.join(" - "), of_the_table("ANN-266", None));
+}
+
 /// [2: ANN-241]
 #[test]
 fn the_message_of_the_north_has_the_words_of_the_guide() {
