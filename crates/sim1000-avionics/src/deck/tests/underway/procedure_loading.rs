@@ -13,6 +13,7 @@ use crate::procedure_loading::{Cursor, Item, LoadingPage, Over, Trouble};
 use crate::softkeys::levels::Look;
 use world::{Fails, Shared};
 
+mod another;
 mod approaches;
 mod begun;
 mod boxes;
