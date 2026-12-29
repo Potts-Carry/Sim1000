@@ -8,6 +8,7 @@
 
 mod airport_words;
 mod bar;
+mod box_edge;
 mod clock;
 mod colours;
 mod direct_to;

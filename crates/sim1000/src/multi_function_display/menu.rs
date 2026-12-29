@@ -10,6 +10,7 @@ use sim_glass::{Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::menu::Menu;
 
 use super::title;
+use crate::box_edge;
 use crate::colours::WHITE;
 use crate::menu_options::{self, Places};
 use crate::screen::SCREEN;
@@ -62,7 +63,6 @@ const PLACES: Places = Places {
 pub(crate) const GROUND: Rgba8 = Rgba8::rgb(64, 64, 64);
 pub(crate) const EDGE: Rgba8 = Rgba8::rgb(192, 192, 192);
 const LIST_GROUND: Rgba8 = Rgba8::rgb(0, 0, 0);
-pub(super) const LIST_EDGE: Rgba8 = Rgba8::rgb(120, 144, 156);
 
 const WORDS: Text = Text::new(FaceId::Regular, 12.0, WHITE);
 const OPTION: Text = WORDS.left();
@@ -109,7 +109,8 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, menu: &Menu) {
     canvas.text(pt(MIDDLE, HEAD), SMALL, "Page Menu");
     let foot = list_foot(menu);
     let list = Rect::new(LIST_X, LIST, LIST_WIDTH, foot - LIST);
-    canvas.rounded(list, 5.0, Some(LIST_GROUND), Some((1.0, LIST_EDGE)));
+    canvas.rounded(list, 5.0, Some(LIST_GROUND), None);
+    box_edge::draw(canvas, list, 5.0, 1.0);
     let name = canvas.width(SMALL, "Options");
     canvas.fill(
         Rect::new(NAME_X - 3.0, LIST - 7.0, name + 6.0, 14.0),

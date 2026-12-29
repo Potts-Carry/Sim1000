@@ -37,6 +37,8 @@ pub const CHEVRON: Rgba8 = Rgba8::rgb(255, 0, 0);
 pub const STRIP: Rgba8 = Rgba8::rgba(0, 0, 0, 135);
 /// The thin line round it, as it is beside the pointer.
 pub const RIM: Rgba8 = Rgba8::rgba(106, 106, 106, 220);
+/// The ground of the scale of a deviation, which is darker than that of a tape.
+pub const SCALE: Rgba8 = Rgba8::rgba(0, 0, 0, 172);
 /// The figures of a tape, which are not as bright as those in its pointer.
 pub const FIGURES: Rgba8 = Rgba8::rgba(255, 255, 255, 164);
 /// The pointers.
@@ -75,7 +77,7 @@ pub const AMBER: Rgba8 = Rgba8::rgb(255, 255, 0);
 /// the position from the satellites is there again.
 pub const SIGN: Rgba8 = Rgba8::rgba(3, 25, 27, 218);
 /// A frequency that no knob changes now.
-pub const IDLE: Rgba8 = Rgba8::rgb(144, 145, 154);
+pub const IDLE: Rgba8 = Rgba8::rgb(126, 126, 134);
 /// The names of the figures in a bar.
 pub const LABEL: Rgba8 = Rgba8::rgb(192, 192, 192);
 /// The ground of a bar at the top of the screen, from its upper edge to its lower one.

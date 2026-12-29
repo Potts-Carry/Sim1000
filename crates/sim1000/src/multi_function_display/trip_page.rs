@@ -15,8 +15,9 @@ use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::setup::{TemperatureUnit, TimeFormat, Units};
 use sim1000_avionics::trip_page::{Cursor, End, Entry, Field, Legs, Mode, OtherStats, TripPage};
 
-use super::named_box::{self, EDGE, GROUND};
+use super::named_box::{self, GROUND};
 use super::utility;
+use crate::box_edge;
 use crate::colours::{AMBER, BLACK, CYAN, IDLE, LABEL, WHITE};
 use crate::flight_display::distance;
 use crate::{clock, direction, entry};
@@ -100,7 +101,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &TripPage, units: Units) {
     ] {
         named_box::draw(canvas, name, x, edge);
     }
-    canvas.rounded(MAP, 0.0, None, Some((1.0, EDGE)));
+    box_edge::draw(canvas, MAP, 0.0, 1.0);
     let [label, mode] = MODE_X.map(|x| pt(x, MODE_Y));
     canvas.text(label, WORD, "Page Mode  -");
     canvas.text(mode, VALUE.left(), page.mode.name());

@@ -10,7 +10,8 @@ use sim1000_avionics::trip_page::{FuelStats, Inputs, TripStats};
 use sim1000_avionics::waypoint::{Duplicates, Waypoint};
 
 use super::*;
-use crate::seen::{Seen, Shape, areas, lines as strokes, right, texts};
+use crate::box_edge::tests::edges;
+use crate::seen::{Seen, areas, lines as strokes, right, texts};
 
 mod entered;
 
@@ -361,15 +362,8 @@ fn an_arrow_leads_from_the_one_end_to_the_other() {
         assert_eq!(*to, [ARROW[1], WAY_Y]);
         assert!(from[0] < to[0]);
     }
-    let frame = seen.iter().filter_map(|it| match &it.shape {
-        Shape::Line(corners, 1.0) if it.colour == EDGE => Some(corners),
-        _ => None,
-    });
-    let corners: Vec<_> = frame.flatten().collect();
-    for want in [[MAP.x, MAP.y], [MAP.x + MAP.w, MAP.y + MAP.h]] {
-        let is_there = |at: &&[f32; 2]| at.iter().zip(want).all(|(at, to)| (at - to).abs() < 0.1);
-        assert!(corners.iter().copied().any(|at| is_there(&at)), "{want:?}");
-    }
+    let sides = [MAP.x, MAP.y, MAP.x + MAP.w, MAP.y + MAP.h];
+    assert!(edges(&seen).any(|edge| edge.iter().zip(sides).all(|(at, to)| (at - to).abs() < 0.1)));
 }
 
 #[test]

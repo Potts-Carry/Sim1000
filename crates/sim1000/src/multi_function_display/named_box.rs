@@ -7,26 +7,26 @@ pub(super) mod tests;
 
 use sim_glass::{Canvas, FaceId, Rect, Rgba8, Text, pt};
 
+use crate::box_edge;
 use crate::colours::WHITE;
 
-/// The ground of a page, that of a box on it, and the edge of the box.
+/// The ground of a page, and that of a box on it.
 pub(super) const GROUND: Rgba8 = Rgba8::rgb(32, 32, 32);
 pub(super) const BOX_GROUND: Rgba8 = Rgba8::rgb(0, 0, 0);
-pub(super) const EDGE: Rgba8 = Rgba8::rgb(114, 128, 140);
 
-/// How a box looks: the letters of its name, what is around it, and its edge.
+/// How a box looks: the letters of its name, what is around it, and how wide its edge is.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Look {
     pub(super) name: Text,
     pub(super) around: Rgba8,
-    pub(super) edge: (f32, Rgba8),
+    pub(super) edge: f32,
 }
 
 /// The look on a page.
 const PAGE: Look = Look {
     name: Text::new(FaceId::Regular, 11.0, WHITE).left(),
     around: GROUND,
-    edge: (1.5, EDGE),
+    edge: 1.5,
 };
 
 /// Draws the box `whole` on a page. Its name begins at `x`.
@@ -37,7 +37,8 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, name: &str, x: f32, whole: Rect) {
 /// Draws one that looks otherwise.
 pub(super) fn draw_in(canvas: &mut Canvas<'_>, look: &Look, name: &str, x: f32, whole: Rect) {
     let top = whole.y;
-    canvas.rounded(whole, 6.0, Some(BOX_GROUND), Some(look.edge));
+    canvas.rounded(whole, 6.0, Some(BOX_GROUND), None);
+    box_edge::draw(canvas, whole, 6.0, look.edge);
     let wide = canvas.width(look.name, name);
     canvas.fill(Rect::new(x - 3.0, top - 7.0, wide + 6.0, 8.0), look.around);
     canvas.fill(Rect::new(x - 3.0, top + 1.0, wide + 6.0, 6.0), BOX_GROUND);
