@@ -277,6 +277,57 @@ fn what_a_sensor_tells_first_long_after_the_power_came_is_new() {
     }
 }
 
+/// A flight in which everything was wrong, with nothing acknowledged, and then a new one.
+///
+/// [2: ANN-337] [2: ANN-337 failure]
+#[test]
+fn a_new_flight_takes_no_alert_over_from_the_one_before() {
+    let after_a_bad_flight = || {
+        let mut aircraft = Aircraft::in_flight();
+        aircraft.psi = is(0.0);
+        aircraft.left = is(0.0);
+        aircraft.main = is(20.0);
+        aircraft.standby = is(-5.0);
+        aircraft.go(61);
+        assert_eq!(aircraft.waiting(), [Warning, Warning, Caution, Caution]);
+        aircraft.deck.new_flight();
+        assert_eq!(aircraft.causes(), []);
+        aircraft
+    };
+    // All is well in it.
+    let mut aircraft = after_a_bad_flight();
+    let well = Aircraft::new();
+    (aircraft.psi, aircraft.left) = (well.psi, well.left);
+    (aircraft.main, aircraft.standby) = (well.main, well.standby);
+    for _ in 0..70 {
+        aircraft.go(1);
+        assert_eq!(aircraft.causes(), []);
+        assert_eq!(aircraft.deck.crew_alerts().came(), None);
+    }
+    aircraft.psi = is(0.0);
+    aircraft.step(STEP, &[]);
+    assert_eq!(aircraft.waiting(), [Warning]);
+
+    // What is wrong in it was so when it began, also where its sensor tells that some seconds later.
+    let mut aircraft = after_a_bad_flight();
+    aircraft.left = Reading::no_data();
+    aircraft.go(1);
+    assert_eq!(aircraft.causes(), [LowVolts, OilPressure, StandbyBattery]);
+    aircraft.go(8);
+    aircraft.left = is(0.0);
+    aircraft.go(1);
+    assert_eq!(aircraft.causes().len(), 4);
+    assert_eq!(aircraft.waiting(), []);
+    assert_eq!(aircraft.deck.crew_alerts().came(), None);
+
+    // A sensor that has failed tells nothing of the flight before.
+    let mut aircraft = after_a_bad_flight();
+    aircraft.psi = Reading::no_data();
+    aircraft.interface = Interface::Faulty;
+    aircraft.go(70);
+    assert_eq!(aircraft.causes(), []);
+}
+
 /// The alerts are those of the system: one display that loses its power takes none with it.
 #[test]
 fn the_alerts_go_when_neither_display_has_power_and_not_before() {

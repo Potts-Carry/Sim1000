@@ -23,8 +23,8 @@ const SETTLED_FUEL: Duration = Duration::from_secs(60);
 /// A value that stands at its limit does not make an alert come and go with every step: it ends once the
 /// value was within its limits for this long. Basis: assumed, requirement ANN-336.
 const SETTLED: Duration = Duration::from_secs(5);
-/// What the units say for the first time within this long after power has come was so before. Basis:
-/// assumed, requirement ANN-337.
+/// What the units say for the first time within this long after power has come, or a new flight has begun, was
+/// so before. Basis: assumed, requirement ANN-337.
 const FIRST: Duration = Duration::from_secs(10);
 
 /// What a cause goes by.
@@ -101,6 +101,16 @@ impl Sensed {
             Cause::StandbyBattery => Ok(standby.map(|amperes| amperes < -GIVES_A)),
             _ => Ok(None),
         }
+    }
+
+    /// The value stands at the other end than the one that causes this, so that nothing is left of it.
+    fn is_past(&self, cause: Cause) -> bool {
+        let opposite = match cause {
+            Cause::HighVolts => Cause::LowVolts,
+            Cause::LowVolts => Cause::HighVolts,
+            _ => return false,
+        };
+        matches!(self.holds(opposite), Ok(Some(true)))
     }
 }
 
@@ -202,7 +212,7 @@ impl Watched {
             // Without the unit that hears the sensors none of their alerts is there: requirement ANN-046.
             *watch = match *watch {
                 Watch::Unknown if !works => Watch::Unknown,
-                _ if !works => Watch::Away(None),
+                _ if !works || sensed.is_past(rule.cause) => Watch::Away(None),
                 watch => watch.next(holds, passed, rule),
             };
         }

@@ -13,6 +13,7 @@ use avionics_base::tuning::Tune;
 
 use crate::altimeter::Altimeter;
 use crate::crew_alerts::CrewAlerts;
+use crate::crew_alerts::causes::Watched;
 use crate::engine_strip::Counted;
 use crate::flight_display::HeightUnit;
 use crate::flight_plan::{Navigation, Turns, Variation};
@@ -368,9 +369,11 @@ impl Deck {
         self.paused
     }
 
-    /// Resets flight-scoped state when a new flight begins, keeping power, engine hours, and user waypoints.
+    /// Resets flight-scoped state when a new flight begins, keeping power, engine hours, and user waypoints. The
+    /// crew alerts are watched as after new power: ANN-337.
     pub fn new_flight(&mut self) {
         self.transponder.new_flight();
+        self.counted.crew = Watched::default();
         if let Some(unit) = &mut self.flight.unit {
             unit.new_flight();
         }

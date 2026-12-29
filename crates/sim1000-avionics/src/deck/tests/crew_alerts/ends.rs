@@ -28,6 +28,22 @@ fn an_alert_ends_once_its_value_was_good_for_five_seconds() {
     assert_eq!(aircraft.waiting(), [Warning]);
 }
 
+/// A voltage cannot be too low and too high.
+///
+/// [2: ANN-336]
+#[test]
+fn a_voltage_that_is_too_high_ends_the_alert_for_one_that_is_too_low() {
+    let mut aircraft = Aircraft::in_flight();
+    for (volts, cause) in [(20.0, LowVolts), (33.0, HighVolts), (20.0, LowVolts)] {
+        aircraft.main = is(volts);
+        aircraft.step(STEP, &[]);
+        assert_eq!(aircraft.causes(), [cause], "{volts}");
+        assert_eq!(aircraft.deck.crew_alerts().came(), Some(Warning));
+        aircraft.go(6);
+        assert_eq!(aircraft.causes(), [cause], "{volts}");
+    }
+}
+
 /// [2: ANN-334 limit]
 #[test]
 fn a_tank_is_no_longer_low_after_a_minute() {
