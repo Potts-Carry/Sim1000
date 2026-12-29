@@ -3,14 +3,17 @@
 //! What the units report of themselves and no reading tells: that their software or their settings are wrong,
 //! that they are too hot, that they need service.
 //!
-//! Whoever hands over the readings says which faults there are, and each has a message. What a fault takes from
+//! Whoever hands over the readings says which faults there are, in the words of the list or as reports among the
+//! readings, and each has a message. What a fault takes from
 //! the crew is not known here: a radio that does not work any more says so in its readings.
 //!
 //! Not here yet: the faults of the databases and of what works with them, and that a key of a display is stuck.
 
 mod list;
+mod reported;
 
 pub use list::{COUNT, all};
+pub(crate) use reported::reported;
 
 /// A fault that a unit reports of itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,8 +37,17 @@ impl Faults {
     /// Those of which this is true.
     #[must_use]
     pub fn of(is_there: impl FnMut(Fault) -> bool) -> Self {
-        let mut each = all().map(is_there);
+        Self::from_each(all().map(is_there))
+    }
+
+    fn from_each(mut each: impl Iterator<Item = bool>) -> Self {
         Self([(); COUNT].map(|()| each.next().unwrap_or_default()))
+    }
+
+    /// Those of both.
+    pub(crate) fn and(self, others: Self) -> Self {
+        let both = self.0.into_iter().zip(others.0);
+        Self::from_each(both.map(|(one, other)| one || other))
     }
 
     /// Whether each of [`all`] is there, in that order.

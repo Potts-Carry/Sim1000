@@ -20,7 +20,7 @@ use avionics_base::time::Time;
 
 use crate::arrival;
 use crate::crew_alerts::causes::Watched;
-use crate::faults::Faults;
+use crate::faults::{self, Faults};
 use crate::flight_plan::FlightPlan;
 use crate::gauges::{Gauge, GaugesError, OF_172S, Part, read};
 use crate::setup::Setup;
@@ -107,7 +107,7 @@ pub struct Counted {
     pub(crate) plan: FlightPlan,
     /// The crew alerts.
     pub(crate) crew: Watched,
-    /// The faults that the units report.
+    /// The faults that the units report, but for those that come with the readings.
     pub(crate) faults: Faults,
 }
 
@@ -131,7 +131,7 @@ impl Counted {
                 arrives: arrival::reached(&self.plan, here, self.setup.arrival),
             };
             system.follow([last, now], readings, flown);
-            system.hear(&self.faults);
+            system.hear(&self.faults.and(faults::reported(readings, now)));
         } else {
             *system = SystemMessages::default();
         }

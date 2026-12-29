@@ -53,7 +53,10 @@ impl FlightUnit {
                 self.show_setting();
                 self.levels.close(now);
             }
-            METERS_KEY => self.shown.has_other_unit = !self.shown.has_other_unit,
+            METERS_KEY => {
+                let shown = &mut self.shown.settings;
+                shown.has_other_unit = !shown.has_other_unit;
+            }
             SOURCE_KEY => self.courses.choose(),
             held::KEY => counted.plan.press(),
             label if bearings::KEYS.contains(&label) => self.bearings.press(label),
@@ -111,7 +114,7 @@ impl FlightUnit {
             _ if key.needs.is_some() => KeyState::Missing,
             (INCHES_KEY, _) => chosen(PressureUnit::Inches),
             (HECTOPASCALS_KEY, _) => chosen(PressureUnit::Hectopascals),
-            (METERS_KEY, _) if self.shown.has_other_unit => KeyState::On,
+            (METERS_KEY, _) if self.shown.settings.has_other_unit => KeyState::On,
             (STANDARD_KEY | SOURCE_KEY | METERS_KEY | speed_references::KEY, _)
             | (nearest_window::KEY, _) => KeyState::Ready,
             (label, _) if bearings::KEYS.contains(&label) => KeyState::Ready,

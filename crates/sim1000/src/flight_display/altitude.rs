@@ -82,7 +82,7 @@ impl Shown {
         Self {
             altitude: display.altitude,
             unit: display.height_unit,
-            has_other_unit: display.has_other_unit,
+            has_other_unit: display.settings.has_other_unit,
             marker: display.marker,
             qfe: display.settings.qfe,
             vertical_speed: display.vertical_speed,

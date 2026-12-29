@@ -13,6 +13,7 @@ use avionics_base::readings::{
 };
 
 use crate::alerts_window::AlertsWindow;
+use crate::attitude_notice::AttitudeNotice;
 use crate::bearings::Pointer;
 use crate::crew_window::CrewWindow;
 use crate::dead_reckoning::Placed;
@@ -59,8 +60,8 @@ pub enum Marker {
     Inner,
 }
 
-/// What the crew sets in the window of the references, apart from the timer, and what the altimeter says of
-/// its own setting.
+/// What the crew sets in the window of the references, apart from the timer, what the altimeter says of its own
+/// setting, and whether the crew wants the other unit too.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Settings {
     /// The speeds that it refers to, as `speed_references::OF_THE_172S` lists them.
@@ -73,6 +74,8 @@ pub struct Settings {
     pub is_altimeter_dark: bool,
     /// Whether the altimeter shows heights above a field, or will.
     pub qfe: Option<QfeMode>,
+    /// Whether the altitude and the selected one are shown in the other unit too.
+    pub has_other_unit: bool,
 }
 
 /// The air outside, and how the aircraft goes through it.
@@ -120,6 +123,8 @@ pub struct FlightDisplay {
     /// How the aircraft lies, as `Message::read_at` gives it at the instant of this state: what is too
     /// old then is not in it. After a gap it is read anew and never carried on.
     pub attitude: Attitude,
+    /// What there is to say of the unit that measures it.
+    pub attitude_notice: Option<AttitudeNotice>,
     /// Whether that is unusual. The display then clears away what the crew does not need to get back.
     pub is_unusual: bool,
     /// Indicated airspeed, read as the attitude is.
@@ -146,8 +151,6 @@ pub struct FlightDisplay {
     pub units: Units,
     /// The unit of altitude and vertical speed on the tape and the scale.
     pub height_unit: HeightUnit,
-    /// Whether the altitude and the selected one are shown in the other unit too.
-    pub has_other_unit: bool,
     /// The radios for navigation. The one selected is the source of the navigation.
     pub navigation_radios: Radios<NavRadio>,
     /// The radios for talking. The one selected is the one that transmits.
@@ -169,7 +172,7 @@ pub struct FlightDisplay {
     pub marker: Option<Marker>,
     /// The altitude that the crew has selected, and what the alerter says of it.
     pub selected_altitude: SelectedAltitude,
-    /// What the crew has set in the window of the references.
+    /// What the crew has set, most of it in the window of the references.
     pub settings: Settings,
     /// The two clocks at the foot.
     pub clocks: Clocks,

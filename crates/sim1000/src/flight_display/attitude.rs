@@ -6,11 +6,13 @@
 //! Places and sizes are derived: measured in 02177-03b#fig-2-3 and #fig-2-4, and compared with
 //! #fig-5-83, which has the original size, to about half a unit. What is assumed says so.
 
+mod notice;
 mod steep;
 
 use avionics_base::readings::Attitude;
 use avionics_scales::scales::Mark;
 use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Rgba8, Text, polar, pt};
+use sim1000_avionics::attitude_notice::AttitudeNotice;
 use sim1000_avionics::scales::Scale;
 
 use super::{NOSE, Scales};
@@ -64,7 +66,13 @@ pub(super) fn draw(
     canvas: &mut Canvas<'_>,
     scales: &Scales,
     attitude: &Attitude,
+    notice: Option<AttitudeNotice>,
 ) -> Result<(), FaceError> {
+    if let Some(words @ (AttitudeNotice::StandStill | AttitudeNotice::WingsLevel)) = notice {
+        let marked = still(canvas, scales, |colour| colour);
+        notice::draw(canvas, words);
+        return marked;
+    }
     let pitch = attitude.pitch.valid().map(|pitch| pitch.0 as f32);
     let bank = attitude.bank.valid().map(|bank| bank.0 as f32);
     let (Some(pitch), Some(bank)) = (pitch, bank) else {
@@ -100,6 +108,10 @@ pub(super) fn draw(
     }
     canvas.layer(LayerId::Guidance);
     aircraft(canvas, |colour| colour);
+    // Assumed: without an attitude the cross says enough, and the message of the fault has the rest.
+    if let Some(words) = notice {
+        notice::draw(canvas, words);
+    }
     Ok(())
 }
 
@@ -109,13 +121,25 @@ fn without(canvas: &mut Canvas<'_>, scales: &Scales) -> Result<(), FaceError> {
     canvas.layer(LayerId::Attitude);
     LOST.field(canvas, FIELD);
     canvas.clipped(FIELD, |canvas| {
-        canvas.placed(NOSE, 0.0, |canvas| {
-            marked = roll_scale(canvas, scales, LOST.over(WHITE));
-        });
-        pointer(canvas, LOST.over(WHITE));
-        aircraft(canvas, |colour| LOST.over(colour));
+        marked = still(canvas, scales, |colour| LOST.over(colour));
     });
     LOST.cross(canvas, FIELD);
+    marked
+}
+
+/// The scale at zero with its pointer, and the symbol of the aircraft. `look` is what becomes of their colours.
+fn still(
+    canvas: &mut Canvas<'_>,
+    scales: &Scales,
+    look: impl Fn(Rgba8) -> Rgba8,
+) -> Result<(), FaceError> {
+    let mut marked = Ok(());
+    canvas.layer(LayerId::Attitude);
+    canvas.placed(NOSE, 0.0, |canvas| {
+        marked = roll_scale(canvas, scales, look(WHITE));
+    });
+    pointer(canvas, look(WHITE));
+    aircraft(canvas, look);
     marked
 }
 

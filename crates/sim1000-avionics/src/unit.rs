@@ -17,6 +17,7 @@ use avionics_systems::selected::SelectedHeading;
 use crate::airspeed_trend::AirspeedTrend;
 use crate::alerts_window::{self, Alerts};
 use crate::altimeter::Altimeter;
+use crate::attitude_notice;
 use crate::bearings::{self, Bearings};
 use crate::chimes::Sounds;
 use crate::crew_window::{self, Scroll};
@@ -275,6 +276,7 @@ impl FlightUnit {
         self.shown.crew = self.crew.window(alerts, is_dark(now));
         let was_unusual = self.shown.is_unusual;
         self.read(now, readings, &counted.plan, &counted.setup);
+        self.shown.attitude_notice = attitude_notice::notice(readings, counted.faults, now);
         if self.shown.is_unusual && !was_unusual {
             self.close_windows();
             self.levels.close(now);

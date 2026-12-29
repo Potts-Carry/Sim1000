@@ -71,7 +71,7 @@ impl FlightFace {
         let scales = &self.scales;
         let ground = ground(&mut self.buffers)?;
         let attitude = instrument(&mut self.buffers, attitude::FIELD, |canvas| {
-            attitude::draw(canvas, scales, &shown.attitude)
+            attitude::draw(canvas, scales, &shown.attitude, shown.attitude_notice)
         })?;
         let airspeed = instrument(&mut self.buffers, airspeed::FIELD, |canvas| {
             airspeed::draw(canvas, scales, shown)
