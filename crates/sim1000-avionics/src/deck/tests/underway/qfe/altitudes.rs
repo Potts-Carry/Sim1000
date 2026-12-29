@@ -289,6 +289,8 @@ fn an_elevation_counts_also_after_the_clock_was_set_back() {
     }
     flight.go_to(Field::QfeElevation);
     flight.set_up(&[Act::SmallFms(1), Act::Enter]);
+    // It has been standing since before the clock goes back.
+    step(&mut flight, Some(2_100.0), BOTH, &[]);
     let set_back = flight
         .events
         .happen(Time::START, Of::Deck, Happening::ClockSet);
