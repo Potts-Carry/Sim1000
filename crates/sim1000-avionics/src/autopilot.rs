@@ -15,6 +15,7 @@ use avionics_base::time::Time;
 
 use crate::engine_strip::is_dark;
 
+pub mod installation;
 mod status_alert;
 
 pub use status_alert::StatusAlert;

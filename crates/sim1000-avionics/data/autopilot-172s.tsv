@@ -1,0 +1,69 @@
+# What the autopilot of the 172S keeps to, one value on a line, in the order in which it is read.
+# row: the requirement that states it. What sort of rule a value belongs to is not said here.
+# The airspeeds are indicated.
+row	value	unit	is
+AFC-087	least pitch	deg	-15
+AFC-087	greatest pitch	deg	20
+AFC-087	step of pitch	deg	0.5
+AFC-090	least vertical speed	ft/min	-2000
+AFC-090	greatest vertical speed	ft/min	1500
+AFC-090	step of vertical speed	ft/min	100
+AFC-091	least airspeed	kt	70
+AFC-091	greatest airspeed	kt	150
+AFC-091	step of airspeed	kt	1
+ESP-005	steepest pitch for the servos	deg	50
+ESP-005	steepest bank for the servos	deg	75
+AFC-044	greatest bank	deg	22
+AFC-127	least bank that is kept	deg	6
+AFC-129	greatest bank that is kept	deg	22
+AFC-121	bank to a heading	deg	22
+AFC-122	bank onto a course	deg	22
+AFC-122	bank along a course	deg	10
+AFC-044	bank of the navigator	deg	22
+AFC-169	path met again after	s	10
+AFC-169	path met again beyond	ft	250
+AFC-169	path met again within	ft	200
+AFC-315	path lost by a jump	ft	200
+AFC-314	path lost by an overspeed	ft	200
+AFC-148	pitch to go around	deg	7
+AFC-199	flash of a disconnection	s	5
+AFC-200	tone of a disconnection	s	3
+AFC-393	test of the servos	s	8
+AFC-381	test of the servos fails after	s	60
+AFC-038	trim switch is stuck after	s	3
+AFC-235	airspeed of the alert	kt	60
+AFC-394	alert ahead of that airspeed	s	6
+AFC-235	too slow from	kt	60
+AFC-378	too slow until	kt	60
+AFC-390	too fast from	kt	163
+AFC-390	too fast until	kt	163
+ESP-003	protection above	ft	200
+ESP-003	protection until	ft	200
+ESP-004	speed over the ground	kt	30
+ESP-004	speed through the air	kt	50
+ESP-019	push at a bank from	deg	45
+ESP-037	push at a bank greatest	deg	60
+ESP-021	push at a bank until	deg	30
+ESP-025	push at a high nose from	deg	16
+ESP-026	push at a high nose greatest	deg	20
+ESP-027	push at a high nose until	deg	14
+ESP-028	push at a low nose from	deg	-16
+ESP-029	push at a low nose greatest	deg	-20
+ESP-030	push at a low nose until	deg	-14
+ESP-034	push when slow from	kt	55
+ESP-037	push when slow greatest	kt	50
+ESP-034	push when slow until	kt	55
+ESP-034	push when slow after	s	1
+AFC-390	push when fast from	kt	163
+ESP-037	push when fast greatest	kt	168
+AFC-390	push when fast until	kt	163
+ESP-010	level after pushes of	s	10
+ESP-010	level counts them within	s	20
+AFC-391	share of what a servo can do	1	0.5
+AFC-391	that share is held for	s	5
+AFC-392	fastest trim until	kt	70
+AFC-392	rate of the trim until there	1	1
+AFC-392	middle trim at	kt	110
+AFC-392	rate of the trim there	1	0.7
+AFC-392	slowest trim from	kt	150
+AFC-392	rate of the trim from there	1	0.4

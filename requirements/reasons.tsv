@@ -91,6 +91,11 @@ AFC-386	measured in the figure of the generation before, 02177-00b#fig-7-31; the
 AFC-387	no figure has a vertical speed of nothing, which goes neither up nor down; the table of the modes prints a comma that no figure of the box has, 02177-03b#fig-7-2
 AFC-388	the guide has the reference in a box above the airspeed together with the flashing word, and only one place for both
 AFC-389	the guide does not say what becomes of bars that are asked for beyond the view; so they still say which way to go
+AFC-390	the guide has both at Vne and prints no number for it; the number is where the amber range of the airspeed ends in the figure, PFD-251
+AFC-391	the guide says that the force is sustained and has no figure for it
+AFC-392	the guide says that the speed of the trim goes by the airspeed and has no figure for it; the ends are the range of the airspeeds that the autopilot keeps, AFC-091
+AFC-393	the guide says that the test runs at the start and how it is shown, and not how long it takes; the crew reads the sign well before the aircraft moves
+AFC-394	in most modes the guide has it when the trend of the airspeed reaches there, and that is where the airspeed will be in six seconds, PFD-018; in the others 5 to 10 seconds before, AFC-225, and six are among them
 ADD-234	the name of the file has local time; the guide does not say which time the lines have
 ANN-331	the text is known from a figure; that it stands instead of the two others while both tanks are low is our reading
 ANN-332	the guide gives a warning for the red bands of both gauges, and its list of alerts has a text for the pressure only; that the high band causes the same alert is an inference
@@ -330,3 +335,4 @@ VNV-109	the range, the whole miles and the sign are those of an offset in the pl
 VNV-110	the guide does not say what becomes of the one when the other is chosen (looked at 02177-03b#s5-5-vertical-navigation-direct-to); a descent to an altitude that nobody wants any more would lead the crew too low
 VNV-111	the guide has the message for a vertical deviation that is not valid any more (02177-03b#system-messages), and before a path is shown there is none
 VNV-112	table 2-2 lists why the marks go, and the source of the course is not among them; that it has to be GPS is said of the flight control alone; no figure shows both
+ESP-037	the guide says that the force grows up to a largest one and then stays, ESP-008, and prints where that is for the pitch alone; the bank is as far beyond 45° as that is beyond the 30° where the force ends, and the airspeeds are 5 kt beyond their limits
