@@ -252,7 +252,7 @@ fn a_list_that_breaks_off_is_not_shown() {
 }
 
 /// The database fails before the crew confirms, or the other display deletes the waypoint. The list is shown as it
-/// is then, and nothing is taken.
+/// is then with the cursor on its name, and nothing is taken, however often the crew confirms.
 ///
 /// [2: FPL-226]
 #[test]
@@ -278,10 +278,36 @@ fn what_is_no_longer_there_is_not_taken() {
     };
     assert_eq!(
         (seen(&now), stands(&now)),
-        (vec!["OWN00".into(), "OWN01".into()], (0, 2, Some(1)))
+        (vec!["OWN00".into(), "OWN01".into()], (0, 2, None))
     );
     let taken = crew.try_with(|around| now.confirm(around));
-    assert!(matches!(taken, Taken::It(listed) if listed.waypoint.ident == name("OWN01")));
+    assert_eq!(taken, Taken::Nothing);
+}
+
+/// The other display deletes or makes one before it. The highlight belongs to the waypoint and not to its line.
+///
+/// [2: FPL-226]
+#[test]
+fn the_highlight_stays_with_its_waypoint() {
+    let highlighted = |lists: &Lists| lists.chosen().unwrap().ident;
+    for clicks in [0, 1, -1] {
+        let mut crew = Crew::with_own(5);
+        let mut lists = crew.open(List::User);
+        crew.try_with(|around| lists.large(3, around));
+        assert_eq!(highlighted(&lists), name("OWN02"));
+        crew.points.delete(name("OWN00"));
+        if clicks == 0 {
+            let taken = crew.try_with(|around| lists.confirm(around));
+            let Taken::It(listed) = taken else {
+                panic!("{taken:?}")
+            };
+            assert_eq!(listed.waypoint.ident, name("OWN02"));
+        } else {
+            crew.try_with(|around| lists.large(clicks, around));
+            let next = if clicks > 0 { "OWN03" } else { "OWN01" };
+            assert_eq!(highlighted(&lists), name(next));
+        }
+    }
 }
 
 fn fix(ident: &str, north_deg: f64) -> Waypoint {

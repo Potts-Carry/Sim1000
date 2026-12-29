@@ -443,6 +443,7 @@ impl Deck {
             self.clock = Clock::new();
             self.last = None;
             self.counted.plan.hear_clock_set();
+            self.reference.hear_clock_set();
         }
         Ok(())
     }

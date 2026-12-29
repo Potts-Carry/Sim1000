@@ -259,4 +259,4 @@ fn words(window: &PlanWindow) -> Option<([String; 2], Option<Answers>)> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

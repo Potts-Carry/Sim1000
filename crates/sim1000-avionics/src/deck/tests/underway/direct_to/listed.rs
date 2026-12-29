@@ -202,8 +202,10 @@ fn the_key_that_takes_back_closes_the_lists_alone() {
         crew.work(&[Act::LargeFms(-3)]);
         assert_eq!(crew.stands(), whole("ONE", Cursor::Waypoint));
         crew.work(&[LEFT, Act::LargeFms(3)]);
+        crew.work(&[Act::PushFms]);
         assert_eq!(crew.stands(), whole("TWO", Cursor::Waypoint));
         assert_eq!(crew.window().unwrap().course, None);
+        assert!(crew.window().unwrap().lists.is_some());
         crew.work(&[Act::Clear]);
         assert_eq!(crew.stands(), whole("ONE", Cursor::Waypoint));
         let window = crew.window().unwrap();
@@ -306,6 +308,63 @@ fn both_displays_list_what_the_crew_has_taken_last() {
         let both = vec!["ONE".into(), "KAAA".into()];
         assert_eq!(recent(&crew, there), (List::Recent, both));
     }
+}
+
+/// What the crew reads in the window over the plan is what it flies to, and not the line at the cursor.
+///
+/// [2: FPL-034]
+#[test]
+fn the_direct_to_key_takes_what_stands_over_the_plan() {
+    for on in BOTH {
+        let mut crew = Crew::among_airports(on);
+        crew.open_plan();
+        crew.work(&[LEFT, RIGHT, Act::LargeFms(2), Act::DirectTo]);
+        assert_eq!(crew.stands(), whole("KAAAA", Cursor::Waypoint));
+        // Out of the list of the plan it is the leg, after which the plan goes on.
+        let mut crew = Crew::among_airports(on);
+        crew.open_plan();
+        crew.work(&[LEFT, Act::LargeFms(3), Act::DirectTo]);
+        assert_eq!(crew.stands(), whole("TWO", Cursor::Waypoint));
+        crew.work(&[Act::Enter, Act::Enter]);
+        assert_eq!(crew.goes(), (true, "TWO"));
+        assert_eq!(crew.flight.deck.navigation().active_place(), Some(2));
+    }
+}
+
+/// The other display puts a waypoint before the highlighted one while the crew reads it. It is still that one.
+///
+/// [2: FPL-226]
+#[test]
+fn what_is_highlighted_is_taken_wherever_it_stands_now() {
+    for on in BOTH {
+        let mut crew = Crew::among_airports(on);
+        crew.work(&[Act::DirectTo, LEFT, Act::LargeFms(3)]);
+        assert_eq!(crew.stands().0, "TWO");
+        let there = other(on);
+        crew.work_on(there, &[Act::FlightPlan]);
+        if there == Display::MultiFunction {
+            crew.work_on(there, &[Act::PushFms]);
+        }
+        crew.work_on(there, &[LEFT, RIGHT, Act::LargeFms(1), Act::Enter]);
+        assert_eq!(crew.plan(), ["AAAA", "KAAO", "ONE", "TWO", "BBBB"]);
+        crew.work(&[Act::Enter, Act::Enter]);
+        assert_eq!(crew.goes(), (true, "TWO"));
+    }
+}
+
+/// [2: FPL-224]
+#[test]
+fn the_waypoints_taken_last_outlive_the_flight_and_the_power() {
+    let mut crew = Crew::among_airports(Display::Flight);
+    crew.open_plan();
+    crew.work(&[LEFT, RIGHT, Act::LargeFms(3), Act::Enter]);
+    crew.flight.deck.new_flight();
+    for power in [altitude_without_pfd::NEITHER, altitude_without_pfd::BOTH] {
+        altitude_without_pfd::step(&mut crew.flight, None, power, &[]);
+    }
+    crew.work(&[Act::DirectTo, LEFT, Act::SmallFms(2)]);
+    let recent = seen(crew.window().unwrap().lists);
+    assert_eq!(recent, (List::Recent, vec!["KAAA".into()]));
 }
 
 /// Without a position nobody knows what is near, and the plan still goes on.

@@ -77,7 +77,7 @@ pub(crate) enum Taken {
     It(Listed),
     /// None is highlighted, and the lists close. Basis: assumed.
     Nothing,
-    /// The highlighted one is no longer what was shown. The list stands there as it is now.
+    /// The highlighted one is no longer there. The list is as it is now, with the cursor on its name.
     Changed(Lists),
 }
 
@@ -136,6 +136,11 @@ impl Lists {
         self.chosen.as_ref().map(|listed| &listed.waypoint)
     }
 
+    /// The leg of the plan that leads to it, where the list is that of the plan.
+    pub(crate) fn chosen_leg(&self) -> Option<LegId> {
+        self.chosen.as_ref()?.leg
+    }
+
     /// Turns the small ring: to another list, on whose name the cursor stands then. Basis of that: assumed.
     pub(crate) fn small(&mut self, clicks: i8, around: &Around<'_>) {
         let list = self.shown.list.turned(clicks);
@@ -147,26 +152,35 @@ impl Lists {
     /// Turns the large ring: to another waypoint, not beyond the last, and from the first back to the name of the
     /// list. Basis of both: assumed.
     pub(crate) fn large(&mut self, clicks: i8, around: &Around<'_>) {
+        let place = self.place(around).or(self.shown.selected);
         // The name of the list has the first place, and the waypoints those behind it.
-        let place = self
-            .shown
-            .selected
-            .map_or(0, |place| place.saturating_add(1));
+        let place = place.map_or(0, |place| place.saturating_add(1));
         let to = place.saturating_add_signed(clicks.into());
         *self = self.read(to.checked_sub(1), around);
     }
 
-    /// Confirms the one that is highlighted, if it is still there.
+    /// Confirms the one that is highlighted, if it is still in the list.
     pub(crate) fn confirm(&self, around: &Around<'_>) -> Taken {
-        let Some(chosen) = self.chosen else {
-            return Taken::Nothing;
-        };
-        let now = self.read(self.shown.selected, around);
-        if now.chosen == Some(chosen) {
-            Taken::It(chosen)
-        } else {
-            Taken::Changed(now)
+        match (self.chosen, self.place(around)) {
+            (None, _) => Taken::Nothing,
+            (Some(chosen), Some(_)) => Taken::It(chosen),
+            // Any other one in its place is one that the crew has not chosen.
+            (Some(_), None) => Taken::Changed(self.read(None, around)),
         }
+    }
+
+    /// Where the highlighted one stands in the list as it is now. What the other display does can move it.
+    fn place(&self, around: &Around<'_>) -> Option<usize> {
+        let chosen = self.chosen?;
+        let (mut all, mut place) = (0_usize, None);
+        let (nobody, _) = self.each(around, |ident, listed| {
+            if place.is_none() && ident == chosen.waypoint.ident && listed() == chosen {
+                place = Some(all);
+            }
+            all = all.saturating_add(1);
+        });
+        // What the database gave before it failed is not the list.
+        place.filter(|_| nobody.is_none())
     }
 
     /// The list as it is now, with the one at the place `selected` highlighted, or the last where there are fewer.

@@ -16,7 +16,7 @@ use crate::pages::Group;
 use crate::plan_list::spots;
 use crate::submenu;
 use crate::user_page::Entry;
-use crate::waypoint::{Duplicates, Found, Index, Search};
+use crate::waypoint::{Duplicates, Found, Index, Search, Waypoint};
 
 /// Where the cursor can stand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -270,6 +270,22 @@ impl PlanWork {
             Spot::Leg(id) => Some(id),
             Spot::Room => None,
         }
+    }
+
+    /// What is selected for the key of the direct course: the waypoint in the window over the list, or without one
+    /// the leg at the cursor.
+    pub(crate) fn selected(&self, navigation: &Navigation) -> (Option<LegId>, Option<Waypoint>) {
+        let waypoint = match &self.step {
+            Step::Entry(_, found) => found.map(|found| found.waypoint),
+            Step::Lists(lists) if lists.chosen_leg().is_some() => {
+                return (lists.chosen_leg(), None);
+            }
+            Step::Lists(lists) => lists.chosen().copied(),
+            Step::Duplicates(all) => all.chosen().copied(),
+            _ => None,
+        };
+        let leg = self.leg(navigation).filter(|_| waypoint.is_none());
+        (leg, waypoint)
     }
 
     /// Turns the large ring: to another letter of an entry, and otherwise to another line. It stops at the

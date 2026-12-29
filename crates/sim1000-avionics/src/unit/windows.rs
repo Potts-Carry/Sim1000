@@ -82,9 +82,9 @@ impl FlightUnit {
     /// as with the flight plan.
     fn turn_direct(&mut self, given: Given<'_>, counted: &Counted) {
         let opens = !self.direct.is_open() && !self.shown.is_unusual;
-        let leg = self.plan.leg(counted.plan.navigation());
+        let (leg, waypoint) = self.plan.selected(counted.plan.navigation());
         let database = given.database;
-        let near = self.nearest.chosen(database);
+        let near = waypoint.or_else(|| self.nearest.chosen(database));
         self.close_windows();
         if opens {
             self.direct.open(leg, near, &counted.plan, database);

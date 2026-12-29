@@ -6,11 +6,14 @@
 //! two belong together, and the crew cannot change them at once: it turns the setting click by click to the
 //! pressure at the field, and with the first click the elevation counts already. The sum is an altitude only
 //! when the last click is done. So what is another elevation counts after it has stood with its setting for a
-//! while. Until then the altitude goes by the setting and the elevation before.
+//! while. Until then the altitude goes by the setting and the elevation before. If the crew pauses while the
+//! setting is still far from the pressure at the field, the two do not belong together: they would mean a pressure
+//! at the sea that no altimeter can be set to. Such a pair does not count however long it stands.
 
 use core::time::Duration;
 
-use avionics_base::readings::{Feet, Readings, UnitKind};
+use avionics_base::laws;
+use avionics_base::readings::{AltimeterSetting, Feet, Readings, UnitKind};
 use avionics_base::time::Time;
 
 use super::Deck;
@@ -19,6 +22,24 @@ use crate::unit;
 
 /// So long an elevation stands with one setting before it counts. Basis: assumed, requirement PFD-276.
 const STANDS: Duration = Duration::from_secs(5);
+
+/// The lowest and the highest pressure to which the altimeter can be set, in hundredths of an inch.
+const PRESSURES: [u16; 2] = [2_600, 3_200];
+
+/// How high the altimeter shows a pressure altitude of zero.
+fn at_zero(setting: AltimeterSetting) -> Option<f64> {
+    laws::altitude(Feet(0.0), setting).map(|altitude| altitude.0)
+}
+
+/// Whether the altimeter can show the altitude above the sea that this setting and its elevation make.
+fn can_be(set: By) -> bool {
+    let limits =
+        PRESSURES.map(|hundredths| at_zero(AltimeterSetting::InchesOfMercury { hundredths }));
+    let ([Some(low), Some(high)], Some(zero)) = (limits, at_zero(set.setting)) else {
+        return false;
+    };
+    (low..=high).contains(&(zero + f64::from(set.zero_ft)))
+}
 
 /// By what the altitude goes.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -30,16 +51,24 @@ pub(super) struct Reference {
 }
 
 impl Reference {
+    /// The clock is set, so that the time since when the setting stands is not known.
+    pub(super) const fn hear_clock_set(&mut self) {
+        self.set = None;
+    }
+
     /// What counts at `now`, when the altimeter is `set` so.
-    fn step(&mut self, now: Time, set: By) -> By {
+    fn step(&mut self, now: Time, set: By) -> Option<By> {
         let (_, since) = *self
             .set
             .insert(self.set.filter(|(is, _)| *is == set).unwrap_or((set, now)));
         let has_stood = now.since(since).is_some_and(|stood| stood >= STANDS);
-        let before = self
+        let is_same = self
             .counts
-            .filter(|counts| counts.zero_ft != set.zero_ft && !has_stood);
-        *self.counts.insert(before.unwrap_or(set))
+            .is_none_or(|counts| counts.zero_ft == set.zero_ft);
+        if (is_same || has_stood) && can_be(set) {
+            self.counts = Some(set);
+        }
+        self.counts
     }
 }
 
@@ -56,7 +85,7 @@ impl Deck {
         let setting = self.altimeter.setting();
         let zero_ft = self.counted.setup.qfe.zero_ft(setting);
         let set = By { setting, zero_ft };
-        let counts = self.reference.step(now, set);
+        let counts = self.reference.step(now, set)?;
         let shown = if flight && counts == set {
             self.flight.unit.as_ref()?.shown().altitude
         } else {

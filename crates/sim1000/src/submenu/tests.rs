@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::memory::Ident;
+use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::direct_to::DirectWindow;
+use sim1000_avionics::plan_work::PlanWindow;
 
 use super::*;
 use crate::direct_to::tests::{both, window};
+use crate::plan_window::tests::both as over_the_plan;
 use crate::seen::{At, Seen, Shape, areas, texts};
 
 /// Six waypoints of the crew, of which the first four are in sight.
@@ -21,22 +24,34 @@ fn lists() -> Submenu {
     }
 }
 
-/// What each display has more once the lists are open. Their cursor is the only one then.
-fn seen(lists: Submenu) -> [Vec<Seen>; 2] {
-    let before = both(DirectWindow {
-        is_dark: true,
-        ..window()
-    });
-    let after = both(DirectWindow {
-        lists: Some(lists),
-        ..window()
-    });
-    let mut displays = before.into_iter().zip(after);
-    core::array::from_fn(|_| {
-        let (before, after) = displays.next().unwrap();
+/// What each display has more once the lists are open, first in the window of a direct course and then in that of
+/// the flight plan. Their cursor is the only one then.
+fn seen(lists: Submenu) -> Vec<Vec<Seen>> {
+    let direct = |is_dark, lists| {
+        both(DirectWindow {
+            is_dark,
+            lists,
+            ..window()
+        })
+    };
+    let plan = |is_dark, lists| {
+        let direct = window();
+        over_the_plan(PlanWindow::Entry {
+            search: direct.search,
+            is_dark,
+            found: direct.found,
+            way: Placed::default(),
+            lists,
+        })
+    };
+    let before = [direct(true, None), plan(true, None)].concat();
+    let after = [direct(false, Some(lists)), plan(false, Some(lists))].concat();
+    let displays = before.into_iter().zip(after);
+    let more = displays.map(|(before, after)| {
         assert_eq!(after[..before.len()], before);
         after[before.len()..].to_vec()
-    })
+    });
+    more.collect()
 }
 
 fn words(seen: &[Seen], colour: Rgba8) -> Vec<String> {
@@ -173,10 +188,12 @@ fn an_empty_or_incomplete_list_of_the_nearest_says_so() {
 #[test]
 fn it_stands_in_the_window_of_the_waypoint() {
     let windows = [
-        (Rect::new(717.0, 490.0, 306.0, 221.0), 526.0),
-        (Rect::new(731.0, 58.0, 293.0, 680.0), 130.0),
+        Rect::new(717.0, 490.0, 306.0, 221.0),
+        Rect::new(731.0, 58.0, 293.0, 680.0),
     ];
-    for ((window, ident), seen) in windows.into_iter().zip(seen(lists())) {
+    let windows = [windows, windows].concat().into_iter();
+    let windows = windows.zip([526.0, 130.0, 526.0, 114.0]);
+    for ((window, ident), seen) in windows.zip(seen(lists())) {
         let ground = areas(&seen, GROUND);
         let [left, top, right, foot] = ends(&ground.concat());
         assert!(left >= window.x && right <= window.x + window.w);
