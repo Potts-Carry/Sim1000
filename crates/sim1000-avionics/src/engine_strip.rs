@@ -111,7 +111,8 @@ impl Counted {
     ) -> Result<(), GaugesError> {
         let system = &mut self.utility.messages_mut().system;
         if has_power {
-            system.follow([last, now], readings, courses);
+            let is_reckoning = self.plan.is_reckoning();
+            system.follow([last, now], readings, (courses, is_reckoning));
         } else {
             *system = SystemMessages::default();
         }

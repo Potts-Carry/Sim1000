@@ -39,7 +39,6 @@ use crate::temperatures::Temperatures;
 use crate::transponder::{self, Panel};
 use crate::tuning::{self, Tuning};
 use crate::unusual_attitude;
-use crate::user_page::here;
 use crate::wind_box::{self, Flown};
 
 pub(crate) use readout::{altitude, magnetic, once_round, told, true_airspeed, variation};

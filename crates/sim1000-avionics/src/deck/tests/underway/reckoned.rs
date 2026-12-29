@@ -4,6 +4,7 @@
 
 mod ends;
 mod goes_on;
+mod messages;
 mod windows;
 
 use core::time::Duration;

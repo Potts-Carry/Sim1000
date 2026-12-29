@@ -89,10 +89,17 @@ struct Heard<'a> {
     transponder: Transponder,
     /// The courses that are selected for both radios. None without the display that has them.
     courses: Option<[u16; 2]>,
+    /// Whether the place is reckoned, because no satellites tell it.
+    is_reckoning: bool,
 }
 
 impl<'a> Heard<'a> {
-    fn new(now: Time, readings: &'a Readings<'a>, known: Known, courses: Option<[u16; 2]>) -> Self {
+    fn new(
+        now: Time,
+        readings: &'a Readings<'a>,
+        known: Known,
+        (courses, is_reckoning): (Option<[u16; 2]>, bool),
+    ) -> Self {
         Self {
             now,
             readings,
@@ -103,6 +110,7 @@ impl<'a> Heard<'a> {
             position: told(readings.position, UnitKind::SatelliteReceiver, 1, now),
             transponder: told(readings.transponders, UnitKind::Transponder, 1, now),
             courses,
+            is_reckoning,
         }
     }
 
@@ -132,6 +140,12 @@ impl<'a> Heard<'a> {
         });
         let state = self.position.latitude.state();
         matches!(state, State::Failed(_)) || (!is_there && self.known.position)
+    }
+
+    /// Whether the message is that the satellites are lost, as it is while the place is reckoned whatever the
+    /// receiver lacks: requirements MAP-226 and MAP-242.
+    fn has_lost_satellites(&self) -> bool {
+        self.is_reckoning || self.receiver_failed()
     }
 
     fn signal(&self, which: Which) -> NavSignal {
@@ -198,8 +212,8 @@ impl<'a> Heard<'a> {
                 has_attitude && is_gone(state, self.known.airspeed)
             }
             About::NoSatellites => has_attitude && self.has_no_position(),
-            About::ReceiverFailed => self.receiver_failed(),
-            About::PoorCoverage => self.has_no_position() && !self.receiver_failed(),
+            About::ReceiverFailed => self.has_lost_satellites(),
+            About::PoorCoverage => self.has_no_position() && !self.has_lost_satellites(),
             About::NotSure => {
                 self.position.place().is_some() && !integrity::is_sure(&self.position)
             }
@@ -239,15 +253,15 @@ impl SystemMessages {
     }
 
     /// Goes on from the instant `last` to `now`, with the courses that are selected for both radios, if the
-    /// display that has them works.
+    /// display that has them works, and with whether the place is reckoned.
     pub(crate) fn follow(
         &mut self,
         [last, now]: [Time; 2],
         readings: &Readings<'_>,
-        courses: Option<[u16; 2]>,
+        selected: (Option<[u16; 2]>, bool),
     ) {
         let passed = now.since(last).unwrap_or_default();
-        let heard = Heard::new(now, readings, self.known, courses);
+        let heard = Heard::new(now, readings, self.known, selected);
         let [first, second] = &mut self.localizers;
         let entries = self.held.iter_mut().zip(&mut self.notices);
         for (about, (held, notice)) in About::ALL.into_iter().zip(entries) {
