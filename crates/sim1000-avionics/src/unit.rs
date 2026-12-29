@@ -24,6 +24,7 @@ use crate::dead_reckoning::Placed;
 use crate::deck::{DeckError, Given};
 use crate::direct_to::DirectTo;
 use crate::engine_strip::{Counted, is_dark};
+use crate::facility;
 use crate::flight_display::{FlightDisplay, HeightUnit, Window};
 use crate::glideslope;
 use crate::integrity::Watch;
@@ -138,6 +139,7 @@ pub struct FlightUnit {
     wind: wind_box::Choice,
     satellites: Watch,
     crew: Scroll,
+    facility: facility::Watch,
 }
 
 impl FlightUnit {
@@ -170,6 +172,7 @@ impl FlightUnit {
             wind: wind_box::Choice::default(),
             satellites: Watch::default(),
             crew: Scroll::default(),
+            facility: facility::Watch::default(),
         }
     }
 
@@ -366,8 +369,8 @@ impl FlightUnit {
         self.shown.height_unit = unit;
     }
 
-    /// Shows what the radios are tuned to.
-    pub(crate) fn tune(&mut self, tuning: &Tuning) {
+    /// Shows what the radios are tuned to, and who answers there.
+    pub(crate) fn tune(&mut self, tuning: &Tuning, given: Given<'_>, counted: &Counted) {
         let shown = &mut self.shown;
         tuning.show(&mut shown.navigation_radios, &mut shown.com_radios);
         // A needle of the station before is not to stand beside the frequency of the next one.
@@ -389,6 +392,20 @@ impl FlightUnit {
                 *pointer = bearings::retuned(khz, its);
             }
         }
+        self.name_facility(given, counted);
+    }
+
+    /// Names who answers on the frequency of the radio that transmits.
+    fn name_facility(&mut self, given: Given<'_>, counted: &Counted) {
+        let Given { now, readings, .. } = given;
+        let khz = self
+            .shown
+            .com_radios
+            .in_use()
+            .and_then(|radio| radio.frequencies?.active);
+        let ground = counted.plan.whereabouts(now, readings);
+        let at = ground.either().here().at;
+        self.shown.facility = self.facility.step(now, khz, at, given.database);
     }
 
     /// Takes over what the deck knows of the transponder, and its altimeter setting.

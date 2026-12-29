@@ -9,6 +9,7 @@ mod compensated;
 mod data_bar;
 mod direct_to;
 mod entered;
+mod facility;
 mod heard;
 mod held;
 mod integrity;

@@ -337,7 +337,7 @@ impl Deck {
             self.transponder = unit.transponder();
             self.altimeter = unit.altimeter();
             self.tuning.go_by(unit.source());
-            unit.tune(&self.tuning);
+            unit.tune(&self.tuning, given, &self.counted);
         } else {
             self.tuning.go_by(Source::Satellites);
         }
