@@ -17,6 +17,7 @@ use crate::flight_plan::{Destination, FlightPlan};
 use crate::menu::{Menu, MenuOption};
 use crate::navigation_status::Ahead;
 use crate::plan_work::PlanFault;
+use crate::setup::North;
 use crate::unit::Act;
 use crate::user_page::Entry;
 use crate::user_points::UserPoints;
@@ -69,8 +70,8 @@ pub struct DirectWindow {
     pub found: Option<Found>,
     /// The way straight to it, or to the one that is highlighted among several.
     pub way: Placed<Ahead>,
-    /// The course with which that arrives there, in whole degrees from the magnetic north of the waypoint. It is
-    /// flown while the crew has entered none.
+    /// The course with which that arrives there, in whole degrees from the north of the display at the
+    /// waypoint. It is flown while the crew has entered none.
     pub straight: Option<u16>,
     /// The course that the crew has entered.
     pub course: Option<CourseEntry>,
@@ -113,6 +114,8 @@ pub(crate) struct Around<'a> {
     pub(crate) plan: &'a mut FlightPlan,
     pub(crate) database: &'a dyn NavDb,
     pub(crate) here: Here,
+    /// From which the display counts its courses, and the crew those that are entered.
+    pub(crate) north: North,
 }
 
 impl<'a> Around<'a> {
@@ -125,6 +128,7 @@ impl<'a> Around<'a> {
             plan: &mut counted.plan,
             database: given.database,
             here: ground.here(),
+            north: counted.setup.units.north,
         }
     }
 
@@ -134,7 +138,8 @@ impl<'a> Around<'a> {
 
     /// The course of the great circle to the waypoint, as the window shows it.
     fn course_to(&self, found: Option<&Found>) -> Option<u16> {
-        self.plan.course_into(found?.waypoint.at, self.here.at?)
+        let there = found?.waypoint.at;
+        self.plan.course_into(there, self.here.at?, self.north)
     }
 }
 
@@ -207,14 +212,16 @@ impl DirectTo {
         }
     }
 
-    /// The window with the aircraft where `ground` has it.
+    /// The window with the aircraft where `ground` has it, with its courses from this `north`.
     pub(crate) fn window(
         &self,
         plan: &FlightPlan,
         ground: &Placed<Whereabouts>,
+        north: North,
         is_dark: bool,
     ) -> Option<DirectWindow> {
         let open = self.0.as_ref()?;
+        let ground = ground.map(|ground| ground.seen_from(north));
         let to = match &open.over {
             Some(Over::Duplicates(all)) => all.chosen().copied(),
             _ => open.found.map(|found| found.waypoint),
@@ -223,7 +230,7 @@ impl DirectTo {
             Ahead::straight(to, ground.here(), ground.east.valid())
         };
         let way = |ground: &Whereabouts| to.map(|to| straight(ground, to.at));
-        let course = || plan.course_into(to?.at, ground.as_ref().either().at?);
+        let course = || plan.course_into(to?.at, ground.either().at?, north);
         let menu = open.has_menu.then(|| {
             let option = MenuOption {
                 label: CANCEL,

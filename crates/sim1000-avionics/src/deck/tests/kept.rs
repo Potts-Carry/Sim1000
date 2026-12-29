@@ -47,6 +47,8 @@ fn the_fuel_that_was_entered_outlives_the_power_of_its_display() {
 }
 
 /// What the crew has set belongs to neither display, and it outlasts both. A host hands it to the next deck.
+///
+/// [2: SYS-446]
 #[test]
 fn what_was_set_up_outlives_the_power_of_the_displays_and_the_deck() {
     let mut deck = Deck::default();

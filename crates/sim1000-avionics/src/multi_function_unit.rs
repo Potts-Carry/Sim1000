@@ -21,12 +21,12 @@ use crate::nearest_page;
 use crate::pages::{Group, Title};
 use crate::plan_list::PlanList;
 use crate::plan_work::{ACTIVE_PLAN, PlanWork};
-use crate::setup_page::{self, Part};
+use crate::setup_page::{self, Moment, Part};
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, TOP};
 use crate::totalizer::Entry;
 use crate::tuning::Tuning;
-use crate::unit::{Act, variation};
+use crate::unit::Act;
 use crate::user_page::Work;
 use crate::utility::{Cursor, Utility, UtilityPage};
 use crate::waypoint_page;
@@ -155,9 +155,10 @@ impl MultiFunctionUnit {
         counted: &mut Counted,
     ) -> Result<(), DeckError> {
         let Given { now, readings, .. } = given;
+        let north = counted.setup.units.north;
         // The act before may have opened the page.
         self.waypoints
-            .follow(self.shown.title, given, &counted.plan);
+            .follow(self.shown.title, given, &counted.plan, north);
         self.nearest.follow(self.shown.title, given, counted);
         if self.work_load(act, now) || self.work_direct(act, given, counted) {
             return Ok(());
@@ -204,7 +205,8 @@ impl MultiFunctionUnit {
         mut went: Result<(), DeckError>,
     ) -> Result<(), DeckError> {
         went = went.and(self.go_to_map(now));
-        self.shown.data = data_bar::read(self.shown.data, now, readings, &counted.plan);
+        let plan = (&counted.plan, counted.setup.units.north);
+        self.shown.data = data_bar::read(self.shown.data, now, readings, plan);
         let gauges = self.shown.engine.read(now, readings, counted);
         self.leaning.follow(&mut self.shown.engine);
         went = went.and(gauges.map_err(DeckError::from));
@@ -213,8 +215,8 @@ impl MultiFunctionUnit {
         self.shown.user = (self.shown.page == USER_POINTS).then(user);
         self.shown.units = counted.setup.units;
         self.shown.setup = Part::titled(self.shown.title).map(|part| {
-            let east = variation(readings, now).valid().map(|east| east.0);
-            self.setup.page(part, &counted.setup, east, is_dark(now))
+            let moment = Moment::of(now, readings, counted);
+            self.setup.page(part, &counted.setup, moment, is_dark(now))
         });
         let names = self.turned.map(|_| self.names()).transpose();
         self.shown.window = names.unwrap_or_default();
@@ -340,9 +342,10 @@ impl MultiFunctionUnit {
     /// Shows the flight plan of the deck, or what the database has on a waypoint, if a page for that is open.
     pub(crate) fn show_plan(&mut self, given: Given<'_>, counted: &Counted) {
         let Given { now, readings, .. } = given;
+        let north = counted.setup.units.north;
         self.waypoints
-            .follow(self.shown.title, given, &counted.plan);
-        self.shown.waypoint = self.waypoints.page(given, &counted.plan);
+            .follow(self.shown.title, given, &counted.plan, north);
+        self.shown.waypoint = self.waypoints.page(given, &counted.plan, north);
         self.nearest.follow(self.shown.title, given, counted);
         self.shown.nearest = self.nearest.page(now);
         // The menu closes too, or it would stand over the window. Basis: assumed.
@@ -353,7 +356,8 @@ impl MultiFunctionUnit {
         let list = || PlanList::now(counted, readings, now, &self.plan);
         self.shown.plan = (self.shown.page == ACTIVE_PLAN).then(list);
         let ground = counted.plan.whereabouts(now, readings);
-        self.shown.direct = self.direct.window(&counted.plan, &ground, is_dark(now));
+        let direct = &self.direct;
+        self.shown.direct = direct.window(&counted.plan, &ground, north, is_dark(now));
     }
 
     /// What stands on the page with the timers, if it is open.

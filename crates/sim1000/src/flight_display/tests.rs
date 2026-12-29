@@ -122,7 +122,7 @@ fn full(is_unusual: bool) -> Vec<Seen> {
         altitude: is(5_000.0),
         airspeed: is(120.0),
         heading: is(78.0),
-        selected_heading: 123,
+        selected_heading: Some(123),
         course: Placed::Measured(Course {
             source: Source::Radio(Which::First),
             is_localizer: true,

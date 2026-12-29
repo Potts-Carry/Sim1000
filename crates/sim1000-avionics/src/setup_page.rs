@@ -7,10 +7,20 @@
 //! arrival, the fields of the data bar, the channels between those of 25 kHz, the airports that count as
 //! near, and everything on the second page.
 
-use crate::setup::Setup;
+use core::time::Duration;
 
+use avionics_base::calendar::Date;
+use avionics_base::readings::{Readings, UnitKind};
+use avionics_base::time::Time;
+
+use crate::engine_strip::Counted;
+use crate::setup::{Setup, TimeFormat};
+use crate::unit::{told, variation};
+
+mod entry;
 mod fields;
 
+pub use entry::Entry;
 pub use fields::Field;
 
 /// The option of the menu that does what the softkey for the defaults does.
@@ -51,8 +61,37 @@ impl Part {
 pub struct Cursor {
     /// Where it stands.
     pub field: Field,
+    /// The number that is being entered there.
+    pub entry: Option<Entry>,
     /// It is in the dark half of its flashing.
     pub is_dark: bool,
+}
+
+/// What a page says of the place and the moment.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Moment {
+    /// How many degrees magnetic north lies to the east of true north here, while that is known.
+    pub variation: Option<f64>,
+    /// The form in which the time is told. One that is only chosen does not change the clock.
+    pub format: TimeFormat,
+    /// The time since midnight in this form, while a satellite receiver tells it.
+    pub time_of_day: Option<Duration>,
+    /// The date at that time.
+    pub date: Option<Date>,
+}
+
+impl Moment {
+    pub(crate) fn of(now: Time, readings: &Readings<'_>, counted: &Counted) -> Self {
+        let time = counted.setup.time;
+        let message = told(readings.utc, UnitKind::SatelliteReceiver, 1, now);
+        let utc = counted.utility.time_of_day();
+        Self {
+            format: time.format,
+            variation: variation(readings, now).valid().map(|east| east.0),
+            time_of_day: utc.and_then(|utc| time.time_of_day(utc)),
+            date: utc.and_then(|utc| time.date(&message, utc)),
+        }
+    }
 }
 
 /// What a page shows.
@@ -62,19 +101,30 @@ pub struct SetupPage {
     pub part: Part,
     /// What is set, and in the field of the cursor what is being chosen there.
     pub setup: Setup,
-    /// How many degrees magnetic north lies to the east of true north here, while that is known.
-    pub variation: Option<f64>,
+    /// What it says of the place and the moment.
+    pub moment: Moment,
     /// The cursor, while it is on.
     pub cursor: Option<Cursor>,
     /// It asks whether to go back to what was set at first. Whether yes is highlighted.
     pub restores: Option<bool>,
 }
 
+/// What the crew does in the field of the cursor and has not confirmed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Chosen {
+    #[default]
+    Nothing,
+    /// Everything that is set, with what is chosen in this field.
+    Setup(Setup),
+    /// A number.
+    Entry(Entry),
+}
+
 /// What the display remembers of the pages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct Work {
     /// Where the cursor stands, and what is set there once it is confirmed.
-    cursor: Option<(Field, Option<Setup>)>,
+    cursor: Option<(Field, Chosen)>,
     restores: Option<bool>,
 }
 
@@ -90,7 +140,7 @@ impl Work {
     pub(crate) fn drop_unconfirmed(&mut self) {
         self.restores = None;
         if let Some((_, chosen)) = &mut self.cursor {
-            *chosen = None;
+            *chosen = Chosen::Nothing;
         }
     }
 
@@ -113,24 +163,42 @@ impl Work {
         self.restores = Some(true);
     }
 
-    /// Turns the large ring: to another field, and what was chosen in the one before is lost.
-    pub(crate) fn large(&mut self, clicks: i8) {
+    /// Turns the large ring: to another figure of the number that is being entered, or else to another field,
+    /// and what was chosen in the one before is lost. Basis of that: assumed.
+    pub(crate) fn large(&mut self, clicks: i8, setup: &Setup) {
         if self.answer(clicks) || clicks == 0 {
             return;
         }
         if let Some((field, chosen)) = &mut self.cursor {
-            *field = field.after(clicks);
-            *chosen = None;
+            if let Chosen::Entry(entry) = chosen {
+                entry.go(clicks);
+            } else {
+                *field = field.after(clicks, setup);
+                *chosen = Chosen::Nothing;
+            }
         }
     }
 
-    /// Turns the small ring: it chooses what is to stand in the field.
+    /// Turns the small ring: it chooses what is to stand in the field, or the figure at the cursor.
     pub(crate) fn small(&mut self, clicks: i8, setup: &Setup) {
         if self.answer(clicks) || clicks == 0 {
             return;
         }
         if let Some((field, chosen)) = &mut self.cursor {
-            field.turn(chosen.get_or_insert(*setup), clicks);
+            *chosen = match (*chosen, field.entry(setup)) {
+                (Chosen::Entry(mut entry), _) | (_, Some(mut entry)) => {
+                    entry.turn(clicks);
+                    Chosen::Entry(entry)
+                }
+                (chosen, None) => {
+                    let mut whole = match chosen {
+                        Chosen::Setup(whole) => whole,
+                        Chosen::Nothing | Chosen::Entry(_) => *setup,
+                    };
+                    field.turn(&mut whole, clicks);
+                    Chosen::Setup(whole)
+                }
+            };
         }
     }
 
@@ -147,18 +215,31 @@ impl Work {
         true
     }
 
-    /// Confirms what is highlighted on this page.
+    /// Confirms what is highlighted on this page. A number that cannot be stays there to be corrected, which is
+    /// assumed.
     pub(crate) fn enter(&mut self, part: Part, setup: &mut Setup) {
         if let Some(is_yes) = self.restores.take() {
             if is_yes && part == Part::First {
                 *setup = Setup::default();
+                if let Some((field, _)) = &mut self.cursor {
+                    *field = field.or_before(setup);
+                }
             }
             return;
         }
-        if let Some((field, chosen)) = &mut self.cursor
-            && let Some(chosen) = chosen.take()
-        {
-            field.put(&chosen, setup);
+        if let Some((field, chosen)) = &mut self.cursor {
+            let is_set = match chosen {
+                Chosen::Nothing => false,
+                Chosen::Setup(whole) => {
+                    field.put(whole, setup);
+                    true
+                }
+                Chosen::Entry(entry) => field.accept(entry.number(), setup),
+            };
+            if is_set {
+                *chosen = Chosen::Nothing;
+                *field = field.next(setup);
+            }
         }
     }
 
@@ -174,18 +255,25 @@ impl Work {
         &self,
         part: Part,
         setup: &Setup,
-        variation: Option<f64>,
+        moment: Moment,
         is_dark: bool,
     ) -> SetupPage {
         let mut shown = *setup;
-        if let Some((field, Some(chosen))) = &self.cursor {
+        if let Some((field, Chosen::Setup(chosen))) = &self.cursor {
             field.put(chosen, &mut shown);
         }
-        let cursor = self.cursor.map(|(field, _)| Cursor { field, is_dark });
+        let cursor = self.cursor.map(|(field, chosen)| Cursor {
+            field,
+            entry: match chosen {
+                Chosen::Entry(entry) => Some(entry),
+                Chosen::Nothing | Chosen::Setup(_) => None,
+            },
+            is_dark,
+        });
         SetupPage {
             part,
             setup: shown,
-            variation,
+            moment,
             cursor,
             restores: self.restores,
         }

@@ -150,7 +150,8 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &PlanWindow, units: Units) {
     for (y, name) in WAY_Y.into_iter().zip(["BRG", "DIS"]) {
         canvas.text(pt(names, y + 1.0), NAME, name);
     }
-    plan_window::way_to(canvas, WAY_Y.map(|y| pt(figures, y)), [VALUE, UNIT], way);
+    let ends = WAY_Y.map(|y| pt(figures, y));
+    plan_window::way_to(canvas, ends, [VALUE, UNIT], (way, units.north));
     let ends = AT_Y.map(|y| pt(AT_X, y));
     let at = waypoint.map(|waypoint| waypoint.at);
     place::draw(canvas, ends, VALUE, (at, units.position));

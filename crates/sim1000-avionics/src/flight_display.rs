@@ -26,7 +26,7 @@ use crate::nearest_window::{AirportWindow, NearestWindow};
 use crate::plan_list::PlanList;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::selected_altitude::SelectedAltitude;
-use crate::setup::Units;
+use crate::setup::{TimeFormat, Units};
 use crate::softkeys::levels::Row;
 use crate::speed_references::{Reference, ReferencesWindow, SPEEDS};
 use crate::temperatures::Temperatures;
@@ -83,8 +83,10 @@ pub struct Outside {
 pub struct Clocks {
     /// The timer of the crew.
     pub timer: GenericTimer,
-    /// The time since midnight in universal time, while a satellite receiver tells it.
+    /// The time since midnight in this form, while a satellite receiver tells it.
     pub time_of_day: Option<Duration>,
+    /// The form in which it is told.
+    pub format: TimeFormat,
 }
 
 /// What is open in the lower right corner, where there is room for one window at a time.
@@ -146,8 +148,9 @@ pub struct FlightDisplay {
     pub com_radios: Radios<ComRadio>,
     /// What is flown now, and the way to its end.
     pub navigation: NavigationStatus,
-    /// The heading that the crew has selected, in whole degrees from 1 to 360 from magnetic north.
-    pub selected_heading: u16,
+    /// The heading that the crew has selected, in whole degrees from 1 to 360, from the same north as the
+    /// heading. None: it was selected by the other one, and nobody knows how far that is.
+    pub selected_heading: Option<u16>,
     /// The course that the compass shows, and how the aircraft lies to it.
     pub course: Placed<Course>,
     /// The two bearing pointers with their windows.

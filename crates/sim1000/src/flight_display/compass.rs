@@ -17,18 +17,19 @@ mod integrity;
 
 use avionics_base::readings::{Bearing, DegreesPerSecond, Reading};
 use glass_instruments::{Arrowhead, Card, Letters, Tick, Trend, TurnScale, whole_degrees};
-use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Rgba8, Text, pt};
+use sim_glass::{Align, Canvas, FaceId, LayerId, Point, Rect, Rgba8, Text, pt};
 use sim1000_avionics::bearings::Pointer;
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::integrity::Integrity;
 use sim1000_avionics::navigation_source::Course;
 use sim1000_avionics::scales::Scale;
+use sim1000_avionics::setup::North;
 
 use super::{NOSE, Scales};
 use crate::FaceError;
 use crate::colours::{BLACK, BOX as BOX_GROUND, CARD, CYAN, LOST, MAGENTA, POINTER, WHITE};
-use crate::placed;
+use crate::{direction, placed};
 
 /// The middle of the card, under the nose.
 const CENTRE: Point = pt(NOSE.x, 581.0);
@@ -51,6 +52,8 @@ const BUG_HALF: [f32; 2] = [11.4, 5.3];
 const SELECTED: Rect = Rect::new(275.5, 424.0, 92.0, 26.5);
 const HDG: Text = Text::new(FaceId::Regular, 12.0, WHITE).left();
 const DEGREES: Text = Text::new(FaceId::Regular, 15.5, CYAN).right();
+/// The letter of true north in the boxes of heading and course: 02177-03b#fig-2-19.
+const TRUE: f32 = 10.5;
 
 const fn white(from: f32, to: f32, width: f32) -> Tick {
     Tick {
@@ -104,7 +107,8 @@ const TREND: Trend = Trend {
 pub(super) struct Shown {
     heading: Reading<Bearing>,
     /// Whole degrees, as the crew has selected it.
-    selected: u16,
+    selected: Option<u16>,
+    north: North,
     track: Placed<Reading<Bearing>>,
     course: Placed<Course>,
     bearings: [Option<Pointer>; 2],
@@ -122,6 +126,7 @@ impl Shown {
         Self {
             heading: display.heading,
             selected: display.selected_heading,
+            north: display.units.north,
             track: display.track,
             course: display.course,
             bearings: display.bearings,
@@ -143,8 +148,8 @@ pub(super) fn draw(
     canvas.layer(LayerId::Tapes);
     if shown.has_boxes {
         band::draw(canvas);
-        selected(canvas, shown.selected);
-        course::boxed(canvas, &shown.course);
+        selected(canvas, shown.selected, shown.north);
+        course::boxed(canvas, &shown.course, shown.north);
     }
     canvas.disc(CENTRE, RADIUS, CARD);
     for angle in FIXED_AT {
@@ -180,12 +185,19 @@ pub(super) fn draw(
     if let Some(turn) = shown.turn.valid() {
         TREND.draw(canvas, turn.0 as f32);
     }
-    bug(canvas, f32::from(shown.selected) - heading);
+    if let Some(selected) = shown.selected {
+        bug(canvas, f32::from(selected) - heading);
+    }
     lubber_line(canvas);
     frame(canvas);
     if let Some(degrees) = whole_degrees(heading) {
         let style = Text::new(FaceId::Regular, 22.0, WHITE);
-        canvas.text(BOX.centre(), style, &format!("{degrees:03}\u{b0}"));
+        let figures = direction::figures(Some(degrees));
+        let runs = [
+            (style, figures.as_str()),
+            (style.sized(TRUE), direction::letter(shown.north)),
+        ];
+        canvas.runs(BOX.centre(), Align::Centre, &runs);
     }
     Ok(())
 }
@@ -236,12 +248,17 @@ fn bug(canvas: &mut Canvas<'_>, angle: f32) {
 }
 
 /// The box with the selected heading, which is there also without a heading.
-fn selected(canvas: &mut Canvas<'_>, degrees: u16) {
+fn selected(canvas: &mut Canvas<'_>, degrees: Option<u16>, north: North) {
     canvas.rounded(SELECTED, 5.0, Some(BOX_GROUND), None);
     let y = SELECTED.centre().y;
     canvas.text(pt(SELECTED.x + 2.0, y), HDG, "HDG");
     let right = pt(SELECTED.right() - 2.0, y - 1.0);
-    canvas.text(right, DEGREES, &format!("{degrees:03}\u{b0}"));
+    let figures = direction::figures(degrees);
+    let runs = [
+        (DEGREES, figures.as_str()),
+        (DEGREES.sized(TRUE), direction::letter(north)),
+    ];
+    canvas.runs(right, Align::Right, &runs);
 }
 
 /// The triangle under the box of the heading, whose tip stands at it.

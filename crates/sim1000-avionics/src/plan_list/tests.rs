@@ -42,7 +42,7 @@ const HERE: Here = Here {
 };
 
 fn list<const LINES: usize>(plan: &FlightPlan) -> PlanList<LINES> {
-    PlanList::of(plan, Placed::Measured(HERE), None, false)
+    PlanList::of(plan, North::Magnetic, Placed::Measured(HERE), None, false)
 }
 
 /// The lines as somebody would read them.
@@ -145,7 +145,7 @@ fn the_legs_have_their_courses_and_the_active_one_the_way_that_is_left() {
 fn without_a_place_or_a_variation_there_is_no_value_in_its_place() {
     let mut plan = flying(Some(1));
     let active = |plan: &FlightPlan| {
-        let list = PlanList::<10>::of(plan, Placed::default(), None, false);
+        let list = PlanList::<10>::of(plan, North::Magnetic, Placed::default(), None, false);
         let Some(Line::Point(point)) = list.lines[3] else {
             panic!("{list:?}");
         };
@@ -191,7 +191,7 @@ fn due_north_is_360() {
         (5.0, 10.0, 355),
         (350.0, -15.0, 5),
     ] {
-        assert_eq!(magnetic(true_deg, east_deg), Some(shown), "{true_deg}");
+        assert_eq!(from_north(true_deg, east_deg), Some(shown), "{true_deg}");
     }
 }
 

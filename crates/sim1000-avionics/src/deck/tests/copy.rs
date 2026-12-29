@@ -8,13 +8,18 @@ use super::*;
 use crate::flight_plan::tests::two_points;
 use crate::navigation_source::Source;
 use crate::radios::Which;
-use crate::setup::{PositionFormat, Setup, TemperatureUnit, Units};
+use crate::setup::{North, PositionFormat, Setup, TemperatureUnit, TimeFormat, TimeSetting, Units};
 
 /// Another setup than that of a new deck.
 const SECONDS: Setup = Setup {
     units: Units {
+        north: North::Magnetic,
         temperature: TemperatureUnit::Celsius,
         position: PositionFormat::Seconds,
+    },
+    time: TimeSetting {
+        format: TimeFormat::Utc,
+        offset_min: 0,
     },
 };
 

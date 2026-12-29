@@ -5,7 +5,7 @@
 /// As many figures as a course has.
 const FIGURES: usize = 3;
 
-/// The figures that are being entered, from magnetic north, and the one on which the cursor stands.
+/// The figures that are being entered, from the north of the display, and the one on which the cursor stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CourseEntry {
     /// The figures, each from 0 to 9.

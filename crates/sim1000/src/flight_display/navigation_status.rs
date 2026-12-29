@@ -11,11 +11,12 @@
 use glass_instruments::whole_degrees;
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::navigation_status::{Leg, NavigationStatus};
+use sim1000_avionics::setup::North;
 
 use crate::bar::{self, FOOT};
 use crate::colours::{BAR_LINE, LABEL, MAGENTA};
-use crate::placed;
 use crate::screen::SCREEN;
+use crate::{direction, placed};
 
 /// The whole box.
 pub(super) const FIELD: Rect = Rect::new(258.6, 0.0, 507.1, FOOT);
@@ -40,7 +41,7 @@ const FIGURES: Text = Text::new(FaceId::Regular, 14.0, MAGENTA);
 const WAYPOINT: Text = Text::new(FaceId::Regular, 14.0, MAGENTA);
 
 /// Draws the box.
-pub(super) fn draw(canvas: &mut Canvas<'_>, status: &NavigationStatus) {
+pub(super) fn draw(canvas: &mut Canvas<'_>, status: &NavigationStatus, north: North) {
     canvas.layer(LayerId::Annunciation);
     bar::ground(canvas, [FIELD.x, FIELD.right()], SCREEN);
     let (left, right) = (pt(FIELD.x, HALF), pt(FIELD.right(), HALF));
@@ -53,11 +54,13 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, status: &NavigationStatus) {
         Some(Leg::Direct(to)) => direct(canvas, to),
         Some(Leg::Between(from, to)) => between(canvas, from, to),
         Some(Leg::Selected(degrees, to)) => {
-            between(canvas, &format!("obs {degrees:03}\u{b0}"), to);
+            let course = direction::figures(Some(*degrees));
+            let course = format!("obs {course}{}", direction::letter(north));
+            between(canvas, &course, to);
         }
         None => {}
     }
-    ahead(canvas, status);
+    ahead(canvas, status, north);
 }
 
 /// The letters of the leg, small enough for `room`.
@@ -88,14 +91,12 @@ fn direct(canvas: &mut Canvas<'_>, to: &str) {
 }
 
 /// Distance and bearing. In the place of a figure that is not known there are lines.
-fn ahead(canvas: &mut Canvas<'_>, status: &NavigationStatus) {
+fn ahead(canvas: &mut Canvas<'_>, status: &NavigationStatus, north: North) {
     let (ahead, colour) = placed::coloured(status.ahead, MAGENTA);
     let figures = FIGURES.coloured(colour);
     let distance = ahead.distance_nm.and_then(distance);
     let bearing = ahead.bearing;
-    let bearing = bearing
-        .and_then(|bearing| whole_degrees(bearing.0 as f32))
-        .map(|degrees| format!("{degrees:03}"));
+    let bearing = bearing.and_then(|bearing| whole_degrees(bearing.0 as f32));
     let [left, right] = DISTANCE;
     canvas.text(pt(left, Y + 1.0), NAME.left(), "DIS");
     let runs = [
@@ -105,8 +106,11 @@ fn ahead(canvas: &mut Canvas<'_>, status: &NavigationStatus) {
     canvas.runs(pt(right, Y), Align::Right, &runs);
     let [left, right] = BEARING;
     canvas.text(pt(left, Y + 1.0), NAME.left(), "BRG");
-    let bearing = format!("{}\u{b0}", bearing.as_deref().unwrap_or("___"));
-    canvas.text(pt(right, Y), figures.right(), &bearing);
+    let runs = [
+        (figures, &*direction::figures(bearing)),
+        (figures.sized(10.0), direction::letter(north)),
+    ];
+    canvas.runs(pt(right, Y), Align::Right, &runs);
 }
 
 /// The distance as it is read: assumed, PFD-238.

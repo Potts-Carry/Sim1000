@@ -5,11 +5,12 @@
 use avionics_base::memory::Ident;
 use sim_glass::{Align, Canvas, Rect, Rgba8, Text, pt};
 use sim1000_avionics::plan_list::{ActiveLines, Line, PlanList, Point, Stands};
+use sim1000_avionics::setup::North;
 
 use crate::colours::{BLACK, CYAN, MAGENTA, WHITE};
 use crate::entry::LIT;
-use crate::placed;
 use crate::scroll_bar::{self, Bar};
+use crate::{direction, placed};
 
 /// Where a point can be entered, and what stands for a value that nobody knows or needs.
 const ROOM: &str = "______";
@@ -53,6 +54,7 @@ pub(crate) fn draw<const LINES: usize>(
     canvas: &mut Canvas<'_>,
     places: &Places,
     shown: &PlanList<LINES>,
+    north: North,
 ) {
     let [x, y] = places.name;
     canvas.text(pt(x, y), places.names, &name(shown.ends.each_ref()));
@@ -79,7 +81,7 @@ pub(crate) fn draw<const LINES: usize>(
                 canvas.text_within(pt(x, y), places.names, width, &heading);
             }
             Line::Room => entry(canvas, places, y, ROOM, (CYAN, is_lit)),
-            Line::Point(point) => leg(canvas, places, y, point, is_lit),
+            Line::Point(point) => leg(canvas, places, y, point, (is_lit, north)),
         }
     }
     if let Some(active) = shown.active {
@@ -120,7 +122,13 @@ fn entry(
 }
 
 /// A point with the course and the length of its leg.
-fn leg(canvas: &mut Canvas<'_>, places: &Places, y: f32, point: &Point, is_lit: bool) {
+fn leg(
+    canvas: &mut Canvas<'_>,
+    places: &Places,
+    y: f32,
+    point: &Point,
+    (is_lit, north): (bool, North),
+) {
     let is_active = point.stands == Stands::Active;
     let [name, value] = if is_active {
         [MAGENTA; 2]
@@ -136,11 +144,15 @@ fn leg(canvas: &mut Canvas<'_>, places: &Places, y: f32, point: &Point, is_lit: 
     let course = point
         .course
         .map_or_else(|| NO_COURSE.to_owned(), |course| format!("{course:03}"));
-    let style = places.values.coloured(value);
+    let (style, unit) = (places.values.coloured(value), places.units.coloured(value));
     canvas.runs(
         pt(places.course, y),
         Align::Right,
-        &[(style, &course), (style, "°")],
+        &[
+            (style, &course),
+            (style, "°"),
+            (unit, direction::letter(north)),
+        ],
     );
     let (distance, value) = point.distance_nm.map_or_else(
         || (NO_DISTANCE.to_owned(), value),

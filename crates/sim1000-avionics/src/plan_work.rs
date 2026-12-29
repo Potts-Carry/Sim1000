@@ -418,8 +418,8 @@ impl PlanWork {
         true
     }
 
-    /// The window over the list, if there is one, with the aircraft where `ground` has it, and how far magnetic
-    /// north lies to the east of true north there.
+    /// The window over the list, if there is one, with the aircraft where `ground` has it, and how far the
+    /// north of the display lies to the east of true north there.
     pub(crate) fn window(
         &self,
         ground: Placed<(Here, Option<Degrees>)>,

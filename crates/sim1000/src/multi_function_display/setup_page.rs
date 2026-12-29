@@ -6,19 +6,20 @@
 //! and its softkeys lie where they do here, to about a unit. As there, what can be changed is cyan. What the
 //! guide calls fixed is white here, though the figure has some of it in cyan.
 //!
-//! Not here yet: the boxes for the profiles of the crew, the date and the time, the alerts of the transition
+//! Not here yet: the boxes for the profiles of the crew, the alerts of the transition
 //! altitude, of airspaces, of the arrival and of the runway, the altimeter for heights above a field, the scale
 //! of the course and the airports that count as near. Their places are empty.
 
+use avionics_base::calendar::Date;
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
-use sim1000_avionics::setup::{PositionFormat, TemperatureUnit};
-use sim1000_avionics::setup_page::{Field, Part, SetupPage};
+use sim1000_avionics::setup::{North, PositionFormat, TemperatureUnit, TimeFormat};
+use sim1000_avionics::setup_page::{Cursor, Field, Part, SetupPage};
 
 use super::named_box::{self, GROUND};
 use super::utility;
 use super::waypoint_page::written_variation;
 use crate::colours::{BLACK, CYAN, LABEL, WHITE};
-use crate::question;
+use crate::{clock, question};
 
 /// The page.
 pub(super) const FIELD: Rect = utility::FIELD;
@@ -49,6 +50,11 @@ struct Box {
     name: &'static str,
 }
 
+const TIME: Box = Box {
+    column: 0,
+    ends: [202.1, 334.6],
+    name: "Date / Time",
+};
 const UNITS: Box = Box {
     column: 0,
     ends: [357.4, 609.2],
@@ -73,10 +79,10 @@ const COM: Box = Box {
 /// What stands in a field: its words, and after each of them smaller letters.
 type Value<'a> = &'a [(&'a str, &'a str)];
 
-/// What draws the page, with the field under the cursor while that is bright.
+/// What draws the page, with its cursor.
 struct Pen<'a, 'b> {
     canvas: &'a mut Canvas<'b>,
-    lit: Option<Field>,
+    cursor: Option<Cursor>,
 }
 
 impl Pen<'_, '_> {
@@ -105,16 +111,56 @@ impl Pen<'_, '_> {
         label: &str,
         (value, field): (Value<'_>, Option<Field>),
     ) {
-        let left = left_of(whole);
-        let [top, _] = whole.ends;
-        let y = top + FIRST + PITCH * f32::from(line);
+        let (left, y) = (left_of(whole), line_of(whole, line));
         self.canvas.text(pt(left + LABEL_IN, y + 0.8), WORD, label);
         self.value([left + WIDE - VALUE_IN, y], value, field);
     }
 
+    /// Draws a line with a number that is entered figure by figure. The figures of an entry take the places of
+    /// those of the `number`, and the one at the cursor is dark on cyan.
+    fn number(
+        &mut self,
+        whole: &Box,
+        line: u8,
+        label: &str,
+        (number, unit, field): (&str, &str, Field),
+    ) {
+        let its = self.cursor.filter(|cursor| cursor.field == field);
+        let Some((entry, is_dark)) = its.and_then(|its| Some((its.entry?, its.is_dark))) else {
+            self.field(whole, line, label, (&[(number, unit)], field));
+            return;
+        };
+        self.line(whole, line, label, (&[], None));
+        let y = line_of(whole, line);
+        let [large, small] = [VALUE, UNIT].map(|text| text.coloured(CYAN));
+        let mut end = left_of(whole) + WIDE - VALUE_IN;
+        self.canvas.text(pt(end, y), small.right(), unit);
+        end -= self.canvas.width(small, unit);
+        let mut letters: Vec<_> = entry.letters().map(|letter| (letter, false)).collect();
+        if let Some((_, is_here)) = letters.get_mut(entry.place) {
+            *is_here = !is_dark;
+        }
+        if field == Field::TimeOffset {
+            letters.insert(letters.len().saturating_sub(2), (':', false));
+        }
+        for (letter, is_lit) in letters.into_iter().rev() {
+            let letter = letter.to_string();
+            let wide = self.canvas.width(large, &letter);
+            if is_lit {
+                let ground = Rect::new(end - wide, y - LIT / 2.0, wide, LIT);
+                self.canvas.fill(ground, CYAN);
+            }
+            let colour = if is_lit { BLACK } else { CYAN };
+            let style = large.right().coloured(colour);
+            self.canvas.text(pt(end, y), style, &letter);
+            end -= wide;
+        }
+    }
+
     /// Draws a value that ends at `x`.
     fn value(&mut self, [x, y]: [f32; 2], value: Value<'_>, field: Option<Field>) {
-        let is_lit = field.is_some() && field == self.lit;
+        let bright = self.cursor.filter(|cursor| !cursor.is_dark);
+        let is_lit = field.is_some() && field == bright.map(|cursor| cursor.field);
         if is_lit {
             let widths = value.iter().map(|(word, small)| {
                 self.canvas.width(VALUE, word) + self.canvas.width(UNIT, small)
@@ -141,6 +187,12 @@ fn left_of(whole: &Box) -> f32 {
     COLUMNS.get(whole.column).copied().unwrap_or_default()
 }
 
+/// The middle of the letters of the line of this number, from zero.
+fn line_of(whole: &Box, line: u8) -> f32 {
+    let [top, _] = whole.ends;
+    top + FIRST + PITCH * f32::from(line)
+}
+
 /// Draws the page. Of the second one there is the ground alone.
 pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
     canvas.layer(LayerId::Annunciation);
@@ -148,11 +200,11 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
     if shown.part == Part::Second {
         return;
     }
-    let cursor = shown.cursor.filter(|cursor| !cursor.is_dark);
     let mut pen = Pen {
         canvas,
-        lit: cursor.map(|cursor| cursor.field),
+        cursor: shown.cursor,
     };
+    time(&mut pen, shown);
     units(&mut pen, shown);
     pen.open(&FLIGHT_DIRECTOR);
     pen.fixed(&FLIGHT_DIRECTOR, 0, "Format Active", &[("Single Cue", "")]);
@@ -171,11 +223,62 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
     pen.fixed(&COM, 0, "Channel Spacing", &[("25.0 kHz", "")]);
 }
 
+/// Draws the box with the date and the time, with lines for what no receiver tells.
+fn time(pen: &mut Pen<'_, '_>, shown: &SetupPage) {
+    let time = shown.setup.time;
+    pen.open(&TIME);
+    let date = shown.moment.date.and_then(written_date);
+    let date = date.as_deref().unwrap_or("__-___-__");
+    pen.fixed(&TIME, 0, "Date", &[(date, "")]);
+    let told = shown.moment.format;
+    let clock = shown.moment.time_of_day;
+    let clock = clock.map(|time| clock::written(time, told));
+    let (figures, half) = clock.unwrap_or_else(|| ("__:__:__".to_owned(), ""));
+    let clock = [(figures.as_str(), half), ("", clock::name(told))];
+    pen.fixed(&TIME, 1, "Time", &clock);
+    let format = match time.format {
+        TimeFormat::LocalTwelve => "Local 12hr",
+        TimeFormat::LocalTwentyFour => "Local 24hr",
+        TimeFormat::Utc => "UTC",
+    };
+    pen.field(
+        &TIME,
+        2,
+        "Time Format",
+        (&[(format, "")], Field::TimeFormat),
+    );
+    if told == TimeFormat::Utc {
+        pen.fixed(&TIME, 3, "Time Offset", &[("--:--", "")]);
+        return;
+    }
+    let minutes = time.offset_min.unsigned_abs();
+    let sign = if time.offset_min < 0 { '-' } else { '+' };
+    let offset = format!("{sign}{:02}:{:02}", minutes / 60, minutes % 60);
+    pen.number(&TIME, 3, "Time Offset", (&offset, "", Field::TimeOffset));
+}
+
+/// The day, the month and the year, as in the figure.
+fn written_date(date: Date) -> Option<String> {
+    const MONTHS: [&str; 12] = [
+        "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+    ];
+    let month = MONTHS.get(usize::from(date.month).checked_sub(1)?)?;
+    Some(format!(
+        "{:02}-{month}-{:02}",
+        date.day,
+        date.year.rem_euclid(100)
+    ))
+}
+
 fn units(pen: &mut Pen<'_, '_>, shown: &SetupPage) {
     let units = shown.setup.units;
     pen.open(&UNITS);
-    let variation = written_variation(shown.variation);
-    pen.fixed(&UNITS, 0, "NAV Angle", &[("Magnetic(°)", "")]);
+    let variation = written_variation(shown.moment.variation);
+    let north: Value<'_> = match units.north {
+        North::Magnetic => &[("Magnetic(°)", "")],
+        North::True => &[("True(°", "T"), (")", "")],
+    };
+    pen.field(&UNITS, 0, "NAV Angle", (north, Field::Angle));
     pen.fixed(&UNITS, 1, "MAG VAR", &[(&variation, "")]);
     pen.fixed(&UNITS, 2, "DIS, SPD", &[("Nautical(", "NM,KT"), (")", "")]);
     pen.fixed(&UNITS, 3, "ALT, VS", &[("Feet(", "FT,FPM"), (")", "")]);

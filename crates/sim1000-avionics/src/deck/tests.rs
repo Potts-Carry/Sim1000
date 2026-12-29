@@ -348,7 +348,7 @@ fn either_display_sets_the_altimeter_and_the_heading_while_it_has_power() {
         .unwrap();
         assert_eq!(hundredths(&deck), after);
         let shown = deck.flight_display().unwrap().unit.shown();
-        assert_eq!(shown.selected_heading, heading);
+        assert_eq!(shown.selected_heading, Some(heading));
     }
 }
 
@@ -363,7 +363,10 @@ fn either_display_takes_a_finished_heading_and_altitude() {
             deck.step(now, handed, &[Hand { on, act }], &EmptyNavDb)
                 .unwrap();
             let shown = deck.flight_display().unwrap().unit.shown();
-            (shown.selected_heading, shown.selected_altitude.feet)
+            (
+                shown.selected_heading.unwrap(),
+                shown.selected_altitude.feet,
+            )
         };
         assert_eq!(selected(Act::SelectHeading(217)), (217, None));
         assert_eq!(selected(Act::SelectAltitude(4_321)), (217, Some(4_321)));
@@ -397,7 +400,7 @@ fn a_push_on_either_display_takes_the_present_heading() {
         deck.step(now, handed, &[Hand { on, act }], &EmptyNavDb)
             .unwrap();
         let shown = deck.flight_display().unwrap().unit.shown();
-        assert_eq!(shown.selected_heading, 143, "{on:?}");
+        assert_eq!(shown.selected_heading, Some(143), "{on:?}");
     }
 }
 

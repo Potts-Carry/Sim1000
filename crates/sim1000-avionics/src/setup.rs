@@ -6,9 +6,15 @@
 //! to the next one. That it outlives a loss of power is assumed: the guide says only that it can be saved
 //! under the name of a crew.
 //!
-//! Not here yet: which north the angles count from, the grids among the formats of a position, the format of
-//! the time, the alerts at the transition altitude, the scale of the course from the satellites, the altimeter
-//! that shows heights above a field, and everything on the second page.
+//! Not here yet: the grids among the formats of a position, the alerts at the transition altitude, the scale of
+//! the course from the satellites, the altimeter that shows heights above a field, and everything on the second
+//! page.
+
+mod north;
+mod time;
+
+pub use north::North;
+pub use time::{TimeFormat, TimeSetting};
 
 /// The unit of the temperatures on the flight display. Those of the engine have their own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -33,6 +39,8 @@ pub enum PositionFormat {
 /// The units in which the displays show what they know.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Units {
+    /// The north from which directions are counted.
+    pub north: North,
     /// That of the temperatures.
     pub temperature: TemperatureUnit,
     /// How a position is written.
@@ -44,4 +52,6 @@ pub struct Units {
 pub struct Setup {
     /// The units of both displays.
     pub units: Units,
+    /// How the time of day is told.
+    pub time: TimeSetting,
 }

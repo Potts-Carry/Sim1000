@@ -103,7 +103,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &DirectWindow, units: Units)
     for (name, whole) in BOXES {
         named_box::draw_in(canvas, &look, name, NAME, whole);
     }
-    direct_to::draw(canvas, &PLACES, window);
+    direct_to::draw(canvas, &PLACES, window, units.north);
     if let Some(found) = &window.found {
         let [left, wide] = REGION;
         let region = pt(left, PLACES.waypoint.ident);

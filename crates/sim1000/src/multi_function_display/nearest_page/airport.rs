@@ -9,6 +9,7 @@ use sim_glass::{Align, Canvas, Rect, pt};
 use sim1000_avionics::nearest_page::{
     APPROACHES, ApproachList, Cursor, FREQUENCIES, NearestPage, Selected, ShownApproach,
 };
+use sim1000_avionics::setup::North;
 use sim1000_avionics::waypoint_page::{AirportFacts, Facts, ShownRunway};
 
 use super::{BAR_X, NOTHING, PITCH, TEXT_X, UNIT, VALUE, boxed, list, said, told};
@@ -47,10 +48,10 @@ const fn bar(ends: [f32; 2]) -> Bar {
     }
 }
 
-pub(super) fn draw(canvas: &mut Canvas<'_>, page: &NearestPage) {
+pub(super) fn draw(canvas: &mut Canvas<'_>, page: &NearestPage, north: North) {
     let [of_list, of_sent, of_ways] = BARS;
-    let feet = (LIST_FOOT, SIGN_X);
-    list(canvas, page, "Nearest Airports", feet, &of_list);
+    let places = (LIST_FOOT, SIGN_X, &of_list);
+    list(canvas, page, "Nearest Airports", places, north);
     let selected = page.selected.as_ref();
     let lit = page.cursor.filter(|_| !page.is_dark);
     facility(canvas, selected);

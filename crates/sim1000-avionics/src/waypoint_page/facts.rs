@@ -18,6 +18,7 @@ use avionics_base::time::Time;
 
 use crate::flight_plan::Variation;
 use crate::navigation_status::Ahead;
+use crate::setup::North;
 use crate::unit::told;
 use crate::waypoint::{Waypoint, may_hide};
 
@@ -173,7 +174,7 @@ pub(crate) fn facts(
     waypoint: &Waypoint,
     part: Part,
     database: &dyn NavDb,
-    variation: Variation,
+    (variation, north): (Variation, North),
 ) -> Result<Option<Facts>, Unread> {
     let point = waypoint.point();
     Ok(Some(match waypoint.kind {
@@ -189,7 +190,7 @@ pub(crate) fn facts(
                 class,
                 variation_deg: (variation.0)(waypoint.at),
                 airport: nearest_airport(waypoint.at, database)?.map(|airport| Beside {
-                    way: way([waypoint.at, airport.at], variation),
+                    way: way([waypoint.at, airport.at], north.everywhere(variation)),
                     waypoint: Waypoint::of_the_database(&airport, database),
                 }),
             }
@@ -219,7 +220,7 @@ pub(crate) fn airport_facts(
     Ok(facts)
 }
 
-/// The way from one place to another, from the magnetic north of the first.
+/// The way from one place to another, from the north that lies so far off at the first.
 fn way([from, to]: [LatLon; 2], variation: Variation) -> Ahead {
     let east = (variation.0)(from);
     Ahead {

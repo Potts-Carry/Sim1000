@@ -4,9 +4,12 @@
 
 use super::*;
 use crate::multi_function_display::MultiFunctionDisplay;
-use crate::setup::{PositionFormat, Setup, TemperatureUnit, Units};
+use crate::setup::{North, PositionFormat, Setup, TemperatureUnit, TimeFormat, TimeSetting, Units};
 use crate::setup_page::{Field, Part, SetupPage};
 use crate::softkeys::levels::Look;
+
+mod north;
+mod time;
 
 /// The softkeys of the pages, by their slots.
 const FIRST_PAGE: u8 = 6;
@@ -15,8 +18,13 @@ const DEFAULTS: u8 = 10;
 
 pub(super) const FAHRENHEIT: Setup = Setup {
     units: Units {
+        north: North::Magnetic,
         temperature: TemperatureUnit::Fahrenheit,
         position: PositionFormat::Minutes,
+    },
+    time: TimeSetting {
+        format: TimeFormat::Utc,
+        offset_min: 0,
     },
 };
 
@@ -204,8 +212,8 @@ fn a_field_that_is_confirmed_leaves_the_others_as_they_are() {
 #[test]
 fn the_variation_is_that_of_the_place_or_not_known() {
     let mut flight = opened();
-    assert_eq!(flight.setup_page().variation, None);
+    assert_eq!(flight.setup_page().moment.variation, None);
     flight.says.east_deg = Some(-4.6);
     flight.step();
-    assert_eq!(flight.setup_page().variation, Some(-4.6));
+    assert_eq!(flight.setup_page().moment.variation, Some(-4.6));
 }

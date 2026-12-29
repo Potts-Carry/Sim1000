@@ -18,6 +18,7 @@ use avionics_plan::Here;
 use super::{FlightPlan, Phase};
 use crate::dead_reckoning::{Motion, Placed};
 use crate::navigation_source::Course;
+use crate::setup::North;
 use crate::unit::{magnetic, told, true_airspeed, variation};
 use crate::user_page::here;
 
@@ -32,7 +33,8 @@ const SPEEDS: Option<Range<Knots>> = Range::new(0.0, 9_999.0);
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct Whereabouts {
     pub(crate) at: Option<LatLon>,
-    /// How far magnetic north lies to the east of true north there.
+    /// How far the north from which directions are counted lies to the east of true north there. That is
+    /// magnetic north, except where they are shown from the other one.
     pub(crate) east: Reading<Degrees>,
     /// The track from true north.
     pub(crate) track: Reading<Bearing>,
@@ -55,8 +57,16 @@ impl Whereabouts {
         Here { at: self.at }
     }
 
-    /// The track from magnetic north.
-    pub(crate) fn magnetic_track(&self) -> Reading<Bearing> {
+    /// The same for a display that counts its directions from this north.
+    pub(crate) fn seen_from(self, north: North) -> Self {
+        Self {
+            east: north.east(self.east),
+            ..self
+        }
+    }
+
+    /// The track from the north that is counted from.
+    pub(crate) fn track_shown(&self) -> Reading<Bearing> {
         magnetic(self.track, self.east)
     }
 
@@ -143,10 +153,15 @@ impl FlightPlan {
         self.navigation.active().is_some() && self.phase_at(Some(at), None) == Some(Phase::Enroute)
     }
 
-    /// The course along the active leg from there. The bar of a place that was reckoned for too long is gone.
-    pub(crate) fn course_from(&self, ground: &Placed<Whereabouts>) -> Option<Placed<Course>> {
-        let course = ground.as_ref();
-        let course = course.map(|ground| self.course(ground.at, ground.east.valid()));
+    /// The course along the active leg from there, as a display shows it that counts from this north. The bar of
+    /// a place that was reckoned for too long is gone.
+    pub(crate) fn course_from(
+        &self,
+        ground: &Placed<Whereabouts>,
+        north: North,
+    ) -> Option<Placed<Course>> {
+        let course = ground.map(|ground| ground.seen_from(north));
+        let course = course.map(|ground| self.course(ground.at, ground.east.valid(), north));
         let mut course = course.transpose()?;
         if let Placed::Reckoned(course) = &mut course
             && !self.reckoning.guides()

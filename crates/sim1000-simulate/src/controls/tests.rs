@@ -141,16 +141,20 @@ fn step(set: &mut dyn InstalledAvionics, millis: u64, moved: &[(&str, f64)]) {
 fn a_hand_in_the_cockpit_works_the_deck_once() {
     let mut set = Set::switched_on(Rc::default()).with_controls(&told());
     step(&mut set, 20, &[("flight_display.heading", -3.0)]);
-    assert_eq!(shown(&set).selected_heading, 357, "before the first step");
+    assert_eq!(
+        shown(&set).selected_heading,
+        Some(357),
+        "before the first step"
+    );
     step(&mut set, 40, &[("flight_display.heading", -3.0)]);
-    assert_eq!(shown(&set).selected_heading, 357);
+    assert_eq!(shown(&set).selected_heading, Some(357));
     // The knob of the other display turns the same heading.
     let both = [
         ("flight_display.heading", -3.0),
         ("multi_function_display.heading", 2.0),
     ];
     step(&mut set, 60, &both);
-    assert_eq!(shown(&set).selected_heading, 359);
+    assert_eq!(shown(&set).selected_heading, Some(359));
 }
 
 /// A flight that is taken back goes on from how the controls stood then.
@@ -164,8 +168,8 @@ fn a_copy_of_the_set_takes_its_controls_along() {
     step(back.as_mut(), 40, &turned(-2.0));
     let back: &dyn std::any::Any = back.as_ref();
     let back: &Set = back.downcast_ref().unwrap();
-    assert_eq!(shown(&set).selected_heading, 355);
-    assert_eq!(shown(back).selected_heading, 358);
+    assert_eq!(shown(&set).selected_heading, Some(355));
+    assert_eq!(shown(back).selected_heading, Some(358));
 }
 
 /// The maker hands the signals on to the set.
@@ -181,7 +185,7 @@ fn a_set_that_the_maker_switches_on_reads_the_cockpit() {
     step(set.as_mut(), 20, &[("flight_display.heading", 4.0)]);
     let set: &dyn std::any::Any = set.as_ref();
     let set: &Set = set.downcast_ref().unwrap();
-    assert_eq!(shown(set).selected_heading, 4);
+    assert_eq!(shown(set).selected_heading, Some(4));
 }
 
 /// Without its controls in the cockpit the deck flies, and the keys of the keyboard still reach it.
@@ -189,10 +193,10 @@ fn a_set_that_the_maker_switches_on_reads_the_cockpit() {
 fn a_cockpit_without_the_controls_moves_nothing() {
     let mut set = Set::switched_on(Rc::default()).with_controls(&[]);
     step(&mut set, 20, &[("flight_display.heading", 4.0)]);
-    assert_eq!(shown(&set).selected_heading, 360);
+    assert_eq!(shown(&set).selected_heading, Some(360));
     set.press(sim_avionics_bay::PanelKey::HeadingRight);
     step(&mut set, 40, &[]);
-    assert_eq!(shown(&set).selected_heading, 1);
+    assert_eq!(shown(&set).selected_heading, Some(1));
 }
 
 #[test]

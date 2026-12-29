@@ -121,6 +121,10 @@ SYS-440	the guide gives the steps in this order and does not say what becomes of
 SYS-442	the guide names the fields and their form and says neither which letters there are, nor how each part is turned, nor which time of day is meant
 SYS-444	the guide opens the engine pages with a softkey of the multi-function display and names no page for it; its figures of other pages leave out the left end of the row. The strip stands beside every page, and its pages have no other way in
 SYS-445	Figure 1-18 has the words as they stand on the page; the text (02177-03b#s8-8) has them in capitals, and those without a card in the text alone. The letters of the figure were taken for both
+SYS-446	the guide lets the settings be kept under the name of a crew and does not say what becomes of them without power; looked in the sections on the settings, the crew profiles and the power of the displays
+SYS-447	the guide has the form of the offset and no limits, and no words for a wrong number; the clocks of the earth differ by up to 14 hours from universal time
+SYS-448	the guide names the quantities; it does not say what a selected heading or course does when the setting changes
+SYS-449	the guide does not say what is shown without the variation; a direction from the wrong north could not be told from a right one
 WXR-301	the guide says that they cannot be shown together; that switching one on switches the other off is our reading
 EIS-008	the figure prints 0 and 3000; the ends of the bands were measured between them, and the handbook of the same aeroplane with single instruments has the same ones for sea level (it lets the green band go to 2600 at 5000 feet and to 2700 at 10,000, which the figure does not draw, and its section 7 names 1900 to 2400 instead)
 EIS-011	the figure prints 0, 10, 20 and F; the ends of the bands were measured at the spacing of the three numbers

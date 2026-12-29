@@ -214,7 +214,7 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             _ if self.setup.has_cursor() && self.shown.menu.is_none() => {
-                self.setup.large(clicks);
+                self.setup.large(clicks, &counted.setup);
                 Ok(())
             }
             _ if self.waypoints.has_cursor() && self.shown.menu.is_none() => {

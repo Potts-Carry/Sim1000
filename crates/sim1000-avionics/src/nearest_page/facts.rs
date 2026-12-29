@@ -9,6 +9,7 @@ use avionics_base::navdata::{Found, NavDb, NavPoint, PointKind, ProcedureKind};
 use super::{ApproachList, FREQUENCIES, Selected, ShownApproach};
 use crate::flight_plan::Variation;
 use crate::nearest::Near;
+use crate::setup::North;
 use crate::user_points::UserPoints;
 use crate::waypoint::Waypoint;
 use crate::waypoint_page::{Part, facts, reference, service_name};
@@ -29,7 +30,7 @@ pub(super) fn selected(
     sight: Sight,
     database: &dyn NavDb,
     points: &UserPoints,
-    variation: Variation,
+    (variation, north): (Variation, North),
 ) -> Selected {
     let kind = near.sign.kind;
     if kind == PointKind::User {
@@ -53,7 +54,7 @@ pub(super) fn selected(
         above: sight.frequencies,
         lines: FREQUENCIES,
     };
-    let told = facts(&waypoint, part, database, variation);
+    let told = facts(&waypoint, part, database, (variation, north));
     let is_airport = kind == PointKind::Airport;
     Selected {
         waypoint,

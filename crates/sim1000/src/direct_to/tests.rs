@@ -11,6 +11,7 @@ use sim1000_avionics::menu::{Menu, MenuOption};
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_work::PlanFault;
+use sim1000_avionics::setup::Units;
 use sim1000_avionics::user_page::Entry;
 use sim1000_avionics::waypoint::{Duplicates, Found, Search, Waypoint};
 
@@ -55,12 +56,23 @@ pub(crate) fn window() -> DirectWindow {
 
 /// What each display shows of it.
 pub(crate) fn both(window: DirectWindow) -> [Vec<Seen>; 2] {
+    both_from(window, North::Magnetic)
+}
+
+/// The same with the directions counted from this north.
+pub(crate) fn both_from(window: DirectWindow, north: North) -> [Vec<Seen>; 2] {
+    let units = Units {
+        north,
+        ..Units::default()
+    };
     let flight = FlightDisplay {
         window: Some(Window::Direct(window)),
+        units,
         ..FlightDisplay::default()
     };
     let multi_function = MultiFunctionDisplay {
         direct: Some(window),
+        units,
         ..MultiFunctionDisplay::default()
     };
     let without = right(&MultiFunctionDisplay::default()).len();

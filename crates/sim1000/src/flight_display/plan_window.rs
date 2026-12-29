@@ -106,7 +106,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, plan: &PlanList<PLAN_LINES>, units: 
         }
         Some(PlanWindow::Duplicates { all, way }) => alike(canvas, all, *way, units),
         window => {
-            flight_plan::draw(canvas, plan);
+            flight_plan::draw(canvas, plan, units.north);
             if let Some(window) = window {
                 plan_window::said(canvas, ASKED, window);
             }

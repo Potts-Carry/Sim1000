@@ -127,7 +127,9 @@ impl Open {
             point: waypoint.point(),
         };
         let course = self.course.and_then(|course| course.degrees());
-        let is_flown = around.plan.fly_direct(to, course, around.here);
+        let is_flown = around
+            .plan
+            .fly_direct(to, (course, around.north), around.here);
         if !is_flown {
             self.over = Some(Over::Fault(PlanFault::Invalid));
         }

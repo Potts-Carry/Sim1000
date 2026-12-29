@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::{
-    Message, NavSignal, Quantity, Radio, Range, Reading, Readings, UnitKind,
+    Message, NavSignal, Quantity, Radio, Range, Reading, Readings, UnitKind, Variation,
 };
 use avionics_base::time::STEP;
 
@@ -19,6 +19,15 @@ fn is<Q: Quantity>(value: f64) -> Reading<Q> {
 
 /// The first radio on this frequency, and what it hears there; the second one hears nothing.
 fn shown(chosen: [Option<Source>; 2], khz: f64, signal: NavSignal) -> [Option<Pointer>; 2] {
+    shown_from(North::Magnetic, None, (chosen, khz, signal))
+}
+
+/// The same from this north, where magnetic north lies so far to the `east`.
+fn shown_from(
+    north: North,
+    east: Option<f64>,
+    (chosen, khz, signal): ([Option<Source>; 2], f64, NavSignal),
+) -> [Option<Pointer>; 2] {
     let now = Time::START;
     let radios = [(1, khz), (2, 117_800.0)].map(|(number, khz)| {
         let radio = Radio {
@@ -32,9 +41,28 @@ fn shown(chosen: [Option<Source>; 2], khz: f64, signal: NavSignal) -> [Option<Po
     let readings = Readings {
         radios: &radios,
         signals: &signals,
+        variation: east.map(|east| {
+            let field = Variation { east: is(east) };
+            Message::measured(now, UnitKind::SatelliteReceiver, 1, field)
+        }),
         ..Readings::NONE
     };
-    Bearings { chosen }.shown(now, &readings, &FlightPlan::default())
+    Bearings { chosen }.shown(now, &readings, &FlightPlan::default(), north)
+}
+
+/// A station tells its radials from magnetic north, and the pointer stands on the card of the display.
+#[test]
+fn a_radial_is_shown_from_the_north_of_the_display() {
+    let to = |north, east| {
+        let pointers = shown_from(north, east, ([Some(FIRST), None], VOR, on_radial(90.0)));
+        let to = pointers[0].unwrap().to;
+        to.map(|to| to.measured().unwrap().round())
+    };
+    assert_eq!(to(North::Magnetic, Some(4.0)), Some(270.0));
+    assert_eq!(to(North::True, Some(4.0)), Some(274.0));
+    assert_eq!(to(North::True, Some(-95.0)), Some(175.0));
+    assert_eq!(to(North::Magnetic, None), Some(270.0));
+    assert_eq!(to(North::True, None), None);
 }
 
 fn on_radial(radial: f64) -> NavSignal {

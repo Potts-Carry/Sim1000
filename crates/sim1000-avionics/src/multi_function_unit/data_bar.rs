@@ -14,20 +14,22 @@ use avionics_base::time::Time;
 use crate::dead_reckoning::Placed;
 use crate::flight_plan::FlightPlan;
 use crate::multi_function_display::Datum;
+use crate::setup::North;
 
 /// The field has two figures for the hours.
 const MOST: Duration = Duration::from_secs(100 * 3_600);
 
-/// The same fields with what they say `now`.
+/// The same fields with what they say `now`, by this `north`.
 pub(super) fn read<const FIELDS: usize>(
     fields: Placed<[Datum; FIELDS]>,
     now: Time,
     readings: &Readings<'_>,
-    plan: &FlightPlan,
+    (plan, north): (&FlightPlan, North),
 ) -> Placed<[Datum; FIELDS]> {
     let (Placed::Measured(fields) | Placed::Reckoned(fields)) = fields;
     plan.whereabouts(now, readings).map(|ground| {
-        let course = plan.course(ground.at, ground.east.valid());
+        let ground = ground.seen_from(north);
+        let course = plan.course(ground.at, ground.east.valid(), north);
         let left = plan.navigation().to_active(ground.here());
         let time = left
             .and_then(|left| left.nm)
@@ -36,7 +38,7 @@ pub(super) fn read<const FIELDS: usize>(
         fields.map(|field| match field {
             Datum::GroundSpeed(_) => Datum::GroundSpeed(ground.ground_speed),
             Datum::DesiredTrack(_) => Datum::DesiredTrack(course.and_then(|course| course.degrees)),
-            Datum::Track(_) => Datum::Track(ground.magnetic_track()),
+            Datum::Track(_) => Datum::Track(ground.track_shown()),
             Datum::TimeEnroute(_) => Datum::TimeEnroute(time),
         })
     })

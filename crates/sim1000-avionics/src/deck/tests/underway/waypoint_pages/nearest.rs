@@ -9,6 +9,7 @@ use std::iter;
 use super::*;
 use crate::load_frequency::LoadWindow;
 use crate::nearest_page::{self, FREQUENCIES, NearestPage, Selected, Sort};
+use crate::setup::North;
 use crate::tuning::Kind;
 
 mod keys;

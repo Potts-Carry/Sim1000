@@ -6,6 +6,7 @@ use avionics_base::navdata::{
     EmptyNavDb, FuelKind, NavPoint, PlaceName, PointKind, Region, TimeZone,
 };
 use avionics_base::readings::Bearing;
+use sim_glass::Faces;
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::nearest::{Approach, Landing, NearestList, Nobody, Talk};
@@ -145,6 +146,40 @@ fn an_airport_has_two_lines() {
     assert_eq!(place(&seen, CYAN, "KBBB"), [10.0, 101.5]);
     assert_eq!(place(&seen, CYAN, "KCCC"), [10.0, 164.5]);
     assert_eq!(place(&seen, WHITE, "ILS"), [241.5, 38.5]);
+}
+
+/// [2: SYS-448]
+#[test]
+fn a_bearing_from_true_north_has_its_letter_before_the_distance() {
+    let faces = Faces::load().unwrap();
+    let mut display = FlightDisplay {
+        window: Some(Window::Nearest(list())),
+        ..FlightDisplay::default()
+    };
+    display.units.north = North::True;
+    let seen = instrument(&display, SCENE);
+    let letters: Vec<_> = texts(&seen, WHITE);
+    let letters = letters.iter().filter(|(word, _)| word == "T");
+    let ends = letters.map(|(word, [x, _])| x + faces.width(SMALL.face, SMALL.size, word).unwrap());
+    let ends: Vec<_> = ends.collect();
+    assert_eq!(ends.len(), 3);
+    assert!(ends.iter().all(|end| DISTANCE - end > 2.5), "{ends:?}");
+}
+
+/// [2: SYS-340]
+#[test]
+fn the_place_of_an_airport_can_have_seconds() {
+    let mut display = FlightDisplay {
+        window: Some(Window::Airport(one())),
+        ..FlightDisplay::default()
+    };
+    display.units.position = PositionFormat::Seconds;
+    let white = all(&instrument(&display, SCENE), WHITE);
+    let words = ["39\u{b0}07'22.8\"", "094\u{b0}35'34.2\""];
+    assert!(
+        words.iter().all(|word| white.iter().any(|it| it == word)),
+        "{white:?}"
+    );
 }
 
 /// The bar is there while there are more than have room, and its thumb says which ones are shown.

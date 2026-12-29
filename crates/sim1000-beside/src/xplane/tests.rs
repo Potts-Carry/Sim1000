@@ -359,7 +359,10 @@ fn xplane_dial_changes_update_altimeter_heading_altitude_and_both_courses() {
         AltimeterSetting::InchesOfMercury { hundredths: 3_012 }
     );
     assert_eq!(
-        (shown.selected_heading, shown.selected_altitude.feet),
+        (
+            shown.selected_heading.unwrap(),
+            shown.selected_altitude.feet
+        ),
         (135, Some(7_500))
     );
 

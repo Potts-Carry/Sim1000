@@ -7,6 +7,7 @@ use avionics_plan::Direct;
 use super::super::held::hold;
 use super::*;
 use crate::flight_plan::Variation;
+use crate::setup::North;
 
 const LNAV: Phase = Phase::Approach(Approach::Lnav);
 const LPV: Phase = Phase::Approach(Approach::Lpv);
@@ -169,7 +170,7 @@ fn an_approach_does_not_take_the_width_of_the_one_before() {
     flown.flight.deck.counted.plan.change(&load).unwrap();
     flown.lead_to("MISSED");
     let plan = &flown.flight.deck.counted.plan;
-    let course = plan.course(flown.flight.at, None).unwrap();
+    let course = plan.course(flown.flight.at, None, North::Magnetic).unwrap();
     let full_nm = course.across_nm.unwrap() / -course.deviation.unwrap().right();
     assert!((full_nm - HALF[1]).abs() < 1e-3, "{full_nm}");
 }

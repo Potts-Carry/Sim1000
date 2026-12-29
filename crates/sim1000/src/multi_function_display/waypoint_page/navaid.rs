@@ -64,7 +64,12 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage, units: Units) {
     boxed(canvas, "Nearest Airport", [421.0, 494.0]);
     let way = nearest.map(|nearest| nearest.way).unwrap_or_default();
     let ends = WAY_X.map(|x| pt(x, WAY_Y));
-    plan_window::way_to(canvas, ends, [VALUE, UNIT], Placed::Measured(way));
+    plan_window::way_to(
+        canvas,
+        ends,
+        [VALUE, UNIT],
+        (Placed::Measured(way), units.north),
+    );
     if let Some(Beside { waypoint, .. }) = nearest {
         let line = pt(TEXT_X, AIRPORT_Y);
         canvas.text(line, VALUE.left(), waypoint.ident.as_str());

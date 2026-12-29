@@ -12,7 +12,7 @@
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::navigation_status::Ahead;
-use sim1000_avionics::setup::Units;
+use sim1000_avionics::setup::{North, Units};
 use sim1000_avionics::waypoint::Waypoint;
 use sim1000_avionics::waypoint_page::{Beside, Cursor, Facts, Sort, WaypointPage};
 
@@ -20,7 +20,7 @@ use super::named_box::{self, EDGE, GROUND, Look};
 use super::user_page;
 use crate::colours::{BLACK, CYAN, LABEL, WHITE};
 use crate::plan_window::{self, Places};
-use crate::{place, placed, waypoint_sign};
+use crate::{direction, place, placed, waypoint_sign};
 
 pub(super) mod airport;
 pub(super) mod navaid;
@@ -134,7 +134,10 @@ fn intersection(
         _ => None,
     };
     let way = nearest.map(|nearest| nearest.way).unwrap_or_default();
-    named_way(canvas, "RAD", [328.7, 359.4], Placed::Measured(way));
+    // A radial counts from the north of its station whatever the display goes by: 02177-03b#s1-4-display-units
+    // does not name it.
+    let way = (Placed::Measured(way), North::Magnetic);
+    named_way(canvas, "RAD", [328.7, 359.4], way);
     if let Some(Beside { waypoint, .. }) = nearest {
         canvas.text(pt(TEXT_X, 298.8), VALUE.left(), waypoint.ident.as_str());
         waypoint_sign::draw(canvas, pt(831.0, 298.8), &waypoint.sign());
@@ -150,23 +153,24 @@ fn visual_point(
 ) {
     boxed(canvas, "Information", [178.2, 331.6]);
     lies(canvas, shown, [199.7, 290.2, 314.3], units);
-    named_way(canvas, "BRG", [230.9, 260.6], way);
+    named_way(canvas, "BRG", [230.9, 260.6], (way, units.north));
 }
 
 /// A direction and a distance, each with its name before it.
 fn named_way(
     canvas: &mut Canvas<'_>,
-    direction: &str,
+    name: &str,
     [first, second]: [f32; 2],
-    way: Placed<Ahead>,
+    (way, north): (Placed<Ahead>, North),
 ) {
-    for (y, name) in [(first, direction), (second, "DIS")] {
+    for (y, name) in [(first, name), (second, "DIS")] {
         canvas.text(pt(TEXT_X, y), WORD.left(), name);
     }
     let (way, colour) = placed::coloured(way, WHITE);
     let [value, unit] = [VALUE, UNIT].map(|text| text.coloured(colour));
     let [degrees, nm] = plan_window::written_way(&way);
-    canvas.text(pt(VALUE_END, first), value.right(), &degrees);
+    let from = [(value, degrees.as_str()), (unit, direction::letter(north))];
+    canvas.runs(pt(VALUE_END, first), Align::Right, &from);
     let end = pt(VALUE_END, second);
     canvas.runs(end, Align::Right, &[(value, &nm), (unit, "NM")]);
 }

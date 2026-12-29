@@ -1,24 +1,39 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use std::time::Duration;
+
+use avionics_base::navdata::EmptyNavDb;
+use avionics_base::readings::Readings;
+use avionics_base::step::{EventNumber, HandedOver};
+use avionics_base::time::{STEP, Time};
+use sim1000_avionics::deck::{Deck, Hand};
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::setup::Setup;
-use sim1000_avionics::setup_page::Cursor;
+use sim1000_avionics::setup_page::{Cursor, Moment};
+use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::unit::Act;
 
 use super::*;
 use crate::seen::{Seen, areas, right, texts};
 
-const PAGE: SetupPage = SetupPage {
-    part: Part::First,
-    setup: Setup {
-        units: sim1000_avionics::setup::Units {
-            temperature: TemperatureUnit::Celsius,
-            position: PositionFormat::Minutes,
+fn page() -> SetupPage {
+    SetupPage {
+        part: Part::First,
+        setup: Setup::default(),
+        moment: Moment {
+            variation: Some(2.4),
+            time_of_day: Some(Duration::from_secs(74_492)),
+            date: Some(Date {
+                year: 2021,
+                month: 2,
+                day: 16,
+            }),
+            ..Moment::default()
         },
-    },
-    variation: Some(2.4),
-    cursor: None,
-    restores: None,
-};
+        cursor: None,
+        restores: None,
+    }
+}
 
 /// What the page shows, and what stands over it.
 fn told(page: SetupPage) -> Vec<Vec<Seen>> {
@@ -47,9 +62,9 @@ fn line(seen: &[Seen], whole: &Box, number: u8) -> (String, String) {
 /// [2: SYS-340, SYS-345, SYS-348]
 #[test]
 fn each_line_has_its_label_and_its_value_and_only_what_can_be_changed_is_cyan() {
-    let seen = told(PAGE).remove(0);
+    let seen = told(page()).remove(0);
     let units = [
-        ("NAV AngleMagnetic(°)", ""),
+        ("NAV AngleMagnetic(°)", "Magnetic(°)"),
         ("MAG VAR2°E", ""),
         ("DIS, SPDNautical(NM,KT)", ""),
         ("ALT, VSFeet(FT,FPM)", ""),
@@ -60,6 +75,15 @@ fn each_line_has_its_label_and_its_value_and_only_what_can_be_changed_is_cyan() 
     ];
     for (number, (all, cyan)) in (0..).zip(units) {
         assert_eq!(line(&seen, &UNITS, number), (all.into(), cyan.into()));
+    }
+    let time = [
+        ("Date16-FEB-21", ""),
+        ("Time20:41:32UTC", ""),
+        ("Time FormatUTC", "UTC"),
+        ("Time Offset--:--", ""),
+    ];
+    for (number, (all, cyan)) in (0..).zip(time) {
+        assert_eq!(line(&seen, &TIME, number), (all.into(), cyan.into()));
     }
     for (whole, number, all) in [
         (&FLIGHT_DIRECTOR, 0, "Format ActiveSingle Cue"),
@@ -75,19 +99,24 @@ fn each_line_has_its_label_and_its_value_and_only_what_can_be_changed_is_cyan() 
         .into_iter()
         .map(|(word, _)| word)
         .collect();
-    for whole in [&UNITS, &FLIGHT_DIRECTOR, &DATA_BAR, &COM] {
+    for whole in [&TIME, &UNITS, &FLIGHT_DIRECTOR, &DATA_BAR, &COM] {
         assert!(names.contains(&whole.name.to_owned()), "{}", whole.name);
     }
 }
 
 #[test]
 fn the_variation_has_its_side_and_lines_while_it_is_not_known() {
+    let with = |variation| {
+        let mut page = page();
+        page.moment.variation = variation;
+        page
+    };
     for (variation, said) in [
         (Some(-4.6), "MAG VAR5°W"),
         (Some(-0.2), "MAG VAR0°E"),
         (None, "MAG VAR__°_"),
     ] {
-        let seen = told(SetupPage { variation, ..PAGE }).remove(0);
+        let seen = told(with(variation)).remove(0);
         assert_eq!(line(&seen, &UNITS, 1).0, said);
     }
 }
@@ -95,11 +124,15 @@ fn the_variation_has_its_side_and_lines_while_it_is_not_known() {
 #[test]
 fn the_field_at_the_cursor_is_dark_on_cyan_while_it_is_bright() {
     let with = |is_dark| {
-        let mut page = PAGE;
+        let mut page = page();
         page.setup.units.temperature = TemperatureUnit::Fahrenheit;
         page.setup.units.position = PositionFormat::Seconds;
         let field = Field::Temperature;
-        page.cursor = Some(Cursor { field, is_dark });
+        page.cursor = Some(Cursor {
+            field,
+            entry: None,
+            is_dark,
+        });
         told(page).remove(0)
     };
     let seen = with(false);
@@ -117,6 +150,99 @@ fn the_field_at_the_cursor_is_dark_on_cyan_while_it_is_bright() {
     assert_eq!(line(&seen, &UNITS, 7).1, "HDDD°MM'SS.S\"");
 }
 
+#[test]
+fn it_says_true_north_and_both_forms_of_local_time() {
+    let mut shown = page();
+    shown.setup.units.north = North::True;
+    shown.setup.time.offset_min = -330;
+    let mut lines = |format, seconds| {
+        shown.setup.time.format = format;
+        shown.moment.format = format;
+        shown.moment.time_of_day = Some(Duration::from_secs(seconds));
+        let seen = told(shown).remove(0);
+        assert_eq!(line(&seen, &UNITS, 0).0, "NAV AngleTrue(°T)");
+        assert_eq!(
+            line(&seen, &TIME, 3),
+            ("Time Offset-05:30".into(), "-05:30".into())
+        );
+        [1, 2].map(|number| line(&seen, &TIME, number).0)
+    };
+    let day = lines(TimeFormat::LocalTwentyFour, 74_492);
+    assert_eq!(day, ["Time20:41:32LCL", "Time FormatLocal 24hr"]);
+    for (seconds, said) in [
+        (74_492, "Time08:41:32PMLCL"),
+        (0, "Time12:00:00AMLCL"),
+        (43_199, "Time11:59:59AMLCL"),
+        (43_200, "Time12:00:00PMLCL"),
+        (46_800, "Time01:00:00PMLCL"),
+    ] {
+        let half = lines(TimeFormat::LocalTwelve, seconds);
+        assert_eq!(half, [said, "Time FormatLocal 12hr"]);
+    }
+}
+
+#[test]
+fn it_has_lines_for_a_date_and_a_time_that_nobody_tells() {
+    let mut shown = page();
+    shown.moment.date = None;
+    shown.moment.time_of_day = None;
+    let seen = told(shown).remove(0);
+    let said = [0, 1].map(|number| line(&seen, &TIME, number).0);
+    assert_eq!(said, ["Date__-___-__", "Time__:__:__UTC"]);
+}
+
+/// The first page after these acts on a deck that has just been switched on, with the cursor bright.
+fn worked(acts: &[Act]) -> Vec<Seen> {
+    let open = [Act::LargeFms(3), Act::SmallFms(3), Act::PushFms];
+    let acts = open.iter().chain(acts).map(|act| Hand {
+        on: Display::MultiFunction,
+        act: *act,
+    });
+    let hands: Vec<_> = acts.collect();
+    let (mut deck, mut now) = (Deck::default(), Time::START.after(STEP));
+    let mut step = |hands: &[Hand]| {
+        now = now.after(STEP);
+        let handed = HandedOver::new(EventNumber::default(), &Readings::NONE);
+        deck.step(now, handed, hands, &EmptyNavDb).unwrap();
+        let right = deck.multi_function_display().unwrap().unit.shown();
+        right.setup.unwrap()
+    };
+    let mut page = step(&hands);
+    while page.cursor.is_some_and(|cursor| cursor.is_dark) {
+        page = step(&[]);
+    }
+    told(page).remove(0)
+}
+
+/// The letters that are dark because the cursor is on them.
+fn lit(seen: &[Seen]) -> String {
+    let words = texts(seen, BLACK).into_iter().map(|(word, _)| word);
+    words.collect()
+}
+
+#[test]
+fn a_number_is_entered_one_figure_after_the_other() {
+    let to_the_offset = [Act::SmallFms(-1), Act::Enter];
+    let seen = worked(&to_the_offset);
+    assert_eq!(line(&seen, &TIME, 3).0, "Time Offset+00:00");
+    assert_eq!(lit(&seen), "+00:00");
+    let mut acts = to_the_offset.to_vec();
+    for (more, written, at) in [
+        (&[Act::SmallFms(1)][..], "-00:00", "-"),
+        (&[Act::LargeFms(2), Act::SmallFms(5)], "-05:00", "5"),
+        (&[Act::LargeFms(1), Act::SmallFms(3)], "-05:30", "3"),
+    ] {
+        acts.extend(more);
+        let seen = worked(&acts);
+        assert_eq!(line(&seen, &TIME, 3).0, format!("Time Offset{written}"));
+        assert_eq!((lit(&seen).as_str(), areas(&seen, CYAN).len()), (at, 1));
+    }
+    acts.push(Act::Enter);
+    let seen = worked(&acts);
+    assert_eq!(line(&seen, &TIME, 3).0, "Time Offset-05:30");
+    assert_eq!(lit(&seen), "-05:30");
+}
+
 /// [2: SYS-310]
 #[test]
 fn it_asks_before_it_goes_back_and_the_second_page_is_empty() {
@@ -128,7 +254,7 @@ fn it_asks_before_it_goes_back_and_the_second_page_is_empty() {
             let scenes = told(SetupPage {
                 part,
                 restores: Some(is_yes),
-                ..PAGE
+                ..page()
             });
             let [page, question] = scenes.try_into().expect("a page and a question");
             assert_eq!(texts(&page, WHITE).is_empty(), part == Part::Second);

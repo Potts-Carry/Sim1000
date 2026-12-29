@@ -78,7 +78,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &DirectWindow, units: Units)
         let rule = Rect::new(FIELD.x + EDGE_WIDTH, y, FIELD.w - 2.0 * EDGE_WIDTH, 1.0);
         canvas.fill(rule, WHITE);
     }
-    direct_to::draw(canvas, &PLACES, window);
+    direct_to::draw(canvas, &PLACES, window, units.north);
     if let Some(Over::Fault(why)) = window.over {
         waypoint_fields::said(canvas, plan_window::ASKED, &PlanWindow::Fault(why));
     }

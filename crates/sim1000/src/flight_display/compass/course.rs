@@ -14,10 +14,11 @@ use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_plan::{Approach, Held, Phase};
 use sim1000_avionics::navigation_source::{Course, Deviation, Leads, Source};
 use sim1000_avionics::radios::Which;
+use sim1000_avionics::setup::North;
 
-use super::{CENTRE, DEGREES, HDG, SELECTED};
+use super::{CENTRE, DEGREES, HDG, SELECTED, TRUE};
 use crate::colours::{AMBER, BOX as BOX_GROUND, FIGURES, GREEN, IN_POINTER, MAGENTA};
-use crate::placed;
+use crate::{direction, placed};
 
 /// The box with the figures.
 const BOX: Rect = Rect::new(551.8, SELECTED.y, 88.5, SELECTED.h);
@@ -146,7 +147,7 @@ fn across(nm: f64) -> Option<String> {
 }
 
 /// The box with the figures. A course that the crew has selected is no matter of the place, which is assumed.
-pub(super) fn boxed(canvas: &mut Canvas<'_>, course: &Placed<Course>) {
+pub(super) fn boxed(canvas: &mut Canvas<'_>, course: &Placed<Course>, north: North) {
     let (course, [colour, by_place]) = of(course);
     canvas.rounded(BOX, 5.0, Some(BOX_GROUND), None);
     let y = BOX.centre().y;
@@ -155,12 +156,14 @@ pub(super) fn boxed(canvas: &mut Canvas<'_>, course: &Placed<Course>) {
         (Source::Satellites, _) => ("DTK", by_place),
     };
     canvas.text(pt(BOX.x + 3.0, y), HDG, label);
-    let degrees = course.degrees.map_or_else(
-        || "___\u{b0}".to_owned(),
-        |degrees| format!("{degrees:03}\u{b0}"),
-    );
+    let degrees = direction::figures(course.degrees);
+    let style = DEGREES.coloured(colour);
     let right = pt(BOX.right() - 2.0, y - 1.0);
-    canvas.text(right, DEGREES.coloured(colour), &degrees);
+    let runs = [
+        (style, degrees.as_str()),
+        (style.sized(TRUE), direction::letter(north)),
+    ];
+    canvas.runs(right, Align::Right, &runs);
 }
 
 /// The pointer and the scale, for a card whose upper end is at `heading`. There is none without a course.

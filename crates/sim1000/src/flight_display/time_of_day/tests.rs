@@ -3,6 +3,7 @@
 use core::time::Duration;
 
 use sim1000_avionics::flight_display::{Clocks, Window};
+use sim1000_avionics::setup::TimeFormat;
 use sim1000_avionics::speed_references::{Field, ReferencesWindow};
 
 use super::*;
@@ -52,6 +53,22 @@ fn the_time_has_two_figures_for_each_part_and_lines_while_it_is_not_known() {
         "{lefts:?}"
     );
     assert!(lefts[0] > 930.0 && lefts[5] == 1_008.7, "{lefts:?}");
+}
+
+/// Local time says so, and in two halves of the day which of them it is.
+#[test]
+fn local_time_has_its_own_name() {
+    let words = |format, seconds| {
+        let mut display = at(Some(seconds));
+        display.clocks.format = format;
+        let words = written(&display).into_iter().map(|(word, _)| word);
+        words.collect::<Vec<_>>().join(" ")
+    };
+    let whole = TimeFormat::LocalTwentyFour;
+    assert_eq!(words(whole, 71_274), "LCL 19:47:54");
+    let halves = TimeFormat::LocalTwelve;
+    assert_eq!(words(halves, 71_274), "LCL 07:47:54 PM");
+    assert_eq!(words(halves, 59), "LCL 12:00:59 AM");
 }
 
 /// [2: PFD-261]

@@ -16,6 +16,7 @@ use super::phases::{CourseScale, Phase};
 use super::reckoned::Whereabouts;
 use crate::dead_reckoning::Placed;
 use crate::navigation_source::{Course, Deviation, Leads};
+use crate::setup::North;
 use crate::unit::{told, true_airspeed};
 
 /// How an aircraft turns from one leg to the next. That belongs to its installation, which can give it.
@@ -97,9 +98,14 @@ impl FlightPlan {
         })
     }
 
-    /// The course along the active leg with the aircraft `at` this place, where magnetic north lies `east` of
-    /// true north. None without a leg.
-    pub(crate) fn course(&self, at: Option<LatLon>, east: Option<Degrees>) -> Option<Course> {
+    /// The course along the active leg with the aircraft `at` this place, counted from this `north`, which lies
+    /// `east` of true north there. None without a leg.
+    pub(crate) fn course(
+        &self,
+        at: Option<LatLon>,
+        east: Option<Degrees>,
+        north: North,
+    ) -> Option<Course> {
         let path = self.navigation.active()?.leg().leg().path();
         let along = |at| {
             self.along_selected(at)
@@ -112,7 +118,9 @@ impl FlightPlan {
         let across_nm = guidance.and_then(|guidance| guidance.across_nm);
         let deviation = across_nm.zip(self.scale);
         Some(Course {
-            degrees: self.selected().or(shown.map(SelectedHeading::degrees)),
+            degrees: self
+                .selected_from(north)
+                .or(shown.map(SelectedHeading::degrees)),
             // The bar stands where the course is, which is on the other side than the aircraft.
             deviation: deviation.map(|(nm, scale)| Deviation::Right(-nm / scale.full_nm)),
             leads: guidance.map(|guidance| {

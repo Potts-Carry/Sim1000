@@ -95,7 +95,7 @@ fn page(
     }
     if let Some(plan) = &shown.plan {
         add(&mut scenes, buffers, flight_plan::FIELD, |canvas| {
-            flight_plan::draw(canvas, plan);
+            flight_plan::draw(canvas, plan, units.north);
         })?;
     }
     if let Some(page) = &shown.user {
@@ -115,7 +115,7 @@ fn page(
     }
     if let Some(page) = &shown.nearest {
         add(&mut scenes, buffers, nearest_page::FIELD, |canvas| {
-            nearest_page::draw(canvas, page);
+            nearest_page::draw(canvas, page, units);
         })?;
     }
     Ok(scenes)

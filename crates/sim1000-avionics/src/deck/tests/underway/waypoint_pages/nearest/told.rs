@@ -50,6 +50,49 @@ fn a_list_has_twenty_five_waypoints_within_two_hundred_miles() {
     assert_eq!(page.selected, None);
 }
 
+/// The radial on which a waypoint of the crew lies is counted from the north of its station, whatever is set.
+///
+/// [2: SYS-448]
+#[test]
+fn the_ways_of_the_list_count_from_the_north_that_is_set() {
+    let mut points = UserPoints::default();
+    assert!(points.add(UserPoint {
+        ident: Ident::new("POND").unwrap(),
+        at: LatLon::new(0.9, 0.0),
+        comment: Comment::default(),
+        is_temporary: false,
+    }));
+    let seen = |page, north| {
+        let mut crew = Crew::new(&[]);
+        crew.flight.deck.take_user_points(&points);
+        crew.open_nearest(page);
+        let mut setup = *crew.flight.deck.setup();
+        setup.units.north = north;
+        crew.flight.deck.take_setup(setup);
+        crew.work(&[]);
+        let first = crew.nearest().list.lines.unwrap()[0].unwrap();
+        let selected = crew.selected();
+        let of_the_list = first.way.bearing.unwrap().0;
+        (of_the_list, selected.reference, selected.facts)
+    };
+    for page in [1, 2, 5] {
+        let [magnetic, by_true] = [North::Magnetic, North::True].map(|north| seen(page, north));
+        // Magnetic north lies ten degrees to the east of the aircraft.
+        let turned = wrap_360(by_true.0 - magnetic.0);
+        assert!((turned - 10.0).abs() < 1e-6, "{page} {turned}");
+        assert_eq!(magnetic.1, by_true.1);
+        assert_eq!(magnetic.1.is_some(), page == 5);
+        // The airport beside a beacon is told from there.
+        let beside = |facts: Option<Facts>| match facts {
+            Some(Facts::Navaid { airport, .. }) => airport.and_then(|airport| airport.way.bearing),
+            _ => None,
+        };
+        let [magnetic, by_true] = [magnetic.2, by_true.2].map(beside);
+        assert_eq!(magnetic.is_some(), page == 2);
+        assert_eq!(magnetic.is_some(), magnetic != by_true);
+    }
+}
+
 /// The page of the airports has room for fewer lines. What is not in sight is not told to the display.
 ///
 /// [2: WPT-043 normal]
