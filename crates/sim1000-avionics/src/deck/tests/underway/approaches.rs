@@ -9,8 +9,8 @@ use std::cell::Cell;
 
 use avionics_base::earth::FEET_PER_NM;
 use avionics_base::navdata::{
-    Airport, ApproachGuidance, NavDb, NavDbError, PathPoint, Runway, RunwayEnd, RunwayLights,
-    RunwaySurface, Site, Usage,
+    Airport, ApproachGuidance, FinalStation, NavDb, NavDbError, PathPoint, Runway, RunwayEnd,
+    RunwayLights, RunwaySurface, Site, Usage,
 };
 use avionics_plan::{LegId, LoadedProcedure};
 
@@ -52,6 +52,11 @@ impl NavDb for Points {
         assert_eq!((ident, key), ("BBBB", "MADE1"));
         self.2.set(self.2.get().wrapping_add(1));
         self.0
+    }
+
+    fn final_station(&self, ident: &str, key: &str) -> Result<Option<FinalStation>, NavDbError> {
+        assert_eq!((ident, key), ("BBBB", "MADE1"));
+        Ok(None)
     }
 
     fn airport(&self, ident: &str, take: &mut dyn FnMut(&Airport<'_>)) -> Result<bool, NavDbError> {

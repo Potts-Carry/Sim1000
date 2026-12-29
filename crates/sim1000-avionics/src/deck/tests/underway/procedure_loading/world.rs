@@ -25,6 +25,8 @@ pub(super) enum Fails {
     Lists,
     Legs,
     All,
+    /// Which station an approach is flown by.
+    Stations,
 }
 
 /// A procedure as the database has it.
@@ -370,7 +372,7 @@ impl NavDb for Shared {
     }
 
     fn final_station(&self, ident: &str, key: &str) -> Result<Option<FinalStation>, NavDbError> {
-        self.check(&[Fails::All])?;
+        self.check(&[Fails::Stations, Fails::All])?;
         let rows = self.0.rows.borrow();
         let row = rows
             .iter()

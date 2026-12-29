@@ -11,6 +11,7 @@ use avionics_plan::{
 };
 
 use super::FlightPlan;
+use super::localizer::Handover;
 use crate::approach_radio::{self, ApproachEvent};
 
 /// The leg to the final fix, where one can fly along it: it is a line, and no point at which the approach begins.
@@ -95,26 +96,34 @@ impl FlightPlan {
     }
 
     /// Flies its approach from the first waypoint, straight there from where the aircraft is `here`. One that
-    /// begins with a course, as after vectors, begins with that. Basis of both: assumed.
+    /// begins with a course, as after vectors, begins with that. Where that is the one to the final fix it is the same
+    /// as the vectors to that course. Basis of all: assumed.
     pub(crate) fn activate_approach(&mut self, here: Here) -> Result<(), PlanRefusal> {
         let first = self.approach_legs().next();
         let first = first.ok_or(PlanRefusal::NothingThere)?;
         let leg = first.id();
         let is_line = matches!(first.leg().path(), Path::Course { .. });
+        let is_vectored = is_line && is_final(&first);
         let command = if is_line || first.ends_at().is_none() {
             PlanCommand::Activate(leg)
         } else {
             let direct = Direct::default();
             PlanCommand::DirectTo { leg, direct }
         };
-        self.begin(&command, here)
+        self.begin(&command, here)?;
+        if is_vectored {
+            self.approach.handover = Handover::AtOnce(leg);
+        }
+        Ok(())
     }
 
     /// Flies the leg of its approach that leads in to the final fix.
     pub(crate) fn activate_final_leg(&mut self, here: Here) -> Result<(), PlanRefusal> {
         let leg: Option<LegId> = self.approach_legs().find(is_final).map(PlanLeg::id);
         let leg = leg.ok_or(PlanRefusal::NothingThere)?;
-        self.begin(&PlanCommand::Activate(leg), here)
+        self.begin(&PlanCommand::Activate(leg), here)?;
+        self.approach.handover = Handover::AtOnce(leg);
+        Ok(())
     }
 
     /// Flies its approach from the leg of that `command` on.
