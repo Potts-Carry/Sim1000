@@ -9,12 +9,14 @@
 mod notice;
 mod steep;
 
+use avionics_afcs::demand::Commands;
 use avionics_base::readings::Attitude;
 use avionics_scales::scales::Mark;
 use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Rgba8, Text, polar, pt};
 use sim1000_avionics::attitude_notice::AttitudeNotice;
 use sim1000_avionics::scales::Scale;
 
+use super::autopilot::bars;
 use super::{NOSE, Scales};
 use crate::FaceError;
 use crate::colours::{BLACK, GROUND, LOST, SHADED, SKY, SKY_LOW, WHITE, YELLOW};
@@ -73,6 +75,7 @@ pub(super) fn draw(
     scales: &Scales,
     attitude: &Attitude,
     notice: Option<AttitudeNotice>,
+    commands: Option<Commands>,
 ) -> Result<(), FaceError> {
     if let Some(words @ (AttitudeNotice::StandStill | AttitudeNotice::WingsLevel)) = notice {
         let marked = still(canvas, scales, |colour| colour);
@@ -113,6 +116,10 @@ pub(super) fn draw(
         slip_bar(canvas, force.0 as f32);
     }
     canvas.layer(LayerId::Guidance);
+    // Below the symbol, which they never cover.
+    if let Some(commands) = commands {
+        bars::draw(canvas, commands, [pitch, bank]);
+    }
     aircraft(canvas, |colour| colour);
     // Assumed: without an attitude the cross says enough, and the message of the fault has the rest.
     if let Some(words) = notice {
@@ -150,7 +157,7 @@ fn still(
 }
 
 /// How far from the nose something stands that is `angle` degrees below it.
-fn down(angle: f32) -> f32 {
+pub(super) fn down(angle: f32) -> f32 {
     EYE * angle.clamp(-STEEP, STEEP).to_radians().tan()
 }
 

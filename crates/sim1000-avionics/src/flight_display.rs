@@ -14,6 +14,7 @@ use avionics_base::readings::{
 
 use crate::alerts_window::AlertsWindow;
 use crate::attitude_notice::AttitudeNotice;
+use crate::autopilot::Autopilot;
 use crate::bearings::Pointer;
 use crate::crew_window::CrewWindow;
 use crate::dead_reckoning::Placed;
@@ -127,6 +128,15 @@ pub enum Window {
     Airport(AirportWindow),
 }
 
+/// Who sends what the radios receive.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Heard {
+    /// Who answers on the frequency of the radio that transmits, if that is known.
+    pub facility: Option<Facility>,
+    /// The marker beacon below the aircraft.
+    pub marker: Option<Marker>,
+}
+
 /// The state of the flight display. The default is a display that has been told nothing yet.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct FlightDisplay {
@@ -162,8 +172,8 @@ pub struct FlightDisplay {
     pub navigation_radios: Radios<NavRadio>,
     /// The radios for talking. The one selected is the one that transmits.
     pub com_radios: Radios<ComRadio>,
-    /// Who answers on the frequency of the one that transmits, if that is known.
-    pub facility: Option<Facility>,
+    /// Who is heard on them.
+    pub heard: Heard,
     /// What is flown now, and the way to its end.
     pub navigation: NavigationStatus,
     /// The heading that the crew has selected, in whole degrees from 1 to 360, from the same north as the
@@ -175,10 +185,10 @@ pub struct FlightDisplay {
     pub bearings: [Option<Pointer>; 2],
     /// The glideslope, where there is a scale for it.
     pub glideslope: Option<Glideslope>,
-    /// The marker beacon that is heard.
-    pub marker: Option<Marker>,
     /// The altitude that the crew has selected, and what the alerter says of it.
     pub selected_altitude: SelectedAltitude,
+    /// What there is to show of the autopilot.
+    pub autopilot: Autopilot,
     /// What the crew has set, most of it in the window of the references.
     pub settings: Settings,
     /// The two clocks at the foot.

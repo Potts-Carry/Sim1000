@@ -440,7 +440,7 @@ fn the_marker_beacon_that_is_heard_is_shown() {
         let mut unit = FlightUnit::new(at(980));
         unit.step(at(1_000), &readings, &mut Counted::default(), [])
             .unwrap();
-        unit.shown().marker
+        unit.shown().heard.marker
     };
     let (yes, no) = (Some(true), Some(false));
     assert_eq!(shown([yes, no, no]), Some(Marker::Outer));

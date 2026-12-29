@@ -5,17 +5,19 @@
 //! Places and sizes are derived: measured in 02177-03b#fig-4-1 and #fig-5-83, which have the original
 //! size, to about half a unit.
 //!
-//! Not here yet: the symbols of turns, holds, arcs and vectors, the words of vertical navigation, and the
-//! modes of the autopilot, for which the lower half is empty.
+//! Not here yet: the symbols of turns, holds, arcs and vectors, and the words of vertical navigation. The lower
+//! half has the modes of the autopilot.
 
 use avionics_base::legs::Side;
 use glass_instruments::whole_degrees;
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::arrival::Arrival;
+use sim1000_avionics::autopilot::Autopilot;
 use sim1000_avionics::navigation_status::{Leg, NavigationStatus};
 use sim1000_avionics::setup::North;
 use sim1000_avionics::turn_ahead::{Announced, Follows};
 
+use super::autopilot;
 use crate::bar::{self, FOOT};
 use crate::colours::{BAR_LINE, BAR_UPRIGHT, LABEL, MAGENTA, WHITE};
 use crate::screen::SCREEN;
@@ -46,7 +48,12 @@ const WAYPOINT: Text = Text::new(FaceId::Regular, 14.0, MAGENTA);
 const ANNUNCIATION: Text = WAYPOINT.coloured(WHITE);
 
 /// Draws the box.
-pub(super) fn draw(canvas: &mut Canvas<'_>, status: &NavigationStatus, north: North) {
+pub(super) fn draw(
+    canvas: &mut Canvas<'_>,
+    status: &NavigationStatus,
+    north: North,
+    shown: &Autopilot,
+) {
     canvas.layer(LayerId::Annunciation);
     bar::ground(canvas, [FIELD.x, FIELD.right()], SCREEN);
     let (left, right) = (pt(FIELD.x, HALF), pt(FIELD.right(), HALF));
@@ -55,6 +62,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, status: &NavigationStatus, north: No
     for x in LOWER {
         canvas.line(pt(x, HALF), pt(x, FOOT), 1.0, BAR_UPRIGHT);
     }
+    autopilot::modes(canvas, shown);
     if let Some(next) = status.announced {
         if !next.is_dark {
             let words = announced(next, north);

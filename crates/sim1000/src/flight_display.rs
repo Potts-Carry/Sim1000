@@ -6,6 +6,8 @@ mod airspeed;
 mod alerts;
 mod altitude;
 mod attitude;
+mod autopilot;
+mod bug;
 mod compass;
 mod corner;
 mod crew_alerts;
@@ -72,7 +74,14 @@ impl FlightFace {
         let scales = &self.scales;
         let ground = ground(&mut self.buffers)?;
         let attitude = instrument(&mut self.buffers, attitude::FIELD, |canvas| {
-            attitude::draw(canvas, scales, &shown.attitude, shown.attitude_notice)
+            let notice = shown.attitude_notice;
+            attitude::draw(
+                canvas,
+                scales,
+                &shown.attitude,
+                notice,
+                shown.autopilot.bars,
+            )
         })?;
         let airspeed = instrument(&mut self.buffers, airspeed::FIELD, |canvas| {
             airspeed::draw(canvas, scales, shown)
@@ -87,13 +96,15 @@ impl FlightFace {
         let unit = shown.height_unit;
         let field = vertical_speed::field(unit);
         let vertical_speed = instrument(&mut self.buffers, field, |canvas| {
-            vertical_speed::draw(canvas, scales, unit, shown.vertical_speed)
+            let kept = shown.autopilot.vertical_speed();
+            vertical_speed::draw(canvas, scales, unit, (shown.vertical_speed, kept))
         })?;
         let compass = instrument(&mut self.buffers, compass::FIELD, |canvas| {
             compass::draw(canvas, scales, &compass::Shown::of(shown))
         })?;
         let status = instrument(&mut self.buffers, navigation_status::FIELD, |canvas| {
-            navigation_status::draw(canvas, &shown.navigation, shown.units.north);
+            let north = shown.units.north;
+            navigation_status::draw(canvas, &shown.navigation, north, &shown.autopilot);
             Ok(())
         })?;
         let [navigation, talking, softkeys] = edges(
@@ -141,7 +152,7 @@ impl FlightFace {
 type Draw = fn(&mut Canvas<'_>, &FlightDisplay);
 
 /// What stands beside the instruments: its field, and what draws it there.
-const fn small(shown: &FlightDisplay) -> [(Rect, Draw); 7] {
+const fn small(shown: &FlightDisplay) -> [(Rect, Draw); 8] {
     [
         (corner::FIELD, lower_right),
         (temperatures::field(shown), temperatures::draw),
@@ -150,7 +161,15 @@ const fn small(shown: &FlightDisplay) -> [(Rect, Draw); 7] {
         (flight_id::FIELD, flight_id::draw),
         (crew_alerts::FIELD, crew_alerts::draw),
         (facility::FIELD, facility::draw),
+        (autopilot::status_alert::PLACE, status_alert),
     ]
+}
+
+/// What is wrong with the autopilot.
+fn status_alert(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
+    if let Some(alert) = shown.autopilot.alert {
+        autopilot::status_alert::draw(canvas, alert);
+    }
 }
 
 /// The window of the lower right corner, or what stands there while none is open.

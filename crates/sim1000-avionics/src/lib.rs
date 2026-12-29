@@ -15,6 +15,7 @@ mod altimeter;
 mod around;
 pub mod arrival;
 pub mod attitude_notice;
+pub mod autopilot;
 pub mod bearings;
 pub mod catalogue_page;
 pub mod chimes;

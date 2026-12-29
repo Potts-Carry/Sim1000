@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 use avionics_base::memory::Ident;
 use sim1000_avionics::facility::Facility;
-use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::flight_display::{FlightDisplay, Heard};
 use sim1000_avionics::waypoint_page::Service;
 
 use super::*;
@@ -13,7 +13,10 @@ const SCENE: usize = 18;
 
 fn told(facility: Option<Facility>) -> Vec<Seen> {
     let display = FlightDisplay {
-        facility,
+        heard: Heard {
+            facility,
+            ..Heard::default()
+        },
         ..FlightDisplay::default()
     };
     instrument(&display, SCENE)

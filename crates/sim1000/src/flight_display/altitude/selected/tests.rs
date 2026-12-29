@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::Reading;
+use sim_glass::Rgba8;
 use sim1000_avionics::flight_display::{FlightDisplay, HeightUnit};
 
 use super::*;

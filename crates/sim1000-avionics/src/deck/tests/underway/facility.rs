@@ -71,7 +71,7 @@ impl Trip {
             self.step();
         }
         let shown = self.flight.deck.flight_display().unwrap().unit.shown();
-        shown.facility.map_or(String::new(), |its| {
+        shown.heard.facility.map_or(String::new(), |its| {
             let Facility {
                 airport,
                 service,

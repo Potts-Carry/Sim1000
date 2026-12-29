@@ -23,7 +23,7 @@ const WORDS: Text = Text::new(FaceId::Regular, 14.5, GREEN);
 
 /// Draws the name, if there is one.
 pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
-    let Some(facility) = &shown.facility else {
+    let Some(facility) = &shown.heard.facility else {
         return;
     };
     canvas.layer(LayerId::Annunciation);
