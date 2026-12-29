@@ -10,7 +10,7 @@ use sim_aircraft_systems::{
 };
 use sim_avionics_bay::{PanelControl, PanelControlKind};
 use sim_cockpit_3d::{CONTROLS_ASSET_PATH, CockpitScene, HitTarget, PoseBuffer, Ray};
-use sim_core::{ControlWork, CrewAction};
+use sim_core::{CockpitControls, ControlWork, CrewAction};
 use sim_pack::LoadedSyspack;
 use sim1000_aircraft::Aircraft;
 
@@ -84,7 +84,9 @@ impl Bench {
 
     fn poses(&self, positions: &Positions) -> PoseBuffer {
         let mut poses = PoseBuffer::default();
-        self.scene.evaluate(positions, &mut poses);
+        // None of the keys and knobs stands on the column or the wheel.
+        let at_rest = CockpitControls::default();
+        self.scene.evaluate(positions, &at_rest, &mut poses);
         poses
     }
 
