@@ -14,7 +14,7 @@ use super::*;
 use crate::flight_plan::{FlightPlan, LEGS};
 use crate::minimum_altitude::{Minimum, MinimumOf};
 use crate::nearest::tests::{Mood, around, field};
-use crate::setup::{NearAirports, North};
+use crate::setup::{NearAirports, North, Storage};
 use crate::user_points::{Comment, Reference, UserPoint, UserPoints};
 
 /// A crew without a plan, on the equator, to the north of which there are airports every two miles.
@@ -68,6 +68,7 @@ impl Crew {
             north: North::Magnetic,
             minimum: &mut Minimum::default(),
             minimum_of: &mut MinimumOf::default(),
+            storage: &mut Storage::default(),
             airports: NearAirports::default().criteria(),
         })
     }

@@ -42,6 +42,11 @@ impl Work {
             }
             return;
         }
+        if let Some(storage) = self.storage {
+            // The window stays until the knob is pushed.
+            *around.storage = storage;
+            return;
+        }
         if self.enter_in_place(around, format) || self.enter_comment(around.points) {
             return;
         }

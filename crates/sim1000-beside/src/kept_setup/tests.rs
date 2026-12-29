@@ -8,7 +8,8 @@ use avionics_base::readings::AltimeterSetting;
 use sim1000_avionics::data_bar::Item;
 use sim1000_avionics::setup::{
     ArrivalAlert, DataBar, NearAirports, North, PositionFormat, Qfe, QfeMode, QfeReference,
-    ScaleChoice, TemperatureUnit, TimeFormat, TimeSetting, Transition, TransitionAlert, Units,
+    ScaleChoice, Storage, TemperatureUnit, TimeFormat, TimeSetting, Transition, TransitionAlert,
+    Units,
 };
 
 use super::*;
@@ -51,6 +52,7 @@ fn all_else() -> Setup {
             surface: WantedSurface::WaterOnly,
             runway_ft: 25_000,
         },
+        storage: Storage::Temporary,
         qfe: Qfe::default(),
     }
 }

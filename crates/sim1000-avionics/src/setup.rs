@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! What the crew has set on the pages `Aux - System Setup`, for both displays.
+//! What the crew has set on the pages `Aux - System Setup` and in windows of other pages, for both displays.
 //!
 //! It is plain data. The deck keeps it whichever display has power, and whoever runs the deck can hand it
 //! to the next one, or write it down for the next flight. That it outlives a loss of power is assumed: the guide
@@ -70,6 +70,16 @@ pub enum PositionFormat {
     Seconds,
 }
 
+/// How long a waypoint that the crew makes is kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum Storage {
+    /// Until the crew deletes it.
+    #[default]
+    Normal,
+    /// Until the displays lose their power.
+    Temporary,
+}
+
 /// The units in which the displays show what they know.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -100,6 +110,8 @@ pub struct Setup {
     pub scale: ScaleChoice,
     /// Which airports are among the nearest.
     pub near_airports: NearAirports,
+    /// How long a new waypoint of the crew is kept. No page goes back to its default.
+    pub storage: Storage,
     /// The altimeter for heights above a field. This alone goes with the altimeter setting and not with the rest,
     /// so it is not written down.
     #[serde(skip)]

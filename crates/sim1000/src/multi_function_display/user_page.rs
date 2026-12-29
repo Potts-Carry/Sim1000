@@ -13,7 +13,7 @@
 
 use avionics_base::memory::Ident;
 use sim_glass::{Canvas, LayerId, Point, Rect, Rgba8, Text, pt};
-use sim1000_avionics::setup::Units;
+use sim1000_avionics::setup::{Storage, Units};
 use sim1000_avionics::user_page::{Cursor, Field, Question, UserFault, UserPage};
 use sim1000_avionics::user_points::MOST;
 
@@ -23,7 +23,7 @@ use super::waypoint_page::{BOX_WIDTH, BOX_X, LOOK, NAME_X, TEXT_X, VALUE};
 use crate::box_edge;
 use crate::colours::{BLACK, CYAN, LABEL, ORANGE, WHITE};
 use crate::entry;
-use crate::question;
+use crate::question::{self, Answers};
 use crate::scroll_bar::COLOUR as BAR_COLOUR;
 
 mod reference;
@@ -263,6 +263,20 @@ pub(super) fn words(question: &Question) -> [String; 2] {
             "all user waypoints?".to_owned(),
         ],
     }
+}
+
+/// The window for how long a new waypoint is kept: its name and that of its field. How it looks, and the second of the
+/// two, are assumed: the guide has its name and what can be chosen.
+pub(super) const SETUP: [&str; 2] = ["Waypoint Setup", "New User Waypoints"];
+
+/// What the field of that window has, which flashes under the cursor.
+pub(super) const fn storage(storage: Storage, is_dark: bool) -> Answers {
+    let has: &[&str] = match storage {
+        Storage::Normal => &["Normal"],
+        Storage::Temporary => &["Temporary"],
+    };
+    // Beyond the only one nothing is lit.
+    (has, if is_dark { has.len() } else { 0 })
 }
 
 /// The two lines of a notice when a waypoint is not made or not changed. Basis: assumed.

@@ -18,6 +18,7 @@ mod entered;
 mod flown;
 mod limits;
 mod looked_for;
+mod storage;
 
 /// Where the VOR is from which a new waypoint is told: a degree to the north of the aircraft.
 const TOP: LatLon = LatLon::new(1.0, 0.0);

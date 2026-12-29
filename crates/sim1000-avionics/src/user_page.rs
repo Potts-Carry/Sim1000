@@ -17,7 +17,7 @@ use crate::around::Around;
 use crate::dead_reckoning::Placed;
 use crate::plan_comment::CommentEntry;
 use crate::plan_work::PlanWindow;
-use crate::setup::PositionFormat;
+use crate::setup::{PositionFormat, Storage};
 use crate::setup_page::NumberEntry;
 use crate::unit::told;
 use crate::user_points::{UserPoint, UserPoints};
@@ -109,6 +109,9 @@ pub struct UserPage {
     pub cursor: Option<Cursor>,
     /// What is asked, and whether yes is highlighted.
     pub question: Option<(Question, bool)>,
+    /// What the window `Waypoint Setup` has in its field, while it is open, and whether the cursor there is in the dark
+    /// half of its flashing.
+    pub setup: Option<(Storage, bool)>,
     /// The window in which the crew looks for a waypoint from which the place is told.
     pub window: Option<PlanWindow>,
     /// Notice shown when a waypoint was not made or not changed.
@@ -159,6 +162,8 @@ pub(crate) struct Work {
     cursor: Option<WorkCursor>,
     question: Option<(Question, bool)>,
     fault: Option<UserFault>,
+    /// What is chosen in the window `Waypoint Setup`, while it is open.
+    storage: Option<Storage>,
     /// It stays so on other pages too, until the power goes. Basis: assumed.
     is_list_hidden: bool,
     /// What is being written about the chosen one.
@@ -173,6 +178,7 @@ impl Work {
         self.cursor = None;
         self.question = None;
         self.fault = None;
+        self.storage = None;
         self.comment = None;
         self.changing = None;
     }
@@ -190,7 +196,10 @@ impl Work {
 
     /// Whether the knobs belong to the page.
     pub(crate) const fn has_cursor(&self) -> bool {
-        self.cursor.is_some() || self.question.is_some() || self.fault.is_some()
+        self.cursor.is_some()
+            || self.question.is_some()
+            || self.fault.is_some()
+            || self.storage.is_some()
     }
 
     /// Pushes the knob: the cursor comes, or goes with whatever was not confirmed.
@@ -230,6 +239,7 @@ impl Work {
     /// list come last, one after the other.
     pub(crate) fn large(&mut self, clicks: i8, around: &Around<'_>) {
         if self.fault.is_some()
+            || self.storage.is_some()
             || self.answer(clicks)
             || self.large_in_place(clicks, around)
             || self.large_in_comment(clicks, around.points)
@@ -270,6 +280,7 @@ impl Work {
     pub(crate) fn small(&mut self, clicks: i8, around: &Around<'_>, format: PositionFormat) {
         if clicks == 0
             || self.fault.is_some()
+            || self.choose_storage(clicks)
             || self.answer(clicks)
             || self.small_in_place(clicks, around, format)
             || self.small_in_comment(clicks, around.points)
@@ -285,6 +296,19 @@ impl Work {
             }
             cursor.entry.get_or_insert(first).turn(clicks);
         }
+    }
+
+    /// Chooses how long a new waypoint is kept: to the right it goes with the power. False: the window is not open.
+    fn choose_storage(&mut self, clicks: i8) -> bool {
+        let Some(storage) = &mut self.storage else {
+            return false;
+        };
+        *storage = if clicks > 0 {
+            Storage::Temporary
+        } else {
+            Storage::Normal
+        };
+        true
     }
 
     /// Highlights the other answer. False: nothing is asked.
@@ -304,6 +328,7 @@ impl Work {
     pub(crate) fn clear(&mut self, points: &UserPoints) {
         if self.fault.take().is_some()
             || self.question.take().is_some()
+            || self.storage.take().is_some()
             || self.comment.take().is_some()
             || self.clear_in_place(points)
         {
@@ -360,6 +385,7 @@ impl Work {
             is_list_hidden: self.is_list_hidden,
             cursor,
             question: self.question,
+            setup: self.storage.map(|storage| (storage, is_dark)),
             window: self.window(points, ground, is_dark),
             fault: self.fault,
         }

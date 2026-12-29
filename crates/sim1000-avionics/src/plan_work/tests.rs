@@ -23,7 +23,7 @@ use crate::flight_plan::tests::two_points;
 use crate::minimum_altitude::{Minimum, MinimumOf};
 use crate::navigation_status::Ahead;
 use crate::plan_list::PlanList;
-use crate::setup::{NearAirports, North};
+use crate::setup::{NearAirports, North, Storage};
 use crate::submenu::Recent;
 use crate::user_points::UserPoints;
 
@@ -81,6 +81,7 @@ impl Tried {
             north: North::Magnetic,
             minimum: &mut Minimum::default(),
             minimum_of: &mut MinimumOf::default(),
+            storage: &mut Storage::default(),
             airports: NearAirports::default().criteria(),
         };
         act(&mut self.work, &mut around);

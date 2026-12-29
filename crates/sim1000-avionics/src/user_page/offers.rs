@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 //! What the menu and the softkeys of the page do.
-//!
-//! Not here yet: whether a new waypoint goes with the power or stays, for which the menu has a window.
 
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
@@ -32,6 +30,8 @@ pub(crate) enum Offer {
     Describe(Ident),
     /// Put the list away, or show it again.
     TurnList,
+    /// Open the window for how long a new one is kept.
+    SetUp,
     /// Ask one of the questions about deleting.
     Ask(Question),
 }
@@ -67,6 +67,7 @@ impl Work {
                 Some(Offer::Ask(Question::DeleteAll))
             }
             HIDE => Some(Offer::TurnList),
+            "Waypoint Setup" => Some(Offer::SetUp),
             _ => None,
         }
     }
@@ -102,6 +103,7 @@ impl Work {
                     cursor.field = WorkField::At(Field::Name);
                 }
             }
+            Offer::SetUp => self.storage = Some(*around.storage),
             Offer::Ask(question) => self.question = Some((question, true)),
         }
     }

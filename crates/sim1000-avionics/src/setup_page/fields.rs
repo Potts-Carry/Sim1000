@@ -240,6 +240,8 @@ impl Field {
             data_bar,
             scale,
             near_airports,
+            // The page with the waypoints of the crew has it.
+            storage: _,
             qfe,
         } = setup;
         match self {
@@ -287,6 +289,8 @@ impl Field {
             mut data_bar,
             scale,
             near_airports,
+            // The page with the waypoints of the crew has it.
+            storage: _,
             qfe,
         } = *chosen;
         match self {

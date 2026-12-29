@@ -60,7 +60,7 @@ fn the_menu_of_the_page_has_what_the_guide_names() {
         DELETE,
         DELETE_ALL,
     ]
-    .map(|label| (label, false));
+    .map(|label| (label, label == SETUP));
     assert_eq!(whole.menu(), [&[(CREATE, true)], &others[..]].concat());
     whole.step(24.0, Some(Act::Enter));
     assert!(whole.menu().is_empty());

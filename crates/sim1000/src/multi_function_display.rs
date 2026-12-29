@@ -297,6 +297,10 @@ fn user_notice(shown: &MultiFunctionDisplay) -> Option<([String; 2], Option<ques
             Some(question::two(&["Yes", "No"], is_yes)),
         ));
     }
+    if let Some((storage, is_dark)) = page.setup {
+        let answers = user_page::storage(storage, is_dark);
+        return Some((user_page::SETUP.map(String::from), Some(answers)));
+    }
     page.fault
         .map(|fault| (user_page::fault_words(fault).map(String::from), None))
 }

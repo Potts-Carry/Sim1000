@@ -75,6 +75,7 @@ impl Tried {
             north: North::Magnetic,
             minimum: &mut Minimum::default(),
             minimum_of: &mut MinimumOf::default(),
+            storage: &mut Storage::default(),
             airports: NearAirports::default().criteria(),
         };
         act(&mut self.work, &mut around);

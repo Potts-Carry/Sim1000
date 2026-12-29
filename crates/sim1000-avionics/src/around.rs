@@ -14,7 +14,7 @@ use crate::engine_strip::{Counted, is_dark};
 use crate::flight_plan::{FlightPlan, Variation};
 use crate::minimum_altitude::{Minimum, MinimumOf};
 use crate::procedure_loading::{Loading, LoadingPage};
-use crate::setup::North;
+use crate::setup::{North, Storage};
 use crate::submenu::Recent;
 use crate::user_points::{MakeError, Reference, UserPoint, UserPoints, nearest};
 use crate::waypoint::Index;
@@ -36,6 +36,8 @@ pub(crate) struct Around<'a> {
     /// The minimum altitude, and for which approach it is.
     pub(crate) minimum: &'a mut Minimum,
     pub(crate) minimum_of: &'a mut MinimumOf,
+    /// How long the waypoints are kept that the crew makes.
+    pub(crate) storage: &'a mut Storage,
     /// The airports that the crew wants among the nearest.
     pub(crate) airports: AirportCriteria,
 }
@@ -67,6 +69,7 @@ impl<'a> Around<'a> {
             north: counted.setup.units.north,
             minimum: &mut counted.instruments.minimum,
             minimum_of: &mut counted.instruments.minimum_of,
+            storage: &mut counted.setup.storage,
             airports: counted.setup.near_airports.criteria(),
         }
     }
@@ -101,7 +104,7 @@ impl<'a> Around<'a> {
             at,
             reference,
             comment: reference.comment(),
-            is_temporary: false,
+            is_temporary: *self.storage == Storage::Temporary,
         })
     }
 }

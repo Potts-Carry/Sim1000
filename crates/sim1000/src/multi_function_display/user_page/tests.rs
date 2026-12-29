@@ -53,6 +53,7 @@ fn with_two(cursor: Option<Cursor>) -> UserPage {
         is_list_hidden: false,
         cursor,
         question: None,
+        setup: None,
         window: None,
         fault: None,
     }
@@ -326,6 +327,27 @@ fn a_question_stands_over_the_page_with_its_answer() {
         };
         assert!(second.ends_with(end), "{second}");
         assert_eq!(all(&scenes[1], BLACK), [lit]);
+    }
+}
+
+/// [2: WPT-100]
+#[test]
+fn the_window_for_new_waypoints_has_one_field() {
+    for (storage, word) in [
+        (Storage::Normal, "Normal"),
+        (Storage::Temporary, "Temporary"),
+    ] {
+        for is_dark in [false, true] {
+            let page = UserPage {
+                setup: Some((storage, is_dark)),
+                ..with_two(None)
+            };
+            let scenes = told(page);
+            assert_eq!(scenes.len(), 2);
+            assert_eq!(all(&scenes[1], WHITE)[0], "Waypoint Setup");
+            let colour = if is_dark { CYAN } else { BLACK };
+            assert_eq!(all(&scenes[1], colour), [word]);
+        }
     }
 }
 
