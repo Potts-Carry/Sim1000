@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 use super::*;
 
-const LAPTOP: Screen = Screen {
+pub(in crate::window) const LAPTOP: Screen = Screen {
     at: [0, 0],
     size: [3024, 1964],
     is_main: true,
@@ -13,7 +13,7 @@ fn filled(all: &[Screen], displays: &[Display]) -> Option<Vec<usize>> {
     places(all, displays, None)
 }
 
-fn unit(x: i32) -> Screen {
+pub(in crate::window) fn unit(x: i32) -> Screen {
     Screen {
         at: [x, 0],
         size: [1024, 768],
@@ -21,7 +21,7 @@ fn unit(x: i32) -> Screen {
     }
 }
 
-fn wide(x: i32) -> Screen {
+pub(in crate::window) fn wide(x: i32) -> Screen {
     Screen {
         size: [3840, 2160],
         ..unit(x)
@@ -87,31 +87,68 @@ fn there_have_to_be_enough_screens() {
     assert_eq!(filled(&[none, unit(0)], &[Display::Flight]), Some(vec![1]));
 }
 
-/// A screen that the user names counts, whatever else is there. The other display has what is left.
 #[test]
-fn a_named_screen_is_filled_with_its_display() {
-    let all = [LAPTOP, unit(-1024), unit(3024), wide(4048)];
-    let both = &Display::ALL[..];
-    let filled = |named: [usize; 2], displays: &[Display]| {
-        let named = named.map(NonZeroUsize::new);
-        Wish { named, lone: None }.places(&all, displays)
+fn the_displays_get_others_when_the_screens_have_changed_and_settled() {
+    let start = Instant::now();
+    let mut watch = Watch::default();
+    let both = [LAPTOP, unit(-1024), unit(3024)];
+    let one = [LAPTOP, unit(-1024)];
+    watch.given(both.to_vec());
+    let looks = |watch: &mut Watch, millis: u64, all: &[Screen]| {
+        let look = || at_home(all, true);
+        watch.is_over(start + Duration::from_millis(millis), look)
     };
-    for (named, displays, want) in [
-        ([0, 0], both, vec![1, 2]),
-        ([3, 2], both, vec![2, 1]),
-        ([4, 0], both, vec![3, 2]),
-        ([0, 1], both, vec![1, 0]),
-        ([0, 2], both, vec![2, 1]),
-        ([3, 0], &both[..1], vec![2]),
-        // Nobody is left in the dark by a number that no screen has.
-        ([5, 0], both, vec![1, 2]),
-        ([5, 2], both, vec![2, 1]),
-    ] {
-        assert_eq!(filled(named, displays), Some(want), "{named:?}");
+    for second in 0..5 {
+        assert!(!looks(&mut watch, second * 1_000, &both));
     }
-    let lone = Wish {
-        named: [NonZeroUsize::new(1), None],
-        lone: None,
+    // One is gone and comes back at once, as when a plug is moved.
+    assert!(!looks(&mut watch, 5_000, &one));
+    assert!(!looks(&mut watch, 6_000, &both) && !looks(&mut watch, 7_000, &both));
+    assert!(!looks(&mut watch, 8_000, &one));
+    // It looks once in a second, however often it is asked.
+    assert!(!looks(&mut watch, 8_500, &one));
+    assert!(looks(&mut watch, 9_000, &one));
+    watch.given(one.to_vec());
+    assert!(!looks(&mut watch, 10_000, &one) && !looks(&mut watch, 11_000, &one));
+    assert!(!looks(&mut watch, 12_000, &both));
+    assert!(looks(&mut watch, 13_000, &both));
+}
+
+/// What there is to see with these screens, and the windows on them or not.
+fn at_home(all: &[Screen], are_at_home: bool) -> Look {
+    Look {
+        all: all.to_vec(),
+        are_at_home,
+    }
+}
+
+/// The screens were away between two looks, and the system has put the windows on others meanwhile.
+#[test]
+fn windows_that_were_moved_are_made_anew_too() {
+    let start = Instant::now();
+    let mut watch = Watch::default();
+    let both = [LAPTOP, unit(-1024), unit(3024)];
+    watch.given(both.to_vec());
+    let mut looks = |second, are_at_home| {
+        let now = start + Duration::from_secs(second);
+        watch.is_over(now, || at_home(&both, are_at_home))
     };
-    assert_eq!(lone.places(&all[..1], both), None);
+    assert!(!looks(0, true) && !looks(1, true));
+    // The window that is moved by hand and back is none that has to be made anew.
+    assert!(!looks(2, false) && !looks(3, true));
+    assert!(!looks(4, false));
+    assert!(looks(5, false));
+}
+
+/// Such a system would make them anew for ever.
+#[test]
+fn windows_that_were_never_on_their_screens_stay_as_they_are() {
+    let start = Instant::now();
+    let mut watch = Watch::default();
+    let both = [LAPTOP, unit(3024)];
+    watch.given(both.to_vec());
+    for second in 0..10 {
+        let now = start + Duration::from_secs(second);
+        assert!(!watch.is_over(now, || at_home(&both, false)), "{second}");
+    }
 }

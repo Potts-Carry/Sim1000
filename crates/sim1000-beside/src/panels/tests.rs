@@ -170,3 +170,52 @@ fn a_control_that_does_nothing_yet_is_told_of_once() {
     seats.hear(&news("a", What::Moved(ENTER, Movement::Release)));
     assert_eq!(seats.idle, [stick]);
 }
+
+#[test]
+fn a_wrong_speed_is_told_of_once() {
+    let mut seats = Seats::default();
+    let port = "a".into();
+    let told: Vec<_> = (1..100).filter(|_| seats.is_too_much(&port)).collect();
+    assert_eq!(told, [5]);
+}
+
+/// The first unit that is touched has the display that it shows, and with both there again it is the one on the left.
+#[test]
+fn the_keys_of_a_lone_unit_work_what_it_shows() {
+    let mut seats = Seats::new([None, None], [true; 2]);
+    seats.show_alone(Some(Display::MultiFunction));
+    assert_eq!(seats.press("a"), None);
+    assert_eq!(seats.press("a"), Some(Display::MultiFunction));
+    seats.show_alone(None);
+    assert_eq!(seats.press("b"), Some(Display::Flight));
+    for (shown, first) in [
+        ([true, true], Display::Flight),
+        ([false, true], Display::MultiFunction),
+    ] {
+        let mut seats = Seats::new([None, None], shown);
+        seats.show_alone(Some(Display::Flight));
+        seats.show_alone(None);
+        assert_eq!(seats.press("a"), None);
+        assert_eq!(seats.press("a"), Some(first));
+    }
+}
+
+/// The lines of a unit count for its own time at its port.
+#[test]
+fn a_unit_does_not_answer_for_the_lines_of_another_one() {
+    let mut seats = Seats::new([None, None], [true; 2]);
+    let few = GARBLED - 1;
+    for port in ["a", "b", "a", "b"].map(Arc::<str>::from) {
+        for _ in 0..few {
+            assert!(!seats.is_too_much(&port), "{port}");
+        }
+        seats.hear(&news(&port, What::Gone(None)));
+    }
+    // Also with both there, each has its own.
+    let ports = ["a", "b"].map(Arc::<str>::from);
+    for _ in 0..few {
+        assert!(ports.iter().all(|port| !seats.is_too_much(port)));
+    }
+    assert!(ports.iter().all(|port| seats.is_too_much(port)));
+    assert!(ports.iter().all(|port| !seats.is_too_much(port)));
+}

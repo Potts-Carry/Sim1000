@@ -295,7 +295,7 @@ fn what_the_crew_chooses_the_way_with_is_cyan() {
     assert_eq!(of(shown)[1], [word("______", CYAN), word("______", CYAN)]);
 }
 
-/// [2: TRP-030] [2: TRP-044] [2: MAP-239]
+/// [2: TRP-030] [2: TRP-044] [2: MAP-228]
 #[test]
 fn a_value_has_the_colour_of_where_it_comes_from() {
     let colour = |shown: TripPage, column: Column, number: usize| {

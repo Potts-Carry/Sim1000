@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use sim1000::softkey_at;
+use winit::keyboard::{Key, NamedKey};
+
+use super::keys::act;
 use super::*;
 
 /// The softkey under a pixel of a window of this size.

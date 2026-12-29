@@ -159,6 +159,9 @@ pub enum UsageError {
     /// This option has no number behind it.
     #[error("{0} needs the number of a screen, which the log tells: 1, 2 and so on")]
     Screen(String),
+    /// Both displays are to fill the same screen, where one would hide the other.
+    #[error("--screen-left and --screen-right both name the screen {0}")]
+    SameScreen(NonZeroUsize),
     /// This option has no file or folder behind it.
     #[error("{0} needs the name of a file or a folder")]
     File(String),
@@ -213,6 +216,7 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageErr
             }
             "--panel-speed" => {
                 let speed = words.next().and_then(|word| word.parse().ok());
+                let speed = speed.filter(|bits| *bits > 0);
                 let panels = arguments.panels.get_or_insert_default();
                 panels.speed = speed.ok_or(UsageError::Speed(option))?;
                 continue;
@@ -255,6 +259,11 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageErr
         };
         let address = words.next().and_then(|word| word.parse().ok());
         *place = address.ok_or(UsageError::Address(option))?;
+    }
+    if let [Some(left), Some(right)] = arguments.screens
+        && left == right
+    {
+        return Err(UsageError::SameScreen(left));
     }
     arguments.faults = Faults::of(|fault| heads.iter().any(|head| head == fault.head));
     Ok(Wanted::Flight(Box::new(arguments)))
