@@ -14,6 +14,8 @@ pub enum Field {
     Temporary,
     /// On the kind of its reference.
     Kind,
+    /// On what is written about it.
+    Comment,
     /// On the first or the second of the waypoints from which its place is told, counted from zero.
     Station(usize),
     /// On the radial of that one.
@@ -50,7 +52,7 @@ impl Field {
         let of_it = kind.map_or(&[][..], Self::of_the_place);
         [Self::Name, Self::Temporary]
             .into_iter()
-            .chain(kind.map(|_| Self::Kind))
+            .chain(kind.into_iter().flat_map(|_| [Self::Kind, Self::Comment]))
             .chain(of_it.iter().copied())
     }
 
@@ -64,6 +66,9 @@ impl Field {
 
     /// Whether what is entered here is part of the reference.
     pub(super) const fn is_of_the_reference(self) -> bool {
-        !matches!(self, Self::Name | Self::Temporary | Self::Listed(_))
+        !matches!(
+            self,
+            Self::Name | Self::Temporary | Self::Comment | Self::Listed(_)
+        )
     }
 }

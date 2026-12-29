@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The page with the waypoints that the crew has made: what is chosen and entered there.
 //!
-//! Not here yet: the entry of a comment, another name for one that is there, and the softkeys.
+//! Not here yet: another name for one that is there, and the softkeys.
 
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
@@ -17,12 +17,14 @@ pub(crate) use offers::is_on_ground;
 
 use crate::around::Around;
 use crate::dead_reckoning::Placed;
+use crate::plan_comment::CommentEntry;
 use crate::plan_work::PlanWindow;
 use crate::setup::PositionFormat;
 use crate::setup_page::NumberEntry;
 use crate::unit::told;
 use crate::user_points::{MakeError, UserPoint, UserPoints};
 
+mod comment;
 mod degrees;
 mod entry;
 mod fields;
@@ -73,6 +75,8 @@ pub struct Cursor {
     pub entry: Option<Entry>,
     /// The number that is being entered.
     pub number: Option<NumberEntry>,
+    /// What is being written about the waypoint.
+    pub comment: Option<CommentEntry>,
     /// It is in the dark half of its flashing.
     pub is_dark: bool,
 }
@@ -144,6 +148,8 @@ pub(crate) struct Work {
     cursor: Option<WorkCursor>,
     question: Option<(Question, bool)>,
     fault: Option<UserFault>,
+    /// What is being written about the chosen one.
+    comment: Option<CommentEntry>,
     /// The fields about the place, while they have another one than the waypoint.
     changing: Option<Changing>,
 }
@@ -154,6 +160,7 @@ impl Work {
         self.cursor = None;
         self.question = None;
         self.fault = None;
+        self.comment = None;
         self.changing = None;
     }
 
@@ -209,7 +216,11 @@ impl Work {
     /// Turns the large ring: to another letter or figure of an entry, and otherwise to another field. Those of the
     /// list come last, one after the other.
     pub(crate) fn large(&mut self, clicks: i8, around: &Around<'_>) {
-        if self.fault.is_some() || self.answer(clicks) || self.large_in_place(clicks, around) {
+        if self.fault.is_some()
+            || self.answer(clicks)
+            || self.large_in_place(clicks, around)
+            || self.large_in_comment(clicks, around.points)
+        {
             return;
         }
         let kind = self.form(around.points).map(|form| form.kind);
@@ -233,7 +244,9 @@ impl Work {
             None => WorkField::At(above.clone().nth(to).unwrap_or_default()),
         };
         // What is entered of a place and gives none belongs to the fields that the cursor leaves.
-        if !matches!(cursor.field, WorkField::At(field) if field.is_of_the_reference()) {
+        // The comment lies between them.
+        let is_among = |field: Field| field.is_of_the_reference() || field == Field::Comment;
+        if !matches!(cursor.field, WorkField::At(field) if is_among(field)) {
             self.changing = None;
         }
     }
@@ -245,6 +258,7 @@ impl Work {
             || self.fault.is_some()
             || self.answer(clicks)
             || self.small_in_place(clicks, around, format)
+            || self.small_in_comment(clicks, around.points)
         {
             return;
         }
@@ -289,7 +303,7 @@ impl Work {
             }
             return;
         }
-        if self.enter_in_place(around, format) {
+        if self.enter_in_place(around, format) || self.enter_comment(around.points) {
             return;
         }
         let points = &mut *around.points;
@@ -353,6 +367,7 @@ impl Work {
     pub(crate) fn clear(&mut self, points: &UserPoints) {
         if self.fault.take().is_some()
             || self.question.take().is_some()
+            || self.comment.take().is_some()
             || self.clear_in_place(points)
         {
             return;
@@ -378,6 +393,7 @@ impl Work {
             field: Self::resolve_field(cursor.field, points),
             entry: cursor.entry,
             number: self.number(points),
+            comment: self.comment.filter(|_| self.commented(points).is_some()),
             is_dark,
         });
         let is_listed = matches!(cursor, Some(cursor) if matches!(cursor.field, Field::Listed(_)));

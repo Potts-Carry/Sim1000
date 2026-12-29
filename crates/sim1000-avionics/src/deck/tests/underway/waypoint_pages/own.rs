@@ -11,6 +11,7 @@ use crate::user_page::{Cursor as OwnCursor, Field, Question, UserFault, UserPage
 use crate::user_points::{Radial, Reference, ReferenceKind, UserPoint};
 use crate::waypoint::tests::few;
 
+mod commented;
 mod entered;
 mod limits;
 mod looked_for;

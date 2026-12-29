@@ -3,6 +3,7 @@
 use avionics_base::earth::LatLon;
 use sim_glass::Faces;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
+use sim1000_avionics::plan_comment::CommentEntry;
 use sim1000_avionics::user_page::{Entry, Form, LINES};
 use sim1000_avionics::user_points::{Comment, Reference, UserPoint};
 
@@ -256,6 +257,44 @@ fn what_the_cursor_stands_on_is_dark_on_cyan() {
         ..Cursor::default()
     };
     assert!(all(&told(with_two(Some(dark)))[0], BLACK).is_empty());
+}
+
+/// The cursor on what is written, and the letter that is chosen. One without a letter can be found too.
+///
+/// [2: WPT-127]
+#[test]
+fn a_comment_is_dark_under_the_cursor_and_is_written_by_letters() {
+    let on = |words: &str, entry: Option<CommentEntry>, is_dark| {
+        let cursor = Cursor {
+            field: Field::Comment,
+            comment: entry,
+            is_dark,
+            ..Cursor::default()
+        };
+        let mut page = with_two(Some(cursor));
+        let comment = Comment::new(words).unwrap();
+        page.point = page.point.map(|point| UserPoint { comment, ..point });
+        told(page).remove(0)
+    };
+    assert_eq!(all(&on("HOME", None, false), BLACK), ["HOME"]);
+    assert!(all(&on("HOME", None, true), BLACK).is_empty());
+    let lit = areas(&on("", None, false), CYAN);
+    assert!(
+        lit.len() == 1 && lit[0][1][0] - lit[0][0][0] > 10.0,
+        "{lit:?}"
+    );
+    let mut entry = CommentEntry::of_waypoint(&Comment::new("A/BC").unwrap());
+    entry.place = 2;
+    let seen = on("HOME", Some(entry), false);
+    assert_eq!(all(&seen, BLACK), ["B"]);
+    assert!(all(&seen, CYAN).iter().any(|word| word == "A/"));
+    let dark = on("HOME", Some(entry), true);
+    assert!(all(&dark, BLACK).is_empty());
+    assert!(
+        all(&dark, CYAN)
+            .iter()
+            .any(|word| word.trim_end() == "A/BC")
+    );
 }
 
 /// [2: WPT-093]

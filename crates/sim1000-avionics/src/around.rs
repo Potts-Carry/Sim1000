@@ -16,7 +16,7 @@ use crate::minimum_altitude::{Minimum, MinimumOf};
 use crate::procedure_loading::{Loading, LoadingPage};
 use crate::setup::North;
 use crate::submenu::Recent;
-use crate::user_points::{Comment, MakeError, Reference, UserPoint, UserPoints, nearest};
+use crate::user_points::{MakeError, Reference, UserPoint, UserPoints, nearest};
 use crate::waypoint::Index;
 
 /// What a deck has for the hands of a step.
@@ -95,11 +95,12 @@ impl<'a> Around<'a> {
     /// assumed.
     pub(crate) fn make(&mut self, ident: Ident, at: LatLon) -> Result<(), MakeError> {
         let from = nearest(at, self.database, self.variation());
+        let reference = Reference::Distance(from);
         self.points.try_add(UserPoint {
             ident,
             at,
-            reference: Reference::Distance(from),
-            comment: Comment::EMPTY,
+            reference,
+            comment: reference.comment(),
             is_temporary: false,
         })
     }

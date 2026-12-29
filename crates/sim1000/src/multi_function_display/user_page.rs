@@ -107,8 +107,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UserPage, units: Units) {
     reference::draw(canvas, shown, units.position);
     if let Some(point) = &shown.point {
         symbol(canvas, SYMBOL);
-        let (end, comment) = (pt(TEXT_X, COMMENT_Y), point.comment.as_str());
-        canvas.text_within(end, FIELD_VALUE.left(), COMMENT_ROOM, comment);
+        comment(canvas, &point.comment, shown.cursor);
     }
     list(canvas, shown, lit);
 }
@@ -132,6 +131,27 @@ fn ground(canvas: &mut Canvas<'_>, at: Point, wide: f32, is_lit: bool) -> Rgba8 
         CYAN,
     );
     BLACK
+}
+
+/// What is written about the waypoint, and the entry of that as the one of the name of a flight plan. Basis: assumed.
+fn comment(canvas: &mut Canvas<'_>, comment: &str, cursor: Option<Cursor>) {
+    let [_, high] = ROOM;
+    let room = Rect::new(TEXT_X, COMMENT_Y - high / 2.0, COMMENT_ROOM, high);
+    let at = pt(TEXT_X, COMMENT_Y);
+    let is_lit = cursor.is_some_and(|cursor| !cursor.is_dark && cursor.field == Field::Comment);
+    match cursor.and_then(|cursor| cursor.comment) {
+        Some(entry) if is_lit => {
+            let entered = entry.place.saturating_add(1);
+            entry::draw_words(canvas, room, FIELD_VALUE, entry.written(), entered);
+        }
+        Some(entry) => canvas.text(at, FIELD_VALUE.left(), entry.written()),
+        None if is_lit => {
+            let wide = canvas.width(VALUE, comment).clamp(ROOM[0], COMMENT_ROOM) + 4.0;
+            canvas.fill(Rect::new(TEXT_X - 2.0, room.y, wide, high), CYAN);
+            canvas.text_within(at, VALUE.coloured(BLACK).left(), COMMENT_ROOM, comment);
+        }
+        None => canvas.text_within(at, FIELD_VALUE.left(), COMMENT_ROOM, comment),
+    }
 }
 
 /// The field that says whether the waypoint goes with the power.

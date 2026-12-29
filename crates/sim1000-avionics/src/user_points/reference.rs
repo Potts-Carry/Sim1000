@@ -10,6 +10,7 @@ use avionics_base::earth::{LatLon, wrap_180, wrap_360};
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{NavDb, PointKind};
 
+use super::Comment;
 use crate::flight_plan::Variation;
 use crate::waypoint::Waypoint;
 use crate::waypoint_page::reference;
@@ -130,6 +131,33 @@ impl Reference {
             Self::Radials(_) => ReferenceKind::Radials,
             Self::Place => ReferenceKind::Place,
         }
+    }
+
+    /// What the system writes about a waypoint with it, as in 02177-03b#fig-5-34: the name, the radial in whole degrees
+    /// and the distance in whole nautical miles. That two radials are written likewise is assumed. Without a reference
+    /// it is empty.
+    pub(crate) fn comment(&self) -> Comment {
+        let whole = |tenths: u16| tenths.saturating_add(5) / 10;
+        // North is 360 also when it is a little to the east of it.
+        let degrees = |from: &Radial| match whole(from.tenths) {
+            0 => CIRCLE / 10,
+            degrees => degrees,
+        };
+        let text = match self {
+            Self::Distance(Some((from, far))) => {
+                let (degrees, far) = (degrees(from), whole(*far));
+                Comment::written(format_args!("{}{degrees:03} / {far}", from.ident))
+            }
+            Self::Radials([one, other]) => Comment::written(format_args!(
+                "{}{:03} / {}{:03}",
+                one.ident,
+                degrees(one),
+                other.ident,
+                degrees(other)
+            )),
+            Self::Distance(None) | Self::Place => Ok(Comment::EMPTY),
+        };
+        text.unwrap_or_default()
     }
 
     /// The place that follows from it. None: it says nothing of that.

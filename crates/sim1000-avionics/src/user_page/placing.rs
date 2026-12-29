@@ -68,6 +68,13 @@ impl Work {
         self.changing.as_ref()
     }
 
+    /// Drops what the crew changes of a waypoint that has gone.
+    fn forget_gone(&mut self, points: &UserPoints) {
+        if self.changed(points).is_none() {
+            self.changing = None;
+        }
+    }
+
     /// What the fields have of the chosen waypoint.
     pub(super) fn form(&self, points: &UserPoints) -> Option<Form> {
         let changing = self.changed(points).map(|changing| changing.form);
@@ -110,9 +117,7 @@ impl Work {
 
     /// Turns the large ring in what is entered. False: nothing is.
     pub(super) fn large_in_place(&mut self, clicks: i8, around: &Around<'_>) -> bool {
-        if self.changed(around.points).is_none() {
-            self.changing = None;
-        }
+        self.forget_gone(around.points);
         match self.changing.as_mut().map(|changing| &mut changing.entered) {
             Some(Entered::Seek(seek)) => seek.large(clicks, around),
             Some(Entered::Number(entry)) => entry.go(clicks),
@@ -130,7 +135,7 @@ impl Work {
         format: PositionFormat,
     ) -> bool {
         let Some((field, point)) = self.place_field(around.points) else {
-            self.changing = None;
+            self.forget_gone(around.points);
             return false;
         };
         let mut changing = self.begun(&point);
@@ -159,7 +164,7 @@ impl Work {
         format: PositionFormat,
     ) -> bool {
         let Some((field, point)) = self.place_field(around.points) else {
-            self.changing = None;
+            self.forget_gone(around.points);
             return false;
         };
         let mut changing = self.begun(&point);
@@ -201,9 +206,16 @@ impl Work {
         match form.settled(around.variation()) {
             Ok(None) => {}
             Ok(Some((reference, at))) => {
+                // What the crew has written itself stays.
+                let is_ours = point.comment == point.reference.comment();
                 around.points.replace(UserPoint {
                     reference,
                     at,
+                    comment: if is_ours {
+                        reference.comment()
+                    } else {
+                        point.comment
+                    },
                     ..point
                 });
                 self.changing = None;
@@ -214,11 +226,13 @@ impl Work {
 
     /// Takes back what is entered in the fields, and then what they have. False: they have what the waypoint has.
     pub(super) fn clear_in_place(&mut self, points: &UserPoints) -> bool {
+        self.forget_gone(points);
         let Some(mut changing) = self.changing.take() else {
             return false;
         };
+        // The cursor may stand on the comment, which lies between the fields.
         let Some((_, point)) = self.place_field(points) else {
-            return false;
+            return true;
         };
         let is_open = match &mut changing.entered {
             Entered::Nothing => return true,

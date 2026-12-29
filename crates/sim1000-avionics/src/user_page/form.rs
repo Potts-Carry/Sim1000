@@ -107,7 +107,12 @@ impl Form {
             }
             Field::Latitude => degrees::entry(self.at.lat_deg, Side::North, format),
             Field::Longitude => degrees::entry(self.at.lon_deg, Side::East, format),
-            Field::Name | Field::Temporary | Field::Kind | Field::Station(_) | Field::Listed(_) => {
+            Field::Name
+            | Field::Temporary
+            | Field::Kind
+            | Field::Comment
+            | Field::Station(_)
+            | Field::Listed(_) => {
                 return None;
             }
         })
@@ -147,9 +152,12 @@ impl Form {
                 self.at.lon_deg = to.unwrap_or(self.at.lon_deg);
                 to.is_some()
             }
-            Field::Name | Field::Temporary | Field::Kind | Field::Station(_) | Field::Listed(_) => {
-                false
-            }
+            Field::Name
+            | Field::Temporary
+            | Field::Kind
+            | Field::Comment
+            | Field::Station(_)
+            | Field::Listed(_) => false,
         };
         self.stays &= !is_taken;
         is_taken

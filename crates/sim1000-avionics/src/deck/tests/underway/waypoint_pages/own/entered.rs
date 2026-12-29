@@ -159,7 +159,7 @@ fn the_crew_is_told_that_two_radials_do_not_cross() {
     let mut crew = Crew::with_own("A");
     crew.go_to(Field::Kind);
     crew.work(&[Act::SmallFms(-1)]);
-    crew.go(3, Field::Station(1));
+    crew.go(4, Field::Station(1));
     crew.look_for("HORRO");
     let point = crew.point();
     // To the north of HORRO, while the first goes south.
