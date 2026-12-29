@@ -15,6 +15,7 @@ test = false
 doctest = false
 
 [dependencies]
+panel-link = { path = "../../crates/panel-link" }
 sim1000-avionics = { path = "../../crates/sim1000-avionics" }
 
 [lints]

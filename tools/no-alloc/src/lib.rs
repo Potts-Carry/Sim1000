@@ -7,4 +7,5 @@
 #[cfg(target_os = "none")]
 mod bare;
 
+use panel_link as _;
 use sim1000_avionics as _;

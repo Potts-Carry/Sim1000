@@ -1482,6 +1482,7 @@ dependencies = [
 name = "no-alloc"
 version = "0.1.0"
 dependencies = [
+ "panel-link",
  "sim1000-avionics",
 ]
 
@@ -1841,6 +1842,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9940e65afd456f5d960fb31337ddc19f3ab0d29683527145bde9b68d6a1cf17f"
 dependencies = [
  "ttf-parser",
+]
+
+[[package]]
+name = "panel-link"
+version = "0.1.0"
+dependencies = [
+ "cockpit-link",
 ]
 
 [[package]]
