@@ -260,7 +260,8 @@ impl Set {
         }
     }
 
-    /// Hands on what the deck asks of its radios and its transponder, once.
+    /// Hands on what the deck asks of its radios and its transponder, once. No radio here tells how loud it is, so the
+    /// deck asks for no volume.
     fn hand_on(&mut self) {
         for tune in self.deck.asks() {
             crate::sensed::tune(&mut self.sensors, &tune);

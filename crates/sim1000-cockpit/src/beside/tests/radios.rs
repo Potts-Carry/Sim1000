@@ -43,6 +43,7 @@ impl Talking {
             let radio = readings::Radio {
                 active: is(118_000.0),
                 standby: is(121_800.0),
+                volume: Reading::measured(50.0, Range::new(0.0, 100.0).unwrap()),
                 ..readings::Radio::default()
             };
             let seen = pacer.time_of(micros);
@@ -85,8 +86,10 @@ fn what_the_deck_asks_of_a_radio_is_told_in_one_turn() {
     assert_eq!(talking.asks(), 1);
     // A turn too short for a step has nothing to tell, also when the one before it had.
     talking.work(UP);
+    talking.work(tuning::Hand::Volume(tuning::Kind::Com, 1));
     talking.go_on(None);
     assert_eq!(talking.0.asks().len(), 1);
+    assert_eq!(talking.0.listens().len(), 1);
     let turn = |pacer: &mut Pacer, _: &mut Events| Turn {
         clock_set: None,
         is_new_flight: false,
@@ -96,6 +99,9 @@ fn what_the_deck_asks_of_a_radio_is_told_in_one_turn() {
     };
     talking.0.go_on(turn).unwrap();
     assert_eq!(talking.0.asks(), []);
+    assert_eq!(talking.0.listens(), []);
+    talking.go_on(None);
+    assert_eq!(talking.0.listens(), []);
 }
 
 /// Where a simulator draws few pictures there are several steps in a turn, and a click counts as well.

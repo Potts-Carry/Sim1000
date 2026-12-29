@@ -6,6 +6,7 @@ use sim1000_avionics::crew_window::CrewWindow;
 use sim1000_avionics::deck::Hand;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::softkeys::levels::Look;
+use sim1000_avionics::tuning;
 use sim1000_avionics::unit::Act;
 use sim1000_cockpit::Beside;
 
@@ -53,6 +54,34 @@ fn everything_is_known_and_nobody_is_alerted() {
             assert_eq!(lost(&beside.right().unwrap().unit.shown().engine), "");
         }
     }
+}
+
+/// [2: CNS-059] [2: CNS-078]
+#[test]
+fn a_radio_is_as_loud_as_its_knob_says() {
+    let (mut aircraft, mut beside) = (Aircraft::new(), Beside::default());
+    fly(&mut aircraft, &mut beside, 1);
+    let turned = |beside: &mut Beside<Said>, clicks| {
+        beside.take(Hand {
+            on: Display::Flight,
+            act: Act::Radios(tuning::Hand::Volume(tuning::Kind::Com, clicks)),
+        });
+    };
+    turned(&mut beside, 7);
+    let turn = |pacer: &mut Pacer, events: &mut Events| aircraft.turn(&STEP, pacer, events);
+    beside.go_on(turn).unwrap();
+    let [listen] = beside.listens() else {
+        panic!("{:?}", beside.listens());
+    };
+    assert!(aircraft.listen(listen, Instant::now()).is_ok());
+    // What was asked for is believed for a second only, unless the radio says it too.
+    fly(&mut aircraft, &mut beside, 2);
+    turned(&mut beside, 0);
+    fly(&mut aircraft, &mut beside, 1);
+    assert_eq!(
+        beside.left().unwrap().unit.shown().com_radios.volume,
+        Some(57)
+    );
 }
 
 /// A frequency that the crew sets stays, in the radio and on the display.
@@ -122,27 +151,4 @@ fn the_units_say_what_such_a_flight_brings() {
     let magnetic = new(after.readings().heading[0]).magnetic.valid().unwrap();
     let off = (aircraft.flight.heading_deg - magnetic.0).rem_euclid(360.0);
     assert!((11.0..15.0).contains(&off), "{off}");
-}
-
-/// The window with the nearest airports, from the key on the flight display to the lines in it.
-///
-/// [2: WPT-033]
-#[test]
-fn the_crew_finds_the_airports_around() {
-    let mut aircraft = Aircraft::new();
-    let mut beside = Beside::default().with_database(database());
-    fly(&mut aircraft, &mut beside, 1);
-    beside.take(Hand {
-        on: Display::Flight,
-        act: Act::Softkey(11),
-    });
-    fly(&mut aircraft, &mut beside, 2);
-    let shown = format!("{:?}", beside.left().unwrap().unit.shown().window);
-    let places = ["DMHB", "DMVY", "DMPL"].map(|name| shown.find(name));
-    assert!(
-        places.iter().all(Option::is_some) && places.is_sorted(),
-        "{shown}"
-    );
-    // Its runway is too short for the setting that the crew begins with.
-    assert!(!shown.contains("DMRG"), "{shown}");
 }

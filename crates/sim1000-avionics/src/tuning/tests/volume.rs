@@ -265,6 +265,37 @@ fn what_a_radio_does_not_do_is_shown_for_a_second_and_what_it_does_not_tell_is_n
     }
 }
 
+/// A radio that turns its volume and leaves its squelch as it is.
+///
+/// [2: CNS-203 failure] [2: CNS-203 limit]
+#[test]
+fn a_push_that_nothing_comes_of_is_not_shown_longer_because_the_volume_is_turned() {
+    let mut flight = Listened::new();
+    flight.obey = false;
+    flight.work(LEFT, &[Hand::PushVolume(Kind::Com)]);
+    assert_eq!(flight.signs().0, [Some(ComSign::SquelchOff), None]);
+    for _ in 0..3 {
+        flight.work(LEFT, &[Hand::Volume(Kind::Com, 1)]);
+        flight.wait(Duration::from_millis(400));
+    }
+    assert_eq!(flight.signs().0, [None; 2]);
+    assert_eq!(flight.shown(), [Some(53), None]);
+}
+
+/// What the radio has done is held only while an older answer may be on its way, and not for the rest of the second:
+/// another hand in the cockpit may turn the volume too.
+///
+/// [2: CNS-203 normal]
+#[test]
+fn a_radio_that_has_answered_is_soon_believed_again() {
+    let mut flight = Listened::new();
+    flight.work(LEFT, &[Hand::Volume(Kind::Com, 5)]);
+    flight.wait(ON_ITS_WAY);
+    flight.radios[COM].2.volume = volume(20.0);
+    flight.wait(STEP);
+    assert_eq!(flight.shown(), [Some(20), None]);
+}
+
 /// Fast clicks do not begin again at a volume that the radio has not left yet.
 #[test]
 fn a_knob_goes_on_from_what_it_has_asked_for() {

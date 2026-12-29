@@ -80,6 +80,19 @@ fn a_radio_is_listened_to_as_the_crew_asks_and_says_so() {
     assert_eq!(first.ident_audio, Reading::told(false));
     assert_eq!(second.ident_audio, Reading::told(true));
     assert_eq!(second.squelch_off, Reading::told(false));
+    for is_off in [true, false] {
+        radios.listen(&Listen {
+            radio: Unit {
+                kind: UnitKind::Com,
+                number: 1,
+            },
+            squelch_off: Some(is_off),
+            ..nothing
+        });
+        let squelch = radios.say(NOW).map(|radio| radio.read_at(NOW).squelch_off);
+        let [first, others @ ..] = squelch.map(|is_off| is_off.known());
+        assert_eq!((first, others), (Some(is_off), [Some(false); 3]));
+    }
 }
 
 #[test]

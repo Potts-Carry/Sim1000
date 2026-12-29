@@ -30,70 +30,66 @@ pub struct Listen {
     pub ident_audio: Option<bool>,
 }
 
-/// What of it is told or asked for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-struct Set {
-    volume: Option<u8>,
-    squelch_off: Option<bool>,
-    ident_audio: Option<bool>,
+/// One thing about how a radio is listened to. Each waits for its own answer, so that a radio that does one and
+/// not another shows that soon, however often the first is asked for.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct One<T> {
+    says: Option<T>,
+    /// What it was asked for and has not said yet, and when it was asked last.
+    asked: Option<(T, Time)>,
+    /// What it is asked for in this step.
+    asks: Option<T>,
 }
 
-impl Set {
-    /// This, and what `old` has where this has nothing.
-    fn over(self, old: Self) -> Self {
+impl<T> Default for One<T> {
+    fn default() -> Self {
         Self {
-            volume: self.volume.or(old.volume),
-            squelch_off: self.squelch_off.or(old.squelch_off),
-            ident_audio: self.ident_audio.or(old.ident_audio),
+            says: None,
+            asked: None,
+            asks: None,
         }
     }
+}
 
-    /// Of what the radio `says` that it has, what it has or will have when this was asked of it.
-    fn of(self, says: Self) -> Self {
-        Self {
-            volume: says.volume.map(|says| self.volume.unwrap_or(says)),
-            squelch_off: says
-                .squelch_off
-                .map(|says| self.squelch_off.unwrap_or(says)),
-            ident_audio: says
-                .ident_audio
-                .map(|says| self.ident_audio.unwrap_or(says)),
-        }
+impl<T: Copy + PartialEq> One<T> {
+    /// What it has or will have. None: the radio does not tell it.
+    fn has(&self) -> Option<T> {
+        self.says
+            .map(|says| self.asked.map_or(says, |(asked, _)| asked))
+    }
+
+    fn hear(&mut self, says: Option<T>, now: Time) {
+        self.says = says;
+        self.asks = None;
+        self.asked = self
+            .asked
+            .filter(|(asked, at)| lasts(*at, now, says.is_none_or(|says| says == *asked)));
+    }
+
+    fn ask(&mut self, to: T, now: Time) {
+        self.asks = Some(to);
+        self.asked = Some((to, now));
     }
 }
 
 /// How one radio is listened to.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct Listening {
-    says: Set,
-    /// What it was asked for and has not said yet, and when it was asked last.
-    asked: Option<(Set, Time)>,
-    /// What it is asked for in this step.
-    asks: Set,
+    volume: One<u8>,
+    squelch_off: One<bool>,
+    ident_audio: One<bool>,
     /// When the volume was last another one, or was turned.
     turned: Option<Time>,
 }
 
 impl Listening {
-    /// What it has or will have.
-    fn has(&self) -> Set {
-        self.asked.unwrap_or_default().0.of(self.says)
-    }
-
     /// Hears what the radio says at `now`.
     pub(super) fn hear(&mut self, radio: &Radio, now: Time) {
-        let before = self.has().volume;
-        let says = Set {
-            volume: percent(radio),
-            squelch_off: radio.squelch_off.known(),
-            ident_audio: radio.ident_audio.known(),
-        };
-        self.says = says;
-        self.asks = Set::default();
-        self.asked = self
-            .asked
-            .filter(|(asked, at)| lasts(*at, now, asked.of(says) == says));
-        if let (Some(before), Some(after)) = (before, self.has().volume)
+        let before = self.volume.has();
+        self.volume.hear(percent(radio), now);
+        self.squelch_off.hear(radio.squelch_off.known(), now);
+        self.ident_audio.hear(radio.ident_audio.known(), now);
+        if let (Some(before), Some(after)) = (before, self.volume.has())
             && before != after
         {
             self.turned = Some(now);
@@ -105,67 +101,51 @@ impl Listening {
 
     /// Turns the knob of the volume by so many clicks at `now`, a percent each. Basis of the step: assumed, CNS-203.
     pub(super) fn turn(&mut self, clicks: i8, now: Time) {
-        let Some(volume) = self.has().volume else {
-            return;
-        };
-        let to = i16::from(volume)
-            .saturating_add(i16::from(clicks))
-            .clamp(0, LOUDEST);
-        self.turned = Some(now);
-        self.ask(
-            Set {
-                volume: u8::try_from(to).ok(),
-                ..Set::default()
-            },
-            now,
-        );
+        let to = self.volume.has().and_then(|volume| {
+            let to = i16::from(volume).saturating_add(i16::from(clicks));
+            u8::try_from(to.clamp(0, LOUDEST)).ok()
+        });
+        if let Some(to) = to {
+            self.turned = Some(now);
+            self.volume.ask(to, now);
+        }
     }
 
     /// Pushes that knob: the squelch of a radio to talk with, the letters of one to navigate by.
     pub(super) fn push(&mut self, kind: Kind, now: Time) {
-        let has = self.has();
-        let set = match kind {
-            Kind::Com => Set {
-                squelch_off: has.squelch_off.map(|is_off| !is_off),
-                ..Set::default()
-            },
-            Kind::Nav => Set {
-                ident_audio: has.ident_audio.map(|is_heard| !is_heard),
-                ..Set::default()
-            },
+        let pushed = match kind {
+            Kind::Com => &mut self.squelch_off,
+            Kind::Nav => &mut self.ident_audio,
         };
-        if set != Set::default() {
-            self.ask(set, now);
+        if let Some(is_on) = pushed.has() {
+            pushed.ask(!is_on, now);
         }
-    }
-
-    fn ask(&mut self, set: Set, now: Time) {
-        self.asks = set.over(self.asks);
-        self.asked = Some((set.over(self.asked.unwrap_or_default().0), now));
     }
 
     /// What `radio`, which this is, is asked for in this step.
     pub(super) fn asks(&self, radio: Unit) -> Option<Listen> {
-        let asks = self.asks;
-        (asks != Set::default()).then(|| Listen {
+        let asks = Listen {
             radio,
-            volume: asks.volume.map(|volume| Percent(f64::from(volume))),
-            squelch_off: asks.squelch_off,
-            ident_audio: asks.ident_audio,
-        })
+            volume: self.volume.asks.map(|volume| Percent(f64::from(volume))),
+            squelch_off: self.squelch_off.asks,
+            ident_audio: self.ident_audio.asks,
+        };
+        let is_nothing =
+            asks.volume.is_none() && asks.squelch_off.is_none() && asks.ident_audio.is_none();
+        (!is_nothing).then_some(asks)
     }
 
     /// The volume, for as long as it is shown.
     pub(super) fn shown(&self) -> Option<u8> {
-        self.has().volume.filter(|_| self.turned.is_some())
+        self.volume.has().filter(|_| self.turned.is_some())
     }
 
     pub(super) fn is_squelch_off(&self) -> bool {
-        self.has().squelch_off == Some(true)
+        self.squelch_off.has() == Some(true)
     }
 
     pub(super) fn hears_letters(&self) -> bool {
-        self.has().ident_audio == Some(true)
+        self.ident_audio.has() == Some(true)
     }
 }
 
