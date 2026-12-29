@@ -112,9 +112,14 @@ fn asked_by(says: &'static [u8], pulled: Option<u32>, last: u32) -> Option<Asked
     port.set_exclusive(false).unwrap();
     let name = port.name().unwrap();
     drop(port);
-    let ports = PanelPorts {
-        left: Some(name),
-        right: None,
+    let wanted = Arguments {
+        // A pseudo terminal has no speed.
+        panels: Some(PanelPorts {
+            left: Some(name),
+            right: None,
+            speed: 0,
+        }),
+        ..Arguments::default()
     };
     let pane = Pane::new(&[]);
     let nobody = ([127, 0, 0, 1], 0).into();
@@ -131,8 +136,7 @@ fn asked_by(says: &'static [u8], pulled: Option<u32>, last: u32) -> Option<Asked
         last,
         asked: sent,
     };
-    // A pseudo terminal has no speed.
-    let panels = Panels::listen_at(Some(ports), [true; 2], 0).unwrap();
+    let panels = Panels::listen(&wanted).unwrap();
     panels.until_one_is_there_blocking();
     let cabin = Cabin {
         panels,

@@ -121,8 +121,23 @@ fn a_demonstration_on_hardware_units_can_be_asked_for() {
     let ports = PanelPorts {
         left: Some("/dev/cu.a".to_owned()),
         right: Some("COM4".to_owned()),
+        speed: 115_200,
     };
     assert_eq!(named.panels, Some(ports));
+    let slow = read("--panel-speed 9600 --panels").unwrap();
+    let ports = PanelPorts {
+        speed: 9_600,
+        ..PanelPorts::default()
+    };
+    assert_eq!(slow.panels, Some(ports));
+    for line in [
+        "--panel-speed",
+        "--panel-speed fast",
+        "--panel-speed --panels",
+    ] {
+        let refused = Err(UsageError::Speed("--panel-speed".to_owned()));
+        assert_eq!(read(line), refused, "{line}");
+    }
     for line in ["--panel-left", "--panel-right --window"] {
         let option = line.split_whitespace().next().unwrap().to_owned();
         assert_eq!(read(line), Err(UsageError::Port(option)));

@@ -14,13 +14,25 @@ use tracing::{debug, info, warn};
 use crate::arguments::Arguments;
 
 /// Which units are to be heard, by the command line.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PanelPorts {
     /// The port of the unit on the left. If neither is named, all units are heard that are known by their USB
     /// numbers, and take their places as [`Seats`] says.
     pub left: Option<String>,
     /// The port of the unit on the right.
     pub right: Option<String>,
+    /// The bits in a second that the units send.
+    pub speed: u32,
+}
+
+impl Default for PanelPorts {
+    fn default() -> Self {
+        Self {
+            left: None,
+            right: None,
+            speed: SPEED,
+        }
+    }
 }
 
 /// Whether the first unit is the one on the right: only that display has a screen of its own. `shown` says which have,
@@ -69,28 +81,18 @@ pub(crate) struct Panels {
 impl Panels {
     /// Begins to hear the units that the command line wants.
     pub(crate) fn listen(arguments: &Arguments) -> Result<Self, UnitsError> {
-        Self::listen_at(arguments.panels.clone(), arguments.windows, SPEED)
-    }
-
-    /// The same with the units at these `ports`, at this `speed` in bits a second. `shown` says which displays have a
-    /// screen of their own, from the left.
-    pub(crate) fn listen_at(
-        ports: Option<PanelPorts>,
-        shown: [bool; 2],
-        speed: u32,
-    ) -> Result<Self, UnitsError> {
-        let Some(ports) = ports else {
+        let Some(ports) = arguments.panels.clone() else {
             return Ok(Self::default());
         };
         let named = [ports.left, ports.right];
         let wanted = Wanted {
             ports: named.iter().flatten().cloned().collect(),
-            speed,
+            speed: ports.speed,
         };
         info!("listens for hardware display units, now and whenever one is plugged in");
         Ok(Self {
             units: Some(Units::listen(wanted)?),
-            seats: Seats::new(named, shown),
+            seats: Seats::new(named, arguments.windows),
         })
     }
 
