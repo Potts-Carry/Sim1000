@@ -4,6 +4,7 @@ mod activate_past_end;
 mod altitude_without_pfd;
 mod at_once;
 mod compass;
+mod compensated;
 mod data_bar;
 mod direct_to;
 mod entered;

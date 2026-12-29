@@ -2,19 +2,21 @@
 // Copyright (C) 2026 Fang Luo
 //! The minimum altitude: its box at the lower left of the altimeter, and its bug on the tape.
 //!
-//! Places, sizes and the shape are derived: measured in 02177-03b#fig-2-50, to about half a unit. That the box
-//! has feet also beside a tape in meters is assumed.
+//! Places, sizes and the shape are derived: measured in 02177-03b#fig-2-50 and, for one that is corrected for
+//! the temperature, in #fig-5-79, to about half a unit. That the box has feet also beside a tape in meters is
+//! assumed.
 
 use sim_glass::{Align, Canvas, FaceId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::minimum_altitude::{MinimumAltitude, Stage};
 
 use super::FIELD;
-use crate::colours::{AMBER, BOX, CYAN, WHITE};
+use crate::colours::{AMBER, BOX, CYAN, MAGENTA, WHITE};
+use crate::flight_display::missing;
 
 const PLACE: Rect = Rect::new(589.0, 455.5, 108.0, 26.0);
-/// Where the two words of the name begin, and their middle.
-const NAME: [([f32; 2], f32, &str); 2] =
-    [([593.5, 461.5], 8.8, "BARO"), ([594.5, 473.8], 10.6, "MIN")];
+/// Where the two words of the name begin, their middle and their size.
+const KIND: ([f32; 2], f32) = ([593.5, 461.5], 8.8);
+const NAME: ([f32; 2], f32) = ([594.5, 473.8], 10.6);
 /// Where the unit ends, and the middle of the figures.
 const FIGURES: [f32; 2] = [694.6, 468.0];
 /// The bug: the bar from its left to its right edge, and the tip of the notch outside and inside.
@@ -24,8 +26,11 @@ const TIP: [f32; 2] = [711.5, 715.0];
 const HALF: f32 = 21.5;
 const NOTCH: [f32; 2] = [6.2, 5.5];
 
-const fn colour(stage: Stage) -> Rgba8 {
-    match stage {
+/// The colour of box and bug. The guide has cyan for one that is corrected too, and its figure magenta; that
+/// the bug has it then is assumed.
+const fn colour(shown: MinimumAltitude) -> Rgba8 {
+    match shown.stage {
+        Stage::Set if shown.compensated.is_some() => MAGENTA,
         Stage::Set => CYAN,
         Stage::Near => WHITE,
         Stage::Reached => AMBER,
@@ -35,20 +40,33 @@ const fn colour(stage: Stage) -> Rgba8 {
 /// Draws the box.
 pub(super) fn boxed(canvas: &mut Canvas<'_>, shown: MinimumAltitude) {
     canvas.rounded(PLACE, 4.0, Some(BOX), None);
-    for ([x, y], size, word) in NAME {
+    let kind = if shown.compensated.is_some() {
+        "COMP"
+    } else {
+        "BARO"
+    };
+    for (([x, y], size), word) in [(KIND, kind), (NAME, "MIN")] {
         let style = Text::new(FaceId::Regular, size, WHITE).left();
         canvas.text(pt(x, y), style, word);
     }
-    let style = Text::new(FaceId::Regular, 14.5, colour(shown.stage));
-    let figures = shown.feet.to_string();
+    let style = Text::new(FaceId::Regular, 14.5, colour(shown));
+    let unit = style.sized(11.0);
     let [x, y] = FIGURES;
-    let runs = [(style, figures.as_str()), (style.sized(11.0), "FT")];
+    let Some(feet) = shown.told_at() else {
+        canvas.runs(pt(x, y), Align::Right, &[(unit, "FT")]);
+        let end = x - canvas.width(unit, "FT") - 2.0;
+        return missing::draw(canvas, pt(end, y), 4, style.colour);
+    };
+    let runs = [(style, &*feet.to_string()), (unit, "FT")];
     canvas.runs(pt(x, y), Align::Right, &runs);
 }
 
-/// Draws the bug on the tape. Beyond the tape it is not seen.
-pub(super) fn bug(canvas: &mut Canvas<'_>, y: f32, stage: Stage) {
-    let colour = colour(stage);
+/// Draws the bug on the tape, where an altitude in feet lies as `of` tells. Beyond the tape it is not seen.
+pub(super) fn bug(canvas: &mut Canvas<'_>, shown: MinimumAltitude, of: impl Fn(f64) -> f32) {
+    let Some(y) = shown.told_at().map(|feet| of(feet.into())) else {
+        return;
+    };
+    let colour = colour(shown);
     let ([left, right], [outside, inside]) = (BAR, TIP);
     let [low, high] = NOTCH;
     canvas.clipped(FIELD, |canvas| {

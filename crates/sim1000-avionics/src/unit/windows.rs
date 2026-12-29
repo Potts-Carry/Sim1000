@@ -38,7 +38,7 @@ impl FlightUnit {
             }
             Act::SmallFms(clicks) => {
                 self.plan.small(clicks, counted.plan.navigation(), index);
-                self.references.turn(clicks, utility);
+                self.references.turn(clicks, utility, &mut counted.plan);
                 self.alerts.turn(clicks, utility.messages());
             }
             Act::Enter => {

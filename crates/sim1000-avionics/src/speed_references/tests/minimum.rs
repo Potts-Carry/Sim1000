@@ -89,6 +89,7 @@ fn it_goes_by_the_altitude_and_the_altitude_knob_finds_it() {
     let reached = MinimumAltitude {
         feet: 1_180,
         stage: Stage::Reached,
+        ..MinimumAltitude::default()
     };
     assert_eq!(at(1_100.0, false, None).settings.minimum, Some(reached));
     // The first click counts from the hundred next to the altitude.

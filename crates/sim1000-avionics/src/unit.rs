@@ -307,7 +307,7 @@ impl FlightUnit {
         let on_ground = airframe.unwrap_or_default().on_ground.known();
         let altitude = shown.altitude.valid().map(|altitude| altitude.0);
         let minimum = &mut self.references.minimum;
-        minimum.step(altitude, on_ground == Some(true));
+        minimum.step(altitude, on_ground == Some(true), plan.destination_air());
         shown.settings.minimum = minimum.shown();
         shown.course = self.courses.shown(now, readings);
         shown.bearings = self.bearings.shown(now, readings, plan);
@@ -459,7 +459,7 @@ impl FlightUnit {
     fn turn_altitude(&mut self, clicks: i8, step: i32) {
         let altitude = self.shown.altitude.valid();
         let minimum = self.references.minimum.shown();
-        let minimum = minimum.map(|minimum| i32::from(minimum.feet));
+        let minimum = minimum.and_then(|minimum| minimum.told_at()).map(i32::from);
         let unit = self.shown.height_unit;
         self.selected.turn(clicks, step, unit, altitude, minimum);
     }
