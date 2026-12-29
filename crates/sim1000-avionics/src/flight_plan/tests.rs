@@ -192,5 +192,5 @@ fn a_hundred_points_go_into_a_plan() {
 #[test]
 fn the_deck_is_as_large_as_it_says() {
     let bytes = size_of::<crate::deck::Deck>();
-    assert!((190_000..200_000).contains(&bytes), "{bytes}");
+    assert!((195_000..205_000).contains(&bytes), "{bytes}");
 }

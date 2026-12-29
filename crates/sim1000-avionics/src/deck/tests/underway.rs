@@ -17,6 +17,7 @@ mod integrity;
 mod let_go;
 mod nearest_airports;
 mod phases;
+mod plan_views;
 mod qfe;
 mod reckoned;
 mod scale;

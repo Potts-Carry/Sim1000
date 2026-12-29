@@ -127,6 +127,14 @@ fn kinds(navigation: &Navigation) -> impl Iterator<Item = Kind> {
     })
 }
 
+/// The place in the plan of the leg on each line below so many others. None on a line without a leg.
+pub(crate) fn places(navigation: &Navigation, above: usize) -> impl Iterator<Item = Option<usize>> {
+    kinds(navigation).skip(above).map(|kind| match kind {
+        Kind::Leg(place) => Some(place),
+        Kind::Heading(_) | Kind::Room(_) => None,
+    })
+}
+
 /// What the cursor can stand on at a line.
 fn spot(navigation: &Navigation, kind: Kind) -> Option<Spot> {
     match kind {

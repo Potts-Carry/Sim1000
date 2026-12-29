@@ -30,6 +30,9 @@ pub(crate) enum Spot {
 /// The page with the active flight plan, the first of its group.
 pub(crate) const ACTIVE_PLAN: &str = "Active Flight Plan";
 
+/// The option of the menu that flies the leg at the cursor.
+pub(crate) const ACTIVATE: &str = "Activate Leg";
+
 /// What the menu does with the plan.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlanOption {
@@ -45,7 +48,7 @@ impl PlanOption {
     /// What the option with this label does while the cursor is at `spot`. None: nothing there, or nothing yet.
     pub(crate) fn of(label: &str, spot: Option<Spot>) -> Option<Self> {
         match label {
-            "Activate Leg" => match spot? {
+            ACTIVATE => match spot? {
                 Spot::Leg(id) => Some(Self::Activate(id)),
                 Spot::Room => None,
             },

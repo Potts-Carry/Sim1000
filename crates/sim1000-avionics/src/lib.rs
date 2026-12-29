@@ -47,6 +47,7 @@ pub mod nearest_page;
 pub mod nearest_window;
 pub mod pages;
 pub mod plan_list;
+pub mod plan_view;
 pub mod plan_work;
 pub mod radios;
 mod reach;

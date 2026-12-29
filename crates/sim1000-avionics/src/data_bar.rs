@@ -18,6 +18,7 @@ use crate::dead_reckoning::Placed;
 use crate::engine_strip::{Counted, EngineStrip};
 use crate::flight_plan::FlightPlan;
 use crate::flight_plan::reckoned::Whereabouts;
+use crate::plan_view::Coming;
 use crate::setup::{DataBar, North, TimeFormat};
 use crate::temperatures::Temperatures;
 use crate::unit::{told, true_airspeed};
@@ -320,6 +321,33 @@ impl Sources<'_> {
         }
     }
 
+    /// How the aircraft comes to the point at `place` of the plan, to which the leg is still `leg_nm` long.
+    pub(crate) fn coming(&self, place: usize, leg_nm: Option<f64>) -> Coming {
+        let (plan, setup) = (&self.counted.plan, self.counted.setup);
+        let ground = plan.whereabouts(self.now, self.readings).either();
+        let there = There::of(plan, &ground, setup.units.north);
+        let navigation = plan.navigation();
+        let way = navigation.distance_to(place, ground.here());
+        let way_nm = way.filter(|way| way.is_whole).map(|way| way.nm);
+        let fuel_gal = self.left_after(there.hours(way_nm));
+        let lasts = || Some(fuel_gal? / self.flow().filter(|flow| *flow > 0.0)?);
+        let leg = navigation.plan().legs().get(place);
+        let bearing = || {
+            let to = leg?.known_end()?;
+            let true_deg = ground.at?.course_deg(to);
+            let east = ground.seen_from(setup.units.north).east.valid()?;
+            whole(Bearing(wrap_360(true_deg - east.0)))
+        };
+        Coming {
+            fuel_gal,
+            endurance: lasts().and_then(lasting),
+            enroute: there.hours(leg_nm).and_then(lasting),
+            at: self.time_after(there.hours(way_nm)),
+            format: setup.time.format,
+            bearing: bearing(),
+        }
+    }
+
     /// The gallons that remain by the totalizer.
     fn fuel(&self) -> Option<f64> {
         self.engine.totalizer.map(|[_, remains]| f64::from(remains))
@@ -337,20 +365,25 @@ impl Sources<'_> {
 
     /// The fuel at the end of the plan, which is below zero when there is not enough.
     fn left_at_the_end(&self, there: &There) -> Option<f64> {
-        let used = self.flow()? * there.hours(there.plan_nm)?;
-        Some(self.fuel()? - used)
+        self.left_after(there.hours(there.plan_nm))
+    }
+
+    /// The fuel after so many hours.
+    fn left_after(&self, hours: Option<f64>) -> Option<f64> {
+        Some(self.fuel()? - self.flow()? * hours?)
     }
 
     /// The time of day at the waypoint of the active leg.
     fn arrival(&self, there: &There) -> Says {
-        let its = self.counted.setup.time;
-        let at = || {
-            let utc = self.counted.utility.time_of_day()?.as_secs_f64();
-            let there_s = there.hours(there.leg_nm)? * HOUR_S;
-            let of_day = Duration::try_from_secs_f64((utc + there_s) % DAY_S).ok()?;
-            its.time_of_day(of_day)
-        };
-        Says::Clock(at(), its.format)
+        let at = self.time_after(there.hours(there.leg_nm));
+        Says::Clock(at, self.counted.setup.time.format)
+    }
+
+    /// The time of day after so many hours.
+    fn time_after(&self, hours: Option<f64>) -> Option<Duration> {
+        let utc = self.counted.utility.time_of_day()?.as_secs_f64();
+        let of_day = Duration::try_from_secs_f64((utc + hours? * HOUR_S) % DAY_S).ok()?;
+        self.counted.setup.time.time_of_day(of_day)
     }
 }
 
