@@ -21,7 +21,8 @@ fn found(ask: impl FnOnce(Each<'_>) -> Result<Found, NavDbError>) -> Vec<String>
 #[test]
 fn every_point_has_a_name_of_its_own() {
     let names: BTreeSet<_> = points().map(|point| point.ident.to_string()).collect();
-    assert_eq!(names.len(), FIELDS.len() + 1 + FIXES.len());
+    let own = procedures::points().count();
+    assert_eq!(names.len(), FIELDS.len() + 1 + FIXES.len() + own);
     for name in &names {
         let same = found(|each| World.named(name, HERE, 9, each));
         assert_eq!(same, std::slice::from_ref(name));
