@@ -167,3 +167,14 @@ fn stale_picture_goes_dark_unless_paused_or_advancing() {
     );
     assert_eq!(pane.news(LEFT), picture(&[3; 4]));
 }
+
+/// Nobody knows it before the windows have their screens.
+#[test]
+fn the_flight_hears_which_display_is_on_the_only_unit() {
+    let pane = Pane::new(&[Display::Flight, Display::MultiFunction]);
+    assert_eq!(pane.lone(), None);
+    pane.tell_lone(Some(Display::MultiFunction));
+    assert_eq!(pane.lone(), Some(Display::MultiFunction));
+    pane.tell_lone(None);
+    assert_eq!(pane.lone(), None);
+}

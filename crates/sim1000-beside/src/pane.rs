@@ -49,6 +49,8 @@ struct Shared {
     /// From the left.
     glasses: [Glass; 2],
     hands: Vec<Hand>,
+    /// The display on the screen of the only hardware unit.
+    lone: Option<Display>,
     is_closed: bool,
 }
 
@@ -135,6 +137,17 @@ impl Pane {
     /// The window of a display is a new one, so it gets the picture that is there once more.
     pub fn show_again(&self, which: Display) {
         self.shared().glass(which).number = None;
+    }
+
+    /// The screen of a hardware unit shows this display, and there is no other unit. None: there is none, or both.
+    pub fn tell_lone(&self, which: Option<Display>) {
+        self.shared().lone = which;
+    }
+
+    /// The display on the screen of a hardware unit that is the only one.
+    #[must_use]
+    pub fn lone(&self) -> Option<Display> {
+        self.shared().lone
     }
 
     /// Leaves what the crew did in a window.

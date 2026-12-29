@@ -91,7 +91,7 @@ impl Cabin<'_> {
         for hand in self.pane.hands() {
             beside.take(hand);
         }
-        for did in self.panels.did() {
+        for did in self.panels.did(self.pane.lone()) {
             match did {
                 Did::Moved(hand) => beside.take(hand),
                 Did::Left(display) => beside.leave(display),
