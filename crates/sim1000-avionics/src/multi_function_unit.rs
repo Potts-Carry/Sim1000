@@ -170,7 +170,7 @@ impl MultiFunctionUnit {
             self.plan.notice(&counted.plan);
         }
         if self.work_load(act, now)
-            || self.work_procedures(act, given, counted)?
+            || self.work_procedures(act, given, counted, stored.as_deref_mut())?
             || self.work_direct(act, given, counted, stored.as_deref_mut())
         {
             return Ok(());
@@ -182,7 +182,9 @@ impl MultiFunctionUnit {
         } else {
             self.work_page(act, given, counted, stored.as_deref_mut())
         };
-        went.and(self.open_stored(now, counted, stored))
+        went.and(self.open_stored(given, counted, stored.as_deref_mut()))?;
+        self.load_into_stored(given, stored);
+        Ok(())
     }
 
     /// Does on any page what the hand does there.

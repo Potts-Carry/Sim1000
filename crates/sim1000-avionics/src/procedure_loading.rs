@@ -19,6 +19,7 @@ use crate::plan_work::PlanFault;
 use crate::temperature_compensation::DestinationAir;
 use crate::waypoint::{Found, Search};
 
+mod again;
 mod choices;
 mod confirmed;
 mod minimum;
@@ -26,6 +27,7 @@ mod open;
 mod sequence;
 mod work;
 
+pub(crate) use again::again;
 pub(crate) use choices::threshold;
 pub(crate) use open::Loading;
 pub use sequence::{Sequence, SequenceLine};

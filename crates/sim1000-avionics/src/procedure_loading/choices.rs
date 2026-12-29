@@ -53,7 +53,7 @@ pub(super) struct Choices<'a> {
 
 impl Choices<'_> {
     /// Goes through all of the database.
-    fn each(
+    pub(super) fn each(
         &self,
         mut take: impl FnMut(&ProcedureHead<'_>) -> Result<(), Trouble>,
     ) -> Result<(), Trouble> {
@@ -75,6 +75,23 @@ impl Choices<'_> {
         // One that covers nothing there says nothing, and what it has left out would be missed.
         let is_told = found.is_ok_and(|found| found.left_out == 0 && (found.covered || has_some));
         is_told.then_some(()).ok_or(Trouble::Unreadable)
+    }
+
+    /// The one in the database with the key and the transition of `another`. None: it is not there.
+    pub(super) fn keyed(
+        &self,
+        another: &LoadedProcedure,
+    ) -> Result<Option<LoadedProcedure>, Trouble> {
+        let mut found = None;
+        self.each(|head| {
+            if another.key == *head.key && self.has_transition(head, another.transition) {
+                let transition = another.transition.as_ref().map(|name| name.as_str());
+                let published = LoadedProcedure::of(self.airport, head, transition);
+                found = Some(published.map_err(|_| Trouble::TooMany)?);
+            }
+            Ok(())
+        })?;
+        Ok(found)
     }
 
     /// Goes through those that are one with `titled`.

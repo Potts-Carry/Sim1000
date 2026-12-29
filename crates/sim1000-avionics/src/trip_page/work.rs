@@ -6,8 +6,9 @@
 
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
-use avionics_base::navdata::NavPoint;
+use avionics_base::navdata::{NavDb, NavPoint};
 use avionics_base::readings::UnitKind;
+use avionics_base::time::Time;
 
 use super::fields::Entered;
 use super::sensed::automatic;
@@ -18,7 +19,7 @@ use crate::engine_strip::{Counted, is_dark};
 use crate::flight_plan::{FlightPlan, Variation};
 use crate::navigation_status::Ahead;
 use crate::setup::begins_s;
-use crate::stored_plans::StoredPlans;
+use crate::stored_plans::{StoredPlans, is_fresh};
 use crate::unit::told;
 use crate::user_page::Entry as NameEntry;
 use crate::waypoint::{Confirmed, Duplicates, Found, Index, Waypoint};
@@ -71,6 +72,7 @@ struct Looked {
     named: Named,
     /// How many legs it has.
     legs: usize,
+    at: Time,
 }
 
 /// What the display remembers of the page.
@@ -94,9 +96,11 @@ pub(crate) struct Work {
 }
 
 impl Work {
-    /// The page with this title is opened, or another one, with which the cursor goes.
+    /// The page with this title is opened, or another one, with which the cursor goes. A stored plan is looked at
+    /// again then, as the database may not have been readable before.
     pub(crate) fn turn_to(&mut self, title: &str) {
         self.is_open = title == TRIP;
+        self.looked = None;
         self.leave();
     }
 
@@ -363,22 +367,29 @@ impl Work {
     }
 
     /// Looks at the stored plan that is chosen, if there is something new to it.
-    pub(crate) fn look(&mut self, counted: &Counted, stored: Option<&mut StoredPlans>) {
+    pub(crate) fn look(
+        &mut self,
+        counted: &Counted,
+        stored: Option<&mut StoredPlans>,
+        (database, now): (&dyn NavDb, Time),
+    ) {
         let place = self.plan.checked_sub(1).filter(|_| self.is_open);
         let (Some(place), Some(stored)) = (place, stored) else {
             return;
         };
         let variation = counted.setup.units.north.everywhere(counted.plan.variation);
         let of = (self.plan, self.legs, variation, stored.changes());
-        if self.looked.is_some_and(|looked| looked.of == of) {
+        let is_known = |looked: Looked| looked.of == of && is_fresh(looked.at, now);
+        if self.looked.is_some_and(is_known) {
             return;
         }
-        let plan = stored.look(place);
+        let plan = stored.look(place, database);
         let named = plan.map(|plan| ways::of_stored(plan, self.legs, variation));
         self.looked = Some(Looked {
             of,
             named: named.unwrap_or_default(),
             legs: plan.map_or(0, |plan| plan.legs().len()),
+            at: now,
         });
     }
 

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 use rows::ids::row_id;
 use sim1000_avionics::menu::{MOST_OPTIONS, Offered, options};
-use sim1000_avionics::pages::titles;
+use sim1000_avionics::pages::{Title, titles};
 
 use crate::requirements::rows;
 use crate::words::{Words, quoted};
@@ -21,7 +21,9 @@ fn every_menu_belongs_to_a_page_and_fits_its_window() {
     for menu in &menus {
         let (group, page) = (menu[0].group, menu[0].page);
         let mut titles = titles().unwrap().map(Result::unwrap);
-        assert!(titles.any(|title| title.group.name() == group && title.page == page));
+        // One of the titles of a page can have a menu of its own.
+        let has = |title: Title<'_>| [title.page, title.title].contains(&page);
+        assert!(titles.any(|title| title.group.name() == group && has(title)));
         assert!(menu.len() <= MOST_OPTIONS, "{page}");
         let same = |other: &&&[Offered<'_>]| (other[0].group, other[0].page) == (group, page);
         assert_eq!(menus.iter().filter(same).count(), 1, "{page} is torn apart");

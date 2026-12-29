@@ -1,6 +1,6 @@
 # What the page menu of the multi-function display offers, in its order.
 # rows: the requirements that say it. group, page: whose menu it is, by the names of the table of the pages;
-# a page without a line has no options. option: its label.
+# a page without a line has no options, and one of its titles can have a menu of its own. option: its label.
 # Not here: what needs equipment that no aircraft of ours has, and two options of the active flight plan that
 # the figure does not show, so that their place is not known: FPL-134 and FPL-147.
 # The place of those of the user waypoints, of the stored flight plans, of a trip and of the setup is assumed: it is the order in
@@ -59,6 +59,12 @@ FPL-153	FPL	Active Flight Plan	Create New User Waypoint
 FPL-153 PRC-025	FPL	Active Flight Plan	Remove Departure
 FPL-153 PRC-029	FPL	Active Flight Plan	Remove Arrival
 FPL-153 PRC-086	FPL	Active Flight Plan	Remove Approach
+PRC-024	FPL	Stored Flight Plan	Load Departure
+PRC-024	FPL	Stored Flight Plan	Load Arrival
+PRC-024	FPL	Stored Flight Plan	Load Approach
+PRC-025	FPL	Stored Flight Plan	Remove Departure
+PRC-029	FPL	Stored Flight Plan	Remove Arrival
+PRC-086	FPL	Stored Flight Plan	Remove Approach
 FPL-083	FPL	Flight Plan Catalog	Create New Flight Plan
 FPL-093	FPL	Flight Plan Catalog	Edit Flight Plan
 FPL-201	FPL	Flight Plan Catalog	Invert & Activate FPL?

@@ -9,7 +9,9 @@ use crate::around::Around;
 use crate::deck::{DeckError, Given};
 use crate::engine_strip::Counted;
 use crate::pages::Group;
+use crate::procedure_loading::Loading;
 use crate::softkeys::levels::{Look, Row, Softkey};
+use crate::stored_plans::StoredPlans;
 use crate::unit::Act;
 
 /// The softkeys that lead to the page of each kind: 02177-03b#fig-5-68.
@@ -45,6 +47,7 @@ impl MultiFunctionUnit {
         act: Act,
         given: Given<'_>,
         counted: &mut Counted,
+        stored: Option<&mut StoredPlans>,
     ) -> Result<bool, DeckError> {
         match act {
             Act::Procedures => self.turn_procedures(counted),
@@ -58,13 +61,15 @@ impl MultiFunctionUnit {
                 if act == Act::Clear {
                     self.clear_held = Some(given.now);
                 }
-                if let Some(kind) = self.key.work(act, &mut Around::of(given, counted)) {
+                if let Some(number) = self.key.page().and_then(Loading::stored) {
+                    self.work_loading_stored((act, number), given, counted, stored);
+                } else if let Some(kind) = self.key.work(act, &mut Around::of(given, counted)) {
                     // The plan with what is new in it: 02177-03b#fig-5-69.
                     self.go_to_first(Group::FlightPlan, given.now)?;
                     self.plan.open_loaded(kind, counted.plan.navigation());
                 }
             }
-            Act::Softkey(slot) => self.press_loading(slot, given, counted),
+            Act::Softkey(slot) => self.press_loading(slot, given, counted, stored),
             _ => return Ok(false),
         }
         Ok(true)
@@ -104,14 +109,26 @@ impl MultiFunctionUnit {
     }
 
     /// Presses a softkey of the page on which a procedure is chosen: it changes to another kind, or leaves the page.
-    fn press_loading(&mut self, slot: u8, given: Given<'_>, counted: &Counted) {
-        let is_there = self.key.page().is_some_and(|page| !page.has_list());
-        if !is_there {
+    /// The other kind is for the same plan.
+    fn press_loading(
+        &mut self,
+        slot: u8,
+        given: Given<'_>,
+        counted: &Counted,
+        stored: Option<&mut StoredPlans>,
+    ) {
+        let Some(page) = self.key.page().filter(|page| !page.has_list()) else {
             return;
-        }
+        };
+        let number = page.stored();
         let kind = KINDS.iter().find(|(its, ..)| *its == slot);
         if let Some((_, _, kind)) = kind {
-            self.key.open_loading(*kind, &counted.plan, given.database);
+            let plan = number.map_or(Some(&counted.plan), |number| {
+                stored?.opened(number).map(|plan| &*plan)
+            });
+            if let Some(plan) = plan {
+                self.key.open_loading(*kind, (plan, number), given.database);
+            }
         } else if slot == GO_BACK {
             self.key.close();
         }

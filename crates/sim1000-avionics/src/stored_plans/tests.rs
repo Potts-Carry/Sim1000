@@ -6,7 +6,7 @@ use std::boxed::Box;
 use std::format;
 use std::vec::Vec;
 
-use avionics_base::navdata::AltitudeLimit;
+use avionics_base::navdata::{AltitudeLimit, EmptyNavDb};
 use avionics_plan::{CrewAltitude, PlanRefusal};
 
 use super::*;
@@ -83,7 +83,7 @@ fn ninety_nine_plans_of_a_hundred_points_have_room() {
     assert_eq!(stored.used(), 99);
     assert_eq!(stored.on_the_shelf(98).legs.len(), 100);
     assert_eq!(stored.keep(&long), Err(StoredFault::Full));
-    let info = stored.info(98).unwrap();
+    let info = stored.info(98, &EmptyNavDb).unwrap();
     let [from, to] = info.ends.map(|end| end.unwrap());
     assert_eq!((from.as_str(), to.as_str()), ("P0", "P99"));
 }

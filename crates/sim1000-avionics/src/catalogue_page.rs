@@ -5,10 +5,12 @@
 //! Not here yet: the enroute safe altitude, the map with the chosen plan, and what comes from a card or from another
 //! device.
 
+use avionics_base::navdata::{NavDb, ProcedureKind};
+use avionics_base::time::Time;
 use avionics_plan::Here;
 
 use crate::flight_plan::FlightPlan;
-use crate::stored_plans::{PLANS, PlanInfo, PlanName, StoredFault, StoredPlans};
+use crate::stored_plans::{PLANS, PlanInfo, PlanName, StoredFault, StoredPlans, is_fresh};
 
 /// How many lines of the list the page shows, as in 02177-03b#fig-5-43.
 pub const LINES: usize = 12;
@@ -110,6 +112,7 @@ struct Seen {
     /// The number of the plan that was open.
     opened: Option<u32>,
     changes: u32,
+    at: Time,
     info: Option<PlanInfo>,
 }
 
@@ -132,6 +135,8 @@ pub(crate) struct Work {
     pub(crate) opened: Option<u32>,
     /// The page with that plan has its cursor: on the number, unless it is on the name or in the list.
     pub(crate) is_on_plan: bool,
+    /// The crew has just chosen to load a procedure of this kind into it.
+    loads: Option<ProcedureKind>,
 }
 
 /// What a softkey or an option of the menu does.
@@ -157,6 +162,16 @@ impl Work {
     /// The place of the plan that the crew has just chosen to open, once.
     pub(crate) const fn take_opens(&mut self) -> Option<usize> {
         self.opens.take()
+    }
+
+    /// The crew chooses to load a procedure of this `kind` into the plan that is open.
+    pub(crate) const fn load(&mut self, kind: ProcedureKind) {
+        self.loads = Some(kind);
+    }
+
+    /// The kind of the procedure that the crew has just chosen to load, once.
+    pub(crate) const fn take_loads(&mut self) -> Option<ProcedureKind> {
+        self.loads.take()
     }
 
     /// The plan at `place` is open now, known by this number.
@@ -190,13 +205,20 @@ impl Work {
     ///
     /// While a plan is open the cursor is on that, wherever it was stored last. Of a blank one there is nothing to
     /// tell, whatever lies at its place.
-    pub(crate) fn look(&mut self, stored: &mut StoredPlans) -> bool {
+    pub(crate) fn look(
+        &mut self,
+        stored: &mut StoredPlans,
+        database: &dyn NavDb,
+        now: Time,
+    ) -> bool {
         let opened = self.opened.and_then(|number| stored.opened_at(number));
         let is_blank = opened.is_some_and(|(_, name)| name.is_none());
         self.place = opened.map_or(self.place, |(place, _)| place);
         let (place, opened, changes) = (self.place, self.opened, stored.changes());
-        let is_known =
-            |seen: &Seen| (seen.place, seen.opened, seen.changes) == (place, opened, changes);
+        let is_known = |seen: &Seen| {
+            let is_same = (seen.place, seen.opened, seen.changes) == (place, opened, changes);
+            is_same && is_fresh(seen.at, now)
+        };
         if self.seen.as_ref().is_some_and(is_known) {
             return false;
         }
@@ -207,7 +229,8 @@ impl Work {
             place,
             opened,
             changes,
-            info: stored.info(place).filter(|_| !is_blank),
+            at: now,
+            info: stored.info(place, database).filter(|_| !is_blank),
         });
         is_lost
     }
@@ -302,8 +325,8 @@ impl Work {
         &mut self,
         stored: &mut StoredPlans,
         active: &mut FlightPlan,
-        here: Here,
-        is_on_ground: bool,
+        (here, is_on_ground): (Here, bool),
+        database: &dyn NavDb,
     ) {
         if self.fault.take().is_some() {
             return;
@@ -326,9 +349,11 @@ impl Work {
         }
         let done = match question {
             CatalogueQuestion::Activate | CatalogueQuestion::ActivateOrEdit => {
-                active.fly_stored(stored, (self.place, false), here)
+                active.fly_stored(stored, (self.place, false), here, database)
             }
-            CatalogueQuestion::Invert => active.fly_stored(stored, (self.place, true), here),
+            CatalogueQuestion::Invert => {
+                active.fly_stored(stored, (self.place, true), here, database)
+            }
             CatalogueQuestion::Copy(_) => stored.copy(self.place).map(|_| ()),
             CatalogueQuestion::Delete(_) => stored.delete(self.place),
             CatalogueQuestion::DeleteAll => {

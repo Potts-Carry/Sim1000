@@ -75,14 +75,16 @@ impl KeyWork {
         *self = Self::Procedures(Procedures::window(plan));
     }
 
-    /// Opens the page for a procedure of this kind.
+    /// Opens the page for a procedure of this kind, which goes into this `plan`. If that is a stored one it has the
+    /// `number` with which it was opened.
     pub(crate) fn open_loading(
         &mut self,
         kind: ProcedureKind,
-        plan: &FlightPlan,
+        (plan, number): (&FlightPlan, Option<u32>),
         database: &dyn NavDb,
     ) {
-        *self = Self::Procedures(Procedures::loading(kind, plan, database));
+        let page = Loading::new(kind, plan, database).into_stored(number);
+        *self = Self::Procedures(Procedures::Loading(page));
     }
 
     pub(crate) fn close(&mut self) {

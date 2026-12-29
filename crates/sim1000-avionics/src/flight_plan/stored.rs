@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! A stored flight plan in the place of the active one.
 
+use avionics_base::navdata::NavDb;
 use avionics_plan::{Here, Plan, PlanCommand, PlanLeg, PlanRefusal};
 
 use super::{EnteredTemperature, FlightPlan, LEGS, carry_out};
@@ -18,9 +19,10 @@ impl FlightPlan {
         stored: &mut StoredPlans,
         (place, is_turned): (usize, bool),
         here: Here,
+        database: &dyn NavDb,
     ) -> Result<(), StoredFault> {
         let comment = stored.name(place).map(|name| name.comment);
-        let plan = stored.take_out(place, &mut self.numbers, is_turned)?;
+        let plan = stored.take_out((place, is_turned), &mut self.numbers, database)?;
         let replaced = self.navigation.replace(plan);
         replaced.map_err(|_| StoredFault::Invalid)?;
         self.changes = self.changes.wrapping_add(1);

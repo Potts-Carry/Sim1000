@@ -20,6 +20,8 @@ pub(super) enum Fails {
     Nothing,
     /// It gives what it can read of a list, and says that it has left something out.
     PartOfLists,
+    /// It covers another part of the world, and has nothing here.
+    Elsewhere,
     Lists,
     Legs,
     All,
@@ -314,6 +316,10 @@ impl NavDb for Shared {
         each: &mut dyn FnMut(&ProcedureHead<'_>) -> ControlFlow<()>,
     ) -> Result<Found, NavDbError> {
         self.check(&[Fails::Lists, Fails::All])?;
+        if self.0.fails.get() == Fails::Elsewhere {
+            let covered = false;
+            return Ok(Found { covered, ..ALL });
+        }
         for row in self
             .0
             .rows
@@ -347,7 +353,9 @@ impl NavDb for Shared {
         self.check(&[Fails::All])?;
         let rows = self.0.rows.borrow();
         let mut rows = rows.iter();
-        let Some(row) = rows.find(|row| row.airport == ident && row.key == key) else {
+        let is_it = |row: &&Row| row.airport == ident && row.key == key;
+        let is_here = self.0.fails.get() != Fails::Elsewhere;
+        let Some(row) = rows.find(is_it).filter(|_| is_here) else {
             return Ok(false);
         };
         for (place, leg) in self.legs(row, transition).iter().enumerate() {

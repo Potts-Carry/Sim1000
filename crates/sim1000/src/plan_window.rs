@@ -257,6 +257,9 @@ fn words(window: &PlanWindow) -> Option<([String; 2], Option<Answers>)> {
             says(["Flight plan is full.", "Remove unnecessary waypoints."])
         }
         PlanWindow::Fault(PlanFault::NoFreePlace) => says(fault_words(StoredFault::Full)),
+        PlanWindow::Fault(PlanFault::NoProcedure) => {
+            says(["Procedure is no longer available.", "It has been removed."])
+        }
         PlanWindow::Fault(PlanFault::UserPointsFull) => says([
             "User waypoint list is full.",
             "Delete unnecessary waypoints.",

@@ -18,6 +18,8 @@ use crate::waypoint::{Found, Search, Waypoint};
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Loading {
     pub(super) kind: ProcedureKind,
+    /// The number with which the stored plan was opened that it is for. None: it is for the plan that is flown.
+    stored: Option<u32>,
     pub(super) cursor: Cursor,
     pub(super) search: Search,
     pub(super) airport: Option<Found>,
@@ -78,6 +80,7 @@ impl Loading {
         });
         Self {
             kind,
+            stored: None,
             cursor: Cursor::Airport,
             search: Search::whole(airport.map(|airport| airport.ident)),
             airport: airport.map(Found::alone),
@@ -90,6 +93,17 @@ impl Loading {
             has_menu: false,
             set: Set::default(),
         }
+    }
+
+    /// The same for the stored plan that was opened with this number, if there is one.
+    pub(crate) const fn into_stored(mut self, number: Option<u32>) -> Self {
+        self.stored = number;
+        self
+    }
+
+    /// For which stored plan it is. None: for the one that is flown.
+    pub(crate) const fn stored(&self) -> Option<u32> {
+        self.stored
     }
 
     /// What is chosen on it.

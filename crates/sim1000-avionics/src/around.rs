@@ -39,11 +39,14 @@ pub(crate) struct Around<'a> {
 }
 
 impl Counted {
-    /// The page on which the crew chooses a procedure for the plan that is flown.
+    /// The page on which the crew chooses a procedure. Without a minimum altitude it is for a stored plan.
     pub(crate) fn loading_page(&self, loading: &Loading, now: Time) -> LoadingPage {
         let zero_ft = self.setup.qfe.zero_ft(self.instruments.altimeter.setting());
         let its = &self.instruments;
-        let in_force = Some((&its.minimum, &its.minimum_of));
+        let in_force = loading
+            .stored()
+            .is_none()
+            .then_some((&its.minimum, &its.minimum_of));
         loading.page((&self.plan, in_force), zero_ft, is_dark(now))
     }
 }

@@ -4,7 +4,7 @@
 
 use avionics_base::time::Time;
 
-use super::stored_page::NEW_POINT;
+use super::stored_page::{NEW_POINT, loaded_by};
 use super::{MultiFunctionUnit, is_installed};
 use crate::catalogue_page::CATALOGUE;
 use crate::deck::DeckError;
@@ -61,6 +61,11 @@ impl MultiFunctionUnit {
                 self.catalogue.drop_unconfirmed();
                 self.plan.begin();
             }
+            label if self.is_stored() && self.is_catalogue() => {
+                if let Some(kind) = loaded_by(label) {
+                    self.catalogue.load(kind);
+                }
+            }
             ACTIVATE_KEY => {
                 if let Some(option) = self.activation(counted.plan.navigation()) {
                     self.shown.menu = None;
@@ -109,7 +114,13 @@ impl MultiFunctionUnit {
             (label, _) if self.trip.has(label).is_some() => KeyState::Ready,
             (label, _) if self.view.has(label) == Some(true) => KeyState::On,
             (label, _) if self.view.has(label).is_some() => KeyState::Ready,
-            (NEW_POINT, _) if self.is_stored() && self.is_catalogue() => KeyState::Ready,
+            (label, _)
+                if self.is_stored()
+                    && self.is_catalogue()
+                    && (label == NEW_POINT || loaded_by(label).is_some()) =>
+            {
+                KeyState::Ready
+            }
             (label, _) if self.is_catalogue() && self.catalogue.offers(label, false) => {
                 KeyState::Ready
             }

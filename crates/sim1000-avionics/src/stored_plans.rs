@@ -6,17 +6,25 @@
 //! copied whenever a flight may be taken back, and these are larger than it by far. So a flight that is taken back
 //! does not take them back. A step works on one of them, or looks through all places once.
 //!
-//! Not here yet: the procedures of a plan, a file that outlives the host, and the points that a new database no
-//! longer has.
+//! Of a procedure its name is stored. Its legs, what it is called and how it guides come from the database again whenever
+//! the plan is taken out.
+//!
+//! Not here yet: what the crew has changed in a procedure, which comes back as it is published, a file that outlives the
+//! host, and the points that a new database no longer has.
+
+use core::time::Duration;
 
 use avionics_base::memory::{Ident, Name};
+use avionics_base::navdata::{NavDb, ProcedureKind};
+use avionics_base::time::Time;
 use avionics_plan::{
-    Catalogue, CatalogueRefusal, MemoryShelf, NoSuchPlace, Numbers, Plan, Shelf, StoredAltitude,
-    StoredPlan, UnitNumber,
+    Catalogue, CatalogueRefusal, MemoryShelf, NoSuchPlace, Numbers, Plan, PlanRefusal, Shelf,
+    StoredAltitude, StoredPlan, UnitNumber,
 };
 
 use crate::flight_plan::{FlightPlan, LEGS, RULES, STORED_NUMBERS, Variation};
 pub use crate::plan_comment::PlanComment;
+use crate::procedure_loading::{Trouble, again};
 
 /// How many of them there can be.
 pub const PLANS: usize = 99;
@@ -52,8 +60,16 @@ impl PlanName {
 pub struct PlanInfo {
     /// Where it begins and ends, as in its [name](PlanName::ends).
     pub ends: [Option<Ident>; 2],
-    /// How long the way along its waypoints is, in nautical miles. None where the plan cannot be read.
+    /// How long the way along its waypoints is, in nautical miles. None where the plan cannot be read,
+    /// and with a gap in the way.
     pub nm: Option<f64>,
+}
+
+/// Whether what was looked up in the database at `then` still counts. The database does not tell when it fails, comes back
+/// or has another edition, so that it is asked again after a second. Basis: assumed.
+pub(crate) fn is_fresh(then: Time, now: Time) -> bool {
+    const SECOND: Duration = Duration::from_secs(1);
+    now.since(then).is_some_and(|since| since < SECOND)
 }
 
 /// Why nothing was stored or changed.
@@ -63,6 +79,22 @@ pub enum StoredFault {
     Full,
     /// There is no plan at that place, or nothing in the one that is to be stored.
     Invalid,
+    /// The database cannot be read, which has the legs of its procedures.
+    Unreadable,
+    /// The database does not have one of its procedures any more.
+    NoProcedure,
+    /// The database has more legs for its procedures now than there is room for in the plan.
+    NoRoom,
+}
+
+impl From<Trouble> for StoredFault {
+    fn from(trouble: Trouble) -> Self {
+        match trouble {
+            Trouble::Changed | Trouble::NoneThere => Self::NoProcedure,
+            Trouble::TooMany => Self::NoRoom,
+            _ => Self::Unreadable,
+        }
+    }
 }
 
 impl From<CatalogueRefusal<NoSuchPlace>> for StoredFault {
@@ -149,23 +181,58 @@ impl StoredPlans {
     }
 
     /// What there is to tell of the plan at `place`. None: there is none.
-    pub(crate) fn info(&mut self, place: usize) -> Option<PlanInfo> {
+    pub(crate) fn info(&mut self, place: usize, database: &dyn NavDb) -> Option<PlanInfo> {
         let ends = self.name(place)?.ends;
-        // Nobody keeps the numbers of its legs.
-        let mut numbers = Numbers::of(UnitNumber::ONLY);
-        let mut catalogue = Catalogue::on(&mut self.shelf, &mut self.lent);
-        let opened = catalogue.open(place, &mut self.plan, &mut numbers);
-        let way = self.plan.distance(self.plan.to_landing());
-        let nm = opened.ok().map(|()| way.nm);
+        let plan = self.look(place, database);
+        let way = plan.map(|plan| plan.distance(plan.to_landing()));
+        let nm = way.filter(|way| way.is_whole).map(|way| way.nm);
         Some(PlanInfo { ends, nm })
     }
 
     /// The plan at `place`, for whoever only looks at it.
-    pub(crate) fn look(&mut self, place: usize) -> Option<&Plan<LEGS>> {
+    pub(crate) fn look(&mut self, place: usize, database: &dyn NavDb) -> Option<&Plan<LEGS>> {
         self.name(place)?;
         // Nobody keeps the numbers of its legs.
         let mut numbers = Numbers::of(UnitNumber::ONLY);
-        self.take_out(place, &mut numbers, false).ok()
+        self.take_out((place, false), &mut numbers, database).ok()
+    }
+
+    /// Makes `plan` the one at `place`, with its procedures as the `database` has them. One that is not there any
+    /// more is left out, and then the reason comes back beside the plan.
+    fn read(
+        &mut self,
+        place: usize,
+        numbers: &mut Numbers,
+        database: &dyn NavDb,
+    ) -> Result<Option<StoredFault>, StoredFault> {
+        let mut catalogue = Catalogue::on(&mut self.shelf, &mut self.lent);
+        catalogue.open(place, &mut self.plan, numbers)?;
+        let mut lacks = None;
+        for kind in [
+            ProcedureKind::Departure,
+            ProcedureKind::Arrival,
+            ProcedureKind::Approach,
+        ] {
+            let Some(procedure) = self.lent.procedure(kind) else {
+                continue;
+            };
+            match again(procedure, database).map_err(StoredFault::from) {
+                Ok((published, legs)) => {
+                    let done = self.plan.load(published, legs.items(), numbers);
+                    done.map_err(|refusal| match refusal {
+                        PlanRefusal::Full => StoredFault::NoRoom,
+                        _ => StoredFault::Invalid,
+                    })?;
+                }
+                Err(fault @ StoredFault::NoProcedure) => {
+                    // The points that stood before a departure join the others. Without any there is nothing to do.
+                    self.plan.remove_part(kind.into()).ok();
+                    lacks = Some(fault);
+                }
+                Err(fault) => return Err(fault),
+            }
+        }
+        Ok(lacks)
     }
 
     /// The first place without a plan.
@@ -174,15 +241,16 @@ impl StoredPlans {
     }
 
     /// The plan at `place`, or what it is when it is turned round, to be flown. Its legs get these `numbers`. The
-    /// one that is stored stays as it is.
+    /// one that is stored stays as it is. One that lacks a procedure is not flown before the crew has looked at it.
     pub(crate) fn take_out(
         &mut self,
-        place: usize,
+        (place, is_turned): (usize, bool),
         numbers: &mut Numbers,
-        is_turned: bool,
+        database: &dyn NavDb,
     ) -> Result<&Plan<LEGS>, StoredFault> {
-        let mut catalogue = Catalogue::on(&mut self.shelf, &mut self.lent);
-        catalogue.open(place, &mut self.plan, numbers)?;
+        if let Some(lacks) = self.read(place, numbers, database)? {
+            return Err(lacks);
+        }
         if is_turned {
             self.plan.invert().map_err(|_| StoredFault::Invalid)?;
         }
@@ -227,11 +295,18 @@ impl StoredPlans {
     }
 
     /// Opens the plan at `place`, or a blank one where there is none, whose courses are told by this `variation`.
-    /// The number by which it is known until another one is opened.
-    pub(crate) fn open(&mut self, place: usize, variation: Variation) -> Result<u32, StoredFault> {
+    /// The number by which it is known until another one is opened, and why it lacks a procedure, if it does. It is
+    /// stored without that when it is [written](Self::write_opened) next.
+    pub(crate) fn open(
+        &mut self,
+        place: usize,
+        variation: Variation,
+        database: &dyn NavDb,
+    ) -> Result<(u32, Option<StoredFault>), StoredFault> {
         let is_there = self.name(place).is_some();
+        let mut lacks = None;
         if is_there {
-            self.take_out(place, &mut STORED_NUMBERS.clone(), false)?;
+            lacks = self.read(place, &mut STORED_NUMBERS.clone(), database)?;
         }
         let comment = self.name(place).map(|name| name.comment);
         let opened = &mut self.opened;
@@ -241,9 +316,10 @@ impl StoredPlans {
         taken.map_err(|_| StoredFault::Invalid)?;
         opened.plan.variation = variation;
         (opened.place, opened.is_there) = (place, is_there);
-        opened.written = opened.plan.changes();
+        let changes = opened.plan.changes();
+        opened.written = changes.wrapping_sub(u32::from(lacks.is_some()));
         opened.number = opened.number.wrapping_add(1);
-        Ok(opened.number)
+        Ok((opened.number, lacks))
     }
 
     /// The plan that was opened with this `number`. None: another one was opened since, or it was deleted.

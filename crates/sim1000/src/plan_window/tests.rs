@@ -424,7 +424,7 @@ fn what_is_asked_before_a_procedure_goes_names_it() {
 
 /// [2: WPT-104]
 #[test]
-fn user_waypoint_creation_faults_stand_without_answers() {
+fn faults_stand_without_answers() {
     for (fault, words) in [
         (
             PlanFault::UserPointsFull,
@@ -436,6 +436,10 @@ fn user_waypoint_creation_faults_stand_without_answers() {
         (
             PlanFault::UserPointExists,
             &["User waypoint already exists."][..],
+        ),
+        (
+            PlanFault::NoProcedure,
+            &["Procedure is no longer available.", "It has been removed."][..],
         ),
         (
             PlanFault::DatabaseUnreadable,
