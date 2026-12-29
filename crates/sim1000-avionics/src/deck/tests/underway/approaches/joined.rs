@@ -109,6 +109,94 @@ fn without_a_final_fix_an_approach_begins_before_its_end() {
     }
 }
 
+/// Behind an end that lies before the threshold the scale narrows on to that.
+///
+/// [2: PFD-290]
+#[test]
+fn without_a_final_fix_the_scale_narrows_on_behind_its_end() {
+    let points = [
+        ("BEGIN", -9.0, FixRole::Initial),
+        ("MISSED", 4.0, FixRole::MissedApproachPoint),
+    ];
+    let mut flown = Approaching::over(&points, to_36(ApproachGuidance::Lnav), 5.0);
+    flown.assert_scale(1.9, Phase::Terminal, 1.0);
+    flown.assert_scale(3.0, LNAV, f64::midpoint(1.0, two_degrees(1.0)));
+    for nm in [4.0, 4.5, 5.0] {
+        flown.assert_scale(nm, LNAV, two_degrees(5.0 - nm));
+    }
+}
+
+/// The scale is as narrow at the threshold as with a final fix. The approach begins later, and so it narrows by a
+/// mile for each mile first.
+///
+/// [2: PFD-290 limit]
+#[test]
+fn without_a_final_fix_the_scale_is_narrow_at_the_threshold_before_its_end() {
+    let toward = |before: f64| HALF[1] + (1.0 - HALF[1]) * before / 2.0;
+    for end_nm in [5.0, 5.3, 6.0] {
+        let points = [
+            ("BEGIN", -9.0, FixRole::Initial),
+            ("MISSED", end_nm, FixRole::MissedApproachPoint),
+        ];
+        for point in [Ok(Some(path_to(5.0))), Ok(None)] {
+            let mut flown = Approaching::over(&points, to_36(ApproachGuidance::Lnav), 5.0);
+            flown.database.0 = point;
+            let begins = end_nm - 2.0;
+            flown.assert_scale(begins - 0.01, Phase::Terminal, 1.0);
+            flown.assert_scale(begins + 0.01, LNAV, toward(6.99 - end_nm).max(0.98));
+            for before in [0.1, 0.05] {
+                flown.assert_scale(5.0 - before, LNAV, toward(before));
+            }
+            for behind_it in [0.0, 0.1, 0.9] {
+                flown.assert_scale(5.0 + behind_it, LNAV, HALF[1]);
+            }
+        }
+    }
+}
+
+/// Where the aircraft goes is not known, and where it is tells how wide the scale is.
+///
+/// [2: PFD-290 invalid]
+#[test]
+fn without_a_track_the_scale_goes_on_with_the_place() {
+    let mut flown = Approaching::new(ApproachGuidance::Lnav, 5.0);
+    flown.lead_to("MISSED");
+    flown.assert_scale(1.0, LNAV, two_degrees(4.0));
+    flown.flight.says.track_deg = None;
+    for nm in [2.0, 3.0, 4.0, 5.0] {
+        flown.assert_scale(nm, LNAV, two_degrees(5.0 - nm));
+    }
+}
+
+/// What it could tell stays, and what it could not is asked for once in a second.
+///
+/// [2: PFD-290 failure] [2: PFD-155 failure]
+#[test]
+fn a_database_that_cannot_tell_the_last_path_is_asked_again() {
+    let points = [
+        ("BEGIN", -9.0, FixRole::Initial),
+        ("FINAL", 0.0, FixRole::Final),
+        ("MISSED", 4.5, FixRole::MissedApproachPoint),
+    ];
+    let mut flown = Approaching::over(&points, to_36(ApproachGuidance::Lpv), 5.0);
+    let point = flown.database.0;
+    flown.database.0 = Err(NavDbError::Unreadable);
+    flown.wait(-3.0);
+    let asked = flown.database.2.get();
+    assert!((9..=11).contains(&asked), "{asked}");
+    // The threshold of the runway is known from before. The end of the approach lies elsewhere.
+    flown.database.1 = Err(NavDbError::Unreadable);
+    flown.wait(-3.0);
+    flown.lead_to("MISSED");
+    flown.assert_scale(3.0, LPV, two_degrees(2.0));
+    flown.database.0 = point;
+    flown.wait(3.0);
+    flown.assert_scale(5.0, LPV, HALF[0]);
+    let asked = flown.database.2.get();
+    flown.wait(5.0);
+    assert_eq!(flown.database.2.get(), asked);
+}
+
 /// The missed approach point lies before the threshold, or behind it.
 ///
 /// [2: PFD-290] [2: PFD-290 failure]
@@ -127,11 +215,24 @@ fn the_scale_narrows_to_the_threshold_and_not_to_the_missed_approach_point() {
         flown.database.1 = Ok(behind(4.0));
         flown.assert_scale(2.9, LNAV, two_degrees(2.1));
         flown.assert_scale(5.0, LNAV, two_degrees(0.0));
-        // Without one the runway does, once the database can be read.
+        // Without one the runway does, also where the database cannot tell the point.
+        let unknown = [
+            NavDbError::Missing,
+            NavDbError::Unreadable,
+            NavDbError::NotCovered,
+        ];
+        for point in [Ok(None)].into_iter().chain(unknown.map(Err)) {
+            let mut flown = new(to_36);
+            flown.database.0 = point;
+            flown.assert_scale(2.9, LNAV, two_degrees(2.1));
+            flown.assert_scale(5.0, LNAV, two_degrees(0.0));
+        }
+        // The threshold is there once the database can be read.
         let mut flown = new(to_36);
-        flown.database = Points(Ok(None), Err(NavDbError::Unreadable));
+        (flown.database.0, flown.database.1) = (Ok(None), Err(NavDbError::Unreadable));
         flown.assert_scale(2.0, LNAV, two_degrees(end_nm - 2.0));
         flown.database.1 = Ok(behind(5.0));
+        flown.wait(2.0);
         flown.assert_scale(2.9, LNAV, two_degrees(2.1));
         flown.assert_scale(5.0, LNAV, two_degrees(0.0));
         // Of a runway that is not there, or is not named, nobody knows the threshold.

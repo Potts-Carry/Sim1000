@@ -3,7 +3,7 @@
 //! The scale of the bar along the plan: that of the phase of the flight, or a narrower one that the crew has
 //! chosen.
 
-use avionics_base::legs::Moving;
+use avionics_base::earth::LatLon;
 
 use super::FlightPlan;
 use super::phases::{CourseScale, Phase};
@@ -39,14 +39,14 @@ impl FlightPlan {
     }
 
     /// Brings the scale to where the aircraft is.
-    pub(super) fn scale_at(&mut self, moving: &Moving) {
+    pub(super) fn scale_at(&mut self, at: LatLon) {
         let phase = self.phase.unwrap_or(Phase::Terminal);
         let on_final = self.final_course();
         let full_nm = match (phase, on_final) {
-            (Phase::Approach(_), Some((_, course))) => course.full_nm(moving.at),
+            (Phase::Approach(_), Some((_, course))) => course.full_nm(at),
             _ => self.narrowed().unwrap_or(phase.full_nm()),
         };
-        let scale = CourseScale::next(self.scale, moving.at, phase, full_nm);
+        let scale = CourseScale::next(self.scale, at, phase, full_nm);
         self.scale = self.navigation.active().map(|_| scale);
     }
 

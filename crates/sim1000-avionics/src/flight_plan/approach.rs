@@ -6,11 +6,12 @@
 //! Not here yet: a receiver that does not reach the published level, and that the scale differs with vectors
 //! to the final course, of which the guide does not say how.
 
+use core::time::Duration;
+
 use avionics_base::earth::{FEET_PER_NM, LatLon, wrap_180};
 use avionics_base::memory::Ident;
-use avionics_base::navdata::{
-    ApproachGuidance, FixRole, NavDb, NavDbError, PathPoint, ProcedureKind,
-};
+use avionics_base::navdata::{ApproachGuidance, FixRole, NavDb, PathPoint, ProcedureKind};
+use avionics_base::time::Time;
 use avionics_plan::{LegId, LoadedProcedure, ProcedureName};
 
 use super::phases::{REACH, WIDE_NM};
@@ -75,6 +76,8 @@ const ANTENNA_FT: f64 = 1_000.0;
 /// The track and the bearing to the final fix differ from the final course by so many degrees at most where
 /// the approach begins.
 const TOWARDS_DEG: f64 = 45.0;
+/// So long a database that could not tell the last path is left alone. Basis: assumed.
+const AGAIN: Duration = Duration::from_secs(1);
 
 /// How wide the scale is before the threshold and behind it. All of it in nautical miles.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -120,7 +123,7 @@ impl Beam {
 /// The line down which the approach is flown.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct FinalCourse {
-    /// The final fix, or without one the missed approach point.
+    /// The final fix, or without one the missed approach point or the threshold, whichever comes first.
     fix: LatLon,
     course_deg: f64,
     /// The way from there to the threshold.
@@ -139,9 +142,16 @@ impl FinalCourse {
         };
         let (last, figures) = find(FixRole::MissedApproachPoint)?;
         let (end, course_deg) = (last.known_end()?, figures.course_deg?);
-        let fix = find(FixRole::Final).and_then(|(leg, _)| leg.known_end());
-        let fix = fix.unwrap_or(end);
         let threshold = threshold.unwrap_or(end);
+        let fix = find(FixRole::Final).and_then(|(leg, _)| leg.known_end());
+        // At an end behind the threshold the scale would become narrow too late.
+        let first = || {
+            end.moved(
+                course_deg,
+                threshold.about(end, course_deg).along_nm.min(0.0),
+            )
+        };
+        let fix = fix.unwrap_or_else(first);
         Some(Self {
             fix,
             course_deg,
@@ -171,15 +181,64 @@ impl FinalCourse {
     }
 }
 
+/// What the database has of the last path of an approach.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct LastPath {
+    point: Option<PathPoint>,
+    /// The threshold of the runway.
+    threshold: Option<LatLon>,
+    /// When it could not tell the one or the other.
+    failed: Option<Time>,
+}
+
+impl LastPath {
+    const NONE: Self = Self {
+        point: None,
+        threshold: None,
+        failed: None,
+    };
+
+    fn ask(loaded: &LoadedProcedure, database: &dyn NavDb, now: Time) -> Self {
+        let told = database.path_point(&loaded.airport, &loaded.key);
+        let mut is_told = told.is_ok();
+        // One without a width guides nowhere.
+        let point = told
+            .ok()
+            .flatten()
+            .filter(|point| point.half_width_ft > 0.0);
+        let mut threshold = point.map(|point| point.threshold);
+        if let (None, Some(runway)) = (threshold, &loaded.runway) {
+            let told = database.airport(&loaded.airport, &mut |airport| {
+                let mut ends = airport.runways.iter().flat_map(|runway| &runway.ends);
+                threshold = ends
+                    .find(|end| *end.ident == **runway)
+                    .map(|end| end.threshold);
+            });
+            is_told = is_told && told.is_ok();
+        }
+        Self {
+            point,
+            threshold,
+            failed: (!is_told).then_some(now),
+        }
+    }
+
+    /// With what was known `before` where this one does not have it.
+    fn or(self, before: Self) -> Self {
+        Self {
+            point: self.point.or(before.point),
+            threshold: self.threshold.or(before.threshold),
+            ..self
+        }
+    }
+}
+
 /// What is kept of the approach in the plan.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct OnApproach {
     /// Which one it is, by its airport and its name.
     of: Option<(Ident, ProcedureName)>,
-    /// What the database has of its last path.
-    point: Option<PathPoint>,
-    /// The threshold of its runway, where the database has it.
-    threshold: Option<LatLon>,
+    path: LastPath,
     /// The leg to the final fix on which it has begun. It goes on there also where the bearing to the fix turns
     /// away close beside it, and with another course to that: PFD-266.
     begun: Option<LegId>,
@@ -188,8 +247,7 @@ pub(super) struct OnApproach {
 impl OnApproach {
     pub(super) const NONE: Self = Self {
         of: None,
-        point: None,
-        threshold: None,
+        path: LastPath::NONE,
         begun: None,
     };
 
@@ -199,46 +257,22 @@ impl OnApproach {
     }
 }
 
-/// What the database has of the last path of an approach, and the threshold of its runway.
-fn last_path(
-    loaded: &LoadedProcedure,
-    database: &dyn NavDb,
-) -> Result<(Option<PathPoint>, Option<LatLon>), NavDbError> {
-    let point = database.path_point(&loaded.airport, &loaded.key)?;
-    // One without a width guides nowhere.
-    let point = point.filter(|point| point.half_width_ft > 0.0);
-    let mut threshold = point.map(|point| point.threshold);
-    if let (None, Some(runway)) = (threshold, &loaded.runway) {
-        database.airport(&loaded.airport, &mut |airport| {
-            let mut ends = airport.runways.iter().flat_map(|runway| &runway.ends);
-            threshold = ends
-                .find(|end| *end.ident == **runway)
-                .map(|end| end.threshold);
-        })?;
-    }
-    Ok((point, threshold))
-}
-
 impl FlightPlan {
-    /// Takes over what the database has of the approach in the plan, once for each. While that cannot be read it
-    /// is asked again.
-    pub(super) fn follow_approach(&mut self, database: &dyn NavDb) {
+    /// Takes over what the database has of the approach in the plan, once for each. While it cannot tell all of
+    /// that it is asked again.
+    pub(super) fn follow_approach(&mut self, now: Time, database: &dyn NavDb) {
         let plan = self.navigation.plan();
         let loaded = plan.procedure(ProcedureKind::Approach);
         let of = loaded.map(|loaded| (loaded.airport, loaded.key));
-        if self.approach.of == of {
+        let before = (self.approach.of == of).then_some(self.approach.path);
+        let is_new = |failed| now.since(failed).is_some_and(|time| time < AGAIN);
+        if before.is_some_and(|path| path.failed.is_none_or(is_new)) {
             return;
         }
-        let path = loaded.map(|loaded| last_path(loaded, database));
-        self.approach = OnApproach {
-            begun: self.approach.begun,
-            ..OnApproach::NONE
-        };
-        if let Some(Ok((point, threshold))) = path {
-            self.approach.of = of;
-            self.approach.point = point;
-            self.approach.threshold = threshold;
-        }
+        let path = loaded.map(|loaded| LastPath::ask(loaded, database, now));
+        let path = path.map(|path| path.or(before.unwrap_or(LastPath::NONE)));
+        self.approach.path = path.unwrap_or(LastPath::NONE);
+        self.approach.of = of;
     }
 
     /// The level of the approach in the plan, and its final course.
@@ -248,7 +282,7 @@ impl FlightPlan {
         let level = Approach::of(loaded.guidance)?;
         // That of another one stays until the database is asked for this.
         let is_its_own = self.approach.of == Some((loaded.airport, loaded.key));
-        let kept = is_its_own.then_some(&self.approach);
+        let kept = is_its_own.then_some(&self.approach.path);
         let point = kept.and_then(|kept| kept.point.as_ref());
         let point = point.filter(|_| level.has_course_width());
         let beam = point.map_or(Beam::WITHOUT_WIDTH, Beam::of);
