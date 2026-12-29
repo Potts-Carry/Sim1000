@@ -103,6 +103,14 @@ fn the_wide_view_tells_of_each_leg_ahead() {
     let at = [two, end].map(|it| seconds(it.at));
     assert_eq!(at, [36_126.0, 36_306.0]);
     assert_eq!([two, end].map(|it| it.bearing), [Some(90); 2]);
+    // With five gallons left there is not enough for the last leg of six miles at 120 knots and 105 gallons an hour.
+    flight.deck.counted.fuel.enter(Entry::Set(5.0));
+    flight.says.fuel_flow = Some(105.0);
+    flight.step();
+    let [two, end] = flight.ahead();
+    assert!(two.fuel_gal.unwrap() > 0.0 && two.endurance.is_some());
+    assert_eq!((end.fuel_gal, end.endurance), (Some(0.0), None));
+    assert_eq!(seconds(end.enroute), 180.0);
     // From beside the course the directions to the points are not those of the legs, and count from magnetic north.
     flight.at = Some(LatLon::new(0.03, 0.03));
     flight.says.east_deg = Some(5.0);
@@ -117,7 +125,7 @@ fn the_wide_view_tells_of_each_leg_ahead() {
 fn the_keys_choose_the_view() {
     let mut flight = on_the_page();
     let legs = [None, None, Some(42), Some(60)];
-    let sums = [None, None, Some(42), Some(102)];
+    let sums = [None, None, Some(120), Some(180)];
     let level = |flight: &Flight| [5, 6, 8, 9, 11].map(|slot| flight.key(slot));
     assert_eq!(flight.key(5), ("View", None));
     assert_eq!(flight.tenths(), legs);
@@ -159,11 +167,11 @@ fn the_keys_choose_the_view() {
     assert_eq!(flight.key(5).0, "View");
 }
 
-/// Without an active leg the way is counted from where the plan begins.
+/// The sums count from where the plan begins and need no place.
 ///
 /// [2: FPL-231]
 #[test]
-fn before_the_flight_the_ways_begin_with_the_plan() {
+fn the_ways_begin_with_the_plan() {
     let mut flight = Flight::new(&[&corner]);
     flight.page(&[Act::FlightPlan]);
     let legs = [None, Some(60), Some(60), Some(60)];
@@ -171,7 +179,6 @@ fn before_the_flight_the_ways_begin_with_the_plan() {
     flight.page(&[VIEW]);
     flight.page(&[SUMS]);
     assert_eq!(flight.tenths(), [None, Some(60), Some(120), Some(180)]);
-    // That needs no place.
     flight.at = None;
     flight.step();
     assert_eq!(flight.tenths(), [None, Some(60), Some(120), Some(180)]);
@@ -201,7 +208,7 @@ fn what_is_not_known_is_dashes() {
         },
         nothing
     );
-    assert_eq!(flight.tenths()[2..], [None, None]);
+    assert_eq!(flight.tenths()[2..], [Some(120), Some(180)]);
     // It stands.
     flight.at = Some(LatLon::new(0.1, 0.03));
     flight.says.ground_kt = Some(0.0);
@@ -211,7 +218,7 @@ fn what_is_not_known_is_dashes() {
         ..nothing
     };
     assert_eq!(flight.ahead(), [still; 2]);
-    assert_eq!(flight.tenths()[2..], [Some(42), Some(102)]);
+    assert_eq!(flight.tenths()[2..], [Some(120), Some(180)]);
     // The flow is not known.
     flight.says.ground_kt = Some(120.0);
     flight.says.fuel_flow = None;

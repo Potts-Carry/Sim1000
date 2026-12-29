@@ -329,8 +329,11 @@ impl Sources<'_> {
         let navigation = plan.navigation();
         let way = navigation.distance_to(place, ground.here());
         let way_nm = way.filter(|way| way.is_whole).map(|way| way.nm);
+        // Where there is not enough there is none left, and no time that it lasts: 02177-03b#fig-5-44.
         let fuel_gal = self.left_after(there.hours(way_nm));
-        let lasts = || Some(fuel_gal? / self.flow().filter(|flow| *flow > 0.0)?);
+        let fuel_gal = fuel_gal.map(|left| left.max(0.0));
+        let is_there = |amount: &f64| *amount > 0.0;
+        let lasts = || Some(fuel_gal.filter(is_there)? / self.flow().filter(is_there)?);
         let leg = navigation.plan().legs().get(place);
         let bearing = || {
             let to = leg?.known_end()?;

@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! How the page with the active flight plan shows it: narrow or wide, and with the length of each leg or with the
-//! way to each point.
+//! How the page with the active flight plan shows it: narrow or wide, and with the length of each leg or with that
+//! of the plan as far as each point.
 
 use core::time::Duration;
-
-use avionics_plan::Here;
 
 use crate::data_bar::Sources;
 use crate::dead_reckoning::Placed;
@@ -24,14 +22,14 @@ const SUMS: &str = "CUM";
 pub struct PlanView {
     /// It has fuel, times and bearings too.
     pub is_wide: bool,
-    /// The distances are those from the aircraft, or from the beginning of the plan while none of it is flown.
+    /// The distances are those from the beginning of the plan.
     pub adds_up: bool,
 }
 
 /// How the aircraft comes to a point of the plan, if it goes on as it does now. What is not known is not there.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Coming {
-    /// The gallons that are left there, below zero when there are not enough.
+    /// The gallons that are left there, and none when there are not enough.
     pub fuel_gal: Option<f64>,
     /// How long they last from there on.
     pub endurance: Option<Duration>,
@@ -93,23 +91,18 @@ impl PlanView {
                 .is_wide
                 .then(|| here.map(|_| sources.coming(place, leg_nm)));
             if self.adds_up {
-                point.distance_nm = way_to(sources, place, here);
+                point.distance_nm = way_to(sources, place);
             }
         }
         self.is_wide.then_some(columns)
     }
 }
 
-/// The whole way to the point at `place` of the plan, unless a part of it is not known.
-fn way_to(sources: &Sources<'_>, place: usize, here: Placed<Here>) -> Option<Placed<f64>> {
-    let navigation = sources.counted.plan.navigation();
-    let whole = |way: Option<avionics_plan::Distance>| way.filter(|way| way.is_whole);
-    if navigation.active().is_some() {
-        let way = here.map(|here| whole(navigation.distance_to(place, here)));
-        return way.map(|way| way.map(|way| way.nm)).transpose();
-    }
-    let all = navigation.plan().distance(0..place.saturating_add(1));
-    whole(Some(all)).map(|way| Placed::Measured(way.nm))
+/// The length of the plan as far as the point at `place`, unless a part of it is not known.
+fn way_to(sources: &Sources<'_>, place: usize) -> Option<Placed<f64>> {
+    let plan = sources.counted.plan.navigation().plan();
+    let way = plan.distance(0..place.saturating_add(1));
+    way.is_whole.then_some(Placed::Measured(way.nm))
 }
 
 #[cfg(test)]
