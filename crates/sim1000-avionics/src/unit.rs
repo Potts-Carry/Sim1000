@@ -37,6 +37,7 @@ use crate::selected_altitude::{Alerter, LARGE, SMALL};
 use crate::softkeys::levels::Levels;
 use crate::softkeys::{Display, NORMAL, SoftkeysError};
 use crate::speed_references::References;
+use crate::transition_alert;
 use crate::transponder::{self, Panel};
 use crate::tuning::{self, Tuning};
 use crate::voices::Saying;
@@ -119,6 +120,7 @@ pub struct FlightUnit {
     pressure: PressureUnit,
     /// The deck lends it for each step.
     altimeter: Altimeter,
+    transition: transition_alert::Watch,
     alerts: Alerts,
     /// What the crew does with the flight plan. Its cursor is on for as long as its window is open.
     plan: PlanWork,
@@ -152,6 +154,7 @@ impl FlightUnit {
             levels: Levels::new(Display::Flight, NORMAL, now),
             pressure: PressureUnit::Inches,
             altimeter,
+            transition: transition_alert::Watch::default(),
             alerts: Alerts::default(),
             plan: PlanWork::default(),
             direct: DirectTo::default(),
@@ -267,7 +270,7 @@ impl FlightUnit {
         self.crew.follow(alerts);
         self.shown.crew = self.crew.window(alerts, is_dark(now));
         let was_unusual = self.shown.is_unusual;
-        self.read(now, readings, &counted.plan, counted.setup.units.north);
+        self.read(now, readings, &counted.plan, &counted.setup);
         if self.shown.is_unusual && !was_unusual {
             self.close_windows();
             self.levels.close(now);
@@ -406,6 +409,7 @@ impl FlightUnit {
     pub(crate) fn new_flight(&mut self) {
         self.references.minimum.new_flight();
         self.selected.new_flight();
+        self.transition.new_flight();
         self.shown.settings.minimum = self.references.minimum.shown();
         self.shown.selected_altitude = self.selected.shown(Time::START);
     }

@@ -58,7 +58,8 @@ pub enum Marker {
     Inner,
 }
 
-/// What the crew sets in the window of the references, apart from the timer.
+/// What the crew sets in the window of the references, apart from the timer, and what the altimeter says of
+/// its own setting.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Settings {
     /// The speeds that it refers to, as `speed_references::OF_THE_172S` lists them.
@@ -67,6 +68,8 @@ pub struct Settings {
     pub minimum: Option<MinimumAltitude>,
     /// The identification of the flight.
     pub flight_id: FlightId,
+    /// The altimeter setting flashes, and this is the half in which it is not there.
+    pub is_altimeter_dark: bool,
 }
 
 /// The air outside.

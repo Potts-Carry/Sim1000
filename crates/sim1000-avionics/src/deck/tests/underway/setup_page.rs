@@ -4,29 +4,25 @@
 
 use super::*;
 use crate::multi_function_display::MultiFunctionDisplay;
-use crate::setup::{North, PositionFormat, Setup, TemperatureUnit, TimeFormat, TimeSetting, Units};
+use crate::setup::{PositionFormat, Setup, TemperatureUnit};
 use crate::setup_page::{Field, Part, SetupPage};
 use crate::softkeys::levels::Look;
 
 mod north;
 mod time;
+mod transition;
 
 /// The softkeys of the pages, by their slots.
 const FIRST_PAGE: u8 = 6;
 const SECOND_PAGE: u8 = 7;
 const DEFAULTS: u8 = 10;
 
-pub(super) const FAHRENHEIT: Setup = Setup {
-    units: Units {
-        north: North::Magnetic,
-        temperature: TemperatureUnit::Fahrenheit,
-        position: PositionFormat::Minutes,
-    },
-    time: TimeSetting {
-        format: TimeFormat::Utc,
-        offset_min: 0,
-    },
-};
+/// The setup as it is at first, but for the unit of the temperatures.
+pub(super) fn fahrenheit() -> Setup {
+    let mut setup = Setup::default();
+    setup.units.temperature = TemperatureUnit::Fahrenheit;
+    setup
+}
 
 impl Flight {
     /// Does this on the multi-function display.
@@ -151,11 +147,11 @@ fn the_page_goes_back_to_what_was_set_at_first_when_the_crew_says_so() {
     let by_menu = [Act::Menu, Act::Enter];
     for ask in [&by_softkey[..], &by_menu] {
         let mut flight = opened();
-        flight.deck.take_setup(FAHRENHEIT);
+        flight.deck.take_setup(fahrenheit());
         flight.set_up(ask);
         // `OK` is highlighted, and nothing has changed yet.
         assert_eq!(flight.setup_page().restores, Some(true));
-        assert_eq!(*flight.deck.setup(), FAHRENHEIT);
+        assert_eq!(*flight.deck.setup(), fahrenheit());
         for no in [
             &[Act::SmallFms(1), Act::Enter][..],
             &[Act::Clear],
@@ -163,19 +159,19 @@ fn the_page_goes_back_to_what_was_set_at_first_when_the_crew_says_so() {
         ] {
             flight.set_up(no);
             assert_eq!(flight.setup_page().restores, None, "{no:?}");
-            assert_eq!(*flight.deck.setup(), FAHRENHEIT, "{no:?}");
+            assert_eq!(*flight.deck.setup(), fahrenheit(), "{no:?}");
             flight.set_up(ask);
         }
         flight.set_up(&[Act::LargeFms(1), Act::LargeFms(-1), Act::Enter]);
         assert_eq!(*flight.deck.setup(), Setup::default());
         assert_eq!(flight.setup_page().restores, None);
         // The other page asks too, and sets nothing of this one back.
-        flight.deck.take_setup(FAHRENHEIT);
+        flight.deck.take_setup(fahrenheit());
         flight.set_up(&[Act::Softkey(SECOND_PAGE)]);
         flight.set_up(ask);
         assert_eq!(flight.setup_page().restores, Some(true));
         flight.set_up(&[Act::Enter]);
-        assert_eq!(*flight.deck.setup(), FAHRENHEIT);
+        assert_eq!(*flight.deck.setup(), fahrenheit());
         // The question goes with its page.
         flight.set_up(ask);
         flight.set_up(&[Act::Softkey(FIRST_PAGE)]);

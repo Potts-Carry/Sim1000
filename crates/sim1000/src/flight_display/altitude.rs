@@ -66,7 +66,8 @@ pub(super) struct Shown {
     marker: Option<Marker>,
     vertical_speed: Reading<FeetPerMinute>,
     /// These go at an unusual attitude.
-    setting: Option<AltimeterSetting>,
+    /// With the word whether it is dark, because it flashes.
+    setting: Option<(AltimeterSetting, bool)>,
     selected: Option<SelectedAltitude>,
     glideslope: Option<Glideslope>,
     minimum: Option<MinimumAltitude>,
@@ -81,7 +82,7 @@ impl Shown {
             has_other_unit: display.has_other_unit,
             marker: display.marker,
             vertical_speed: display.vertical_speed,
-            setting: stays.then_some(display.altimeter),
+            setting: stays.then_some((display.altimeter, display.settings.is_altimeter_dark)),
             selected: stays.then_some(display.selected_altitude),
             glideslope: display.glideslope.filter(|_| stays),
             minimum: display.settings.minimum.filter(|_| stays),
@@ -221,10 +222,14 @@ fn parts(value: f32) -> (String, String) {
     }
 }
 
-/// The altimeter setting in its box, in the unit in which it was chosen.
-fn setting(canvas: &mut Canvas<'_>, setting: AltimeterSetting) {
+/// The altimeter setting in its box, in the unit in which it was chosen. That its figures flash and not the box
+/// is assumed.
+fn setting(canvas: &mut Canvas<'_>, (setting, is_dark): (AltimeterSetting, bool)) {
     let corners = plate(SETTING, Outer::Right, ROUND, [false, true]);
     canvas.polygon(&corners, BOX);
+    if is_dark {
+        return;
+    }
     let (figure, unit) = match setting {
         AltimeterSetting::Standard => {
             // Assumed: as high as the letters of the unit above. No figure has been measured.

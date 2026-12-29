@@ -242,7 +242,7 @@ impl MultiFunctionUnit {
         &mut self,
         clicks: i8,
         given: Given<'_>,
-        counted: &Counted,
+        counted: &mut Counted,
     ) -> Result<(), DeckError> {
         match &mut self.cursor {
             Some(cursor) if self.shown.menu.is_none() => {
@@ -254,7 +254,7 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             _ if self.setup.has_cursor() && self.shown.menu.is_none() => {
-                self.setup.small(clicks, &counted.setup);
+                self.setup.small(clicks, &mut counted.setup);
                 Ok(())
             }
             _ if self.waypoints.has_cursor() && self.shown.menu.is_none() => {

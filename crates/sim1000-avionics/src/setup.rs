@@ -6,15 +6,16 @@
 //! to the next one. That it outlives a loss of power is assumed: the guide says only that it can be saved
 //! under the name of a crew.
 //!
-//! Not here yet: the grids among the formats of a position, the alerts at the transition altitude, the scale of
-//! the course from the satellites, the altimeter that shows heights above a field, and everything on the second
-//! page.
+//! Not here yet: the grids among the formats of a position, the scale of the course from the satellites, the
+//! altimeter that shows heights above a field, and everything on the second page.
 
 mod north;
 mod time;
+mod transition;
 
 pub use north::North;
 pub use time::{TimeFormat, TimeSetting};
+pub use transition::{Transition, TransitionAlert};
 
 /// The unit of the temperatures on the flight display. Those of the engine have their own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -54,4 +55,6 @@ pub struct Setup {
     pub units: Units,
     /// How the time of day is told.
     pub time: TimeSetting,
+    /// Where the altimeter setting flashes.
+    pub transition: Transition,
 }

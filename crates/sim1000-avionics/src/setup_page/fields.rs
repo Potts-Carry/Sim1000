@@ -3,7 +3,9 @@
 //! The fields in which the crew sets something, and what the knob does in each.
 
 use super::entry::{Entry, Shape};
-use crate::setup::{North, PositionFormat, Setup, TemperatureUnit, TimeFormat, TimeSetting, Units};
+use crate::setup::{
+    North, PositionFormat, Setup, TemperatureUnit, TimeFormat, TimeSetting, Transition, Units,
+};
 
 /// Where the cursor can stand, in the order of the large ring: down each column of boxes, from the left.
 /// Basis of the order: assumed.
@@ -20,14 +22,26 @@ pub enum Field {
     Temperature,
     /// How a position is written.
     Position,
+    /// Whether the altimeter setting flashes at the transition altitude.
+    AltitudeAlert,
+    /// That altitude, in feet.
+    TransitionAltitude,
+    /// Whether it flashes at the transition level.
+    LevelAlert,
+    /// That flight level.
+    TransitionLevel,
 }
 
-const FIELDS: [Field; 5] = [
+const FIELDS: [Field; 9] = [
     Field::TimeFormat,
     Field::TimeOffset,
     Field::Angle,
     Field::Temperature,
     Field::Position,
+    Field::AltitudeAlert,
+    Field::TransitionAltitude,
+    Field::LevelAlert,
+    Field::TransitionLevel,
 ];
 
 const TIMES: [TimeFormat; 3] = [
@@ -44,6 +58,18 @@ const OFFSET: Shape = Shape {
     has_sign: true,
     largest: &[1, 9, 5, 9],
 };
+/// An altitude in feet, and a flight level.
+const ALTITUDE: Shape = Shape {
+    has_sign: false,
+    largest: &[5, 9, 9, 9, 9],
+};
+const LEVEL: Shape = Shape {
+    has_sign: false,
+    largest: &[5, 9, 9],
+};
+/// The highest of each, as high as an altitude can be selected. Basis: assumed.
+const HIGHEST_FT: u16 = 50_000;
+const HIGHEST_LEVEL: u16 = 500;
 
 /// So many clicks on from `is` among `all`, and not beyond the first and the last. Basis of the ends: assumed,
 /// as on the page with the timers.
@@ -54,12 +80,20 @@ fn moved<T: Copy + PartialEq>(all: &[T], is: T, clicks: i8) -> T {
     all.get(to).copied().unwrap_or(is)
 }
 
+/// Sets `it` to this number, if that is not above the `highest`.
+fn set(it: &mut u16, number: i32, highest: u16) -> bool {
+    let number = u16::try_from(number).ok();
+    let number = number.filter(|number| *number <= highest);
+    *it = number.unwrap_or(*it);
+    number.is_some()
+}
+
 impl Field {
     /// Whether the cursor can go there while this is set.
     fn is_open(self, setup: &Setup) -> bool {
         match self {
             Self::TimeOffset => setup.time.format != TimeFormat::Utc,
-            Self::TimeFormat | Self::Angle | Self::Temperature | Self::Position => true,
+            _ => true,
         }
     }
 
@@ -96,17 +130,28 @@ impl Field {
         }
     }
 
+    /// Whether something is switched here, which the small ring does at once.
+    pub(super) const fn is_switch(self) -> bool {
+        matches!(self, Self::AltitudeAlert | Self::LevelAlert)
+    }
+
     /// Chooses in this field what lies so many clicks further. A number is entered instead.
     pub(super) fn turn(self, setup: &mut Setup, clicks: i8) {
-        let Setup { units, time } = setup;
+        let Setup {
+            units,
+            time,
+            transition,
+        } = setup;
         match self {
             Self::TimeFormat => time.format = moved(&TIMES, time.format, clicks),
-            Self::TimeOffset => {}
             Self::Angle => units.north = moved(&NORTHS, units.north, clicks),
             Self::Temperature => {
                 units.temperature = moved(&TEMPERATURES, units.temperature, clicks)
             }
             Self::Position => units.position = moved(&POSITIONS, units.position, clicks),
+            Self::AltitudeAlert => transition.altitude.is_on = clicks > 0,
+            Self::LevelAlert => transition.level.is_on = clicks > 0,
+            Self::TimeOffset | Self::TransitionAltitude | Self::TransitionLevel => {}
         }
     }
 
@@ -120,6 +165,7 @@ impl Field {
                     position,
                 },
             time: TimeSetting { format, offset_min },
+            transition: Transition { altitude, level },
         } = *chosen;
         match self {
             Self::TimeFormat => to.time.format = format,
@@ -127,6 +173,10 @@ impl Field {
             Self::Angle => to.units.north = north,
             Self::Temperature => to.units.temperature = temperature,
             Self::Position => to.units.position = position,
+            Self::AltitudeAlert => to.transition.altitude.is_on = altitude.is_on,
+            Self::TransitionAltitude => to.transition.altitude.at = altitude.at,
+            Self::LevelAlert => to.transition.level.is_on = level.is_on,
+            Self::TransitionLevel => to.transition.level.at = level.at,
         }
     }
 
@@ -139,7 +189,15 @@ impl Field {
                 let figures = figures.saturating_add(minutes % 60);
                 Some(Entry::of(Some(figures), OFFSET))
             }
-            Self::TimeFormat | Self::Angle | Self::Temperature | Self::Position => None,
+            Self::TransitionAltitude => {
+                let its = i32::from(setup.transition.altitude.at);
+                Some(Entry::of(Some(its), ALTITUDE))
+            }
+            Self::TransitionLevel => {
+                let its = i32::from(setup.transition.level.at);
+                Some(Entry::of(Some(its), LEVEL))
+            }
+            _ => None,
         }
     }
 
@@ -153,7 +211,9 @@ impl Field {
                 setup.time.offset_min = minutes.unwrap_or(setup.time.offset_min);
                 minutes.is_some()
             }
-            Self::TimeFormat | Self::Angle | Self::Temperature | Self::Position => false,
+            Self::TransitionAltitude => set(&mut setup.transition.altitude.at, number, HIGHEST_FT),
+            Self::TransitionLevel => set(&mut setup.transition.level.at, number, HIGHEST_LEVEL),
+            _ => false,
         }
     }
 }

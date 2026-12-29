@@ -13,7 +13,9 @@ use sim1000_avionics::setup_page::{Cursor, Moment};
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
 
+use super::pen::Line;
 use super::*;
+use crate::colours::{BLACK, CYAN, GREEN, LABEL, WHITE};
 use crate::seen::{Seen, areas, right, texts};
 
 fn page() -> SetupPage {
@@ -46,12 +48,11 @@ fn told(page: SetupPage) -> Vec<Vec<Seen>> {
 
 /// Everything in the line of this number of a box, from the left, and which of it can be changed.
 fn line(seen: &[Seen], whole: &Box, number: u8) -> (String, String) {
-    let left = left_of(whole);
-    let y = whole.ends[0] + FIRST + PITCH * f32::from(number);
+    let Line { left, y, .. } = whole.line(number);
     let of = |colours: &[_]| {
         let all = colours.iter().flat_map(|colour| texts(seen, *colour));
         let mut all: Vec<_> = all
-            .filter(|(_, at)| (left..left + WIDE).contains(&at[0]) && (at[1] - y).abs() < 3.0)
+            .filter(|(_, at)| (left..left + pen::WIDE).contains(&at[0]) && (at[1] - y).abs() < 3.0)
             .collect();
         all.sort_by(|(_, a), (_, b)| a[0].total_cmp(&b[0]));
         all.into_iter().map(|(word, _)| word).collect::<String>()
@@ -82,6 +83,13 @@ fn each_line_has_its_label_and_its_value_and_only_what_can_be_changed_is_cyan() 
         ("Time FormatUTC", "UTC"),
         ("Time Offset--:--", ""),
     ];
+    let transition = [
+        ("OnAltitude18000FT", "On18000FT"),
+        ("OnLevelFL180", "OnFL180"),
+    ];
+    for (number, (all, cyan)) in (0..).zip(transition) {
+        assert_eq!(line(&seen, &TRANSITION, number), (all.into(), cyan.into()));
+    }
     for (number, (all, cyan)) in (0..).zip(time) {
         assert_eq!(line(&seen, &TIME, number), (all.into(), cyan.into()));
     }
@@ -99,7 +107,14 @@ fn each_line_has_its_label_and_its_value_and_only_what_can_be_changed_is_cyan() 
         .into_iter()
         .map(|(word, _)| word)
         .collect();
-    for whole in [&TIME, &UNITS, &FLIGHT_DIRECTOR, &DATA_BAR, &COM] {
+    for whole in [
+        &TIME,
+        &UNITS,
+        &TRANSITION,
+        &FLIGHT_DIRECTOR,
+        &DATA_BAR,
+        &COM,
+    ] {
         assert!(names.contains(&whole.name.to_owned()), "{}", whole.name);
     }
 }
@@ -191,6 +206,28 @@ fn it_has_lines_for_a_date_and_a_time_that_nobody_tells() {
     assert_eq!(said, ["Date__-___-__", "Time__:__:__UTC"]);
 }
 
+/// The arrow to the side to which a switch can be turned is green.
+#[test]
+fn a_switch_has_a_green_arrow_to_its_other_side() {
+    let mut shown = page();
+    shown.setup.transition.level.is_on = false;
+    shown.setup.transition.level.at = 65;
+    let seen = told(shown).remove(0);
+    assert_eq!(line(&seen, &TRANSITION, 1).1, "OffFL065");
+    let green = areas(&seen, GREEN);
+    let [on, off] = [0, 1].map(|number| TRANSITION.line(number));
+    let tips = green.iter().map(|corners| corners[1]);
+    let tips: Vec<_> = tips.map(|[x, y]| (x - on.left, y)).collect();
+    let [(left, above), (right, below)] = tips[..] else {
+        panic!("{tips:?}");
+    };
+    // Measured, the second one beside the same word in the box for heights above a field, where the letters are
+    // a little wider.
+    assert!((left - 8.3).abs() < 1.0 && (above - on.y).abs() < 0.1);
+    assert!((right - 63.4).abs() < 3.5, "{right}");
+    assert!((below - off.y).abs() < 0.1);
+}
+
 /// The first page after these acts on a deck that has just been switched on, with the cursor bright.
 fn worked(acts: &[Act]) -> Vec<Seen> {
     let open = [Act::LargeFms(3), Act::SmallFms(3), Act::PushFms];
@@ -241,6 +278,14 @@ fn a_number_is_entered_one_figure_after_the_other() {
     let seen = worked(&acts);
     assert_eq!(line(&seen, &TIME, 3).0, "Time Offset-05:30");
     assert_eq!(lit(&seen), "-05:30");
+}
+
+#[test]
+fn a_flight_level_keeps_its_letters_while_it_is_entered() {
+    let level = [Act::LargeFms(7), Act::SmallFms(1), Act::LargeFms(2)];
+    let seen = worked(&level);
+    assert_eq!(line(&seen, &TRANSITION, 1).0, "OnLevelFL280");
+    assert_eq!(lit(&seen), "0");
 }
 
 /// [2: SYS-310]

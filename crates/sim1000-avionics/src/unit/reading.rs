@@ -8,21 +8,23 @@ use avionics_base::time::Time;
 use super::FlightUnit;
 use super::readout::{altitude, first, marker, true_airspeed};
 use crate::dead_reckoning::Placed;
+use crate::engine_strip::is_dark;
 use crate::flight_plan::FlightPlan;
 use crate::glideslope;
-use crate::setup::North;
+use crate::setup::{North, Setup};
 use crate::temperatures::Temperatures;
+use crate::transition_alert::Height;
 use crate::unusual_attitude;
 use crate::wind_box::Flown;
 
 impl FlightUnit {
-    /// Reads them, and shows the directions among them from this `north`.
+    /// Reads them, and shows them as the crew has set it up.
     pub(super) fn read(
         &mut self,
         now: Time,
         readings: &Readings<'_>,
         plan: &FlightPlan,
-        north: North,
+        setup: &Setup,
     ) {
         let shown = &mut self.shown;
         shown.attitude = first(readings.attitude, UnitKind::Attitude, now);
@@ -32,6 +34,14 @@ impl FlightUnit {
         shown.vertical_speed = air.vertical_speed;
         // By the setting as it was made: the one that is shown is rounded to the unit that is chosen.
         shown.altitude = altitude(air.pressure_altitude, self.altimeter.setting());
+        let height = shown.altitude.valid().zip(air.pressure_altitude.valid());
+        let height = height.map(|(altitude, pressure)| Height {
+            altitude_ft: altitude.0,
+            pressure_ft: pressure.0,
+        });
+        let setting = self.altimeter.setting();
+        self.transition.step(height, setting, setup.transition);
+        shown.settings.is_altimeter_dark = self.transition.flashes() && is_dark(now);
         shown.true_airspeed = true_airspeed(&air);
         shown.outside.temperatures = Temperatures::of(&air);
         self.selected.step(now, shown.altitude.valid());
@@ -44,7 +54,7 @@ impl FlightUnit {
         shown.settings.minimum = minimum.shown();
         shown.marker = marker(readings, now);
         shown.transponder = self.transponder.shown();
-        self.read_directions(now, readings, plan, north);
+        self.read_directions(now, readings, plan, setup.units.north);
     }
 
     fn read_directions(

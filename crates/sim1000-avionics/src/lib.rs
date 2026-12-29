@@ -54,6 +54,7 @@ pub mod system_messages;
 pub mod temperature_compensation;
 pub mod temperatures;
 pub mod totalizer;
+mod transition_alert;
 pub mod transponder;
 pub mod tuning;
 pub mod unit;

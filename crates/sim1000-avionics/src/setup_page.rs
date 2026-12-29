@@ -179,12 +179,17 @@ impl Work {
         }
     }
 
-    /// Turns the small ring: it chooses what is to stand in the field, or the figure at the cursor.
-    pub(crate) fn small(&mut self, clicks: i8, setup: &Setup) {
+    /// Turns the small ring: it chooses what is to stand in the field, or the figure at the cursor. What is
+    /// switched there changes at once.
+    pub(crate) fn small(&mut self, clicks: i8, setup: &mut Setup) {
         if self.answer(clicks) || clicks == 0 {
             return;
         }
         if let Some((field, chosen)) = &mut self.cursor {
+            if field.is_switch() {
+                field.turn(setup, clicks);
+                return;
+            }
             *chosen = match (*chosen, field.entry(setup)) {
                 (Chosen::Entry(mut entry), _) | (_, Some(mut entry)) => {
                     entry.turn(clicks);
