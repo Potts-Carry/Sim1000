@@ -216,3 +216,23 @@ fn an_entry_that_cannot_be_read_is_told() {
     crew.work(&[Act::SmallFms(-1)]);
     assert_eq!(crew.at().0, "TO");
 }
+
+/// Two other navaids have the name of the one that the database no longer has. The list was made before that.
+#[test]
+fn a_waypoint_that_is_gone_is_not_told_as_a_namesake() {
+    let mut crew = Crew::new(&[]);
+    // The other beacon is so near that it stands in the list too.
+    let far = crew.world.navaids.last_mut().unwrap();
+    assert_eq!((&*far.0.ident, far.0.kind), ("TO", PointKind::Ndb));
+    far.0.at = LatLon::new(2.0, 0.0);
+    crew.open_nearest(2);
+    let before = crew.selected().waypoint;
+    crew.work(&[Act::PushFms, Act::LargeFms(1)]);
+    assert_ne!(crew.selected().waypoint.at, before.at);
+    crew.world.navaids.retain(|navaid| navaid.0.at != before.at);
+    crew.work(&[Act::LargeFms(-1)]);
+    assert_eq!(crew.at().0, "TO");
+    let waypoint = crew.selected().waypoint;
+    assert_eq!((waypoint.kind, waypoint.at), (before.kind, before.at));
+    assert_eq!((before.khz(), waypoint.khz()), (Some(521), None));
+}

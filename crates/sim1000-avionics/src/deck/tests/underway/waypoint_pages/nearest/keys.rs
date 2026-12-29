@@ -104,3 +104,22 @@ fn a_softkey_and_an_option_of_the_menu_put_the_cursor_in_the_same_box() {
         assert_eq!(crew.display().menu, None);
     }
 }
+
+/// Where the list has gone on, the line at the cursor is another one than its place in sight.
+///
+/// [2: CNS-062 limit]
+#[test]
+fn of_a_list_that_has_gone_on_the_frequency_at_the_cursor_is_loaded() {
+    let mut crew = Crew::new(&[]);
+    crew.world.fields[0].frequencies = frequencies(7);
+    crew.open_nearest(AIRPORTS);
+    crew.work(&[FREQ]);
+    for (clicks, place) in [(5, 5), (-2, 3)] {
+        crew.work(&[Act::LargeFms(clicks), Act::Enter]);
+        assert!(crew.its().above > 0);
+        let khz = 118_000 + 25 * place;
+        assert_eq!(crew.display().load.unwrap().khz, khz, "{place}");
+        crew.work(&[Act::Clear]);
+        assert_eq!(crew.at().1, Some(Place::Frequency(place as usize)));
+    }
+}

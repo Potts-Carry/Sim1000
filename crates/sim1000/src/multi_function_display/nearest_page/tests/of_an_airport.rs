@@ -226,3 +226,27 @@ fn the_cursor_goes_to_each_box() {
         assert_eq!(lit(true), []);
     }
 }
+
+/// Where the lists have gone on, the arrow and the cursor stand at the same waypoint and line as before.
+#[test]
+fn in_lists_that_have_gone_on_the_marks_go_with_their_lines() {
+    let page = |cursor| {
+        let mut page = with(|facts| facts.above = 1);
+        (page.list.above, page.list.selected) = (3, 5);
+        page.cursor = Some(cursor);
+        page
+    };
+    let black = |cursor| -> Vec<_> {
+        let words = words(page(cursor), BLACK).into_iter();
+        words.map(|(word, _)| word).collect()
+    };
+    // The third of those in sight.
+    assert_eq!(black(Cursor::Waypoint), ["KTOP"]);
+    // The first and the third line that are in sight are the second and the fourth of the list.
+    assert_eq!(black(Cursor::Frequency(1)), ["123.675"]);
+    assert_eq!(black(Cursor::Frequency(3)), ["122.800"]);
+    let arrow = areas(&seen(page(Cursor::Runway)), WHITE);
+    let of_the_third = FIRST + PITCH * 2.0;
+    let is_there = |all: &Vec<At>| all.iter().any(|[_, y]| (y - of_the_third).abs() < 0.1);
+    assert!(arrow.iter().any(is_there), "{arrow:?}");
+}
