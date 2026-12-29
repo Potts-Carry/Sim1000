@@ -114,8 +114,10 @@ fn a_named_screen_goes_to_its_display_also_from_the_other_one() {
     let (main, a, b) = (('m', LAPTOP), ('a', unit(-1024)), ('b', unit(3024)));
     let mut keeper = keeper([0, 3], None);
     assert_eq!(given(&mut keeper, &[main, a], BOTH), Some(vec!['a', 'm']));
-    let both = given(&mut keeper, &[main, b, a], BOTH);
-    assert_eq!(both, Some(vec!['b', 'a']));
+    for _ in 0..2 {
+        let both = given(&mut keeper, &[main, b, a], BOTH);
+        assert_eq!(both, Some(vec!['b', 'a']));
+    }
 }
 
 /// Its keys go on to work the display that it has, whichever of the two units is gone.
@@ -135,6 +137,22 @@ fn the_unit_that_is_left_keeps_its_display() {
         ] {
             assert_eq!(given(&mut keeper, &all, BOTH), want, "{lone:?}");
         }
+    }
+}
+
+/// The one that stands for another is known by what it is itself.
+#[test]
+fn a_unit_in_the_place_of_a_broken_one_keeps_its_display_too() {
+    let (main, a, b) = (('m', LAPTOP), ('a', unit(-1024)), ('b', unit(3024)));
+    let c = ('c', unit(5000));
+    let mut keeper = keeper([0, 0], None);
+    for (all, want) in [
+        ([main, a, b].as_slice(), ['a', 'b']),
+        (&[main, a, c], ['a', 'c']),
+        (&[('c', unit(-1024)), main], ['m', 'c']),
+        (&[main, ('c', unit(-1024)), ('d', unit(3024))], ['d', 'c']),
+    ] {
+        assert_eq!(given(&mut keeper, all, BOTH), Some(want.to_vec()));
     }
 }
 
@@ -161,6 +179,62 @@ fn a_screen_is_known_by_its_place_when_its_name_is_another() {
     );
     let anew = [('c', unit(3024)), ('d', unit(-1024)), main];
     assert_eq!(given(&mut keeper, &anew, BOTH), Some(vec!['c', 'd']));
+    // From then on it goes by the new name.
+    let moved = [main, ('d', unit(-2048)), ('c', unit(-1024))];
+    assert_eq!(given(&mut keeper, &moved, BOTH), Some(vec!['c', 'd']));
+}
+
+/// The system moves the screens together when one goes, so that the one that is left stands where the other one was.
+#[test]
+fn a_screen_that_slides_into_the_place_of_another_keeps_its_display() {
+    let (main, a, b) = (('m', LAPTOP), ('a', unit(1728)), ('b', unit(2752)));
+    let slid = ('b', unit(1728));
+    for named in [[0, 0], [2, 3]] {
+        let mut keeper = keeper(named, None);
+        for (all, want) in [
+            ([main, a, b].as_slice(), ['a', 'b']),
+            (&[main, slid], ['m', 'b']),
+            (&[slid, main], ['m', 'b']),
+            (&[main, b, a], ['a', 'b']),
+            (&[main, a], ['a', 'm']),
+            (&[a, main, b], ['a', 'b']),
+        ] {
+            let has = given(&mut keeper, all, BOTH);
+            assert_eq!(has, Some(want.to_vec()), "{named:?}");
+        }
+    }
+    // The one that stands on the left has the other display, by the user or because it came later.
+    let mut crossed = keeper([3, 2], None);
+    let mut later = keeper([0, 0], Some(Display::Flight));
+    assert_eq!(given(&mut later, &[main, slid], BOTH), Some(vec!['b', 'm']));
+    for keeper in [&mut crossed, &mut later] {
+        for (all, want) in [
+            ([main, a, b].as_slice(), ['b', 'a']),
+            (&[main, a], ['m', 'a']),
+            (&[main, slid], ['b', 'm']),
+            (&[main, a, b], ['b', 'a']),
+        ] {
+            assert_eq!(given(keeper, all, BOTH), Some(want.to_vec()));
+        }
+    }
+}
+
+/// It goes to the other unit meanwhile, and stays there while nothing better comes.
+#[test]
+fn one_display_alone_has_its_screen_again_when_that_is_back() {
+    let (main, a, b) = (('m', LAPTOP), ('a', unit(-1024)), ('b', unit(3024)));
+    let c = ('c', unit(-2048));
+    let mut keeper = keeper([0, 0], None);
+    for (all, want) in [
+        ([main, a, b].as_slice(), 'b'),
+        (&[main, a], 'a'),
+        (&[main, c, a], 'a'),
+        (&[main, c, a, b], 'b'),
+        (&[main, c], 'c'),
+    ] {
+        let has = given(&mut keeper, all, &BOTH[1..]);
+        assert_eq!(has, Some(vec![want]));
+    }
 }
 
 /// Two units of the same make may have the same name.
@@ -172,6 +246,8 @@ fn two_displays_never_have_the_same_screen() {
         for _ in 0..3 {
             assert_eq!(keeper.give(&[main, a, b], BOTH), Some(vec![1, 2]));
         }
+        // Then their places tell which is which.
+        assert_eq!(keeper.give(&[b, main, a], BOTH), Some(vec![2, 0]));
     }
 }
 

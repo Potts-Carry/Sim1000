@@ -21,7 +21,7 @@ type Known<T> = (T, Screen);
 pub(super) struct Keeper<T> {
     wish: Wish,
     /// From the left.
-    kept: [Option<Known<T>>; 2],
+    kept: [Option<Kept<T>>; 2],
 }
 
 impl<T: Clone + PartialEq> Keeper<T> {
@@ -68,25 +68,37 @@ impl<T: Clone + PartialEq> Keeper<T> {
         named.filter_map(|(number, kept)| number.filter(|_| kept.is_none()))
     }
 
-    /// Where in `all` the screens are that the displays keep, from the left. Those that the user has named come first.
+    /// Where in `all` the screens are that the displays keep, from the left.
     fn kept_in(&mut self, all: &[Known<T>]) -> [Option<usize>; 2] {
         let mut found = [None; 2];
-        for is_named in [true, false] {
-            for (index, number) in self.wish.named.into_iter().enumerate() {
-                if number.is_some() != is_named {
+        for way in [Way::Number, Way::Name, Way::Last, Way::Place] {
+            let both = self.kept.iter_mut().zip(self.wish.named);
+            for (index, (kept, number)) in both.enumerate() {
+                if found.get(index).is_none_or(Option::is_some) {
                     continue;
                 }
                 let is_free = |place: &usize| !found.contains(&Some(*place));
-                let kept = self.kept.get_mut(index);
-                let place = match kept {
-                    Some(Some(kept)) => find(all, kept, is_free),
-                    Some(kept) => {
+                let place = match (way, &mut *kept) {
+                    (Way::Number, None) => {
                         let place = number.map(|number| number.get().wrapping_sub(1));
                         let place = place.filter(is_free);
-                        *kept = place.and_then(|place| all.get(place).cloned());
+                        let its = place.and_then(|place| all.get(place));
+                        *kept = its.cloned().map(Kept::new);
                         place.filter(|_| kept.is_some())
                     }
-                    None => None,
+                    (_, None) => None,
+                    (Way::Number, Some(kept)) => {
+                        number.and_then(|_| by_name(all, &kept.own, is_free))
+                    }
+                    (Way::Name, Some(kept)) => by_name(all, &kept.own, is_free),
+                    (Way::Last, Some(kept)) => by_name(all, &kept.last, is_free),
+                    (Way::Place, Some(kept)) => {
+                        let is_its = |(place, (_, screen)): &(usize, &Known<T>)| {
+                            is_free(place) && *screen == kept.own.1
+                        };
+                        let its = all.iter().enumerate().find(is_its);
+                        its.map(|(place, _)| place)
+                    }
                 };
                 if let Some(its) = found.get_mut(index) {
                     *its = place;
@@ -101,27 +113,57 @@ impl<T: Clone + PartialEq> Keeper<T> {
         for (which, place) in displays.iter().zip(given) {
             let kept = self.kept.iter_mut().zip(self.wish.named);
             let its = kept.zip(Display::ALL).find(|(_, display)| display == which);
-            if let Some(((kept, None), _)) = its
-                && let Some(known) = all.get(*place).filter(|(_, screen)| screen.is_of_a_unit())
-            {
-                *kept = Some(known.clone());
+            let given = all.get(*place).filter(|(_, screen)| screen.is_of_a_unit());
+            match (its, given) {
+                (Some(((Some(kept), _), _)), Some(given)) => kept.last = given.clone(),
+                // A screen that the user has named is still looked for.
+                (Some(((kept, None), _)), Some(given)) => *kept = Some(Kept::new(given.clone())),
+                _ => {}
             }
         }
     }
 }
 
-/// Where the screen `kept` is among those that are free. A system that has another name for it since it was away knows
-/// it by its place and size.
-fn find<T: PartialEq>(
+/// How a screen is known again, the surest way first. All displays are asked in one way before the next one: a system
+/// that moves the screens together when one is gone puts that of the other display in its place.
+#[derive(Debug, Clone, Copy)]
+enum Way {
+    /// The user has named it.
+    Number,
+    /// By its name.
+    Name,
+    /// By the name of the one that the display had last, while its own is away.
+    Last,
+    /// By its place and size, for a system that has another name for it since it was away.
+    Place,
+}
+
+/// The screen of a display.
+#[derive(Debug)]
+struct Kept<T> {
+    own: Known<T>,
+    /// The last unit's that it had, which is another one while its own is away.
+    last: Known<T>,
+}
+
+impl<T: Clone> Kept<T> {
+    fn new(own: Known<T>) -> Self {
+        let last = own.clone();
+        Self { own, last }
+    }
+}
+
+/// Where the screen `kept` is among those that are free. Of two with one name it is the one in its place.
+fn by_name<T: PartialEq>(
     all: &[Known<T>],
     kept: &Known<T>,
     is_free: impl Fn(&usize) -> bool,
 ) -> Option<usize> {
     let (name, screen) = kept;
-    let free = || all.iter().enumerate().filter(|(place, _)| is_free(place));
-    let by_name = free().find(|(_, (its, _))| its == name);
-    let found = by_name.or_else(|| free().find(|(_, (_, its))| its == screen));
-    found.map(|(place, _)| place)
+    let named = all.iter().enumerate();
+    let named = named.filter(|(place, (its, _))| is_free(place) && its == name);
+    let its = named.min_by_key(|(_, (_, its))| its != screen);
+    its.map(|(place, _)| place)
 }
 
 /// The display of the one hardware unit whose screen is filled. None if there is none, or there are both.

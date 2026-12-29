@@ -37,7 +37,7 @@ use crate::pane::Pane;
 /// How often the window looks for something new.
 const LOOK: Duration = Duration::from_millis(16);
 
-/// So often one after another a window may fail before the program gives up. Basis: assumed.
+/// So often windows may fail before the program gives up, while no other one draws a picture. Basis: assumed.
 const FAILURES: u32 = 30;
 
 /// Why there is no window.
@@ -124,6 +124,12 @@ impl App<'_> {
             );
             self.failed.push(which);
         }
+    }
+
+    /// The window of `stage` has failed. A key that is held on it is let go: nobody will tell when that happens.
+    fn lose(&mut self, event_loop: &ActiveEventLoop, mut stage: Stage, why: WindowError) {
+        self.work(stage.which, stage.let_go());
+        self.fail(event_loop, stage.which, why);
     }
 
     /// Makes the windows that are missing.
@@ -289,7 +295,7 @@ impl ApplicationHandler for App<'_> {
         for mut stage in std::mem::take(&mut self.stages) {
             match stage.look(self.pane) {
                 Ok(()) => self.stages.push(stage),
-                Err(error) => self.fail(event_loop, stage.which, error),
+                Err(error) => self.lose(event_loop, stage, error),
             }
         }
     }
@@ -300,6 +306,7 @@ impl ApplicationHandler for App<'_> {
             return;
         };
         if event == WindowEvent::CloseRequested {
+            self.work(stage.which, stage.let_go());
             // The flight goes on while there is another window.
             self.open.retain(|which| *which != stage.which);
             if self.open.is_empty() {
@@ -309,7 +316,7 @@ impl ApplicationHandler for App<'_> {
         }
         match self.turn(&mut stage, &event) {
             Ok(()) => self.stages.push(stage),
-            Err(error) => self.fail(event_loop, stage.which, error),
+            Err(error) => self.lose(event_loop, stage, error),
         }
     }
 }
