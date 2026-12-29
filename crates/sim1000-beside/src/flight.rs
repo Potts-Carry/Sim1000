@@ -11,7 +11,7 @@ use sim1000_avionics::deck::DeckError;
 use sim1000_avionics::faults::{DATA_LOST, Faults};
 use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::softkeys::Display;
-use sim1000_cockpit::{Beside, Observation, Serving, ServingError};
+use sim1000_cockpit::{Beside, Database, Observation, Serving, ServingError};
 use tracing::{info, warn};
 
 use crate::arguments::Arguments;
@@ -118,16 +118,18 @@ fn fly_at_blocking<C: Camera>(
     pace: Pace,
 ) -> Result<(), FlightError> {
     if arguments.demo {
-        return fly_in_blocking(demo::Aircraft::new(), arguments, cameras, pane, pace);
+        let (aircraft, database) = (demo::Aircraft::new(), demo::database());
+        return fly_in_blocking(aircraft, database, arguments, cameras, pane, pace);
     }
     let xplane = xplane::Aircraft::open(arguments.xplane)?;
     info!(address = %arguments.xplane, "asks X-Plane");
-    fly_in_blocking(xplane, arguments, cameras, pane, pace)
+    fly_in_blocking(xplane, Database::default(), arguments, cameras, pane, pace)
 }
 
-/// The same with this `simulator`.
+/// The same with this `simulator` and this navigation `database`.
 fn fly_in_blocking<S: Simulator, C: Camera>(
     simulator: S,
+    database: Database,
     arguments: Arguments,
     cameras: [C; 2],
     pane: &Pane,
@@ -136,7 +138,7 @@ fn fly_in_blocking<S: Simulator, C: Camera>(
     let mut kept = Kept::read_blocking(&arguments)?;
     // The loop comes round with every record, so that nobody has to ring for it.
     let mut serving = Serving::new(arguments.cockpit, cameras, || {})?;
-    *serving.beside() = deck(&arguments, &kept);
+    *serving.beside() = deck(&arguments, &kept).with_database(database);
     let panels = Panels::listen(&arguments)?;
     info!(cockpit = %serving.address(), "waits for {}", S::NAME);
     if arguments.instants {

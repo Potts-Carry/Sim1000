@@ -4,7 +4,6 @@
 
 use std::time::Duration;
 
-use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{self, Message, Range, Reading, Readings, UnitKind, Volts};
 use avionics_base::step::{Event, Events, HandedOver, Pacer, Steps};
 use avionics_base::time::Time;
@@ -22,6 +21,7 @@ use sim1000_avionics::tuning::{self, Listen};
 use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_points::UserPoints;
 
+use crate::database::Database;
 use crate::variation::variation;
 
 /// What the bus of this aircraft should have, for a cockpit that tells only a share of it. Basis: assumed.
@@ -58,6 +58,8 @@ pub struct Turn<O> {
 pub struct Beside<O> {
     /// It is large, and this is handed about.
     deck: Box<Deck>,
+    /// Where the crew finds waypoints.
+    database: Database,
     events: Events,
     pacer: Pacer,
     /// The sensors have been heard, so there is an aircraft to be in.
@@ -105,6 +107,7 @@ impl<O: Observation> Beside<O> {
         deck.set_variation(variation());
         Self {
             deck,
+            database: Database::default(),
             events: Events::new(),
             pacer: Pacer::new(0),
             is_aboard: false,
@@ -119,6 +122,13 @@ impl<O: Observation> Beside<O> {
             squawks: Vec::new(),
             power: [Power::Unknown; 2],
         }
+    }
+
+    /// The same with this navigation database.
+    #[must_use]
+    pub fn with_database(mut self, database: Database) -> Self {
+        self.database = database;
+        self
     }
 
     /// The same with these waypoints of the crew.
@@ -344,7 +354,7 @@ impl<O: Observation> Beside<O> {
                 })
                 .chain(hands)
                 .collect();
-            let step = self.deck.step(now, handed, &all, &EmptyNavDb);
+            let step = self.deck.step(now, handed, &all, self.database.get());
             // A step that was not taken asks for nothing.
             if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {
                 self.asks.extend(self.deck.asks());

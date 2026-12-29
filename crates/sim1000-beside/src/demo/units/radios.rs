@@ -19,9 +19,9 @@ use sim1000_cockpit::variation;
 use super::is;
 
 /// The station: its letters, its frequency, where it is, and how far it is heard. Nobody has built it.
-const LETTERS: &str = "DEM";
-const STATION_KHZ: f64 = 113_700.0;
-const STATION: LatLon = LatLon::new(37.6, -122.35);
+pub(crate) const LETTERS: &str = "DEM";
+pub(crate) const STATION_KHZ: f64 = 113_700.0;
+pub(crate) const STATION: LatLon = LatLon::new(37.6, -122.35);
 const REACH_NM: f64 = 60.0;
 /// Both radios to talk with and both to navigate by. The first of those hears the station.
 const COMS: [Set; 2] = [Set::to(118_300.0, 121_900.0), Set::to(122_800.0, 124_850.0)];

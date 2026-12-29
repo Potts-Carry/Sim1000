@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 //! A made-up flight, for showing the deck where there is no simulator: the same turns and climbs again and again,
-//! with a station to tune to. Nobody can fly it. Its radios and its transponder do what the crew asks.
+//! with a station to tune to and some waypoints around. Nobody can fly it. Its radios and its transponder do what the crew asks.
 
 mod flight;
 mod units;
+mod world;
 
 use std::convert::Infallible;
 use std::fmt::Display;
@@ -16,12 +17,18 @@ use avionics_base::time::STEP;
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 use sim1000_avionics::tuning::Listen;
-use sim1000_cockpit::{Observation, Turn};
+use sim1000_cockpit::{Database, Observation, Turn};
 
 use self::flight::Flight;
 use self::units::{Said, Units};
+use self::world::World;
 use crate::flight::FlightError;
 use crate::simulator::Simulator;
+
+/// The waypoints around it.
+pub(crate) fn database() -> Database {
+    Database::new(World)
+}
 
 /// The aircraft of the demonstration.
 #[derive(Debug)]
