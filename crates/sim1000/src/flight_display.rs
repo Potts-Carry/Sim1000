@@ -15,6 +15,7 @@ pub(crate) mod flight_plan;
 mod menu;
 mod missing;
 mod navigation_status;
+mod nearest_airports;
 mod plan_window;
 mod references;
 mod speeds;
@@ -146,6 +147,8 @@ fn lower_right(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
         Some(Window::References(window)) => references::draw(canvas, shown, window),
         Some(Window::Plan(plan)) => plan_window::draw(canvas, plan),
         Some(Window::Direct(window)) => direct_to::draw(canvas, window),
+        Some(Window::Nearest(window)) => nearest_airports::draw(canvas, window),
+        Some(Window::Airport(window)) => nearest_airports::airport(canvas, window),
         None if shown.is_unusual => {}
         None => timer::at_foot(canvas, shown.clocks.timer.time),
     }

@@ -52,9 +52,8 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage) {
     boxed(canvas, "Frequency", [353.0, 397.7]);
     if let Some(khz) = shown.and_then(Waypoint::khz) {
         if sort == Sort::Vor {
-            let word = format!("{}.{:02}", khz / 1_000, khz % 1_000 / 10);
             let is_lit = matches!(page.cursor, Some(Cursor::Frequency(_))) && !page.is_dark;
-            framed(canvas, FRAME, &word, is_lit);
+            framed(canvas, FRAME, &of_a_range(khz), is_lit);
         } else {
             // That of a beacon is told in kilohertz, and goes to no radio.
             let line = pt(TEXT_X, FREQUENCY_Y);
@@ -68,7 +67,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage) {
     if let Some(Beside { waypoint, .. }) = nearest {
         let line = pt(TEXT_X, AIRPORT_Y);
         canvas.text(line, VALUE.left(), waypoint.ident.as_str());
-        waypoint_sign::draw(canvas, pt(SIGN_X, AIRPORT_Y), waypoint);
+        waypoint_sign::draw(canvas, pt(SIGN_X, AIRPORT_Y), &waypoint.sign());
     }
 }
 
@@ -86,7 +85,7 @@ const fn kind(sends: NavaidKind) -> Option<&'static str> {
 
 /// The class. The guide has the words for a range, and of the beacons that for the locator; those of the others are
 /// assumed.
-fn of_class(class: StationClass) -> String {
+pub(in super::super) fn of_class(class: StationClass) -> String {
     let word = class.word();
     match class {
         StationClass::High | StationClass::Low => format!("{word} Altitude"),
@@ -98,8 +97,13 @@ fn of_class(class: StationClass) -> String {
     }
 }
 
+/// The frequency of a VOR in megahertz.
+pub(in super::super) fn of_a_range(khz: u32) -> String {
+    format!("{}.{:02}", khz / 1_000, khz % 1_000 / 10)
+}
+
 /// How far magnetic north lies from true north, in whole degrees with its side.
-fn written_variation(east_deg: Option<f64>) -> String {
+pub(in super::super) fn written_variation(east_deg: Option<f64>) -> String {
     let Some(east) = east_deg.map(f64::round) else {
         return "__\u{b0}_".to_owned();
     };

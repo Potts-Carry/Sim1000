@@ -6,6 +6,8 @@ use sim1000_avionics::flight_display::FlightDisplay;
 use super::*;
 use crate::seen::{Seen, Shape, answering, instrument, lines, texts};
 
+mod reply;
+
 /// What the box shows.
 fn told(transponder: Option<TransponderStatus>) -> Vec<Seen> {
     let display = FlightDisplay {

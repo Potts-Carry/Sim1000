@@ -58,6 +58,16 @@ impl NavDb for Few {
         Ok(one.is_some())
     }
 
+    fn nearest(
+        &self,
+        kind: PointKind,
+        near: LatLon,
+        most: usize,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Went, NavDbError> {
+        Ok(self.give(near, most, |point| point.kind == kind, each))
+    }
+
     fn named(
         &self,
         ident: &str,
@@ -341,7 +351,7 @@ fn a_small_airport_has_no_tower_and_no_long_runway() {
             longest_runway_ft,
             ..point("KAAA", PointKind::Airport, 1.0)
         };
-        Waypoint::of_the_database(&airport, &few()).is_small_airport()
+        Waypoint::of_the_database(&airport, &few()).sign().is_small
     };
     assert!(small(false, Some(4_999.0)));
     assert!(!small(false, Some(5_000.0)));

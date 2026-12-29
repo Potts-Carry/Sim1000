@@ -8,7 +8,7 @@ use core::f32::consts::TAU;
 
 use avionics_base::navdata::{NavaidKind, PointKind};
 use sim_glass::{Canvas, Point, Rect, Rgba8, pt};
-use sim1000_avionics::waypoint::Waypoint;
+use sim1000_avionics::waypoint::Sign;
 
 use crate::colours::{BLACK, CYAN, WHITE};
 use crate::multi_function_display::user_page::ORANGE;
@@ -36,6 +36,11 @@ const ARM: f32 = 2.2;
 const BEACON: [(f32, u8); 2] = [(8.0, 16), (5.0, 10)];
 const DOT: f32 = 0.8;
 const CROSS: f32 = 2.5;
+/// A locator: half the width and half the height of its dotted lid and how many dots that has, the ring in the
+/// middle and how wide that is, and where the dashes beside the ring begin and end. As in 02177-03b#fig-5-33.
+const LID: ([f32; 2], u8) = ([8.0, 4.0], 20);
+const PUPIL: [f32; 2] = [1.75, 1.5];
+const BESIDE: [f32; 2] = [3.5, 5.5];
 /// Half the width of an intersection, and half its height.
 const FIX: [f32; 2] = [6.5, 3.5];
 /// A visual point: the radius of its ring and how wide that is, in how many dashes it is drawn and how much of the
@@ -47,11 +52,12 @@ const IN_RING: [f32; 2] = [5.0, 4.5];
 /// The width of a waypoint of the crew, as in 02177-03b#fig-5-33.
 const OWN: f32 = 7.0;
 
-/// Draws the sign of `waypoint` with its middle `at`.
-pub(crate) fn draw(canvas: &mut Canvas<'_>, at: Point, waypoint: &Waypoint) {
-    match waypoint.kind {
-        PointKind::Airport => airport(canvas, at, waypoint),
-        PointKind::Vor => range(canvas, at, waypoint.sends),
+/// Draws `sign` with its middle `at`.
+pub(crate) fn draw(canvas: &mut Canvas<'_>, at: Point, sign: &Sign) {
+    match sign.kind {
+        PointKind::Airport => airport(canvas, at, sign),
+        PointKind::Vor => range(canvas, at, sign.sends),
+        PointKind::Ndb if sign.sends == Some(NavaidKind::Locator) => locator(canvas, at),
         PointKind::Ndb => beacon(canvas, at),
         PointKind::User => {
             let square = Rect::new(at.x - OWN / 2.0, at.y - OWN / 2.0, OWN, OWN);
@@ -64,9 +70,9 @@ pub(crate) fn draw(canvas: &mut Canvas<'_>, at: Point, waypoint: &Waypoint) {
     }
 }
 
-fn airport(canvas: &mut Canvas<'_>, at: Point, waypoint: &Waypoint) {
-    let colour = if waypoint.is_towered { BLUE } else { PURPLE };
-    if waypoint.has_services {
+fn airport(canvas: &mut Canvas<'_>, at: Point, sign: &Sign) {
+    let colour = if sign.is_towered { BLUE } else { PURPLE };
+    if sign.has_services {
         let ([wide, far], from) = (BAR, AIRPORT - 1.0);
         let long = far - from;
         for bar in [
@@ -78,7 +84,7 @@ fn airport(canvas: &mut Canvas<'_>, at: Point, waypoint: &Waypoint) {
             canvas.fill(bar, colour);
         }
     }
-    if waypoint.is_small_airport() {
+    if sign.is_small {
         canvas.ring(at, AIRPORT - RING / 2.0, RING, colour);
         return;
     }
@@ -145,6 +151,20 @@ fn beacon(canvas: &mut Canvas<'_>, at: Point) {
         Rect::new(at.x - 0.5, at.y - CROSS, 1.0, 2.0 * CROSS),
         PURPLE,
     );
+}
+
+/// A beacon at a marker of an instrument landing system has the sign of an eye.
+fn locator(canvas: &mut Canvas<'_>, at: Point) {
+    let ([wide, high], dots) = LID;
+    for dot in around(pt(0.0, 0.0), 1.0, dots) {
+        canvas.disc(pt(at.x + wide * dot.x, at.y + high * dot.y), DOT, PURPLE);
+    }
+    let [radius, line] = PUPIL;
+    canvas.ring(at, radius, line, PURPLE);
+    let [from, to] = BESIDE;
+    for left in [at.x - to, at.x + from] {
+        canvas.fill(Rect::new(left, at.y - 0.5, to - from, 1.0), PURPLE);
+    }
 }
 
 /// The ring has gaps through which the ground is seen.

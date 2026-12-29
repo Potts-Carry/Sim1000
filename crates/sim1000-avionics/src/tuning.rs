@@ -338,6 +338,19 @@ impl Tuning {
         });
     }
 
+    /// Puts a frequency into the standby field of the radio that has the tuning box, as the guide has it for the
+    /// window with the nearest airports: 02177-03b#s4-2-auto-tuning-a-com-frequency-for-a-nearby-airport-from-the.
+    /// That it is that radio is assumed. Nothing comes of one to which no radio can be tuned.
+    pub(crate) fn load_standby(&mut self, khz: u32, now: Time) {
+        if let Some(kind) = Kind::of(khz) {
+            let (pair, _) = self.pair(kind);
+            pair.boxed().ask(now, |_| Fields {
+                active: None,
+                standby: Some(khz),
+            });
+        }
+    }
+
     /// The frequency that this radio to navigate by was asked to go to, until it says that it has it.
     pub(crate) fn goes_to(&self, which: Which) -> Option<u32> {
         let radio = match which {

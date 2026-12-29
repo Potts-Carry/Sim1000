@@ -8,8 +8,8 @@ use avionics_base::readings::{Display as Supply, Volts};
 use super::*;
 
 /// What the flight display and the other one get, volts.
-const BOTH: [f64; 2] = [28.0, 28.0];
-const DARK: [f64; 2] = [0.0, 28.0];
+pub(super) const BOTH: [f64; 2] = [28.0, 28.0];
+pub(super) const DARK: [f64; 2] = [0.0, 28.0];
 const OTHER_DARK: [f64; 2] = [28.0, 0.0];
 const NEITHER: [f64; 2] = [0.0, 0.0];
 
@@ -30,7 +30,7 @@ const fn set(setting: AltimeterSetting) -> Hand {
 }
 
 /// A step at this pressure altitude in feet, with this power, in which these hands do something.
-fn step(flight: &mut Flight, feet: Option<f64>, power: [f64; 2], hands: &[Hand]) {
+pub(super) fn step(flight: &mut Flight, feet: Option<f64>, power: [f64; 2], hands: &[Hand]) {
     flight.says.altitude_ft = feet;
     flight.now = flight.now.after(STEP);
     let (now, deck, last) = (flight.now, &mut flight.deck, flight.events.last());
@@ -196,4 +196,17 @@ fn with_both_dark_the_setting_is_forgotten() {
     assert!(waits(&flight));
     step(&mut flight, Some(2_600.0), BOTH, &[]);
     assert_eq!(shown(&flight), inches(2_992));
+}
+
+/// [2: ADD-286]
+#[test]
+fn switching_the_power_off_erases_the_active_flight_plan() {
+    let mut flight = climbs();
+    step(&mut flight, Some(2_000.0), BOTH, &[]);
+    assert!(!flight.deck.navigation().plan().legs().is_empty());
+    for power in [NEITHER, BOTH, BOTH] {
+        step(&mut flight, Some(2_000.0), power, &[]);
+    }
+    assert!(flight.deck.navigation().plan().legs().is_empty());
+    assert_eq!(flight.deck.navigation().active_place(), None);
 }

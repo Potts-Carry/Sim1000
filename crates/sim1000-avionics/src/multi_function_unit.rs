@@ -17,6 +17,7 @@ use crate::engine_strip::{Counted, StripPage, is_dark};
 use crate::leaning::Leaning;
 use crate::load_frequency::{LoadWindow, Place};
 use crate::multi_function_display::MultiFunctionDisplay;
+use crate::nearest_page;
 use crate::pages::{Group, Title};
 use crate::plan_list::PlanList;
 use crate::plan_work::{ACTIVE_PLAN, PlanWork};
@@ -68,6 +69,8 @@ pub struct MultiFunctionUnit {
     user: Work,
     /// What it does on those with a waypoint of the database.
     waypoints: waypoint_page::Work,
+    /// What it does on those with the nearest waypoints.
+    nearest: nearest_page::Work,
     /// What it does with the flight plan.
     plan: PlanWork,
     /// The window for a direct course, over whichever page is open.
@@ -91,6 +94,7 @@ impl MultiFunctionUnit {
             cursor: None,
             user: Work::default(),
             waypoints: waypoint_page::Work::default(),
+            nearest: nearest_page::Work::default(),
             plan: PlanWork::default(),
             direct: DirectTo::default(),
             loaded: None,
@@ -147,6 +151,7 @@ impl MultiFunctionUnit {
         // The act before may have opened the page.
         self.waypoints
             .follow(self.shown.title, given, &counted.plan);
+        self.nearest.follow(self.shown.title, given, counted);
         if self.work_load(act, now) || self.work_direct(act, given, counted) {
             return Ok(());
         }
@@ -235,6 +240,7 @@ impl MultiFunctionUnit {
         let Some(key) = pressed? else {
             return Ok(());
         };
+        self.nearest.go_to(key.label);
         match key.label {
             NEXT_CYLINDER => self.leaning.select_next(self.shown.engine.selected),
             ASSISTANCE => self.leaning.turn_assistance(),
@@ -266,6 +272,7 @@ impl MultiFunctionUnit {
             (NEXT_CYLINDER, _) if !assisting && !self.shown.engine.is_alarming => KeyState::Ready,
             (ASSISTANCE, _) if assisting => KeyState::On,
             (ASSISTANCE, _) => KeyState::Ready,
+            (label, _) if self.nearest.offers(label) => KeyState::Ready,
             _ => KeyState::Unavailable,
         }
     }
@@ -318,6 +325,8 @@ impl MultiFunctionUnit {
         self.waypoints
             .follow(self.shown.title, given, &counted.plan);
         self.shown.waypoint = self.waypoints.page(given, &counted.plan);
+        self.nearest.follow(self.shown.title, given, counted);
+        self.shown.nearest = self.nearest.page(now);
         // The menu closes too, or it would stand over the window. Basis: assumed.
         if self.plan.notice(&counted.plan) {
             self.shown.menu = None;

@@ -12,7 +12,7 @@ use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 
 use crate::altimeter::Altimeter;
-use crate::chimes::Chime;
+use crate::chimes::{Chime, Sounds};
 use crate::crew_alerts::CrewAlerts;
 use crate::crew_alerts::causes::Watched;
 use crate::engine_strip::Counted;
@@ -83,7 +83,7 @@ pub enum DeckError {
 }
 
 /// The units. A copy goes on as the original does, so a host that takes a flight back keeps copies. The
-/// flight plan and the waypoints of the crew make it large, some 175 kilobytes: keep it behind a pointer.
+/// flight plan and the waypoints of the crew make it large, some 190 kilobytes: keep it behind a pointer.
 /// Handed on by value it goes over the stack, so it is made there once, and all else is written where it
 /// lies: see [`copy_from`](Self::copy_from).
 #[derive(Debug, PartialEq, Default)]
@@ -359,10 +359,18 @@ impl Deck {
     }
 
     /// What the crew is to hear after the last step. A host tells it to whatever makes sounds, after each step:
-    /// a chime that repeats goes on until this no longer tells it. One without sound leaves it.
+    /// a chime that repeats goes on until this no longer tells it, as it is while the simulation stands still. A
+    /// host without sound leaves it.
     #[must_use]
-    pub fn chime(&self) -> Option<Chime> {
-        Chime::of(&self.counted.crew.alerts)
+    pub fn sounds(&self) -> Sounds {
+        if self.paused {
+            return Sounds::default();
+        }
+        let flight = self.flight.unit.as_ref().map(FlightUnit::sounds);
+        Sounds {
+            chime: Chime::of(&self.counted.crew.alerts),
+            ..flight.unwrap_or_default()
+        }
     }
 
     /// Hears that the simulation stands still. Nothing changes, and the pictures stay true, until the

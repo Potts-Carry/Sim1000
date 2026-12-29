@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use sim1000_avionics::softkeys::{Display, Key, Kind, REVERSION, TOP};
 
-use super::{NAVIGATION_MAP, all, cited, place};
+use super::{NAVIGATION_MAP, NEAREST_AIRPORTS, NEAREST_VOR, all, cited, place};
 use crate::requirements::rows;
 use crate::words::Words;
 
@@ -114,6 +114,8 @@ fn says_level(text: &str, key: &Key<'_>) -> bool {
             let level = match key.page {
                 None => "Top level of every page of the multi-function display",
                 Some(NAVIGATION_MAP) => "Top level of the navigation map page",
+                Some(NEAREST_AIRPORTS) => "Top level of the nearest airports page",
+                Some(NEAREST_VOR) => "Top level of the nearest VOR page",
                 Some(_) => return false,
             };
             says(text, level)
@@ -204,6 +206,8 @@ fn list_place(key: &Key<'_>) -> &'static str {
 }
 
 /// The whole list stands in one requirement, so a key that wrongly has a bar is seen there too.
+///
+/// [2: SYS-433]
 #[test]
 fn the_keys_with_a_bar_are_those_of_the_requirement() {
     let (table, words) = (rows(), Words::read());

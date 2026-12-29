@@ -91,26 +91,26 @@ fn the_same_slot_of_the_other_display_acknowledges_nothing() {
 #[test]
 fn a_warning_rings_until_it_is_acknowledged_and_a_caution_once() {
     let mut aircraft = Aircraft::in_flight();
-    assert_eq!(aircraft.deck.chime(), None);
+    assert_eq!(aircraft.deck.sounds().chime, None);
     aircraft.standby = is(-5.0);
     aircraft.step(STEP, &[]);
-    assert_eq!(aircraft.deck.chime(), Some(Chime::Once));
+    assert_eq!(aircraft.deck.sounds().chime, Some(Chime::Once));
     aircraft.step(STEP, &[]);
-    assert_eq!(aircraft.deck.chime(), None);
+    assert_eq!(aircraft.deck.sounds().chime, None);
     aircraft.psi = is(0.0);
     for _ in 0..3 {
         aircraft.go(1);
-        assert_eq!(aircraft.deck.chime(), Some(Chime::Repeats));
+        assert_eq!(aircraft.deck.sounds().chime, Some(Chime::Repeats));
     }
     aircraft.press();
-    assert_eq!(aircraft.deck.chime(), None);
+    assert_eq!(aircraft.deck.sounds().chime, None);
     // One that ends rings no longer, though nobody has acknowledged it.
     aircraft.main = is(20.0);
     aircraft.step(STEP, &[]);
-    assert_eq!(aircraft.deck.chime(), Some(Chime::Repeats));
+    assert_eq!(aircraft.deck.sounds().chime, Some(Chime::Repeats));
     aircraft.main = is(28.0);
     aircraft.go(6);
-    assert_eq!(aircraft.deck.chime(), None);
+    assert_eq!(aircraft.deck.sounds().chime, None);
 }
 
 /// What was there when the power came makes no sound, and neither does a deck without power.
@@ -121,12 +121,12 @@ fn there_is_no_chime_for_what_was_there_and_none_without_power() {
     aircraft.standby = is(-5.0);
     aircraft.step(STEP, &[]);
     assert_eq!(aircraft.causes().len(), 2);
-    assert_eq!(aircraft.deck.chime(), None);
+    assert_eq!(aircraft.deck.sounds().chime, None);
     assert_eq!(aircraft.key(), ("Alerts", Look::Marked));
     let mut aircraft = Aircraft::in_trouble();
     aircraft.supplies = [0.0; 2];
     aircraft.step(STEP, &[]);
-    assert_eq!(aircraft.deck.chime(), None);
+    assert_eq!(aircraft.deck.sounds().chime, None);
 }
 
 /// The window is on the flight display, and it is as it was when that gets its power back.

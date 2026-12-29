@@ -189,3 +189,92 @@ fn a_clock_that_was_set_back_lets_a_level_go_back_in_its_time() {
     levels.advance(at(55)).unwrap();
     assert_eq!(levels.open(), TOP);
 }
+
+/// Every key that needs an option has it.
+fn all_fitted(_: &Key<'_>) -> KeyState {
+    KeyState::Ready
+}
+
+/// The level that the keys with these labels lead to, from the first one of a page.
+fn reached(display: Display, page: &'static str, path: &[&str], state: State) -> Levels {
+    let mut levels = Levels::new(display, page, at(0));
+    for label in path {
+        let row = levels.row(state).unwrap();
+        let slot = (1..)
+            .zip(row)
+            .find(|(_, key)| key.is_some_and(|key| key.label == *label));
+        levels.press(slot.unwrap().0, at(0), state).unwrap();
+    }
+    levels
+}
+
+type State = fn(&Key<'_>) -> KeyState;
+
+/// The keys by their slots, without the blank ones.
+fn keys_of(levels: &Levels, state: State) -> Vec<(u8, &'static str)> {
+    let row = levels.row(state).unwrap();
+    let keys = (1..).zip(row);
+    keys.filter_map(|(slot, key)| Some((slot, key?.label)))
+        .collect()
+}
+
+/// [2: SYS-162, SYS-194, SYS-420, SYS-421, SYS-422, SYS-423]
+#[test]
+fn the_keys_of_a_level_of_the_flight_display_stand_in_their_slots() {
+    let flight_keys = |path: &[&str]| {
+        keys_of(
+            &reached(Display::Flight, NORMAL, path, all_fitted),
+            all_fitted,
+        )
+    };
+    let with_the_last = |keys: &[&'static str]| {
+        let mut wanted: Vec<_> = (1..).zip(keys.iter().copied()).collect();
+        wanted.extend([(11, "Back"), (12, "Alerts")]);
+        wanted
+    };
+    assert_eq!(
+        flight_keys(&["CAS"]),
+        with_the_last(&["CAS Up", "CAS Down"])
+    );
+    // The key that opens the keys of the map's layout is the first one of its level.
+    assert_eq!(flight_keys(&["Map/HSI"])[0], (1, "Layout"));
+    assert_eq!(
+        flight_keys(&["Map/HSI", "Layout"]),
+        with_the_last(&["Map Off", "Inset Map", "HSI Map", "Inset Trfc", "HSI Trfc"])
+    );
+    let options = [
+        "SVS",
+        "Wind",
+        "DME",
+        "Bearing 1",
+        "Bearing 2",
+        "ALT Units",
+        "STD Baro",
+    ];
+    assert_eq!(flight_keys(&["PFD Opt"]), with_the_last(&options));
+    assert_eq!(
+        flight_keys(&["PFD Opt", "ALT Units"]),
+        with_the_last(&["Meters", "IN", "HPA"])
+    );
+}
+
+/// The page of the other display whose keys the table has.
+const MAP_PAGE: &str = "Map - Navigation Map";
+
+/// [2: SYS-432]
+#[test]
+fn in_reversion_the_levels_of_the_engine_are_those_of_the_other_display() {
+    for path in [
+        &["Engine"][..],
+        &["Engine", "Lean"],
+        &["Engine", "System"],
+        &["Engine", "System", "GAL REM"],
+    ] {
+        let reversion = reached(Display::Flight, REVERSION, path, plain);
+        let other = reached(Display::MultiFunction, MAP_PAGE, path, plain);
+        let mut wanted = keys_of(&other, plain);
+        assert!(!wanted.is_empty());
+        wanted.push((12, "Alerts"));
+        assert_eq!(keys_of(&reversion, plain), wanted, "{path:?}");
+    }
+}

@@ -411,7 +411,7 @@ fn a_course_that_is_not_known_has_a_box_and_no_pointer() {
 
 /// The course that the crew has selected has the name of one, and is magenta like that of the plan.
 ///
-/// [2: PFD-158] [2: PFD-097] [2: PFD-163]
+/// [2: PFD-095] [2: PFD-158] [2: PFD-097] [2: PFD-163]
 #[test]
 fn a_plan_that_stays_on_its_leg_says_so_below_the_aircraft() {
     for (held, word, label) in [

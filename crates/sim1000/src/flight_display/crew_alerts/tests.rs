@@ -109,13 +109,13 @@ fn a_warning_stands_red_and_rings_until_its_softkey_is_pressed() {
     for _ in 0..3 {
         aircraft.step(&[]);
         assert_eq!(said(&aircraft.seen(SCENE), GAUGE_RED), ["OIL PRESSURE"]);
-        assert_eq!(aircraft.deck.chime(), Some(Chime::Repeats));
+        assert_eq!(aircraft.deck.sounds().chime, Some(Chime::Repeats));
         assert_eq!(key(&aircraft, WHITE).unwrap(), "WARNING");
         assert_eq!(areas(&aircraft.seen(SCENE), GAUGE_RED).len(), 0);
     }
     aircraft.step(&[PRESS]);
     assert_eq!(said(&aircraft.seen(SCENE), GAUGE_RED), ["OIL PRESSURE"]);
-    assert_eq!(aircraft.deck.chime(), None);
+    assert_eq!(aircraft.deck.sounds().chime, None);
     assert_eq!(key(&aircraft, BLACK).unwrap(), "Alerts");
 }
 
@@ -128,7 +128,7 @@ fn a_caution_stands_black_on_amber_until_its_softkey_is_pressed_and_amber_until_
     let seen = aircraft.seen(SCENE);
     assert_eq!(said(&seen, BLACK), ["STBY BATT"]);
     assert_eq!(areas(&seen, GAUGE_AMBER).len(), 1);
-    assert_eq!(aircraft.deck.chime(), Some(Chime::Once));
+    assert_eq!(aircraft.deck.sounds().chime, Some(Chime::Once));
     assert_eq!(key(&aircraft, BLACK).unwrap(), "CAUTION");
     aircraft.step(&[PRESS]);
     assert_eq!(key(&aircraft, BLACK).unwrap(), "Alerts");
@@ -136,7 +136,7 @@ fn a_caution_stands_black_on_amber_until_its_softkey_is_pressed_and_amber_until_
         let seen = aircraft.seen(SCENE);
         assert_eq!(said(&seen, GAUGE_AMBER), ["STBY BATT"]);
         assert!(areas(&seen, GAUGE_AMBER).is_empty());
-        assert_eq!(aircraft.deck.chime(), None);
+        assert_eq!(aircraft.deck.sounds().chime, None);
         aircraft.step(&[]);
     }
     aircraft.amperes = 1.0;

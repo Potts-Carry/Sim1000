@@ -195,10 +195,9 @@ fn a_key_opens_its_level_and_one_without_work_does_nothing() {
     let unit = after(&keys(&[1, 5, 9, 7]));
     let idle = after(&[]);
     assert_eq!(unit, idle);
-    let [cas, map, .., nearest, _] = idle.shown().softkeys;
+    let [cas, map, ..] = idle.shown().softkeys;
     assert_eq!(cas.unwrap().look, Look::Subdued);
     assert_eq!(map.unwrap().look, Look::Plain);
-    assert_eq!(nearest.unwrap().look, Look::Subdued);
 }
 
 /// The standby instrument measures the same, and the second unit is that of the other display.

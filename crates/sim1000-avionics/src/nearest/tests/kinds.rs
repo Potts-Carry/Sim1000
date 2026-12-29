@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The lists of other waypoints than airports.
+
+use super::*;
+
+/// Each list has its own kind, and another list begins at its top.
+#[test]
+fn a_list_has_the_waypoints_of_its_kind() {
+    let points = vec![
+        point("BVO", PointKind::Vor, 30.0),
+        point("AWAY", PointKind::Vor, 201.0),
+        point("TOP", PointKind::Vor, 10.0),
+        point("HORRO", PointKind::Fix, 5.0),
+    ];
+    let mut crew = Crew::new(Wanted::Points(PointKind::Vor), around(many(3), points));
+    assert_eq!(crew.at(0.0), ["TOP", "BVO"]);
+    assert!(crew.nearest.turn(1));
+    crew.wanted = Wanted::Points(PointKind::Fix);
+    assert_eq!(crew.at(0.0), ["HORRO"]);
+    crew.wanted = AIRPORTS;
+    assert_eq!(crew.at(0.0), ["K01", "K02", "K03"]);
+    assert_eq!(crew.selected(), "K01");
+    assert!(crew.nearest.turn(1));
+    // Other airports are still airports, and the selected one stays.
+    let longer = AirportCriteria {
+        runway_ft: 5_001.0,
+        ..WANTED
+    };
+    crew.database.fields[2].runways[0].0 = 6_000.0;
+    crew.wanted = Wanted::Airports(longer);
+    assert_eq!(crew.at(0.0), ["K02", "K03"]);
+    assert_eq!(crew.selected(), "K02");
+}
+
+/// The waypoints of the crew change without a database.
+#[test]
+fn the_nearest_of_the_crew_are_those_that_it_has_now() {
+    let own = |ident: &str, north_nm: f64| UserPoint {
+        ident: Ident::new(ident).unwrap(),
+        at: place(north_nm),
+        comment: Comment::new("").unwrap(),
+        is_temporary: false,
+    };
+    let mut crew = Crew::new(
+        Wanted::Points(PointKind::User),
+        around(Vec::new(), Vec::new()),
+    );
+    assert_eq!(crew.nobody(there(0.0)), Nobody::NoneNear);
+    for (ident, north) in [("A", 30.0), ("B", 10.0), ("C", 201.0), ("D", 20.0)] {
+        assert!(crew.points.add(own(ident, north)));
+    }
+    assert_eq!(crew.at(0.0), ["B", "D", "A"]);
+    crew.nearest.hold();
+    assert_eq!(crew.selected(), "B");
+    // More of them than the list has room for.
+    for number in 0..MOST {
+        let ident = format!("N{number:02}");
+        assert!(crew.points.add(own(&ident, 40.0 + number as f64)));
+    }
+    assert_eq!(crew.at(0.0), ["B", "D", "A"]);
+    assert_eq!(crew.list().all, MOST);
+    assert_eq!(crew.database.asked.get(), 0);
+}

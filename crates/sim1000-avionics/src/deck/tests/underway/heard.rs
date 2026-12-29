@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What the crew hears of the altitudes that it has set.
+
+use super::altitude_without_pfd::{BOTH, DARK, step};
+use super::*;
+use crate::chimes::Sounds;
+use crate::voices::Saying;
+
+/// Opens the window and sets the minimum altitude to 1200 feet.
+const A_MINIMUM: [Act; 5] = [
+    Act::Softkey(10),
+    Act::LargeFms(8),
+    Act::SmallFms(1),
+    Act::Enter,
+    Act::SmallFms(120),
+];
+
+impl Flight {
+    /// Goes on by a step at this altitude in feet, and tells whether the tone and the voice are heard.
+    fn hears(&mut self, altitude: f64) -> (bool, bool) {
+        self.says.altitude_ft = Some(altitude);
+        self.step();
+        let Sounds {
+            chime,
+            altitude_tone,
+            says,
+        } = self.deck.sounds();
+        assert_eq!(chime, None);
+        assert!(says.is_none_or(|says| says == Saying::Minimums));
+        (altitude_tone, says.is_some())
+    }
+}
+
+/// At the selected altitude of 3500 feet, on the way down, with a minimum altitude of 1200 feet.
+fn at_the_selected_altitude() -> Flight {
+    let mut flight = Flight::new(&[&two_points]);
+    flight.says.altitude_ft = Some(3_500.0);
+    flight.work(&A_MINIMUM);
+    flight.work(&[Act::SmallAltitude(1), Act::SmallAltitude(-1)]);
+    assert_eq!(flight.hears(3_500.0), (false, false));
+    flight
+}
+
+/// [2: ANN-048] [2: PFD-176] [2: PFD-192]
+#[test]
+fn the_tone_and_the_voice_are_heard_in_one_step_each() {
+    let mut flight = at_the_selected_altitude();
+    let heard = [3_290.0, 3_290.0, 1_201.0, 1_199.0, 1_199.0].map(|feet| flight.hears(feet));
+    assert_eq!(
+        heard,
+        [
+            (true, false),
+            (false, false),
+            (false, false),
+            (false, true),
+            (false, false),
+        ]
+    );
+}
+
+/// While the simulation stands still nobody hears anything, nor from a flight display without power.
+///
+/// [2: PFD-268 failure]
+#[test]
+fn a_pause_and_a_dark_flight_display_are_silent() {
+    let mut flight = at_the_selected_altitude();
+    assert_eq!(flight.hears(3_290.0), (true, false));
+    flight.deck.pause();
+    assert_eq!(flight.deck.sounds(), Sounds::default());
+    for (power, says) in [(BOTH, Some(Saying::Minimums)), (DARK, None)] {
+        let mut flight = at_the_selected_altitude();
+        assert_eq!(flight.hears(3_290.0), (true, false));
+        step(&mut flight, Some(1_100.0), power, &[]);
+        assert_eq!(flight.deck.sounds().says, says);
+    }
+}

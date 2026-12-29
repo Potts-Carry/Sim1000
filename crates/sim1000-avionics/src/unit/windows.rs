@@ -28,6 +28,10 @@ impl FlightUnit {
             self.direct.work(act, &mut Around::of(given, counted));
             return;
         }
+        if self.nearest.is_open() && act != Act::FlightPlan {
+            self.taken = self.nearest.work(act, given.database);
+            return;
+        }
         let index = given.index(&counted.points, &counted.plan);
         let utility = &mut counted.utility;
         match act {
@@ -74,10 +78,11 @@ impl FlightUnit {
     fn turn_direct(&mut self, given: Given<'_>, counted: &Counted) {
         let opens = !self.direct.is_open() && !self.shown.is_unusual;
         let leg = self.plan.leg(counted.plan.navigation());
+        let database = given.database;
+        let near = self.nearest.chosen(database);
         self.close_windows();
         if opens {
-            let database = given.database;
-            self.direct.open(leg, None, &counted.plan, database);
+            self.direct.open(leg, near, &counted.plan, database);
         }
     }
 
@@ -87,5 +92,11 @@ impl FlightUnit {
         self.references.close();
         self.plan.leave();
         self.direct.close();
+        self.nearest.close();
+    }
+
+    /// The frequency that the crew has just taken over from a window, once.
+    pub(crate) const fn take_frequency(&mut self) -> Option<u32> {
+        self.taken.take()
     }
 }

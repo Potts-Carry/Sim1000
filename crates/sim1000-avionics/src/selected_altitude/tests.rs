@@ -59,7 +59,7 @@ fn the_rings_select_thousands_and_hundreds() {
         for (clicks, step) in turns {
             alerter.turn(*clicks, *step, InFeet, altitude.map(Feet), None);
         }
-        alerter.0.feet()
+        alerter.core.feet()
     };
     assert_eq!(selected(None, &[(3, LARGE), (-2, SMALL)]), Some(2_800));
     assert_eq!(selected(None, &[(0, LARGE)]), None);
@@ -190,11 +190,11 @@ fn a_minimum_altitude_lies_between_the_steps() {
     let way = |from: i32, step, clicks: &[i8], minimum| {
         let unit = InFeet;
         let mut alerter = Alerter::default();
-        alerter.0.turn(by(from), SELECTABLE, None);
+        alerter.core.turn(by(from), SELECTABLE, None);
         let mut seen = Vec::new();
         for clicks in clicks {
             alerter.turn(*clicks, step, unit, None, minimum);
-            seen.push(alerter.0.feet().unwrap());
+            seen.push(alerter.core.feet().unwrap());
         }
         seen
     };
@@ -221,7 +221,7 @@ fn in_meters(altitude: Option<f64>, minimum: Option<i32>, turns: &[(i8, i32)]) -
     let mut seen = Vec::new();
     for (clicks, step) in turns {
         alerter.turn(*clicks, *step, Meters, altitude.map(Feet), minimum);
-        let feet = f64::from(alerter.0.feet().unwrap());
+        let feet = f64::from(alerter.core.feet().unwrap());
         seen.push((feet * 0.3048).round() as i32);
     }
     seen
@@ -272,7 +272,55 @@ fn an_altitude_selected_in_feet_goes_on_in_meters() {
     let mut alerter = Alerter::default();
     alerter.turn(1, LARGE, InFeet, None, None);
     alerter.turn(1, SMALL, Meters, None, None);
-    assert_eq!(alerter.0.feet(), Some(1_148), "350 m");
+    assert_eq!(alerter.core.feet(), Some(1_148), "350 m");
     alerter.turn(-1, SMALL, InFeet, None, None);
-    assert_eq!(alerter.0.feet(), Some(1_100));
+    assert_eq!(alerter.core.feet(), Some(1_100));
+}
+
+/// It sounds in one step when a thousand feet are left, and when the aircraft leaves the altitude. Coming within
+/// two hundred feet makes no sound.
+///
+/// [2: PFD-174, PFD-175, PFD-176]
+#[test]
+fn the_tone_sounds_once_a_thousand_feet_before_and_when_the_altitude_is_left() {
+    let mut tried = Tried::new();
+    for (altitude, sounds) in [
+        (2_999.0, false),
+        (3_000.0, true),
+        (3_100.0, false),
+        (3_800.0, false),
+        (4_201.0, true),
+        (4_300.0, false),
+        (4_200.0, false),
+        (3_799.0, true),
+    ] {
+        tried.at(altitude);
+        assert_eq!(tried.alerter.sounds(), sounds, "{altitude}");
+    }
+    // Neither a lost altitude nor another selected one sounds, nor where the aircraft is then.
+    tried.alerter.step(tried.now, None);
+    assert!(!tried.alerter.sounds());
+    tried.at(4_300.0);
+    assert!(!tried.alerter.sounds());
+    tried.alerter.turn(1, LARGE, InFeet, None, None);
+    tried.at(4_300.0);
+    assert!(!tried.alerter.sounds());
+}
+
+/// An approach that is broken off and flown again is told again. A new flight is silent.
+///
+/// [2: PFD-174 normal]
+#[test]
+fn each_approach_is_told_and_a_new_flight_is_not() {
+    let mut tried = Tried::new();
+    tried.at(2_900.0);
+    for _ in 0..2 {
+        tried.at(3_100.0);
+        assert!(tried.alerter.sounds());
+        tried.at(2_900.0);
+        assert!(!tried.alerter.sounds());
+    }
+    tried.at(3_100.0);
+    tried.alerter.new_flight();
+    assert!(!tried.alerter.sounds());
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! What the voice says.
+//! What the voice says. The table has all its sayings; [`Saying`] has those that the deck gives.
 
 use avionics_scales::table::{TableError, entries};
 
@@ -13,6 +13,23 @@ pub struct Voice<'a> {
     pub words: &'a str,
     /// The option without which it is never said.
     pub needs: Option<&'a str>,
+}
+
+/// A saying that the deck gives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Saying {
+    /// The aircraft has come down to the minimum altitude.
+    Minimums,
+}
+
+impl Saying {
+    /// The words, as the table has them.
+    #[must_use]
+    pub const fn words(self) -> &'static str {
+        match self {
+            Self::Minimums => "Minimums, minimums",
+        }
+    }
 }
 
 /// Every saying of the table, in its order.

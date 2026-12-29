@@ -329,7 +329,7 @@ fn the_ground_speed_turns_amber() {
 
 /// Each of the two, when it shows to the waypoint, with the bearing and the distance in its window.
 ///
-/// [2: PFD-206]
+/// [2: PFD-205, PFD-206]
 #[test]
 fn the_pointers_to_the_waypoint_turn_amber() {
     let mut flight = Flight::new();

@@ -11,7 +11,7 @@ use avionics_base::navdata::{NavDb, NavPoint, NavaidKind};
 const BESIDE_DEG: f64 = 0.001;
 
 /// What the map marks at `point`. None: the database has no navaid there.
-pub(super) fn sent_by(point: &NavPoint, database: &dyn NavDb) -> Option<NavaidKind> {
+pub(crate) fn sent_by(point: &NavPoint, database: &dyn NavDb) -> Option<NavaidKind> {
     let LatLon { lat_deg, lon_deg } = point.at;
     let corner = |by: f64| LatLon::new(lat_deg + by, lon_deg + by);
     let mut sends = None;

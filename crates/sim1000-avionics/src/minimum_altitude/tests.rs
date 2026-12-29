@@ -213,3 +213,168 @@ fn another_temperature_moves_it_and_leaves_the_warning_ready() {
     assert_eq!(stage(1_350.0, -28), Stage::Set);
     assert_eq!(stage(1_201.0, 10), Stage::Near);
 }
+
+/// It speaks in one step for each time that the aircraft comes down from high enough above, and not for a
+/// gust that carries it up and down again.
+///
+/// [2: PFD-192] [2: PFD-193] [2: PFD-268]
+#[test]
+fn the_voice_speaks_once_when_the_altitude_is_reached() {
+    let mut minimum = seen(&[(1_100.0, Stage::Set)]);
+    let mut speaks = |altitude, on_ground| {
+        minimum.step(altitude, on_ground, None);
+        minimum.speaks()
+    };
+    for (altitude, says) in [
+        (1_330.0, false),
+        (1_181.0, false),
+        (1_180.0, true),
+        (1_180.0, false),
+        (1_100.0, false),
+        (1_329.0, false),
+        (1_100.0, false),
+        (1_330.0, false),
+        (1_100.0, true),
+    ] {
+        assert_eq!(speaks(Some(altitude), false), says, "{altitude}");
+    }
+    // An altitude that was lost for a while is no new one.
+    assert!(!speaks(None, false));
+    assert!(!speaks(Some(1_100.0), false));
+    assert!(!speaks(Some(1_400.0), true));
+    assert!(!speaks(Some(1_100.0), false));
+}
+
+/// [2: PFD-192] [2: PFD-265] [2: PFD-268]
+#[test]
+fn the_voice_goes_by_the_altitude_that_the_temperature_makes() {
+    let mut minimum = cold();
+    let mut speaks = |altitude| {
+        minimum.step(Some(altitude), false, air(Some(-29)));
+        minimum.speaks()
+    };
+    assert_eq!(
+        [1_445.0, 1_296.0, 1_295.0, 1_200.0].map(&mut speaks),
+        [false, false, true, false]
+    );
+}
+
+/// The crew that enters the temperature or changes to the corrected altitude low down hears it at once; the one that
+/// turns the setting past the altitude of the aircraft does not.
+///
+/// [2: PFD-192] [2: PFD-268]
+#[test]
+fn the_voice_speaks_when_the_temperature_lifts_the_altitude_to_the_aircraft() {
+    let step = |minimum: &mut Minimum, altitude: f64, celsius| {
+        minimum.step(Some(altitude), false, air(celsius));
+        minimum.speaks()
+    };
+    let mut late = cold();
+    assert!(!step(&mut late, 3_000.0, None));
+    assert!(!step(&mut late, 1_290.0, None));
+    assert!(step(&mut late, 1_290.0, Some(-29)));
+    assert!(!step(&mut late, 1_290.0, Some(-30)));
+
+    let mut changed = cold();
+    changed.choose(-1);
+    assert!(!step(&mut changed, 3_000.0, Some(-29)));
+    assert!(!step(&mut changed, 1_290.0, Some(-29)));
+    changed.choose(1);
+    assert!(step(&mut changed, 1_290.0, Some(-29)));
+
+    let mut turned = seen(&[(3_000.0, Stage::Set), (1_300.0, Stage::Set)]);
+    for clicks in [11, 1, 1, 10] {
+        turned.turn(clicks);
+        assert!(!step(&mut turned, 1_300.0, None));
+    }
+    assert_eq!(turned.shown().unwrap().stage, Stage::Reached);
+    // It is said when the aircraft comes down to it from above.
+    assert!(!step(&mut turned, 1_411.0, None));
+    assert!(step(&mut turned, 1_410.0, None));
+}
+
+/// A setting that changes in the step in which it is reached says nothing.
+#[test]
+fn another_setting_and_a_new_flight_take_the_voice_back() {
+    let reached = || seen(&[(2_000.0, Stage::Set), (1_180.0, Stage::Reached)]);
+    assert!(reached().speaks());
+    let changes: [fn(&mut Minimum); 3] = [
+        |minimum| minimum.turn(1),
+        |minimum| minimum.choose(-1),
+        Minimum::new_flight,
+    ];
+    for change in changes {
+        let mut minimum = reached();
+        change(&mut minimum);
+        assert!(!minimum.speaks());
+        minimum.step(Some(1_100.0), false, None);
+        assert!(!minimum.speaks());
+    }
+}
+
+/// What comes of a crew that climbs away, or changes the altitude, after it was told.
+///
+/// [2: PFD-192] [2: PFD-268]
+#[test]
+fn the_voice_is_ready_again_for_a_new_descent_and_for_another_altitude() {
+    let step = |minimum: &mut Minimum, altitude: f64, celsius| {
+        minimum.step(Some(altitude), false, air(celsius));
+        minimum.speaks()
+    };
+    let told = || {
+        let mut minimum = cold();
+        assert!(!step(&mut minimum, 3_000.0, Some(-29)));
+        assert!(step(&mut minimum, 1_295.0, Some(-29)));
+        assert!(!step(&mut minimum, 1_290.0, Some(-29)));
+        minimum
+    };
+    // The minimum is off during the climb, or cannot be told for want of a temperature.
+    for is_off in [true, false] {
+        let mut minimum = told();
+        if is_off {
+            minimum.choose(-2);
+        }
+        let celsius = if is_off { Some(-29) } else { None };
+        assert!(!step(&mut minimum, 3_000.0, celsius));
+        assert!(!step(&mut minimum, 1_400.0, celsius));
+        if is_off {
+            minimum.choose(2);
+        }
+        assert!(!step(&mut minimum, 1_400.0, Some(-29)));
+        assert!(step(&mut minimum, 1_290.0, Some(-29)), "{is_off}");
+    }
+    // The altitude as it was set lies below the corrected one.
+    let mut lower = told();
+    lower.choose(-1);
+    assert!(!step(&mut lower, 1_290.0, Some(-29)));
+    assert!(step(&mut lower, 1_200.0, Some(-29)));
+    // So does that of a warmer day: 1273 feet.
+    let mut warmer = told();
+    assert!(!step(&mut warmer, 1_290.0, Some(-20)));
+    assert!(!step(&mut warmer, 1_274.0, Some(-20)));
+    assert!(step(&mut warmer, 1_273.0, Some(-20)));
+    // One that is taken away and set again is no other.
+    let mut same = told();
+    same.choose(-2);
+    assert!(!step(&mut same, 1_300.0, Some(-29)));
+    same.choose(2);
+    assert!(!step(&mut same, 1_300.0, Some(-29)));
+    assert!(!step(&mut same, 1_290.0, Some(-29)));
+}
+
+/// The aircraft has been high enough before the crew wants a minimum altitude.
+///
+/// [2: PFD-193]
+#[test]
+fn a_minimum_that_is_switched_on_low_down_is_told() {
+    let mut minimum = seen(&[(3_000.0, Stage::Set)]);
+    minimum.choose(-1);
+    let stage = |minimum: &mut Minimum, altitude| {
+        minimum.step(Some(altitude), false, None);
+        minimum.shown().map(|shown| shown.stage)
+    };
+    assert_eq!(stage(&mut minimum, 3_000.0), None);
+    assert_eq!(stage(&mut minimum, 1_250.0), None);
+    minimum.choose(1);
+    assert_eq!(stage(&mut minimum, 1_250.0), Some(Stage::Near));
+}

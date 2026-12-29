@@ -16,6 +16,14 @@ WPT-092	WPT	User Waypoint Information	Create New User Waypoint
 WPT-100	WPT	User Waypoint Information	Waypoint Setup
 WPT-101	WPT	User Waypoint Information	Delete User Waypoint
 WPT-102	WPT	User Waypoint Information	Delete All User Waypoints
+WPT-047 WPT-113 CNS-068 CNS-085	NRST	Nearest Airports	Select Airport Window
+WPT-047 WPT-113 CNS-068 CNS-085	NRST	Nearest Airports	Select Runway Window
+WPT-113 CNS-068 CNS-085	NRST	Nearest Airports	Select Frequency Window
+WPT-113 CNS-068 CNS-085	NRST	Nearest Airports	Select Approach Window
+WPT-113 CNS-068 CNS-085	NRST	Nearest Airports	Load Approach
+WPT-113 CNS-068 CNS-085	NRST	Nearest Airports	Charts
+WPT-083 WPT-113 CNS-085	NRST	Nearest VOR	Select VOR Window
+WPT-113 CNS-085	NRST	Nearest VOR	Select Frequency Window
 SYS-359	Aux	Utility	Reset Flight Timer
 SYS-361	Aux	Utility	Reset Departure Time
 SYS-363	Aux	Utility	Reset Trip ODOM/AVG GS
