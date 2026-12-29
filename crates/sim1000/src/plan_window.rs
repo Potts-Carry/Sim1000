@@ -7,12 +7,14 @@ use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_work::{PlanFault, PlanOption, PlanQuestion, PlanWindow};
 use sim1000_avionics::setup::{North, Units};
+use sim1000_avionics::stored_plans::StoredFault;
 use sim1000_avionics::waypoint::{Duplicates, Field, Search, Waypoint};
 
 use crate::colours::{BLACK, CYAN, WHITE};
 use crate::entry;
+use crate::multi_function_display::catalogue_page::fault_words;
 use crate::plan_list::distance;
-use crate::question::{self, Answers};
+use crate::question::{self, Answers, two};
 use crate::{direction, place, placed, waypoint_sign};
 
 /// What the window is called in which a name is entered.
@@ -217,29 +219,35 @@ fn words(window: &PlanWindow) -> Option<([String; 2], Option<Answers>)> {
                     format!("{} does not exist.", ident.as_str()),
                     "Create User Waypoint?".to_owned(),
                 ],
-                Some((["Yes", "No"], *is_yes)),
+                Some(two(&["Yes", "No"], *is_yes)),
             ),
             PlanQuestion::Remove(ident) => (
                 [format!("Remove {}?", ident.as_str()), String::new()],
-                Some((["OK", "Cancel"], *is_yes)),
+                Some(two(&["OK", "Cancel"], *is_yes)),
             ),
             // The guide has the answers only. That the option stands over them is assumed.
             PlanQuestion::Chosen(PlanOption::Activate(_)) => (
                 ["Activate Leg".to_owned(), String::new()],
-                Some((["Activate?", "Cancel"], *is_yes)),
+                Some(two(&["Activate?", "Cancel"], *is_yes)),
             ),
             PlanQuestion::Chosen(PlanOption::Invert) => (
                 ["Invert active flight plan?".to_owned(), String::new()],
-                Some((["OK", "Cancel"], *is_yes)),
+                Some(two(&["OK", "Cancel"], *is_yes)),
             ),
             PlanQuestion::Chosen(PlanOption::Delete) => (
                 ["Delete all waypoints in", "flight plan?"].map(str::to_owned),
-                Some((["OK", "Cancel"], *is_yes)),
+                Some(two(&["OK", "Cancel"], *is_yes)),
+            ),
+            // The guide has the answers only. The words are assumed after those of the menu.
+            PlanQuestion::Chosen(PlanOption::Store) => (
+                ["Store flight plan?".to_owned(), String::new()],
+                Some(two(&["OK", "Cancel"], *is_yes)),
             ),
         },
         PlanWindow::Fault(PlanFault::Full) => {
             says(["Flight plan is full.", "Remove unnecessary waypoints."])
         }
+        PlanWindow::Fault(PlanFault::NoFreePlace) => says(fault_words(StoredFault::Full)),
         PlanWindow::Fault(PlanFault::UserPointsFull) => says([
             "User waypoint list is full.",
             "Delete unnecessary waypoints.",

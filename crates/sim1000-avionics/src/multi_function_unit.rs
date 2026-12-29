@@ -11,11 +11,11 @@ use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 
+use crate::catalogue_page;
 use crate::data_bar::Sources;
 use crate::deck::{DeckError, Given};
 use crate::direct_to::DirectTo;
-use crate::engine_strip::{Counted, StripPage, is_dark};
-use crate::flight_plan::Navigation;
+use crate::engine_strip::{Counted, is_dark};
 use crate::leaning::Leaning;
 use crate::load_frequency::{LoadWindow, Place};
 use crate::multi_function_display::MultiFunctionDisplay;
@@ -23,12 +23,12 @@ use crate::nearest_page;
 use crate::pages::{Group, Title};
 use crate::plan_list::PlanList;
 use crate::plan_view::PlanView;
-use crate::plan_work::{ACTIVATE, ACTIVE_PLAN, PlanOption, PlanWork};
+use crate::plan_work::{ACTIVE_PLAN, PlanWork};
 use crate::setup_page::{self, Moment, Part};
-use crate::softkeys::levels::{KeyState, Levels};
-use crate::softkeys::{Display, Key, Kind, TOP};
+use crate::softkeys::Display;
+use crate::softkeys::levels::Levels;
+use crate::stored_plans::StoredPlans;
 use crate::system_page;
-use crate::totalizer::Entry;
 use crate::tuning::Tuning;
 use crate::unit::Act;
 use crate::user_page::Work;
@@ -42,27 +42,11 @@ pub const WINDOW_TIME: Duration = Duration::from_secs(3);
 /// How long the key that takes back is held until the navigation map comes.
 pub const HELD: Duration = Duration::from_secs(2);
 
-/// The level of the softkeys for the engine.
-const ENGINE_KEYS: &str = "Engine";
-
 /// The page with the timers.
 const UTILITY: &str = "Utility";
 
 /// The page with the waypoints of the crew.
 const USER_POINTS: &str = "User Waypoint Information";
-
-/// The key that asks whether to set the page back.
-const DEFAULTS_KEY: &str = "Defaults";
-
-/// The key that asks whether to fly the leg at the cursor.
-const ACTIVATE_KEY: &str = "ACT Leg";
-
-/// The key that is there and dead without charts.
-const CHARTS_KEY: &str = "Charts";
-
-/// The keys for leaning.
-const NEXT_CYLINDER: &str = "CYL SLCT";
-const ASSISTANCE: &str = "Assist";
 
 /// The unit of the multi-function display.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -90,6 +74,8 @@ pub struct MultiFunctionUnit {
     plan: PlanWork,
     /// How its page shows the plan.
     view: PlanView,
+    /// What it does on the page with the stored ones.
+    catalogue: catalogue_page::Work,
     /// The window for a direct course, over whichever page is open.
     direct: DirectTo,
     /// The frequency that the crew has just loaded, and into which field, until the deck takes it.
@@ -116,6 +102,7 @@ impl MultiFunctionUnit {
             system: system_page::Work::default(),
             plan: PlanWork::default(),
             view: PlanView::default(),
+            catalogue: catalogue_page::Work::default(),
             direct: DirectTo::default(),
             loaded: None,
             before_plan: None,
@@ -149,7 +136,7 @@ impl MultiFunctionUnit {
             database: &EmptyNavDb,
         };
         for act in acts {
-            went = went.and(self.work_one(act, given, counted));
+            went = went.and(self.work_one(act, given, counted, None));
         }
         self.finish_step(now, readings, counted, went)
     }
@@ -167,17 +154,41 @@ impl MultiFunctionUnit {
         act: Act,
         given: Given<'_>,
         counted: &mut Counted,
+        mut stored: Option<&mut StoredPlans>,
     ) -> Result<(), DeckError> {
-        let Given { now, readings, .. } = given;
+        let now = given.now;
         let north = counted.setup.units.north;
         // The act before may have opened the page.
         self.waypoints
             .follow(self.shown.title, given, &counted.plan, north);
         self.nearest.follow(self.shown.title, given, counted);
         self.system.follow(given);
-        if self.work_load(act, now) || self.work_direct(act, given, counted) {
+        if !self.plan.is_working() {
+            // On the page with a stored plan it goes by the changes of that one.
+            self.plan.notice(&counted.plan);
+        }
+        if self.work_load(act, now) || self.work_direct(act, given, counted, stored.as_deref_mut())
+        {
             return Ok(());
         }
+        let is_done = self.work_catalogue(act, given, counted, stored.as_deref_mut())?;
+        let went = if is_done {
+            Ok(())
+        } else {
+            self.work_page(act, given, counted, stored.as_deref_mut())
+        };
+        went.and(self.open_stored(now, counted, stored))
+    }
+
+    /// Does on any page what the hand does there.
+    fn work_page(
+        &mut self,
+        act: Act,
+        given: Given<'_>,
+        counted: &mut Counted,
+        stored: Option<&mut StoredPlans>,
+    ) -> Result<(), DeckError> {
+        let Given { now, readings, .. } = given;
         match act {
             Act::Softkey(slot) => self.press(slot, now, counted),
             Act::LargeFms(clicks) => self.turn_large(clicks, given, counted),
@@ -197,6 +208,7 @@ impl MultiFunctionUnit {
             }
             Act::Enter => {
                 self.enter(given, counted);
+                self.store_plan(counted, stored);
                 Ok(())
             }
             Act::FlightPlan => self.turn_plan(now),
@@ -267,80 +279,6 @@ impl MultiFunctionUnit {
         tuning.show(&mut shown.navigation_radios, &mut shown.com_radios);
     }
 
-    fn press(&mut self, slot: u8, now: Time, counted: &mut Counted) -> Result<(), DeckError> {
-        self.levels.advance(now)?;
-        let before = self.levels.open();
-        let navigation = counted.plan.navigation();
-        let mut levels = self.levels;
-        let pressed = levels.press(slot, now, |key| self.state(key, navigation));
-        self.levels = levels;
-        let Some(key) = pressed? else {
-            return Ok(());
-        };
-        self.nearest.go_to(key.label);
-        self.system.work(key.label);
-        self.view.press(key.label);
-        match key.label {
-            NEXT_CYLINDER => self.leaning.select_next(self.shown.engine.selected),
-            ASSISTANCE => self.leaning.turn_assistance(),
-            DEFAULTS_KEY => self.setup.ask(),
-            ACTIVATE_KEY => {
-                if let Some(option) = self.activation(counted.plan.navigation()) {
-                    self.shown.menu = None;
-                    self.plan.ask(option);
-                }
-            }
-            _ => {}
-        }
-        if let Some(title) = Part::title_of(key.label) {
-            self.open(self.titled(title)?, now)?;
-        }
-        if let Some(entry) = Entry::of(key.label) {
-            counted.fuel.enter(entry);
-        }
-        // Time has closed the level with the key that ends the assistance, and its page is still there: the way
-        // back to that key is not to end it.
-        let is_way_back = self.leaning.is_assisting() && before == TOP;
-        if let Kind::Level(to) = key.kind
-            && let Some(page) = page_after(before, to).filter(|_| !is_way_back)
-        {
-            self.shown.engine.page = page;
-            self.leaning.turn_to(page);
-        }
-        Ok(())
-    }
-
-    /// What the key for a leg asks: whether to fly the one at the cursor. None where the plan does not allow that.
-    fn activation(&self, navigation: &Navigation) -> Option<PlanOption> {
-        let is_free = self.shown.page == ACTIVE_PLAN && !self.direct.is_open();
-        let spot = self.plan.spot(navigation).filter(|_| is_free);
-        PlanOption::of(ACTIVATE, spot).filter(|option| option.is_available(navigation))
-    }
-
-    /// How a key stands while the plan is flown like this.
-    fn state(&self, key: &Key<'_>, navigation: &Navigation) -> KeyState {
-        let assisting = self.leaning.is_assisting();
-        match (key.label, key.kind) {
-            _ if key.needs.is_some_and(|option| !is_installed(option)) => KeyState::Missing,
-            (CHARTS_KEY, _) => KeyState::Unavailable,
-            (_, Kind::Level(_)) => KeyState::Ready,
-            (label, _) if Entry::of(label).is_some() => KeyState::Ready,
-            (NEXT_CYLINDER, _) if !assisting && !self.shown.engine.is_alarming => KeyState::Ready,
-            (ASSISTANCE, _) if assisting => KeyState::On,
-            (ASSISTANCE | DEFAULTS_KEY, _) => KeyState::Ready,
-            (label, _) if self.nearest.offers(label) => KeyState::Ready,
-            (label, _) if self.system.hides(label) => KeyState::Missing,
-            (label, _) if self.system.has(label) == Some(true) => KeyState::On,
-            (label, _) if self.system.has(label).is_some() => KeyState::Ready,
-            (label, _) if self.view.has(label) == Some(true) => KeyState::On,
-            (label, _) if self.view.has(label).is_some() => KeyState::Ready,
-            (ACTIVATE_KEY, _) if self.activation(navigation).is_some() => KeyState::Ready,
-            (label, _) if Part::title_of(label) == Some(self.shown.title) => KeyState::On,
-            (label, _) if Part::title_of(label).is_some() => KeyState::Ready,
-            _ => KeyState::Unavailable,
-        }
-    }
-
     /// Closes the window when its time is over. When the clock was set back the time begins anew.
     fn close_window(&mut self, now: Time) {
         self.turned = self
@@ -394,13 +332,16 @@ impl MultiFunctionUnit {
         self.shown.nearest = self.nearest.page(now);
         self.system.follow(given);
         self.shown.system = self.system.page(given, counted.faults);
-        // The menu closes too, or it would stand over the window. Basis: assumed.
-        if self.plan.notice(&counted.plan) {
-            self.shown.menu = None;
+        // The other page with a plan is shown with the memory from which that comes.
+        if !self.is_stored() {
+            // The menu closes too, or it would stand over the window. Basis: assumed.
+            if self.plan.notice(&counted.plan) {
+                self.shown.menu = None;
+            }
+            self.plan.renew(given.index(&counted.points, &counted.plan));
+            let list = || PlanList::now((&counted.plan, counted), readings, now, &self.plan);
+            self.shown.plan = (self.shown.page == ACTIVE_PLAN).then(list);
         }
-        self.plan.renew(given.index(&counted.points, &counted.plan));
-        let list = || PlanList::now(counted, readings, now, &self.plan);
-        self.shown.plan = (self.shown.page == ACTIVE_PLAN).then(list);
         let sources = Sources {
             now,
             readings,
@@ -408,6 +349,7 @@ impl MultiFunctionUnit {
             engine: &self.shown.engine,
         };
         let list = self.shown.plan.as_mut();
+        let list = list.filter(|_| self.shown.page == ACTIVE_PLAN);
         self.shown.plan_columns = list.and_then(|list| self.view.show(list, &sources));
         let ground = counted.plan.whereabouts(now, readings);
         let direct = &self.direct;
@@ -427,24 +369,15 @@ impl MultiFunctionUnit {
     }
 }
 
-/// The page of the strip after a key that opens the level `to`, and `before` which level was open. None
-/// when the key has nothing to do with the strip.
-fn page_after(before: &str, to: &str) -> Option<StripPage> {
-    match (before, to) {
-        (_, "Lean") => Some(StripPage::Lean),
-        (_, "System" | "GAL REM") => Some(StripPage::System),
-        // Back from the level of the engine, too.
-        (_, ENGINE_KEYS) | (ENGINE_KEYS, TOP) => Some(StripPage::Engine),
-        _ => None,
-    }
-}
-
 /// Nothing that is an option is installed yet.
 const fn is_installed(_option: &str) -> bool {
     false
 }
 
+mod catalogue;
 mod hands;
+mod keys;
 mod paging;
+mod stored_page;
 #[cfg(test)]
 mod tests;

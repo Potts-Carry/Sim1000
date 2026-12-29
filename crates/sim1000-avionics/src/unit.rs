@@ -39,6 +39,7 @@ use crate::selected_altitude::{Alerter, LARGE, SMALL};
 use crate::softkeys::levels::Levels;
 use crate::softkeys::{Display, NORMAL, SoftkeysError};
 use crate::speed_references::References;
+use crate::stored_plans::StoredPlans;
 use crate::transition_alert;
 use crate::transponder::{self, Panel};
 use crate::tuning::{self, Tuning};
@@ -309,7 +310,13 @@ impl FlightUnit {
     /// Opens the menu of the window that is open.
     fn open_menu(&mut self, counted: &Counted) -> Result<(), MenusError> {
         self.references.open_menu();
-        self.plan.open_menu(counted.plan.navigation())
+        self.plan
+            .open_menu(counted.plan.navigation(), counted.can_store)
+    }
+
+    /// Stores the active flight plan if the crew has just confirmed that.
+    pub(crate) fn store_plan(&mut self, counted: &Counted, stored: Option<&mut StoredPlans>) {
+        self.plan.store(&counted.plan, stored);
     }
 
     /// Goes on with what needs to see every step of the deck.
@@ -320,10 +327,11 @@ impl FlightUnit {
     /// Shows where the flight plan of the deck leads, and the plan itself if its window is open.
     pub(crate) fn show_plan(&mut self, given: Given<'_>, counted: &Counted) {
         let Given { now, readings, .. } = given;
-        self.plan.lose_entry(counted.plan.navigation());
+        self.plan.keep_up(&counted.plan);
+        self.plan.notice(&counted.plan);
         self.plan.renew(given.index(&counted.points, &counted.plan));
         if self.plan.has_cursor() {
-            let list = PlanList::now(counted, readings, now, &self.plan);
+            let list = PlanList::now((&counted.plan, counted), readings, now, &self.plan);
             self.shown.window = Some(Window::Plan(list));
         }
         let north = counted.setup.units.north;

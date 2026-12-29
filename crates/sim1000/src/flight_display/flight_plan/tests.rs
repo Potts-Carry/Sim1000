@@ -4,7 +4,9 @@ use avionics_base::memory::Ident;
 use sim_glass::{Faces, Rgba8};
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
-use sim1000_avionics::plan_list::{ActiveLines, Line, ListCursor, Point, Stands};
+use sim1000_avionics::plan_comment::{CommentEntry, PlanComment};
+use sim1000_avionics::plan_list::{ActiveLines, Line, ListCursor, NameCursor, Point, Stands};
+use sim1000_avionics::stored_plans::PlanName;
 
 use super::*;
 use crate::colours::{BLACK, MAGENTA};
@@ -47,7 +49,10 @@ pub(crate) fn heading(
 /// The lines of the figure, but for the airway.
 fn like_the_figure() -> PlanList<PLAN_LINES> {
     PlanList {
-        ends: [ident("KMKC"), ident("KCOS")],
+        name: PlanName {
+            ends: [ident("KMKC"), ident("KCOS")],
+            ..PlanName::default()
+        },
         lines: [
             point("TIFTO", Stands::Behind, None, None),
             heading("Enroute", None, None),
@@ -61,6 +66,7 @@ fn like_the_figure() -> PlanList<PLAN_LINES> {
             from: Some(3),
             to: 5,
         }),
+        on_name: None,
         cursor: None,
         window: None,
         menu: None,
@@ -117,7 +123,10 @@ fn what_is_active_is_magenta_and_what_is_flown_has_dashes() {
 #[test]
 fn a_heading_has_the_airport_and_the_runway_and_the_first_point_no_figures() {
     let plan = PlanList {
-        ends: [ident("KMKC"), None],
+        name: PlanName {
+            ends: [ident("KMKC"), None],
+            ..PlanName::default()
+        },
         lines: [
             heading("Origin", ident("KMKC"), ident("RW01")),
             point("RW01", Stands::First, None, None),
@@ -128,6 +137,7 @@ fn a_heading_has_the_airport_and_the_runway_and_the_first_point_no_figures() {
         above: 0,
         all: 3,
         active: None,
+        on_name: None,
         cursor: None,
         window: None,
         menu: None,
@@ -304,4 +314,46 @@ fn the_cursor_lights_a_name_and_a_triangle_says_what_comes_above_it() {
     }
     let without = told(like_the_figure());
     assert!(areas(&without, CYAN).iter().all(|area| area.len() != 3));
+}
+
+/// The whole name is lit, or the letter that is chosen, and a comment stands in the place of the airports.
+///
+/// [2: FPL-219]
+#[test]
+fn the_name_is_lit_under_the_cursor_and_a_comment_letter_by_letter() {
+    let look = |comment: &str, place: Option<usize>, is_dark| {
+        let mut entry = CommentEntry {
+            letters: [b' '; _],
+            place: place.unwrap_or_default(),
+        };
+        for (letter, from) in entry.letters.iter_mut().zip(comment.bytes()) {
+            *letter = from;
+        }
+        let plan = like_the_figure();
+        told(PlanList {
+            name: PlanName {
+                comment: PlanComment::new(comment).unwrap(),
+                ..plan.name
+            },
+            on_name: Some(NameCursor {
+                entry: place.map(|_| entry),
+                is_dark,
+            }),
+            ..plan
+        })
+    };
+    assert_eq!(all(&look("", None, false), BLACK), ["KMKC / KCOS"]);
+    assert_eq!(all(&look("WEEKEND", None, false), BLACK), ["WEEKEND"]);
+    let dark = look("WEEKEND", None, true);
+    assert!(all(&dark, BLACK).is_empty());
+    // Behind the name of the window.
+    assert_eq!(all(&dark, CYAN)[1], "WEEKEND");
+    let lit = look("WEEKEND", Some(2), false);
+    assert_eq!(all(&lit, BLACK), ["E"]);
+    assert_eq!(all(&lit, CYAN)[1], "WE");
+    // A blank would not be seen.
+    assert_eq!(all(&look("WEEKEND", Some(7), false), BLACK), ["_"]);
+    let dark = look("WEEKEND", Some(2), true);
+    assert!(all(&dark, BLACK).is_empty());
+    assert_eq!(all(&dark, CYAN)[1].trim_end(), "WEEKEND");
 }

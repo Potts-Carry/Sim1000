@@ -21,9 +21,11 @@ const STATUS: &str = "Aux - System Status";
 const NEAREST_AIRPORTS: &str = "NRST - Nearest Airports";
 const NEAREST_VOR: &str = "NRST - Nearest VOR";
 const FLIGHT_PLAN: &str = "FPL - Active Flight Plan";
+const CATALOGUE: &str = "FPL - Flight Plan Catalog";
+const STORED: &str = "FPL - Stored Flight Plan";
 
 /// Where a strip of softkeys can be seen.
-const PLACES: [(Display, &str); 8] = [
+const PLACES: [(Display, &str); 10] = [
     (Display::Flight, NORMAL),
     (Display::Flight, REVERSION),
     (Display::MultiFunction, NAVIGATION_MAP),
@@ -32,6 +34,8 @@ const PLACES: [(Display, &str); 8] = [
     (Display::MultiFunction, SETUP),
     (Display::MultiFunction, STATUS),
     (Display::MultiFunction, FLIGHT_PLAN),
+    (Display::MultiFunction, CATALOGUE),
+    (Display::MultiFunction, STORED),
 ];
 
 fn all() -> Vec<Key<'static>> {
@@ -90,9 +94,13 @@ fn a_page_is_a_state_of_the_flight_display_or_one_in_the_table_of_pages() {
         };
         let there = match key.display.expect("a page of no display") {
             Display::Flight => [NORMAL, REVERSION].contains(&page),
-            Display::MultiFunction => titles
-                .iter()
-                .any(|title| format!("{} - {}", title.group.name(), title.page) == page),
+            Display::MultiFunction => titles.iter().any(|title| {
+                // One with keys of its own under one of its titles goes by that.
+                let names = [title.page, title.title];
+                names
+                    .map(|name| format!("{} - {name}", title.group.name()))
+                    .contains(&page.to_owned())
+            }),
         };
         assert!(there, "{}", place(&key));
     }

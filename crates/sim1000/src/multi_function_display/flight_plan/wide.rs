@@ -60,7 +60,8 @@ pub(super) fn draw(
     units: Units,
 ) {
     let hint = [WHOLE.centre().x, HINT_AT[1]];
-    frame(canvas, utility::FIELD, (WHOLE, NAME_X - ASIDE), hint);
+    let places = (utility::FIELD, WHOLE, NAME_X - ASIDE);
+    frame(canvas, "Active Flight Plan", places, hint);
     for (name, x) in COLUMNS {
         canvas.text(pt(x, COLUMNS_Y), COLUMN, name);
     }

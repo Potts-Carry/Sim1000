@@ -9,6 +9,7 @@ use crate::engine_strip::Counted;
 use crate::multi_function_unit::MultiFunctionUnit;
 use crate::navigation_source::Source;
 use crate::softkeys::Display;
+use crate::stored_plans::StoredPlans;
 use crate::tuning::Tuning;
 use crate::unit::{self, Act, FlightUnit};
 /// Either display sets the one altimeter and selects the one heading, altitude and course, for which the
@@ -36,6 +37,7 @@ pub(super) fn dispatch(
     counted: &mut Counted,
     hands: &[Hand],
     given: Given<'_>,
+    mut stored: Option<&mut StoredPlans>,
     left: &mut Option<(&mut FlightUnit, unit::FlightStep)>,
     right: &mut Option<(&mut MultiFunctionUnit, Result<(), DeckError>)>,
 ) {
@@ -63,6 +65,7 @@ pub(super) fn dispatch(
             && !is_in_vain(unit)
         {
             unit.work_one(hand.act, given, counted, step);
+            unit.store_plan(counted, stored.as_deref_mut());
             tuning.go_by(unit.source());
             if let Some(khz) = unit.take_frequency() {
                 tuning.load_standby(khz, given.now);
@@ -71,7 +74,7 @@ pub(super) fn dispatch(
         if hand.on == Display::MultiFunction
             && let Some((unit, went)) = right.as_mut()
         {
-            *went = went.and(unit.work_one(hand.act, given, counted));
+            *went = went.and(unit.work_one(hand.act, given, counted, stored.as_deref_mut()));
             if let Some((window, place)) = unit.take_loaded() {
                 tuning.load(window, place, given.now);
             }

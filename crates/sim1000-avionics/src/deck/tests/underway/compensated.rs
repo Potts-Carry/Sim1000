@@ -14,13 +14,13 @@ fn high(ident: &str, east: f64) -> NavPoint {
 }
 
 /// From KAAA to KBBB, both points of the way itself.
-fn there(plan: &mut Plan<LEGS>, numbers: &mut Numbers) -> Result<(), PlanRefusal> {
+pub(super) fn there(plan: &mut Plan<LEGS>, numbers: &mut Numbers) -> Result<(), PlanRefusal> {
     plan.add(high("KAAA", 0.0), numbers)?;
     plan.add(high("KBBB", 0.5), numbers)
 }
 
 /// Opens the window, chooses the compensated kind with 1200 feet and goes on to the temperature.
-const TO_THE_TEMPERATURE: [Act; 6] = [
+pub(super) const TO_THE_TEMPERATURE: [Act; 6] = [
     Act::Softkey(10),
     Act::LargeFms(8),
     Act::SmallFms(2),
@@ -35,7 +35,7 @@ fn shown(flight: &Flight) -> MinimumAltitude {
 }
 
 /// The airport of the temperature and that itself, and the altitude.
-fn made(flight: &Flight) -> (Option<(String, Option<i8>)>, Option<u16>) {
+pub(super) fn made(flight: &Flight) -> (Option<(String, Option<i8>)>, Option<u16>) {
     let compensated = shown(flight).compensated.unwrap();
     let air = compensated.air;
     let air = air.map(|air| (air.airport.as_str().to_owned(), air.celsius));

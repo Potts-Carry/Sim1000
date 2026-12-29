@@ -61,6 +61,7 @@ impl Crew {
             points: &mut self.points,
             plan: &mut self.plan,
             recent: &mut self.recent,
+            active: None,
             database: &self.database,
             here: self.here,
             north: North::Magnetic,

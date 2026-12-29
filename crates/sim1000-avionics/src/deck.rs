@@ -27,6 +27,7 @@ use crate::pages::PagesError;
 use crate::reach;
 use crate::setup::{Qfe, Setup};
 use crate::softkeys::{Display, SoftkeysError};
+use crate::stored_plans::StoredPlans;
 use crate::system_messages::SystemMessages;
 use crate::transponder;
 use crate::tuning::Tuning;
@@ -34,10 +35,14 @@ use crate::unit::{Act, FlightUnit};
 use crate::user_points::UserPoints;
 use crate::waypoint::Index;
 use above_sea::Reference;
+use place::Place;
 
 mod above_sea;
 mod asks;
 mod hands;
+mod place;
+
+pub use place::Running;
 
 /// What a hand does, and on which display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -114,48 +119,11 @@ pub struct Deck {
     reference: Reference,
 }
 
-/// Where a display is built in.
-#[derive(Debug, Clone, PartialEq)]
-struct Place<U> {
-    /// None without power.
-    unit: Option<U>,
-    steps: u64,
-}
-
-impl<U> Default for Place<U> {
-    fn default() -> Self {
-        let (unit, steps) = (None, 0);
-        Self { unit, steps }
-    }
-}
-
-/// A display that has power.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Running<'a, U = FlightUnit> {
-    /// What it knows and shows.
-    pub unit: &'a U,
-    /// How many steps the units in its place have taken. It goes on when one gets its power back. When
-    /// it stands still and the deck is not [paused](Deck::is_paused), nothing works there and the picture
-    /// is not to be believed.
-    pub steps: u64,
-}
-
-impl<U> Place<U> {
-    /// The unit that takes the next step: the one that is there, or a `new` one. There is none without
-    /// `power`.
-    fn next(&mut self, power: bool, new: impl FnOnce() -> U) -> Option<&mut U> {
-        if !power {
-            self.unit = None;
-            return None;
-        }
-        self.steps = self.steps.wrapping_add(1);
-        Some(self.unit.get_or_insert_with(new))
-    }
-
-    fn running(&self) -> Option<Running<'_, U>> {
-        let steps = self.steps;
-        self.unit.as_ref().map(|unit| Running { unit, steps })
-    }
+/// The unit of the flight display as it is when its power comes.
+fn flight_unit(now: Time, height_unit: HeightUnit) -> FlightUnit {
+    let mut unit = FlightUnit::new(now);
+    unit.set_height_unit(height_unit);
+    unit
 }
 
 impl Deck {
@@ -273,6 +241,8 @@ impl Deck {
     ///
     /// A display without power forgets what is its own and begins anew when the power is back. What a hand
     /// does on it is lost. The altimeter setting is that of the deck, and stays while either has power.
+    ///
+    /// The deck has no memory for flight plans in it: see [`step_with`](Self::step_with).
     pub fn step(
         &mut self,
         now: Time,
@@ -280,8 +250,22 @@ impl Deck {
         hands: &[Hand],
         database: &dyn NavDb,
     ) -> Result<(), DeckError> {
+        self.step_with(now, handed, hands, database, None)
+    }
+
+    /// The same with the flight plans that are `stored`, which the crew works with too. The host keeps them: they
+    /// are no part of a copy of the deck. None: there is no memory for them, and nothing can be stored.
+    pub fn step_with(
+        &mut self,
+        now: Time,
+        handed: HandedOver<&Readings<'_>>,
+        hands: &[Hand],
+        database: &dyn NavDb,
+        mut stored: Option<&mut StoredPlans>,
+    ) -> Result<(), DeckError> {
         let (tick, readings) = self.begin(now, handed)?;
         let last = self.last.replace(now).unwrap_or(now);
+        self.counted.can_store = stored.is_some();
         self.counted.count(last, now, readings);
         let power = Display::ALL.map(|which| reach::has_power(readings, which.number(), now));
         let [flight, multi_function] = power;
@@ -297,11 +281,7 @@ impl Deck {
         let height_unit = self.height_unit;
         let mut left = self
             .flight
-            .next(flight, || {
-                let mut unit = FlightUnit::new(now);
-                unit.set_height_unit(height_unit);
-                unit
-            })
+            .next(flight, || flight_unit(now, height_unit))
             .map(|u| {
                 u.lend(self.transponder, self.altimeter);
                 let step = u.begin_step(now);
@@ -324,6 +304,7 @@ impl Deck {
             &mut self.counted,
             hands,
             given,
+            stored.as_deref_mut(),
             &mut left,
             &mut right,
         );
@@ -345,6 +326,7 @@ impl Deck {
             self.tuning.go_by(Source::Satellites);
         }
         if let Some((unit, mfd_went)) = right {
+            went = went.and(unit.show_catalogue(given, &self.counted, stored));
             went = went.and(unit.finish_step(now, readings, &mut self.counted, mfd_went));
             unit.show_plan(given, &self.counted);
             unit.tune(&self.tuning);

@@ -52,6 +52,14 @@ impl Speaker {
     }
 }
 
+/// Whether the program with this number is still there.
+#[cfg(unix)]
+fn runs(id: u32) -> bool {
+    let mut asks = Command::new("ps");
+    let its = asks.args(["-p", &id.to_string()]).stdout(Stdio::null());
+    its.status().unwrap().success()
+}
+
 /// [2: ANN-355]
 #[cfg(unix)]
 #[test]
@@ -72,11 +80,6 @@ fn a_chime_that_is_acknowledged_ends_at_once_and_the_rest_with_the_deck() {
     assert_eq!(sounds(&mut players), [altitude]);
     let tones = players.folder.clone();
     assert!(tones.join("warning.wav").is_file());
-    let runs = |id: u32| {
-        let mut asks = Command::new("ps");
-        let its = asks.args(["-p", &id.to_string()]).stdout(Stdio::null());
-        its.status().unwrap().success()
-    };
     let last = players.playing[0].1.id();
     assert!(runs(last));
     drop(players);
@@ -102,6 +105,8 @@ fn a_program_that_hangs_is_ended_for_the_next_of_its_sound() {
     assert_eq!(first.0, Sound::Altitude);
     let still: Vec<_> = warnings.iter().map(|(_, child)| child.id()).collect();
     assert_eq!(still, begun[3..]);
+    let there: Vec<_> = begun.iter().map(|id| runs(*id)).collect();
+    assert_eq!(there, [false, false, false, true, true, true]);
 }
 
 /// The word that nothing sounds any more ends the chime, however long its program takes.

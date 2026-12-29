@@ -15,6 +15,7 @@ use crate::sensed::tests::{AIR, LIES, fly as step_at, run_engine, shown, transpo
 
 mod receivers;
 mod stack;
+mod stored_plans;
 
 /// Takes `steps` steps of a level flight in which the pressure falls.
 pub(crate) fn fly(set: &mut Set, steps: u32) {

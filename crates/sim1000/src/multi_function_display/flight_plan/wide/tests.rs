@@ -6,6 +6,7 @@ use sim_glass::Rgba8;
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::setup::TimeFormat;
+use sim1000_avionics::stored_plans::PlanName;
 
 use super::*;
 use crate::colours::{AMBER, CYAN, LABEL};
@@ -31,11 +32,15 @@ fn told(of: impl Fn(Coming) -> Placed<Coming>) -> Vec<Seen> {
     columns[1] = Some(of(FUEL));
     columns[2] = Some(of(Coming::default()));
     let plan = PlanList {
-        ends: [ident("KMKC"), ident("KCOS")],
+        name: PlanName {
+            ends: [ident("KMKC"), ident("KCOS")],
+            ..PlanName::default()
+        },
         lines,
         above: 0,
         all: 3,
         active: None,
+        on_name: None,
         cursor: None,
         window: None,
         menu: None,

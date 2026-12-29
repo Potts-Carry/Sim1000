@@ -15,6 +15,7 @@ use sim_avionics_bay::Signal;
 use sim1000_avionics::deck::{Deck, DeckError, Hand};
 use sim1000_avionics::setup::Setup;
 use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::stored_plans::StoredPlans;
 use sim1000_avionics::tuning;
 use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_points::UserPoints;
@@ -90,7 +91,8 @@ struct Shared {
     kept: Rc<Lasting>,
 }
 
-/// What the next set of the same maker goes on with, by the last step that any set took.
+/// What the next set of the same maker goes on with, by the last step that any set took. Of this the stored flight
+/// plans alone are in no deck, so a flight that is taken back leaves them as they are.
 #[derive(Default)]
 pub(crate) struct Lasting {
     /// How long the engine has been in service.
@@ -99,6 +101,8 @@ pub(crate) struct Lasting {
     points: Cell<Option<Box<UserPoints>>>,
     /// What the crew has set on the pages for that.
     setup: Cell<Setup>,
+    /// The flight plans that it has stored. None before the first set, and without a memory for them.
+    stored: Cell<Option<Box<StoredPlans>>>,
 }
 
 impl fmt::Debug for Lasting {
@@ -121,6 +125,8 @@ impl Lasting {
             deck.take_user_points(points);
         }
         self.points.set(points);
+        self.stored
+            .set(self.stored.take().or_else(sim1000_cockpit::stored_plans));
         deck
     }
 
@@ -244,7 +250,11 @@ impl Set {
             let readings = sensed.readings();
             let handed = HandedOver::new(self.heard, &readings);
             let hands = std::mem::take(&mut self.hands);
-            let step = self.deck.step(now, handed, &hands, &EmptyNavDb);
+            let kept = &self.shared.kept.stored;
+            let mut stored = kept.take();
+            let lent = stored.as_deref_mut();
+            let step = self.deck.step_with(now, handed, &hands, &EmptyNavDb, lent);
+            kept.set(stored);
             // A step that was not taken asks for nothing.
             if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {
                 self.hand_on();

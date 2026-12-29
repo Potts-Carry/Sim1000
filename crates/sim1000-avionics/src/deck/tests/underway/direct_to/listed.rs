@@ -159,7 +159,7 @@ fn the_menu_closes_the_lists() {
 }
 
 /// The waypoint of a list goes before the line at the cursor as it was when the lists were opened, whatever leg
-/// the aircraft has come to since. Once that line is gone the lists close, and the page says why.
+/// the aircraft has come to since. Once that line is gone the lists close, and the display says why.
 ///
 /// [2: FPL-094 normal]
 #[test]
@@ -183,8 +183,7 @@ fn the_lists_keep_the_line_of_the_plan() {
         }
         crew.work_on(there, &[Act::Clear, Act::Enter]);
         assert_eq!(crew.plan(), ["AAAA", "TWO", "BBBB"]);
-        let told = (on == Display::MultiFunction).then_some(PlanWindow::Modified);
-        assert_eq!(crew.over_the_plan(), told);
+        assert_eq!(crew.over_the_plan(), Some(PlanWindow::Modified));
         crew.work(&[Act::Enter]);
         assert_eq!(crew.over_the_plan(), None);
         assert_eq!(crew.plan(), ["AAAA", "TWO", "BBBB"]);

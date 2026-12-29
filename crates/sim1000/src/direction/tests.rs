@@ -8,6 +8,7 @@ use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::navigation_source::Course;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_list::{PlanList, Stands};
+use sim1000_avionics::stored_plans::PlanName;
 use sim1000_avionics::wind_box::{Form, Wind, WindBox};
 
 use super::*;
@@ -47,11 +48,12 @@ fn list<const LINES: usize>() -> PlanList<LINES> {
     lines[0] = point("ONE", Stands::Active, Some(61), Some(2.9));
     lines[1] = point("TWO", Stands::Ahead, None, None);
     PlanList {
-        ends: [None; 2],
+        name: PlanName::default(),
         lines,
         above: 0,
         all: 2,
         active: None,
+        on_name: None,
         cursor: None,
         window: None,
         menu: None,

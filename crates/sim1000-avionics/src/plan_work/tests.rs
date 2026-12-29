@@ -74,6 +74,7 @@ impl Tried {
             points: &mut self.points,
             plan: &mut self.plan,
             recent: &mut self.recent,
+            active: None,
             database: &*self.database,
             here: self.here,
             north: North::Magnetic,
@@ -111,6 +112,7 @@ impl Tried {
         match self.work.spot(self.plan.navigation()) {
             None => String::from("nowhere"),
             Some(Spot::Room) => String::from("room"),
+            Some(Spot::Comment) => String::from("name"),
             Some(Spot::Leg(id)) => {
                 let mut legs = self.plan.navigation().plan().legs().iter();
                 let leg = legs.find(|leg| leg.id() == id).unwrap();
@@ -137,7 +139,8 @@ impl Tried {
     }
 }
 
-/// It goes over the points and the line for another one, past the headings, and not beyond either end.
+/// It goes over the points and the line for another one, past the headings, to the name above them, and not beyond
+/// either end.
 ///
 /// [2: FPL-042]
 #[test]
@@ -149,7 +152,7 @@ fn the_large_ring_leads_the_cursor_over_the_points() {
         seen.push(tried.at());
     }
     let expected = [
-        "AAAA", "ONE", "TWO", "room", "BBBB", "BBBB", "ONE", "AAAA", "BBBB",
+        "AAAA", "ONE", "TWO", "room", "BBBB", "BBBB", "ONE", "name", "BBBB",
     ];
     assert_eq!(seen, expected);
     tried.work.leave();
@@ -160,9 +163,9 @@ fn the_large_ring_leads_the_cursor_over_the_points() {
 
     // Where the plan has nothing yet, only a point of the crew can be entered.
     let mut empty = Tried::empty();
-    for clicks in [0, 1, -1] {
+    for (clicks, at) in [(0, "room"), (1, "room"), (-1, "name"), (1, "room")] {
         empty.large(clicks);
-        assert_eq!(empty.at(), "room");
+        assert_eq!(empty.at(), at);
     }
 }
 
@@ -213,6 +216,7 @@ fn the_line_of_the_cursor_is_always_shown() {
     let one = tried.plan.navigation().plan().legs()[3].id();
     tried.plan.command(&PlanCommand::Activate(one));
     tried.large(-127);
+    tried.large(1);
     assert_eq!(shown(&tried), (1, 1));
 }
 

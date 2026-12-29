@@ -13,6 +13,7 @@ use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_list::PlanList;
 use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::stored_plans::PlanName;
 use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_page::Entry;
 use sim1000_avionics::user_points::{Comment, UserPoint, UserPoints};
@@ -49,11 +50,15 @@ fn activate() -> PlanOption {
 /// An empty list with this window over it.
 fn none<const LINES: usize>(window: PlanWindow) -> PlanList<LINES> {
     PlanList {
-        ends: [None, None],
+        name: PlanName {
+            ends: [None, None],
+            ..PlanName::default()
+        },
         lines: [None; LINES],
         above: 0,
         all: 0,
         active: None,
+        on_name: None,
         cursor: None,
         window: Some(window),
         menu: None,
@@ -301,7 +306,7 @@ fn the_highlight_is_where_the_list_has_been_moved_to() {
 }
 
 /// [2: WPT-094] [2: FPL-098] [2: FPL-087] [2: FPL-096] [2: FPL-199] [2: FPL-203]
-/// [2: FPL-090]
+/// [2: FPL-090] [2: FPL-237]
 #[test]
 fn what_is_asked_and_said_stands_there_in_the_words_of_the_guide() {
     let question = |what, is_yes| PlanWindow::Question { what, is_yes };
@@ -374,6 +379,25 @@ fn what_is_asked_and_said_stands_there_in_the_words_of_the_guide() {
             let answers = cyan.iter().filter(|word| answers.contains(&word.as_str()));
             assert_eq!(Vec::from_iter(answers), Vec::from_iter(other));
         }
+    }
+}
+
+/// [2: FPL-233]
+#[test]
+fn the_crew_is_asked_before_a_plan_is_stored_and_told_that_there_is_no_place() {
+    let what = PlanQuestion::Chosen(PlanOption::Store);
+    let has = |words: Vec<String>, word: &str| words.iter().any(|one| one == word);
+    for (is_yes, lit, other) in [(true, "OK", "Cancel"), (false, "Cancel", "OK")] {
+        for seen in both(PlanWindow::Question { what, is_yes }) {
+            assert!(has(all(&seen, WHITE), "Store flight plan?"));
+            assert_eq!(all(&seen, BLACK), [lit]);
+            assert!(has(all(&seen, CYAN), other));
+        }
+    }
+    for seen in both(PlanWindow::Fault(PlanFault::NoFreePlace)) {
+        assert!(has(all(&seen, WHITE), "Flight plan memory is full."));
+        assert!(has(all(&seen, WHITE), "Delete unnecessary flight plans."));
+        assert!(all(&seen, BLACK).is_empty());
     }
 }
 

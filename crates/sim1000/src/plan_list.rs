@@ -2,18 +2,18 @@
 // Copyright (C) 2026 Fang Luo
 //! The lines of a flight plan, which both displays draw alike and each in its own places.
 
-use avionics_base::memory::Ident;
 use sim_glass::{Align, Canvas, Rect, Rgba8, Text, pt};
 use sim1000_avionics::plan_list::{ActiveLines, Line, PlanList, Point, Stands};
 use sim1000_avionics::setup::North;
+use sim1000_avionics::stored_plans::PlanName;
 
 use crate::colours::{BLACK, CYAN, MAGENTA, WHITE};
-use crate::entry::LIT;
+use crate::entry::{self, LIT};
 use crate::scroll_bar::{self, Bar};
 use crate::{direction, placed};
 
 /// Where a point can be entered, and what stands for a value that nobody knows or needs.
-const ROOM: &str = "______";
+pub(crate) const ROOM: &str = "______";
 const NO_COURSE: &str = "___";
 const NO_DISTANCE: &str = "____";
 const NO_ALTITUDE: &str = "_____";
@@ -57,7 +57,13 @@ pub(crate) fn draw<const LINES: usize>(
     north: North,
 ) {
     let [x, y] = places.name;
-    canvas.text(pt(x, y), places.names, &name(shown.ends.each_ref()));
+    let wide = places.bar.x - x;
+    title(
+        canvas,
+        Rect::new(x, y - LIT / 2.0, wide, LIT),
+        places.names,
+        shown,
+    );
     let cursor = shown.cursor;
     for (number, line) in shown.lines.iter().flatten().enumerate() {
         let y = places.first + places.pitch * number as f32;
@@ -80,7 +86,7 @@ pub(crate) fn draw<const LINES: usize>(
                 let [x, width] = places.heading;
                 canvas.text_within(pt(x, y), places.names, width, &heading);
             }
-            Line::Room => entry(canvas, places, y, ROOM, (CYAN, is_lit)),
+            Line::Room => line_name(canvas, places, y, ROOM, (CYAN, is_lit)),
             Line::Point(point) => leg(canvas, places, y, point, (is_lit, north)),
         }
     }
@@ -90,8 +96,40 @@ pub(crate) fn draw<const LINES: usize>(
     scroll_bar::draw(canvas, &places.bar, [shown.above, LINES, shown.all]);
 }
 
-/// What the plan is called.
-fn name(ends: [&Option<Ident>; 2]) -> String {
+/// The name of the plan. Under the cursor it is dark on cyan, and of a comment that is being written one letter is;
+/// that this looks as the entry of a name does is assumed.
+fn title<const LINES: usize>(
+    canvas: &mut Canvas<'_>,
+    room: Rect,
+    style: Text,
+    shown: &PlanList<LINES>,
+) {
+    let y = room.centre().y;
+    let is_lit = shown.on_name.is_some_and(|cursor| !cursor.is_dark);
+    if let Some(entry) = shown.on_name.and_then(|cursor| cursor.entry) {
+        let letters = entry.written();
+        if is_lit {
+            entry::draw_words(canvas, room, style, letters, entry.place.saturating_add(1));
+        } else {
+            canvas.text(pt(room.x, y), style, letters);
+        }
+        return;
+    }
+    let name = written(&shown.name);
+    if is_lit {
+        let wide = canvas.width(style, &name).min(room.w) + 4.0;
+        canvas.fill(Rect::new(room.x - 2.0, room.y, wide, room.h), CYAN);
+    }
+    let style = if is_lit { style.coloured(BLACK) } else { style };
+    canvas.text_within(pt(room.x, y), style, room.w, &name);
+}
+
+/// What a plan is called: as the crew has written, and otherwise by its ends. For what is not there are lines.
+pub(crate) fn written(plan: &PlanName) -> String {
+    if !plan.comment.is_empty() {
+        return plan.comment.as_str().to_owned();
+    }
+    let ends = plan.ends.each_ref();
     let [from, to] = ends.map(|end| end.as_ref().map_or(ROOM, |end| end.as_str()));
     format!("{from} / {to}")
 }
@@ -105,7 +143,7 @@ fn insertion(canvas: &mut Canvas<'_>, places: &Places, y: f32) {
 }
 
 /// The name at the left of a line. Under the cursor it is dark, and its colour is that of the ground.
-fn entry(
+fn line_name(
     canvas: &mut Canvas<'_>,
     places: &Places,
     y: f32,
@@ -136,7 +174,7 @@ fn leg(
         [CYAN, WHITE]
     };
     if let Some(ident) = &point.ident {
-        entry(canvas, places, y, ident.as_str(), (name, is_lit));
+        line_name(canvas, places, y, ident.as_str(), (name, is_lit));
     }
     if point.stands == Stands::First {
         return;

@@ -16,6 +16,7 @@ use sim1000_avionics::deck::{Deck, Hand};
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::plan_list::PlanList;
 use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::stored_plans::PlanName;
 use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_page::Entry;
 use sim1000_avionics::user_points::{Comment, UserPoint};
@@ -50,11 +51,15 @@ fn window(waypoint: Option<Waypoint>, way: Ahead) -> Vec<Seen> {
 /// This window over an empty plan.
 fn with(window: PlanWindow) -> Vec<Seen> {
     let list = PlanList {
-        ends: [None, None],
+        name: PlanName {
+            ends: [None, None],
+            ..PlanName::default()
+        },
         lines: [None; _],
         above: 0,
         all: 0,
         active: None,
+        on_name: None,
         cursor: None,
         window: Some(window),
         menu: None,

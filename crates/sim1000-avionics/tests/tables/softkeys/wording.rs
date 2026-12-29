@@ -6,7 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use sim1000_avionics::softkeys::{Display, Key, Kind, REVERSION, TOP};
 
 use super::{
-    FLIGHT_PLAN, NAVIGATION_MAP, NEAREST_AIRPORTS, NEAREST_VOR, SETUP, STATUS, all, cited, place,
+    CATALOGUE, FLIGHT_PLAN, NAVIGATION_MAP, NEAREST_AIRPORTS, NEAREST_VOR, SETUP, STATUS, STORED,
+    all, cited, place,
 };
 use crate::requirements::rows;
 use crate::words::Words;
@@ -120,7 +121,7 @@ fn says_level(text: &str, key: &Key<'_>) -> bool {
                 Some(NEAREST_VOR) => "Top level of the nearest VOR page",
                 Some(FLIGHT_PLAN) => "Top level of the active flight plan page",
                 // Their requirements name no level, for each has this one alone.
-                Some(SETUP | STATUS) => return text.is_empty(),
+                Some(SETUP | STATUS | CATALOGUE | STORED) => return text.is_empty(),
                 Some(_) => return false,
             };
             says(text, level)
@@ -168,8 +169,10 @@ fn one_requirement(says: impl Fn(&str, &Key<'_>) -> bool, what: &str) {
 #[test]
 fn a_cited_requirement_puts_the_label_in_this_slot_of_this_level() {
     let puts = |text: &str, key: &Key<'_>| {
+        // A list of labels in quotes, each with its slot behind it, is not to be read without the quotes.
+        let is_list = !text.contains(" level") && says_level("", key) && says_slot(text, key);
         let mut clauses = clauses(text).into_iter();
-        clauses.any(|(of, clause)| says_level(&of, key) && says_slot(&clause, key))
+        is_list || clauses.any(|(of, clause)| says_level(&of, key) && says_slot(&clause, key))
     };
     one_requirement(puts, "label with this slot and level");
 }

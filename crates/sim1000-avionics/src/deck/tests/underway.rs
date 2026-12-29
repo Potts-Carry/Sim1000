@@ -23,6 +23,7 @@ mod reckoned;
 mod scale;
 mod setup_page;
 mod status_box;
+mod stored_plans;
 mod turned_round;
 mod turns;
 mod waypoint_pages;
@@ -46,6 +47,8 @@ use crate::flight_plan::tests::{Change, airport, fix, made, two_points};
 use crate::flight_plan::underway::moving;
 use crate::flight_plan::{LEGS, Turns};
 use crate::plan_list::{Line, Stands};
+use crate::stored_plans::StoredPlans;
+use crate::stored_plans::tests::memory;
 
 /// How far the aircraft gets from one step to the next, nautical miles.
 const STEP_NM: f64 = 0.02;
@@ -166,6 +169,8 @@ struct Flight {
     says: Says,
     /// What has happened to the time.
     events: Events,
+    /// What the host keeps beside the deck.
+    stored: Box<StoredPlans>,
 }
 
 impl Flight {
@@ -181,6 +186,7 @@ impl Flight {
             at: Some(LatLon::new(0.0, 0.0)),
             says: FLIES,
             events: Events::new(),
+            stored: memory(),
         }
     }
 
@@ -202,11 +208,18 @@ impl Flight {
     /// Takes a step in which this is done on `on`.
     fn work_on(&mut self, on: Display, acts: &[Act]) {
         let hands: Vec<_> = acts.iter().map(|act| Hand { on, act: *act }).collect();
+        self.give(&hands);
+    }
+
+    /// Takes a step in which this is done, whichever display it is on.
+    fn give(&mut self, hands: &[Hand]) {
         self.now = self.now.after(STEP);
         let (now, deck, last) = (self.now, &mut self.deck, self.events.last());
+        let stored = Some(&mut *self.stored);
         self.says.hand(self.at, now, |readings| {
             let handed = HandedOver::new(last, readings);
-            deck.step(now, handed, &hands, &EmptyNavDb).unwrap();
+            deck.step_with(now, handed, hands, &EmptyNavDb, stored)
+                .unwrap();
         });
     }
 

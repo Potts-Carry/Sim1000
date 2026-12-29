@@ -12,10 +12,12 @@ use avionics_base::memory::List;
 use avionics_base::navdata::NavPoint;
 use avionics_base::time::Time;
 use avionics_plan::{
-    ActiveRemoved, DestinationLeg, Here, Inverting, LegId, MissedApproach, Part, PlanCommand,
-    PlanEnd, PlanLeg, PlanRefusal, PlanRules, ProcedureAirport, TurnedAirway, UnitNumber,
+    ActiveRemoved, DestinationLeg, Here, Inverting, LegId, MissedApproach, Numbers, Part,
+    PlanCommand, PlanEnd, PlanLeg, PlanRefusal, PlanRules, ProcedureAirport, TurnedAirway,
+    UnitNumber,
 };
 
+use crate::plan_comment::PlanComment;
 use crate::setup::{ScaleChoice, elevation};
 use crate::temperature_compensation::{DestinationAir, EnteredTemperature};
 
@@ -27,6 +29,7 @@ mod ocean;
 pub(crate) mod phases;
 pub(crate) mod reckoned;
 mod scale;
+mod stored;
 pub(crate) mod underway;
 
 use crate::dead_reckoning::DeadReckoning;
@@ -84,6 +87,12 @@ impl PartialEq for Variation {
     }
 }
 
+/// Those of the legs that come from a stored plan, which count as those of another unit.
+pub(crate) const STORED_NUMBERS: Numbers = Numbers::of(match UnitNumber::new(1) {
+    Some(unit) => unit,
+    None => UnitNumber::ONLY,
+});
+
 /// The plan of the deck.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct FlightPlan {
@@ -117,6 +126,10 @@ pub(crate) struct FlightPlan {
     reckoning: DeadReckoning,
     /// Since when the aircraft is too low for the final fix ahead.
     low_since: Option<Time>,
+    /// Gives the legs of stored plans numbers that no leg has that is entered here.
+    numbers: Numbers,
+    /// What the crew has written about it.
+    comment: PlanComment,
 }
 
 impl Default for FlightPlan {
@@ -144,6 +157,8 @@ impl FlightPlan {
         approach: approach::OnApproach::NONE,
         reckoning: DeadReckoning::NONE,
         low_since: None,
+        numbers: STORED_NUMBERS,
+        comment: PlanComment::EMPTY,
     };
 
     pub(crate) const fn navigation(&self) -> &Navigation {
@@ -192,6 +207,21 @@ impl FlightPlan {
         self.entered = entered;
     }
 
+    /// What the crew has written about it. It is empty where the crew has written nothing.
+    pub(crate) const fn comment(&self) -> &PlanComment {
+        &self.comment
+    }
+
+    /// Takes over what a hand has written about it. True: that is something else.
+    pub(crate) fn rename(&mut self, comment: PlanComment) -> bool {
+        let is_new = self.comment != comment;
+        if is_new {
+            self.comment = comment;
+            self.changes = self.changes.wrapping_add(1);
+        }
+        is_new
+    }
+
     /// How often a hand has changed it. It begins again after the last number.
     pub(crate) const fn changes(&self) -> u32 {
         self.changes
@@ -217,6 +247,10 @@ impl FlightPlan {
         let outcome = carry_out(&mut self.navigation, command, &here)?;
         if outcome.plan_changed {
             self.changes = self.changes.wrapping_add(1);
+        }
+        if matches!(command, PlanCommand::Clear) {
+            // It was about the plan that is gone. Basis: assumed.
+            self.comment = PlanComment::EMPTY;
         }
         if let Some(behind) = behind {
             self.fly_back(&behind, here);
@@ -281,6 +315,7 @@ impl FlightPlan {
     /// Takes everything out, and flies no leg any more.
     pub(crate) fn clear(&mut self) {
         self.entered = EnteredTemperature::NONE;
+        self.comment = PlanComment::EMPTY;
         // It is refused when nothing is there, and that is as good.
         let _refused = carry_out(&mut self.navigation, &PlanCommand::Clear, &Here::default());
         self.settle(None);

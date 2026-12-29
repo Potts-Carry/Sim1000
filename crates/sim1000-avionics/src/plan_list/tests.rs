@@ -80,7 +80,7 @@ fn an_empty_plan_has_its_three_parts_with_room_in_each() {
     let list = list::<10>(&FlightPlan::default());
     let expected = ["Origin", "room", "Enroute", "room", "Destination", "room"];
     assert_eq!(read(&list), expected);
-    assert_eq!(list.ends, [None, None]);
+    assert_eq!(list.name.ends, [None, None]);
     assert_eq!((list.above, list.all, list.active), (0, 6, None));
 }
 
@@ -99,7 +99,7 @@ fn the_points_stand_below_the_headings_of_their_parts() {
         "BBBB Ahead Some(348) 120",
     ];
     assert_eq!(read(&list), expected);
-    let ends = list.ends.map(|end| end.unwrap());
+    let ends = list.name.ends.map(|end| end.unwrap());
     assert_eq!(ends.each_ref().map(|end| end.as_str()), ["AAAA", "BBBB"]);
     assert_eq!(list.all, 8);
 }

@@ -8,7 +8,9 @@ use avionics_plan::{LegId, PlanCommand, PlanRefusal};
 
 use super::{PlanFault, PlanOption, PlanWork, Spot, Step};
 use crate::around::Around;
+use crate::flight_plan::FlightPlan;
 use crate::plan_list::spots;
+use crate::stored_plans::{StoredFault, StoredPlans};
 use crate::submenu::Taken;
 use crate::user_points::MakeError;
 use crate::waypoint::{Confirmed, Waypoint};
@@ -27,10 +29,11 @@ impl PlanWork {
             }
             return;
         }
-        // The other display may have been first in this step.
-        self.lose_entry(around.plan.navigation());
+        // The other display may have been first in this step, and the crew has not seen yet what it would confirm.
+        if self.step != Step::Nothing && self.notice(around.plan) {
+            return;
+        }
         if self.renew(around.index()) {
-            // The crew has not seen yet what it would confirm.
             return;
         }
         let spot = self.spot(around.plan.navigation());
@@ -64,8 +67,13 @@ impl PlanWork {
                     self.make(ident, at, spot, around);
                 }
             }
+            Step::Comment(entry) => {
+                if around.plan.rename(entry.comment()) {
+                    self.known = self.known.wrapping_add(1);
+                }
+            }
             Step::Remove(id, _, true) => self.remove(id, around),
-            Step::Chosen(option, true) => self.carry_out(&option.command(), around),
+            Step::Chosen(option, true) => self.go_by(option, around),
             Step::Make(..) | Step::Remove(..) | Step::Chosen(..) => {}
             Step::Fault(_) | Step::Modified | Step::Nothing => {}
         }
@@ -109,7 +117,7 @@ impl PlanWork {
         self.spot = spot;
         let before = match spot {
             Some(Spot::Leg(id)) => Some(id),
-            Some(Spot::Room) | None => None,
+            Some(Spot::Room | Spot::Comment) | None => None,
         };
         let point = waypoint.point();
         self.carry_out(&PlanCommand::Insert { point, before }, around);
@@ -119,7 +127,8 @@ impl PlanWork {
         }
         around.recent.remember(*waypoint);
         let navigation = around.plan.navigation();
-        if let [_, second] = navigation.plan().legs()
+        if around.is_flown()
+            && let [_, second] = navigation.plan().legs()
             && navigation.active().is_none()
         {
             let id = second.id();
@@ -135,6 +144,31 @@ impl PlanWork {
         self.carry_out(&PlanCommand::Remove(id), around);
         if self.step == Step::Nothing {
             self.spot = next;
+        }
+    }
+
+    /// Does what the menu offers, once the crew has confirmed it.
+    fn go_by(&mut self, option: PlanOption, around: &mut Around<'_>) {
+        let command = match option {
+            PlanOption::Activate(id) => PlanCommand::Activate(id),
+            PlanOption::Invert => PlanCommand::Invert,
+            PlanOption::Delete => PlanCommand::Clear,
+            PlanOption::Store => {
+                self.stores = true;
+                return;
+            }
+        };
+        self.carry_out(&command, around);
+    }
+
+    /// Stores the plan if the crew has just confirmed that, and says so where it cannot be.
+    pub(crate) fn store(&mut self, plan: &FlightPlan, stored: Option<&mut StoredPlans>) {
+        if !core::mem::take(&mut self.stores) {
+            return;
+        }
+        let there = stored.ok_or(StoredFault::Invalid);
+        if let Err(fault) = there.and_then(|there| there.store(plan)) {
+            self.refuse(PlanFault::from(fault));
         }
     }
 

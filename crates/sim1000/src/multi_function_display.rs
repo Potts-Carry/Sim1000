@@ -4,6 +4,7 @@
 //!
 //! Not here yet: the contents of most pages, where the screen is dark.
 
+pub(crate) mod catalogue_page;
 mod direct_to;
 mod engine_strip;
 mod flight_plan;
@@ -100,10 +101,16 @@ fn page(
             &mut scenes,
             buffers,
             flight_plan::field(columns),
-            |canvas| {
-                flight_plan::draw(canvas, plan, columns, units);
+            |canvas| match &shown.stored {
+                Some(stored) => flight_plan::draw_stored(canvas, stored, plan, units),
+                None => flight_plan::draw(canvas, plan, columns, units),
             },
         )?;
+    }
+    if let Some(page) = &shown.catalogue {
+        add(&mut scenes, buffers, catalogue_page::FIELD, |canvas| {
+            catalogue_page::draw(canvas, page);
+        })?;
     }
     if let Some(page) = &shown.user {
         add(&mut scenes, buffers, user_page::FIELD, |canvas| {
@@ -161,6 +168,12 @@ fn windows(
             question::draw(canvas, user_page::ASKED, words, answers);
         })?;
     }
+    if let Some((words, answers)) = catalogue_page::notice(shown) {
+        let words = words.each_ref().map(String::as_str);
+        add(&mut scenes, buffers, waypoint_window::ASKED, |canvas| {
+            question::draw(canvas, waypoint_window::ASKED, words, answers);
+        })?;
+    }
     let setup = shown.setup.as_ref();
     if let Some((page, field)) = setup.and_then(|page| Some((page, setup_page::list_field(page)?)))
     {
@@ -170,7 +183,7 @@ fn windows(
     }
     if let Some((page, is_yes)) = setup.and_then(|page| Some((page, page.restores?))) {
         add(&mut scenes, buffers, setup_page::ASKED, |canvas| {
-            let answers = Some((["OK", "Cancel"], is_yes));
+            let answers = Some(question::two(&["OK", "Cancel"], is_yes));
             question::draw(canvas, setup_page::ASKED, setup_page::words(page), answers);
         })?;
     }
@@ -211,7 +224,10 @@ fn windows(
 fn user_notice(shown: &MultiFunctionDisplay) -> Option<([String; 2], Option<question::Answers>)> {
     let page = shown.user.as_ref()?;
     if let Some((question, is_yes)) = page.question {
-        return Some((user_page::words(&question), Some((["Yes", "No"], is_yes))));
+        return Some((
+            user_page::words(&question),
+            Some(question::two(&["Yes", "No"], is_yes)),
+        ));
     }
     page.fault
         .map(|fault| (user_page::fault_words(fault).map(String::from), None))

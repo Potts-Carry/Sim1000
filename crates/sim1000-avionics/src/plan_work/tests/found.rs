@@ -170,7 +170,8 @@ fn the_window_goes_when_none_of_the_name_is_left() {
     assert_eq!((tried.window(), tried.names().len()), (None, 0));
 }
 
-/// The other display takes out the line on which the entry was opened, while the crew chooses among several.
+/// The other display takes out the line on which the entry was opened, while the crew chooses among several. The key
+/// that confirms does not put the waypoint anywhere else.
 #[test]
 fn a_choice_goes_with_its_line() {
     let mut tried = Tried {
@@ -185,9 +186,13 @@ fn a_choice_goes_with_its_line() {
         Some(PlanWindow::Duplicates { .. })
     ));
     let one = tried.plan.navigation().plan().legs()[1].id();
-    tried.plan.command(&PlanCommand::Remove(one));
-    tried.work.lose_entry(tried.plan.navigation());
-    assert_eq!(tried.window(), None);
+    let left = tried.names().len() - 1;
+    let removed = tried.plan.carry_out(&PlanCommand::Remove(one), tried.here);
+    assert_eq!(removed, Ok(true));
+    tried.enter();
+    assert_eq!(tried.window(), Some(PlanWindow::Modified));
+    tried.enter();
+    assert_eq!((tried.window(), tried.names().len()), (None, left));
 }
 
 /// A blank ends the name. The cursor does not go beyond it but to the other fields, so that none is left among

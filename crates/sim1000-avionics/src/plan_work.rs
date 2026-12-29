@@ -13,6 +13,7 @@ use crate::around::Around;
 use crate::flight_plan::{FlightPlan, Navigation};
 use crate::menu::{Menu, MenusError};
 use crate::pages::Group;
+use crate::plan_comment::CommentEntry;
 use crate::plan_list::spots;
 use crate::submenu;
 use crate::user_page::Entry;
@@ -21,6 +22,8 @@ use crate::waypoint::{Duplicates, Found, Index, Search, Waypoint};
 /// Where the cursor can stand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Spot {
+    /// On the name of the plan above the list, where the crew can write a comment.
+    Comment,
     /// On the point to which this leg leads.
     Leg(LegId),
     /// On the line below the points of the crew, in which another one can be entered.
@@ -42,6 +45,8 @@ pub enum PlanOption {
     Invert,
     /// Everything goes out of it, and no leg is flown any more.
     Delete,
+    /// It is stored too, and flown on.
+    Store,
 }
 
 impl PlanOption {
@@ -50,30 +55,25 @@ impl PlanOption {
         match label {
             ACTIVATE => match spot? {
                 Spot::Leg(id) => Some(Self::Activate(id)),
-                Spot::Room => None,
+                Spot::Room | Spot::Comment => None,
             },
             "Invert Flight Plan" => Some(Self::Invert),
             "Delete Flight Plan" => Some(Self::Delete),
+            "Store Flight Plan" => Some(Self::Store),
             _ => None,
         }
     }
 
-    const fn command(self) -> PlanCommand {
-        match self {
-            Self::Activate(id) => PlanCommand::Activate(id),
+    /// Whether the plan allows it now, on a deck that `can_store` plans or cannot.
+    pub(crate) fn is_available(self, navigation: &Navigation, can_store: bool) -> bool {
+        let command = match self {
+            Self::Activate(id) if can_come(navigation, id) => PlanCommand::Activate(id),
+            Self::Activate(_) => return false,
             Self::Invert => PlanCommand::Invert,
             Self::Delete => PlanCommand::Clear,
-        }
-    }
-
-    /// Whether the plan allows it now.
-    pub(crate) fn is_available(self, navigation: &Navigation) -> bool {
-        let (command, here) = (self.command(), Here::default());
-        let can_come = match self {
-            Self::Activate(id) => can_come(navigation, id),
-            Self::Invert | Self::Delete => true,
+            Self::Store => return can_store && !navigation.plan().legs().is_empty(),
         };
-        can_come && navigation.decide(&command, &here).is_ok()
+        navigation.decide(&command, &Here::default()).is_ok()
     }
 }
 
@@ -103,6 +103,7 @@ enum Step {
     Nothing,
     Entry(Search, Option<Found>),
     Lists(submenu::Lists),
+    Comment(CommentEntry),
     Duplicates(Duplicates),
     Make(Ident, bool),
     Remove(LegId, Ident, bool),
@@ -131,6 +132,8 @@ pub(crate) struct PlanWork {
     menu: Option<Menu>,
     /// How often the plan was changed as far as this display knows.
     known: u32,
+    /// The crew has just confirmed that the plan is to be stored.
+    stores: bool,
 }
 
 impl PlanWork {
@@ -159,6 +162,40 @@ impl PlanWork {
         };
     }
 
+    /// Opens an empty entry, where the cursor stands or else on the first line, as the softkey for a new waypoint
+    /// does.
+    pub(crate) fn begin(&mut self) {
+        if !self.has_cursor || self.spot == Some(Spot::Comment) {
+            self.open();
+        }
+        self.opened_at = None;
+        self.step = Step::blank();
+    }
+
+    /// The cursor comes on the name of the plan.
+    pub(crate) fn open_at_comment(&mut self) {
+        self.open();
+        self.spot = Some(Spot::Comment);
+    }
+
+    /// Whether the cursor stands on the name of the plan, and nothing is entered or asked there.
+    pub(crate) fn is_at_comment(&self) -> bool {
+        self.has_cursor && self.step == Step::Nothing && self.spot == Some(Spot::Comment)
+    }
+
+    /// What is being written about the plan.
+    pub(crate) const fn comment(&self) -> Option<CommentEntry> {
+        match self.step {
+            Step::Comment(entry) => Some(entry),
+            _ => None,
+        }
+    }
+
+    /// Says that a stored plan has no place.
+    pub(crate) const fn refuse(&mut self, fault: PlanFault) {
+        self.step = Step::Fault(fault);
+    }
+
     /// Looks whether the other display has changed the plan. True: the crew was at work here, and is told so
     /// now. What was not confirmed is lost then, which is assumed.
     pub(crate) fn notice(&mut self, plan: &FlightPlan) -> bool {
@@ -170,12 +207,11 @@ impl PlanWork {
         is_told
     }
 
-    /// An entry goes with the line on which it was opened, once the other display has taken that out: its
-    /// waypoint has no place in the list any more. Basis: assumed.
-    pub(crate) fn lose_entry(&mut self, navigation: &Navigation) {
-        let is_there = |line: Spot| spots(navigation).any(|spot| spot == line);
-        if self.is_entering() && self.opened_at.is_some_and(|line| !is_there(line)) {
-            self.step = Step::Nothing;
+    /// Takes the plan as it is while nothing is entered or asked. The window of the flight display has its cursor for
+    /// as long as it is open, so that this alone says nothing of whether the crew is at work there. Basis: assumed.
+    pub(crate) fn keep_up(&mut self, plan: &FlightPlan) {
+        if self.step == Step::Nothing {
+            self.known = plan.changes();
         }
     }
 
@@ -218,12 +254,17 @@ impl PlanWork {
     /// Opens the menu of the window. One that is open stays as it is, and what was entered and not confirmed
     /// is lost. Basis of both: assumed, as with the references. That it offers what that of the page does is
     /// assumed too.
-    pub(crate) fn open_menu(&mut self, navigation: &Navigation) -> Result<(), MenusError> {
+    pub(crate) fn open_menu(
+        &mut self,
+        navigation: &Navigation,
+        can_store: bool,
+    ) -> Result<(), MenusError> {
         if self.has_cursor && self.menu.is_none() {
             self.drop_unconfirmed();
             let spot = self.spot(navigation);
             let is_available = |label: &str| {
-                PlanOption::of(label, spot).is_some_and(|option| option.is_available(navigation))
+                let option = PlanOption::of(label, spot);
+                option.is_some_and(|option| option.is_available(navigation, can_store))
             };
             let menu = Menu::of(Group::FlightPlan.name(), ACTIVE_PLAN, is_available)?;
             self.menu = Some(menu);
@@ -256,7 +297,7 @@ impl PlanWork {
         if !self.has_cursor {
             return None;
         }
-        let is_there = |spot: &Spot| spots(navigation).any(|one| one == *spot);
+        let is_there = |spot: &Spot| stops(navigation).any(|one| one == *spot);
         let active = navigation.active_place();
         let active = active.and_then(|place| navigation.plan().legs().get(place));
         let opened_at = self.opened_at.filter(|_| self.is_entering());
@@ -271,18 +312,26 @@ impl PlanWork {
     pub(crate) fn leg(&self, navigation: &Navigation) -> Option<LegId> {
         match self.spot(navigation)? {
             Spot::Leg(id) => Some(id),
-            Spot::Room => None,
+            Spot::Room | Spot::Comment => None,
+        }
+    }
+
+    /// The leg of the active plan that is highlighted in the list of that.
+    pub(crate) fn listed_leg(&self) -> Option<LegId> {
+        match &self.step {
+            Step::Lists(lists) => lists.chosen_leg(),
+            _ => None,
         }
     }
 
     /// What is selected for the key of the direct course: the waypoint in the window over the list, or without one
     /// the leg at the cursor.
     pub(crate) fn selected(&self, navigation: &Navigation) -> (Option<LegId>, Option<Waypoint>) {
+        if let Some(listed) = self.listed_leg() {
+            return (Some(listed), None);
+        }
         let waypoint = match &self.step {
             Step::Entry(_, found) => found.map(|found| found.waypoint),
-            Step::Lists(lists) if lists.chosen_leg().is_some() => {
-                return (lists.chosen_leg(), None);
-            }
             Step::Lists(lists) => lists.chosen().copied(),
             Step::Duplicates(all) => all.chosen().copied(),
             _ => None,
@@ -291,8 +340,8 @@ impl PlanWork {
         (leg, waypoint)
     }
 
-    /// Turns the large ring: to another letter of an entry, and otherwise to another line. It stops at the
-    /// first and at the last. Basis of that: assumed, as with the pages.
+    /// Turns the large ring: to another letter of an entry, and otherwise to another line. It stops at the name
+    /// of the plan and at the last. Basis of that: assumed, as with the pages.
     pub(crate) fn large(&mut self, clicks: i8, around: &Around<'_>) {
         if self.choose(clicks, around.index()) {
             return;
@@ -301,12 +350,13 @@ impl PlanWork {
         match &mut self.step {
             Step::Lists(lists) => lists.large(clicks, around),
             Step::Entry(search, found) => search.go(clicks, found.as_ref()),
+            Step::Comment(entry) => entry.go(clicks),
             Step::Nothing => {
                 let now = self.spot(navigation);
-                let place = spots(navigation).position(|spot| Some(spot) == now);
-                let last = spots(navigation).count().saturating_sub(1);
+                let place = stops(navigation).position(|spot| Some(spot) == now);
+                let last = stops(navigation).count().saturating_sub(1);
                 let to = place.map(|place| place.saturating_add_signed(isize::from(clicks)));
-                self.spot = to.and_then(|to| spots(navigation).nth(to.min(last)));
+                self.spot = to.and_then(|to| stops(navigation).nth(to.min(last)));
             }
             _ => {}
         }
@@ -315,6 +365,8 @@ impl PlanWork {
     /// Turns the small ring: it chooses the letter at the cursor of an entry. In the list the first click to the
     /// right opens an empty entry and does nothing else. Basis of that: assumed, as with the window of the page
     /// groups. To the left it opens the lists of waypoints, there and on an empty entry.
+    ///
+    /// On the name of the plan the first click opens the comment in the same way.
     ///
     /// The entry belongs to the line on which it was opened, whichever leg becomes active meanwhile. With every
     /// letter it shows the first waypoint in the `index` that begins so.
@@ -329,6 +381,12 @@ impl PlanWork {
                 self.step = Step::Lists(submenu::Lists::open(around));
             }
             Step::Entry(search, found) => *found = search.turn(clicks, index),
+            Step::Comment(entry) => entry.turn(clicks),
+            Step::Nothing if self.spot == Some(Spot::Comment) => {
+                let mut entry = CommentEntry::of(around.plan.comment());
+                entry.turn(clicks.saturating_sub(clicks.signum()));
+                self.step = Step::Comment(entry);
+            }
             Step::Nothing if clicks < 0 => {
                 self.opened_at = self.spot(around.plan.navigation());
                 self.step = Step::Lists(submenu::Lists::open(around));
@@ -358,9 +416,12 @@ impl PlanWork {
                 *all = index.turned(all, clicks).unwrap_or(*all);
                 return true;
             }
-            Step::Nothing | Step::Entry(..) | Step::Lists(_) | Step::Fault(_) | Step::Modified => {
-                return false;
-            }
+            Step::Nothing
+            | Step::Entry(..)
+            | Step::Comment(_)
+            | Step::Lists(_)
+            | Step::Fault(_)
+            | Step::Modified => return false,
         };
         match clicks {
             0 => {}
@@ -395,6 +456,11 @@ impl PlanWork {
         self.step = Step::Remove(id, point.ident, true);
         true
     }
+}
+
+/// Where the cursor can stand, from the top: on the name of the plan, and in its list.
+fn stops(navigation: &Navigation) -> impl Iterator<Item = Spot> {
+    core::iter::once(Spot::Comment).chain(spots(navigation))
 }
 
 mod confirmed;

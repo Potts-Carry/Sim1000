@@ -3,8 +3,8 @@
 # a page without a line has no options. option: its label.
 # Not here: what needs equipment that no aircraft of ours has, and two options of the active flight plan that
 # the figure does not show, so that their place is not known: FPL-134 and FPL-147.
-# The place of those of the user waypoints and of the setup is assumed: it is the order in which the guide
-# names them.
+# The place of those of the user waypoints, of the stored flight plans and of the setup is assumed: it is the order in
+# which the guide names them. Those for a card and for plans that wait for the crew are not there yet.
 # The sign of the direct-to that belongs to `VNV` is drawn.
 rows	group	page	option
 MAP-074 MAP-075	Map	Navigation Map	Map Settings
@@ -54,3 +54,10 @@ FPL-153	FPL	Active Flight Plan	Create New User Waypoint
 FPL-153	FPL	Active Flight Plan	Remove Departure
 FPL-153	FPL	Active Flight Plan	Remove Arrival
 FPL-153	FPL	Active Flight Plan	Remove Approach
+FPL-083	FPL	Flight Plan Catalog	Create New Flight Plan
+FPL-093	FPL	Flight Plan Catalog	Edit Flight Plan
+FPL-201	FPL	Flight Plan Catalog	Invert & Activate FPL?
+FPL-215	FPL	Flight Plan Catalog	Activate Flight Plan
+FPL-216	FPL	Flight Plan Catalog	Copy Flight Plan
+FPL-217	FPL	Flight Plan Catalog	Delete Flight Plan
+FPL-218	FPL	Flight Plan Catalog	Delete All
