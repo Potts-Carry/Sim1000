@@ -10,6 +10,7 @@ use avionics_scales::rolling::Counter;
 use glass_instruments::{Outer, plate};
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::airspeed_ranges::OF_172S;
+use sim1000_avionics::autopilot::AirspeedSign;
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::scales::Scale;
 
@@ -19,6 +20,7 @@ use crate::FaceError;
 use crate::colours::{self, AMBER, FIGURES, RANGE_RED, RIM, WHITE};
 
 mod flags;
+mod kept;
 mod ranges;
 mod trend;
 
@@ -56,14 +58,19 @@ pub(super) fn draw(
     shown: &FlightDisplay,
 ) -> Result<(), FaceError> {
     canvas.layer(LayerId::Tapes);
+    if let Some(sign) = shown.autopilot.airspeed {
+        kept::above(canvas, sign);
+    }
     let speed = shown.airspeed.valid().map(|speed| speed.0);
     // A speed for which the counter has too few wheels is no speed of this aircraft.
     let counted = speed.and_then(|speed| Some((speed, Counter::<2>::of(speed, 1.0, 10)?)));
     let Some((speed, counter)) = counted else {
         return TAPE.lost(canvas, scales, REST);
     };
-    let strip = plate(FIELD, Outer::Left, ROUND, [true, false]);
-    tape::ground(canvas, FIELD, Some(ROUND));
+    // The box of the airspeed that is kept has the corner in the place of the tape.
+    let has_box = matches!(shown.autopilot.airspeed, Some(AirspeedSign::Kept(_)));
+    let strip = plate(FIELD, Outer::Left, ROUND, [!has_box, false]);
+    tape::ground(canvas, FIELD, (!has_box).then_some(ROUND));
     canvas.outline(&strip, 1.0, RIM);
     let style = Text::new(FaceId::Regular, 17.5, FIGURES)
         .in_cells(WIDE)
@@ -74,6 +81,9 @@ pub(super) fn draw(
     TAPE.figures(canvas, scales, now, |canvas, y, value| {
         canvas.text(pt(RIGHT, y), style, &format!("{value}"));
     })?;
+    if let Some(there) = shown.autopilot.kept_airspeed() {
+        kept::bug(canvas, TAPE.held(scales, now, there as f32));
+    }
     let never = f64::from(OF_172S.never_exceed);
     let ground = if speed < never {
         colours::POINTER

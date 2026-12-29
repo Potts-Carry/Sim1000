@@ -18,6 +18,8 @@ use super::{NOSE, Scales};
 use crate::FaceError;
 use crate::colours::{LOST, POINTER, RIM, STRIP, WHITE};
 
+mod kept;
+
 /// The left edge of the scale, which is the right one of the altimeter.
 const LEFT: f32 = 808.5;
 /// How far the scale goes up and down.
@@ -59,6 +61,14 @@ struct Showing {
     most: f64,
 }
 
+impl Showing {
+    /// A rate in this unit, as the pointer says it.
+    fn figures(&self, rate: f64) -> String {
+        let shown = (rate / self.step).round() * self.step;
+        format!("{shown:.*}", self.places)
+    }
+}
+
 const fn showing(unit: HeightUnit) -> Showing {
     match unit {
         HeightUnit::Feet => Showing {
@@ -89,15 +99,19 @@ pub(super) const fn field(unit: HeightUnit) -> Rect {
     Rect::new(LEFT, NOSE.y - REACH, showing(unit).width, 2.0 * REACH)
 }
 
-/// Draws the vertical speed, or what stands in its place.
+/// Draws the vertical speed, or what stands in its place, and the one that the autopilot keeps.
 pub(super) fn draw(
     canvas: &mut Canvas<'_>,
     scales: &Scales,
     unit: HeightUnit,
-    vertical_speed: Reading<FeetPerMinute>,
+    (vertical_speed, kept): (Reading<FeetPerMinute>, Option<f64>),
 ) -> Result<(), FaceError> {
     canvas.layer(LayerId::Tapes);
     let (field, unit) = (field(unit), showing(unit));
+    let kept = kept.map(|rate| rate / unit.feet);
+    if let Some(rate) = kept {
+        kept::boxed(canvas, &unit.figures(rate));
+    }
     let rate = vertical_speed.valid().map(|rate| rate.0 / unit.feet);
     let majors = scales.of(unit.scale, Mark::Major);
     let end = majors.filter_map(|marks| marks.to).fold(0.0, f32::max);
@@ -130,13 +144,14 @@ pub(super) fn draw(
             canvas.text(pt(LABEL, height(value)), style, &figure);
         }
     }
+    if let Some(there) = kept {
+        kept::bug(canvas, height(there as f32));
+    }
     pointer(canvas, height(rate as f32));
     if rate.abs() > unit.silent {
-        let shown = (rate / unit.step).round() * unit.step;
         let style = Text::new(FaceId::Bold, 14.7, WHITE).right();
-        let figure = format!("{shown:.*}", unit.places);
         let at = pt(RATE, height(rate as f32));
-        canvas.text_within(at, style, ROOM, &figure);
+        canvas.text_within(at, style, ROOM, &unit.figures(rate));
     }
     Ok(())
 }
