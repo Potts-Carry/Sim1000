@@ -42,7 +42,6 @@ fn the_function_keys_are_the_softkeys_and_the_arrows_the_knobs() {
     assert_eq!(act(&Key::Character("1".into())), None);
 }
 
-/// [2: SYS-040]
 /// In a window the key may be pressed by mistake, and there it does nothing.
 #[test]
 fn escape_ends_the_program_where_nothing_else_can() {
@@ -52,6 +51,7 @@ fn escape_ends_the_program_where_nothing_else_can() {
     assert_eq!(act(&escape), None);
 }
 
+/// [2: SYS-040]
 #[test]
 fn only_the_knobs_repeat_and_only_the_key_that_takes_back_is_let_go() {
     use ElementState::{Pressed, Released};

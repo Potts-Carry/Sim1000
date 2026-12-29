@@ -11,6 +11,8 @@ use sim1000_avionics::deck::Hand;
 use sim1000_avionics::softkeys::Display;
 use tracing::{debug, info, warn};
 
+use crate::arguments::Arguments;
+
 /// Which units are to be heard, by the command line.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PanelPorts {
@@ -19,6 +21,30 @@ pub struct PanelPorts {
     pub left: Option<String>,
     /// The port of the unit on the right.
     pub right: Option<String>,
+}
+
+/// Whether the first unit is the one on the right: only that display has a screen of its own. `shown` says which have,
+/// from the left.
+fn begins_right(shown: [bool; 2]) -> bool {
+    shown == [false, true]
+}
+
+impl PanelPorts {
+    /// The display of a unit that is the only one. None if both ports are named: which of the two is there only its
+    /// place can tell. `shown` says which displays have a screen of their own, from the left.
+    #[must_use]
+    pub fn lone(&self, shown: [bool; 2]) -> Option<Display> {
+        let is_right = match (&self.left, &self.right) {
+            (None, None) => begins_right(shown),
+            (left, right) if left.is_some() && right.is_some() => return None,
+            (left, _) => left.is_none(),
+        };
+        Some(if is_right {
+            Display::MultiFunction
+        } else {
+            Display::Flight
+        })
+    }
 }
 
 /// The places of the displays, from the left.
@@ -41,13 +67,13 @@ pub(crate) struct Panels {
 }
 
 impl Panels {
-    /// Begins to hear the units at these `ports`. `shown` says which displays have a screen of their own, from the
-    /// left.
-    pub(crate) fn listen(ports: Option<PanelPorts>, shown: [bool; 2]) -> Result<Self, UnitsError> {
-        Self::listen_at(ports, shown, SPEED)
+    /// Begins to hear the units that the command line wants.
+    pub(crate) fn listen(arguments: &Arguments) -> Result<Self, UnitsError> {
+        Self::listen_at(arguments.panels.clone(), arguments.windows, SPEED)
     }
 
-    /// The same at this `speed`, in bits a second.
+    /// The same with the units at these `ports`, at this `speed` in bits a second. `shown` says which displays have a
+    /// screen of their own, from the left.
     pub(crate) fn listen_at(
         ports: Option<PanelPorts>,
         shown: [bool; 2],
@@ -99,7 +125,7 @@ impl Seats {
         let taken = named.map(|port| port.map(Into::into));
         Self {
             is_named: taken.iter().any(Option::is_some),
-            begins_right: shown == [false, true],
+            begins_right: begins_right(shown),
             taken,
             idle: Vec::new(),
         }

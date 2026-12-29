@@ -25,12 +25,14 @@ sim1000 [--xplane 127.0.0.1:49000 | --demo] [--cockpit 127.0.0.1:48100]
   --window-right  shows the display on the right in a window too
   --full-screen   each display fills a screen instead of a window: that of a hardware display unit if there is
                   one, and otherwise another than the main one. The display on the left gets the screen that
-                  is further to the left. The key Escape ends the program
+                  is further to the left. With both displays and only one unit, that has the display that its
+                  keys work; without --panels, and with both ports named, it goes by where it stands. The key
+                  Escape ends the program
   --panels        the keys and knobs of hardware display units on USB work the deck. The first unit on which
                   something is pressed or turned is the one on the left, or with --window-right alone the
                   one on the right
   --panel-left    the port of the unit on the left, which `panel-keys --list` names
-  --panel-right   the port of the unit on the right
+  --panel-right   the port of the unit on the right. If only one of the two is given, only that unit is heard
   --instants      for measuring: the log says when a key was heard and when its picture was sent
   --metric        shows altitude and vertical speed in meters and meters per second
   --silent        makes no sound. Without it the chimes, the tones and the voice of the deck are heard
@@ -91,6 +93,12 @@ impl Arguments {
     pub fn in_windows(&self) -> impl Iterator<Item = Display> {
         let both = Display::ALL.into_iter().zip(self.windows);
         both.filter_map(|(which, wanted)| wanted.then_some(which))
+    }
+
+    /// The display that a hardware unit has when it is the only one. None: that goes by where its screen stands.
+    #[must_use]
+    pub fn of_a_lone_unit(&self) -> Option<Display> {
+        self.panels.as_ref()?.lone(self.windows)
     }
 }
 

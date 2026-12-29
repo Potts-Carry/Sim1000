@@ -45,8 +45,13 @@ impl Screen {
 /// The numbers of the screens in `all` for these displays; none when there are not enough of them.
 ///
 /// The display on the left gets the screen that is further to the left. The screens of hardware units come before all
-/// others, and the one with which the user works comes last.
-pub(super) fn places(all: &[Screen], displays: &[Display]) -> Option<Vec<usize>> {
+/// others, and the one with which the user works comes last. If there is only one hardware unit and two displays, it
+/// has the one that is `lone`, if any is, wherever it stands: its keys work that one.
+pub(super) fn places(
+    all: &[Screen],
+    displays: &[Display],
+    lone: Option<Display>,
+) -> Option<Vec<usize>> {
     let mut order: Vec<_> = all.iter().enumerate().collect();
     order.sort_by_key(|(_, screen)| (!screen.is_of_a_unit(), screen.is_main, screen.at));
     let units = order
@@ -55,7 +60,13 @@ pub(super) fn places(all: &[Screen], displays: &[Display]) -> Option<Vec<usize>>
         .count();
     // With both units there, one display alone still belongs on its own of the two.
     order.truncate(displays.len().max(units.min(Display::ALL.len())));
-    order.sort_by_key(|(_, screen)| screen.at);
+    // Among screens of one kind this is the same for all.
+    let goes_right = |screen: &Screen| match lone {
+        Some(Display::Flight) => !screen.is_of_a_unit(),
+        Some(Display::MultiFunction) => screen.is_of_a_unit(),
+        None => false,
+    };
+    order.sort_by_key(|(_, screen)| (goes_right(screen), screen.at));
     let last = order.len().checked_sub(1)?;
     let mine = displays.iter().map(|which| match which {
         Display::Flight => order.first(),

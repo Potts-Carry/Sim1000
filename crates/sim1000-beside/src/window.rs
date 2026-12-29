@@ -57,12 +57,18 @@ impl From<RenderError> for WindowError {
 
 /// Shows what comes to `pane` for these displays until all `windows` or the pane are closed. It has to be
 /// called on the thread that the program began with. With `fills` each display fills a screen, and the key Escape
-/// closes them all.
-pub fn show_blocking(pane: &Pane, windows: &[Display], fills: bool) -> Result<(), WindowError> {
+/// closes them all; the screen of a hardware unit that is the only one has the display that is `lone`.
+pub fn show_blocking(
+    pane: &Pane,
+    windows: &[Display],
+    fills: bool,
+    lone: Option<Display>,
+) -> Result<(), WindowError> {
     let mut app = App {
         pane,
         windows,
         fills,
+        lone,
         stages: Vec::new(),
         failure: None,
     };
@@ -76,6 +82,8 @@ struct App<'a> {
     windows: &'a [Display],
     /// Whether each display fills a screen.
     fills: bool,
+    /// The display of a hardware unit that is the only one.
+    lone: Option<Display>,
     stages: Vec<Stage>,
     failure: Option<WindowError>,
 }
@@ -111,7 +119,7 @@ impl App<'_> {
             .map(|monitor| Screen::of(monitor, main.as_ref() == Some(monitor)));
         let all: Vec<_> = all.collect();
         tracing::info!(screens = ?all, "this computer has");
-        let Some(places) = places(&all, self.windows) else {
+        let Some(places) = places(&all, self.windows, self.lone) else {
             tracing::warn!("there are too few screens, so the displays are in windows");
             return windows;
         };

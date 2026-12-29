@@ -146,7 +146,7 @@ fn fly_in_blocking<S: Simulator, C: Camera>(
         .with_setup(kept.setup.begins())
         .with_height_unit(height_unit)
         .with_faults(faults(arguments.faults, &kept.setup));
-    let panels = Panels::listen(arguments.panels, arguments.windows)?;
+    let panels = Panels::listen(&arguments)?;
     info!(cockpit = %serving.address(), "waits for {}", S::NAME);
     if arguments.instants {
         serving.note_instants();

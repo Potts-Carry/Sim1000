@@ -66,20 +66,57 @@ fn the_first_unit_is_the_one_on_the_right_if_only_that_display_is_shown() {
     assert_eq!(seats.press("a"), None);
     assert_eq!(seats.press("a"), Some(Display::MultiFunction));
     assert_eq!(seats.press("b"), Some(Display::Flight));
-    let mut seats = Seats::new([None, None], [true, false]);
+    let mut seats = Seats::new([None, None], [true; 2]);
     assert_eq!(seats.press("a"), None);
     assert_eq!(seats.press("a"), Some(Display::Flight));
 }
 
+/// The screen of a lone unit goes by the same rule as its keys.
+#[test]
+fn a_lone_unit_is_the_left_one_unless_only_the_right_one_is_wanted() {
+    let port = |is_named: bool| is_named.then(|| "a".to_string());
+    for (named, windows, lone) in [
+        ([false, false], [true, true], Some(Display::Flight)),
+        ([false, false], [true, false], Some(Display::Flight)),
+        ([false, false], [false, true], Some(Display::MultiFunction)),
+        ([false, false], [false, false], Some(Display::Flight)),
+        ([false, true], [true, true], Some(Display::MultiFunction)),
+        ([true, false], [true, true], Some(Display::Flight)),
+        ([true, true], [true, true], None),
+    ] {
+        let [left, right] = named.map(port);
+        let wanted = Arguments {
+            panels: Some(PanelPorts { left, right }),
+            windows,
+            ..Arguments::default()
+        };
+        assert_eq!(wanted.of_a_lone_unit(), lone, "{named:?} {windows:?}");
+        let mut seats = Seats::new(named.map(port), windows);
+        if let Some(lone) = lone {
+            // The first press may only give it its place.
+            let works = seats.press("a").or_else(|| seats.press("a"));
+            assert_eq!(works, Some(lone), "{named:?} {windows:?}");
+        }
+    }
+    // Nobody hears its keys, so it goes by where it stands.
+    assert_eq!(Arguments::default().of_a_lone_unit(), None);
+}
+
 #[test]
 fn units_are_heard_only_if_somebody_wants_them() {
-    let nobody = Panels::listen(None, [true; 2]).unwrap();
+    let nobody = Panels::listen(&Arguments::default()).unwrap();
     assert!(nobody.units.is_none());
     let ports = PanelPorts {
         left: Some("no such port".to_string()),
         right: None,
     };
-    let panels = Panels::listen(Some(ports), [true; 2]).unwrap();
+    let wanted = Arguments {
+        panels: Some(ports),
+        windows: [false, true],
+        ..Arguments::default()
+    };
+    let panels = Panels::listen(&wanted).unwrap();
+    assert!(panels.seats.is_named && panels.seats.begins_right);
     let news = panels.units.unwrap().wait_blocking(Duration::from_secs(30));
     assert!(matches!(news.unwrap().what, What::Refused(_)));
 }
