@@ -103,7 +103,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &LoadingPage, north: North) {
     canvas.layer(LayerId::Annunciation);
     canvas.fill(FIELD, GROUND);
     boxed(canvas, "Airport", [79.3, 181.5]);
-    let is_elsewhere = page.is_dark || page.cursor != Cursor::Airport;
+    let is_elsewhere = page.is_dark || page.cursor != Cursor::Airport || !page.has_cursor;
     let airport = page.airport.as_ref().map(|found| &found.waypoint);
     plan_window::waypoint(canvas, &WAYPOINT, &page.search, is_elsewhere, airport);
     let places = match page.kind {
@@ -121,7 +121,9 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &LoadingPage, north: North) {
         of_an_approach(canvas, page);
     }
     sequence(canvas, places, page, north);
-    buttons(canvas, places.button, page);
+    if !page.is_viewed {
+        buttons(canvas, places.button, page);
+    }
     if let Some(list) = &page.list {
         let mut others = places.others.iter();
         let below = others
@@ -179,7 +181,7 @@ fn minimums(canvas: &mut Canvas<'_>, its: &PageMinimum, cursor: Cursor) {
             CYAN,
         );
     }
-    let colour = if is_lit { crate::colours::BLACK } else { CYAN };
+    let colour = if is_lit { BLACK } else { CYAN };
     canvas.text(pt(TEXT_X, first), large.coloured(colour), word);
     let is_lit = cursor == Cursor::MinimumFeet;
     figures(canvas, pt(RIGHT, first), cyan, [&feet, "FT"], is_lit);
@@ -215,7 +217,8 @@ fn sequence(canvas: &mut Canvas<'_>, places: &Places, page: &LoadingPage, north:
     let steps = steps(page.kind);
     for (place, line) in its.lines.iter().flatten().take(steps).enumerate() {
         // Which part of the box is lit under the cursor is assumed.
-        let is_lit = page.cursor == Cursor::Sequence && its.above + place == its.selected;
+        let is_here = page.has_cursor && page.cursor == Cursor::Sequence;
+        let is_lit = is_here && its.above + place == its.selected;
         step(canvas, y, (line, is_lit), north);
         y += PITCH;
     }

@@ -98,7 +98,7 @@ impl Crew {
     }
 
     /// The identifier in the window, and where its cursor stands.
-    fn stands(&self) -> (String, Cursor) {
+    pub(super) fn stands(&self) -> (String, Cursor) {
         let window = self.window().unwrap();
         let ident = window.search.ident.letters.map(char::from);
         (

@@ -50,7 +50,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &MultiFunctionDisplay) {
         canvas.runs(pt(left + FIGURES_FROM, Y), Align::Left, &runs);
         left += PITCH;
     }
-    let loading = shown.loading();
+    let loading = shown.loading().filter(|page| !page.is_viewed);
     if !shown.title.is_empty() || loading.is_some() {
         // The original has a longer dash, which the letters here do not have.
         let title = loading.map_or_else(

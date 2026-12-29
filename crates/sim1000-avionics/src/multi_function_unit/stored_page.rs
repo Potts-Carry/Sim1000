@@ -50,6 +50,8 @@ impl MultiFunctionUnit {
     pub(super) fn menu_page(&self) -> &'static str {
         if self.is_stored() {
             STORED
+        } else if self.has_procedures() {
+            self.shown.title
         } else {
             self.shown.page
         }

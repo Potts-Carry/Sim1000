@@ -48,10 +48,13 @@ impl Sort {
         Self::VisualPoint,
     ];
 
-    /// The one with this title. Another title of the first page is another page here.
+    /// The one with this title. Those with the procedures of an airport have the airport of the first.
     pub(crate) fn of(title: &str) -> Option<Self> {
         Some(match title {
-            "Airport Information" => Self::Airport,
+            "Airport Information"
+            | "Departure Information"
+            | "Arrival Information"
+            | "Approach Information" => Self::Airport,
             "Intersection Information" => Self::Intersection,
             "NDB Information" => Self::Ndb,
             "VOR Information" => Self::Vor,

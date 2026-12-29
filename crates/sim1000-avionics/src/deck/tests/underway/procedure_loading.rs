@@ -21,6 +21,7 @@ mod failing;
 mod minimums;
 mod removals;
 mod stored;
+mod viewed;
 mod world;
 
 /// A crew with the plan and the database of these tests, and the database for the test.

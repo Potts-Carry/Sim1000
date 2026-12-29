@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 //! The window for a direct course and what there is for procedures. Each comes with a key of its own over whatever
-//! page is open, and in the place of the other.
+//! page is open, and in the place of the other. The pages with the procedures of an airport have the same place, though
+//! no key opens them: what is chosen there goes when a key opens something else, which is assumed.
 
 use avionics_base::navdata::{NavDb, ProcedureKind};
 use avionics_base::time::Time;
@@ -56,6 +57,8 @@ pub(crate) enum KeyWork {
     Closed,
     Direct(DirectTo),
     Procedures(Procedures),
+    /// The page on which the procedures of an airport are looked at.
+    Viewed(Loading),
 }
 
 impl KeyWork {
@@ -87,6 +90,29 @@ impl KeyWork {
         *self = Self::Procedures(Procedures::Loading(page));
     }
 
+    /// Opens the page with the procedures of this kind which this `airport` has.
+    pub(crate) fn view(
+        &mut self,
+        kind: ProcedureKind,
+        airport: Option<Waypoint>,
+        around: &Around<'_>,
+    ) {
+        *self = Self::Viewed(Loading::viewed(kind, airport, around));
+    }
+
+    /// Whether the menu of that page can load with this option what is chosen on it.
+    pub(crate) fn offers(&self, label: &str) -> bool {
+        matches!(self, Self::Viewed(page) if page.offers(label))
+    }
+
+    /// That page, if it is open.
+    pub(crate) const fn viewed(&mut self) -> Option<&mut Loading> {
+        match self {
+            Self::Viewed(page) => Some(page),
+            Self::Closed | Self::Direct(_) | Self::Procedures(_) => None,
+        }
+    }
+
     pub(crate) fn close(&mut self) {
         *self = Self::Closed;
     }
@@ -107,7 +133,7 @@ impl KeyWork {
     pub(crate) const fn page(&self) -> Option<&Loading> {
         match self {
             Self::Procedures(Procedures::Loading(page)) => Some(page),
-            Self::Procedures(Procedures::Window(_)) | Self::Closed | Self::Direct(_) => None,
+            _ => None,
         }
     }
 
@@ -115,7 +141,7 @@ impl KeyWork {
     /// the plan from now on.
     pub(crate) fn work(&mut self, act: Act, around: &mut Around<'_>) -> Option<ProcedureKind> {
         let goes = match self {
-            Self::Closed => return None,
+            Self::Closed | Self::Viewed(_) => return None,
             Self::Direct(direct) => {
                 if direct.work(act, around) {
                     Goes::On
@@ -150,7 +176,7 @@ impl KeyWork {
                 open.notice(&counted.plan);
                 KeyWindow::Procedures(open.shown(&counted.plan))
             }
-            Self::Procedures(Procedures::Loading(page)) => {
+            Self::Procedures(Procedures::Loading(page)) | Self::Viewed(page) => {
                 KeyWindow::Loading(counted.loading_page(page, now))
             }
         })

@@ -79,6 +79,8 @@ pub(crate) fn departure() -> LoadingPage {
     ];
     LoadingPage {
         kind: ProcedureKind::Departure,
+        is_viewed: false,
+        has_cursor: true,
         cursor: Cursor::Load,
         is_dark: false,
         search: Search::whole(Some(Ident::new("KAAA").unwrap())),

@@ -142,7 +142,7 @@ impl Loading {
     }
 
     /// Puts it into the plan, and with `flies` begins the approach.
-    fn load(&mut self, flies: bool, around: &mut Around<'_>) -> Goes {
+    pub(super) fn load(&mut self, flies: bool, around: &mut Around<'_>) -> Goes {
         match self.try_load(flies, around) {
             Ok(()) => Goes::Loaded,
             Err(trouble) => {

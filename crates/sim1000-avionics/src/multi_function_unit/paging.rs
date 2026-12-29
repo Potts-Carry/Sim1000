@@ -67,6 +67,7 @@ impl MultiFunctionUnit {
             self.system.turn_to(to.title);
             self.trip.turn_to(to.title);
             self.plan.leave();
+            self.waypoints.drop_cursor();
             self.catalogue.drop_unconfirmed();
         }
         if self.shown.group != Group::FlightPlan && to.group == Group::FlightPlan {

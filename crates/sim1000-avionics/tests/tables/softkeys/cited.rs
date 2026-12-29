@@ -93,7 +93,7 @@ fn a_requirement_names_a_key_in_one_of_three_ways() {
     assert!(!names(
         "The traffic map has a wind arrow, and Back is a word"
     ));
-    assert!(!names("Softkey `Go Back`, or `Info 1` softkey"));
+    assert!(!names("Softkey `Go Back`, or `Info 2` softkey"));
     assert!(!names("Softkey `DP` on `FPL - Active Flight Plan`"));
     assert!(!names("Softkey `Charts` on the page"));
     assert!(!names("Softkey \"Wind\" (broadcast, level 2)"));

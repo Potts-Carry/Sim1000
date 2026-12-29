@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use sim1000_avionics::key_window::KeyWindow;
+use sim1000_avionics::menu::{Menu, MenuOption};
+use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
+use sim1000_avionics::pages::Group;
 use sim1000_avionics::procedure_loading::Cursor;
 
 use crate::procedure_loading::tests::{
     approach, by_radio, departure, has, lit, on_the_right, written,
 };
-use crate::seen::At;
+use crate::seen::{At, right};
 
 /// Where a word stands that is there once, or the last with these letters.
 fn place(all: &[(String, At)], word: &str) -> At {
@@ -105,4 +109,40 @@ fn an_approach_has_its_minimum_and_its_frequency() {
 fn set_without_compensation(page: &mut super::LoadingPage) {
     let set = page.minimum.as_mut().unwrap().set.as_mut().unwrap();
     set.compensated = None;
+}
+
+/// Where nothing is loaded there are no buttons, and the page has the title of the group.
+///
+/// [2: PRC-118]
+#[test]
+fn a_page_on_which_procedures_are_looked_at_has_no_buttons() {
+    let mut page = departure();
+    (page.is_viewed, page.has_cursor) = (true, false);
+    for cursor in [Cursor::Airport, Cursor::Title, Cursor::Sequence] {
+        page.cursor = cursor;
+        let seen = on_the_right(page);
+        has(&seen, &["Departure", "AWAY4", "Sequence", "MANSEQ"]);
+        let all = written(&seen);
+        let is_there = |word: &str| all.iter().any(|(it, _)| it == word);
+        assert!(!is_there("Load?") && !is_there("PROC - Departure Loading"));
+        assert_eq!(lit(&seen), "");
+    }
+    page.has_cursor = true;
+    // The cursor is on the first of the legs.
+    assert_eq!(lit(&on_the_right(page)), "RW01");
+    page.has_cursor = false;
+    let option = MenuOption {
+        label: "Load Departure",
+        is_available: true,
+    };
+    let display = MultiFunctionDisplay {
+        group: Group::Waypoint,
+        title: "Departure Information",
+        key: Some(KeyWindow::Loading(page)),
+        menu: Some(Menu::new([option], Some(0))),
+        ..MultiFunctionDisplay::default()
+    };
+    let seen: Vec<_> = right(&display).into_iter().flatten().collect();
+    has(&seen, &["WPT - Departure Information", "AWAY4"]);
+    assert_eq!(lit(&seen), "Load Departure");
 }

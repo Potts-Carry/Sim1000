@@ -81,7 +81,7 @@ pub(crate) fn value(
         || procedure_name::plain(empty),
         |item| runs(&item, page.kind),
     );
-    let is_lit = page.cursor == cursor;
+    let is_lit = page.has_cursor && page.cursor == cursor;
     if is_lit {
         canvas.fill(field, CYAN);
     }
