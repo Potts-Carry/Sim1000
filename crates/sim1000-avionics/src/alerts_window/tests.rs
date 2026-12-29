@@ -147,7 +147,7 @@ fn a_message_that_comes_while_the_window_is_open_is_not_deleted_unread() {
 
 /// The softkey alone says that the crew has done with it. Behind another window it stays.
 ///
-/// [2: SYS-372] [2: ANN-343 normal]
+/// [2: SYS-372]
 #[test]
 fn a_message_that_was_read_stays_when_another_window_takes_the_place() {
     const REFERENCES: Act = Act::Softkey(10);

@@ -98,7 +98,9 @@ impl FlightPlan {
             return Some(Phase::Enroute);
         }
         at.map_or(self.phase, |at| {
-            let phase = Phase::of(&self.navigation, at, || self.approach_at(at, track_deg));
+            let begins_nm = self.approach_begins_nm();
+            let approach = || self.approach_at(at, track_deg);
+            let phase = Phase::of(&self.navigation, at, begins_nm, approach);
             phase.map(|phase| match phase {
                 Phase::Enroute if self.ocean.is_there() => Phase::Oceanic,
                 phase => phase,

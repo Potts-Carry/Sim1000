@@ -4,6 +4,8 @@
 use super::*;
 use crate::alerts_window::LINES;
 
+const REFERENCES: Act = Act::Softkey(10);
+
 impl Aircraft {
     /// What the messages are about that stand in the window, and which of them is selected.
     fn in_sight(&self) -> (Vec<About>, About) {
@@ -156,7 +158,6 @@ fn what_the_knob_has_brought_into_sight_is_acknowledged_where_the_window_stands(
 /// [2: ANN-351]
 #[test]
 fn a_message_that_was_seen_calls_until_the_softkey_is_pressed() {
-    const REFERENCES: Act = Act::Softkey(10);
     let mut aircraft = with_five();
     aircraft.step(&[ALERTS]);
     aircraft.step(&[Act::SmallFms(20)]);
@@ -167,6 +168,28 @@ fn a_message_that_was_seen_calls_until_the_softkey_is_pressed() {
     aircraft.step(&[ALERTS]);
     assert_eq!(aircraft.in_sight(), (FIVE[2..].into(), FIVE[3]));
     assert!(!aircraft.calls());
+}
+
+/// The softkey alone says that the crew has done with it.
+///
+/// [2: ANN-343]
+#[test]
+fn another_window_leaves_a_message_that_was_read_and_whose_cause_is_over() {
+    let mut aircraft = Aircraft::new();
+    aircraft.tests(true);
+    aircraft.go(4);
+    aircraft.step(&[ALERTS]);
+    assert!(aircraft.is_open() && !aircraft.calls());
+    aircraft.tests(false);
+    aircraft.go(5);
+    aircraft.step(&[REFERENCES]);
+    assert!(!aircraft.is_open());
+    aircraft.step(&[ALERTS]);
+    assert_eq!(aircraft.told(), [About::TransponderTests]);
+    assert!(!aircraft.calls());
+    aircraft.step(&[ALERTS]);
+    aircraft.step(&[ALERTS]);
+    assert_eq!(aircraft.told(), []);
 }
 
 /// Those that were read go with their causes, and the open window does not stand behind the last one.

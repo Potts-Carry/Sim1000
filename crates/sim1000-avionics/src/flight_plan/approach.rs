@@ -128,6 +128,8 @@ pub(super) struct FinalCourse {
     course_deg: f64,
     /// The way from there to the threshold.
     length_nm: f64,
+    /// The way from there to the missed approach point. Nothing with a final fix.
+    begins_early_nm: f64,
     beam: Beam,
 }
 
@@ -146,16 +148,15 @@ impl FinalCourse {
         let fix = find(FixRole::Final).and_then(|(leg, _)| leg.known_end());
         // At an end behind the threshold the scale would become narrow too late.
         let first = || {
-            end.moved(
-                course_deg,
-                threshold.about(end, course_deg).along_nm.min(0.0),
-            )
+            let along = threshold.about(end, course_deg).along_nm.min(0.0);
+            (end.moved(course_deg, along), -along)
         };
-        let fix = fix.unwrap_or_else(first);
+        let (fix, begins_early_nm) = fix.map_or_else(first, |fix| (fix, 0.0));
         Some(Self {
             fix,
             course_deg,
             length_nm: threshold.about(fix, course_deg).along_nm,
+            begins_early_nm,
             beam,
         })
     }
@@ -288,6 +289,13 @@ impl FlightPlan {
         let beam = point.map_or(Beam::WITHOUT_WIDTH, Beam::of);
         let threshold = kept.and_then(|kept| kept.threshold);
         Some((level, FinalCourse::of(&self.navigation, threshold, beam)?))
+    }
+
+    /// So near the final fix the approach begins, nautical miles, or without one so near the missed approach
+    /// point: PFD-290.
+    pub(super) fn approach_begins_nm(&self) -> f64 {
+        let course = self.final_course();
+        REACH.approach_nm + course.map_or(0.0, |(_, course)| course.begins_early_nm)
     }
 
     /// The approach on which the aircraft is `at` this place near the final fix or behind it. None where it does

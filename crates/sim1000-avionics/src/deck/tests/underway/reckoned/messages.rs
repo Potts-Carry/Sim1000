@@ -103,7 +103,7 @@ fn once_the_reckoning_ends_the_coverage_of_a_receiver_that_works_is_poor() {
             assert!(trip.now < began.after(SECOND * 600));
         }
         trip.go_for(4);
-        assert!(is_read || trip.told() == about);
+        assert_eq!(trip.told(), about, "{receiver:?}");
         trip.reads_all();
         let left = &about[about.len() - 1..];
         assert_eq!(trip.told(), left, "{receiver:?}");
