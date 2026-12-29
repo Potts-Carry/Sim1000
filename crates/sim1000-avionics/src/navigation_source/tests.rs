@@ -162,7 +162,7 @@ impl Flight {
     }
 
     /// The radio in the box and the one that is green, on both displays.
-    fn radios(&self) -> [(Which, Option<Which>); 2] {
+    fn radios(&self) -> [(Which, [bool; 2]); 2] {
         let left = self.deck.flight_display().unwrap().unit.shown();
         let right = self.deck.multi_function_display().unwrap().unit.shown();
         [left.navigation_radios, right.navigation_radios]
@@ -176,15 +176,15 @@ fn the_softkey_goes_from_source_to_source_and_takes_the_box_along() {
     let (first, second) = (Which::First, Which::Second);
     let mut flight = Flight::new();
     assert_eq!(flight.work(&[]), Course::without_a_leg());
-    assert_eq!(flight.radios(), [(first, None); 2]);
+    assert_eq!(flight.radios(), [(first, [false; 2]); 2]);
     // The knob has the second radio in the box before the first one is the source.
     let push = Act::Radios(crate::tuning::Hand::Push(crate::tuning::Kind::Nav));
     flight.work(&[push]);
     for (source, radios) in [
-        (Source::Radio(first), (first, Some(first))),
-        (Source::Radio(second), (second, Some(second))),
-        (Source::Satellites, (second, None)),
-        (Source::Radio(first), (first, Some(first))),
+        (Source::Radio(first), (first, [true, false])),
+        (Source::Radio(second), (second, [false, true])),
+        (Source::Satellites, (second, [false; 2])),
+        (Source::Radio(first), (first, [true, false])),
     ] {
         assert_eq!(flight.work(&[Act::Softkey(6)]).source, source);
         assert_eq!(flight.radios(), [radios; 2], "{source:?}");
@@ -192,7 +192,7 @@ fn the_softkey_goes_from_source_to_source_and_takes_the_box_along() {
     // The crew may put another one in the box afterwards.
     flight.work(&[push]);
     flight.work(&[]);
-    assert_eq!(flight.radios(), [(second, Some(first)); 2]);
+    assert_eq!(flight.radios(), [(second, [true, false]); 2]);
 }
 
 /// [2: PFD-243]
@@ -213,7 +213,7 @@ fn displays_that_were_both_without_power_begin_with_the_satellites() {
     flight.work(&[]);
     (flight.volts, flight.other_volts) = (28.0, 28.0);
     assert_eq!(flight.work(&[]), Course::without_a_leg());
-    assert_eq!(flight.radios()[1].1, None);
+    assert_eq!(flight.radios()[1].1, [false; 2]);
     assert_eq!(flight.work(&[Act::Softkey(6)]).degrees, Some(360));
 }
 
@@ -449,8 +449,8 @@ fn cdi_and_nav_radio_hands_execute_in_slice_order() {
         let asks: std::vec::Vec<_> = flight.deck.asks().map(|tune| tune.radio.number).collect();
         (flight.radios()[0], asks)
     };
-    let nav1 = (Which::First, Some(Which::First));
-    let nav2_box_nav1_sel = (Which::Second, Some(Which::First));
+    let nav1 = (Which::First, [true, false]);
+    let nav2_box_nav1_sel = (Which::Second, [true, false]);
     assert_eq!(
         run(true, &[Act::Softkey(6), press], false),
         (nav1, std::vec![1])

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The volumes of the radios as the knob of the audio panel sets them. They are the same that the knobs of the
-//! displays turn.
+//! What the audio panel does to the radios: on which the crew talks, and their volumes as its knob sets them. These
+//! are the same that the knobs of the displays turn.
 
 use avionics_base::time::Time;
 
@@ -9,6 +9,22 @@ use super::{Kind, Pair, Tuning};
 use crate::audio_panel::{RadioVolume, RadioVolumes};
 
 impl Tuning {
+    /// Hears on which radios the crew talks.
+    pub(crate) const fn talk_on(&mut self, radios: [bool; 2]) {
+        self.talks_on = radios;
+    }
+
+    /// The frequency on which the crew talks. When each pilot has a radio it is that of the pilot on the left.
+    /// Basis: assumed, requirement CNS-218. None while the crew talks on none.
+    pub(crate) fn talks_on(&self) -> Option<u32> {
+        let radio = match self.talks_on {
+            [true, _] => &self.com.first,
+            [false, true] => &self.com.second,
+            [false, false] => return None,
+        };
+        radio.frequencies()?.active
+    }
+
     /// Turns the volume of a radio at `now`.
     pub(crate) fn turn_volume(&mut self, turned: RadioVolume, now: Time) {
         let RadioVolume { kind, which, by } = turned;

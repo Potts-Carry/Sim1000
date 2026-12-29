@@ -219,8 +219,8 @@ pub(crate) struct Tuning {
     held: [Option<Time>; 2],
     /// What the navigation goes by.
     source: Source,
-    /// Which COM radio is selected on the audio panel for transmitting.
-    com_selected: Option<Which>,
+    /// The radios on which the crew talks, by the audio panel.
+    talks_on: [bool; 2],
 }
 
 impl Tuning {
@@ -234,16 +234,6 @@ impl Tuning {
                 radio.hear(&reach::radio(readings, kind, number, now), now);
             }
         }
-        let [first_sel, second_sel] = [1, 2].map(|number| {
-            let radio = reach::radio(readings, UnitKind::Com, number, now);
-            radio.selected_to_transmit.known()
-        });
-        self.com_selected = match (first_sel, second_sel) {
-            (Some(true), Some(true)) => None,
-            (Some(true), _) => Some(Which::First),
-            (_, Some(true)) => Some(Which::Second),
-            _ => None,
-        };
         for (radio, which) in self
             .nav
             .each()
@@ -367,15 +357,6 @@ impl Tuning {
         (Some(shown) != radio.says.active).then_some(shown)
     }
 
-    /// The frequency on which the crew talks. None while nobody knows which radio transmits.
-    pub(crate) fn talks_on(&self) -> Option<u32> {
-        let radio = match self.com_selected? {
-            Which::First => &self.com.first,
-            Which::Second => &self.com.second,
-        };
-        radio.frequencies()?.active
-    }
-
     /// Hears what the navigation goes by. A radio that this goes over to gets the box.
     pub(crate) fn go_by(&mut self, source: Source) {
         if self.source == source {
@@ -397,7 +378,6 @@ impl Tuning {
     /// Forgets what was asked for and which key is held. What the crew has chosen stays.
     pub(crate) fn forget(&mut self) {
         self.held = [None; 2];
-        self.com_selected = None;
         for radio in self.com.each().into_iter().chain(self.nav.each()) {
             radio.asked = None;
             radio.asks = Fields::default();
@@ -444,15 +424,15 @@ impl Tuning {
         nav.tuned = self.nav.boxed;
         nav.volume = shown_volume(&self.nav);
         nav.selected = match self.source {
-            Source::Radio(which) => Some(which),
-            Source::Satellites => None,
+            Source::Radio(which) => [which == Which::First, which == Which::Second],
+            Source::Satellites => [false; 2],
         };
         com.first.frequencies = self.com.first.frequencies();
         com.second.frequencies = self.com.second.frequencies();
         com.first.sign = self.com.first.sign();
         com.second.sign = self.com.second.sign();
         com.tuned = self.com.boxed;
-        com.selected = self.com_selected;
+        com.selected = self.talks_on;
         com.volume = shown_volume(&self.com);
     }
 }

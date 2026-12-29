@@ -123,10 +123,13 @@ fn what_is_in_use_is_green_and_without_a_choice_nothing_is() {
     let (mut one, mut other) = (two_nav(), two_com());
     assert_eq!(rows(&nav(one), GREEN), [vec![""; 0], vec![]]);
     assert_eq!(rows(&com(other), GREEN), [vec![""; 0], vec![]]);
-    one.selected = Some(Which::Second);
-    other.selected = Some(Which::First);
+    one.selected = [false, true];
+    other.selected = [true, false];
     assert_eq!(rows(&nav(one), GREEN), [vec![], vec!["114.30", "LDN"]]);
     assert_eq!(rows(&com(other), GREEN), [vec!["119.800"], vec![]]);
+    // Each pilot talks on one of them.
+    other.selected = [true, true];
+    assert_eq!(rows(&com(other), GREEN), [vec!["119.800"], vec!["118.005"]]);
 }
 
 /// [2: CNS-051]

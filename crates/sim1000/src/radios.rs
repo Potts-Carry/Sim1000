@@ -149,8 +149,11 @@ impl Side {
             LOST.cross(canvas, field);
             return None;
         }
-        let selected = radios.selected == Some(which);
-        let colour = if selected { GREEN } else { WHITE };
+        let colour = if radios.is_selected(which) {
+            GREEN
+        } else {
+            WHITE
+        };
         match active {
             Some(khz) => self.frequency(canvas, [self.active, y], khz, colour),
             None => {

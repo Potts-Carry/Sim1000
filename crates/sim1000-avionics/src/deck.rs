@@ -20,6 +20,7 @@ use crate::gauges::GaugesError;
 use crate::menu::MenusError;
 use crate::multi_function_unit::MultiFunctionUnit;
 use crate::pages::PagesError;
+use crate::radios::Which;
 use crate::reach;
 use crate::reversion::{Health, Reversion};
 use crate::softkeys::{Display, SoftkeysError};
@@ -225,8 +226,12 @@ impl Deck {
             .tune_for(self.counted.plan.take_event(database), now);
         self.tuning.finish(now, works);
         self.audio.finish(self.tuning.volumes());
+        self.tuning.talk_on(self.audio.talks_on());
         // After the hands: what the crew acknowledges is what it has seen.
-        let watched = self.counted.watch([last, now], readings, has_power);
+        let holds = [Which::First, Which::Second].map(|which| self.audio.is_held_to_talk(which));
+        let watched = self
+            .counted
+            .watch([last, now], readings, (has_power, holds));
         let mut went = watched.map_err(DeckError::from);
         if has_power {
             self.counted.follow_instruments(now, readings);

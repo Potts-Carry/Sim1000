@@ -100,6 +100,8 @@ pub(crate) struct Flown {
     pub(crate) loss: Option<Loss>,
     /// From which north the directions count.
     pub(crate) north: North,
+    /// Whether a key for talking is held on the first and on the second radio.
+    pub(crate) holds_to_talk: [bool; 2],
 }
 
 /// What the units say at one moment.
@@ -193,13 +195,16 @@ impl<'a> Heard<'a> {
         })
     }
 
+    /// Whether somebody holds a key for talking on this radio. The deck knows of the keys that a host tells, and of any
+    /// other one by the radio.
     fn talks(&self, which: Which) -> bool {
-        let number = match which {
-            Which::First => 1,
-            Which::Second => 2,
+        let [first, second] = self.flown.holds_to_talk;
+        let (number, is_held) = match which {
+            Which::First => (1, first),
+            Which::Second => (2, second),
         };
         let com = reach::radio(self.readings, UnitKind::Com, number, self.now);
-        com.transmitting.known() == Some(true)
+        is_held || com.transmitting.known() == Some(true)
     }
 
     fn radio_is_silent(&self, kind: UnitKind) -> [bool; 2] {
