@@ -133,6 +133,7 @@ fn a_demonstration_on_hardware_units_can_be_asked_for() {
     for line in [
         "--panel-speed",
         "--panel-speed fast",
+        "--panel-speed 0",
         "--panel-speed --panels",
     ] {
         let refused = Err(UsageError::Speed("--panel-speed".to_owned()));
@@ -153,6 +154,9 @@ fn a_display_fills_the_screen_that_is_named_for_it() {
     let arguments = read("--screen-left 2 --screen-right 1").unwrap();
     assert_eq!(arguments.windows, [true; 2]);
     assert_eq!(arguments.screens, [2, 1].map(NonZeroUsize::new));
+    let same = UsageError::SameScreen(NonZeroUsize::MIN);
+    let both = "--screen-left 1 --screen-right 1";
+    assert_eq!(read(both), Err(same));
     for line in ["--screen-left", "--screen-left 0", "--screen-left left"] {
         let refused = Err(UsageError::Screen("--screen-left".to_owned()));
         assert_eq!(read(line), refused, "{line}");

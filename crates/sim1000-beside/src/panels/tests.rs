@@ -170,3 +170,10 @@ fn a_control_that_does_nothing_yet_is_told_of_once() {
     seats.hear(&news("a", What::Moved(ENTER, Movement::Release)));
     assert_eq!(seats.idle, [stick]);
 }
+
+#[test]
+fn a_wrong_speed_is_told_of_once() {
+    let mut seats = Seats::default();
+    let told: Vec<_> = (1..100).filter(|_| seats.is_too_much()).collect();
+    assert_eq!(told, [5]);
+}

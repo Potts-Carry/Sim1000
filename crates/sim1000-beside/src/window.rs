@@ -30,8 +30,8 @@ use winit::keyboard::{Key, NamedKey};
 use winit::monitor::MonitorHandle;
 use winit::window::{Window, WindowId};
 
-use self::screens::Screen;
 pub use self::screens::Wish;
+use self::screens::{Screen, Watch};
 use crate::pane::{News, Pane, Picture};
 
 /// How often the window looks for something new.
@@ -69,6 +69,7 @@ pub fn show_blocking(
         pane,
         windows,
         fills,
+        watch: Watch::default(),
         stages: Vec::new(),
         failure: None,
     };
@@ -82,6 +83,8 @@ struct App<'a> {
     windows: &'a [Display],
     /// Which screens the displays fill, if they do.
     fills: Option<Wish>,
+    /// Whether the screens are still those that the displays were given.
+    watch: Watch,
     stages: Vec<Stage>,
     failure: Option<WindowError>,
 }
@@ -104,18 +107,49 @@ impl App<'_> {
         event_loop.exit();
     }
 
-    /// The screen that each display fills, or none.
-    fn screens(&self, event_loop: &ActiveEventLoop) -> Vec<Option<MonitorHandle>> {
-        let windows = vec![None; self.windows.len()];
+    /// Makes the windows of these displays.
+    fn open(&mut self, event_loop: &ActiveEventLoop, displays: &[Display]) {
+        let stages = displays.iter().zip(self.screens(event_loop, displays));
+        let stages = stages.map(|(which, screen)| Stage::new(event_loop, *which, screen));
+        match stages.collect() {
+            Ok(stages) => self.stages = stages,
+            Err(error) => self.stop(event_loop, error),
+        }
+    }
+
+    /// Makes the windows anew when a screen has come, gone or changed: the system puts the windows of a screen that is
+    /// gone on another one, over what is there.
+    fn follow_the_screens(&mut self, event_loop: &ActiveEventLoop) {
+        let screens = || {
+            let all = Screen::all(event_loop).into_iter();
+            all.map(|(_, screen)| screen).collect()
+        };
+        if self.fills.is_none() || !self.watch.is_over(Instant::now(), screens) {
+            return;
+        }
+        tracing::info!("the screens of this computer are other ones now");
+        let left = self.windows.iter().copied();
+        let left = left.filter(|which| self.stages.iter().any(|stage| stage.which == *which));
+        let left: Vec<_> = left.collect();
+        self.stages.clear();
+        self.open(event_loop, &left);
+        for which in left {
+            self.pane.show_again(which);
+        }
+    }
+
+    /// The screen that each of these displays fills, or none.
+    fn screens(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        displays: &[Display],
+    ) -> Vec<Option<MonitorHandle>> {
+        let windows = vec![None; displays.len()];
         let Some(wish) = self.fills else {
             return windows;
         };
-        let main = event_loop.primary_monitor();
-        let monitors: Vec<_> = event_loop.available_monitors().collect();
-        let all = monitors
-            .iter()
-            .map(|monitor| Screen::of(monitor, main.as_ref() == Some(monitor)));
-        let all: Vec<_> = all.collect();
+        let (monitors, all): (Vec<_>, Vec<_>) = Screen::all(event_loop).into_iter().unzip();
+        self.watch.given(all.clone());
         for (number, screen) in (1_u32..).zip(&all) {
             let Screen { at, size, is_main } = screen;
             tracing::info!(number, ?at, ?size, is_main, "a screen of this computer");
@@ -125,7 +159,7 @@ impl App<'_> {
                 tracing::warn!(named, "there is no screen with this number");
             }
         }
-        let Some(places) = wish.places(&all, self.windows) else {
+        let Some(places) = wish.places(&all, displays) else {
             tracing::warn!("there are too few screens, so the displays are in windows");
             return windows;
         };
@@ -340,14 +374,8 @@ impl Stage {
 
 impl ApplicationHandler for App<'_> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if !self.stages.is_empty() {
-            return;
-        }
-        let stages = self.windows.iter().zip(self.screens(event_loop));
-        let stages = stages.map(|(which, screen)| Stage::new(event_loop, *which, screen));
-        match stages.collect() {
-            Ok(stages) => self.stages = stages,
-            Err(error) => self.stop(event_loop, error),
+        if self.stages.is_empty() {
+            self.open(event_loop, self.windows);
         }
     }
 
@@ -357,6 +385,7 @@ impl ApplicationHandler for App<'_> {
             return;
         }
         event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + LOOK));
+        self.follow_the_screens(event_loop);
         let pane = self.pane;
         let looked = self
             .stages

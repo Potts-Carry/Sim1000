@@ -132,6 +132,11 @@ impl Pane {
         news.unwrap_or(News::Same)
     }
 
+    /// The window of a display is a new one, so it gets the picture that is there once more.
+    pub fn show_again(&self, which: Display) {
+        self.shared().glass(which).number = None;
+    }
+
     /// Leaves what the crew did in a window.
     pub fn work(&self, hand: Hand) {
         self.shared().hands.push(hand);

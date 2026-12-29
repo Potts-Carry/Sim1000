@@ -62,6 +62,9 @@ impl PanelPorts {
 /// The places of the displays, from the left.
 const PLACES: [Place; 2] = [Place::LEFT, Place::RIGHT];
 
+/// So many lines that cannot be read mean that the speed is wrong. Basis: assumed.
+const GARBLED: u32 = 5;
+
 /// What came of a unit.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Did {
@@ -120,6 +123,8 @@ struct Seats {
     is_named: bool,
     /// The controls that did nothing, so that each is told of once.
     idle: Vec<Control>,
+    /// How many lines nobody could read.
+    garbled: u32,
 }
 
 impl Seats {
@@ -130,6 +135,7 @@ impl Seats {
             begins_right: begins_right(shown),
             taken,
             idle: Vec::new(),
+            garbled: 0,
         }
     }
 
@@ -151,6 +157,10 @@ impl Seats {
                 return self.moved(port, *control, *movement).map(Did::Moved);
             }
             What::Unknown(line) => warn!(%port, line, "nobody knows what this key or knob is"),
+            What::Garbled if self.is_too_much() => warn!(
+                %port,
+                "a hardware display unit sends what cannot be read; `panel-keys --speed` finds the speed for --panel-speed"
+            ),
             What::Garbled => debug!(%port, "a line that cannot be read"),
             What::Gone(why) => {
                 let why = why.as_deref().unwrap_or("it was closed");
@@ -165,6 +175,13 @@ impl Seats {
             What::Bytes(_) | What::Line(_) => {}
         }
         None
+    }
+
+    /// Counts one more line that cannot be read, and says once that these are too many. The first can be the rest of
+    /// one that began before the port was open.
+    const fn is_too_much(&mut self) -> bool {
+        self.garbled = self.garbled.saturating_add(1);
+        self.garbled == GARBLED
     }
 
     fn moved(&mut self, port: &Arc<str>, control: Control, movement: Movement) -> Option<Hand> {

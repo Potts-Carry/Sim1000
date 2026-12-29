@@ -47,6 +47,30 @@ fn the_window_gets_the_newest_picture_once() {
 }
 
 #[test]
+fn a_new_window_gets_the_picture_that_is_there() {
+    let pane = Pane::new(&[LEFT]);
+    let paused = |millis| {
+        let now = Duration::from_millis(millis);
+        pane.show(LEFT, shown(1, &[1; 4]), true, now);
+        pane.news(LEFT)
+    };
+    assert_eq!(paused(0), picture(&[1; 4]));
+    // The picture is an old one by then, and still what there is while the simulator stands.
+    for tenth in 1..100 {
+        assert_eq!(paused(tenth * 100), News::Same);
+    }
+    pane.show_again(LEFT);
+    assert_eq!(paused(10_000), picture(&[1; 4]));
+    assert_eq!(paused(10_100), News::Same);
+    // A display that is dark stays so.
+    pane.show(LEFT, Shown::Dark, false, Duration::from_secs(11));
+    assert_eq!(pane.news(LEFT), News::Dark);
+    pane.show_again(LEFT);
+    pane.show(LEFT, Shown::Dark, false, Duration::from_secs(12));
+    assert_eq!(pane.news(LEFT), News::Same);
+}
+
+#[test]
 fn without_a_window_nothing_is_kept() {
     let pane = Pane::new(&[Display::MultiFunction]);
     pane.show(LEFT, shown(1, &[1; 4]), false, Duration::ZERO);

@@ -3,10 +3,16 @@
 //! Which screen each display fills.
 
 use std::num::NonZeroUsize;
+use std::time::{Duration, Instant};
 
 use sim1000_avionics::softkeys::Display;
 use sim1000_cockpit::OWN_SIZE;
+use winit::event_loop::ActiveEventLoop;
 use winit::monitor::MonitorHandle;
+
+/// How long the screens have to stay as they are before the displays are given others: a system that finds a new one
+/// changes them one after another.
+const SETTLES: Duration = Duration::from_secs(1);
 
 /// A screen of this computer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,10 +43,50 @@ impl Screen {
         }
     }
 
+    /// Those of this computer, as the window system says it now.
+    pub(super) fn all(event_loop: &ActiveEventLoop) -> Vec<(MonitorHandle, Self)> {
+        let main = event_loop.primary_monitor();
+        let monitors = event_loop.available_monitors();
+        let all = monitors.map(|monitor| {
+            let screen = Self::of(&monitor, main.as_ref() == Some(&monitor));
+            (monitor, screen)
+        });
+        all.collect()
+    }
+
     /// Whether it has the form of a display, as the screens of the hardware units have.
     pub(super) fn is_of_a_unit(&self) -> bool {
         let ([width, height], [across, down]) = (self.size, OWN_SIZE);
         height > 0 && u64::from(width) * u64::from(down) == u64::from(height) * u64::from(across)
+    }
+}
+
+/// Notices when the screens are no longer those that the displays were given.
+#[derive(Debug, Default)]
+pub(super) struct Watch {
+    given: Vec<Screen>,
+    /// When it looked last, and what was there.
+    last: Option<(Instant, Vec<Screen>)>,
+}
+
+impl Watch {
+    /// The displays were given screens out of `all`.
+    pub(super) fn given(&mut self, all: Vec<Screen>) {
+        self.given = all;
+        self.last = None;
+    }
+
+    /// Whether others are there `now` and have settled. It asks for `all` once in that time.
+    pub(super) fn is_over(&mut self, now: Instant, all: impl FnOnce() -> Vec<Screen>) -> bool {
+        let is_early = |(at, _): &(Instant, _)| now.saturating_duration_since(*at) < SETTLES;
+        if self.last.as_ref().is_some_and(is_early) {
+            return false;
+        }
+        let all = all();
+        let before = self.last.take().is_some_and(|(_, before)| before == all);
+        let is_over = before && all != self.given;
+        self.last = Some((now, all));
+        is_over
     }
 }
 

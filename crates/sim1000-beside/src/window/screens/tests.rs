@@ -115,3 +115,43 @@ fn a_named_screen_is_filled_with_its_display() {
     };
     assert_eq!(lone.places(&all[..1], both), None);
 }
+
+/// The unit of the display on the right is the only one there: its keys work that display.
+#[test]
+fn the_wish_knows_the_display_of_a_lone_unit() {
+    let all = [LAPTOP, unit(3024)];
+    for (lone, its) in [(Display::Flight, [1, 0]), (Display::MultiFunction, [0, 1])] {
+        let wish = Wish {
+            lone: Some(lone),
+            ..Wish::default()
+        };
+        assert_eq!(wish.places(&all, &Display::ALL), Some(its.to_vec()));
+    }
+}
+
+#[test]
+fn the_displays_get_others_when_the_screens_have_changed_and_settled() {
+    let start = Instant::now();
+    let mut watch = Watch::default();
+    let both = vec![LAPTOP, unit(-1024), unit(3024)];
+    let one = vec![LAPTOP, unit(-1024)];
+    watch.given(both.clone());
+    let mut looks = |millis: u64, all: &[Screen]| {
+        watch.is_over(start + Duration::from_millis(millis), || all.to_vec())
+    };
+    for second in 0..5 {
+        assert!(!looks(second * 1_000, &both));
+    }
+    // One is gone and comes back at once, as when a plug is moved.
+    assert!(!looks(5_000, &one) && !looks(6_000, &both) && !looks(7_000, &both));
+    assert!(!looks(8_000, &one));
+    // It looks once in a second, however often it is asked.
+    assert!(!looks(8_500, &one));
+    assert!(looks(9_000, &one));
+    watch.given(one.clone());
+    let later = |millis| start + Duration::from_millis(millis);
+    assert!(!watch.is_over(later(10_000), || one.clone()));
+    assert!(!watch.is_over(later(11_000), || one.clone()));
+    assert!(!watch.is_over(later(12_000), || both.clone()));
+    assert!(watch.is_over(later(13_000), || both.clone()));
+}
