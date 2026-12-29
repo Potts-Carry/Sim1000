@@ -12,21 +12,24 @@ use core::time::Duration;
 
 use avionics_base::navdata::NavDb;
 use avionics_base::readings::{
-    Battery, Celsius, Cylinder, Engine, Failure, Feet, Message, Quantity, Reading, Readings, State,
-    Tank, Told, UnitKind,
+    Battery, Celsius, Cylinder, Engine, Failure, Message, Quantity, Reading, Readings, State, Tank,
+    Told, UnitKind,
 };
 use avionics_base::time::Time;
 
 use crate::arrival;
 use crate::crew_alerts::causes::Watched;
 use crate::faults::{self, Faults};
+use crate::flight_display::HeightUnit;
 use crate::flight_plan::FlightPlan;
 use crate::gauges::{Gauge, GaugesError, OF_172S, Part, read};
+use crate::instruments::Instruments;
 use crate::setup::Setup;
 use crate::submenu::Recent;
 use crate::system_messages::SystemMessages;
 use crate::system_messages::causes::Flown;
 use crate::totalizer::Totalizer;
+use crate::transponder;
 use crate::turn_ahead;
 use crate::unit::{has_broken, told};
 use crate::user_points::UserPoints;
@@ -111,16 +114,20 @@ pub struct Counted {
     pub(crate) crew: Watched,
     /// The faults that the units report, but for those that come with the readings.
     pub(crate) faults: Faults,
+    /// What the flight instruments rest on.
+    pub(crate) instruments: Instruments,
+    /// The transponder. What it has and was asked for outlives the power of both displays.
+    pub(crate) transponder: transponder::Shared,
+    /// The unit of altitude and vertical speed for which the aircraft is fitted.
+    pub(crate) height_unit: HeightUnit,
 }
 
 impl Counted {
-    /// Goes on from the instant `last` to `now` with what alerts the crew. `courses` are those selected for
-    /// both radios, if the display that has them works.
+    /// Goes on from the instant `last` to `now` with what alerts the crew.
     pub(crate) fn watch(
         &mut self,
         [last, now]: [Time; 2],
         readings: &Readings<'_>,
-        courses: Option<[u16; 2]>,
         has_power: bool,
     ) -> Result<(), GaugesError> {
         let system = &mut self.utility.messages_mut().system;
@@ -128,7 +135,7 @@ impl Counted {
             let ground = self.plan.whereabouts(now, readings);
             let here = ground.either().here();
             let flown = Flown {
-                courses,
+                courses: self.instruments.courses.selected(),
                 is_reckoning: self.plan.is_reckoning(),
                 arrival: arrival::nearness(&self.plan, here, self.setup.arrival),
                 turns_steeply: turn_ahead::is_steep(&self.plan, &ground.either()),
@@ -156,6 +163,9 @@ impl Default for Counted {
             can_store: false,
             crew: Watched::default(),
             faults: Faults::NONE,
+            instruments: Instruments::default(),
+            transponder: transponder::Shared::default(),
+            height_unit: HeightUnit::default(),
         }
     }
 }
@@ -174,6 +184,9 @@ impl Counted {
             can_store,
             crew,
             faults,
+            instruments,
+            transponder,
+            height_unit,
         } = source;
         self.in_service = *in_service;
         self.fuel = *fuel;
@@ -185,16 +198,14 @@ impl Counted {
         self.can_store = *can_store;
         self.crew = *crew;
         self.faults = *faults;
+        self.instruments = *instruments;
+        self.transponder = *transponder;
+        self.height_unit = *height_unit;
     }
 
     /// Goes on along the plan, with the scale that the crew has chosen.
-    pub(crate) fn fly(
-        &mut self,
-        now: Time,
-        readings: &Readings<'_>,
-        altitude: Option<Feet>,
-        database: &dyn NavDb,
-    ) {
+    pub(crate) fn fly(&mut self, now: Time, readings: &Readings<'_>, database: &dyn NavDb) {
+        let altitude = self.altitude_above_sea(now, readings);
         let by = (database, self.setup.scale);
         self.plan.follow(now, readings, altitude, by);
     }

@@ -197,13 +197,21 @@ fn the_softkey_goes_from_source_to_source_and_takes_the_box_along() {
 
 /// [2: PFD-243]
 #[test]
-fn a_display_that_was_without_power_begins_with_the_satellites() {
+fn displays_that_were_both_without_power_begin_with_the_satellites() {
     let mut flight = Flight::by(on_radial(VOR, 90.0));
-    flight.work(&[Act::SelectedCourse(5)]);
+    let before = flight.work(&[Act::SelectedCourse(5)]);
+    assert_eq!(
+        (before.source, before.degrees),
+        (Source::Radio(Which::First), Some(5))
+    );
     flight.volts = 0.0;
     flight.work(&[]);
     assert_eq!(flight.course(), None);
     flight.volts = 28.0;
+    assert_eq!(flight.work(&[]), before);
+    (flight.volts, flight.other_volts) = (0.0, 0.0);
+    flight.work(&[]);
+    (flight.volts, flight.other_volts) = (28.0, 28.0);
     assert_eq!(flight.work(&[]), Course::without_a_leg());
     assert_eq!(flight.radios()[1].1, None);
     assert_eq!(flight.work(&[Act::Softkey(6)]).degrees, Some(360));

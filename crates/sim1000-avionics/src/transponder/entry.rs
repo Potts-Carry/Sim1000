@@ -7,7 +7,7 @@ use core::time::Duration;
 use avionics_base::time::Time;
 use avionics_base::transponder::Code;
 
-use super::{DIGITS, Panel};
+use super::{DIGITS, Panel, Shared};
 use crate::unit::Act;
 
 /// The most time from one digit to the next: 02177-03b#s4-4-entering-a-transponder-code-with-softkeys.
@@ -82,7 +82,7 @@ impl Entry {
 impl Panel {
     /// Goes on to `now`, at which the level `open` is: ends an entry that has waited too long, and asks
     /// for a code that is whole.
-    pub(crate) fn advance(&mut self, now: Time, open: &str) {
+    pub(crate) fn advance(&mut self, now: Time, open: &str, shared: &mut Shared) {
         self.leave(open);
         let Some(entry) = &mut self.entry else {
             return;
@@ -95,9 +95,9 @@ impl Panel {
             With::Knob(_) => BY_KNOB,
         };
         match entry.code() {
-            _ if self.shared.says.is_none() => self.entry = None,
+            _ if shared.says.is_none() => self.entry = None,
             Some(code) if waited >= takes_effect => {
-                self.shared.ask_code(now, code);
+                shared.ask_code(now, code);
                 self.entry = None;
             }
             None if waited > NEXT_DIGIT => self.entry = None,
@@ -128,12 +128,14 @@ impl Panel {
     }
 
     /// Does what the knob and the keys beside it do to a code. False: they are not for it, but for a window.
-    pub(crate) fn work(&mut self, act: Act, now: Time) -> bool {
+    pub(crate) fn work(&mut self, act: Act, now: Time, shared: &mut Shared) -> bool {
         match act {
             Act::Clear | Act::PushFms => self.cancel(),
-            Act::Enter => self.complete(now),
-            Act::SmallFms(clicks) => self.with_knob(now, |entry, pair| entry.turn(pair, clicks)),
-            Act::LargeFms(clicks) => self.with_knob(now, |entry, _| {
+            Act::Enter => self.complete(now, shared),
+            Act::SmallFms(clicks) => {
+                self.with_knob(now, shared, |entry, pair| entry.turn(pair, clicks))
+            }
+            Act::LargeFms(clicks) => self.with_knob(now, shared, |entry, _| {
                 let pair = if clicks > 0 { Pair::Last } else { Pair::First };
                 entry.with = With::Knob(pair);
             }),
@@ -161,10 +163,10 @@ impl Panel {
     }
 
     /// Asks for the code that was entered with the knob, once it is whole.
-    fn complete(&mut self, now: Time) -> bool {
+    fn complete(&mut self, now: Time, shared: &mut Shared) -> bool {
         let is_turned = self.cursor().is_some();
         if is_turned && let Some(code) = self.entry.and_then(|entry| entry.code()) {
-            self.shared.ask_code(now, code);
+            shared.ask_code(now, code);
             self.entry = None;
         }
         is_turned
@@ -172,8 +174,13 @@ impl Panel {
 
     /// Turns the knob at an entry of its own, which begins with the first pair of the code that is there. The
     /// other pair begins so when the cursor comes to it. A code of the softkeys stays as it is.
-    fn with_knob(&mut self, now: Time, turn: impl FnOnce(&mut Entry, Pair)) -> bool {
-        let Some(set) = self.shared.set().filter(|_| self.has_knob) else {
+    fn with_knob(
+        &mut self,
+        now: Time,
+        shared: &Shared,
+        turn: impl FnOnce(&mut Entry, Pair),
+    ) -> bool {
+        let Some(set) = shared.set().filter(|_| self.has_knob) else {
             return false;
         };
         let [first, second, third, fourth] = set.code.map_or([0; 4], Code::digits).map(Some);

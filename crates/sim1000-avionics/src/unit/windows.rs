@@ -18,7 +18,10 @@ impl FlightUnit {
         if self.levels.open() == transponder::DIGITS && !self.has_window() {
             self.transponder.take_knob();
         }
-        if self.transponder.work(act, given.now) {
+        if self
+            .transponder
+            .work(act, given.now, &mut counted.transponder)
+        {
             self.levels.touch(given.now);
             return;
         }
@@ -39,18 +42,16 @@ impl FlightUnit {
         match act {
             Act::LargeFms(clicks) => {
                 self.plan.large(clicks, &Around::of(given, counted));
-                let utility = &mut counted.utility;
-                self.references.go(clicks, utility);
-                self.alerts.turn(clicks, utility.messages());
+                self.references.go(clicks, counted);
+                self.alerts.turn(clicks, counted.utility.messages());
             }
             Act::SmallFms(clicks) => {
                 self.plan.small(clicks, &Around::of(given, counted));
-                let utility = &mut counted.utility;
-                self.references.turn(clicks, utility, &mut counted.plan);
-                self.alerts.turn(clicks, utility.messages());
+                self.references.turn(clicks, counted);
+                self.alerts.turn(clicks, counted.utility.messages());
             }
             Act::Enter => {
-                self.references.enter(&mut counted.utility);
+                self.references.enter(counted);
                 let at = here(given.readings, given.now);
                 self.plan.enter(&mut Around::of(given, counted), at);
             }

@@ -21,6 +21,7 @@ mod plan_views;
 mod qfe;
 mod reckoned;
 mod scale;
+mod selections;
 mod setup_page;
 mod status_box;
 mod stored_plans;

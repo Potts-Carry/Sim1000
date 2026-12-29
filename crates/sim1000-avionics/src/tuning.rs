@@ -367,6 +367,15 @@ impl Tuning {
         (Some(shown) != radio.says.active).then_some(shown)
     }
 
+    /// The frequency on which the crew talks. None while nobody knows which radio transmits.
+    pub(crate) fn talks_on(&self) -> Option<u32> {
+        let radio = match self.com_selected? {
+            Which::First => &self.com.first,
+            Which::Second => &self.com.second,
+        };
+        radio.frequencies()?.active
+    }
+
     /// Hears what the navigation goes by. A radio that this goes over to gets the box.
     pub(crate) fn go_by(&mut self, source: Source) {
         if self.source == source {

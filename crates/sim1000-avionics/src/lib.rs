@@ -33,6 +33,7 @@ pub mod flight_id;
 pub mod flight_plan;
 pub mod gauges;
 pub mod glideslope;
+mod instruments;
 pub mod integrity;
 mod leaning;
 pub mod load_frequency;

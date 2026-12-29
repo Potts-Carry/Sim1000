@@ -23,7 +23,7 @@ const RADIAL: Rule = Rule {
     full: Degrees(10.0),
     across: Degrees(1.0),
 };
-/// Every course of a display that has just got its power. Basis: assumed.
+/// Every course once both displays have got their power. Basis: assumed.
 const FIRST_COURSE: u16 = 360;
 
 /// What the navigation goes by.
@@ -225,8 +225,8 @@ impl Courses {
         }
     }
 
-    /// The course as it is shown at `now`.
-    pub(crate) fn shown(&mut self, now: Time, readings: &Readings<'_>) -> Course {
+    /// Goes on to the frequencies that both radios have at `now`.
+    pub(crate) fn hear(&mut self, now: Time, readings: &Readings<'_>) {
         for (slot, which) in self
             .was_localizer
             .iter_mut()
@@ -236,15 +236,17 @@ impl Courses {
                 *slot = is_localizer(Some(frequency));
             }
         }
+    }
+
+    /// The course as it is shown at `now`.
+    pub(crate) fn shown(&self, now: Time, readings: &Readings<'_>) -> Course {
         let source = self.source;
         let signal = self.signal(now, readings).unwrap_or_default();
-        let Some((which, degrees)) = self.chosen() else {
-            return Course::default();
-        };
-        let degrees = *degrees;
-        let was_localizer = match which {
-            Which::First => self.was_localizer[0],
-            Which::Second => self.was_localizer[1],
+        let ([first, second], [is_first, is_second]) = (self.selected(), self.was_localizer);
+        let (degrees, was_localizer) = match source {
+            Source::Satellites => return Course::default(),
+            Source::Radio(Which::First) => (first, is_first),
+            Source::Radio(Which::Second) => (second, is_second),
         };
         let along = course::along(&signal, Degrees(f64::from(degrees)), RADIAL);
         // As in a mechanical indicator the beam alone moves the bar, whatever course is selected. So the

@@ -14,7 +14,6 @@ use avionics_base::time::STEP;
 
 use super::*;
 use crate::flight_display::Marker;
-use crate::selected_altitude::{SelectedAltitude, Stage};
 use crate::softkeys::levels::Look;
 
 fn at(millis: u64) -> Time {
@@ -309,10 +308,11 @@ fn the_selected_heading_goes_round_and_a_push_takes_the_present_one() {
             heading: &heading,
             ..Readings::NONE
         };
-        let mut unit = after(&[Act::SelectedHeading(77)]);
+        let mut unit = FlightUnit::new(at(980));
         let mut counted = Counted::default();
         // Nobody knows the heading yet.
-        unit.step(at(1_010), &Readings::NONE, &mut counted, [Act::PushHeading])
+        let acts = [Act::SelectedHeading(77), Act::PushHeading];
+        unit.step(at(1_010), &Readings::NONE, &mut counted, acts)
             .unwrap();
         assert_eq!(unit.shown().selected_heading, Some(77));
         unit.step(at(1_020), &readings, &mut counted, [Act::PushHeading])
@@ -416,24 +416,6 @@ fn the_time_of_day_comes_from_the_deck() {
     assert_eq!(time, Some(Duration::from_secs(71_274)));
 }
 
-/// [2: PFD-036, PFD-240]
-#[test]
-fn an_altitude_is_selected_from_the_one_that_is_shown_and_the_alerter_watches_it() {
-    let mut unit = FlightUnit::new(at(0));
-    fly(&mut unit, at(1_000), &[]);
-    assert_eq!(unit.shown().selected_altitude, SelectedAltitude::default());
-    let shown = altitude_of(&unit);
-    let next = ((shown / 100.0 + 0.5) as i32)
-        .saturating_add(3)
-        .saturating_mul(100);
-    fly(&mut unit, at(1_020), &[Act::SmallAltitude(3)]);
-    let selected = unit.shown().selected_altitude;
-    assert_eq!(
-        (selected.feet, selected.stage),
-        (Some(next), Stage::Approaching)
-    );
-}
-
 /// [2: PFD-185, PFD-186, PFD-187]
 #[test]
 fn the_marker_beacon_that_is_heard_is_shown() {
@@ -474,6 +456,7 @@ fn the_marker_beacon_that_is_heard_is_shown() {
 #[test]
 fn the_key_for_meters_shows_the_other_unit_and_takes_it_away() {
     let mut unit = FlightUnit::new(at(980));
+    let mut counted = Counted::default();
     let mut now = at(980);
     let mut press = |label: &str| {
         now = now.after(STEP);
@@ -484,8 +467,7 @@ fn the_key_for_meters_shows_the_other_unit_and_takes_it_away() {
                 .map(|(key, slot)| (key.bar, slot))
         };
         let act = find(&unit).map(|(_, slot)| Act::Softkey(slot));
-        unit.step(now, &Readings::NONE, &mut Counted::default(), act)
-            .unwrap();
+        unit.step(now, &Readings::NONE, &mut counted, act).unwrap();
         (
             unit.shown().settings.has_other_unit,
             find(&unit).and_then(|(bar, _)| bar),

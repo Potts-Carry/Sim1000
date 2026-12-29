@@ -10,11 +10,12 @@
 //! Below them the crew sets the minimum altitude and the identification of the flight.
 
 use crate::airspeed_ranges::OF_172S;
-use crate::flight_id::FlightId;
-use crate::flight_plan::FlightPlan;
+use crate::engine_strip::Counted;
+use crate::flight_id::{self, FlightId, Letters};
+use crate::instruments::Instruments;
 use crate::menu::Menu;
 use crate::minimum_altitude::Minimum;
-use crate::utility::{self, Cursor, Entry, Utility};
+use crate::utility::{self, Cursor, Entry};
 
 /// The softkey that opens the window and closes it.
 pub(crate) const KEY: &str = "TMR/REF";
@@ -126,37 +127,24 @@ pub struct ReferencesWindow {
     pub menu: Option<Menu>,
 }
 
-/// The speeds, and the window, open or not.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// Each speed as at first, with its flag. Basis of the flag: assumed.
+pub(crate) fn first_speeds() -> [Reference; SPEEDS] {
+    OF_THE_172S.map(|speed| Reference {
+        knots: speed.first,
+        is_on: true,
+    })
+}
+
+/// The window of one display, open or not. What is set in it is the deck's. At first it is closed.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct References {
-    speeds: [Reference; SPEEDS],
     /// Where the cursor of the open window is: the fields from the top, and in a line from the left.
     open: Option<usize>,
     /// What is entered there for the timer.
     entry: Option<Entry>,
     menu: Option<Menu>,
-    /// The minimum altitude.
-    pub(crate) minimum: Minimum,
-    /// The identification of the flight.
-    pub(crate) flight_id: FlightId,
-}
-
-impl Default for References {
-    /// The window is closed, and each speed is as at first and has its flag. Basis: assumed.
-    fn default() -> Self {
-        let speeds = OF_THE_172S.map(|speed| Reference {
-            knots: speed.first,
-            is_on: true,
-        });
-        Self {
-            speeds,
-            open: None,
-            entry: None,
-            menu: None,
-            minimum: Minimum::default(),
-            flight_id: FlightId::default(),
-        }
-    }
+    /// What is entered for the identification of the flight.
+    letters: Option<flight_id::Entry>,
 }
 
 impl References {
@@ -180,7 +168,7 @@ impl References {
     /// Forgets what is entered and not confirmed, and tells whether there was something.
     const fn forget(&mut self) -> bool {
         let of_timer = self.entry.take().is_some();
-        self.flight_id.entry.take().is_some() || of_timer
+        self.letters.take().is_some() || of_timer
     }
 
     /// Presses the key for the menu, which the open window has. One that is open stays as it is, and what
@@ -198,17 +186,17 @@ impl References {
     }
 
     /// Does what is highlighted in the menu.
-    fn choose(&mut self, menu: &Menu) {
-        match menu.chosen() {
-            Some(ALL_ON) => self.switch_all(true),
-            Some(ALL_OFF) => self.switch_all(false),
-            Some(DEFAULTS) => self.speeds = Self::default().speeds,
-            _ => {}
-        }
-    }
-
-    fn switch_all(&mut self, is_on: bool) {
-        for speed in &mut self.speeds {
+    fn choose(menu: &Menu, speeds: &mut [Reference; SPEEDS]) {
+        let is_on = match menu.chosen() {
+            Some(ALL_ON) => true,
+            Some(ALL_OFF) => false,
+            Some(DEFAULTS) => {
+                *speeds = first_speeds();
+                return;
+            }
+            _ => return,
+        };
+        for speed in speeds {
             speed.is_on = is_on;
         }
     }
@@ -223,22 +211,38 @@ impl References {
 
     /// Presses the key that confirms. In the menu it does what is highlighted and closes it. Otherwise it goes
     /// on to the next field, but stays on the button of the timer.
-    pub(crate) fn enter(&mut self, utility: &mut Utility) {
+    pub(crate) fn enter(&mut self, counted: &mut Counted) {
+        let instruments = &mut counted.instruments;
         if let Some(menu) = self.menu.take() {
-            self.choose(&menu);
+            Self::choose(&menu, &mut instruments.speeds);
             return;
         }
-        let is_button = self.field() == Some(Field::Button);
-        self.at_timer(|cursor| cursor.enter(utility));
-        self.flight_id.enter();
-        if !is_button {
-            self.go(1, utility);
+        let field = self.field(&instruments.minimum);
+        self.at_timer(field, |cursor| cursor.enter(&mut counted.utility));
+        self.at_letters(&mut instruments.flight_id, FlightId::enter);
+        if field != Some(Field::Button) {
+            self.go(1, counted);
         }
     }
 
-    /// Does something with the cursor of the timer, if it stands there.
-    fn at_timer(&mut self, act: impl FnOnce(&mut Cursor)) {
-        let field = match self.field() {
+    /// Does something with the identification of the flight and what is entered for it.
+    fn at_letters<T>(&mut self, letters: &mut Letters, act: impl FnOnce(&mut FlightId) -> T) -> T {
+        let mut both = self.flight_id(*letters);
+        let done = act(&mut both);
+        *letters = both.letters;
+        self.letters = both.entry;
+        done
+    }
+
+    /// The identification of the flight with these `letters`, and what is entered here for it.
+    pub(crate) const fn flight_id(&self, letters: Letters) -> FlightId {
+        let entry = self.letters;
+        FlightId { letters, entry }
+    }
+
+    /// Does something with the cursor of the timer, if it stands on a `field` of that.
+    fn at_timer(&mut self, field: Option<Field>, act: impl FnOnce(&mut Cursor)) {
+        let field = match field {
             Some(Field::Time) => utility::Field::Time,
             Some(Field::Counts) => utility::Field::Counts,
             Some(Field::Button) => utility::Field::Button,
@@ -256,45 +260,61 @@ impl References {
     /// Turns the large ring of the knob, which moves the cursor: to another field, or to another figure of a time
     /// that is being entered. Basis of that it does not go beyond the first and the last field: assumed, as
     /// with the pages.
-    pub(crate) fn go(&mut self, clicks: i8, utility: &Utility) {
+    pub(crate) fn go(&mut self, clicks: i8, counted: &mut Counted) {
         if let Some(menu) = &mut self.menu {
             menu.turn(clicks);
             return;
         }
+        let Counted {
+            instruments,
+            utility,
+            ..
+        } = counted;
         if matches!(self.entry, Some(Entry::Time(..))) {
-            self.at_timer(|cursor| cursor.large(clicks, utility));
+            let field = self.field(&instruments.minimum);
+            self.at_timer(field, |cursor| cursor.large(clicks, utility));
             return;
         }
-        if self.flight_id.go(clicks) {
+        if self.at_letters(&mut instruments.flight_id, |id| id.go(clicks)) {
             return;
         }
         self.entry = None;
         if let Some(field) = &mut self.open {
-            let to = field.saturating_add_signed(isize::from(clicks));
-            let of_minimum = of_minimum(&self.minimum).len();
-            *field = to.min(MINIMUM.saturating_add(of_minimum));
+            // The other display may have taken fields away under the cursor, which stands on the last one then.
+            let last = MINIMUM.saturating_add(of_minimum(&instruments.minimum).len());
+            let from = (*field).min(last);
+            *field = from.saturating_add_signed(isize::from(clicks)).min(last);
         }
     }
 
-    /// Turns the small ring, which sets what the cursor stands on. The temperature is that of the `plan`.
-    pub(crate) fn turn(&mut self, clicks: i8, utility: &Utility, plan: &mut FlightPlan) {
+    /// Turns the small ring, which sets what the cursor stands on. The temperature is that of the plan.
+    pub(crate) fn turn(&mut self, clicks: i8, counted: &mut Counted) {
         if let Some(menu) = &mut self.menu {
             menu.turn(clicks);
             return;
         }
-        self.at_timer(|cursor| cursor.small(clicks, utility));
-        let Some(field) = self.field() else {
+        let Counted {
+            instruments,
+            utility,
+            plan,
+            ..
+        } = counted;
+        let field = self.field(&instruments.minimum);
+        self.at_timer(field, |cursor| cursor.small(clicks, utility));
+        let Some(field) = field else {
             return;
         };
         let line = match field {
             Field::Knots(line) | Field::Switch(line) => line,
-            Field::Minimum => return self.minimum.choose(clicks),
-            Field::MinimumFeet => return self.minimum.turn(clicks),
+            Field::Minimum => return instruments.minimum.choose(clicks),
+            Field::MinimumFeet => return instruments.minimum.turn(clicks),
             Field::MinimumCelsius => return plan.turn_temperature(clicks),
-            Field::FlightId => return self.flight_id.turn(clicks),
+            Field::FlightId => {
+                return self.at_letters(&mut instruments.flight_id, |id| id.turn(clicks));
+            }
             _ => return,
         };
-        let Some(speed) = self.speeds.get_mut(line) else {
+        let Some(speed) = instruments.speeds.get_mut(line) else {
             return;
         };
         match field {
@@ -313,26 +333,21 @@ impl References {
     }
 
     /// The window, if it is open.
-    pub(crate) fn window(&self) -> Option<ReferencesWindow> {
-        let field = self.field()?;
+    pub(crate) fn window(&self, instruments: &Instruments) -> Option<ReferencesWindow> {
+        let field = self.field(&instruments.minimum)?;
         let (entry, menu) = (self.entry, self.menu);
         Some(ReferencesWindow { field, entry, menu })
     }
 
-    /// The speeds as the crew has set them.
-    pub(crate) const fn speeds(&self) -> [Reference; SPEEDS] {
-        self.speeds
-    }
-
-    /// What the cursor stands on, if the window is open.
-    fn field(&self) -> Option<Field> {
+    /// What the cursor stands on, if the window is open. The `minimum` has more fields or fewer.
+    fn field(&self, minimum: &Minimum) -> Option<Field> {
         let place = self.open?;
         let of_timer = [Field::Time, Field::Counts, Field::Button];
         if let Some(field) = of_timer.get(place) {
             return Some(*field);
         }
         if let Some(place) = place.checked_sub(MINIMUM) {
-            let field = of_minimum(&self.minimum).get(place).copied();
+            let field = of_minimum(minimum).get(place).copied();
             return Some(field.unwrap_or(Field::FlightId));
         }
         let place = place.saturating_sub(OF_TIMER);

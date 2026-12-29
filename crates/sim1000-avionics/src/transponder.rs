@@ -273,10 +273,9 @@ impl Shared {
     }
 }
 
-/// The transponder as one display works it.
+/// The code that is being entered on one display.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct Panel {
-    pub(crate) shared: Shared,
     entry: Option<Entry>,
     /// The knob for groups and pages works the code and not a window.
     has_knob: bool,
@@ -285,25 +284,31 @@ pub(crate) struct Panel {
 impl Panel {
     /// Does what `key` does, after which the level `open` is there. The answer is whether the display
     /// goes back to its first level.
-    pub(crate) fn press(&mut self, key: &Key<'_>, open: &str, now: Time) -> bool {
+    pub(crate) fn press(
+        &mut self,
+        key: &Key<'_>,
+        open: &str,
+        now: Time,
+        shared: &mut Shared,
+    ) -> bool {
         self.leave(open);
         if key.kind == Kind::Level(DIGITS) {
             self.take_knob();
         }
         match (key.level, key.label) {
             (_, IDENT) => {
-                self.shared.identify(now);
+                shared.identify(now);
                 self.leave("");
                 return true;
             }
             (Some(MODES), VISUAL) => {
                 // Basis: assumed; no original says what becomes of a code that was entered just before.
                 self.entry = None;
-                self.shared.visual(now);
+                shared.visual(now);
             }
             (Some(MODES), label) => {
                 if let Some(mode) = mode(label) {
-                    self.shared.ask_mode(now, mode);
+                    shared.ask_mode(now, mode);
                 }
             }
             (Some(DIGITS), BACKSPACE) => self.step_back(now),
@@ -318,8 +323,8 @@ impl Panel {
     }
 
     /// How `key` stands, if it is one of the transponder's that does more than open a level.
-    pub(crate) fn state(&self, key: &Key<'_>) -> Option<KeyState> {
-        let set = self.shared.set();
+    pub(crate) fn state(&self, key: &Key<'_>, shared: &Shared) -> Option<KeyState> {
+        let set = shared.set();
         let ready = |is_ready| {
             if is_ready {
                 KeyState::Ready
@@ -333,7 +338,7 @@ impl Panel {
             Some(_) => KeyState::Ready,
         };
         match (key.level, key.label, key.kind) {
-            (_, IDENT, _) => Some(ready(self.shared.answers())),
+            (_, IDENT, _) => Some(ready(shared.answers())),
             (Some(MODES), VISUAL, _) => Some(switch(|set, _| set.code == Some(Code::VISUAL))),
             (Some(MODES), _, Kind::Switch) => Some(switch(|set, label| {
                 mode(label).map(ShownMode::Mode) == Some(set.mode)
@@ -343,16 +348,15 @@ impl Panel {
         }
     }
 
-    /// Forgets the entry too: a code from before an event is not to come after it.
+    /// Forgets the entry: a code from before an event is not to come after it.
     pub(crate) const fn forget(&mut self) {
-        self.shared.forget();
         self.entry = None;
     }
 
     /// What the box shows; nothing when the transponder has failed or says nothing.
-    pub(crate) fn shown(&self) -> Option<TransponderStatus> {
-        let set = self.shared.set()?;
-        let answers = self.shared.answers();
+    pub(crate) fn shown(&self, shared: &Shared) -> Option<TransponderStatus> {
+        let set = shared.set()?;
+        let answers = shared.answers();
         let code = self.entry.map(|entry| entry.digits);
         Some(TransponderStatus {
             code: code
@@ -361,11 +365,11 @@ impl Panel {
             mode: set.mode,
             identifies: answers
                 && matches!(
-                    self.shared.identifies,
+                    shared.identifies,
                     IdentState::Asked { .. } | IdentState::Told
                 ),
-            replies: answers && self.shared.replied.is_some(),
-            on_ground: self.shared.on_ground,
+            replies: answers && shared.replied.is_some(),
+            on_ground: shared.on_ground,
         })
     }
 }

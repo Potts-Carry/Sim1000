@@ -212,7 +212,7 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             Act::FlightPlan => self.turn_plan(now),
-            // The unit of the flight display takes the one, and the deck the other.
+            // The deck does these for both displays.
             Act::AltimeterSetting(_) | Act::Radios(_) | Act::DirectTo => Ok(()),
             Act::SelectedHeading(_) | Act::PushHeading | Act::SelectHeading(_) => Ok(()),
             Act::SelectedCourse(_) | Act::PushCourse => Ok(()),

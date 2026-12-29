@@ -82,8 +82,8 @@ const fn is_told_failed(state: State) -> bool {
 /// What the deck knows itself that causes messages.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Flown {
-    /// The courses that are selected for both radios. None without the display that has them.
-    pub(crate) courses: Option<[u16; 2]>,
+    /// The courses that are selected for both radios.
+    pub(crate) courses: [u16; 2],
     /// Whether the place is reckoned, because no satellites tell it.
     pub(crate) is_reckoning: bool,
     /// How near the end of the flight is.
@@ -170,7 +170,7 @@ impl<'a> Heard<'a> {
 
     /// The localizer that this radio hears and whose course is not the selected one.
     fn localizer(&self, which: Which) -> Option<Localizer> {
-        let [first, second] = self.flown.courses?;
+        let [first, second] = self.flown.courses;
         let selected = match which {
             Which::First => first,
             Which::Second => second,

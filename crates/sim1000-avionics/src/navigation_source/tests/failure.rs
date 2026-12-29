@@ -185,17 +185,14 @@ fn pfd_power_loss_clears_selected_nav_radio_on_mfd() {
     assert!(flight.deck.flight_display().is_none());
     assert_eq!(mfd_nav(&flight).selected, None);
 
+    // The source is the deck's, and is marked again with the display that shows it.
     step_with_displays(&mut flight, 28.0, 28.0, &[]);
-    assert_eq!(mfd_nav(&flight).selected, None);
+    assert_eq!(mfd_nav(&flight).selected, Some(Which::First));
 
-    step_with_displays(&mut flight, 28.0, 28.0, &[pfd_cdi, pfd_cdi]);
+    step_with_displays(&mut flight, 28.0, 28.0, &[pfd_cdi]);
     assert_eq!(mfd_nav(&flight).selected, Some(Which::Second));
 
     step_with_displays(&mut flight, 0.0, 28.0, &[mfd_push_nav]);
-    assert_eq!(mfd_nav(&flight).selected, None);
-    assert_eq!(mfd_nav(&flight).tuned, Which::First);
-
-    step_with_displays(&mut flight, 28.0, 28.0, &[]);
     assert_eq!(mfd_nav(&flight).selected, None);
     assert_eq!(mfd_nav(&flight).tuned, Which::First);
 }

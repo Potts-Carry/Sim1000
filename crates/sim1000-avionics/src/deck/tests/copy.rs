@@ -42,6 +42,7 @@ fn a_copy_has_every_part_of_the_deck() {
     let handed = HandedOver::new(events.last(), &readings);
     deck.step(now, handed, &[turn], &EmptyNavDb).unwrap();
     deck.set_engine_in_service(Duration::from_secs(60));
+    deck.set_height_unit(HeightUnit::Meters);
     deck.set_variation(Variation(|_| Some(2.0)));
     let mut points = Box::<UserPoints>::default();
     assert!(points.make(Ident::new("A").unwrap(), LatLon::new(1.0, 2.0)));
@@ -62,8 +63,6 @@ fn a_copy_has_every_part_of_the_deck() {
         deck.flight == new.flight,
         deck.multi_function == new.multi_function,
         deck.tuning == new.tuning,
-        deck.transponder == new.transponder,
-        deck.altimeter == new.altimeter,
         deck.paused == new.paused,
         deck.last == new.last,
         deck.counted.in_service == new.counted.in_service,
@@ -73,8 +72,11 @@ fn a_copy_has_every_part_of_the_deck() {
         deck.counted.setup == new.counted.setup,
         deck.counted.plan == new.counted.plan,
         deck.counted.crew == new.counted.crew,
+        deck.counted.instruments == new.counted.instruments,
+        deck.counted.transponder == new.counted.transponder,
+        deck.counted.height_unit == new.counted.height_unit,
     ];
-    assert_eq!(same, [false; 16]);
+    assert_eq!(same, [false; 17]);
     assert!(*copy_of(&deck) == *deck);
     // What the copy had before goes.
     let mut other = copy_of(&deck);

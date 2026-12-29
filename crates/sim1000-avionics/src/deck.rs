@@ -11,7 +11,6 @@ use avionics_base::step::{
 };
 use avionics_base::time::Time;
 
-use crate::altimeter::Altimeter;
 use crate::chimes::{Chime, Sounds};
 use crate::crew_alerts::CrewAlerts;
 use crate::crew_alerts::causes::Watched;
@@ -25,19 +24,16 @@ use crate::multi_function_unit::MultiFunctionUnit;
 use crate::navigation_source::Source;
 use crate::pages::PagesError;
 use crate::reach;
-use crate::setup::{Qfe, Setup};
+use crate::setup::Setup;
 use crate::softkeys::{Display, SoftkeysError};
 use crate::stored_plans::StoredPlans;
 use crate::system_messages::SystemMessages;
-use crate::transponder;
 use crate::tuning::Tuning;
 use crate::unit::{Act, FlightUnit};
 use crate::user_points::UserPoints;
 use crate::waypoint::Index;
-use above_sea::Reference;
 use place::Place;
 
-mod above_sea;
 mod asks;
 mod hands;
 mod place;
@@ -103,20 +99,12 @@ pub struct Deck {
     flight: Place<FlightUnit>,
     multi_function: Place<MultiFunctionUnit>,
     tuning: Tuning,
-    transponder: transponder::Shared,
     paused: bool,
     /// What sounds once has not been told since the last step, and nothing has come between.
     is_fresh: bool,
     counted: Counted,
     /// The last step on this clock.
     last: Option<Time>,
-    /// Installation unit for altitude and vertical speed; outlasts flight display power cycles.
-    height_unit: HeightUnit,
-    /// The altimeter setting, one for both displays. It outlives a loss of power of the flight display alone,
-    /// and is forgotten when both are dark. Basis: assumed for both.
-    altimeter: Altimeter,
-    /// By what the altitude above the sea goes.
-    reference: Reference,
 }
 
 /// The unit of the flight display as it is when its power comes.
@@ -135,34 +123,26 @@ impl Deck {
             flight,
             multi_function,
             tuning,
-            transponder,
             paused,
             is_fresh,
             counted,
             last,
-            height_unit,
-            altimeter,
-            reference,
         } = source;
         self.clock.clone_from(clock);
         self.gate.clone_from(gate);
         self.flight.clone_from(flight);
         self.multi_function.clone_from(multi_function);
         self.tuning = *tuning;
-        self.transponder = *transponder;
         self.paused = *paused;
         self.is_fresh = *is_fresh;
         self.counted.copy_from(counted);
         self.last = *last;
-        self.height_unit = *height_unit;
-        self.altimeter = *altimeter;
-        self.reference = *reference;
     }
 
     /// Sets the installation unit for altitude and vertical speed. Applies immediately if powered and
     /// persists across flight display power cycles.
     pub const fn set_height_unit(&mut self, unit: HeightUnit) {
-        self.height_unit = unit;
+        self.counted.height_unit = unit;
         if let Some(flight) = &mut self.flight.unit {
             flight.set_height_unit(unit);
         }
@@ -171,7 +151,7 @@ impl Deck {
     /// The installation unit for altitude and vertical speed.
     #[must_use]
     pub const fn height_unit(&self) -> HeightUnit {
-        self.height_unit
+        self.counted.height_unit
     }
 
     /// Puts it into an aircraft whose engine has been in service for so long. The default has a new one.
@@ -239,8 +219,9 @@ impl Deck {
     /// the waypoints that the crew enters; a flight plan has what it took from there and does not ask again.
     /// The same flight needs the same database to go the same way.
     ///
-    /// A display without power forgets what is its own and begins anew when the power is back. What a hand
-    /// does on it is lost. The altimeter setting is that of the deck, and stays while either has power.
+    /// A display without power forgets what is its own, as the window that is open there, and begins anew when the
+    /// power is back. What a hand does on it is lost. What the crew has selected is the deck's, and stays while
+    /// either has power.
     ///
     /// The deck has no memory for flight plans in it: see [`step_with`](Self::step_with).
     pub fn step(
@@ -270,23 +251,19 @@ impl Deck {
         let power = Display::ALL.map(|which| reach::has_power(readings, which.number(), now));
         let [flight, multi_function] = power;
         let has_power = flight || multi_function;
-        if !flight {
-            self.go_without_flight_display(multi_function, hands);
+        if !has_power {
+            self.counted.lose_power();
         }
-        let altitude = self.altitude_above_sea(now, readings, flight);
-        self.counted.fly(now, readings, altitude, database);
+        self.counted.fly(now, readings, database);
         self.counted.utility.step(&tick, readings, has_power);
         self.tuning.hear(now, readings, power);
-        self.transponder.hear(now, readings);
-        let height_unit = self.height_unit;
-        let mut left = self
-            .flight
-            .next(flight, || flight_unit(now, height_unit))
-            .map(|u| {
-                u.lend(self.transponder, self.altimeter);
-                let step = u.begin_step(now);
-                (u, step)
-            });
+        self.counted.transponder.hear(now, readings);
+        let height_unit = self.counted.height_unit;
+        let new = || flight_unit(now, height_unit);
+        let mut left = self.flight.next(flight, new).map(|u| {
+            let step = u.begin_step(now, &mut self.counted);
+            (u, step)
+        });
         let mut right = self
             .multi_function
             .next(multi_function, || MultiFunctionUnit::new(now))
@@ -310,20 +287,23 @@ impl Deck {
         );
         self.tuning.finish(now, power);
         // After the hands: what the crew acknowledges is what it has seen.
-        let courses = left.as_ref().map(|(unit, _)| unit.selected_courses());
-        let counted = &mut self.counted;
-        let watched = counted.watch([last, now], readings, courses, has_power);
+        let watched = self.counted.watch([last, now], readings, has_power);
         let mut went = watched.map_err(DeckError::from);
+        if has_power {
+            self.counted.follow_instruments(now, readings);
+            self.counted.instruments.follow(&tick, readings);
+            self.counted.name_facility(given, &self.tuning);
+        }
+        // Without the display that shows the source of the navigation no radio is marked as that.
+        self.tuning.go_by(if flight {
+            self.counted.instruments.source()
+        } else {
+            Source::Satellites
+        });
         if let Some((unit, step)) = left {
             went = went.and(unit.finish_step(now, readings, &mut self.counted, step));
-            unit.follow(&tick, readings);
             unit.show_plan(given, &self.counted);
-            self.transponder = unit.transponder();
-            self.altimeter = unit.altimeter();
-            self.tuning.go_by(unit.source());
-            unit.tune(&self.tuning, given, &self.counted);
-        } else {
-            self.tuning.go_by(Source::Satellites);
+            unit.tune(&self.tuning);
         }
         if let Some((unit, mfd_went)) = right {
             went = went.and(unit.show_catalogue(given, &self.counted, stored));
@@ -347,19 +327,6 @@ impl Deck {
         Ok((tick, readings))
     }
 
-    /// The altimeter setting is then in the hands of the other display, and without any the deck forgets what the crew
-    /// has entered.
-    fn go_without_flight_display(&mut self, has_other: bool, hands: &[Hand]) {
-        if has_other {
-            self.set_altimeter(hands);
-        } else {
-            self.counted.plan.clear();
-            self.counted.points.lose_power();
-            self.altimeter = Altimeter::default();
-            self.counted.setup.qfe = Qfe::NONE;
-        }
-    }
-
     /// What the crew is to hear after the last step. A host tells it to whatever makes sounds, after each step taken:
     /// a chime that repeats goes on until this no longer tells it, as it is while the simulation stands still. What
     /// sounds once is not told after an event. A host without sound leaves it.
@@ -368,14 +335,15 @@ impl Deck {
         if self.paused || self.counted.utility.messages().system.is_mute() {
             return Sounds::default();
         }
-        let flight = self.flight.unit.as_ref().filter(|_| self.is_fresh);
-        let flight = flight.map(FlightUnit::sounds);
+        // Nobody hears of an instrument that is not shown.
+        let shown = self.flight.unit.as_ref().filter(|_| self.is_fresh);
+        let instruments = shown.map(|_| self.counted.instruments.sounds());
         let tests = self.multi_function.unit.as_ref();
         let chime = Chime::of(&self.counted.crew.alerts)
             .or_else(|| tests?.tests_tone().then_some(Chime::Once));
         Sounds {
             chime: chime.filter(|chime| self.is_fresh || *chime == Chime::Repeats),
-            ..flight.unwrap_or_default()
+            ..instruments.unwrap_or_default()
         }
     }
 
@@ -402,10 +370,11 @@ impl Deck {
     /// setting, and what is set on the pages for that. The crew alerts are watched as after new power: ANN-337.
     pub fn new_flight(&mut self) {
         self.counted.plan.new_flight();
-        self.transponder.new_flight();
+        self.counted.transponder.new_flight();
         self.counted.crew = Watched::default();
+        self.counted.instruments.new_flight();
         if let Some(unit) = &mut self.flight.unit {
-            unit.new_flight();
+            unit.show_told(Time::START, &self.counted.instruments);
         }
         if let Some(unit) = &mut self.multi_function.unit {
             unit.new_flight();
@@ -423,7 +392,7 @@ impl Deck {
         if let Some(unit) = &mut self.multi_function.unit {
             unit.let_go();
         }
-        self.transponder.forget();
+        self.counted.transponder.forget();
         self.counted.crew.alerts.forget();
         self.counted.utility.messages_mut().system.forget();
         if let Some(unit) = &mut self.flight.unit {
@@ -433,7 +402,7 @@ impl Deck {
             self.clock = Clock::new();
             self.last = None;
             self.counted.plan.hear_clock_set();
-            self.reference.hear_clock_set();
+            self.counted.instruments.hear_clock_set();
         }
         Ok(())
     }
