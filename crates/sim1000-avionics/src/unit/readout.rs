@@ -40,30 +40,36 @@ pub(super) fn first<T: Told + Default>(messages: &[Message<T>], kind: UnitKind, 
     told(messages, kind, 1, now)
 }
 
-/// Whether this unit reports that it has broken.
+/// Whether this unit reports that it has broken. One with several faults gives a message for each, in any order.
 pub(crate) fn has_broken(readings: &Readings<'_>, kind: UnitKind, number: u8, now: Time) -> bool {
-    let fault = told(readings.faults, kind, number, now).fault;
-    fault.known() == Some(FaultKind::Hardware)
+    let mut reports = readings.faults.iter();
+    reports.any(|told| {
+        let unit = told.from().unit();
+        let fault = told.read_at(now).fault.known();
+        unit.kind == kind && unit.number == number && fault == Some(FaultKind::Hardware)
+    })
 }
 
-/// What the first unit for the attitude says. When it reports that it has broken, that counts and no value beside it.
-fn sound<T: Told + Default>(messages: &[Message<T>], readings: &Readings<'_>, now: Time) -> T {
-    let said: T = first(messages, UnitKind::Attitude, now);
+/// How a value stands of a unit that reports that it has broken: that counts and no value beside it.
+const BROKEN: State = State::Failed(Failure::Told);
+
+/// How the aircraft lies.
+pub(crate) fn attitude(readings: &Readings<'_>, now: Time) -> Attitude {
+    let said: Attitude = first(readings.attitude, UnitKind::Attitude, now);
     if has_broken(readings, UnitKind::Attitude, 1, now) {
-        said.outdated(State::Failed(Failure::Told))
+        said.outdated(BROKEN)
     } else {
         said
     }
 }
 
-/// How the aircraft lies.
-pub(crate) fn attitude(readings: &Readings<'_>, now: Time) -> Attitude {
-    sound(readings.attitude, readings, now)
-}
-
-/// Where its nose points.
+/// Where its nose points. How the magnetometer is stays as it was said, since that is a unit of its own.
 pub(crate) fn nose(readings: &Readings<'_>, now: Time) -> Heading {
-    sound(readings.heading, readings, now)
+    let mut said: Heading = first(readings.heading, UnitKind::Attitude, now);
+    if has_broken(readings, UnitKind::Attitude, 1, now) {
+        said.magnetic = said.magnetic.outdated(BROKEN);
+    }
+    said
 }
 
 /// How far magnetic north lies to the east of true north where the aircraft is.

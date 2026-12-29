@@ -126,6 +126,22 @@ fn an_attitude_unit_that_is_silent_has_no_message_of_its_magnetometer() {
     assert_eq!(aircraft.told(), [About::PathFailed]);
 }
 
+/// The magnetometer is a unit of its own, and still well. The message about it says that the position from the
+/// satellites stands in, which it cannot for a whole attitude unit.
+///
+/// [2: ANN-180 invalid]
+#[test]
+fn an_attitude_unit_that_has_broken_has_no_message_of_its_magnetometer() {
+    let mut aircraft = Aircraft::new();
+    aircraft.is_broken = true;
+    aircraft.go(9);
+    assert!(!aircraft.says(About::Magnetometer));
+    // Beside that the magnetometer can fail too.
+    aircraft.heading.magnetometer = State::Failed(Failure::Told);
+    aircraft.go(9);
+    assert!(aircraft.says(About::Magnetometer));
+}
+
 /// Once the radio is silent it says that no more.
 ///
 /// [2: ANN-126 failure] [2: ANN-128 failure]

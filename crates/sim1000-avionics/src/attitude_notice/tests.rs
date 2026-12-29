@@ -117,13 +117,18 @@ fn a_unit_without_an_attitude_yet_aligns_and_a_lost_one_does_not() {
 fn a_unit_that_reports_that_it_has_broken_does_not_align_and_gives_nothing() {
     for said in [Attitude::default(), lying(is(0.0), is(0.0))] {
         let mut aircraft = Aircraft::new(said);
-        aircraft.reports = [(UnitKind::Attitude, FaultKind::Hardware)].to_vec();
-        assert_eq!(aircraft.tells(), None);
-        let shown = aircraft.deck.flight_display().unwrap().unit.shown();
         let has_failed = State::Failed(Failure::Told);
-        let lies = [shown.attitude.pitch, shown.attitude.bank].map(|it| it.state());
-        assert_eq!(lies, [has_failed; 2]);
-        assert_eq!(shown.heading.state(), has_failed);
+        let broken = (UnitKind::Attitude, FaultKind::Hardware);
+        // A unit with several faults has a report for each, and this need not be the first.
+        let after_another = [(UnitKind::Attitude, FaultKind::Temperature), broken];
+        for reports in [&[broken][..], &after_another] {
+            aircraft.reports = reports.to_vec();
+            assert_eq!(aircraft.tells(), None);
+            let shown = aircraft.deck.flight_display().unwrap().unit.shown();
+            let lies = [shown.attitude.pitch, shown.attitude.bank].map(|it| it.state());
+            assert_eq!(lies, [has_failed; 2]);
+            assert_eq!(shown.heading.state(), has_failed);
+        }
         // The fault of another unit is none of this one.
         aircraft.reports = [(UnitKind::AirData, FaultKind::Hardware)].to_vec();
         aircraft.tells();

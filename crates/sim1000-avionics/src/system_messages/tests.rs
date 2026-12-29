@@ -12,10 +12,11 @@ use core::num::NonZeroU8;
 use std::boxed::Box;
 use std::vec::Vec;
 
+use avionics_base::cause::FaultKind;
 use avionics_base::memory::Ident;
 use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{
-    AirData, Attitude, Degrees, Display as Report, Engine, Failure, Heading, Heard, Message,
+    self, AirData, Attitude, Degrees, Display as Report, Engine, Failure, Heading, Heard, Message,
     NavSignal, Position, Quantity, Radio, Range, Reading, Readings, State, Transponder, UnitKind,
     Variation,
 };
@@ -71,6 +72,8 @@ struct Aircraft {
     /// How far magnetic north lies to the east of true north.
     variation: Option<Degrees>,
     transponder: Transponder,
+    /// The unit for the attitude reports that it has broken.
+    is_broken: bool,
     /// This unit has told nothing since then.
     silent: Option<(UnitKind, u8, Time)>,
 }
@@ -101,6 +104,7 @@ impl Aircraft {
                 is_on: Reading::told(true),
                 ..Transponder::default()
             },
+            is_broken: false,
             silent: None,
         };
         aircraft.step(&[ALERTS]);
@@ -147,7 +151,12 @@ impl Aircraft {
         let east = |east: Degrees| Variation { east: is(east.0) };
         let variation = self.variation.map(east);
         let variation = variation.map(|is| Message::measured(self.now, gps.0, 1, is));
+        let broken = readings::Report {
+            fault: Reading::told(FaultKind::Hardware),
+        };
         let readings = Readings {
+            faults: &[Message::measured(self.now, ahrs.0, 1, broken)]
+                [..usize::from(self.is_broken)],
             displays: &[supply(1), supply(2)],
             attitude: &[Message::measured(when(ahrs.0, 1), ahrs.0, 1, level)],
             heading: &[Message::measured(when(ahrs.0, 1), ahrs.0, 1, self.heading)],
@@ -196,6 +205,13 @@ impl Aircraft {
     /// What the messages in the window are about.
     fn told(&self) -> Vec<About> {
         self.messages().iter().map(|is| is.about).collect()
+    }
+
+    /// Whether one of them is about this, whatever stands beside it.
+    fn says(&self, about: About) -> bool {
+        let window = self.deck.flight_display().unwrap().unit.shown().alerts();
+        let mut all = window.unwrap().all();
+        all.any(|came| matches!(came, Came::System(message) if message.about == about))
     }
 
     fn is_open(&self) -> bool {
