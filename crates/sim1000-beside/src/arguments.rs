@@ -51,9 +51,10 @@ sim1000 [--xplane 127.0.0.1:49000 | --demo] [--cockpit 127.0.0.1:48100]
   --memory        keeps what the crew sets on the setup page in this folder, every half minute and when the last
                   window is closed. Without it that ends with the program
   --navigation-data  looks for airports, navaids and fixes in this folder first, in the place of the folder that
-                  the simulator keeps on this computer. Those of its flight bag count too, where they are newer.
-                  The log says which there are, and until when they are good. For --demo they are made up. With
-                  none there are the airports that the program carries within itself
+                  Simulate keeps on this computer. Those that Flightbag has built here count too: its airports
+                  where they are newer, its navaids and fixes where this folder has none. The log says which
+                  there are, and until when they are good. For --demo they are made up. With none there are the
+                  airports that the program carries within itself
   --fault         for training: a unit reports the fault whose message has this head, such as \"COM1 SERVICE\".
                   Several faults can have the same head, and the option can be given several times
 

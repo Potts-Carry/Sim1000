@@ -83,17 +83,21 @@ fn with_named(named: Option<PathBuf>, folders: Folders) -> Folders {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Trust {
     InForce,
+    NotYet,
     OutOfDate,
     /// Nobody can tell how long it is good.
     Undated,
 }
 
 fn trust(edition: &Edition<'_>, utc_s: i64) -> Trust {
+    let begins = edition.effective_utc_s;
     let expires = edition.expires_utc_s;
     if edition.is_undated() {
         Trust::Undated
     } else if expires.is_some_and(|expires| utc_s >= expires) {
         Trust::OutOfDate
+    } else if begins.is_some_and(|begins| utc_s < begins) {
+        Trust::NotYet
     } else {
         Trust::InForce
     }
@@ -108,6 +112,10 @@ fn tell(database: &dyn NavDb, utc_s: i64) {
                 of,
                 "nobody can tell how long these navigation data are good"
             ),
+            Trust::NotYet => {
+                let from = edition.effective;
+                warn!(of, from, "these navigation data are not in force yet");
+            }
             Trust::OutOfDate => warn!(of, until, "these navigation data are out of date"),
             Trust::InForce => info!(of, until, "navigation data"),
         }
