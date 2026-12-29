@@ -10,7 +10,6 @@
 use core::num::NonZeroU8;
 use core::time::Duration;
 
-use avionics_base::cause::FaultKind;
 use avionics_base::navdata::NavDb;
 use avionics_base::readings::{
     Battery, Celsius, Cylinder, Engine, Failure, Feet, Message, Quantity, Reading, Readings, State,
@@ -29,7 +28,7 @@ use crate::system_messages::SystemMessages;
 use crate::system_messages::causes::Flown;
 use crate::totalizer::Totalizer;
 use crate::turn_ahead;
-use crate::unit::told;
+use crate::unit::{has_broken, told};
 use crate::user_points::UserPoints;
 use crate::utility::Utility;
 
@@ -419,8 +418,8 @@ pub(crate) fn is_silent(readings: &Readings<'_>, now: Time) -> bool {
 
 /// Whether the unit that hears the sensors works: it is there, not silent, and reports no fault of its own.
 pub(crate) fn hears_sensors(readings: &Readings<'_>, now: Time) -> bool {
-    let fault = told(readings.faults, UnitKind::EngineInterface, FIRST.get(), now).fault;
-    is_mute(readings, now) == Some(false) && fault.known() != Some(FaultKind::Hardware)
+    is_mute(readings, now) == Some(false)
+        && !has_broken(readings, UnitKind::EngineInterface, FIRST.get(), now)
 }
 
 /// The volts of the main and the essential bus. A bus tells them itself, but here they come through the

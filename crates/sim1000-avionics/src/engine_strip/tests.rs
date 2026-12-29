@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 extern crate std;
 
+use avionics_base::cause::FaultKind;
 use avionics_base::readings::{Bus, Range, Report};
 use std::vec::Vec;
 

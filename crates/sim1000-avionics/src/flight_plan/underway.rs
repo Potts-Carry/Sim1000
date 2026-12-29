@@ -20,7 +20,7 @@ use super::reckoned::Whereabouts;
 use crate::dead_reckoning::Placed;
 use crate::navigation_source::{Course, Deviation, Leads};
 use crate::setup::{North, ScaleChoice};
-use crate::unit::{told, true_airspeed};
+use crate::unit::{nose, told, true_airspeed};
 
 /// For so long the arrow of the course is turned over in the middle of a turn. Basis: assumed, requirement PFD-294.
 const OVER: Duration = Duration::from_secs(1);
@@ -188,7 +188,7 @@ pub(crate) fn moving(
 ) -> Option<Moving> {
     let at = ground.at?;
     let ground_speed = ground.ground_speed.valid();
-    let nose = told(readings.heading, UnitKind::Attitude, 1, now).magnetic;
+    let nose = nose(readings, now).magnetic;
     let east = ground.east.valid();
     let heading = nose.valid().zip(east);
     let heading = heading.map(|(nose, east)| Bearing(wrap_360(nose.0 + east.0)));

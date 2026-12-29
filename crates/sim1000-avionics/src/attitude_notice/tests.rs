@@ -110,6 +110,28 @@ fn a_unit_without_an_attitude_yet_aligns_and_a_lost_one_does_not() {
     }
 }
 
+/// Whatever it says beside that. The scale of the attitude and the compass have the red X then.
+///
+/// [2: SYS-453 failure]
+#[test]
+fn a_unit_that_reports_that_it_has_broken_does_not_align_and_gives_nothing() {
+    for said in [Attitude::default(), lying(is(0.0), is(0.0))] {
+        let mut aircraft = Aircraft::new(said);
+        aircraft.reports = [(UnitKind::Attitude, FaultKind::Hardware)].to_vec();
+        assert_eq!(aircraft.tells(), None);
+        let shown = aircraft.deck.flight_display().unwrap().unit.shown();
+        let has_failed = State::Failed(Failure::Told);
+        let lies = [shown.attitude.pitch, shown.attitude.bank].map(|it| it.state());
+        assert_eq!(lies, [has_failed; 2]);
+        assert_eq!(shown.heading.state(), has_failed);
+        // The fault of another unit is none of this one.
+        aircraft.reports = [(UnitKind::AirData, FaultKind::Hardware)].to_vec();
+        aircraft.tells();
+        let shown = aircraft.deck.flight_display().unwrap().unit.shown();
+        assert_ne!(shown.attitude.pitch.state(), has_failed);
+    }
+}
+
 /// [2: SYS-453]
 #[test]
 fn the_unit_has_to_be_calibrated_after_these_faults_and_no_others() {

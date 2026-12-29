@@ -45,8 +45,9 @@ use crate::tuning::{self, Tuning};
 use crate::voices::Saying;
 use crate::wind_box;
 
-use readout::first;
-pub(crate) use readout::{altitude, magnetic, once_round, told, true_airspeed, variation};
+pub(crate) use readout::{
+    altitude, attitude, has_broken, magnetic, nose, once_round, told, true_airspeed, variation,
+};
 
 /// What a hand does on the bezel of a display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

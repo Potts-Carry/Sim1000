@@ -7,6 +7,7 @@ use avionics_base::readings::{Attitude, Readings, State, Told, UnitKind};
 use avionics_base::time::Time;
 
 use crate::faults::{self, Faults};
+use crate::unit::has_broken;
 
 /// What there is to say. Which of the two words of an alignment stand when is assumed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -22,8 +23,8 @@ pub enum AttitudeNotice {
 /// The faults in the list of the units after which it has to be calibrated.
 const TO_CALIBRATE: [&str; 3] = ["AHRS1 CAL", "AHRS1 CONFIG", "CNFG MODULE"];
 
-/// What there is to say at `now`, with these faults beside those that come with the readings. An alignment goes before a calibration, for which there is no attitude yet
-/// that it could spoil: assumed.
+/// What there is to say at `now`, with these faults beside those that come with the readings. An alignment goes
+/// before a calibration, for which there is no attitude yet that it could spoil: assumed.
 pub(crate) fn notice(readings: &Readings<'_>, faults: Faults, now: Time) -> Option<AttitudeNotice> {
     if aligns(readings, now) {
         let airframe = readings.airframe.map(|told| told.read_at(now));
@@ -42,9 +43,13 @@ pub(crate) fn notice(readings: &Readings<'_>, faults: Faults, now: Time) -> Opti
     is_open.then_some(AttitudeNotice::Calibrate)
 }
 
-/// Whether the unit works and has no attitude to give yet. One of which nothing is heard does not align, and one
-/// whose last message has become old does not either, although there is no attitude in it any more.
+/// Whether the unit works and has no attitude to give yet. One that reports that it has broken does not align. Nor
+/// does one of which nothing is heard, or whose last message has become old, although there is no attitude in it
+/// any more.
 fn aligns(readings: &Readings<'_>, now: Time) -> bool {
+    if has_broken(readings, UnitKind::Attitude, 1, now) {
+        return false;
+    }
     let mut messages = readings.attitude.iter();
     let its = messages.find(|told| {
         let unit = told.from().unit();

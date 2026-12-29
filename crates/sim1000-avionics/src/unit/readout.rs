@@ -2,10 +2,11 @@
 // Copyright (C) 2026 Fang Luo
 //! What the units of the aircraft say, as a display reads it.
 
+use avionics_base::cause::FaultKind;
 use avionics_base::laws;
 use avionics_base::readings::{
-    AirData, AltimeterSetting, Bearing, Degrees, Feet, Knots, Message, Range, Reading, Readings,
-    Told, UnitKind,
+    AirData, AltimeterSetting, Attitude, Bearing, Degrees, Failure, Feet, Heading, Knots, Message,
+    Range, Reading, Readings, State, Told, UnitKind,
 };
 use avionics_base::time::Time;
 
@@ -37,6 +38,32 @@ pub(crate) fn told<T: Told + Default>(
 /// measures the same and is none of them.
 pub(super) fn first<T: Told + Default>(messages: &[Message<T>], kind: UnitKind, now: Time) -> T {
     told(messages, kind, 1, now)
+}
+
+/// Whether this unit reports that it has broken.
+pub(crate) fn has_broken(readings: &Readings<'_>, kind: UnitKind, number: u8, now: Time) -> bool {
+    let fault = told(readings.faults, kind, number, now).fault;
+    fault.known() == Some(FaultKind::Hardware)
+}
+
+/// What the first unit for the attitude says. When it reports that it has broken, that counts and no value beside it.
+fn sound<T: Told + Default>(messages: &[Message<T>], readings: &Readings<'_>, now: Time) -> T {
+    let said: T = first(messages, UnitKind::Attitude, now);
+    if has_broken(readings, UnitKind::Attitude, 1, now) {
+        said.outdated(State::Failed(Failure::Told))
+    } else {
+        said
+    }
+}
+
+/// How the aircraft lies.
+pub(crate) fn attitude(readings: &Readings<'_>, now: Time) -> Attitude {
+    sound(readings.attitude, readings, now)
+}
+
+/// Where its nose points.
+pub(crate) fn nose(readings: &Readings<'_>, now: Time) -> Heading {
+    sound(readings.heading, readings, now)
 }
 
 /// How far magnetic north lies to the east of true north where the aircraft is.

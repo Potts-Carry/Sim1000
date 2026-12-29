@@ -20,7 +20,7 @@ use crate::navigation_source::{heard, radio};
 use crate::radios::Which;
 use crate::reach;
 use crate::setup::North;
-use crate::unit::{once_round, told, true_airspeed};
+use crate::unit::{attitude, nose, once_round, told, true_airspeed};
 
 /// A cause that lasts no longer makes no message: a unit that falls silent has no value first and has failed
 /// two seconds later. Basis: assumed, requirement ANN-343.
@@ -120,8 +120,8 @@ impl<'a> Heard<'a> {
             now,
             readings,
             known,
-            attitude: told(readings.attitude, UnitKind::Attitude, 1, now),
-            heading: told(readings.heading, UnitKind::Attitude, 1, now),
+            attitude: attitude(readings, now),
+            heading: nose(readings, now),
             air: told(readings.air, UnitKind::AirData, 1, now),
             position: told(readings.position, UnitKind::SatelliteReceiver, 1, now),
             transponder: told(readings.transponders, UnitKind::Transponder, 1, now),
