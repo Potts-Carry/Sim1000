@@ -111,6 +111,30 @@ fn set_without_compensation(page: &mut super::LoadingPage) {
     set.compensated = None;
 }
 
+/// The course gives way to a long distance, and stays where it is beside a short one.
+#[test]
+fn a_long_leg_keeps_its_course_and_its_length_apart() {
+    let places = |nm: Option<f64>, far: &str| {
+        let mut page = approach();
+        page.sequence.lines[1].as_mut().unwrap().distance_nm = nm;
+        let all = written(&on_the_right(page));
+        let course = place(&all, "259\u{b0}")[0];
+        (course, nm.map(|_| place(&all, far)[0]))
+    };
+    let (alone, _) = places(None, "");
+    let (course, far) = places(Some(6.0), "6.0");
+    assert_eq!(course, alone);
+    let between = far.unwrap() - course;
+    for (nm, word) in [(22.0, "22.0"), (122.0, "122")] {
+        let (moved, far) = places(Some(nm), word);
+        assert!(moved < course, "{word}: {moved}");
+        assert!(
+            far.unwrap() - moved > between - 5.0,
+            "{word}: {moved} {far:?}"
+        );
+    }
+}
+
 /// Where nothing is loaded there are no buttons, and the page has the title of the group.
 ///
 /// [2: PRC-118]

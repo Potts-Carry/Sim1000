@@ -30,6 +30,8 @@ const RIGHT: f32 = 1007.0;
 /// How high the ground under the cursor is.
 const LIT: f32 = 23.0;
 const PITCH: f32 = 29.8;
+/// So far a course stays from the length of its leg at least. Basis: assumed.
+const BESIDE: f32 = 10.0;
 
 /// What stands below the box of the airport: each box with its upper and its lower edge.
 struct Places {
@@ -245,15 +247,23 @@ fn step(canvas: &mut Canvas<'_>, y: f32, (line, is_lit): (&SequenceLine, bool), 
         (large.coloured(WHITE), role),
     ];
     canvas.runs(pt(TEXT_X, y), Align::Left, &runs);
+    // Places of the figures, in which every leg is shorter than ten miles.
+    let mut course_x = 939.0;
+    if let Some(nm) = line.distance_nm {
+        let far = plan_list::distance(nm);
+        let runs = [(large, far.as_str()), (small, "NM")];
+        canvas.runs(pt(RIGHT, y), Align::Right, &runs);
+        let wide: f32 = runs
+            .iter()
+            .map(|(text, word)| canvas.width(*text, word))
+            .sum();
+        course_x = (RIGHT - wide - BESIDE).min(course_x);
+    }
     if let Some(course) = line.course {
         let word = if line.name.is_heading { "hdg " } else { "" };
         let course = format!("{word}{course:03}\u{b0}");
         let runs = [(large, course.as_str()), (small, direction::letter(north))];
-        canvas.runs(pt(939.0, y), Align::Right, &runs);
-    }
-    if let Some(nm) = line.distance_nm {
-        let far = plan_list::distance(nm);
-        canvas.runs(pt(RIGHT, y), Align::Right, &[(large, &far), (small, "NM")]);
+        canvas.runs(pt(course_x, y), Align::Right, &runs);
     }
 }
 
