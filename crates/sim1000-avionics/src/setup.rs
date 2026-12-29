@@ -8,12 +8,14 @@
 //!
 //! Not here yet: the grids among the formats of a position, and everything on the second page.
 
+mod arrival;
 mod north;
 mod qfe;
 mod scale;
 mod time;
 mod transition;
 
+pub use arrival::ArrivalAlert;
 pub use north::North;
 pub(crate) use qfe::elevation;
 pub use qfe::{Qfe, QfeMode, QfeReference};
@@ -61,6 +63,8 @@ pub struct Setup {
     pub time: TimeSetting,
     /// Where the altimeter setting flashes.
     pub transition: Transition,
+    /// The alert of the arrival.
+    pub arrival: ArrivalAlert,
     /// The scale of the course from the satellites.
     pub scale: ScaleChoice,
     /// The altimeter for heights above a field. This alone goes with the altimeter setting and not with the rest.

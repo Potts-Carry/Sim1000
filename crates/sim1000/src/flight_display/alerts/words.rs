@@ -52,6 +52,12 @@ fn system(message: &SystemMessage, north: North) -> [String; 2] {
         ],
         About::TransponderTests => ["XPDR1 TEST MODE", "Transponder: Test mode active."],
         About::PathFailed => ["FAILED PATH", "A data path has failed."],
+        About::Arrival => {
+            let waypoint = message.waypoint;
+            let waypoint = waypoint.map_or_else(|| "____".to_owned(), |is| is.to_string());
+            let sentence = format!("Arriving at waypoint -{waypoint}");
+            return ["WPT ARRIVAL".to_owned(), sentence];
+        }
     };
     texts.map(str::to_owned)
 }

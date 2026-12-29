@@ -54,12 +54,14 @@ pub enum About {
     TransponderTests,
     /// A unit is no longer heard.
     PathFailed,
+    /// The end of the flight is as near as the crew has set.
+    Arrival,
 }
 
 impl About {
     /// Each of them, in the order of the window. The guide says that they have an order by weight, and not
     /// which. Basis: assumed, requirement ANN-344.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::Magnetometer,
         Self::TooFarNorthOrSouth,
         Self::NoAirspeed,
@@ -80,6 +82,7 @@ impl About {
         Self::NoPositionSent,
         Self::TransponderTests,
         Self::PathFailed,
+        Self::Arrival,
     ];
 
     /// It is there until the power goes or a new flight begins, also when it was read and its cause is gone:
@@ -109,6 +112,8 @@ pub struct SystemMessage {
     pub about: About,
     /// The station that it names, if it names one.
     pub localizer: Option<Localizer>,
+    /// The waypoint that it names, if it names one.
+    pub waypoint: Option<Ident>,
 }
 
 impl SystemMessage {
@@ -134,6 +139,8 @@ pub(crate) struct SystemMessages {
     pub(crate) notices: [Option<Notice>; MOST],
     /// Those of the first and of the second radio whose course was not the selected one the last time.
     localizers: [Option<Localizer>; 2],
+    /// The end of the flight that was reached last.
+    arrived: Option<Ident>,
     known: causes::Known,
     /// The faults that the units reported the last time.
     reported: Faults,
@@ -172,6 +179,12 @@ impl SystemMessages {
         }
     }
 
+    /// For how long the end of the flight has been as near as the crew has set, while it is.
+    pub(crate) fn arrived_for(&self) -> Option<Duration> {
+        let mut held = About::ALL.into_iter().zip(self.held);
+        held.find(|(about, _)| *about == About::Arrival)?.1
+    }
+
     /// The faults whose messages have come.
     pub(crate) fn faults(&self) -> Faults {
         let mut notices = self.faults.0.iter();
@@ -181,6 +194,7 @@ impl SystemMessages {
     /// Those that have come, in the order of the window.
     pub(crate) fn came(&self) -> impl Iterator<Item = SystemMessage> + use<> {
         let [first, second] = self.localizers;
+        let arrived = self.arrived;
         let all = About::ALL.into_iter().zip(self.notices);
         all.filter_map(move |(about, notice)| {
             let localizer = match about {
@@ -188,7 +202,11 @@ impl SystemMessages {
                 About::CheckCourse(Which::Second) => second,
                 _ => None,
             };
-            notice.map(|_| SystemMessage { about, localizer })
+            notice.map(|_| SystemMessage {
+                about,
+                localizer,
+                waypoint: arrived.filter(|_| about == About::Arrival),
+            })
         })
     }
 }

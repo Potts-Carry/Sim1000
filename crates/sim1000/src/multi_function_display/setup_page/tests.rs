@@ -113,6 +113,7 @@ fn each_line_has_its_label_and_its_value_and_only_what_can_be_changed_is_cyan() 
         &TIME,
         &UNITS,
         &TRANSITION,
+        &ARRIVAL,
         &QFE,
         &FLIGHT_DIRECTOR,
         &DATA_BAR,
@@ -249,8 +250,8 @@ fn the_box_for_heights_above_a_field_has_its_reference_with_the_elevation() {
         let seen = told(shown).remove(0);
         let both = [0, 1].map(|number| line(&seen, &QFE, number));
         let green = areas(&seen, GREEN).len();
-        // Two belong to the box with the transition.
-        (both, green - 2)
+        // Two belong to the box with the transition, and one to that of the arrival.
+        (both, green - 3)
     };
     let said = |[a, b]: [&str; 2]| (a.to_owned(), b.to_owned());
     // As in the figure. The switch cannot be turned without an elevation.
@@ -283,7 +284,7 @@ fn a_switch_has_a_green_arrow_to_its_other_side() {
     let [on, off] = [0, 1].map(|number| TRANSITION.line(number));
     let tips = green.iter().map(|corners| corners[1]);
     let tips: Vec<_> = tips.map(|[x, y]| (x - on.left, y)).collect();
-    let [(left, above), (right, below)] = tips[..] else {
+    let [(left, above), (right, below), _] = tips[..] else {
         panic!("{tips:?}");
     };
     // Measured, the second one beside the same word in the box for heights above a field, where the letters are
@@ -351,6 +352,25 @@ fn a_flight_level_keeps_its_letters_while_it_is_entered() {
     let seen = worked(&level);
     assert_eq!(line(&seen, &TRANSITION, 1).0, "OnLevelFL280");
     assert_eq!(lit(&seen), "0");
+}
+
+/// [2: FPL-166]
+#[test]
+fn the_alert_of_the_arrival_has_a_switch_and_a_distance() {
+    let mut shown = page();
+    let seen = told(shown).remove(0);
+    let as_in_the_figure = ("OnDistance1.0NM".to_owned(), "On1.0NM".to_owned());
+    assert_eq!(line(&seen, &ARRIVAL, 0), as_in_the_figure);
+    shown.setup.arrival = ArrivalAlert {
+        is_on: false,
+        tenths_nm: 999,
+    };
+    let seen = told(shown).remove(0);
+    assert_eq!(line(&seen, &ARRIVAL, 0).0, "OffDistance99.9NM");
+    // The point stays while the figures are entered.
+    let seen = worked(&[Act::LargeFms(9), Act::SmallFms(1), Act::LargeFms(1)]);
+    assert_eq!(line(&seen, &ARRIVAL, 0).0, "OnDistance11.0NM");
+    assert_eq!(lit(&seen), "1");
 }
 
 /// [2: SYS-310]

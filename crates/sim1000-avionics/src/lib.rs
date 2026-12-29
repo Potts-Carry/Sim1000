@@ -13,6 +13,7 @@ pub mod alerts;
 pub mod alerts_window;
 mod altimeter;
 mod around;
+pub mod arrival;
 pub mod bearings;
 pub mod chimes;
 pub mod controls;

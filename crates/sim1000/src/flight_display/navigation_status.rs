@@ -5,16 +5,17 @@
 //! Places and sizes are derived: measured in 02177-03b#fig-4-1 and #fig-5-83, which have the original
 //! size, to about half a unit.
 //!
-//! Not here yet: the symbols of turns, holds, arcs and vectors, the messages of the flight plan, and
+//! Not here yet: the symbols of turns, holds, arcs and vectors, the messages of the flight plan but for that of the arrival, and
 //! the modes of the autopilot, for which the lower half is empty.
 
 use glass_instruments::whole_degrees;
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
+use sim1000_avionics::arrival::Arrival;
 use sim1000_avionics::navigation_status::{Leg, NavigationStatus};
 use sim1000_avionics::setup::North;
 
 use crate::bar::{self, FOOT};
-use crate::colours::{BAR_LINE, LABEL, MAGENTA};
+use crate::colours::{BAR_LINE, LABEL, MAGENTA, WHITE};
 use crate::screen::SCREEN;
 use crate::{direction, placed};
 
@@ -39,6 +40,8 @@ const BEARING: [f32; 2] = [668.7, 750.5];
 const NAME: Text = Text::new(FaceId::Regular, 12.2, LABEL);
 const FIGURES: Text = Text::new(FaceId::Regular, 14.0, MAGENTA);
 const WAYPOINT: Text = Text::new(FaceId::Regular, 14.0, MAGENTA);
+/// Its colour is assumed: requirement FPL-229.
+const ANNUNCIATION: Text = WAYPOINT.coloured(WHITE);
 
 /// Draws the box.
 pub(super) fn draw(canvas: &mut Canvas<'_>, status: &NavigationStatus, north: North) {
@@ -49,6 +52,14 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, status: &NavigationStatus, north: No
     canvas.line(pt(UPPER, 0.0), pt(UPPER, HALF), 1.0, BAR_LINE);
     for x in LOWER {
         canvas.line(pt(x, HALF), pt(x, FOOT), 1.0, BAR_LINE);
+    }
+    if let Some(arrival) = status.arrival {
+        let words = match arrival {
+            Arrival::Reached => "Arrival at waypoint",
+            Arrival::Near => "Arriving at waypoint",
+        };
+        canvas.text(pt(LEG_X, Y), ANNUNCIATION, words);
+        return ahead(canvas, status, north);
     }
     match &status.leg {
         Some(Leg::Direct(to)) => direct(canvas, to),

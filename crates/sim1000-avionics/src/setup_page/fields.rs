@@ -31,6 +31,10 @@ pub enum Field {
     LevelAlert,
     /// That flight level.
     TransitionLevel,
+    /// Whether the crew wants to hear of the arrival.
+    ArrivalAlert,
+    /// How far before the end of the flight.
+    ArrivalDistance,
     /// From where the elevation for heights above a field comes.
     QfeReference,
     /// That elevation.
@@ -41,7 +45,7 @@ pub enum Field {
     Scale,
 }
 
-const FIELDS: [Field; 13] = [
+const FIELDS: [Field; 15] = [
     Field::TimeFormat,
     Field::TimeOffset,
     Field::Angle,
@@ -51,6 +55,8 @@ const FIELDS: [Field; 13] = [
     Field::TransitionAltitude,
     Field::LevelAlert,
     Field::TransitionLevel,
+    Field::ArrivalAlert,
+    Field::ArrivalDistance,
     Field::QfeReference,
     Field::QfeElevation,
     Field::Qfe,
@@ -91,6 +97,11 @@ const LEVEL: Shape = Shape {
     has_sign: false,
     largest: &[5, 9, 9],
 };
+/// Miles and tenths: 02177-03b#s5-5-arrival-alerts has it up to 99.9.
+const DISTANCE: Shape = Shape {
+    has_sign: false,
+    largest: &[9, 9, 9],
+};
 /// An elevation in feet. That it can be below the sea is assumed.
 const ELEVATION: Shape = Shape {
     has_sign: true,
@@ -99,6 +110,8 @@ const ELEVATION: Shape = Shape {
 /// The highest of each, as high as an altitude can be selected. Basis: assumed.
 const HIGHEST_FT: u16 = 50_000;
 const HIGHEST_LEVEL: u16 = 500;
+/// The largest distance of the alert of the arrival, in tenths of a nautical mile.
+const FARTHEST: u16 = 999;
 
 /// So many clicks on from `is` among `all`, and not beyond the first and the last. Basis of the ends: assumed,
 /// as on the page with the timers.
@@ -167,7 +180,10 @@ impl Field {
 
     /// Whether something is switched here, which the small ring does at once.
     pub(super) const fn is_switch(self) -> bool {
-        matches!(self, Self::AltitudeAlert | Self::LevelAlert | Self::Qfe)
+        matches!(
+            self,
+            Self::AltitudeAlert | Self::LevelAlert | Self::ArrivalAlert | Self::Qfe
+        )
     }
 
     /// Chooses in this field what lies so many clicks further. A number is entered instead.
@@ -176,6 +192,7 @@ impl Field {
             units,
             time,
             transition,
+            arrival,
             scale,
             qfe,
         } = setup;
@@ -188,12 +205,14 @@ impl Field {
             Self::Position => units.position = moved(&POSITIONS, units.position, clicks),
             Self::AltitudeAlert => transition.altitude.is_on = clicks > 0,
             Self::LevelAlert => transition.level.is_on = clicks > 0,
+            Self::ArrivalAlert => arrival.is_on = clicks > 0,
             Self::Scale => *scale = moved(&SCALES, *scale, clicks),
             Self::QfeReference => qfe.reference = moved(&REFERENCES, qfe.reference, clicks),
             Self::Qfe => qfe.is_on = clicks > 0 && qfe.elevation_ft.is_some(),
             Self::TimeOffset
             | Self::TransitionAltitude
             | Self::TransitionLevel
+            | Self::ArrivalDistance
             | Self::QfeElevation => {}
         }
     }
@@ -209,6 +228,7 @@ impl Field {
                 },
             time: TimeSetting { format, offset_min },
             transition: Transition { altitude, level },
+            arrival,
             scale,
             qfe,
         } = *chosen;
@@ -222,6 +242,8 @@ impl Field {
             Self::TransitionAltitude => to.transition.altitude.at = altitude.at,
             Self::LevelAlert => to.transition.level.is_on = level.is_on,
             Self::TransitionLevel => to.transition.level.at = level.at,
+            Self::ArrivalAlert => to.arrival.is_on = arrival.is_on,
+            Self::ArrivalDistance => to.arrival.tenths_nm = arrival.tenths_nm,
             // The elevation of another reference is not known before that is confirmed.
             Self::QfeReference if to.qfe.reference != qfe.reference => {
                 to.qfe.reference = qfe.reference;
@@ -251,6 +273,10 @@ impl Field {
                 let its = i32::from(setup.transition.level.at);
                 Some(Entry::of(Some(its), LEVEL))
             }
+            Self::ArrivalDistance => {
+                let its = i32::from(setup.arrival.tenths_nm);
+                Some(Entry::of(Some(its), DISTANCE))
+            }
             Self::QfeElevation => {
                 let its = setup.qfe.elevation_ft.map(i32::from);
                 let mut entry = Entry::of(its, ELEVATION);
@@ -274,6 +300,7 @@ impl Field {
             }
             Self::TransitionAltitude => set(&mut setup.transition.altitude.at, number, HIGHEST_FT),
             Self::TransitionLevel => set(&mut setup.transition.level.at, number, HIGHEST_LEVEL),
+            Self::ArrivalDistance => set(&mut setup.arrival.tenths_nm, number, FARTHEST),
             Self::QfeElevation => {
                 let feet = elevation(f64::from(number));
                 if feet.is_some() {

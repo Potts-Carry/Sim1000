@@ -3,8 +3,7 @@
 //! The pages on which the crew sets the system up: the cursor on them, what is chosen there, and the way
 //! back to what was set at first.
 //!
-//! Not here yet: the profiles of the crew with their import and export, the alerts of airspaces and of the
-//! arrival, the fields of the data bar, the channels between those of 25 kHz, the airports that count as
+//! Not here yet: the profiles of the crew with their import and export, the alerts of airspaces, the fields of the data bar, the channels between those of 25 kHz, the airports that count as
 //! near, and everything on the second page.
 
 use core::time::Duration;

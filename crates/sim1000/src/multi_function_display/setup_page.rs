@@ -6,13 +6,14 @@
 //! and its softkeys lie where they do here, to about a unit. As there, what can be changed is cyan. What the
 //! guide calls fixed is white here, though the figure has some of it in cyan.
 //!
-//! Not here yet: the boxes for the profiles of the crew, the alerts of airspaces, of the arrival and of the
+//! Not here yet: the boxes for the profiles of the crew, the alerts of airspaces and of the
 //! runway, and the airports that count as near. Their places are empty.
 
 use avionics_base::calendar::Date;
 use sim_glass::{Canvas, LayerId, Rect};
 use sim1000_avionics::setup::{
-    North, PositionFormat, Qfe, QfeReference, ScaleChoice, TemperatureUnit, TimeFormat, Transition,
+    ArrivalAlert, North, PositionFormat, Qfe, QfeReference, ScaleChoice, TemperatureUnit,
+    TimeFormat, Transition,
 };
 use sim1000_avionics::setup_page::{Field, Part, SetupPage};
 
@@ -44,6 +45,11 @@ const TRANSITION: Box = Box {
     column: 0,
     ends: [632.0, 703.8],
     name: "BARO Transition Alert",
+};
+const ARRIVAL: Box = Box {
+    column: 1,
+    ends: [447.1, 489.3],
+    name: "Arrival Alert",
 };
 const FLIGHT_DIRECTOR: Box = Box {
     column: 1,
@@ -82,6 +88,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
     time(&mut pen, shown);
     units(&mut pen, shown);
     transition(&mut pen, shown.setup.transition);
+    arrival(&mut pen, shown.setup.arrival);
     pen.open(&FLIGHT_DIRECTOR);
     pen.fixed(
         FLIGHT_DIRECTOR.line(0),
@@ -206,6 +213,15 @@ fn transition(pen: &mut Pen<'_, '_>, shown: Transition) {
     pen.switch(line, level.is_on, Field::LevelAlert);
     let hundreds = format!("FL{:03}", level.at);
     pen.number(line, "Level", (&hundreds, "", Field::TransitionLevel));
+}
+
+/// Draws the box with the alert of the arrival.
+fn arrival(pen: &mut Pen<'_, '_>, shown: ArrivalAlert) {
+    pen.open(&ARRIVAL);
+    let line = ARRIVAL.beside_switch(0);
+    pen.switch(line, shown.is_on, Field::ArrivalAlert);
+    let distance = format!("{:.1}", shown.distance_nm());
+    pen.number(line, "Distance", (&distance, "NM", Field::ArrivalDistance));
 }
 
 /// Draws the box with the scale of the course from the satellites: what may be, and what is.

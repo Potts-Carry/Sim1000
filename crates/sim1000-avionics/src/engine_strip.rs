@@ -18,6 +18,7 @@ use avionics_base::readings::{
 };
 use avionics_base::time::Time;
 
+use crate::arrival;
 use crate::crew_alerts::causes::Watched;
 use crate::faults::Faults;
 use crate::flight_plan::FlightPlan;
@@ -25,6 +26,7 @@ use crate::gauges::{Gauge, GaugesError, OF_172S, Part, read};
 use crate::setup::Setup;
 use crate::submenu::Recent;
 use crate::system_messages::SystemMessages;
+use crate::system_messages::causes::Flown;
 use crate::totalizer::Totalizer;
 use crate::unit::told;
 use crate::user_points::UserPoints;
@@ -121,8 +123,14 @@ impl Counted {
     ) -> Result<(), GaugesError> {
         let system = &mut self.utility.messages_mut().system;
         if has_power {
-            let is_reckoning = self.plan.is_reckoning();
-            system.follow([last, now], readings, (courses, is_reckoning));
+            let ground = self.plan.whereabouts(now, readings);
+            let here = ground.either().here();
+            let flown = Flown {
+                courses,
+                is_reckoning: self.plan.is_reckoning(),
+                arrives: arrival::reached(&self.plan, here, self.setup.arrival),
+            };
+            system.follow([last, now], readings, flown);
             system.hear(&self.faults);
         } else {
             *system = SystemMessages::default();

@@ -3,6 +3,7 @@
 mod activate_past_end;
 mod altitude_without_pfd;
 mod approaches;
+mod arrival;
 mod at_once;
 mod compass;
 mod compensated;
