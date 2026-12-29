@@ -3,7 +3,7 @@
 //! The turn from the active leg to the next one, before it begins: 02177-03b#when-does-turn-anticipation-begin.
 
 use avionics_base::earth::{LatLon, wrap_180, wrap_360};
-use avionics_base::legs::{Path, Segment, Side};
+use avionics_base::legs::{Path, Row, Segment, Side};
 use avionics_base::navdata::FixRole;
 use avionics_base::readings::Bearing;
 use avionics_base::time::Time;
@@ -77,7 +77,7 @@ impl Corner {
         }
         let next = navigation.plan().legs().get(place)?;
         let row = navigation.flown().map(|flown| flown.row())?;
-        if row.open || matches!(next.leg().path(), Path::Hold { .. }) {
+        if matches!(next.leg().path(), Path::Hold { .. }) {
             return None;
         }
         let to_go_nm = navigation.guidance(at)?.to_go_nm;
@@ -116,6 +116,12 @@ impl Corner {
             by => Follows::Turn(Side::of(by)),
         }
     }
+}
+
+/// Whether the leg along this line ends in the middle of the turn onto the next one, which cuts the corner.
+pub(crate) fn cuts_the_corner(row: &Row) -> bool {
+    let halves = row.segments.last().zip(row.next.turning.as_ref());
+    halves.is_some_and(|(first, rest)| is_one_turn(first, rest))
 }
 
 /// Whether both are parts of one turn: they go round one centre, which was worked out for each of them.
@@ -163,3 +169,6 @@ impl Counted {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

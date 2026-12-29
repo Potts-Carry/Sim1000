@@ -13,6 +13,8 @@ use crate::setup::{North, Setup};
 use crate::system_messages::About;
 use crate::turn_ahead::{Announced, Follows};
 
+mod ways;
+
 /// At 120 knots a second is so many nautical miles.
 const SECOND_NM: f64 = 120.0 / 3_600.0;
 /// So far before its waypoint a turn to the right angle begins: the radius at 120 knots with 15 degrees of bank.
@@ -313,7 +315,7 @@ fn along(code: Code, point: NavPoint, course_deg: f64) -> ProcedureLeg {
 /// A leg that ends where it meets the line of the next one turns there with no half of the turn before it. That
 /// line can be miles long, and none of them is a part of the turn.
 ///
-/// [2: MAP-244] [2: ADD-297 normal]
+/// [2: MAP-244] [2: ADD-297 normal] [2: PFD-294 limit]
 #[test]
 fn before_a_line_that_is_met_the_turn_is_not_told_too_early() {
     let beyond = NavPoint {
@@ -330,24 +332,13 @@ fn before_a_line_that_is_met_the_turn_is_not_told_too_early() {
             along(code, back.clone(), course_deg),
             along(Code::Cf, next.clone(), onto_deg),
         ]);
-        let mut flown_nm = 0.0;
-        while flight.deck.navigation().active_place() != Some(2) {
-            flight.fly(STEP_NM / 2.0);
-        }
-        let (mut told, mut at_once) = (0.0, 0.0);
-        while flight.deck.navigation().active_place() == Some(2) && flown_nm < 40.0 {
-            flight.fly(STEP_NM / 2.0);
-            flown_nm += STEP_NM;
-            if let Some((_, degrees, seconds)) = flight.is_told() {
-                assert_eq!(degrees, shown, "{code:?}");
-                told += STEP_NM;
-                at_once += seconds.map_or(STEP_NM, |_| 0.0);
-            }
-        }
-        assert_eq!(flight.deck.navigation().active_place(), Some(3), "{code:?}");
-        let [told_s, at_once_s] = [told, at_once].map(|nm| nm / SECOND_NM);
-        assert!((9.0..=12.0).contains(&told_s), "{code:?}: {told_s} s");
+        let told = ways::told_of_the_end(&mut flight);
+        assert_eq!(told.says.unwrap().1, shown, "{code:?}");
+        let [before_s, at_once_s] = [told.before_s, told.at_once_s];
+        assert!((9.0..=11.0).contains(&before_s), "{code:?}: {before_s} s");
         assert!(at_once_s < 2.0, "{code:?}: {at_once_s} s");
+        // The whole turn belongs to the next leg, which becomes the active one where it begins and not in its middle.
+        assert!(!told.turned_over, "{code:?}");
     }
 }
 

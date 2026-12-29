@@ -426,10 +426,11 @@ fn it_is_in_order_at_every_step_and_asks_only_after_some_way() {
     crew.at(1.1);
     assert_eq!(crew.database.asked.get(), 2);
     // One that is too far away now goes at once.
-    crew.database.fields = vec![field("EDGE", 201.0, 5_000.0)];
+    crew.database.fields = vec![field("EDGE", 202.0, 5_000.0)];
     assert_eq!(crew.at(2.2), ["EDGE"]);
-    let mut just = there(0.9);
+    let mut just = there(1.5);
     assert_eq!(crew.nobody(just), Nobody::NoneNear);
+    assert_eq!(crew.database.asked.get(), 3);
     just.at = None;
     assert_eq!(crew.nobody(just), Nobody::NoPosition);
 }

@@ -20,6 +20,7 @@ use super::reckoned::Whereabouts;
 use crate::dead_reckoning::Placed;
 use crate::navigation_source::{Course, Deviation, Leads};
 use crate::setup::{North, ScaleChoice};
+use crate::turn_ahead::cuts_the_corner;
 use crate::unit::{nose, told, true_airspeed};
 
 /// For so long the arrow of the course is turned over in the middle of a turn. Basis: assumed, requirement PFD-294.
@@ -91,10 +92,14 @@ impl FlightPlan {
     /// Goes on along the plan with the aircraft where it really is. Whether it has come through the middle of a
     /// turn that cuts a corner.
     pub(super) fn go_on(&mut self, moving: &Moving) -> bool {
+        let has_a_middle = self
+            .navigation
+            .flown()
+            .is_some_and(|flown| cuts_the_corner(flown.row()));
         let outcome = self.navigation.step(moving);
         self.go_to(moving.at, Some(moving.track_deg));
         let flown = self.navigation.flown();
-        outcome.active_changed && flown.is_some_and(Flown::is_turned_onto)
+        has_a_middle && outcome.active_changed && flown.is_some_and(Flown::is_turned_onto)
     }
 
     /// Brings the phase of the flight and the scale of the bar to where the aircraft is, on this true track. That
