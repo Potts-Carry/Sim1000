@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+mod way_down;
+
 use avionics_base::navdata::{FixRole, ProcedureKind};
 use sim_glass::Rgba8;
 use sim1000_avionics::catalogue_page::StoredPage;

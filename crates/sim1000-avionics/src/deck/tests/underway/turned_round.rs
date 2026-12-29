@@ -14,7 +14,8 @@ fn turn_round(flight: &mut Flight) {
     let acts = [
         Act::FlightPlan,
         Act::Menu,
-        Act::LargeFms(1),
+        // Behind those that end vertical navigation and delete the plan.
+        Act::LargeFms(2),
         Act::Enter,
         Act::Enter,
     ];

@@ -10,22 +10,26 @@
 //! Not here yet: heights above a field, a parallel track, and that the path of an approach takes the place of
 //! this one.
 
+mod altitudes;
 mod numbers;
+mod profile;
 
 use avionics_base::navdata::{AltitudeLimit, FixRole};
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 use avionics_plan::{
-    Aircraft, CrewAltitude, Descent, DescentPath, LegId, NoDescent, Part, Plan, PlanLeg,
+    Aircraft, CrewAltitude, Descent, DescentPath, LegId, NoDescent, Part, Plan, PlanLeg, Profile,
 };
 
 use crate::chimes::Sounds;
 use crate::engine_strip::Counted;
-use crate::flight_plan::{FlightPlan, LEGS};
+use crate::flight_plan::{FlightPlan, LEGS, Navigation};
 use crate::system_messages::Bar;
 use crate::voices::Saying;
+pub use altitudes::PointAltitude;
 use numbers::Numbers;
 pub use numbers::VerticalNumbersError;
+pub use profile::{Until, VerticalProfile};
 
 /// How the aircraft lies to the path.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -83,6 +87,9 @@ pub(crate) struct VerticalNavigation {
     is_cancelled: bool,
     /// The path with the numbers for it, once it was looked for.
     path: Option<(Numbers, DescentPath)>,
+    /// Where the path leads, also while the aircraft is where it cannot be followed.
+    way: Option<Way>,
+    /// Whether it can be followed.
     found: Result<Way, Without>,
     /// The leg to the end of which the path leads that the crew sees, or saw before there was none to follow.
     shows: Option<LegId>,
@@ -96,6 +103,7 @@ impl Default for VerticalNavigation {
         Self {
             is_cancelled: false,
             path: None,
+            way: None,
             found: Err(Without::Path(NoDescent::NoCrossing)),
             shows: None,
             is_due: false,
@@ -108,24 +116,22 @@ impl Default for VerticalNavigation {
 /// counts by itself, and what the crew has entered or confirmed. A departure and a missed approach climb, so that
 /// theirs do not: requirement VNV-097. Behind the final fix the path of the approach leads down.
 fn designated_ft(plan: &Plan<LEGS>, leg: &PlanLeg) -> Option<f64> {
-    let is_final = |leg: &PlanLeg| leg.role() == FixRole::Final;
-    let is_behind = || {
-        let of_approach = plan
-            .legs()
-            .iter()
-            .filter(|leg| leg.part() == Part::Approach);
-        let mut before = of_approach.take_while(|one| one.id() != leg.id());
-        before.any(is_final)
-    };
     let counts = match (leg.crew_altitude(), leg.part()) {
         (CrewAltitude::Off, _) => false,
-        (_, Part::Approach) => !leg.role().is_missed() && !is_behind(),
+        (_, Part::Approach) => !leg.role().is_missed() && !is_behind_final(plan, leg),
         (CrewAltitude::Own(_) | CrewAltitude::Level(_), _) => true,
         (CrewAltitude::Published, part) => part == Part::Arrival,
     };
     leg.altitude()
         .filter(|_| counts)
         .map(AltitudeLimit::named_ft)
+}
+
+/// Whether this leg is one of the approach that comes behind its final fix.
+fn is_behind_final(plan: &Plan<LEGS>, leg: &PlanLeg) -> bool {
+    let of_approach = plan.part(Part::Approach).iter();
+    let mut behind = of_approach.skip_while(|one| one.role() != FixRole::Final);
+    behind.next().is_some() && behind.any(|one| one.id() == leg.id())
 }
 
 impl VerticalNavigation {
@@ -152,6 +158,13 @@ impl VerticalNavigation {
     pub(crate) fn new_flight(&mut self) {
         self.turn(self.is_on());
         self.found = Self::default().found;
+    }
+
+    /// What the path has at the end of each leg. None before the first step.
+    fn profile(&self, navigation: &Navigation) -> Option<Profile<LEGS>> {
+        let (_, path) = self.path?;
+        let plan = navigation.plan();
+        Some(path.profile(navigation, |leg| designated_ft(plan, leg)))
     }
 
     /// What the flight display shows of it.
@@ -206,9 +219,6 @@ impl VerticalNavigation {
         is_heard: bool,
     ) -> Result<(), VerticalNumbersError> {
         self.speaks = false;
-        if self.is_cancelled {
-            return Ok(());
-        }
         let (numbers, mut path) = match self.path {
             Some(path) => path,
             None => {
@@ -216,7 +226,13 @@ impl VerticalNavigation {
                 (numbers, DescentPath::new(numbers.rules))
             }
         };
-        self.found = find(&numbers, &mut path, plan, aircraft, is_in_reversion);
+        self.path = Some((numbers, path));
+        if self.is_cancelled {
+            return Ok(());
+        }
+        let way = find(&mut path, plan, aircraft);
+        self.way = way.ok();
+        self.found = way.and_then(|way| follow(&numbers, plan, way, is_in_reversion));
         self.path = Some((numbers, path));
         // While there is nothing to follow for a time it stays known what the crew was told of.
         let before = self.shows;
@@ -243,14 +259,8 @@ impl VerticalNavigation {
     }
 }
 
-/// Looks for the way down, and for whether the aircraft is where it can be followed: 02177-03b#tab-2-2.
-fn find(
-    numbers: &Numbers,
-    path: &mut DescentPath,
-    plan: &FlightPlan,
-    aircraft: &Aircraft,
-    is_in_reversion: bool,
-) -> Result<Way, Without> {
+/// Looks for the way down.
+fn find(path: &mut DescentPath, plan: &FlightPlan, aircraft: &Aircraft) -> Result<Way, Without> {
     let navigation = plan.navigation();
     if plan.is_reckoning() {
         return Err(Without::Reckoned);
@@ -262,11 +272,25 @@ fn find(
         Err(NoDescent::Unable(crossing)) => (crossing, None),
         Err(why) => return Err(Without::Path(why)),
     };
+    Ok(Way {
+        leg: crossing.leg,
+        target_ft: crossing.ft,
+        descent,
+    })
+}
+
+/// Whether the aircraft is where it can be followed: 02177-03b#tab-2-2.
+fn follow(
+    numbers: &Numbers,
+    plan: &FlightPlan,
+    way: Way,
+    is_in_reversion: bool,
+) -> Result<Way, Without> {
     let is_direct = || {
-        let active = navigation.active();
+        let active = plan.navigation().active();
         let flown = active.filter(|active| active.direct().is_some());
-        flown.is_some_and(|active| active.leg().id() == crossing.leg)
-            || descent.is_some_and(|descent| descent.is_direct)
+        flown.is_some_and(|active| active.leg().id() == way.leg)
+            || way.descent.is_some_and(|descent| descent.is_direct)
     };
     if is_in_reversion && !is_direct() {
         return Err(Without::InReversion);
@@ -278,14 +302,11 @@ fn find(
     if off_deg > numbers.off_deg {
         return Err(Without::OffTrack);
     }
-    if descent.is_some_and(|descent| descent.above_crossing_ft < -numbers.below_ft) {
+    let is_too_low = |descent: Descent| descent.above_crossing_ft < -numbers.below_ft;
+    if way.descent.is_some_and(is_too_low) {
         return Err(Without::TooLow);
     }
-    Ok(Way {
-        leg: crossing.leg,
-        target_ft: crossing.ft,
-        descent,
-    })
+    Ok(way)
 }
 
 impl Counted {

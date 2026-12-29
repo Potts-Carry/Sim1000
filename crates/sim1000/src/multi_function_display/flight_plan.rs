@@ -6,7 +6,7 @@
 //! where they do here, to about a unit; the line at its foot in 02177-03b#fig-5-50. The page with a stored plan is the
 //! same in 02177-03b#fig-5-66, with the number of its place before the name.
 //!
-//! Not here yet: the map at the left of the narrow view, the altitudes, the profile of the descent and the weather at a point.
+//! Not here yet: the map at the left of the narrow view, and the weather at a point.
 
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::catalogue_page::StoredPage;
@@ -14,6 +14,7 @@ use sim1000_avionics::multi_function_display::PLAN_LINES;
 use sim1000_avionics::plan_list::PlanList;
 use sim1000_avionics::plan_view::Columns;
 use sim1000_avionics::setup::Units;
+use sim1000_avionics::vertical_navigation::VerticalProfile;
 
 use super::named_box::{self, GROUND};
 use super::utility;
@@ -21,6 +22,7 @@ use crate::colours::{BLACK, CYAN, LABEL, WHITE};
 use crate::plan_list::{self, Places};
 use crate::scroll_bar::Bar;
 
+mod way_down;
 mod wide;
 
 /// The right part of the page, beside the map.
@@ -79,18 +81,22 @@ pub(super) const fn field(columns: Option<&Columns>) -> Rect {
     }
 }
 
-/// Draws the page, with the `columns` of the wide view.
+/// Draws the page, with the `columns` of the wide view, and the way down below the list.
 pub(super) fn draw(
     canvas: &mut Canvas<'_>,
     shown: &PlanList<PLAN_LINES>,
     columns: Option<&Columns>,
+    way_down: Option<&VerticalProfile>,
     units: Units,
 ) {
-    if let Some(columns) = columns {
-        wide::draw(canvas, shown, columns, units);
-        return;
+    match columns {
+        Some(columns) => wide::draw(canvas, shown, columns, units),
+        None => narrow(canvas, "Active Flight Plan", shown, units),
     }
-    narrow(canvas, "Active Flight Plan", shown, units);
+    // That the boxes stay where they are beside the wide view is assumed: no figure shows it whole.
+    if let Some(way_down) = way_down {
+        way_down::draw(canvas, way_down);
+    }
 }
 
 /// Draws the page with a stored plan.

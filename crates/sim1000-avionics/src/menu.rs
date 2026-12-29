@@ -88,6 +88,14 @@ impl Menu {
         }
     }
 
+    /// Gives the option with one label another, where there is one.
+    pub(crate) fn rename(&mut self, from: &str, to: &'static str) {
+        let mut labels = self.labels.iter_mut().flatten();
+        if let Some(label) = labels.find(|label| **label == from) {
+            *label = to;
+        }
+    }
+
     /// The options from the top.
     pub fn options(&self) -> impl Iterator<Item = MenuOption> + '_ {
         let labels = self.labels.iter().flatten();

@@ -20,7 +20,6 @@ const NO_AIRPORT: &str = "____";
 const NO_RUNWAY: &str = "RW__";
 const NO_COURSE: &str = "___";
 const NO_DISTANCE: &str = "____";
-const NO_ALTITUDE: &str = "_____";
 
 /// How far the triangle of a new point begins before the names, and how much of a line it is above the middle.
 /// Measured in 02177-03b#fig-5-42, which shows the page; that it is so in the window too is assumed.
@@ -239,13 +238,9 @@ fn leg(
         Align::Right,
         &[(style, &distance), (unit, "NM")],
     );
-    // The active leg is no exception here. Cyan is where the crew can enter one.
     if let Some(right) = places.altitude {
-        let is_behind = point.stands == Stands::Behind;
-        let colour = if is_behind { WHITE } else { CYAN };
-        let [style, unit] = [places.values, places.units].map(|text| text.coloured(colour));
-        let runs = [(style, NO_ALTITUDE), (unit, "FT")];
-        canvas.runs(pt(right, y), Align::Right, &runs);
+        let letters = [places.values, places.units];
+        altitude::draw(canvas, pt(right, y), letters, point.altitude);
     }
 }
 
@@ -298,5 +293,6 @@ fn bracket(
     });
 }
 
+mod altitude;
 #[cfg(test)]
 mod tests;

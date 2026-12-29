@@ -278,8 +278,10 @@ impl MultiFunctionUnit {
         let names = self.turned.map(|_| self.names()).transpose();
         self.shown.window = names.unwrap_or_default();
         let row = self.levels.row(|key| self.state(key, counted));
+        let row = row.map(|row| vertical::labelled(row, counted));
         self.shown.softkeys = self.labels(row.unwrap_or_default());
         self.user.name_key(&mut self.shown.softkeys);
+        self.label_option(counted);
         went.and(names.map(|_| ()).map_err(DeckError::from))
             .and(row.map(|_| ()).map_err(DeckError::from))
     }
@@ -373,8 +375,15 @@ impl MultiFunctionUnit {
             engine: &self.shown.engine,
         };
         self.shown.trip = self.trip.page(&sources);
-        let list = self.shown.plan.as_mut();
-        let list = list.filter(|_| self.shown.page == ACTIVE_PLAN);
+        let mut list = self.shown.plan.as_mut();
+        list = list.filter(|_| self.shown.page == ACTIVE_PLAN);
+        if let Some(list) = &mut list {
+            counted.tell_altitudes(list, now, readings);
+        }
+        self.shown.way_down = list.is_some().then(|| {
+            let navigation = counted.plan.navigation();
+            counted.vertical.figures(navigation)
+        });
         self.shown.plan_columns = list.and_then(|list| self.view.show(list, &sources));
         let ground = counted.plan.whereabouts(now, readings);
         self.shown.key = self.key.shown(counted, &ground, now);
@@ -408,4 +417,5 @@ mod stored_page;
 mod tests;
 mod trip;
 mod user;
+mod vertical;
 mod viewed;

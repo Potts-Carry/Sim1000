@@ -5,7 +5,7 @@
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 
-use super::{MultiFunctionUnit, USER_POINTS, UTILITY};
+use super::{MultiFunctionUnit, USER_POINTS, UTILITY, vertical};
 use crate::around::Around;
 use crate::catalogue_page::CATALOGUE;
 use crate::deck::{DeckError, Given};
@@ -157,6 +157,10 @@ impl MultiFunctionUnit {
             }
             if let Some(reset) = chosen.and_then(Reset::of) {
                 counted.utility.reset(reset, now);
+                self.shown.menu = None;
+            }
+            if chosen.is_some_and(vertical::is_option) {
+                counted.turn_vertical();
                 self.shown.menu = None;
             }
             if chosen == Some(VIEW_DESTINATION) {
@@ -314,6 +318,7 @@ impl MultiFunctionUnit {
                 let option = PlanOption::of(label, navigation, spot);
                 Reset::of(label).is_some()
                     || label == RESTORE
+                    || vertical::is_option(label)
                     || option
                         .is_some_and(|option| option.is_available(navigation, counted.can_store))
             };

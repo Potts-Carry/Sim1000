@@ -8,6 +8,7 @@ use sim1000_avionics::leg_name::{LegEnd, LegName};
 use sim1000_avionics::plan_comment::{CommentEntry, PlanComment};
 use sim1000_avionics::plan_list::{ActiveLines, Line, ListCursor, NameCursor, Point, Stands};
 use sim1000_avionics::stored_plans::PlanName;
+use sim1000_avionics::vertical_navigation::PointAltitude;
 
 use super::*;
 use crate::colours::{BLACK, MAGENTA};
@@ -35,6 +36,9 @@ pub(crate) fn point(
         stands,
         course,
         distance_nm: distance_nm.map(Placed::Measured),
+        altitude: PointAltitude::Room {
+            is_open: stands != Stands::Behind,
+        },
     }))
 }
 

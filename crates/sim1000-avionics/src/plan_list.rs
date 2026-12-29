@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The list of the active flight plan, of which a display shows so many lines at a time.
 //!
-//! Not here yet: airways, altitudes, and the line for a point behind an approach. The cursor stands on no heading but
+//! Not here yet: airways, and the line for a point behind an approach. The cursor stands on no heading but
 //! that of a procedure, and not where the plan begins and ends while it has no airport there: nothing here knows one
 //! yet.
 
@@ -24,6 +24,7 @@ use crate::plan_work::{PlanWindow, PlanWork, Spot};
 use crate::procedure_loading::threshold;
 use crate::setup::North;
 use crate::stored_plans::PlanName;
+use crate::vertical_navigation::PointAltitude;
 
 /// How the leg to a point is flown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -50,6 +51,8 @@ pub struct Point {
     pub course: Option<u16>,
     /// Its length in nautical miles; of the active one what is left of it.
     pub distance_nm: Option<Placed<f64>>,
+    /// Its altitude, where the list has a column for that.
+    pub altitude: PointAltitude,
 }
 
 /// A line of the list.
@@ -411,6 +414,7 @@ fn point(navigation: &Navigation, place: usize, here: Placed<Here>, variation: V
         stands,
         course,
         distance_nm,
+        altitude: leg.map(PointAltitude::stored).unwrap_or_default(),
     }
 }
 
