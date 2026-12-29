@@ -221,3 +221,61 @@ fn what_is_not_known_is_crossed_out_alone() {
     // Above the line of the gauge, where the left tank has its pointer.
     assert!(from[1].max(to[1]) < 532.7);
 }
+
+/// Where the pointers of the oil pressure and the oil temperature stand, across, with these values.
+fn oil_tips(pressure: f32, temperature: f32) -> [f32; 2] {
+    let strip = EngineStrip {
+        oil_pressure: pointer(pressure),
+        oil_temperature: pointer(temperature),
+        ..figure()
+    };
+    let all = tips(&seen(strip));
+    // Behind the round gauge and the fuel flow.
+    [all[2][0], all[3][0]]
+}
+
+/// The place across the strip at this share of a scale.
+fn across(share: f32) -> f32 {
+    13.0 + 126.5 * share
+}
+
+/// [2: EIS-063]
+#[test]
+fn the_scale_of_the_oil_pressure_and_its_red_bands_end_where_they_are_said_to() {
+    for (value, share) in [
+        (0.0, 0.0),
+        (60.0, 0.5),
+        (120.0, 1.0),
+        (-5.0, 0.0),
+        (150.0, 1.0),
+    ] {
+        let [x, _] = oil_tips(value, 171.0);
+        assert!((x - across(share)).abs() < 0.1, "{value}: {x}");
+    }
+    // The bands of this gauge stand just above its line, the second one of the straight gauges.
+    let red = areas(&seen(figure()), GAUGE_RED);
+    let of_pressure = red
+        .iter()
+        .filter(|area| area.iter().all(|[_, y]| (281.0..289.0).contains(y)));
+    let ends: Vec<_> = of_pressure.map(|area| [area[0][0], area[1][0]]).collect();
+    let [low, high] = ends[..] else {
+        panic!("{ends:?}");
+    };
+    assert!(near(low, [across(0.0), across(20.0 / 120.0)]), "{low:?}");
+    assert!(near(high, [across(115.0 / 120.0), across(1.0)]), "{high:?}");
+}
+
+/// [2: EIS-064]
+#[test]
+fn the_scale_of_the_oil_temperature_runs_between_its_two_ends() {
+    for (value, share) in [
+        (75.0, 0.0),
+        (162.5, 0.5),
+        (250.0, 1.0),
+        (60.0, 0.0),
+        (300.0, 1.0),
+    ] {
+        let [_, x] = oil_tips(73.0, value);
+        assert!((x - across(share)).abs() < 0.1, "{value}: {x}");
+    }
+}
