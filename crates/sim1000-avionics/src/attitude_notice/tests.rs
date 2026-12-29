@@ -24,6 +24,8 @@ struct Aircraft {
     said: Option<(Attitude, Duration)>,
     on_ground: Option<bool>,
     reports: Vec<(UnitKind, FaultKind)>,
+    /// The number of the unit that speaks.
+    number: u8,
 }
 
 fn is<Q: Quantity>(value: f64) -> Reading<Q> {
@@ -47,6 +49,7 @@ impl Aircraft {
             said: Some((said, Duration::ZERO)),
             on_ground: Some(true),
             reports: Vec::new(),
+            number: 1,
         }
     }
 
@@ -60,7 +63,7 @@ impl Aircraft {
         };
         let said = self
             .said
-            .map(|(said, old)| Message::measured(ago(old), UnitKind::Attitude, 1, said));
+            .map(|(said, old)| Message::measured(ago(old), UnitKind::Attitude, self.number, said));
         let airframe = Airframe {
             on_ground: self.on_ground.map_or(Reading::no_data(), Reading::told),
             ..Airframe::default()
@@ -103,11 +106,16 @@ fn a_unit_without_an_attitude_yet_aligns_and_a_lost_one_does_not() {
         Some((level, Duration::from_millis(300))),
         Some((lying(failed, failed), Duration::ZERO)),
         Some((lying(is(0.0), Reading::no_data()), Duration::ZERO)),
+        Some((lying(Reading::no_data(), is(0.0)), Duration::ZERO)),
         None,
     ] {
         aircraft.said = lost;
         assert_eq!(aircraft.tells(), None, "{lost:?}");
     }
+    // Another unit that aligns is not the one that the display goes by.
+    aircraft.said = Some((Attitude::default(), Duration::ZERO));
+    aircraft.number = 2;
+    assert_eq!(aircraft.tells(), None);
 }
 
 /// Whatever it says beside that. The scale of the attitude and the compass have the red X then.

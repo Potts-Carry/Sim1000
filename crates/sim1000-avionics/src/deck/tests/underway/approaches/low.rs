@@ -70,8 +70,9 @@ fn the_sign_flashes_and_then_stands_as_long_as_the_aircraft_is_too_low() {
     assert_eq!(flown.sign_for(10), [false, false]);
     for _ in 0..2 {
         flown.is_low_at(LOW);
-        assert_eq!(flown.sign_for(4), [true, false]);
-        flown.sign_for(1);
+        for second in 0..5 {
+            assert_eq!(flown.sign_for(1), [true, false], "{second}");
+        }
         assert_eq!(flown.sign_for(20), [true, true]);
         assert!(!flown.is_low_at(HIGH));
         assert_eq!(flown.sign_for(2), [false, false]);
