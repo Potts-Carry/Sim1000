@@ -29,6 +29,14 @@ impl FlightUnit {
             self.turn_direct(given, counted);
             return;
         }
+        if act == Act::Procedures {
+            self.turn_procedures(counted);
+            return;
+        }
+        if self.procedures.is_open() && act != Act::FlightPlan {
+            self.procedures.work(act, &mut Around::of(given, counted));
+            return;
+        }
         if self.direct.is_open() && act != Act::FlightPlan {
             self.direct.work(act, &mut Around::of(given, counted));
             return;
@@ -93,12 +101,24 @@ impl FlightUnit {
         }
     }
 
+    /// Opens the window with the procedures in the place of the others, or closes it, which is assumed for this
+    /// display.
+    fn turn_procedures(&mut self, counted: &Counted) {
+        let opens = !self.procedures.is_open() && !self.shown.is_unusual;
+        self.close_windows();
+        if opens {
+            self.transponder.release_knob();
+            self.procedures.open(&counted.plan);
+        }
+    }
+
     /// Whether one of them is open.
     const fn has_window(&self) -> bool {
         self.alerts.is_open()
             || self.references.is_open()
             || self.plan.has_cursor()
             || self.direct.is_open()
+            || self.procedures.is_open()
             || self.nearest.is_open()
     }
 
@@ -108,6 +128,7 @@ impl FlightUnit {
         self.references.close();
         self.plan.leave();
         self.direct.close();
+        self.procedures.close();
         self.nearest.close();
     }
 

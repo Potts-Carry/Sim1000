@@ -23,6 +23,7 @@ use crate::pages::{Group, Title};
 use crate::plan_list::PlanList;
 use crate::plan_view::PlanView;
 use crate::plan_work::{ACTIVE_PLAN, PlanWork};
+use crate::procedures::Procedures;
 use crate::setup_page::{self, Moment, Part};
 use crate::softkeys::Display;
 use crate::softkeys::levels::Levels;
@@ -79,6 +80,8 @@ pub struct MultiFunctionUnit {
     catalogue: catalogue_page::Work,
     /// The window for a direct course, over whichever page is open.
     direct: DirectTo,
+    /// The window with what can be done with procedures, over it too.
+    procedures: Procedures,
     /// The frequency that the crew has just loaded, and into which field, until the deck takes it.
     loaded: Option<(LoadWindow, Place)>,
     /// The page from which the crew came to those of the flight plan.
@@ -105,6 +108,7 @@ impl MultiFunctionUnit {
             view: PlanView::default(),
             catalogue: catalogue_page::Work::default(),
             direct: DirectTo::default(),
+            procedures: Procedures::default(),
             loaded: None,
             before_plan: None,
         }
@@ -169,7 +173,9 @@ impl MultiFunctionUnit {
             // On the page with a stored plan it goes by the changes of that one.
             self.plan.notice(&counted.plan);
         }
-        if self.work_load(act, now) || self.work_direct(act, given, counted, stored.as_deref_mut())
+        if self.work_load(act, now)
+            || self.work_procedures(act, given, counted)
+            || self.work_direct(act, given, counted, stored.as_deref_mut())
         {
             return Ok(());
         }
@@ -217,7 +223,7 @@ impl MultiFunctionUnit {
             Act::FlightPlan => self.turn_plan(now),
             // The deck does these for both displays.
             Act::AltimeterSetting(_) | Act::Radios(_) | Act::DisplayBackup => Ok(()),
-            Act::DirectTo => Ok(()),
+            Act::DirectTo | Act::Procedures => Ok(()),
             Act::SelectedHeading(_) | Act::PushHeading | Act::SelectHeading(_) => Ok(()),
             Act::SelectedCourse(_) | Act::PushCourse => Ok(()),
             Act::SelectAltimeter(_)
@@ -255,7 +261,7 @@ impl MultiFunctionUnit {
         let names = self.turned.map(|_| self.names()).transpose();
         self.shown.window = names.unwrap_or_default();
         let row = self.levels.row(|key| self.state(key, counted));
-        self.shown.softkeys = row.unwrap_or_default();
+        self.shown.softkeys = self.labels(row.unwrap_or_default());
         went.and(names.map(|_| ()).map_err(DeckError::from))
             .and(row.map(|_| ()).map_err(DeckError::from))
     }
@@ -303,6 +309,7 @@ impl MultiFunctionUnit {
         self.turned = None;
         self.shown.load = None;
         self.direct.close();
+        self.procedures.close();
         self.open(self.first(group)?, now)
     }
 
@@ -350,6 +357,7 @@ impl MultiFunctionUnit {
         let ground = counted.plan.whereabouts(now, readings);
         let direct = &self.direct;
         self.shown.direct = direct.window(&counted.plan, &ground, north, is_dark(now));
+        self.shown.procedures = self.procedures.window(&counted.plan);
     }
 
     /// Whether the crew has asked for the tone of the alerts in the last step.
@@ -374,6 +382,7 @@ mod catalogue;
 mod hands;
 mod keys;
 mod paging;
+mod procedures;
 mod stored_page;
 #[cfg(test)]
 mod tests;

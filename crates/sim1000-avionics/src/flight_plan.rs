@@ -27,6 +27,7 @@ pub(crate) mod held;
 mod low_altitude;
 mod ocean;
 pub(crate) mod phases;
+mod procedures;
 pub(crate) mod reckoned;
 mod scale;
 mod stored;

@@ -12,6 +12,7 @@ pub(crate) mod load_window;
 pub(crate) mod menu;
 mod named_box;
 mod nearest_page;
+mod procedures;
 mod setup_page;
 mod system_page;
 mod title;
@@ -27,6 +28,7 @@ use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_work::{PlanFault, PlanWindow};
+use sim1000_avionics::setup_page::SetupPage;
 use sim1000_avionics::waypoint::Duplicates;
 
 use crate::FaceError;
@@ -183,19 +185,7 @@ fn windows(
             question::draw(canvas, waypoint_window::ASKED, words, answers);
         })?;
     }
-    let setup = shown.setup.as_ref();
-    if let Some((page, field)) = setup.and_then(|page| Some((page, setup_page::list_field(page)?)))
-    {
-        add(&mut scenes, buffers, field, |canvas| {
-            setup_page::draw_list(canvas, page);
-        })?;
-    }
-    if let Some((page, is_yes)) = setup.and_then(|page| Some((page, page.restores?))) {
-        add(&mut scenes, buffers, setup_page::ASKED, |canvas| {
-            let answers = Some(question::two(&["OK", "Cancel"], is_yes));
-            question::draw(canvas, setup_page::ASKED, setup_page::words(page), answers);
-        })?;
-    }
+    over_setup(&mut scenes, buffers, shown.setup.as_ref())?;
     if let Some(window) = &shown.load {
         add(&mut scenes, buffers, load_window::FIELD, |canvas| {
             load_window::draw(canvas, window);
@@ -217,6 +207,11 @@ fn windows(
             direct_to::draw(canvas, window, units);
         })?;
     }
+    if let Some(window) = &shown.procedures {
+        add(&mut scenes, buffers, procedures::field(window), |canvas| {
+            procedures::draw(canvas, window);
+        })?;
+    }
     if let Some(names) = &shown.window {
         add(&mut scenes, buffers, window::field(names), |canvas| {
             window::draw(canvas, names, shown);
@@ -236,6 +231,26 @@ fn duplicates(shown: &MultiFunctionDisplay) -> Option<(&Duplicates, Placed<Ahead
     let of_page = of_page.and_then(|page| Some((page.duplicates.as_ref()?, page.way)));
     let of_trip = shown.trip.as_ref();
     of_page.or_else(|| of_trip.and_then(|page| Some((page.duplicates.as_ref()?, page.way))))
+}
+/// What stands over the pages of the settings.
+fn over_setup(
+    scenes: &mut Vec<Vec<u8>>,
+    buffers: &mut CanvasBuffers,
+    setup: Option<&SetupPage>,
+) -> Result<(), FaceError> {
+    if let Some((page, field)) = setup.and_then(|page| Some((page, setup_page::list_field(page)?)))
+    {
+        add(scenes, buffers, field, |canvas| {
+            setup_page::draw_list(canvas, page);
+        })?;
+    }
+    if let Some((page, is_yes)) = setup.and_then(|page| Some((page, page.restores?))) {
+        add(scenes, buffers, setup_page::ASKED, |canvas| {
+            let answers = Some(question::two(&["OK", "Cancel"], is_yes));
+            question::draw(canvas, setup_page::ASKED, setup_page::words(page), answers);
+        })?;
+    }
+    Ok(())
 }
 
 fn user_notice(shown: &MultiFunctionDisplay) -> Option<([String; 2], Option<question::Answers>)> {

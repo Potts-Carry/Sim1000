@@ -77,6 +77,7 @@ impl FlightUnit {
                 self.references.close();
                 self.plan.leave();
                 self.direct.close();
+                self.procedures.close();
                 self.nearest.close();
                 self.alerts.press(counted.utility.messages_mut());
             }
@@ -84,6 +85,7 @@ impl FlightUnit {
                 self.alerts.close();
                 self.plan.leave();
                 self.direct.close();
+                self.procedures.close();
                 self.nearest.close();
                 self.references.press();
             }

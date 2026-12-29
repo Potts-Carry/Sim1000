@@ -53,6 +53,7 @@ pub mod plan_comment;
 pub mod plan_list;
 pub mod plan_view;
 pub mod plan_work;
+pub mod procedures;
 pub mod radios;
 mod reach;
 mod reversion;

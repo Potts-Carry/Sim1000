@@ -125,7 +125,7 @@ fn what_is_not_confirmed_goes_with_the_page_and_the_rest_stays() {
     planner.work(&[MANUAL, Act::PushFms, Act::LargeFms(3)]);
     planner.number("140");
     planner.work(&[Act::Enter]);
-    for leave in [Act::Menu, Act::DirectTo] {
+    for leave in [Act::Menu, Act::DirectTo, Act::Procedures] {
         planner.number("100");
         planner.work(&[leave]);
         planner.work(&[Act::Clear, Act::ClearReleased]);

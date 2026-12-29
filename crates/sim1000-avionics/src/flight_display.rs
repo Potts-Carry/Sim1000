@@ -28,6 +28,7 @@ use crate::navigation_source::Course;
 use crate::navigation_status::NavigationStatus;
 use crate::nearest_window::{AirportWindow, NearestWindow};
 use crate::plan_list::PlanList;
+use crate::procedures::ProceduresWindow;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::selected_altitude::SelectedAltitude;
 use crate::setup::{QfeMode, TimeFormat, Units};
@@ -122,6 +123,8 @@ pub enum Window {
     Plan(PlanList<PLAN_LINES>),
     /// The waypoint that the crew chooses to fly to direct.
     Direct(DirectWindow),
+    /// What can be done with procedures.
+    Procedures(ProceduresWindow),
     /// The nearest airports.
     Nearest(NearestWindow),
     /// What there is to know of one of them.

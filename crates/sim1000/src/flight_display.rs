@@ -20,6 +20,7 @@ mod missing;
 mod navigation_status;
 mod nearest_airports;
 mod plan_window;
+mod procedures;
 mod references;
 mod speeds;
 mod tape;
@@ -179,6 +180,7 @@ fn lower_right(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
         Some(Window::References(window)) => references::draw(canvas, shown, window),
         Some(Window::Plan(plan)) => plan_window::draw(canvas, plan, shown.units),
         Some(Window::Direct(window)) => direct_to::draw(canvas, window, shown.units),
+        Some(Window::Procedures(window)) => procedures::draw(canvas, window),
         Some(Window::Nearest(window)) => nearest_airports::draw(canvas, window, shown.units.north),
         Some(Window::Airport(window)) => {
             nearest_airports::airport(canvas, window, shown.units.position)

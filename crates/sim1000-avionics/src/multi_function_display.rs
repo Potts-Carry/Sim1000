@@ -15,6 +15,7 @@ use crate::nearest_page::NearestPage;
 use crate::pages::Group;
 use crate::plan_list::PlanList;
 use crate::plan_view::Columns;
+use crate::procedures::ProceduresWindow;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::setup::{DataBar, Units};
 use crate::setup_page::SetupPage;
@@ -82,6 +83,8 @@ pub struct MultiFunctionDisplay {
     pub load: Option<LoadWindow>,
     /// The window over the page in which a waypoint is chosen to fly to direct, for as long as it is open.
     pub direct: Option<DirectWindow>,
+    /// The window over the page with what can be done with procedures, for as long as it is open.
+    pub procedures: Option<ProceduresWindow>,
     /// The page menu, for as long as it is open.
     pub menu: Option<Menu>,
     /// The labels of the softkeys.
@@ -114,6 +117,7 @@ impl Default for MultiFunctionDisplay {
             units: Units::default(),
             load: None,
             direct: None,
+            procedures: None,
             menu: None,
             softkeys: Row::default(),
         }

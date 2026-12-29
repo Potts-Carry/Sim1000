@@ -22,6 +22,8 @@ mod place;
 mod placed;
 mod plan_list;
 mod plan_window;
+mod procedure_name;
+mod procedures;
 mod question;
 mod radios;
 mod screen;

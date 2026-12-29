@@ -29,6 +29,7 @@ use crate::navigation_status::NavigationStatus;
 use crate::nearest_window::NearestAirports;
 use crate::plan_list::PlanList;
 use crate::plan_work::PlanWork;
+use crate::procedures::Procedures;
 use crate::softkeys::levels::Levels;
 use crate::softkeys::{Display, NORMAL, REVERSION, SoftkeysError};
 use crate::speed_references::References;
@@ -96,6 +97,8 @@ pub enum Act {
     FlightPlan,
     /// Presses the key for the direct course to a waypoint.
     DirectTo,
+    /// Presses the key for the procedures.
+    Procedures,
     /// Works the knobs and the transfer keys of the radios.
     Radios(tuning::Hand),
     /// Presses the button for the displays on the audio panel, which is on neither bezel. It begins the reversion
@@ -120,6 +123,7 @@ pub struct FlightUnit {
     /// What the crew does with the flight plan. Its cursor is on for as long as its window is open.
     plan: PlanWork,
     direct: DirectTo,
+    procedures: Procedures,
     nearest: NearestAirports,
     /// The frequency that the crew takes over from a window.
     taken: Option<u32>,
@@ -138,6 +142,7 @@ impl FlightUnit {
             alerts: Alerts::default(),
             plan: PlanWork::default(),
             direct: DirectTo::default(),
+            procedures: Procedures::default(),
             nearest: NearestAirports::default(),
             taken: None,
             references: References::default(),
@@ -223,7 +228,7 @@ impl FlightUnit {
             Act::LargeFms(_) | Act::SmallFms(_) | Act::PushFms => {
                 self.work_window(act, given, counted);
             }
-            Act::Enter | Act::Clear | Act::FlightPlan | Act::DirectTo => {
+            Act::Enter | Act::Clear | Act::FlightPlan | Act::DirectTo | Act::Procedures => {
                 self.work_window(act, given, counted);
             }
             Act::Menu if self.direct.is_open() => self.work_window(act, given, counted),
@@ -309,6 +314,8 @@ impl FlightUnit {
         let direct = &self.direct;
         let direct = direct.window(&counted.plan, &ground, north, is_dark(now));
         self.shown.window = direct.map(Window::Direct).or(self.shown.window);
+        let procedures = self.procedures.window(&counted.plan);
+        self.shown.window = procedures.map(Window::Procedures).or(self.shown.window);
         if let Some(nearest) = self.nearest.follow(given, counted) {
             self.shown.window = Some(nearest);
         }
