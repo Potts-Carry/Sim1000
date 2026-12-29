@@ -206,6 +206,8 @@ fn list_place(key: &Key<'_>) -> &'static str {
 }
 
 /// The whole list stands in one requirement, so a key that wrongly has a bar is seen there too.
+///
+/// [2: SYS-433]
 #[test]
 fn the_keys_with_a_bar_are_those_of_the_requirement() {
     let (table, words) = (rows(), Words::read());

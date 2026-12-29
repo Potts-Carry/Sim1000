@@ -16,6 +16,8 @@ use crate::pages::pages;
 use crate::softkeys::levels::{LEVEL_TIME, Look};
 
 mod cursor;
+mod engine_keys;
+mod groups;
 
 const SECOND: Duration = Duration::from_secs(1);
 
@@ -236,7 +238,7 @@ fn only_a_press_changes_the_page_of_the_strip() {
     assert_eq!(page(&tried), StripPage::Engine);
 }
 
-/// [2: EIS-028, EIS-029, EIS-030] [2: EIS-044, EIS-048 normal]
+/// [2: EIS-028, EIS-029, EIS-030] [2: EIS-044, EIS-048 normal] [2: SYS-216, SYS-217]
 #[test]
 fn the_keys_for_leaning_select_a_cylinder_and_turn_the_assistance() {
     let mut tried = Tried::new();
