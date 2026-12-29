@@ -6,9 +6,11 @@
 //! #fig-2-15, to about half a unit.
 
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Text, pt};
+use sim1000_avionics::altitude_entry::CrossingAltitude;
 use sim1000_avionics::flight_display::{FlightDisplay, HeightUnit};
 
 use crate::colours::{BOX, MAGENTA};
+use crate::plan_list::altitude::written;
 
 /// The box, and the middle of its figures.
 pub(super) const FIELD: Rect = Rect::new(808.8, 83.0, 67.7, 22.5);
@@ -21,15 +23,18 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
     let Some(path) = shown.navigation.way_down.filter(|_| !shown.is_unusual) else {
         return;
     };
-    // Basis of meters: assumed.
-    let height = match shown.height_unit {
-        HeightUnit::Feet => path.target_ft,
-        HeightUnit::Meters => path.target_ft / FEET_PER_METER,
+    // Basis of meters: assumed, and so is that a flight level stands as the crew has entered it.
+    let height = match (path.target, shown.height_unit) {
+        (CrossingAltitude::Feet(ft), HeightUnit::Meters) => {
+            CrossingAltitude::Feet(ft / FEET_PER_METER)
+        }
+        (target, _) => target,
     };
+    let (height, _) = written(height);
     canvas.layer(LayerId::Annunciation);
     canvas.rounded(FIELD, 4.0, Some(BOX), None);
     let [x, y] = FIGURES_AT;
-    canvas.text(pt(x, y), FIGURES, &format!("{height:.0}"));
+    canvas.text(pt(x, y), FIGURES, &height);
 }
 
 #[cfg(test)]

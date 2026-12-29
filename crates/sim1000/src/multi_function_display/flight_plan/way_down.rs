@@ -12,6 +12,7 @@ use super::super::named_box;
 use super::super::trip_page::enroute;
 use super::{BOX, COLUMN, NAME_X, VALUE};
 use crate::colours::{CYAN, WHITE};
+use crate::plan_list::altitude::written;
 use crate::procedure_loading;
 
 const PROFILE: Rect = Rect::new(BOX.x, 513.7, BOX.w, 101.7);
@@ -53,16 +54,16 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, way: &VerticalProfile) {
         canvas.text(pt(x, y), COLUMN.left(), label);
     }
     let [name_end, altitude_x, time_end] = TARGET;
-    let (name, altitude) = way.target.map_or_else(
-        || (NO_NAME.to_owned(), NO_FIGURE.to_owned()),
-        |(name, ft)| (procedure_loading::leg(&name).0, format!("{ft:.0}")),
+    let (name, (altitude, unit)) = way.target.map_or_else(
+        || (NO_NAME.to_owned(), (NO_FIGURE.to_owned(), "FT")),
+        |(name, altitude)| (procedure_loading::leg(&name).0, written(altitude)),
     );
     canvas.text(pt(name_end, first), VALUE.right(), &name);
     figures(
         canvas,
         [altitude_x, first],
         Align::Left,
-        (&altitude, "FT", WHITE),
+        (&altitude, unit, WHITE),
     );
     let time = time.map_or_else(|| NO_TIME.to_owned(), |time| enroute(Some(time)));
     canvas.text(pt(time_end, first), VALUE.right(), &time);

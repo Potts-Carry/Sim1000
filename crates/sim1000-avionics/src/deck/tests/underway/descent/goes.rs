@@ -27,7 +27,7 @@ fn the_crew_does_not_want_it() {
     flight.deck.counted.vertical.turn(false);
     assert!(is_gone(&mut flight));
     flight.deck.counted.vertical.turn(true);
-    assert_eq!(flight.told().path.unwrap().target_ft, 3_000.0);
+    assert_eq!(flight.told().path.unwrap().target, Feet(3_000.0));
     // Cancelled before, the voice is silent too.
     let mut flight = down();
     flight.deck.counted.vertical.turn(false);
@@ -92,7 +92,7 @@ fn an_altitude_that_cannot_be_reached_stands_alone() {
     let mut flight = down();
     let told = flight.told_at(2.0, 10_000.0);
     let path = told.path.unwrap();
-    assert_eq!((path.target_ft, path.line), (3_000.0, None));
+    assert_eq!((path.target, path.line), (Feet(3_000.0), None));
     assert_eq!((told.is_soon, told.says), (false, None));
 }
 
@@ -169,7 +169,7 @@ fn in_reversion_only_a_direct_course_leads_down() {
         ..Direct::default()
     };
     plan.command_at(&PlanCommand::DirectTo { leg, direct }, here);
-    assert_eq!(flight.told().path.unwrap().target_ft, 3_000.0);
+    assert_eq!(flight.told().path.unwrap().target, Feet(3_000.0));
 }
 
 /// [2: VNV-095]

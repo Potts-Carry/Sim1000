@@ -56,7 +56,10 @@ impl Flight {
     /// The altitude that is led down to, from so near that a descent has begun.
     fn target(&mut self) -> Option<f64> {
         self.at = Some(LatLon::new(0.3, 0.0));
-        self.told().path.map(|path| path.target_ft)
+        self.told().path.map(|path| match path.target {
+            Feet(ft) => ft,
+            CrossingAltitude::Level(level) => panic!("flight level {level}"),
+        })
     }
 }
 

@@ -6,7 +6,9 @@ use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::leg_name::{LegEnd, LegName};
 use sim1000_avionics::plan_comment::{CommentEntry, PlanComment};
-use sim1000_avionics::plan_list::{ActiveLines, Line, ListCursor, NameCursor, Point, Stands};
+use sim1000_avionics::plan_list::{
+    ActiveLines, CursorOn, Line, ListCursor, NameCursor, Point, Stands,
+};
 use sim1000_avionics::stored_plans::PlanName;
 use sim1000_avionics::vertical_navigation::PointAltitude;
 
@@ -289,7 +291,11 @@ fn the_thumb_goes_from_the_upper_to_the_lower_end_of_the_bar() {
 #[test]
 fn the_cursor_lights_a_name_and_a_triangle_says_what_comes_above_it() {
     let look = |line, is_dark| {
-        let cursor = Some(ListCursor { line, is_dark });
+        let cursor = Some(ListCursor {
+            line,
+            on: CursorOn::Name,
+            is_dark,
+        });
         told(PlanList {
             cursor,
             ..like_the_figure()

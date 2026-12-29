@@ -12,7 +12,7 @@ use crate::deck::{DeckError, Given};
 use crate::engine_strip::Counted;
 use crate::load_frequency::{LoadWindow, Place};
 use crate::menu::Menu;
-use crate::plan_work::{ACTIVE_PLAN, PlanOption};
+use crate::plan_work::{ACTIVE_PLAN, PlanOption, Stops};
 use crate::setup_page::{Part, RESTORE};
 use crate::stored_plans::StoredPlans;
 use crate::unit::Act;
@@ -242,7 +242,8 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             _ if self.plan.is_working() && self.shown.menu.is_none() => {
-                self.plan.large(clicks, &Around::of(given, counted));
+                self.plan
+                    .large(clicks, &Around::of(given, counted), Stops::Altitudes);
                 Ok(())
             }
             _ => self.turn(clicks, given.now, Self::go_to_group),

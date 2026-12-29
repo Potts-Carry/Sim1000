@@ -96,7 +96,7 @@ fn an_altitude_that_cannot_be_reached_is_told_whether_there_is_another_or_not() 
         }
         let _near = flight.told_at(2.0, 10_000.0);
         assert_eq!(flight.told_after(2 * SETTLED), [About::AltitudeOutOfReach]);
-        let target = flight.told().path.map(|path| path.target_ft);
-        assert_eq!(target, next.is_none().then_some(3_000.0));
+        let target = flight.told().path.map(|path| path.target);
+        assert_eq!(target, next.is_none().then_some(Feet(3_000.0)));
     }
 }

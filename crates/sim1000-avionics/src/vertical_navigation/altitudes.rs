@@ -8,7 +8,8 @@ use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 use avionics_plan::{AtEnd, CrewAltitude, Part, Plan, PlanLeg, Profile, Progress};
 
-use super::{designated_ft, is_behind_final};
+use super::{designated, is_behind_final};
+use crate::altitude_entry::CrossingAltitude;
 use crate::engine_strip::Counted;
 use crate::flight_plan::{LEGS, Navigation};
 use crate::multi_function_display::PLAN_LINES;
@@ -27,8 +28,8 @@ pub enum PointAltitude {
     },
     /// The way down leads to this one.
     Counts {
-        /// Feet above the sea.
-        ft: f64,
+        /// So high.
+        altitude: CrossingAltitude,
         /// The crew has given it, and the database has none or another one.
         is_own: bool,
         /// It cannot be flown: the one before it is lower, or too close.
@@ -61,7 +62,7 @@ pub(super) struct Altitudes<'a> {
 
 /// Whether the crew can give the end of this leg an altitude that the way down can lead to. It has to be a point that
 /// is ahead, and what comes behind the final fix belongs to the path of the approach.
-pub(super) fn is_open(navigation: &Navigation, place: usize) -> bool {
+pub(crate) fn is_open(navigation: &Navigation, place: usize) -> bool {
     let plan = navigation.plan();
     let is_ahead = !matches!(navigation.progress(place), Some(Progress::Behind));
     let leg = plan.legs().get(place).filter(|_| is_ahead && place > 0);
@@ -109,12 +110,11 @@ impl Altitudes<'_> {
             .profile
             .as_ref()
             .and_then(|profile| profile.ends().nth(place));
-        if let Some(ft) = designated_ft(plan, leg) {
-            let published = leg.leg().altitude.map(AltitudeLimit::named_ft);
-            let is_given = matches!(leg.crew_altitude(), CrewAltitude::Own(_));
+        if let Some(altitude) = designated(plan, leg) {
+            let published = CrossingAltitude::of(CrewAltitude::Published, leg.leg().altitude);
             return PointAltitude::Counts {
-                ft,
-                is_own: is_given && published != Some(ft),
+                altitude,
+                is_own: published != Some(altitude),
                 is_barred: matches!(end, Some(AtEnd::Unfit { .. })),
             };
         }

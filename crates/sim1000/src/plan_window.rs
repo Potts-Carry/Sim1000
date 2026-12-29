@@ -215,46 +215,10 @@ fn words(window: &PlanWindow) -> Option<([String; 2], Option<Answers>)> {
     let says = |words: [&str; 2]| (words.map(str::to_owned), None);
     Some(match window {
         PlanWindow::Entry { .. } | PlanWindow::Duplicates { .. } => return None,
-        PlanWindow::Question { what, is_yes } => match what {
-            PlanQuestion::Make(ident) => (
-                [
-                    format!("{} does not exist.", ident.as_str()),
-                    "Create User Waypoint?".to_owned(),
-                ],
-                Some(two(&["Yes", "No"], *is_yes)),
-            ),
-            PlanQuestion::Remove(ident) => (
-                [format!("Remove {}?", ident.as_str()), String::new()],
-                Some(two(&["OK", "Cancel"], *is_yes)),
-            ),
-            // The guide has the answers only. That the option stands over them is assumed.
-            PlanQuestion::Chosen(PlanOption::Activate(_)) => (
-                ["Activate Leg".to_owned(), String::new()],
-                Some(two(&["Activate?", "Cancel"], *is_yes)),
-            ),
-            PlanQuestion::Chosen(PlanOption::Invert) => (
-                ["Invert active flight plan?".to_owned(), String::new()],
-                Some(two(&["OK", "Cancel"], *is_yes)),
-            ),
-            PlanQuestion::Chosen(PlanOption::Delete) => (
-                ["Delete all waypoints in", "flight plan?"].map(str::to_owned),
-                Some(two(&["OK", "Cancel"], *is_yes)),
-            ),
-            // The guide has the answers only. The words are assumed after those of the menu.
-            PlanQuestion::Chosen(PlanOption::Store) => (
-                ["Store flight plan?".to_owned(), String::new()],
-                Some(two(&["OK", "Cancel"], *is_yes)),
-            ),
-            // The guide says that it names the procedure. The words are assumed after those for an airway:
-            // 02177-03b#s5-5-removing-an-entire-airway-from-a-flight-plan.
-            PlanQuestion::Chosen(PlanOption::Remove(procedure)) => (
-                [
-                    format!("Remove {}", procedure_name::whole(procedure).in_one_size()),
-                    "from flight plan?".to_owned(),
-                ],
-                Some(two(&["OK", "Cancel"], *is_yes)),
-            ),
-        },
+        PlanWindow::Question { what, is_yes } => {
+            let (words, answers) = asked(what, *is_yes);
+            (words, Some(answers))
+        }
         PlanWindow::Fault(PlanFault::Full) => {
             says(["Flight plan is full.", "Remove unnecessary waypoints."])
         }
@@ -282,6 +246,63 @@ fn words(window: &PlanWindow) -> Option<([String; 2], Option<Answers>)> {
         PlanWindow::Modified => says(["Flight Plan Modified By Other User", ""]),
         PlanWindow::Fault(PlanFault::Invalid) => says(["Invalid flight plan modification", ""]),
     })
+}
+
+/// The words of a question, and its answers with one of them highlighted.
+fn asked(what: &PlanQuestion, is_yes: bool) -> ([String; 2], Answers) {
+    match what {
+        PlanQuestion::Make(ident) => (
+            [
+                format!("{} does not exist.", ident.as_str()),
+                "Create User Waypoint?".to_owned(),
+            ],
+            two(&["Yes", "No"], is_yes),
+        ),
+        PlanQuestion::Remove(ident) => (
+            [format!("Remove {}?", ident.as_str()), String::new()],
+            two(&["OK", "Cancel"], is_yes),
+        ),
+        PlanQuestion::RemoveAltitude { published_ft: None } => (
+            ["Remove VNV altitude?".to_owned(), String::new()],
+            two(&["OK", "Cancel"], is_yes),
+        ),
+        PlanQuestion::RemoveAltitude {
+            published_ft: Some(ft),
+        } => (
+            [
+                "Remove or Revert to published".to_owned(),
+                format!("VNV altitude of {ft:.0}FT?"),
+            ],
+            two(&["OK", "Revert"], is_yes),
+        ),
+        // The guide has the answers only. That the option stands over them is assumed.
+        PlanQuestion::Chosen(PlanOption::Activate(_)) => (
+            ["Activate Leg".to_owned(), String::new()],
+            two(&["Activate?", "Cancel"], is_yes),
+        ),
+        PlanQuestion::Chosen(PlanOption::Invert) => (
+            ["Invert active flight plan?".to_owned(), String::new()],
+            two(&["OK", "Cancel"], is_yes),
+        ),
+        PlanQuestion::Chosen(PlanOption::Delete) => (
+            ["Delete all waypoints in", "flight plan?"].map(str::to_owned),
+            two(&["OK", "Cancel"], is_yes),
+        ),
+        // The guide has the answers only. The words are assumed after those of the menu.
+        PlanQuestion::Chosen(PlanOption::Store) => (
+            ["Store flight plan?".to_owned(), String::new()],
+            two(&["OK", "Cancel"], is_yes),
+        ),
+        // The guide says that it names the procedure. The words are assumed after those for an airway:
+        // 02177-03b#s5-5-removing-an-entire-airway-from-a-flight-plan.
+        PlanQuestion::Chosen(PlanOption::Remove(procedure)) => (
+            [
+                format!("Remove {}", procedure_name::whole(procedure).in_one_size()),
+                "from flight plan?".to_owned(),
+            ],
+            two(&["OK", "Cancel"], is_yes),
+        ),
+    }
 }
 
 #[cfg(test)]

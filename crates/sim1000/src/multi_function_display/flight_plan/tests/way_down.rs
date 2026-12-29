@@ -5,10 +5,12 @@
 use core::time::Duration;
 
 use avionics_base::navdata::AltitudeLimit;
+use sim1000_avionics::altitude_entry::{AltitudeEntry, CountedFrom, CrossingAltitude};
 use sim1000_avionics::vertical_navigation::{PointAltitude, Until, VerticalProfile};
 
 use super::*;
 use crate::colours::{PENCIL, PENCIL_RING};
+use crate::entry::LIT;
 use crate::seen::lines;
 
 /// The page with this altitude beside one point, or with this box.
@@ -65,7 +67,7 @@ fn lines_say_how_the_published_altitude_is_meant() {
 #[test]
 fn an_altitude_that_counts_is_cyan_and_has_no_line() {
     let counts = |is_own, is_barred| PointAltitude::Counts {
-        ft: 8_100.0,
+        altitude: CrossingAltitude::Feet(8_100.0),
         is_own,
         is_barred,
     };
@@ -94,6 +96,104 @@ fn an_altitude_that_counts_is_cyan_and_has_no_line() {
             .iter()
             .all(|colour| figures(&blank, *colour).is_empty())
     );
+}
+
+/// The page with the cursor on the altitude of its one point.
+fn under_the_cursor(
+    altitude: PointAltitude,
+    entry: Option<AltitudeEntry>,
+    is_dark: bool,
+) -> Vec<Seen> {
+    let mut lines = [None; PLAN_LINES];
+    lines[0] = point("FALUR", Stands::Ahead, Some(8), Some(1.0));
+    if let Some(Line::Point(point)) = &mut lines[0] {
+        point.altitude = altitude;
+    }
+    let cursor = Some(ListCursor {
+        line: 0,
+        on: CursorOn::Altitude(entry),
+        is_dark,
+    });
+    let plan = PlanList {
+        cursor,
+        ..list(lines, 1, None)
+    };
+    drawn(plan, None)
+}
+
+/// The name keeps its colour, and no triangle says that a waypoint is put in before it.
+///
+/// [2: VNV-006 normal]
+#[test]
+fn an_altitude_under_the_cursor_is_dark_on_its_colour() {
+    let counts = PointAltitude::Counts {
+        altitude: CrossingAltitude::Level(80),
+        is_own: false,
+        is_barred: false,
+    };
+    let published = PointAltitude::Published(AltitudeLimit::At(5_000.0));
+    for (altitude, colour, told) in [
+        (counts, CYAN, &["FL080"][..]),
+        (
+            PointAltitude::Room { is_open: true },
+            CYAN,
+            &["_____", "FT"],
+        ),
+        (published, WHITE, &["5000", "FT"]),
+    ] {
+        for (is_dark, ink) in [(false, BLACK), (true, colour)] {
+            let seen = under_the_cursor(altitude, None, is_dark);
+            assert_eq!(figures(&seen, ink), told, "{altitude:?}");
+            let grounds = areas(&seen, colour).into_iter();
+            let is_there = |corners: &Vec<[f32; 2]>| {
+                corners.iter().all(|[x, _]| *x > PLACES.distance)
+                    && corners
+                        .iter()
+                        .any(|[_, y]| (y - PLACES.first).abs() == LIT / 2.0)
+            };
+            let count = grounds.filter(is_there).count();
+            assert_eq!(count, usize::from(!is_dark));
+            assert!(!is_dark || !figures(&seen, BLACK).contains(&told[0].to_owned()));
+        }
+    }
+}
+
+/// [2: VNV-013 normal]
+/// [2: VNV-025 normal]
+/// [2: VNV-026 normal]
+#[test]
+fn what_is_entered_stands_in_the_place_of_the_altitude() {
+    let feet = AltitudeEntry::of(Some(CrossingAltitude::Feet(3_000.0)));
+    let level = AltitudeEntry::of(Some(CrossingAltitude::Level(180)));
+    let further = |mut entry: AltitudeEntry, places| {
+        entry.go(places);
+        entry
+    };
+    for (entry, cyan, black) in [
+        (feet, "FT0003", "0"),
+        (further(feet, 1), "FT0000", "3"),
+        (level, "081", "FL"),
+        (further(level, 2), "01FL", "8"),
+        (AltitudeEntry::From(1_500, CountedFrom::Sea), "1500", "MSL"),
+        (
+            AltitudeEntry::From(1_500, CountedFrom::Field),
+            "1500",
+            "AGL",
+        ),
+    ] {
+        // What stood there does not shine through.
+        let below = PointAltitude::Published(AltitudeLimit::At(7_000.0));
+        let seen = under_the_cursor(below, Some(entry), false);
+        assert_eq!(figures(&seen, CYAN).concat(), cyan, "{entry:?}");
+        assert_eq!(figures(&seen, BLACK), [black], "{entry:?}");
+        assert!(!figures(&seen, WHITE).contains(&"7000".to_owned()));
+        let dark = under_the_cursor(below, Some(entry), true);
+        assert_eq!(figures(&dark, BLACK), [""; 0]);
+        assert_eq!(
+            figures(&dark, CYAN).concat().len(),
+            cyan.len() + black.len()
+        );
+    }
 }
 
 /// What stands in the box: the words of this colour below the list.
@@ -138,7 +238,7 @@ fn the_box_has_dashes_until_there_is_a_way_down() {
         ..LegName::default()
     };
     let far = VerticalProfile {
-        target: Some((name, 8_100.0)),
+        target: Some((name, CrossingAltitude::Feet(8_100.0))),
         until: Until::Top(Some(Duration::from_secs(4 * 3_600 + 8 * 60))),
         path_fpm: Some(-743.6),
         angle_deg: Some(-3.0),

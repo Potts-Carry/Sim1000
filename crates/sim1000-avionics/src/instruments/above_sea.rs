@@ -71,7 +71,25 @@ impl Reference {
     }
 }
 
+/// What turns an altitude by the standard pressure into one above the sea as the altimeter shows it.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(crate) struct Sea(Option<By>);
+
+impl Sea {
+    /// So high the altimeter shows this pressure altitude, in feet above the sea. None before anything is set.
+    pub(crate) fn above(self, pressure_ft: f64) -> Option<f64> {
+        let by = self.0?;
+        let altitude = laws::altitude(Feet(pressure_ft), by.setting)?;
+        Some(altitude.0 + f64::from(by.zero_ft))
+    }
+}
+
 impl Counted {
+    /// By what a flight level is told in feet now, the same as for the altitude.
+    pub(crate) const fn sea(&self) -> Sea {
+        Sea(self.instruments.reference.counts)
+    }
+
     /// What the altimeter is set to.
     fn set_by(&self) -> By {
         let setting = self.instruments.altimeter.setting();

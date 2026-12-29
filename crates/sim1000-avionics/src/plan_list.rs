@@ -14,6 +14,7 @@ use avionics_base::time::Time;
 use avionics_plan::{Here, LoadedProcedure, Part, Plan, PlanLeg, Progress};
 use avionics_systems::selected::SelectedHeading;
 
+use crate::altitude_entry::AltitudeEntry;
 use crate::dead_reckoning::Placed;
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_plan::{FlightPlan, LEGS, Navigation, Variation};
@@ -125,8 +126,19 @@ pub struct NameCursor {
 pub struct ListCursor {
     /// Its line, counted from the first of the list. What is entered comes above it.
     pub line: usize,
+    /// On what of the line it stands.
+    pub on: CursorOn,
     /// It is in the dark half of its flashing.
     pub is_dark: bool,
+}
+
+/// On what of a line the cursor stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CursorOn {
+    /// What it is called.
+    Name,
+    /// The altitude, or what is being entered in the place of that.
+    Altitude(Option<AltitudeEntry>),
 }
 
 /// The kinds of procedures in the order in which they are flown.
@@ -285,11 +297,19 @@ impl<const LINES: usize> PlanList<LINES> {
             is_dark,
         });
         let with_north = ground.map(|ground| (ground.here(), ground.east.valid()));
+        let mut list = Self::of(plan, north, here, cursor, is_dark);
+        if let Some(ListCursor {
+            on: CursorOn::Altitude(entry),
+            ..
+        }) = &mut list.cursor
+        {
+            *entry = work.altitude();
+        }
         Self {
             window: work.window(with_north, is_dark),
             menu: work.menu(),
             on_name,
-            ..Self::of(plan, north, here, cursor, is_dark)
+            ..list
         }
     }
 
@@ -324,9 +344,14 @@ impl<const LINES: usize> PlanList<LINES> {
         let half = LINES.saturating_sub(1) / 2;
         let above = active.map_or(0, |active| active.to.saturating_sub(half));
         let above = above.min(all.saturating_sub(LINES));
-        let is_there = |kind: Kind| cursor.is_some() && spot(navigation, kind) == cursor;
+        let name = cursor.map(Spot::at_name);
+        let is_there = |kind: Kind| name.is_some() && spot(navigation, kind) == name;
         let line = kinds(navigation).position(is_there);
-        let cursor = line.map(|line| ListCursor { line, is_dark });
+        let on = match cursor {
+            Some(Spot::Altitude(_)) => CursorOn::Altitude(None),
+            _ => CursorOn::Name,
+        };
+        let cursor = line.map(|line| ListCursor { line, on, is_dark });
         let above = line.map_or(above, |line| {
             // With the last line on which it can stand those below come too, as nothing else would show them.
             let mut below = kinds(navigation).skip(line.saturating_add(1));

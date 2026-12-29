@@ -89,7 +89,7 @@ impl Tried {
     }
 
     fn large(&mut self, clicks: i8) {
-        self.with(|work, around| work.large(clicks, around));
+        self.with(|work, around| work.large(clicks, around, Stops::Names));
     }
 
     fn small(&mut self, clicks: i8) {
@@ -112,6 +112,12 @@ impl Tried {
         self.enter();
     }
 
+    fn name_of(&self, id: LegId) -> String {
+        let mut legs = self.plan.navigation().plan().legs().iter();
+        let leg = legs.find(|leg| leg.id() == id).unwrap();
+        String::from(leg.ends_at().unwrap().ident.as_str())
+    }
+
     /// Where the cursor stands, by name.
     fn at(&self) -> String {
         match self.work.spot(self.plan.navigation()) {
@@ -119,11 +125,8 @@ impl Tried {
             Some(Spot::Room) => String::from("room"),
             Some(Spot::Comment) => String::from("name"),
             Some(Spot::Procedure(kind)) => std::format!("{kind:?}"),
-            Some(Spot::Leg(id)) => {
-                let mut legs = self.plan.navigation().plan().legs().iter();
-                let leg = legs.find(|leg| leg.id() == id).unwrap();
-                String::from(leg.ends_at().unwrap().ident.as_str())
-            }
+            Some(Spot::Leg(id)) => self.name_of(id),
+            Some(Spot::Altitude(id)) => std::format!("altitude of {}", self.name_of(id)),
         }
     }
 

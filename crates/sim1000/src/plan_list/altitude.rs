@@ -7,9 +7,11 @@
 
 use avionics_base::navdata::AltitudeLimit;
 use sim_glass::{Align, Canvas, Point, Rect, Rgba8, Text, pt};
+use sim1000_avionics::altitude_entry::{AltitudeEntry, CountedFrom, CrossingAltitude};
 use sim1000_avionics::vertical_navigation::PointAltitude;
 
-use crate::colours::{CYAN, PENCIL, PENCIL_RING, WHITE};
+use crate::colours::{BLACK, CYAN, PENCIL, PENCIL_RING, WHITE};
+use crate::entry::{self, LIT};
 
 /// What stands for an altitude that is not there.
 const ROOM: &str = "_____";
@@ -31,23 +33,48 @@ const PARTS: [(f32, f32, Rgba8); 4] = [
     (1.0, 1.0, PENCIL),
 ];
 
-/// Draws it with its right end at `end`, in letters for the figures and for the unit.
+/// The figures of an altitude with the letters before them, and its unit.
+pub(crate) fn written(altitude: CrossingAltitude) -> (String, &'static str) {
+    match altitude {
+        CrossingAltitude::Feet(ft) => (format!("{ft:.0}"), "FT"),
+        CrossingAltitude::Level(level) => (format!("FL{level:03}"), ""),
+    }
+}
+
+/// Draws it with its right end at `end`, in letters for the figures and for the unit. Under the cursor it is dark on
+/// its colour, as a name is.
 pub(super) fn draw(
     canvas: &mut Canvas<'_>,
     end: Point,
     letters: [Text; 2],
     altitude: PointAltitude,
+    is_lit: bool,
 ) {
-    let (figures, colour) = match altitude {
+    let feet = |ft: f64| written(CrossingAltitude::Feet(ft));
+    let ((figures, unit), colour) = match altitude {
         PointAltitude::Blank => return,
-        PointAltitude::Room { is_open } => (ROOM.to_owned(), if is_open { CYAN } else { WHITE }),
-        PointAltitude::Counts { ft, .. } => (format!("{ft:.0}"), CYAN),
-        PointAltitude::Published(limit) => (format!("{:.0}", lowest(limit)), WHITE),
-        PointAltitude::Expected(ft) => (format!("{:.0}", (ft / 10.0).round() * 10.0), WHITE),
+        PointAltitude::Room { is_open } => {
+            ((ROOM.to_owned(), "FT"), if is_open { CYAN } else { WHITE })
+        }
+        PointAltitude::Counts { altitude, .. } => (written(altitude), CYAN),
+        PointAltitude::Published(limit) => (feet(lowest(limit)), WHITE),
+        PointAltitude::Expected(ft) => (feet((ft / 10.0).round() * 10.0), WHITE),
     };
-    let [figure, unit] = letters.map(|text| text.coloured(colour));
-    canvas.runs(end, Align::Right, &[(figure, &figures), (unit, "FT")]);
-    let wide = canvas.width(figure, &figures) + canvas.width(unit, "FT");
+    let [figure, small] = letters;
+    let wide = canvas.width(figure, &figures) + canvas.width(small, unit);
+    if is_lit {
+        let ground = Rect::new(end.x - wide - 2.0, end.y - LIT / 2.0, wide + 4.0, LIT);
+        canvas.fill(ground, colour);
+    }
+    let ink = if is_lit { BLACK } else { colour };
+    canvas.runs(
+        end,
+        Align::Right,
+        &[
+            (figure.coloured(ink), &figures),
+            (small.coloured(ink), unit),
+        ],
+    );
     match altitude {
         PointAltitude::Published(limit) => {
             let (above, below) = match limit {
@@ -76,6 +103,59 @@ pub(super) fn draw(
         }
         _ => {}
     }
+}
+
+/// Draws what is being entered in its place. The figure, the letters or the word at the cursor are dark on cyan,
+/// unless the cursor `is_dark`. How that looks is assumed, as no figure shows it.
+pub(super) fn entered(
+    canvas: &mut Canvas<'_>,
+    end: Point,
+    letters: [Text; 2],
+    entry: &AltitudeEntry,
+    is_dark: bool,
+) {
+    let [figure, unit] = letters;
+    match entry {
+        AltitudeEntry::Feet(figures) => {
+            let left = word(canvas, end, unit, "FT", false);
+            entry::draw_number(
+                canvas,
+                [left, end.y],
+                (figure, LIT),
+                (figures, is_dark),
+                None,
+            );
+        }
+        AltitudeEntry::Level {
+            figures,
+            is_on_letters,
+        } => {
+            let is_elsewhere = is_dark || *is_on_letters;
+            let number = (figures, is_elsewhere);
+            let left = entry::draw_number(canvas, [end.x, end.y], (figure, LIT), number, None);
+            let is_lit = *is_on_letters && !is_dark;
+            word(canvas, pt(left, end.y), figure, "FL", is_lit);
+        }
+        AltitudeEntry::From(ft, from) => {
+            let from = match from {
+                CountedFrom::Sea => "MSL",
+                CountedFrom::Field => "AGL",
+            };
+            let left = word(canvas, end, unit, from, !is_dark);
+            word(canvas, pt(left, end.y), figure, &ft.to_string(), false);
+        }
+    }
+}
+
+/// Writes a word that ends at `end`, dark on cyan if it is lit, and hands back where it begins.
+fn word(canvas: &mut Canvas<'_>, end: Point, style: Text, word: &str, is_lit: bool) -> f32 {
+    let left = end.x - canvas.width(style, word);
+    if is_lit {
+        canvas.fill(Rect::new(left, end.y - LIT / 2.0, end.x - left, LIT), CYAN);
+    }
+    let ink = if is_lit { BLACK } else { CYAN };
+    canvas.text(end, style.right().coloured(ink), word);
+    left
 }
 
 /// The altitude of a limit that is told: feet.

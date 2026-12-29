@@ -20,20 +20,20 @@ const LEAD: Act = Act::Softkey(7);
 /// One that the database or the crew has, and that can be flown.
 const fn counts(ft: f64, is_own: bool) -> PointAltitude {
     Counts {
-        ft,
+        altitude: Feet(ft),
         is_own,
         is_barred: false,
     }
 }
 
 impl Flight {
-    fn on_the_page(mut self) -> Self {
+    pub(super) fn on_the_page(mut self) -> Self {
         self.work_on(Display::MultiFunction, &[Act::FlightPlan]);
         self
     }
 
     /// What stands beside the end of each leg.
-    fn altitudes(&self) -> Vec<PointAltitude> {
+    pub(super) fn altitudes(&self) -> Vec<PointAltitude> {
         let lines = self.right().plan.unwrap().lines;
         let points = lines.into_iter().flatten().filter_map(|line| match line {
             Line::Point(point) => Some(point.altitude),
@@ -42,7 +42,7 @@ impl Flight {
         points.collect()
     }
 
-    fn figures(&mut self) -> VerticalProfile {
+    pub(super) fn figures(&mut self) -> VerticalProfile {
         self.step();
         self.right().way_down.unwrap()
     }
@@ -234,7 +234,7 @@ fn an_altitude_that_cannot_be_flown_is_barred() {
         flight.set_altitude(last, at(feet));
         flight.step();
         let shown = Counts {
-            ft: feet,
+            altitude: Feet(feet),
             is_own: true,
             is_barred,
         };
@@ -251,9 +251,9 @@ fn the_box_tells_the_way_down_in_figures() {
     let mut flight = down().on_the_page();
     let _far = flight.told_at(TOP_NM + 20.0, 5_000.0);
     let far = flight.figures();
-    let (name, ft) = far.target.unwrap();
+    let (name, altitude) = far.target.unwrap();
     assert!(matches!(name.end, LegEnd::Point(ident) if ident.as_str() == "ONE"));
-    assert_eq!(ft, 3_000.0);
+    assert_eq!(altitude, Feet(3_000.0));
     // 265.3 feet in a mile at two miles a minute.
     near(far.path_fpm, -530.6, 0.5);
     near(far.angle_deg, -2.5, 0.001);
@@ -284,7 +284,7 @@ fn off_the_track_the_path_stays_and_the_time_goes() {
     let mut flight = on_the_way_down().on_the_page();
     flight.says.track_deg = Some(180.0);
     let off = flight.figures();
-    assert_eq!(off.target.unwrap().1, 3_000.0);
+    assert_eq!(off.target.unwrap().1, Feet(3_000.0));
     near(off.angle_deg, -2.5, 0.001);
     assert_eq!(off.until, Until::Bottom(None));
     assert_eq!((off.required_fpm, off.above_ft), (None, None));
@@ -304,7 +304,7 @@ fn an_altitude_out_of_reach_has_no_path_in_the_box() {
     let mut flight = on_the_way_down().on_the_page();
     let _high = flight.told_at(1.0, 9_000.0);
     let high = flight.figures();
-    assert_eq!(high.target.unwrap().1, 3_000.0);
+    assert_eq!(high.target.unwrap().1, Feet(3_000.0));
     let left = VerticalProfile {
         target: high.target,
         ..VerticalProfile::default()
@@ -348,7 +348,7 @@ fn the_softkey_and_the_menu_end_it_and_begin_it_again() {
         } else {
             choose(&mut flight, "Enable VNV");
         }
-        assert_eq!(flight.figures().target.unwrap().1, 3_000.0);
+        assert_eq!(flight.figures().target.unwrap().1, Feet(3_000.0));
     }
 }
 

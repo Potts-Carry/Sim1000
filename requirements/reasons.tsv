@@ -313,3 +313,6 @@ VNV-097	the guide says that published altitudes are designated by themselves whe
 VNV-098	the guide says only what goes from the displays (looked at 02177-03b#s5-5-enabling-and-disabling-vnv-guidance)
 VNV-099	the guide says only that the system works it out; figure 5-57 has the same altitudes with vertical navigation on and off, all of them ending in a zero, and the points before the descent at one altitude (looked at 02177-03b#s5-5-altitude-constraints, 02177-03a and 02177-00b)
 VNV-100	the figure has all of them or none (looked at 02177-03b#s5-5-active-vnav-profile, table 2-2, 02177-03a and 02177-00b); two displays that tell different things would be worse than dashes
+VNV-101	the guide says only that the cursor is turned to the altitude, and in the figures the altitude stands at the right of the name (looked at 02177-03b#s5-5-altitude-constraints, #fig-5-41, 02177-03a and 02177-00b)
+VNV-102	said for heights above a field only, 02177-03b#s5-5-entering-or-modifying-a-baro-qfe-altitude-constraint; that a published altitude is shown too is taken from there, so that it can be designated with `ENT` alone
+VNV-103	the guide has nothing on it; what is confirmed then could otherwise hit another waypoint (looked at 02177-03b#s5-5-altitude-constraints and #s5-5-removing-undesignating-an-altitude-constraint)

@@ -28,6 +28,8 @@ pub(crate) enum Spot {
     Procedure(ProcedureKind),
     /// On the point to which this leg leads.
     Leg(LegId),
+    /// On the altitude beside that point.
+    Altitude(LegId),
     /// On the line below the points of the crew, in which another one can be entered.
     Room,
 }
@@ -50,6 +52,7 @@ enum Step {
     Duplicates(Duplicates),
     Make(Ident, bool),
     Remove(LegId, Ident, bool),
+    Altitude(LegId, AltitudeStep),
     Chosen(PlanOption, bool),
     Fault(PlanFault),
     Modified,
@@ -112,6 +115,7 @@ impl PlanWork {
             self.open();
         }
         self.opened_at = None;
+        self.spot = self.spot.map(Spot::at_name);
         self.step = Step::blank();
     }
 
@@ -253,7 +257,10 @@ impl PlanWork {
         if !self.has_cursor {
             return None;
         }
-        let is_there = |spot: &Spot| stops(navigation).any(|one| one == *spot);
+        let is_there = |spot: &Spot| match *spot {
+            Spot::Altitude(id) => has_altitude(navigation, id),
+            spot => stops(navigation, Stops::Names).any(|one| one == spot),
+        };
         let active = navigation.active_place();
         let active = active.and_then(|place| navigation.plan().legs().get(place));
         let opened_at = self.opened_at.filter(|_| self.is_entering());
@@ -267,7 +274,7 @@ impl PlanWork {
     /// The leg at whose end the cursor stands.
     pub(crate) fn leg(&self, navigation: &Navigation) -> Option<LegId> {
         match self.spot(navigation)? {
-            Spot::Leg(id) => Some(id),
+            Spot::Leg(id) | Spot::Altitude(id) => Some(id),
             Spot::Procedure(_) | Spot::Room | Spot::Comment => None,
         }
     }
@@ -298,21 +305,23 @@ impl PlanWork {
 
     /// Turns the large ring: to another letter of an entry, and otherwise to another line. It stops at the name
     /// of the plan and at the last. Basis of that: assumed, as with the pages.
-    pub(crate) fn large(&mut self, clicks: i8, around: &Around<'_>) {
-        if self.choose(clicks, around.index()) {
+    pub(crate) fn large(&mut self, clicks: i8, around: &Around<'_>, of: Stops) {
+        let navigation = around.plan.navigation();
+        if self.has_lost_altitude(navigation) || self.choose(clicks, around.index()) {
             return;
         }
-        let navigation = around.plan.navigation();
         match &mut self.step {
             Step::Lists(lists) => lists.large(clicks, around),
             Step::Entry(search, found) => search.go(clicks, found.as_ref()),
             Step::Comment(entry) => entry.go(clicks),
+            Step::Altitude(_, AltitudeStep::Entry(entry)) => entry.go(clicks),
             Step::Nothing => {
                 let now = self.spot(navigation);
-                let place = stops(navigation).position(|spot| Some(spot) == now);
-                let last = stops(navigation).count().saturating_sub(1);
+                let stops = || stops(navigation, of);
+                let place = stops().position(|spot| Some(spot) == now);
+                let last = stops().count().saturating_sub(1);
                 let to = place.map(|place| place.saturating_add_signed(isize::from(clicks)));
-                self.spot = to.and_then(|to| stops(navigation).nth(to.min(last)));
+                self.spot = to.and_then(|to| stops().nth(to.min(last)));
             }
             _ => {}
         }
@@ -328,9 +337,15 @@ impl PlanWork {
     /// letter it shows the first waypoint in the `index` that begins so.
     pub(crate) fn small(&mut self, clicks: i8, around: &Around<'_>) {
         let index = around.index();
-        if clicks == 0 || self.choose(clicks, index) || !self.has_cursor {
+        let navigation = around.plan.navigation();
+        if clicks == 0
+            || self.has_lost_altitude(navigation)
+            || self.choose(clicks, index)
+            || !self.has_cursor
+        {
             return;
         }
+        let spot = self.spot(navigation);
         match &mut self.step {
             Step::Lists(lists) => lists.small(clicks, around),
             Step::Entry(search, _) if clicks < 0 && search.is_blank() => {
@@ -338,18 +353,22 @@ impl PlanWork {
             }
             Step::Entry(search, found) => *found = search.turn(clicks, index),
             Step::Comment(entry) => entry.turn(clicks),
+            Step::Altitude(_, AltitudeStep::Entry(entry)) => entry.turn(clicks),
+            Step::Nothing if let Some(Spot::Altitude(id)) = spot => {
+                self.open_altitude(id, clicks, navigation);
+            }
             Step::Nothing if self.spot == Some(Spot::Comment) => {
                 let mut entry = CommentEntry::of(around.plan.comment());
                 entry.turn(clicks.saturating_sub(clicks.signum()));
                 self.step = Step::Comment(entry);
             }
             Step::Nothing if clicks < 0 => {
-                self.opened_at = self.spot(around.plan.navigation());
+                self.opened_at = spot;
                 self.step = Step::Lists(submenu::Lists::open(around));
             }
             Step::Nothing => {
                 let mut search = Search::of(Entry::of(None));
-                self.opened_at = self.spot(around.plan.navigation());
+                self.opened_at = spot;
                 let found = search.turn(clicks.saturating_sub(1), index);
                 self.step = Step::Entry(search, found);
             }
@@ -365,7 +384,10 @@ impl PlanWork {
             return true;
         }
         let is_yes = match &mut self.step {
-            Step::Make(_, is_yes) | Step::Remove(_, _, is_yes) | Step::Chosen(_, is_yes) => is_yes,
+            Step::Make(_, is_yes)
+            | Step::Remove(_, _, is_yes)
+            | Step::Chosen(_, is_yes)
+            | Step::Altitude(_, AltitudeStep::Remove { is_yes, .. }) => is_yes,
             Step::Duplicates(all) => {
                 // The last one may have been deleted on the other display. Then the old list stays until it is
                 // confirmed, where it is looked for again.
@@ -375,6 +397,7 @@ impl PlanWork {
             Step::Nothing
             | Step::Entry(..)
             | Step::Comment(_)
+            | Step::Altitude(_, AltitudeStep::Entry(_))
             | Step::Lists(_)
             | Step::Fault(_)
             | Step::Modified => return false,
@@ -390,7 +413,7 @@ impl PlanWork {
     /// Takes back: a menu or a window closes, and the lists of waypoints leave an empty entry. Otherwise it asks
     /// whether to take out the point or the procedure at the cursor. False: there is nothing for it to do.
     pub(crate) fn clear(&mut self, navigation: &Navigation) -> bool {
-        if self.menu.take().is_some() {
+        if self.menu.take().is_some() || self.has_lost_altitude(navigation) {
             return true;
         }
         match core::mem::take(&mut self.step) {
@@ -403,6 +426,7 @@ impl PlanWork {
         }
         let id = match self.spot(navigation) {
             Some(Spot::Leg(id)) => id,
+            Some(Spot::Altitude(id)) => return self.ask_altitude(id, navigation),
             Some(Spot::Procedure(kind)) => {
                 let its = navigation.plan().procedure(kind);
                 if let Some(procedure) = its {
@@ -422,17 +446,15 @@ impl PlanWork {
     }
 }
 
-/// Where the cursor can stand, from the top: on the name of the plan, and in its list.
-fn stops(navigation: &Navigation) -> impl Iterator<Item = Spot> {
-    core::iter::once(Spot::Comment).chain(spots(navigation))
-}
-
+mod altitude;
 mod confirmed;
 mod option;
 #[cfg(test)]
 mod tests;
 mod window;
 
+pub(crate) use altitude::Stops;
+use altitude::{AltitudeStep, has_altitude, stops};
 pub(crate) use option::ACTIVATE;
 pub use option::PlanOption;
 pub use window::{PlanFault, PlanQuestion, PlanWindow};

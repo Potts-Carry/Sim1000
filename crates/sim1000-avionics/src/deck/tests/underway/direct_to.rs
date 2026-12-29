@@ -187,7 +187,8 @@ fn it_begins_with_the_waypoint_at_the_cursor_of_the_plan() {
         let mut crew = Crew::along_the_corner(on);
         crew.work(&[Act::FlightPlan]);
         if on == Display::MultiFunction {
-            crew.work(&[Act::PushFms]);
+            // The altitude of each waypoint lies between.
+            crew.work(&[Act::PushFms, Act::LargeFms(1)]);
         }
         crew.work(&[Act::LargeFms(1), Act::DirectTo]);
         assert_eq!(crew.stands(), whole("TWO", Cursor::Waypoint));
@@ -206,7 +207,7 @@ fn on_the_empty_line_of_the_plan_it_begins_with_the_active_waypoint() {
         let mut crew = Crew::along_the_corner(on);
         crew.work(&[Act::FlightPlan]);
         if on == Display::MultiFunction {
-            crew.work(&[Act::PushFms]);
+            crew.work(&[Act::PushFms, Act::LargeFms(2)]);
         }
         crew.work(&[Act::LargeFms(2), Act::DirectTo]);
         assert_eq!(crew.stands().0, "ONE");

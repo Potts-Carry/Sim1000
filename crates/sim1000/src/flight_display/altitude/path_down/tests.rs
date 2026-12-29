@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use sim1000_avionics::altitude_entry::CrossingAltitude;
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::glideslope::Glideslope;
 use sim1000_avionics::navigation_status::NavigationStatus;
@@ -13,7 +14,7 @@ fn with_path(above: f64) -> FlightDisplay {
     FlightDisplay {
         navigation: NavigationStatus {
             way_down: Some(VerticalPath {
-                target_ft: 3_000.0,
+                target: CrossingAltitude::Feet(3_000.0),
                 line: Some(Line {
                     above,
                     required_fpm: None,

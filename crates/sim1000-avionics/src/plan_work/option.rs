@@ -34,7 +34,7 @@ impl PlanOption {
         let removed = |kind| navigation.plan().procedure(kind).copied().map(Self::Remove);
         match label {
             ACTIVATE => match spot? {
-                Spot::Leg(id) => Some(Self::Activate(id)),
+                Spot::Leg(id) | Spot::Altitude(id) => Some(Self::Activate(id)),
                 Spot::Procedure(_) | Spot::Room | Spot::Comment => None,
             },
             "Remove Departure" => removed(ProcedureKind::Departure),

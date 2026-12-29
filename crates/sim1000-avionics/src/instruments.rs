@@ -37,6 +37,7 @@ use crate::voices::Saying;
 use crate::wind_box;
 
 mod above_sea;
+pub(crate) use above_sea::Sea;
 
 /// The one that both displays show. The default is what the crew finds after both have got their power.
 #[derive(Debug, Clone, Copy, PartialEq)]

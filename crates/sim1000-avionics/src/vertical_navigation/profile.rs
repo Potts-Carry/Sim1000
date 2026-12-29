@@ -4,9 +4,8 @@
 
 use core::time::Duration;
 
-use avionics_plan::PlanLeg;
-
-use super::VerticalNavigation;
+use super::{VerticalNavigation, leg_of};
+use crate::altitude_entry::CrossingAltitude;
 use crate::flight_plan::Navigation;
 use crate::leg_name::LegName;
 
@@ -29,8 +28,8 @@ impl Default for Until {
 /// want to be led down.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct VerticalProfile {
-    /// The point to which the way leads, and the altitude there in feet above the sea.
-    pub target: Option<(LegName, f64)>,
+    /// The point to which the way leads, and the altitude there.
+    pub target: Option<(LegName, CrossingAltitude)>,
     /// The time to where the aircraft begins or ends to descend.
     pub until: Until,
     /// The rate of climb that keeps to the path at the present speed over the ground, feet per minute: below nothing.
@@ -51,11 +50,7 @@ impl VerticalNavigation {
         let Some(way) = self.way else {
             return VerticalProfile::default();
         };
-        let plan = navigation.plan();
-        // One outside the plan is flown direct to.
-        let direct = navigation.active().map(|active| active.leg());
-        let mut legs = plan.legs().iter().chain(direct);
-        let leg = legs.find(|leg: &&PlanLeg| leg.id() == way.leg);
+        let leg = leg_of(navigation, way.leg);
         let is_followed = self.found.is_ok();
         let time = |seconds: Option<f64>| {
             let seconds = seconds.filter(|_| is_followed)?;
@@ -69,7 +64,7 @@ impl VerticalNavigation {
             });
         let line = self.shown().and(way.descent);
         VerticalProfile {
-            target: leg.map(|leg| (LegName::of(leg), way.target_ft)),
+            target: leg.map(|leg| (LegName::of(leg), way.target)),
             until,
             path_fpm: way
                 .descent

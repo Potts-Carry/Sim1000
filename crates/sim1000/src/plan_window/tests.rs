@@ -311,6 +311,32 @@ fn the_highlight_is_where_the_list_has_been_moved_to() {
     }
 }
 
+/// [2: VNV-027 normal]
+/// [2: VNV-028 normal]
+#[test]
+fn the_crew_is_asked_before_an_altitude_goes() {
+    let revert = ["Remove or Revert to published", "VNV altitude of 5000FT?"];
+    for (published_ft, words, answers) in [
+        (None, &["Remove VNV altitude?"][..], ["OK", "Cancel"]),
+        (Some(5_000.0), &revert[..], ["OK", "Revert"]),
+    ] {
+        for is_yes in [true, false] {
+            let what = PlanQuestion::RemoveAltitude { published_ft };
+            let [lit, other] = if is_yes {
+                answers
+            } else {
+                [answers[1], answers[0]]
+            };
+            for seen in both(PlanWindow::Question { what, is_yes }) {
+                let white = all(&seen, WHITE);
+                assert!(words.iter().all(|word| white.contains(&(*word).to_owned())));
+                assert_eq!(all(&seen, BLACK), [lit]);
+                assert!(all(&seen, CYAN).contains(&other.to_owned()));
+            }
+        }
+    }
+}
+
 /// [2: WPT-094] [2: FPL-098] [2: FPL-087] [2: FPL-096] [2: FPL-199] [2: FPL-203]
 /// [2: FPL-090] [2: FPL-237]
 #[test]

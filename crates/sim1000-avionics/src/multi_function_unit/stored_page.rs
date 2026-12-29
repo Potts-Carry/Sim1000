@@ -22,7 +22,7 @@ use crate::flight_plan::FlightPlan;
 use crate::menu::Menu;
 use crate::pages::Group;
 use crate::plan_list::PlanList;
-use crate::plan_work::{PlanFault, PlanOption};
+use crate::plan_work::{PlanFault, PlanOption, Stops};
 use crate::stored_plans::StoredPlans;
 use crate::unit::Act;
 use crate::user_page::here;
@@ -268,9 +268,9 @@ impl MultiFunctionUnit {
         match act {
             // The first click leads from the number to the name.
             Act::LargeFms(clicks) if !has_cursor => {
-                work.large(clicks.saturating_sub(1).max(0), &around);
+                work.large(clicks.saturating_sub(1).max(0), &around, Stops::Names);
             }
-            Act::LargeFms(clicks) => work.large(clicks, &around),
+            Act::LargeFms(clicks) => work.large(clicks, &around, Stops::Names),
             Act::SmallFms(clicks) => work.small(clicks, &around),
             Act::Enter => work.enter(&mut around, measured),
             _ => {

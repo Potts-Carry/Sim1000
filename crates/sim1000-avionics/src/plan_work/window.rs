@@ -21,6 +21,12 @@ pub enum PlanQuestion {
     Make(Ident),
     /// Whether to take the point of this name out of the plan.
     Remove(Ident),
+    /// Whether to take away the altitude at the cursor. The other answer is to keep it, or to have the published one back
+    /// where the database has another one.
+    RemoveAltitude {
+        /// That one, in feet.
+        published_ft: Option<f64>,
+    },
     /// Whether to do this, which the menu offers. The key that takes back asks for the removal of a procedure too.
     Chosen(PlanOption),
 }
@@ -147,6 +153,8 @@ impl PlanWork {
             Step::Modified => return Some(PlanWindow::Modified),
             Step::Make(ident, is_yes) => (PlanQuestion::Make(ident), is_yes),
             Step::Remove(_, ident, is_yes) => (PlanQuestion::Remove(ident), is_yes),
+            // What is entered stands where the altitude does.
+            Step::Altitude(_, step) => step.question()?,
             Step::Chosen(option, is_yes) => (PlanQuestion::Chosen(option), is_yes),
         };
         Some(PlanWindow::Question { what, is_yes })
