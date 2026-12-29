@@ -1,6 +1,6 @@
 # What the autopilot of the 172S keeps to, one value on a line, in the order in which it is read.
 # row: the requirement that states it. What sort of rule a value belongs to is not said here.
-# The airspeeds are indicated.
+# The airspeeds are indicated ones, but for the `speed through the air`, which is the true airspeed.
 row	value	unit	is
 AFC-087	least pitch	deg	-15
 AFC-087	greatest pitch	deg	20
@@ -19,7 +19,6 @@ AFC-129	greatest bank that is kept	deg	22
 AFC-121	bank to a heading	deg	22
 AFC-122	bank onto a course	deg	22
 AFC-122	bank along a course	deg	10
-AFC-044	bank of the navigator	deg	22
 AFC-169	path met again after	s	10
 AFC-169	path met again beyond	ft	250
 AFC-169	path met again within	ft	200

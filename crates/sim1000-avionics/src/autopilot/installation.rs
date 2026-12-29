@@ -39,7 +39,7 @@ pub enum InstallationError {
         /// In which unit.
         unit: &'static str,
     },
-    /// No finite number, or a time below zero.
+    /// No finite number, or one that nothing can have in this unit.
     #[error("line {line}: this is no number for `{value}`")]
     NoNumber {
         /// Where.
@@ -95,10 +95,7 @@ impl<'a, I: Iterator<Item = Result<Entry<'a, 4>, TableError>>> Values<I> {
         if (value, its_unit) != (wanted, unit) {
             return Err(InstallationError::OtherValue { line, wanted, unit });
         }
-        let number = number
-            .parse()
-            .ok()
-            .filter(|number: &f64| number.is_finite());
+        let number = number.parse().ok().filter(|number| can_be(*number, unit));
         let number = number.ok_or(InstallationError::NoNumber {
             line,
             value: wanted,
@@ -146,7 +143,17 @@ impl<'a, I: Iterator<Item = Result<Entry<'a, 4>, TableError>>> Values<I> {
     }
 }
 
-/// What this deck has and what it has not: AFC-002, AFC-009, AFC-026, AFC-029, AFC-031, AFC-142 and AFC-148.
+/// Whether anything can have this number in this unit. An angle and a vertical speed go both ways, and all else
+/// that stands in a table is more than nothing.
+fn can_be(number: f64, unit: &str) -> bool {
+    match unit {
+        "deg" => number.abs() <= 180.0,
+        "ft/min" => number.is_finite(),
+        _ => number.is_finite() && number > 0.0,
+    }
+}
+
+/// What this deck has and what it has not: AFC-002, AFC-026, AFC-029, AFC-031, AFC-142 and AFC-148.
 const FITTED: Fitted = Fitted {
     level_key: false,
     track_mode: false,
@@ -174,6 +181,7 @@ fn installation<'a>(
     Ok(Installation {
         fitted: FITTED,
         ranges: ranges(table)?,
+        // ESP-005 for the protection, and AFC-396 for the autopilot.
         steepest: SteepestAttitude {
             pitch_deg: table.next("steepest pitch for the servos", "deg")?,
             bank_deg: table.next("steepest bank for the servos", "deg")?,
@@ -241,7 +249,8 @@ fn banks<'a>(
         to_heading: TurnBank::Most(table.next("bank to a heading", "deg")?),
         onto_course: TurnBank::Most(table.next("bank onto a course", "deg")?),
         along_course: TurnBank::Most(table.next("bank along a course", "deg")?),
-        by_navigator_deg: Some(table.next("bank of the navigator", "deg")?),
+        // A plan has the two limits of any other course: AFC-122 and AFC-395.
+        by_navigator_deg: None,
     })
 }
 
@@ -264,13 +273,14 @@ fn rules<'a>(
             },
             jump_ft: Some(table.next("path lost by a jump", "ft")?),
             lost_when_fast_ft: Some(table.next("path lost by an overspeed", "ft")?),
-            // AFC-316
+            // AFC-317
             ends_with_display: true,
         },
         go_around: GoAround {
             pitch_deg: table.next("pitch to go around", "deg")?,
-            // AFC-009 and AFC-148
+            // AFC-009, and AFC-397: this aircraft has the enhanced autopilot.
             stays_engaged: true,
+            // AFC-275 and AFC-328
             is_one_mode: true,
         },
         // AFC-238
