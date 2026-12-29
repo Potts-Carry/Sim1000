@@ -5,6 +5,7 @@
 use avionics_base::navdata::NavDbError;
 
 use super::*;
+use crate::setup::North;
 use crate::user_page::Entry;
 use crate::user_points::{Comment, UserPoint};
 use crate::waypoint::Field;
@@ -198,6 +199,24 @@ fn the_cursor_stays_in_the_fields_that_a_page_has() {
         crew.work(&[Act::LargeFms(-9)]);
         assert_eq!(crew.page().search.field, Field::Ident);
     }
+}
+
+/// The compass has its north ten degrees to the east.
+///
+/// [2: SYS-448]
+#[test]
+fn the_bearing_goes_by_the_north_that_is_set() {
+    let mut crew = Crew::on(0, &[]);
+    crew.enter("KEST");
+    let bearing = |crew: &Crew| crew.page().way.measured().unwrap().bearing.unwrap().0;
+    let there = crew.page().waypoint.unwrap().at;
+    let true_deg = crew.flight.at.unwrap().course_deg(there);
+    assert!((wrap_360(true_deg - 10.0) - bearing(&crew)).abs() < 0.01);
+    let mut setup = *crew.flight.deck.setup();
+    setup.units.north = North::True;
+    crew.flight.deck.take_setup(setup);
+    crew.work(&[]);
+    assert!((true_deg - bearing(&crew)).abs() < 0.01);
 }
 
 /// Two beacons have this name; the VOR that has it too is none of them.

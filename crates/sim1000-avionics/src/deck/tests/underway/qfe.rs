@@ -250,6 +250,8 @@ fn without_an_elevation_it_cannot_be_switched_on() {
     assert_eq!(set(&flight).elevation_ft, Some(300));
 }
 
+/// The field has four figures, which is less than the highest elevation that there may be.
+///
 /// [2: PFD-053 limit] [2: PFD-280 limit]
 #[test]
 fn an_elevation_below_that_of_every_field_stays_to_be_corrected() {
@@ -266,48 +268,59 @@ fn an_elevation_below_that_of_every_field_stays_to_be_corrected() {
     assert_eq!(number(&flight), -2_001);
     flight.set_up(&[Act::SmallFms(-1), Act::Enter]);
     assert_eq!(set(&flight).elevation_ft, Some(-2_000));
+    let mut flight = Flight::new(&[]);
+    flight.step();
+    enter(&mut flight, 9_999);
+    assert_eq!(set(&flight).elevation_ft, Some(9_999));
 }
 
-/// It belongs to the altimeter setting, and that is another one then.
+/// It belongs to the altimeter setting, and that is another one without power alone.
 ///
 /// [2: PFD-278]
 #[test]
-fn it_is_forgotten_with_the_setting_to_which_it_belongs() {
+fn it_stays_as_long_as_the_setting_to_which_it_belongs() {
     let on = || {
         let mut flight = Flight::new(&[]);
         flight.work(&[select(HIGH.1)]);
         switch_on(&mut flight, HIGH.0);
         flight
     };
-    let is_gone = |flight: &Flight, why: &str| {
-        assert_eq!(set(flight), Qfe::default(), "{why}");
+    let stays = |flight: &mut Flight, why: &str| {
+        let is = Qfe {
+            elevation_ft: Some(HIGH.0),
+            is_on: true,
+            ..Qfe::default()
+        };
+        assert_eq!(set(flight), is, "{why}");
+        step(flight, Some(3_000.0), BOTH, &[]);
+        assert_eq!(left(flight).altimeter, HIGH.1, "{why}");
+        assert_eq!(left(flight).settings.qfe, Some(QfeMode::Active), "{why}");
     };
-    // While one display has power the setting stays, and so does this.
+    // While one display has power both stay.
     let mut flight = on();
     for power in [DARK, DARK, BOTH] {
         step(&mut flight, Some(3_000.0), power, &[]);
         assert!(set(&flight).is_on, "{power:?}");
     }
-    assert_eq!(left(&flight).settings.qfe, Some(QfeMode::Active));
-    step(&mut flight, Some(3_000.0), NEITHER, &[]);
-    is_gone(&flight, "no power");
-    let mut flight = on();
+    stays(&mut flight, "one display");
     flight.deck.new_flight();
-    is_gone(&flight, "another flight");
-    let flight = on();
-    let mut next = Box::<Deck>::default();
-    let mut setup = *flight.deck.setup();
-    setup.units.temperature = crate::setup::TemperatureUnit::Fahrenheit;
-    next.take_setup(setup);
-    assert_eq!(next.setup().units, setup.units);
-    assert_eq!(next.setup().qfe, Qfe::default());
-    // The crew asks for it: what the altimeter shows is the same, and the sign is gone.
-    let mut flight = on();
-    flight.says.altitude_ft = Some(3_000.0);
-    flight.step();
-    let before = left(&flight).altitude;
+    stays(&mut flight, "another flight");
+    // The crew asks for the defaults of the page, which says of the rest that it is what it was at first.
+    let mut other = *flight.deck.setup();
+    other.units.temperature = crate::setup::TemperatureUnit::Fahrenheit;
+    flight.deck.take_setup(other);
     flight.set_up(&[Act::Softkey(10), Act::Enter]);
-    assert_eq!(*flight.deck.setup(), Setup::default());
-    assert_eq!(left(&flight).settings.qfe, None);
-    assert_eq!(left(&flight).altitude, before);
+    assert_eq!(flight.deck.setup().units, Setup::default().units);
+    stays(&mut flight, "defaults");
+    // A deck with another setting takes what else was set.
+    let mut next = Box::<Deck>::default();
+    next.take_setup(other);
+    assert_eq!(next.setup().units, other.units);
+    assert_eq!(next.setup().qfe, Qfe::default());
+    flight.deck.take_setup(*next.setup());
+    stays(&mut flight, "a setup without it");
+    step(&mut flight, Some(3_000.0), NEITHER, &[]);
+    assert_eq!(set(&flight), Qfe::default());
+    step(&mut flight, Some(3_000.0), BOTH, &[]);
+    assert_eq!(left(&flight).altimeter, SEA);
 }

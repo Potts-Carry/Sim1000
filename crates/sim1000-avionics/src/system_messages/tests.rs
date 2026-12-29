@@ -371,6 +371,7 @@ fn the_message_of_the_course_names_its_localizer_and_waits_anew_for_another() {
     };
     let is = |letters: &str, course| {
         let letters = Ident::new(letters).unwrap();
+        let course = Some(course);
         Some(Localizer { letters, course })
     };
     assert_eq!(named(&aircraft), is("IABC", 45));

@@ -50,8 +50,8 @@ pub enum QfeMode {
     Active,
 }
 
-/// What the crew has set. It belongs to the altimeter setting: a deck that is handed a setup, a new flight and a
-/// loss of all power begin without it. Basis of all three: assumed.
+/// What the crew has set. It belongs to the altimeter setting and stays as long as that: a loss of all power takes
+/// both, and a new flight, a setup that a deck is handed and the defaults of the page leave both. Basis: assumed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Qfe {
     /// From where the elevation comes.

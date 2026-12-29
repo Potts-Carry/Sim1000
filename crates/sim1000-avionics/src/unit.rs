@@ -284,9 +284,11 @@ impl FlightUnit {
         crew_window::call(&mut self.shown.softkeys, key, alerts, is_dark(now));
         Alerts::call(&mut self.shown.softkeys, messages, is_dark(now));
         counted.plan.name_key(&mut self.shown.softkeys);
-        let messages = || self.alerts.window(messages).map(Window::Alerts);
+        let north = counted.setup.units.north;
+        let east = counted.plan.whereabouts(now, readings).either().east;
+        let messages = self.alerts.window(messages, north, east.valid());
         let references = self.references.window().map(Window::References);
-        self.shown.window = references.or_else(messages);
+        self.shown.window = references.or(messages.map(Window::Alerts));
         self.shown.units = counted.setup.units;
         self.shown.clocks.timer = counted.utility.timer();
         let (utc, time) = (counted.utility.time_of_day(), counted.setup.time);

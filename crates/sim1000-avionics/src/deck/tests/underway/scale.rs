@@ -18,6 +18,8 @@ pub(super) struct Coast {
     pub(super) airport: Result<Option<LatLon>, NavDbError>,
     /// Whether it covers what lies around.
     pub(super) covers: bool,
+    /// One more airport is there that it cannot read.
+    leaves_out: bool,
     /// How often it was asked.
     pub(super) asked: Cell<u32>,
 }
@@ -27,6 +29,7 @@ impl Coast {
         Self {
             airport,
             covers: true,
+            leaves_out: false,
             asked: Cell::new(0),
         }
     }
@@ -50,6 +53,9 @@ impl NavDb for Coast {
         }
         if !self.covers {
             count.uncovered();
+        }
+        if self.leaves_out {
+            count.leave_out();
         }
         Ok(count.found())
     }
@@ -224,8 +230,13 @@ fn a_database_that_does_not_know_makes_no_ocean() {
         covers: false,
         ..Coast::at(Ok(None))
     };
+    let damaged = Coast {
+        leaves_out: true,
+        ..Coast::at(Ok(None))
+    };
     for database in [
         partly,
+        damaged,
         Coast::at(Err(NavDbError::Missing)),
         Coast::at(Err(NavDbError::Unreadable)),
         Coast::at(Err(NavDbError::NotCovered)),

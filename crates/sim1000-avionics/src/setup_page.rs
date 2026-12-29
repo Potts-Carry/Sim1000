@@ -225,11 +225,15 @@ impl Work {
 
     /// Confirms what is highlighted on this page. A number that cannot be stays there to be corrected, which is
     /// assumed. The `ends` of the plan have these elevations, which are taken over anew each time that their field
-    /// is confirmed.
+    /// is confirmed. The defaults leave the altimeter for heights above a field: without it the setting that belongs
+    /// to it would show them for altitudes.
     pub(crate) fn enter(&mut self, part: Part, setup: &mut Setup, ends: [Option<i16>; 2]) {
         if let Some(is_yes) = self.restores.take() {
             if is_yes && part == Part::First {
-                *setup = Setup::default();
+                *setup = Setup {
+                    qfe: setup.qfe,
+                    ..Setup::default()
+                };
                 if let Some((field, _)) = &mut self.cursor {
                     *field = field.or_before(setup);
                 }

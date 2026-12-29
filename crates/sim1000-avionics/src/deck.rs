@@ -5,7 +5,7 @@
 use core::time::Duration;
 
 use avionics_base::navdata::NavDb;
-use avionics_base::readings::{Feet, Readings, UnitKind};
+use avionics_base::readings::Readings;
 use avionics_base::step::{Clock, Event, Gate, HandedOver, Happening, OtherNumber, StepError};
 use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
@@ -29,10 +29,12 @@ use crate::softkeys::{Display, SoftkeysError};
 use crate::system_messages::SystemMessages;
 use crate::transponder;
 use crate::tuning::Tuning;
-use crate::unit::{self, Act, FlightUnit};
+use crate::unit::{Act, FlightUnit};
 use crate::user_points::UserPoints;
 use crate::waypoint::Index;
+use above_sea::Reference;
 
+mod above_sea;
 mod hands;
 
 /// What a hand does, and on which display.
@@ -104,6 +106,8 @@ pub struct Deck {
     /// The altimeter setting, one for both displays. It outlives a loss of power of the flight display alone,
     /// and is forgotten when both are dark. Basis: assumed for both.
     altimeter: Altimeter,
+    /// By what the altitude above the sea goes.
+    reference: Reference,
 }
 
 /// Where a display is built in.
@@ -165,6 +169,7 @@ impl Deck {
             last,
             height_unit,
             altimeter,
+            reference,
         } = source;
         self.clock.clone_from(clock);
         self.gate.clone_from(gate);
@@ -177,6 +182,7 @@ impl Deck {
         self.last = *last;
         self.height_unit = *height_unit;
         self.altimeter = *altimeter;
+        self.reference = *reference;
     }
 
     /// Sets the installation unit for altitude and vertical speed. Applies immediately if powered and
@@ -229,13 +235,11 @@ impl Deck {
         &self.counted.points
     }
 
-    /// Gives it what the crew has set on the pages for that, in place of its own. The altimeter for heights above a
-    /// field is off then: this deck has another altimeter setting.
+    /// Gives it what the crew has set on the pages for that, in place of its own. What says that the altimeter shows
+    /// heights above a field stays its own, because its altimeter setting does.
     pub const fn take_setup(&mut self, setup: Setup) {
-        self.counted.setup = Setup {
-            qfe: Qfe::NONE,
-            ..setup
-        };
+        let qfe = self.counted.setup.qfe;
+        self.counted.setup = Setup { qfe, ..setup };
     }
 
     /// What the crew has set on the pages for that. A host keeps it from one flight to the next.
@@ -275,7 +279,7 @@ impl Deck {
         if !flight {
             self.go_without_flight_display(multi_function, hands);
         }
-        let altitude = self.altitude(now, readings, flight);
+        let altitude = self.altitude_above_sea(now, readings, flight);
         self.counted.fly(now, readings, altitude, database);
         self.counted.utility.step(&tick, readings, has_power);
         self.tuning.hear(now, readings, power);
@@ -351,24 +355,6 @@ impl Deck {
         }
     }
 
-    /// The altitude above the sea, by which a leg ends: what the `flight` display has shown last, if that has
-    /// power, so that no leg ends by an altitude the crew has not seen there. While it is dark the altitude
-    /// comes from the air data by the setting of the deck. Where the altimeter shows heights above a field, the
-    /// elevation of that is added.
-    fn altitude(&self, now: Time, readings: &Readings<'_>, flight: bool) -> Option<Feet> {
-        let setting = self.altimeter.setting();
-        let shown = if flight {
-            self.flight.unit.as_ref()?.shown().altitude
-        } else {
-            let air = unit::told(readings.air, UnitKind::AirData, 1, now);
-            unit::altitude(air.pressure_altitude, setting)
-        };
-        let zero_ft = self.counted.setup.qfe.zero_ft(setting);
-        shown
-            .valid()
-            .map(|shown| Feet(shown.0 + f64::from(zero_ft)))
-    }
-
     /// What the last step asks of the radios. Only a hand on a knob or a transfer key makes it ask. A
     /// host hands this on after each step, once: what is lost is not asked for again.
     pub fn asks(&self) -> impl Iterator<Item = Tune> + use<> {
@@ -416,12 +402,10 @@ impl Deck {
         self.counted.plan.is_reckoning()
     }
 
-    /// Resets flight-scoped state when a new flight begins, keeping power, engine hours, user waypoints, and what is
-    /// set on the pages for that but for the altimeter for heights above a field. The crew alerts are watched as after
-    /// new power: ANN-337.
+    /// Resets flight-scoped state when a new flight begins, keeping power, engine hours, user waypoints, the altimeter
+    /// setting, and what is set on the pages for that. The crew alerts are watched as after new power: ANN-337.
     pub fn new_flight(&mut self) {
         self.counted.plan.new_flight();
-        self.counted.setup.qfe = Qfe::NONE;
         self.transponder.new_flight();
         self.counted.crew = Watched::default();
         if let Some(unit) = &mut self.flight.unit {

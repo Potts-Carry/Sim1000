@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The north from which both displays count, with what goes on as before under it.
 
+use super::super::compass::select_gps_bearing_one;
 use super::*;
 use crate::direct_to::{Cursor, DirectWindow};
 use crate::flight_display::FlightDisplay;
@@ -101,6 +102,23 @@ fn both_displays_count_every_direction_from_the_north_that_is_set() {
     assert_eq!(lists(&flight), [2, 3].map(|all| std::vec![360; all]));
     from(&mut flight, North::Magnetic);
     assert_eq!(compass(&flight), some([20.0, 100.0, 10.0, 10.0, 10.0]));
+}
+
+/// The pointer to the next waypoint, which lies due north.
+///
+/// [2: SYS-448]
+#[test]
+fn the_pointer_to_a_waypoint_goes_with_the_compass() {
+    let mut flight = northward();
+    select_gps_bearing_one(&mut flight);
+    let points = |flight: &Flight| {
+        let pointer = left(flight).bearings[0].unwrap();
+        let to = pointer.to.unwrap().measured().unwrap();
+        wrap_360(to).round() % 360.0
+    };
+    assert_eq!(points(&flight), 10.0);
+    from(&mut flight, North::True);
+    assert_eq!(points(&flight), 0.0);
 }
 
 /// The compass and what the crew selects by it go by magnetic north. The ways over the ground do not.

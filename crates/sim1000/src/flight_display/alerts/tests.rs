@@ -15,6 +15,7 @@ use sim1000_avionics::alerts_window::AlertsWindow;
 use sim1000_avionics::deck::{Deck, Hand};
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::messages::{Came, MOST};
+use sim1000_avionics::radios::Which;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::system_messages::{About, Localizer, SystemMessage};
 use sim1000_avionics::unit::Act;
@@ -35,6 +36,11 @@ fn crew(number: usize, words: &str) -> Came {
 
 /// The window with these messages, of which this one is selected.
 fn with(all: &[Came], selected: usize) -> Vec<Seen> {
+    instrument(&open(all, selected), SCENE)
+}
+
+/// The display with that window.
+fn open(all: &[Came], selected: usize) -> FlightDisplay {
     let mut messages = [None; MOST];
     for (place, came) in messages.iter_mut().zip(all) {
         *place = Some(*came);
@@ -44,11 +50,10 @@ fn with(all: &[Came], selected: usize) -> Vec<Seen> {
         above: selected.saturating_sub(LINES - 1),
         selected,
     };
-    let display = FlightDisplay {
+    FlightDisplay {
         window: Some(Window::Alerts(window)),
         ..FlightDisplay::default()
-    };
-    instrument(&display, SCENE)
+    }
 }
 
 fn said(seen: &[Seen], colour: Rgba8) -> Vec<String> {
@@ -131,6 +136,41 @@ fn every_message_has_the_room_of_two_rows_and_a_line_below_it() {
     );
 }
 
+/// The published course is counted as all directions of the display are.
+///
+/// [2: SYS-448]
+#[test]
+fn the_course_of_a_localizer_has_the_letter_of_its_north() {
+    let letters = Ident::new("IABC").unwrap();
+    let says = |course, north| {
+        let localizer = Some(Localizer { letters, course });
+        let about = About::CheckCourse(Which::Second);
+        let [_, sentence] = words::of(&Came::System(SystemMessage { about, localizer }), north);
+        sentence
+    };
+    let begins = "Database course for LOC2 / IABC is ";
+    for (course, north, ends) in [
+        (Some(50), North::Magnetic, "050°."),
+        (Some(36), North::True, "036°T."),
+        (None, North::True, "___°T."),
+    ] {
+        assert_eq!(says(course, north), format!("{begins}{ends}"));
+    }
+    // The display hands on by which north it counts.
+    let localizer = Some(Localizer {
+        letters,
+        course: Some(36),
+    });
+    let message = SystemMessage {
+        about: About::CheckCourse(Which::First),
+        localizer,
+    };
+    let mut display = open(&[Came::System(message)], 0);
+    display.units.north = North::True;
+    let seen = instrument(&display, SCENE);
+    assert!(said(&seen, WHITE).concat().contains("036°T"));
+}
+
 /// Each message there can be, with the longest words. None is set closer than to nine tenths of its width.
 #[test]
 fn every_message_has_room_in_two_rows() {
@@ -138,7 +178,7 @@ fn every_message_has_room_in_two_rows() {
     let widest = Ident::new("WWWWW").unwrap();
     let localizer = Some(Localizer {
         letters: widest,
-        course: 360,
+        course: Some(360),
     });
     let words = ["W".repeat(LETTERS), "WWWWWWWWWWWWWWW WWWW".to_owned()];
     let of_the_crew = words.map(|words| crew(4, &words));
@@ -150,7 +190,7 @@ fn every_message_has_room_in_two_rows() {
             .chain(&of_the_crew)
             .chain(&[Came::TimerExpired])
         {
-            let message = Message::new(canvas, words::of(came));
+            let message = Message::new(canvas, words::of(came, North::True));
             assert!(message.rows.len() <= 2, "{came:?}");
             for (row, words) in message.rows.iter().enumerate() {
                 let left = if row == 0 { LEFT + message.wide } else { LEFT };

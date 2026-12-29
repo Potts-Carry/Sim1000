@@ -2,7 +2,10 @@
 // Copyright (C) 2026 Fang Luo
 //! What the hands do in the window, and what the window leaves alone.
 
+use avionics_base::earth::wrap_180;
+
 use super::*;
+use crate::setup::North;
 use crate::softkeys::levels::Row;
 use crate::user_page::Question;
 
@@ -162,6 +165,27 @@ fn the_course_counts_at_the_waypoint() {
         let shown = crew.flight.deck.flight_display().unwrap().unit;
         let here = f64::from(shown.shown().course.either().degrees.unwrap());
         assert!((here - bearing).abs() < 1.1, "{here} {bearing}");
+    }
+}
+
+/// ONE lies due north, and the north of the compass ten degrees to the east.
+///
+/// [2: SYS-448]
+#[test]
+fn the_bearing_and_the_course_go_by_the_north_that_is_set() {
+    for on in BOTH {
+        for (north, wanted) in [(North::Magnetic, 350.0), (North::True, 0.0)] {
+            let mut crew = Crew::along_the_corner(on);
+            let mut setup = *crew.flight.deck.setup();
+            setup.units.north = north;
+            crew.flight.deck.take_setup(setup);
+            crew.work(&[Act::DirectTo, Act::Enter]);
+            let window = crew.window().unwrap();
+            let bearing = window.way.measured().unwrap().bearing.unwrap().0;
+            for shown in [bearing, f64::from(window.straight.unwrap())] {
+                assert!(wrap_180(shown - wanted).abs() < 0.01, "{on:?} {shown}");
+            }
+        }
     }
 }
 

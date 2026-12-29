@@ -4,18 +4,21 @@
 
 use sim1000_avionics::messages::Came;
 use sim1000_avionics::radios::Which;
+use sim1000_avionics::setup::North;
 use sim1000_avionics::system_messages::{About, SystemMessage};
 
-/// The head and the sentence of a message.
-pub(super) fn of(came: &Came) -> [String; 2] {
+use crate::direction;
+
+/// The head and the sentence of a message on a display that counts directions from this `north`.
+pub(super) fn of(came: &Came, north: North) -> [String; 2] {
     match came {
         Came::Scheduled { number, words } => [format!("SCHEDULER {number}"), words.to_string()],
         Came::TimerExpired => ["TIMER EXPIRD", "Timer has expired."].map(str::to_owned),
-        Came::System(message) => system(message),
+        Came::System(message) => system(message, north),
     }
 }
 
-fn system(message: &SystemMessage) -> [String; 2] {
+fn system(message: &SystemMessage, north: North) -> [String; 2] {
     let texts = match message.about {
         About::Magnetometer => ["HDG FAULT", "AHRS1 magnetometer fault has occurred."],
         About::TooFarNorthOrSouth => [
@@ -27,7 +30,9 @@ fn system(message: &SystemMessage) -> [String; 2] {
         About::ReceiverFailed => ["GPS NAV LOST", "Loss of GPS navigation. GPS fail."],
         About::PoorCoverage => ["LOSS OF GPS NAVIGATION", "Poor Satellite Coverage."],
         About::NotSure => ["LOI", "GPS integrity lost. Crosscheck with other NAVS."],
-        About::CheckCourse(which) => return ["CHECK CRS".to_owned(), course(which, message)],
+        About::CheckCourse(which) => {
+            return ["CHECK CRS".to_owned(), course(which, message, north)];
+        }
         About::Glideslope(Which::First) => ["G/S1 FAIL", "G/S1 is inoperative."],
         About::Glideslope(Which::Second) => ["G/S2 FAIL", "G/S2 is inoperative."],
         About::RadioSilent(Which::First) => {
@@ -51,14 +56,14 @@ fn system(message: &SystemMessage) -> [String; 2] {
 }
 
 /// Names the localizer and its published course. Dashes stand for what is not known.
-fn course(which: Which, message: &SystemMessage) -> String {
+fn course(which: Which, message: &SystemMessage, north: North) -> String {
     let radio = match which {
         Which::First => "LOC1",
         Which::Second => "LOC2",
     };
-    let (letters, course) = message.localizer.map_or_else(
-        || ("____".to_owned(), "___".to_owned()),
-        |is| (is.letters.to_string(), format!("{:03}", is.course)),
-    );
-    format!("Database course for {radio} / {letters} is {course}°.")
+    let localizer = message.localizer;
+    let letters = localizer.map_or_else(|| "____".to_owned(), |is| is.letters.to_string());
+    let course = direction::figures(localizer.and_then(|is| is.course));
+    let letter = direction::letter(north);
+    format!("Database course for {radio} / {letters} is {course}{letter}.")
 }

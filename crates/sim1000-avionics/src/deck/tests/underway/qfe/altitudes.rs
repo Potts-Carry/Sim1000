@@ -108,6 +108,9 @@ fn a_leg_ends_at_its_altitude_above_the_sea() {
         for field in [HIGH, LOW] {
             let mut flight = departs(Code::Fa);
             set_to(field, true, &mut flight);
+            for _ in 0..2 {
+                stands(&mut flight, 2_900.0, power);
+            }
             flight.activate(2);
             // Both are far from 3,000 on the tape: some 900 feet above the one, and 3,900 above the other field.
             for _ in 0..3 {
@@ -170,11 +173,104 @@ fn no_leg_ends_while_it_becomes_active_or_goes_off() {
                 step(&mut flight, Some(feet), power, &[hand(on, select(next))]);
                 assert!(waits(&flight), "{power:?} {first:?} {next:?}");
             }
-            for _ in 0..3 {
-                step(&mut flight, Some(feet), power, &[]);
-                assert!(waits(&flight), "{power:?} {first:?} {next:?}");
-            }
+            stands(&mut flight, feet, power);
+            assert!(waits(&flight), "{power:?} {first:?} {next:?}");
         }
+    }
+}
+
+/// Lets it stand for as long as an elevation needs to count, less the last step.
+fn stands(flight: &mut Flight, feet: f64, power: [f64; 2]) {
+    let begins = flight.now;
+    while flight.now.after(STEP).since(begins).unwrap() < Duration::from_secs(5) {
+        step(flight, Some(feet), power, &[]);
+    }
+}
+
+/// With the first click from the standard setting the elevation is there, and the altimeter shows a height above
+/// that field after the last one only.
+///
+/// [2: PFD-276 limit]
+#[test]
+fn no_leg_ends_while_the_crew_turns_to_the_pressure_of_the_field() {
+    let hundredths = |setting| match setting {
+        AltimeterSetting::InchesOfMercury { hundredths } => i32::from(hundredths),
+        other => panic!("{other:?}"),
+    };
+    for power in [BOTH, DARK] {
+        for (field, feet) in [(HIGH, 2_100.0), (HIGH, 2_900.0), (LOW, 2_900.0)] {
+            let armed = || {
+                let mut flight = departs(Code::Fa);
+                set_to((field.0, AltimeterSetting::Standard), true, &mut flight);
+                flight.activate(2);
+                step(&mut flight, Some(feet), power, &[]);
+                flight
+            };
+            let clicks = hundredths(field.1) - hundredths(SEA);
+            let act = Act::AltimeterSetting(i8::try_from(clicks.signum()).unwrap());
+            let mut flight = armed();
+            for click in 0..clicks.abs() {
+                step(
+                    &mut flight,
+                    Some(feet),
+                    power,
+                    &[hand(Display::MultiFunction, act)],
+                );
+                assert!(waits(&flight), "{power:?} {field:?} {click}");
+            }
+            for _ in 0..2 {
+                stands(&mut flight, feet, power);
+                assert!(waits(&flight), "{power:?} {field:?}");
+            }
+            for _ in 0..2 {
+                step(&mut flight, Some(3_050.0), power, &[]);
+            }
+            assert!(!waits(&flight), "{power:?} {field:?}");
+            // An aircraft that climbs meanwhile comes to the end of the leg as before.
+            let mut flight = armed();
+            for _ in 0..3 {
+                let hands = [hand(Display::MultiFunction, act)];
+                step(&mut flight, Some(3_050.0), power, &hands);
+            }
+            assert!(!waits(&flight), "{power:?} {field:?}");
+        }
+    }
+}
+
+/// At 2,100 feet over a field that lies 3,000 and not 2,000 feet high the aircraft is some 3,100 feet high. The
+/// crew may have the setting of that field still to make, by which it is 2,100 again.
+///
+/// [2: PFD-276 limit]
+#[test]
+fn another_elevation_counts_after_it_has_stood_with_its_setting() {
+    let corrected = || {
+        let mut flight = departs(Code::Fa);
+        set_to(HIGH, true, &mut flight);
+        flight.activate(2);
+        for _ in 0..3 {
+            step(&mut flight, Some(2_100.0), BOTH, &[]);
+        }
+        flight.go_to(Field::QfeElevation);
+        flight.set_up(&[Act::SmallFms(1), Act::Enter]);
+        assert_eq!(set(&flight).elevation_ft, Some(3_000));
+        flight
+    };
+    for power in [BOTH, DARK] {
+        let mut flight = corrected();
+        stands(&mut flight, 2_100.0, power);
+        assert!(waits(&flight), "{power:?}");
+        for _ in 0..2 {
+            step(&mut flight, Some(2_100.0), power, &[]);
+        }
+        assert!(!waits(&flight), "{power:?}");
+        let mut flight = corrected();
+        stands(&mut flight, 2_100.0, power);
+        let there = [hand(Display::MultiFunction, select(inches(2_682)))];
+        step(&mut flight, Some(2_100.0), power, &there);
+        for _ in 0..2 {
+            stands(&mut flight, 2_100.0, power);
+        }
+        assert!(waits(&flight), "{power:?}");
     }
 }
 

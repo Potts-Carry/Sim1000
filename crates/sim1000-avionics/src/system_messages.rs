@@ -10,9 +10,11 @@ pub(crate) mod causes;
 use core::time::Duration;
 
 use avionics_base::memory::Ident;
+use avionics_base::readings::Degrees;
 
 use crate::messages::Notice;
 use crate::radios::Which;
+use crate::setup::North;
 
 /// What the message is about. Where there are two radios it is about one of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -92,8 +94,9 @@ pub(crate) const MOST: usize = About::ALL.len();
 pub struct Localizer {
     /// Its letters.
     pub letters: Ident,
-    /// Its published course in whole degrees from 1 to 360.
-    pub course: u16,
+    /// Its published course in whole degrees from 1 to 360, from the north from which the displays count. None:
+    /// nobody knows how far that is from magnetic north.
+    pub course: Option<u16>,
 }
 
 /// A message of the system that has come.
@@ -103,6 +106,20 @@ pub struct SystemMessage {
     pub about: About,
     /// The station that it names, if it names one.
     pub localizer: Option<Localizer>,
+}
+
+impl SystemMessage {
+    /// The same with a course, which is one from magnetic north, as one from this `north`. Magnetic north lies
+    /// `east` of true north.
+    pub(crate) fn seen_from(self, north: North, east: Option<Degrees>) -> Self {
+        let localizer = self.localizer.map(|localizer| Localizer {
+            course: localizer
+                .course
+                .and_then(|course| north.whole(course, east)),
+            ..localizer
+        });
+        Self { localizer, ..self }
+    }
 }
 
 /// All of them, each in the order of [`About::ALL`]. The default has none, as when the power has just come.
