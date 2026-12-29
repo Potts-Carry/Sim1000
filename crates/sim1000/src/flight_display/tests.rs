@@ -216,6 +216,12 @@ fn words_and_figures_have_the_pure_colours_of_the_screen() {
         its::RANGE_AMBER,
         its::CHEVRON,
         its::POINTER,
+        crate::softkeys::WARNING,
+        crate::softkeys::CAUTION,
     ];
     assert!(signals.into_iter().all(is_of_the_screen));
+    // The bands of normal flight and the bar of a softkey that is on are green, and darker than the pure one.
+    for green in [its::GAUGE_GREEN, its::RANGE_GREEN, its::KEY_ON] {
+        assert!(!is_of_the_screen(green) && green.g > 100 && green.r.max(green.b) < green.g / 2);
+    }
 }

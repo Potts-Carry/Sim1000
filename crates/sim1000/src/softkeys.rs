@@ -36,8 +36,8 @@ const KEY: [Rgba8; 2] = [Rgba8::rgb(70, 70, 70), Rgba8::rgb(0, 0, 0)];
 const MARKED: [Rgba8; 2] = [Rgba8::rgb(252, 253, 255), Rgba8::rgb(213, 242, 249)];
 const OFF: Rgba8 = Rgba8::rgb(108, 109, 109);
 /// The grounds of a warning and of a caution, which are not shaded: 02177-03b#fig-a-3.
-const WARNING: Rgba8 = Rgba8::rgb(255, 0, 0);
-const CAUTION: Rgba8 = Rgba8::rgb(255, 255, 0);
+pub(crate) const WARNING: Rgba8 = Rgba8::rgb(255, 0, 0);
+pub(crate) const CAUTION: Rgba8 = Rgba8::rgb(255, 255, 0);
 
 /// Draws every key. A slot without one is a blank key.
 pub(super) fn draw(canvas: &mut Canvas<'_>, row: &Row) {

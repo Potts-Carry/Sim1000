@@ -6,7 +6,8 @@
 //! pure colours nor a true black, and many colours of the screen look alike in them. So these are derived:
 //! measured in pictures of the screen that were never printed, 02765-04r3#fig-7-3 and #fig-9-3 among them. What
 //! lets the picture through was worked out from the few figures that kept their black. The original mixes the
-//! values themselves and a canvas mixes light, so such a paint has here what gives the same over sky and ground.
+//! values themselves and a canvas mixes light, so a black paint has here what gives the same over sky and ground.
+//! One that is not black gives the same over the ground, and is up to 30 steps of 255 off over the high sky.
 //!
 //! Where the pictures leave a doubt, it stands behind the word `Uncertain`, with what else it could be. The
 //! screen of a real unit was never measured, so none of these says how it looks under light.
@@ -18,8 +19,8 @@ use sim_glass::Rgba8;
 pub const WHITE: Rgba8 = Rgba8::rgb(255, 255, 255);
 /// Edges, and a screen on which nothing is drawn.
 pub const BLACK: Rgba8 = Rgba8::rgb(0, 0, 0);
-/// The sky well above the horizon. Uncertain: the pictures have two blues, this one and (0, 51, 255). Both
-/// pictures with the layout of this aircraft have this one.
+/// The sky well above the horizon. Uncertain: the pictures have two blues. Both with the layout of this aircraft
+/// have this one, and 02765-04r3#fig-7-3 and #fig-9-3 have (0, 51, 255).
 pub const SKY: Rgba8 = Rgba8::rgb(0, 77, 255);
 /// The sky at the horizon. Uncertain: worked out from one picture as printed.
 pub const SKY_LOW: Rgba8 = Rgba8::rgb(70, 100, 232);
@@ -43,8 +44,8 @@ pub const POINTER: Rgba8 = Rgba8::rgb(0, 0, 0);
 /// Between the two lines of the pointer for the second radio. Uncertain: worked out from the figure as
 /// printed, where so narrow a gap takes something of the lines on both sides.
 pub const IN_POINTER: Rgba8 = Rgba8::rgb(0, 70, 0);
-/// The box with the name of the unit, which stands on the tape and hides its figures. The original lets a
-/// little of the picture through; this is how it looks there over the ground.
+/// The box with the name of the unit, which stands on the tape and hides its figures. Uncertain: the original
+/// lets a little of the picture through; this is how it looks there over the ground.
 pub const NAME: Rgba8 = Rgba8::rgb(17, 14, 9);
 /// The box below a tape.
 pub const BOX: Rgba8 = Rgba8::rgba(6, 6, 6, 248);
