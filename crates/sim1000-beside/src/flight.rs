@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The loop of the program.
 
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use avionics_xplane::LinkError;
@@ -100,13 +101,19 @@ impl Cabin<'_> {
     }
 }
 
+/// Whether the waypoints of the crew are those that are made up. Nobody may fly to them in X-Plane.
 /// Where the crew finds its waypoints. What the demonstration has is made up, unless there is a folder in the
-/// `arguments`; nobody may fly to that in X-Plane.
+/// `arguments`.
 #[must_use]
 pub fn database_blocking(arguments: &Arguments) -> Database {
-    match &arguments.navigation_data {
-        None if arguments.demo => demo::database(),
-        named => Database::of_this_computer_blocking(named.clone()),
+    chosen(arguments, Database::of_this_computer_blocking)
+}
+
+/// The same with another way to those of the computer, which takes the folder that is named.
+fn chosen(arguments: &Arguments, there: impl FnOnce(Option<PathBuf>) -> Database) -> Database {
+    match (arguments.demo, &arguments.navigation_data) {
+        (true, None) => demo::database(),
+        (_, named) => there(named.clone()),
     }
 }
 

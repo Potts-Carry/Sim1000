@@ -57,16 +57,27 @@ fn the_demonstration_leaves_the_hours_of_the_engine_alone() {
 /// [2: WPT-033]
 #[test]
 fn only_the_crew_of_the_demonstration_finds_its_airports() {
-    let nowhere = Some("no such folder".into());
-    for (demo, navigation_data) in [(true, None), (false, None), (true, nowhere)] {
+    let folder = || Some(PathBuf::from("a folder"));
+    for (demo, navigation_data) in [
+        (true, None),
+        (false, None),
+        (false, folder()),
+        (true, folder()),
+    ] {
         let made_up = demo && navigation_data.is_none();
+        let wanted = navigation_data.clone();
         let arguments = Arguments {
             demo,
             navigation_data,
             ..arguments(([127, 0, 0, 1], 0).into())
         };
         let kept = Kept::read_blocking(&arguments).unwrap();
-        let mut beside = deck(&arguments, &kept, database_blocking(&arguments));
+        // What the computer has of its own must not count here.
+        let database = chosen(&arguments, |named| {
+            assert_eq!(named, wanted);
+            Database::default()
+        });
+        let mut beside = deck(&arguments, &kept, database);
         let mut aircraft = crate::demo::Aircraft::new();
         for turn in 0..150 {
             if turn == 50 {
