@@ -27,10 +27,13 @@ fn turn(beside: &mut Beside<Runs>, passed: Duration, psi: f64) {
 
 /// The same, with so many amperes into the standby battery.
 fn turn_with(beside: &mut Beside<Runs>, passed: Duration, psi: f64, amperes: f64) {
+    let before = beside.last.as_ref();
+    let before = before.map_or(Time::START, |Runs([engine], _)| engine.at());
     let turn = |pacer: &mut Pacer, _: &mut Events| {
-        let mut steps: Vec<_> = Vec::new();
-        let taken = pacer.frame(passed);
-        steps.extend(taken.clone());
+        let steps = pacer.frame(passed);
+        // Without a step it is still what it was.
+        let at = steps.clone().last().unwrap_or(before);
+        let unit = UnitKind::EngineInterface;
         let engine = Engine {
             speed: Reading::measured(900.0, Range::new(0.0, 3_000.0).unwrap()),
             oil_pressure: Reading::measured(psi, Range::new(0.0, 200.0).unwrap()),
@@ -40,23 +43,14 @@ fn turn_with(beside: &mut Beside<Runs>, passed: Duration, psi: f64, amperes: f64
             current: Reading::measured(amperes, Range::new(-60.0, 60.0).unwrap()),
             ..Battery::of(NonZeroU8::MIN.saturating_add(1))
         };
-        let says = |at: &Time| {
-            Runs(
-                [Message::measured(*at, UnitKind::EngineInterface, 1, engine)],
-                [Message::measured(
-                    *at,
-                    UnitKind::EngineInterface,
-                    1,
-                    battery,
-                )],
-            )
-        };
-        let seen = steps.last().map(says);
         Turn {
             clock_set: None,
             is_new_flight: false,
-            steps: taken,
-            seen,
+            steps,
+            seen: Some(Runs(
+                [Message::measured(at, unit, 1, engine)],
+                [Message::measured(at, unit, 1, battery)],
+            )),
             changes: Vec::new(),
         }
     };
@@ -91,26 +85,29 @@ fn a_chime_goes_on_from_turn_to_turn() {
     assert!(rings(&beside));
 }
 
-/// What sounds once in any step of a turn is told after it, and only then.
+/// What sounds once is told after its turn, and only then, whether that began in the last step or in the first one,
+/// for which a turn without a step has seen it.
 ///
 /// [2: ANN-355 normal]
 #[test]
 fn what_sounds_once_is_told_after_its_turn_and_no_other() {
-    for before in 0..4 {
+    for is_first in [false, true] {
         let mut beside = Beside::new();
         for _ in 0..200 {
             turn(&mut beside, STEP * 4, 70.0);
         }
-        // So the caution comes in another one of the four steps.
-        turn(&mut beside, STEP * before, 70.0);
-        let mut told = 0;
-        for _ in 0..50 {
+        if is_first {
+            turn_with(&mut beside, Duration::ZERO, 70.0, -20.0);
+            assert_eq!(beside.sounds(), Sounds::default());
+        }
+        let mut told = Vec::new();
+        for number in 0..50 {
             turn_with(&mut beside, STEP * 4, 70.0, -20.0);
-            told += usize::from(beside.sounds().chime == Some(Chime::Once));
+            told.extend((beside.sounds().chime == Some(Chime::Once)).then_some(number));
             // The next one has no step.
             turn_with(&mut beside, Duration::ZERO, 70.0, -20.0);
             assert_eq!(beside.sounds(), Sounds::default());
         }
-        assert_eq!(told, 1, "{before}");
+        assert_eq!(told, [0], "{is_first}");
     }
 }

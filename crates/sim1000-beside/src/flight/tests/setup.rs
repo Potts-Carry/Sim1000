@@ -61,26 +61,37 @@ fn what_the_crew_sets_outlives_the_program() {
     assert_eq!((now.begins(), now.is_lost()), (expected, false));
 }
 
-/// A program that breaks off loses little: the file is there while the flight goes on.
+/// A program that breaks off loses little: while the flight goes on the file is there, with what the deck has.
 ///
 /// [2: SYS-446]
 #[test]
 fn what_the_crew_sets_is_kept_in_the_flight() {
-    let folder = Folder::new("flight-setup-now");
-    let mut stand_in = StandIn::start().unwrap();
-    let arguments = Arguments {
-        memory: Some(folder.0.clone()),
-        ..arguments(stand_in.address())
-    };
-    let pane = Pane::new(&Display::ALL);
-    std::thread::scope(|scope| {
-        let closes = Closes(&pane);
-        let flight = scope.spawn(|| fly_blocking(arguments, [Black, Black], &pane));
-        until_it_is_there(&mut stand_in, &pane);
-        assert!(folder.file("setup.json").is_file());
-        drop(closes);
-        assert!(flight.join().unwrap().is_ok());
-    });
+    let mut fahrenheit = Setup::default();
+    fahrenheit.units.temperature = TemperatureUnit::Fahrenheit;
+    let has = r#"{"units":{"temperature":"Fahrenheit"}}"#;
+    for (before, expected) in [(None, Setup::default()), (Some(has), fahrenheit)] {
+        let folder = Folder::new("flight-setup-now");
+        let file = folder.file("setup.json");
+        if let Some(before) = before {
+            std::fs::write(&file, before).unwrap();
+        }
+        let mut stand_in = StandIn::start().unwrap();
+        let arguments = Arguments {
+            memory: Some(folder.0.clone()),
+            ..arguments(stand_in.address())
+        };
+        let pane = Pane::new(&Display::ALL);
+        std::thread::scope(|scope| {
+            let closes = Closes(&pane);
+            let flight = scope.spawn(|| fly_blocking(arguments, [Black, Black], &pane));
+            until_it_is_there(&mut stand_in, &pane);
+            assert!(file.is_file());
+            let now = KeptSetup::read_blocking(Some(&folder.0));
+            assert_eq!((now.begins(), now.is_lost()), (expected, false));
+            drop(closes);
+            assert!(flight.join().unwrap().is_ok());
+        });
+    }
 }
 
 /// The crew reads of the damaged memory, and of the faults that were asked for.
