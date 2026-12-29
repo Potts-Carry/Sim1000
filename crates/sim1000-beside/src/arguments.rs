@@ -14,7 +14,7 @@ use crate::panels::PanelPorts;
 pub const USAGE: &str = "\
 sim1000 [--xplane 127.0.0.1:49000 | --demo] [--cockpit 127.0.0.1:48100]
         [--window] [--window-right] [--full-screen] [--panels] [--panel-left PORT] [--panel-right PORT]
-        [--instants] [--metric] [--silent]
+        [--panel-speed 115200] [--instants] [--metric] [--silent]
         [--engine-hours FILE] [--user-waypoints FILE] [--memory FOLDER] [--fault HEAD]
 
   --xplane        where X-Plane listens
@@ -33,6 +33,8 @@ sim1000 [--xplane 127.0.0.1:49000 | --demo] [--cockpit 127.0.0.1:48100]
                   one on the right
   --panel-left    the port of the unit on the left, which `panel-keys --list` names
   --panel-right   the port of the unit on the right. If only one of the two is given, only that unit is heard
+  --panel-speed   how many bits in a second the units send: the number with which `panel-keys --speed` understands
+                  them, if it needs one
   --instants      for measuring: the log says when a key was heard and when its picture was sent
   --metric        shows altitude and vertical speed in meters and meters per second
   --silent        makes no sound. Without it the chimes, the tones and the voice of the deck are heard
@@ -143,6 +145,9 @@ pub enum UsageError {
     /// This option has no port behind it.
     #[error("{0} needs the name of a port, which `panel-keys --list` shows")]
     Port(String),
+    /// This option has no speed behind it.
+    #[error("{0} needs a number of bits in a second, such as 115200")]
+    Speed(String),
     /// This option has no file or folder behind it.
     #[error("{0} needs the name of a file or a folder")]
     File(String),
@@ -193,6 +198,12 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageErr
                     &mut panels.right
                 };
                 *place = Some(port.ok_or(UsageError::Port(option))?);
+                continue;
+            }
+            "--panel-speed" => {
+                let speed = words.next().and_then(|word| word.parse().ok());
+                let panels = arguments.panels.get_or_insert_default();
+                panels.speed = speed.ok_or(UsageError::Speed(option))?;
                 continue;
             }
             "--engine-hours" | "--user-waypoints" | "--memory" => {

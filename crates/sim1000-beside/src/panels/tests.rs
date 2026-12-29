@@ -86,7 +86,11 @@ fn a_lone_unit_is_the_left_one_unless_only_the_right_one_is_wanted() {
     ] {
         let [left, right] = named.map(port);
         let wanted = Arguments {
-            panels: Some(PanelPorts { left, right }),
+            panels: Some(PanelPorts {
+                left,
+                right,
+                ..PanelPorts::default()
+            }),
             windows,
             ..Arguments::default()
         };
@@ -108,7 +112,7 @@ fn units_are_heard_only_if_somebody_wants_them() {
     assert!(nobody.units.is_none());
     let ports = PanelPorts {
         left: Some("no such port".to_string()),
-        right: None,
+        ..PanelPorts::default()
     };
     let wanted = Arguments {
         panels: Some(ports),
