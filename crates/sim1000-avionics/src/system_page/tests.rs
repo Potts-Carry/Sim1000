@@ -12,7 +12,7 @@ use std::boxed::Box;
 use std::string::String;
 use std::vec::Vec;
 
-use avionics_base::navdata::{Edition, Ended, Found, Holds, NavDbError};
+use avionics_base::navdata::{Edition, Ended, Found, Holds, NavDb, NavDbError};
 use avionics_base::readings::{
     Attitude, Display as Report, Message, Quantity, Radio, Range, Reading, Readings, UnitKind, Utc,
 };
@@ -70,8 +70,6 @@ struct Aircraft {
     aboard: Aboard,
     /// The seconds since 1970 that the receiver tells.
     utc_s: Option<f64>,
-    /// The volts of the two displays.
-    volts: [f64; 2],
     /// The first unit for the attitude is there.
     lies: bool,
     /// The radios that are heard.
@@ -87,7 +85,6 @@ impl Aircraft {
             now: Time::START,
             aboard: Aboard::default(),
             utc_s: None,
-            volts: [28.0; 2],
             lies: true,
             radios: [(UnitKind::Com, 1), (UnitKind::Nav, 2)].to_vec(),
             faults: Vec::new(),
@@ -124,10 +121,9 @@ impl Aircraft {
             bank: is(0.0),
             ..Attitude::default()
         };
-        let [first, second] = self.volts;
-        let supply = |number, volts| {
+        let supply = |number| {
             let report = Report {
-                supply: is(volts),
+                supply: is(28.0),
                 ..Report::default()
             };
             Message::measured(now, UnitKind::Display, number, report)
@@ -137,7 +133,7 @@ impl Aircraft {
             Message::measured(now, UnitKind::SatelliteReceiver, 1, utc)
         });
         let readings = Readings {
-            displays: &[supply(1, first), supply(2, second)],
+            displays: &[supply(1), supply(2)],
             attitude: &[Message::measured(now, UnitKind::Attitude, 1, level)]
                 [..usize::from(self.lies)],
             radios: &radios,

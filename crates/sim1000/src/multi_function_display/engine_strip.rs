@@ -22,7 +22,7 @@ use crate::colours::{BAR_SPLIT, BLACK, GAUGE_AMBER, GAUGE_GREEN, GAUGE_RED, LOST
 use crate::softkeys;
 
 /// The whole strip.
-pub(super) const FIELD: Rect = Rect::new(0.0, FOOT + 1.0, 151.5, softkeys::FIELD.y - FOOT - 1.0);
+pub(crate) const FIELD: Rect = Rect::new(0.0, FOOT + 1.0, 151.5, softkeys::FIELD.y - FOOT - 1.0);
 /// The ends of every scale that is no circle.
 const ENDS: [f32; 2] = [13.0, 139.5];
 
@@ -33,7 +33,7 @@ const MIDDLE: f32 = 78.8;
 const WORD: Text = LABEL.sized(10.2);
 
 /// Draws the strip.
-pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &EngineStrip) -> Result<(), FaceError> {
+pub(crate) fn draw(canvas: &mut Canvas<'_>, shown: &EngineStrip) -> Result<(), FaceError> {
     canvas.layer(LayerId::Annunciation);
     canvas.fill(FIELD, BLACK);
     let [top, foot] = [FIELD.y, FIELD.bottom()].map(|y| pt(FIELD.right(), y));

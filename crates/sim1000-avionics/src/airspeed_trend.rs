@@ -14,7 +14,7 @@ const OVER: Duration = Duration::from_secs(1);
 /// The smallest trend that is one. Basis: assumed.
 const LEAST_KT: f64 = 1.0;
 
-/// What the trend is worked out from. Only the one display has it, so it begins anew with its power.
+/// What the trend is worked out from.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct AirspeedTrend(Rate);
 

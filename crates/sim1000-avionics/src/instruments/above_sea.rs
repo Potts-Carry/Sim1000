@@ -16,7 +16,7 @@ use avionics_base::laws;
 use avionics_base::readings::{AltimeterSetting, Feet, Readings, UnitKind};
 use avionics_base::time::Time;
 
-use super::Deck;
+use crate::engine_strip::Counted;
 use crate::transition_alert::By;
 use crate::unit;
 
@@ -72,22 +72,22 @@ impl Reference {
     }
 }
 
-impl Deck {
-    /// The altitude above the sea: what the `flight` display has shown last, if that has power, so that no leg
-    /// ends by an altitude the crew has not seen there. While it is dark, or shows a height to which no elevation
-    /// counts yet, the altitude comes from the air data.
-    pub(super) fn altitude_above_sea(
+impl Counted {
+    /// The altitude above the sea: what the last step has shown, so that no leg ends by an altitude the crew has
+    /// not seen. While what is shown is a height to which no elevation counts yet, the altitude comes from the air
+    /// data.
+    pub(crate) fn altitude_above_sea(
         &mut self,
         now: Time,
         readings: &Readings<'_>,
-        flight: bool,
     ) -> Option<Feet> {
-        let setting = self.altimeter.setting();
-        let zero_ft = self.counted.setup.qfe.zero_ft(setting);
+        let instruments = &mut self.instruments;
+        let setting = instruments.altimeter.setting();
+        let zero_ft = self.setup.qfe.zero_ft(setting);
         let set = By { setting, zero_ft };
-        let counts = self.reference.step(now, set)?;
-        let shown = if flight && counts == set {
-            self.flight.unit.as_ref()?.shown().altitude
+        let counts = instruments.reference.step(now, set)?;
+        let shown = if counts == set {
+            instruments.altitude
         } else {
             let air = unit::told(readings.air, UnitKind::AirData, 1, now);
             unit::altitude(air.pressure_altitude, counts.setting)

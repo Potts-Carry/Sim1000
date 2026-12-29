@@ -12,9 +12,18 @@ use sim1000_avionics::unit::Act;
 /// yet.
 ///
 /// A softkey works when it is pressed, so its release and a long hold say nothing more. Both displays have
-/// the same bezel, and each hand belongs to the display that it is on.
+/// the same bezel, and each hand belongs to the display that it is on. The red key of the audio panel is on neither,
+/// and works for both.
 #[must_use]
 pub fn hand(moved: &cockpit_link::Hand) -> Option<Hand> {
+    if moved.place == Place::AUDIO {
+        let is_red_key =
+            (moved.control, moved.movement) == (Control::Key(Key::Backup), Movement::Press);
+        return is_red_key.then_some(Hand {
+            on: Display::Flight,
+            act: Act::DisplayBackup,
+        });
+    }
     let on = match moved.place {
         Place::LEFT => Display::Flight,
         Place::RIGHT => Display::MultiFunction,

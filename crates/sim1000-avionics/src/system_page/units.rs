@@ -9,7 +9,6 @@ use super::LINES;
 use crate::deck::Given;
 use crate::engine_strip::hears_sensors;
 use crate::faults::{Faults, reported};
-use crate::reach;
 use crate::unit::has_broken;
 
 /// A unit as the page shows it.
@@ -135,7 +134,7 @@ impl Said<'_> {
 /// Whether this unit says something, and of nothing that it measures or does that it has failed. The heading that
 /// comes from the unit for the attitude rests on the magnetometer, and the temperature of the air on a probe.
 fn speaks(readings: &Readings<'_>, unit: (UnitKind, u8), now: Time) -> bool {
-    let (kind, number) = unit;
+    let (kind, _) = unit;
     match kind {
         UnitKind::Attitude => heard(readings.attitude, unit, now).is_some_and(|told| {
             work([
@@ -153,13 +152,13 @@ fn speaks(readings: &Readings<'_>, unit: (UnitKind, u8), now: Time) -> bool {
         UnitKind::Transponder => heard(readings.transponders, unit, now)
             .is_some_and(|told| work([told.is_on.state(), told.code.state()])),
         UnitKind::Com | UnitKind::Nav => heard(readings.radios, unit, now)
-            .filter(|_| reach::has_power(readings, number, now))
             .is_some_and(|told| work([told.active.state(), told.standby.state()])),
         UnitKind::EngineInterface => {
             let engine = heard(readings.engines, unit, now);
             hears_sensors(readings, now) && engine.is_some_and(|engine| tells(&engine))
         }
-        UnitKind::Display => reach::has_power(readings, number, now),
+        // This page is shown only while both work: with one alone that has the flight instruments.
+        UnitKind::Display => true,
         _ => false,
     }
 }

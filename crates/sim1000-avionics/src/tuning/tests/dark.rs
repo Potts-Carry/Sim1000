@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The radios while one of the displays has no power.
+//! The radios while one of the displays has failed and the other one is in reversion.
 
 use super::*;
 
 /// What a display shows of each radio: those to talk with from the top, and those to navigate by.
 fn shown(flight: &Flight, on: Display) -> [Option<Frequencies>; 4] {
-    let (com, nav) = match on {
-        LEFT => {
-            let shown = flight.deck.flight_display().unwrap().unit.shown();
+    let (com, nav) = match flight.deck.screen(on).unwrap() {
+        Screen::Flight(running) => {
+            let shown = running.unit.shown();
             (shown.com_radios, shown.navigation_radios)
         }
-        RIGHT => {
-            let unit = flight.deck.multi_function_display().unwrap().unit;
-            (unit.shown().com_radios, unit.shown().navigation_radios)
+        Screen::Pages(running) => {
+            let shown = running.unit.shown();
+            (shown.com_radios, shown.navigation_radios)
         }
     };
     [
@@ -24,22 +24,43 @@ fn shown(flight: &Flight, on: Display) -> [Option<Frequencies>; 4] {
     ]
 }
 
-/// The display that is dark takes the radios of its number along. They come back with it.
+/// The display that has failed takes the radios of its number along, by whatever it fails. They come back with it.
 ///
 /// [2: SYS-077 failure] [2: SYS-080 failure]
 #[test]
-fn the_radios_of_a_dark_display_are_crossed_out_on_the_other_one() {
-    for (volts, bright, lost) in [([0.0, 28.0], RIGHT, 0), ([28.0, 0.0], LEFT, 1)] {
-        let mut flight = Flight::new();
-        assert!(shown(&flight, bright).iter().all(Option::is_some));
-        flight.volts = volts;
-        flight.work(bright, &[]);
-        let is_there = shown(&flight, bright).map(|radio| radio.is_some());
-        let expected = [0, 1, 0, 1].map(|its| its != lost);
-        assert_eq!(is_there, expected, "{bright:?}");
-        flight.volts = [28.0; 2];
-        flight.work(bright, &[]);
-        assert!(shown(&flight, bright).iter().all(Option::is_some));
+fn the_radios_of_a_failed_display_are_crossed_out_on_the_other_one() {
+    for (fails, bright) in [(0, RIGHT), (1, LEFT)] {
+        for has_power in [false, true] {
+            let mut flight = Flight::new();
+            assert!(shown(&flight, bright).iter().all(Option::is_some));
+            if has_power {
+                flight.pictures[fails] = Picture::Dark;
+            } else {
+                flight.volts[fails] = 0.0;
+            }
+            flight.work(bright, &[]);
+            let is_there = shown(&flight, bright).map(|radio| radio.is_some());
+            let expected = [0, 1, 0, 1].map(|its| its != fails);
+            assert_eq!(is_there, expected, "{bright:?} {has_power}");
+            flight.pictures = [Picture::Shown; 2];
+            flight.volts = [28.0; 2];
+            flight.work(bright, &[]);
+            assert!(shown(&flight, bright).iter().all(Option::is_some));
+        }
+    }
+}
+
+/// Nothing has failed when the crew presses the button, so both displays have every radio.
+#[test]
+fn the_button_costs_no_radio() {
+    let mut flight = Flight::new();
+    flight.step(&[deck::Hand {
+        on: LEFT,
+        act: Act::DisplayBackup,
+    }]);
+    for on in [LEFT, RIGHT] {
+        assert!(flight.deck.is_in_reversion(on));
+        assert!(shown(&flight, on).iter().all(Option::is_some), "{on:?}");
     }
 }
 

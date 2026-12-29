@@ -18,6 +18,7 @@ use crate::bearings::Pointer;
 use crate::crew_window::CrewWindow;
 use crate::dead_reckoning::Placed;
 use crate::direct_to::DirectWindow;
+use crate::engine_strip::EngineStrip;
 use crate::facility::Facility;
 use crate::flight_id::FlightId;
 use crate::glideslope::Glideslope;
@@ -89,6 +90,15 @@ pub struct Outside {
     pub wind: Option<WindBox>,
 }
 
+/// How the aircraft goes over the ground.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct OverGround {
+    /// Its track from the same north as the heading, which the unit works out from that of true north.
+    pub track: Placed<Reading<Bearing>>,
+    /// Its speed.
+    pub speed: Placed<Reading<Knots>>,
+}
+
 /// The two clocks at the foot of the display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Clocks {
@@ -140,11 +150,8 @@ pub struct FlightDisplay {
     pub vertical_speed: Reading<FeetPerMinute>,
     /// Heading from magnetic north, read as the attitude is.
     pub heading: Reading<Bearing>,
-    /// Track over the ground from the same north as the heading, which the unit works out from that of
-    /// true north.
-    pub track: Placed<Reading<Bearing>>,
-    /// The speed over the ground.
-    pub ground_speed: Placed<Reading<Knots>>,
+    /// How the aircraft goes over the ground.
+    pub over_ground: OverGround,
     /// The air outside.
     pub outside: Outside,
     /// The units that the crew has set for both displays.
@@ -180,6 +187,8 @@ pub struct FlightDisplay {
     pub window: Option<Window>,
     /// The window of the crew alerts.
     pub crew: CrewWindow,
+    /// The engine strip, which stands at the left of the instruments in reversion.
+    pub engine: Option<EngineStrip>,
     /// The transponder; nothing when it has failed or nobody has heard of it.
     pub transponder: Option<TransponderStatus>,
     /// The labels of the softkeys, which `Levels::row` gives.

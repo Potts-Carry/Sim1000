@@ -80,13 +80,12 @@ fn without_a_database_and_without_words_there_is_nothing_to_say() {
     .to_vec();
     aircraft.step(&[]);
     assert_eq!(said(&aircraft), nothing);
-    // That of a display that is dark is not reached.
+    // Both displays have the same.
     aircraft.aboard.0 = [NAVIGATION].to_vec();
-    aircraft.volts = [0.0, 28.0];
-    aircraft.step(&[DATABASES]);
-    assert_eq!(said(&aircraft)[1], "Region K1");
-    aircraft.step(&[DATABASES]);
-    assert_eq!(said(&aircraft), nothing);
+    for _ in 0..2 {
+        aircraft.step(&[DATABASES]);
+        assert_eq!(said(&aircraft)[1], "Region K1");
+    }
 }
 
 /// What it has said before may be as wrong as what it could not say.

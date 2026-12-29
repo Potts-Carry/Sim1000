@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! What the strip at the left of the multi-function display shows of engine, fuel and electricity.
+//! What the strip at the left of the multi-function display, and in reversion of either one, shows of engine, fuel
+//! and electricity.
 //!
 //! The aircraft has one engine of four cylinders, two tanks, two buses and two batteries. What is
 //! built in and tells nothing has no value here and is crossed out; it is never left out.
@@ -12,21 +13,25 @@ use core::time::Duration;
 
 use avionics_base::navdata::NavDb;
 use avionics_base::readings::{
-    Battery, Celsius, Cylinder, Engine, Failure, Feet, Message, Quantity, Reading, Readings, State,
-    Tank, Told, UnitKind,
+    Battery, Celsius, Cylinder, Engine, Failure, Message, Quantity, Reading, Readings, State, Tank,
+    Told, UnitKind,
 };
 use avionics_base::time::Time;
 
 use crate::arrival;
 use crate::crew_alerts::causes::Watched;
 use crate::faults::{self, Faults};
+use crate::flight_display::HeightUnit;
 use crate::flight_plan::FlightPlan;
 use crate::gauges::{Gauge, GaugesError, OF_172S, Part, read};
+use crate::instruments::Instruments;
 use crate::setup::Setup;
+use crate::strip::Strip;
 use crate::submenu::Recent;
 use crate::system_messages::SystemMessages;
 use crate::system_messages::causes::Flown;
 use crate::totalizer::Totalizer;
+use crate::transponder;
 use crate::turn_ahead;
 use crate::unit::{has_broken, told};
 use crate::user_points::UserPoints;
@@ -87,8 +92,8 @@ pub enum StripPage {
     System,
 }
 
-/// What the deck counts of the engine and its fuel and keeps for the crew on both displays, whether or not a display has power. The default is a
-/// new engine and a totalizer that was reset.
+/// What the deck counts of the engine and its fuel and keeps for the crew on both displays, whether or not a display
+/// has power. The default is a new engine and a totalizer that was reset.
 #[derive(Debug, PartialEq)]
 pub struct Counted {
     /// How long the engine has been in service.
@@ -111,16 +116,22 @@ pub struct Counted {
     pub(crate) crew: Watched,
     /// The faults that the units report, but for those that come with the readings.
     pub(crate) faults: Faults,
+    /// What the flight instruments rest on.
+    pub(crate) instruments: Instruments,
+    /// The engine strip.
+    pub(crate) strip: Strip,
+    /// The transponder. What it has and was asked for outlives the power of both displays.
+    pub(crate) transponder: transponder::Shared,
+    /// The unit of altitude and vertical speed for which the aircraft is fitted.
+    pub(crate) height_unit: HeightUnit,
 }
 
 impl Counted {
-    /// Goes on from the instant `last` to `now` with what alerts the crew. `courses` are those selected for
-    /// both radios, if the display that has them works.
+    /// Goes on from the instant `last` to `now` with what alerts the crew.
     pub(crate) fn watch(
         &mut self,
         [last, now]: [Time; 2],
         readings: &Readings<'_>,
-        courses: Option<[u16; 2]>,
         has_power: bool,
     ) -> Result<(), GaugesError> {
         let system = &mut self.utility.messages_mut().system;
@@ -128,7 +139,7 @@ impl Counted {
             let ground = self.plan.whereabouts(now, readings);
             let here = ground.either().here();
             let flown = Flown {
-                courses,
+                courses: self.instruments.courses.selected(),
                 is_reckoning: self.plan.is_reckoning(),
                 arrival: arrival::nearness(&self.plan, here, self.setup.arrival),
                 turns_steeply: turn_ahead::is_steep(&self.plan, &ground.either()),
@@ -156,6 +167,10 @@ impl Default for Counted {
             can_store: false,
             crew: Watched::default(),
             faults: Faults::NONE,
+            instruments: Instruments::default(),
+            strip: Strip::default(),
+            transponder: transponder::Shared::default(),
+            height_unit: HeightUnit::default(),
         }
     }
 }
@@ -174,6 +189,10 @@ impl Counted {
             can_store,
             crew,
             faults,
+            instruments,
+            strip,
+            transponder,
+            height_unit,
         } = source;
         self.in_service = *in_service;
         self.fuel = *fuel;
@@ -185,18 +204,28 @@ impl Counted {
         self.can_store = *can_store;
         self.crew = *crew;
         self.faults = *faults;
+        self.instruments = *instruments;
+        self.strip = *strip;
+        self.transponder = *transponder;
+        self.height_unit = *height_unit;
     }
 
     /// Goes on along the plan, with the scale that the crew has chosen.
-    pub(crate) fn fly(
+    pub(crate) fn fly(&mut self, now: Time, readings: &Readings<'_>, database: &dyn NavDb) {
+        let altitude = self.altitude_above_sea(now, readings);
+        let by = (database, self.setup.scale);
+        self.plan.follow(now, readings, altitude, by);
+    }
+
+    /// Takes the engine strip on to what the units say at `now`, after the hands and once a step, however many
+    /// displays show it.
+    pub(crate) fn read_strip(
         &mut self,
         now: Time,
         readings: &Readings<'_>,
-        altitude: Option<Feet>,
-        database: &dyn NavDb,
-    ) {
-        let by = (database, self.setup.scale);
-        self.plan.follow(now, readings, altitude, by);
+    ) -> Result<(), GaugesError> {
+        self.strip
+            .read(now, readings, (self.in_service, &self.fuel))
     }
 
     /// Counts from the instant `last` to `now`.
@@ -251,21 +280,18 @@ pub struct EngineStrip {
 }
 
 impl EngineStrip {
-    /// What the units say at `now`, and what was `counted`.
+    /// What the units say at `now`, and what was counted: how long the engine was `in_service`, and its `fuel`.
     ///
     /// There is an error only when the table of the gauges cannot be used. Then nothing flashes.
     pub(crate) fn read(
         &mut self,
         now: Time,
         readings: &Readings<'_>,
-        counted: &Counted,
+        (in_service, fuel): (Duration, &Totalizer),
     ) -> Result<(), GaugesError> {
         let engine = engine(readings, now);
         let flow = engine.fuel_flow.valid();
         let of_oil = engine.oil_temperature.valid();
-        let Counted {
-            in_service, fuel, ..
-        } = counted;
         let cylinders = cylinders(readings, now);
         *self = Self {
             page: self.page,
@@ -280,7 +306,7 @@ impl EngineStrip {
             is_alarming: false,
             fuel: self::fuel(readings, now).map(pointer),
             totalizer: flow.map(|_| [fuel.used(), fuel.remaining()].map(|gallons| gallons as f32)),
-            in_service: *in_service,
+            in_service,
             volts: volts(readings, now),
             amperes: amperes(readings, now),
         };

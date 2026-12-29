@@ -16,6 +16,7 @@ use super::*;
 use crate::Turn;
 
 mod leave;
+mod reversion;
 mod yoke;
 
 /// A radio to talk with, and nothing else.

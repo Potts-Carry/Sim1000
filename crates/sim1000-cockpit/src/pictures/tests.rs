@@ -6,7 +6,6 @@ use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::{STEP, Time};
 use sim_glass::UnitFrame;
 use sim1000_avionics::deck::{Deck, Hand};
-use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
 
 use super::*;
@@ -52,7 +51,7 @@ fn step(deck: &mut Deck, now: &mut Time, slots: &[u8]) {
 }
 
 /// The number, the first byte and the steps of what the cockpit is to show.
-fn shown(left: &Pictures<FlightFace, Gone>) -> Option<(u64, u8, u64)> {
+fn shown(left: &Pictures<Gone>) -> Option<(u64, u8, u64)> {
     let shows = left.shows(false)?;
     assert_eq!(shows.rgba.len(), 48);
     Some((shows.number, shows.rgba[0], shows.steps))
@@ -61,11 +60,16 @@ fn shown(left: &Pictures<FlightFace, Gone>) -> Option<(u64, u8, u64)> {
 #[test]
 fn a_picture_is_drawn_when_the_display_has_something_new_to_show() {
     let (mut deck, mut now) = (Deck::default(), Time::START);
-    let (mut left, mut film) = (Pictures::new().unwrap(), Film::default());
-    left.draw(deck.flight_display(), SIZE, Duration::ZERO, &mut film);
+    let (mut left, mut film) = (Pictures::new(Display::Flight).unwrap(), Film::default());
+    left.draw(
+        deck.screen(Display::Flight),
+        SIZE,
+        Duration::ZERO,
+        &mut film,
+    );
     assert_eq!(shown(&left), None);
     let mut draw = |deck: &Deck| {
-        let running = deck.flight_display();
+        let running = deck.screen(Display::Flight);
         left.draw(running, SIZE, Duration::ZERO, &mut film);
         shown(&left).unwrap()
     };
@@ -84,19 +88,29 @@ fn a_picture_is_drawn_when_the_display_has_something_new_to_show() {
 #[test]
 fn without_power_and_without_a_card_it_is_dark() {
     let (mut deck, mut now) = (Deck::default(), Time::START);
-    let (mut left, mut film) = (Pictures::new().unwrap(), Film::default());
+    let (mut left, mut film) = (Pictures::new(Display::Flight).unwrap(), Film::default());
     step(&mut deck, &mut now, &[]);
-    left.draw(deck.flight_display(), SIZE, Duration::ZERO, &mut film);
+    left.draw(
+        deck.screen(Display::Flight),
+        SIZE,
+        Duration::ZERO,
+        &mut film,
+    );
     assert!(shown(&left).is_some());
     left.draw(None, SIZE, Duration::ZERO, &mut film);
     assert_eq!(shown(&left), None);
     film.is_gone = true;
-    left.draw(deck.flight_display(), SIZE, Duration::ZERO, &mut film);
+    left.draw(
+        deck.screen(Display::Flight),
+        SIZE,
+        Duration::ZERO,
+        &mut film,
+    );
     assert_eq!(shown(&left), None);
     // It comes back with the card, a while later.
     film.is_gone = false;
     let later = sim_glass_screen::RETRY;
-    left.draw(deck.flight_display(), SIZE, later, &mut film);
+    left.draw(deck.screen(Display::Flight), SIZE, later, &mut film);
     assert!(shown(&left).is_some());
 }
 
@@ -104,11 +118,11 @@ fn without_power_and_without_a_card_it_is_dark() {
 #[test]
 fn the_other_display_has_pictures_of_its_own() {
     let (mut deck, mut now) = (Deck::default(), Time::START);
-    let mut right = Pictures::<MultiFunctionFace, Gone>::new().unwrap();
+    let mut right = Pictures::<Gone>::new(Display::MultiFunction).unwrap();
     let mut film = Film::default();
     step(&mut deck, &mut now, &[]);
     let mut draw = |deck: &Deck| {
-        let running = deck.multi_function_display();
+        let running = deck.screen(Display::MultiFunction);
         right.draw(running, SIZE, Duration::ZERO, &mut film);
         right.shows(false).map(|shows| (shows.rgba[0], shows.steps))
     };
@@ -116,6 +130,38 @@ fn the_other_display_has_pictures_of_its_own() {
     // A key on the left changes nothing here.
     step(&mut deck, &mut now, &[2]);
     assert_eq!(draw(&deck), Some((1, 2)));
+}
+
+/// It has the instruments in reversion, drawn as those on the left, and its pages again after that. The steps go
+/// on, so that nobody takes the change for a failure.
+#[test]
+fn the_other_display_is_drawn_with_the_instruments_in_reversion() {
+    let (mut deck, mut now) = (Deck::default(), Time::START);
+    let [mut left, mut right] = Display::ALL.map(|which| Frames::new(which).unwrap());
+    let events = Events::new();
+    let mut offered = |hands: &[Hand]| {
+        now = now.after(STEP);
+        let handed = HandedOver::new(events.last(), &Readings::NONE);
+        deck.step(now, handed, hands, &EmptyNavDb).unwrap();
+        let right = right.offer(deck.screen(Display::MultiFunction)).unwrap();
+        (left.offer(deck.screen(Display::Flight)).unwrap(), right)
+    };
+    let (left, pages) = offered(&[]);
+    assert!(left.frame != pages.frame);
+    let button = Hand {
+        on: Display::Flight,
+        act: Act::DisplayBackup,
+    };
+    let (left, right) = offered(&[button]);
+    assert!(right.frame == left.frame);
+    assert_eq!((left.steps, right.steps), (2, 2));
+    offered(&[button]);
+    let mut again = right;
+    for _ in 0..251 {
+        (_, again) = offered(&[]);
+    }
+    assert!(again.frame == pages.frame);
+    assert_eq!(again.steps, 254);
 }
 
 #[test]

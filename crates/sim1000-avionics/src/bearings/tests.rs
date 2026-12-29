@@ -78,6 +78,7 @@ fn on_radial(radial: f64) -> NavSignal {
 #[test]
 fn each_key_goes_from_source_to_source_for_its_own_pointer() {
     let mut unit = FlightUnit::new(Time::START);
+    let mut counted = Counted::default();
     let mut now = Time::START;
     let mut press = |label: &str| {
         now = now.after(STEP);
@@ -87,7 +88,6 @@ fn each_key_goes_from_source_to_source_for_its_own_pointer() {
             (key.label == label).then_some(slot)
         });
         let act = slot.map(Act::Softkey);
-        let mut counted = Counted::default();
         unit.step(now, &Readings::NONE, &mut counted, act).unwrap();
         unit.shown().bearings.map(|one| one.map(|one| one.source))
     };

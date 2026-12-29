@@ -2,8 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The altimeter setting, of which there is one for both displays.
 //!
-//! It belongs to the deck, as what the transponder was asked for does. The flight display is lent it for
-//! each step and gives it back with what the crew has done there.
+//! It belongs to the deck, as all that the crew selects for the instruments does.
 
 use avionics_base::readings::{AltimeterSetting, PressureUnit};
 

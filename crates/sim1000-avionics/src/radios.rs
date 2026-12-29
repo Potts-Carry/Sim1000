@@ -39,14 +39,6 @@ pub struct Radios<R> {
 }
 
 impl<R> Radios<R> {
-    /// The one in use, if it is known.
-    pub fn in_use(&self) -> Option<&R> {
-        self.selected.map(|which| match which {
-            Which::First => &self.first,
-            Which::Second => &self.second,
-        })
-    }
-
     /// Both radios from the top.
     pub fn each(&self) -> [(Which, &R); 2] {
         [(Which::First, &self.first), (Which::Second, &self.second)]

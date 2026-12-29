@@ -110,7 +110,7 @@ fn what_the_sensors_measure_is_on_the_flight_display() {
     near(seen.airspeed.valid().map(|it| it.0), 250.0, 0.1);
     near(seen.altitude.valid().map(|it| it.0), 0.0, 1.0);
     // The receiver has found nothing, and nothing is made up for it.
-    let track: Reading<Bearing> = seen.track.measured().unwrap();
+    let track: Reading<Bearing> = seen.over_ground.track.measured().unwrap();
     assert_eq!(track.state(), State::NoData);
     assert!(set.deck().multi_function_display().is_some());
 }
@@ -145,7 +145,7 @@ fn fly_over(set: &mut Set, millis: u64, [lat_deg, lon_deg]: [f64; 2]) {
 
 /// The track of a place that is measured.
 fn track(set: &Set) -> Reading<Bearing> {
-    shown(set).track.measured().unwrap()
+    shown(set).over_ground.track.measured().unwrap()
 }
 
 #[test]

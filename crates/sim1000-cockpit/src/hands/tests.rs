@@ -34,6 +34,20 @@ fn a_softkey_works_on_its_own_display_when_it_is_pressed() {
     }
 }
 
+/// It works when it is pressed, and only where it is built in.
+#[test]
+fn the_red_key_of_the_audio_panel_puts_the_displays_into_reversion() {
+    let red = Control::Key(Key::Backup);
+    let pressed = moved(Place::AUDIO, red, Movement::Press);
+    assert_eq!(pressed.map(|hand| hand.act), Some(Act::DisplayBackup));
+    for movement in [Movement::Release, Movement::Held, Movement::Turn(1)] {
+        assert_eq!(moved(Place::AUDIO, red, movement), None);
+    }
+    for place in [Place::LEFT, Place::RIGHT] {
+        assert_eq!(moved(place, red, Movement::Press), None);
+    }
+}
+
 /// [2: SYS-027] [2: SYS-028] [2: SYS-029]
 #[test]
 fn the_rings_of_the_setting_knob_turn_the_setting_and_the_course() {

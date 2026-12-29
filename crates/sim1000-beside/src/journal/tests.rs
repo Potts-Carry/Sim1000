@@ -2,18 +2,19 @@
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
+use sim1000_avionics::deck::Running;
 use sim1000_avionics::engine_strip::{Counted, Pointer};
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
 use sim1000_avionics::unit::{Act, FlightUnit};
 
 use super::*;
 
-fn running(unit: &FlightUnit) -> Option<Running<'_>> {
-    Some(Running { unit, steps: 1 })
+fn flight(unit: &FlightUnit) -> Option<Screen<'_>> {
+    Some(Screen::Flight(Running { unit, steps: 1 }))
 }
 
-fn right(unit: &MultiFunctionUnit) -> Option<Running<'_, MultiFunctionUnit>> {
-    Some(Running { unit, steps: 1 })
+fn pages(unit: &MultiFunctionUnit) -> Option<Screen<'_>> {
+    Some(Screen::Pages(Running { unit, steps: 1 }))
 }
 
 #[test]
@@ -24,10 +25,10 @@ fn only_what_changes_is_told() {
     let mut unit = FlightUnit::new(now);
     let mut other = MultiFunctionUnit::new(now);
     let mut journal = Journal::default();
-    assert_eq!(journal.note(None, None), [true, true]);
-    assert_eq!(journal.note(None, None), [false, false]);
-    assert_eq!(journal.note(running(&unit), None), [true, false]);
-    assert_eq!(journal.note(running(&unit), right(&other)), [false, true]);
+    assert_eq!(journal.note([None, None]), [true, true]);
+    assert_eq!(journal.note([None, None]), [false, false]);
+    assert_eq!(journal.note([flight(&unit), None]), [true, false]);
+    assert_eq!(journal.note([flight(&unit), pages(&other)]), [false, true]);
     unit.step(
         now,
         &nothing,
@@ -35,12 +36,15 @@ fn only_what_changes_is_told() {
         [Act::AltimeterSetting(1)],
     )
     .unwrap();
-    assert_eq!(journal.note(running(&unit), right(&other)), [true, false]);
+    assert_eq!(journal.note([flight(&unit), pages(&other)]), [true, false]);
     other
         .step(now, &nothing, &mut new, [Act::SmallFms(2)])
         .unwrap();
-    assert_eq!(journal.note(running(&unit), right(&other)), [false, true]);
-    assert_eq!(journal.note(None, None), [true, true]);
+    assert_eq!(journal.note([flight(&unit), pages(&other)]), [false, true]);
+    // The display on the right shows the instruments in place of its pages.
+    assert_eq!(journal.note([None, flight(&unit)]), [true, true]);
+    assert_eq!(journal.note([None, flight(&unit)]), [false, false]);
+    assert_eq!(journal.note([None, None]), [false, true]);
 }
 
 #[test]

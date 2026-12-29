@@ -6,6 +6,7 @@ use sim_avionics_bay::AirData;
 use sim_avionics_panel::ScreenPicture;
 use sim_render::HeadlessGpu;
 use sim1000_aircraft as aircraft;
+use sim1000_avionics::unit::Act;
 
 use super::*;
 use crate::sensed::tests::{AIR, LIES, fly as step_at};
@@ -50,6 +51,18 @@ fn each_display_offers_what_it_has_with_its_steps() {
     assert_eq!(
         offered(&mut panel, &set),
         [Some((4, false)), Some((4, false))]
+    );
+}
+
+/// One can fly by the other display too while that shows the instruments.
+#[test]
+fn in_reversion_both_displays_offer_what_one_flies_by() {
+    let (mut set, mut panel) = (flown(), Panel::new().unwrap());
+    set.work(Act::DisplayBackup);
+    step_at(&mut set, 80, Some(LIES), Some(AIR));
+    assert_eq!(
+        offered(&mut panel, &set),
+        [Some((4, true)), Some((4, true))]
     );
 }
 

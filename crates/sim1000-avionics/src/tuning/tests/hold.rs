@@ -57,7 +57,7 @@ fn mfd_clear_hold_reads_same_step_release_before_timeout() {
         deck.multi_function_display().unwrap().unit.shown().group
     };
     let start_hold = || {
-        let mut deck = Deck::default();
+        let mut deck = Box::<Deck>::default();
         let mut now = Time::START.after(STEP);
         assert_eq!(step_mfd(&mut deck, now, &[]), Group::Map);
         now = now.after(STEP);

@@ -8,16 +8,12 @@ use super::stored_page::NEW_POINT;
 use super::{MultiFunctionUnit, is_installed};
 use crate::catalogue_page::CATALOGUE;
 use crate::deck::DeckError;
-use crate::engine_strip::{Counted, StripPage};
+use crate::engine_strip::Counted;
 use crate::flight_plan::Navigation;
 use crate::plan_work::{ACTIVATE, ACTIVE_PLAN, PlanOption};
 use crate::setup_page::Part;
 use crate::softkeys::levels::KeyState;
-use crate::softkeys::{Key, Kind, TOP};
-use crate::totalizer::Entry;
-
-/// The level of the softkeys for the engine.
-const ENGINE_KEYS: &str = "Engine";
+use crate::softkeys::{Key, Kind};
 
 /// The key that asks whether to set the page back.
 const DEFAULTS_KEY: &str = "Defaults";
@@ -28,10 +24,6 @@ const ACTIVATE_KEY: &str = "ACT Leg";
 /// The key that is there and dead without charts.
 const CHARTS_KEY: &str = "Charts";
 
-/// The keys for leaning.
-const NEXT_CYLINDER: &str = "CYL SLCT";
-const ASSISTANCE: &str = "Assist";
-
 impl MultiFunctionUnit {
     pub(super) fn press(
         &mut self,
@@ -41,14 +33,14 @@ impl MultiFunctionUnit {
     ) -> Result<(), DeckError> {
         self.levels.advance(now)?;
         let before = self.levels.open();
-        let navigation = counted.plan.navigation();
         let mut levels = self.levels;
-        let pressed = levels.press(slot, now, |key| self.state(key, navigation));
+        let pressed = levels.press(slot, now, |key| self.state(key, counted));
         self.levels = levels;
         let Some(key) = pressed? else {
             return Ok(());
         };
         self.nearest.go_to(key.label);
+        counted.strip.press(&key, before, &mut counted.fuel);
         self.system.work(key.label);
         self.view.press(key.label);
         if self.is_catalogue() && self.catalogue.choose(key.label, false) {
@@ -56,8 +48,6 @@ impl MultiFunctionUnit {
             self.plan.drop_unconfirmed();
         }
         match key.label {
-            NEXT_CYLINDER => self.leaning.select_next(self.shown.engine.selected),
-            ASSISTANCE => self.leaning.turn_assistance(),
             DEFAULTS_KEY => self.setup.ask(),
             NEW_POINT if self.is_stored() && self.is_catalogue() => {
                 self.shown.menu = None;
@@ -75,18 +65,6 @@ impl MultiFunctionUnit {
         if let Some(title) = Part::title_of(key.label) {
             self.open(self.titled(title)?, now)?;
         }
-        if let Some(entry) = Entry::of(key.label) {
-            counted.fuel.enter(entry);
-        }
-        // Time has closed the level with the key that ends the assistance, and its page is still there: the way
-        // back to that key is not to end it.
-        let is_way_back = self.leaning.is_assisting() && before == TOP;
-        if let Kind::Level(to) = key.kind
-            && let Some(page) = page_after(before, to).filter(|_| !is_way_back)
-        {
-            self.shown.engine.page = page;
-            self.leaning.turn_to(page);
-        }
         Ok(())
     }
 
@@ -103,17 +81,18 @@ impl MultiFunctionUnit {
         self.shown.page == CATALOGUE && !self.direct.is_open()
     }
 
-    /// How a key stands while the plan is flown like this.
-    pub(super) fn state(&self, key: &Key<'_>, navigation: &Navigation) -> KeyState {
-        let assisting = self.leaning.is_assisting();
+    /// How a key stands, with what is counted.
+    pub(super) fn state(&self, key: &Key<'_>, counted: &Counted) -> KeyState {
+        if key.needs.is_some_and(|option| !is_installed(option)) {
+            return KeyState::Missing;
+        }
+        if let Some(state) = counted.strip.state(key) {
+            return state;
+        }
+        let navigation = counted.plan.navigation();
         match (key.label, key.kind) {
-            _ if key.needs.is_some_and(|option| !is_installed(option)) => KeyState::Missing,
             (CHARTS_KEY, _) => KeyState::Unavailable,
-            (_, Kind::Level(_)) => KeyState::Ready,
-            (label, _) if Entry::of(label).is_some() => KeyState::Ready,
-            (NEXT_CYLINDER, _) if !assisting && !self.shown.engine.is_alarming => KeyState::Ready,
-            (ASSISTANCE, _) if assisting => KeyState::On,
-            (ASSISTANCE | DEFAULTS_KEY, _) => KeyState::Ready,
+            (_, Kind::Level(_)) | (DEFAULTS_KEY, _) => KeyState::Ready,
             (label, _) if self.nearest.offers(label) => KeyState::Ready,
             (label, _) if self.system.hides(label) => KeyState::Missing,
             (label, _) if self.system.has(label) == Some(true) => KeyState::On,
@@ -129,17 +108,5 @@ impl MultiFunctionUnit {
             (label, _) if Part::title_of(label).is_some() => KeyState::Ready,
             _ => KeyState::Unavailable,
         }
-    }
-}
-
-/// The page of the strip after a key that opens the level `to`, and `before` which level was open. None
-/// when the key has nothing to do with the strip.
-fn page_after(before: &str, to: &str) -> Option<StripPage> {
-    match (before, to) {
-        (_, "Lean") => Some(StripPage::Lean),
-        (_, "System" | "GAL REM") => Some(StripPage::System),
-        // Back from the level of the engine, too.
-        (_, ENGINE_KEYS) | (ENGINE_KEYS, TOP) => Some(StripPage::Engine),
-        _ => None,
     }
 }

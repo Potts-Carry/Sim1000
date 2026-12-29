@@ -51,11 +51,16 @@ fn normal() -> Told {
     }
 }
 
+/// What `strip` shows of a new engine with a totalizer that was reset.
+fn read(strip: &mut EngineStrip, now: Time, readings: &Readings<'_>) {
+    let new = (Duration::ZERO, &Totalizer::default());
+    strip.read(now, readings, new).unwrap();
+}
+
 impl Told {
     fn at(&self, now: Time) -> EngineStrip {
         let mut strip = EngineStrip::default();
-        self.with(|readings| strip.read(now, readings, &Counted::default()))
-            .unwrap();
+        self.with(|readings| read(&mut strip, now, readings));
         strip
     }
 
@@ -244,9 +249,7 @@ fn each_cylinder_has_its_exhaust_and_its_head() {
 #[test]
 fn what_is_not_told_is_not_known() {
     let mut nothing = EngineStrip::default();
-    nothing
-        .read(BRIGHT, &Readings::NONE, &Counted::default())
-        .unwrap();
+    read(&mut nothing, BRIGHT, &Readings::NONE);
     assert_eq!(nothing, EngineStrip::default());
     let mut told = normal();
     told.engine.oil_pressure = Reading::failed(Failure::Told);
@@ -311,7 +314,8 @@ fn the_totalizer_counts_the_flow_and_is_not_known_without_it() {
         told.with(|readings| {
             counted.count(BRIGHT, last, readings);
             let mut strip = EngineStrip::default();
-            strip.read(last, readings, counted).unwrap();
+            let its = (Duration::ZERO, &counted.fuel);
+            strip.read(last, readings, its).unwrap();
             strip.totalizer
         })
     };

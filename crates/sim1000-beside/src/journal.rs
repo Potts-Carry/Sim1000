@@ -3,10 +3,9 @@
 //! What the program says of its displays in the log, for whoever tries it in a simulator.
 
 use avionics_base::readings::{AltimeterSetting, Reading, State};
-use sim1000_avionics::deck::Running;
+use sim1000_avionics::deck::Screen;
 use sim1000_avionics::engine_strip::EngineStrip;
 use sim1000_avionics::flight_display::FlightDisplay;
-use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
 use sim1000_avionics::softkeys::levels::Row;
 use tracing::debug;
 
@@ -21,6 +20,8 @@ struct Seen {
     altitude: State,
     vertical_speed: State,
     com: [String; 2],
+    /// What the engine strip has crossed out, in reversion.
+    lost: Option<String>,
 }
 
 impl Seen {
@@ -35,6 +36,7 @@ impl Seen {
             altitude: state(&shown.altitude),
             vertical_speed: state(&shown.vertical_speed),
             com: [radios.first, radios.second].map(|radio| format!("{:?}", radio.frequencies)),
+            lost: shown.engine.as_ref().map(lost),
         }
     }
 }
@@ -74,32 +76,31 @@ fn state<Q>(reading: &Reading<Q>) -> State {
     reading.state()
 }
 
-/// Remembers what the log was told last of each display.
-#[derive(Debug, Default)]
-pub(crate) struct Journal {
-    left: Option<Option<Seen>>,
-    right: Option<Option<Page>>,
+/// What a display shows, as far as the log tells of it.
+#[derive(Debug, Clone, PartialEq)]
+enum Told {
+    NoPower,
+    Flight(Seen),
+    Page(Page),
 }
 
-impl Journal {
-    /// Looks at the displays, and tells the log at the level `debug` of each that is not as it was. Returns
-    /// which these are, from the left.
-    pub(crate) fn note(
-        &mut self,
-        left: Option<Running<'_>>,
-        right: Option<Running<'_, MultiFunctionUnit>>,
-    ) -> [bool; 2] {
-        [self.note_left(left), self.note_right(right)]
+impl Told {
+    fn of(screen: Option<Screen<'_>>) -> Self {
+        match screen {
+            None => Self::NoPower,
+            Some(Screen::Flight(running)) => Self::Flight(Seen::of(running.unit.shown())),
+            Some(Screen::Pages(running)) => {
+                let shown = running.unit.shown();
+                let (softkeys, lost) = (labels(&shown.softkeys), lost(&shown.engine));
+                Self::Page((shown.group.name(), shown.title, softkeys, lost))
+            }
+        }
     }
 
-    fn note_left(&mut self, running: Option<Running<'_>>) -> bool {
-        let seen = running.map(|running| Seen::of(running.unit.shown()));
-        if self.left.as_ref() == Some(&seen) {
-            return false;
-        }
-        match &seen {
-            None => debug!("the display has no power"),
-            Some(seen) => debug!(
+    fn log(&self, name: &str) {
+        match self {
+            Self::NoPower => debug!("{name} has no power"),
+            Self::Flight(seen) => debug!(
                 altimeter = ?seen.altimeter,
                 softkeys = seen.softkeys,
                 attitude = ?seen.attitude,
@@ -108,32 +109,42 @@ impl Journal {
                 altitude = ?seen.altitude,
                 vertical_speed = ?seen.vertical_speed,
                 com = ?seen.com,
-                "the display"
+                lost = seen.lost,
+                "{name}"
             ),
-        }
-        self.left = Some(seen);
-        true
-    }
-
-    fn note_right(&mut self, running: Option<Running<'_, MultiFunctionUnit>>) -> bool {
-        let page = running.map(|running| {
-            let shown = running.unit.shown();
-            let softkeys = labels(&shown.softkeys);
-            let lost = lost(&shown.engine);
-            (shown.group.name(), shown.title, softkeys, lost)
-        });
-        if self.right.as_ref() == Some(&page) {
-            return false;
-        }
-        match &page {
-            None => debug!("the display on the right has no power"),
-            Some((group, title, softkeys, lost)) => {
-                debug!(group, title, softkeys, lost, "the display on the right");
+            Self::Page((group, title, softkeys, lost)) => {
+                debug!(group, title, softkeys, lost, "{name}");
             }
         }
-        self.right = Some(page);
-        true
     }
+}
+
+/// Remembers what the log was told last of each display, from the left.
+#[derive(Debug, Default)]
+pub(crate) struct Journal {
+    told: [Option<Told>; 2],
+}
+
+impl Journal {
+    /// Looks at the displays, and tells the log at the level `debug` of each that is not as it was. Returns
+    /// which these are, from the left.
+    pub(crate) fn note(&mut self, screens: [Option<Screen<'_>>; 2]) -> [bool; 2] {
+        let [left, right] = &mut self.told;
+        let [on_left, on_right] = screens.map(Told::of);
+        [
+            tell(left, on_left, "the display"),
+            tell(right, on_right, "the display on the right"),
+        ]
+    }
+}
+
+fn tell(told: &mut Option<Told>, now: Told, name: &str) -> bool {
+    if told.as_ref() == Some(&now) {
+        return false;
+    }
+    now.log(name);
+    *told = Some(now);
+    true
 }
 
 #[cfg(test)]

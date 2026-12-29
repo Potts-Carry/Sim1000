@@ -155,8 +155,11 @@ fn step_with_displays(flight: &mut Flight, pfd_volts: f64, mfd_volts: f64, hands
     flight.deck.step(now, handed, hands, &EmptyNavDb).unwrap();
 }
 
+/// The other display goes on with the source that the crew has chosen, and its softkey changes it.
+///
+/// [2: PFD-292 failure]
 #[test]
-fn pfd_power_loss_clears_selected_nav_radio_on_mfd() {
+fn the_source_is_marked_on_the_display_that_takes_over() {
     use crate::tuning;
 
     let mut flight = Flight::new();
@@ -168,14 +171,9 @@ fn pfd_power_loss_clears_selected_nav_radio_on_mfd() {
         on: Display::MultiFunction,
         act: Act::Radios(tuning::Hand::Push(tuning::Kind::Nav)),
     };
-    let mfd_nav = |flight: &Flight| {
-        flight
-            .deck
-            .multi_function_display()
-            .unwrap()
-            .unit
-            .shown()
-            .navigation_radios
+    let mfd_nav = |flight: &Flight| match flight.deck.screen(Display::MultiFunction).unwrap() {
+        Screen::Flight(running) => running.unit.shown().navigation_radios,
+        Screen::Pages(running) => running.unit.shown().navigation_radios,
     };
 
     step_with_displays(&mut flight, 28.0, 28.0, &[pfd_cdi]);
@@ -183,19 +181,17 @@ fn pfd_power_loss_clears_selected_nav_radio_on_mfd() {
 
     step_with_displays(&mut flight, 0.0, 28.0, &[]);
     assert!(flight.deck.flight_display().is_none());
-    assert_eq!(mfd_nav(&flight).selected, None);
+    assert_eq!(mfd_nav(&flight).selected, Some(Which::First));
 
-    step_with_displays(&mut flight, 28.0, 28.0, &[]);
-    assert_eq!(mfd_nav(&flight).selected, None);
-
-    step_with_displays(&mut flight, 28.0, 28.0, &[pfd_cdi, pfd_cdi]);
+    let mfd_cdi = Hand {
+        on: Display::MultiFunction,
+        ..pfd_cdi
+    };
+    step_with_displays(&mut flight, 0.0, 28.0, &[mfd_cdi, mfd_push_nav]);
     assert_eq!(mfd_nav(&flight).selected, Some(Which::Second));
-
-    step_with_displays(&mut flight, 0.0, 28.0, &[mfd_push_nav]);
-    assert_eq!(mfd_nav(&flight).selected, None);
-    assert_eq!(mfd_nav(&flight).tuned, Which::First);
+    let tuned = mfd_nav(&flight).tuned;
 
     step_with_displays(&mut flight, 28.0, 28.0, &[]);
-    assert_eq!(mfd_nav(&flight).selected, None);
-    assert_eq!(mfd_nav(&flight).tuned, Which::First);
+    assert_eq!(mfd_nav(&flight).selected, Some(Which::Second));
+    assert_eq!(mfd_nav(&flight).tuned, tuned);
 }

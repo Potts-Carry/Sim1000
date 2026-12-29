@@ -16,7 +16,6 @@ use crate::data_bar::Sources;
 use crate::deck::{DeckError, Given};
 use crate::direct_to::DirectTo;
 use crate::engine_strip::{Counted, is_dark};
-use crate::leaning::Leaning;
 use crate::load_frequency::{LoadWindow, Place};
 use crate::multi_function_display::MultiFunctionDisplay;
 use crate::nearest_page;
@@ -53,7 +52,6 @@ const USER_POINTS: &str = "User Waypoint Information";
 pub struct MultiFunctionUnit {
     shown: MultiFunctionDisplay,
     levels: Levels,
-    leaning: Leaning,
     /// The last click of the knob, for as long as the window is open.
     turned: Option<Time>,
     /// Since when the key that takes back is held.
@@ -91,7 +89,6 @@ impl MultiFunctionUnit {
         Self {
             shown: MultiFunctionDisplay::default(),
             levels: Levels::new(Display::MultiFunction, "", now),
-            leaning: Leaning::default(),
             turned: None,
             clear_held: None,
             cursor: None,
@@ -138,6 +135,7 @@ impl MultiFunctionUnit {
         for act in acts {
             went = went.and(self.work_one(act, given, counted, None));
         }
+        went = went.and(counted.read_strip(now, readings).map_err(DeckError::from));
         self.finish_step(now, readings, counted, went)
     }
 
@@ -212,8 +210,9 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             Act::FlightPlan => self.turn_plan(now),
-            // The unit of the flight display takes the one, and the deck the other.
-            Act::AltimeterSetting(_) | Act::Radios(_) | Act::DirectTo => Ok(()),
+            // The deck does these for both displays.
+            Act::AltimeterSetting(_) | Act::Radios(_) | Act::DisplayBackup => Ok(()),
+            Act::DirectTo => Ok(()),
             Act::SelectedHeading(_) | Act::PushHeading | Act::SelectHeading(_) => Ok(()),
             Act::SelectedCourse(_) | Act::PushCourse => Ok(()),
             Act::SelectAltimeter(_)
@@ -232,8 +231,7 @@ impl MultiFunctionUnit {
         mut went: Result<(), DeckError>,
     ) -> Result<(), DeckError> {
         went = went.and(self.go_to_map(now));
-        let gauges = self.shown.engine.read(now, readings, counted);
-        self.leaning.follow(&mut self.shown.engine);
+        self.shown.engine = *counted.strip.shown();
         let sources = Sources {
             now,
             readings,
@@ -241,7 +239,6 @@ impl MultiFunctionUnit {
             engine: &self.shown.engine,
         };
         self.shown.data = sources.bar();
-        went = went.and(gauges.map_err(DeckError::from));
         self.shown.utility = self.utility(now, &counted.utility);
         let user = || self.user.page(&counted.points, is_dark(now));
         self.shown.user = (self.shown.page == USER_POINTS).then(user);
@@ -252,9 +249,7 @@ impl MultiFunctionUnit {
         });
         let names = self.turned.map(|_| self.names()).transpose();
         self.shown.window = names.unwrap_or_default();
-        let row = self
-            .levels
-            .row(|key| self.state(key, counted.plan.navigation()));
+        let row = self.levels.row(|key| self.state(key, counted));
         self.shown.softkeys = row.unwrap_or_default();
         went.and(names.map(|_| ()).map_err(DeckError::from))
             .and(row.map(|_| ()).map_err(DeckError::from))
@@ -266,11 +261,6 @@ impl MultiFunctionUnit {
             self.open(self.first(Group::Map)?, now)?;
         }
         Ok(())
-    }
-
-    /// Forgets what was measured in the flight before.
-    pub(crate) fn new_flight(&mut self) {
-        self.leaning.new_flight();
     }
 
     /// Shows what the radios are tuned to.

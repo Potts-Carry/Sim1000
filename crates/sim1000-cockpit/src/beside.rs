@@ -11,7 +11,7 @@ use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 use cockpit_link::Power;
 use sim1000_avionics::chimes::{Chime, Sounds};
-use sim1000_avionics::deck::{Deck, DeckError, Hand, Running};
+use sim1000_avionics::deck::{Deck, DeckError, Hand, Running, Screen};
 use sim1000_avionics::faults::Faults;
 use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
@@ -312,10 +312,16 @@ impl<O: Observation> Beside<O> {
         self.deck.flight_display()
     }
 
-    /// The display on the right, if it has power.
+    /// The display on the right while it shows its pages: it has power and is not in reversion.
     #[must_use]
     pub fn right(&self) -> Option<Running<'_, MultiFunctionUnit>> {
         self.deck.multi_function_display()
+    }
+
+    /// What the screen of this display shows, if it has power.
+    #[must_use]
+    pub fn screen(&self, which: Display) -> Option<Screen<'_>> {
+        self.deck.screen(which)
     }
 
     /// Takes the `steps` of a turn. What the sensors have `seen` was measured at its end, so it is for the
@@ -337,14 +343,13 @@ impl<O: Observation> Beside<O> {
             let supplies: Vec<_> = supplies.chain(readings.displays.iter().copied()).collect();
             readings.displays = &supplies;
             let handed = HandedOver::new(self.events.last(), &readings);
-            // A flight display that gets power begins as the cockpit is set. The altimeter setting stays in the
-            // deck while the other display has power: a dial that rests would turn the knob of that one back.
-            if self.deck.flight_display().is_none() {
-                let keeps = self.deck.multi_function_display().is_some();
+            // A deck that gets power begins as the cockpit is set. While either display has power it keeps what is
+            // selected: a dial that rests would turn a knob on that one back.
+            let mut screens = Display::ALL.iter().map(|which| self.deck.screen(*which));
+            let is_dark = screens.all(|screen| screen.is_none());
+            if is_dark {
                 for act in &self.dials {
-                    if !(keeps && matches!(act, Act::SelectAltimeter(_))) {
-                        turn_dial(&mut self.changes, *act);
-                    }
+                    turn_dial(&mut self.changes, *act);
                 }
             }
             // Each hand and simulator dial change counts in one step only.

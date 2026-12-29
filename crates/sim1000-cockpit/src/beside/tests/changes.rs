@@ -68,7 +68,7 @@ fn a_dial_that_was_turned_before_the_clock_was_set_still_counts() {
     );
 }
 
-/// A display that gets power back has forgotten its settings, and the simulator tells none of them again.
+/// What a dial told before the flight display went dark stays, and what it tells meanwhile counts.
 #[test]
 fn a_flight_display_that_gets_power_begins_as_the_cockpit_is_set() {
     let (mut beside, mut micros) = flying();
@@ -113,13 +113,26 @@ fn a_dial_that_rests_does_not_take_the_setting_of_the_display_back() {
     );
 }
 
-/// The deck keeps the altimeter setting while either display has power, and the knob of the other one turns it.
+/// The deck keeps what the crew has selected while either display has power, and the knobs of the other one turn it.
 #[test]
-fn a_dial_that_rests_does_not_take_the_altimeter_setting_back_in_the_dark() {
+fn a_dial_that_rests_takes_nothing_back_in_the_dark() {
     let (mut beside, mut micros) = flying();
     let turned = |hundredths| {
         let setting = AltimeterSetting::InchesOfMercury { hundredths };
-        vec![Act::SelectAltimeter(setting)]
+        vec![
+            Act::SelectAltimeter(setting),
+            Act::SelectHeading(hundredths - 2_900),
+            Act::SelectAltitude(i32::from(hundredths) * 10),
+        ]
+    };
+    let set = |beside: &Beside<Seen>| {
+        let shown = beside.left().unwrap().unit.shown();
+        let heading = shown.selected_heading.unwrap();
+        (
+            hundredths(beside),
+            heading,
+            shown.selected_altitude.feet.unwrap(),
+        )
     };
     let mut go_on = |beside: &mut Beside<Seen>, [left, right]: [bool; 2]| {
         beside.supply(Display::Flight, Power::Switched(left));
@@ -132,13 +145,17 @@ fn a_dial_that_rests_does_not_take_the_altimeter_setting_back_in_the_dark() {
     push_changes(&mut beside, false, turned(3_000));
     go_on(&mut beside, [true, true]);
     go_on(&mut beside, [false, true]);
-    beside.take(Hand {
-        on: Display::MultiFunction,
-        act: Act::AltimeterSetting(5),
-    });
+    for act in [
+        Act::AltimeterSetting(5),
+        Act::SelectedHeading(5),
+        Act::SmallAltitude(5),
+    ] {
+        let on = Display::MultiFunction;
+        beside.take(Hand { on, act });
+    }
     go_on(&mut beside, [false, true]);
     go_on(&mut beside, [true, true]);
-    assert_eq!(hundredths(&beside), 3_005);
+    assert_eq!(set(&beside), (3_005, 105, 30_500));
     // One that is turned in the dark counts.
     go_on(&mut beside, [false, true]);
     push_changes(&mut beside, false, turned(2_950));
@@ -148,12 +165,12 @@ fn a_dial_that_rests_does_not_take_the_altimeter_setting_back_in_the_dark() {
         act: Act::AltimeterSetting(1),
     });
     go_on(&mut beside, [true, true]);
-    assert_eq!(hundredths(&beside), 2_951);
-    // With both dark the deck forgets the setting and begins as the cockpit is set.
+    assert_eq!(set(&beside), (2_951, 50, 29_500));
+    // With both dark the deck forgets all of it and begins as the cockpit is set.
     go_on(&mut beside, [false, false]);
     go_on(&mut beside, [false, true]);
     go_on(&mut beside, [true, true]);
-    assert_eq!(hundredths(&beside), 2_950);
+    assert_eq!(set(&beside), (2_950, 50, 29_500));
 }
 
 /// The display keeps its power from one flight to the next, and with it what the crew has set on it.

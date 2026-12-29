@@ -25,6 +25,6 @@ impl Deck {
     /// [`asks`](Self::asks) gives, once.
     #[must_use]
     pub fn squawks(&self) -> Option<Squawk> {
-        self.transponder.squawks()
+        self.counted.transponder.squawks()
     }
 }

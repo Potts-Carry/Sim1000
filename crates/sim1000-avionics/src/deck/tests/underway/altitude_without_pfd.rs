@@ -10,7 +10,7 @@ use super::*;
 /// What the flight display and the other one get, volts.
 pub(super) const BOTH: [f64; 2] = [28.0, 28.0];
 pub(super) const DARK: [f64; 2] = [0.0, 28.0];
-const OTHER_DARK: [f64; 2] = [28.0, 0.0];
+pub(super) const OTHER_DARK: [f64; 2] = [28.0, 0.0];
 pub(super) const NEITHER: [f64; 2] = [0.0, 0.0];
 
 const HIGH: AltimeterSetting = inches(3_042);
@@ -90,6 +90,9 @@ fn in_the_dark_the_leg_ends_by_the_setting_that_was_made() {
         assert!(flight.deck.flight_display().is_none());
         assert!(waits(&flight), "{feet}");
     }
+    // It goes by the altitude of the step before, as with the flight display.
+    step(&mut flight, Some(2_600.0), DARK, &[]);
+    assert!(waits(&flight));
     step(&mut flight, Some(2_600.0), DARK, &[]);
     assert!(!waits(&flight));
     assert_eq!(flight.goal(), "DEPB");
@@ -114,9 +117,10 @@ fn in_the_dark_the_knob_of_the_other_display_sets_the_altimeter() {
         let mut flight = climbs_with(inches(2_992));
         step(&mut flight, Some(2_000.0), DARK, &[]);
         step(&mut flight, Some(3_200.0), DARK, &[hand]);
-        assert_eq!(waits(&flight), setting == LOW, "{hand:?}");
-        step(&mut flight, Some(3_200.0), DARK, &[]);
-        assert_eq!(waits(&flight), setting == LOW, "{hand:?}");
+        for _ in 0..2 {
+            step(&mut flight, Some(3_200.0), DARK, &[]);
+            assert_eq!(waits(&flight), setting == LOW, "{hand:?}");
+        }
         step(&mut flight, Some(3_200.0), BOTH, &[]);
         assert_eq!(shown(&flight), setting, "{hand:?}");
     }
@@ -155,7 +159,9 @@ fn dark_from_the_start_it_goes_by_the_setting_of_a_new_display() {
         step(&mut flight, Some(feet), DARK, &[]);
         assert!(waits(&flight), "{feet}");
     }
-    step(&mut flight, Some(3_010.0), DARK, &[]);
+    for _ in 0..2 {
+        step(&mut flight, Some(3_010.0), DARK, &[]);
+    }
     assert!(!waits(&flight));
 }
 
@@ -168,7 +174,9 @@ fn standard_pressure_stays_and_no_altitude_ends_no_leg() {
     }
     step(&mut flight, Some(2_990.0), BOTH, &[]);
     assert_eq!(shown(&flight), AltimeterSetting::Standard);
-    step(&mut flight, Some(3_010.0), DARK, &[]);
+    for _ in 0..2 {
+        step(&mut flight, Some(3_010.0), DARK, &[]);
+    }
     assert!(!waits(&flight));
 }
 

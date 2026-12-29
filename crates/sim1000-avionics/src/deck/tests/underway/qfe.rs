@@ -52,7 +52,7 @@ fn enter(flight: &mut Flight, feet: i16) {
 }
 
 /// The same, and switches it on.
-fn switch_on(flight: &mut Flight, feet: i16) {
+pub(super) fn switch_on(flight: &mut Flight, feet: i16) {
     enter(flight, feet);
     flight.set_up(&[Act::SmallFms(1)]);
     assert!(set(flight).is_on);

@@ -23,9 +23,9 @@ const PRESS: Act = Act::Softkey(10);
 /// What the display shows after the acts, one step after the other.
 fn after(acts: &[Act]) -> FlightDisplay {
     let mut unit = FlightUnit::new(Time::START);
+    let mut counted = Counted::default();
     // Before its first step a display shows nothing.
     for act in std::iter::once(None).chain(acts.iter().copied().map(Some)) {
-        let mut counted = Counted::default();
         unit.step(Time::START, &Readings::NONE, &mut counted, act)
             .unwrap();
     }

@@ -9,42 +9,33 @@
 //! the softkeys do. Such a key is there and subdued, as one that does nothing now.
 
 use avionics_base::navdata::EmptyNavDb;
-use avionics_base::readings::{AltimeterSetting, PressureUnit, Readings};
-use avionics_base::step::Tick;
+use avionics_base::readings::{AltimeterSetting, Readings};
 use avionics_base::time::Time;
-use avionics_systems::selected::SelectedHeading;
 
-use crate::airspeed_trend::AirspeedTrend;
 use crate::alerts_window::{self, Alerts};
-use crate::altimeter::Altimeter;
 use crate::attitude_notice;
-use crate::bearings::{self, Bearings};
-use crate::chimes::Sounds;
+use crate::bearings;
 use crate::crew_window::{self, Scroll};
 use crate::dead_reckoning::Placed;
 use crate::deck::{DeckError, Given};
 use crate::direct_to::DirectTo;
 use crate::engine_strip::{Counted, is_dark};
-use crate::facility;
 use crate::flight_display::{FlightDisplay, HeightUnit, Window};
 use crate::glideslope;
-use crate::integrity::Watch;
+use crate::instruments::Instruments;
 use crate::menu::MenusError;
-use crate::navigation_source::{Course, Courses, Source};
+use crate::navigation_source::{Course, Source};
 use crate::navigation_status::NavigationStatus;
 use crate::nearest_window::NearestAirports;
 use crate::plan_list::PlanList;
 use crate::plan_work::PlanWork;
-use crate::selected_altitude::{Alerter, LARGE, SMALL};
 use crate::softkeys::levels::Levels;
-use crate::softkeys::{Display, NORMAL, SoftkeysError};
+use crate::softkeys::{Display, NORMAL, REVERSION, SoftkeysError};
 use crate::speed_references::References;
 use crate::stored_plans::StoredPlans;
-use crate::transition_alert;
-use crate::transponder::{self, Panel};
+use crate::strip;
+use crate::transponder::Panel;
 use crate::tuning::{self, Tuning};
-use crate::voices::Saying;
-use crate::wind_box;
 
 pub(crate) use readout::{
     altitude, attitude, has_broken, magnetic, nose, once_round, told, true_airspeed, variation,
@@ -107,24 +98,24 @@ pub enum Act {
     DirectTo,
     /// Works the knobs and the transfer keys of the radios.
     Radios(tuning::Hand),
+    /// Presses the button for the displays on the audio panel, which is on neither bezel. It begins the reversion
+    /// of both and ends it.
+    DisplayBackup,
 }
 
 /// Progress of one step on the flight display, kept while the deck dispatches hands in order.
 pub(crate) struct FlightStep {
+    is_in_reversion: bool,
     keys: Result<(), SoftkeysError>,
     menus: Result<(), MenusError>,
 }
 
-/// The unit of the flight display.
+/// The unit of the flight display: its keys and its windows, and the picture. What the instruments rest on is the
+/// deck's.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FlightUnit {
     shown: FlightDisplay,
     levels: Levels,
-    /// It stays while the setting is that of the standard atmosphere.
-    pressure: PressureUnit,
-    /// The deck lends it for each step.
-    altimeter: Altimeter,
-    transition: transition_alert::Watch,
     alerts: Alerts,
     /// What the crew does with the flight plan. Its cursor is on for as long as its window is open.
     plan: PlanWork,
@@ -132,50 +123,26 @@ pub struct FlightUnit {
     nearest: NearestAirports,
     /// The frequency that the crew takes over from a window.
     taken: Option<u32>,
-    selected: Alerter,
-    heading: SelectedHeading,
-    courses: Courses,
-    bearings: Bearings,
-    trend: AirspeedTrend,
     references: References,
     transponder: Panel,
-    wind: wind_box::Choice,
-    satellites: Watch,
     crew: Scroll,
-    facility: facility::Watch,
 }
 
 impl FlightUnit {
     /// A unit that gets its power `now`. It knows nothing yet.
     #[must_use]
     pub fn new(now: Time) -> Self {
-        let altimeter = Altimeter::default();
         Self {
-            shown: FlightDisplay {
-                altimeter: altimeter.setting(),
-                selected_heading: Some(SelectedHeading::NORTH.degrees()),
-                ..FlightDisplay::default()
-            },
+            shown: FlightDisplay::default(),
             levels: Levels::new(Display::Flight, NORMAL, now),
-            pressure: PressureUnit::Inches,
-            altimeter,
-            transition: transition_alert::Watch::default(),
             alerts: Alerts::default(),
             plan: PlanWork::default(),
             direct: DirectTo::default(),
             nearest: NearestAirports::default(),
             taken: None,
-            selected: Alerter::default(),
-            heading: SelectedHeading::NORTH,
-            courses: Courses::default(),
-            bearings: Bearings::default(),
-            trend: AirspeedTrend::default(),
             references: References::default(),
             transponder: Panel::default(),
-            wind: wind_box::Choice::default(),
-            satellites: Watch::default(),
             crew: Scroll::default(),
-            facility: facility::Watch::default(),
         }
     }
 
@@ -187,7 +154,7 @@ impl FlightUnit {
 
     /// Goes on to what the units say at `now`, after the crew has done `acts`, the first of them first.
     /// What has come of the messages for a later time the crew reads and deletes here, and it sets the timer:
-    /// both are `counted`, as is the flight plan.
+    /// both are `counted`, as is the flight plan and all that the crew selects for the instruments.
     ///
     /// There is no database here: the [deck](crate::deck::Deck::step) is given one for both displays.
     ///
@@ -200,22 +167,41 @@ impl FlightUnit {
         counted: &mut Counted,
         acts: impl IntoIterator<Item = Act>,
     ) -> Result<(), DeckError> {
-        let mut step = self.begin_step(now);
+        let mut step = self.begin_step(now, counted, false);
         let given = Given {
             now,
             readings,
             database: &EmptyNavDb,
         };
         for act in acts {
-            self.work_one(act, given, counted, &mut step);
+            if !counted.select(act, given) {
+                self.work_one(act, given, counted, &mut step);
+            }
         }
+        counted.follow_instruments(now, readings);
         self.finish_step(now, readings, counted, step)
     }
 
-    pub(crate) fn begin_step(&mut self, now: Time) -> FlightStep {
+    /// In reversion it has the engine strip beside the instruments, and the softkeys of that. What is open stays
+    /// open when that begins or ends, and a code that is being entered goes on, but for the levels of the strip,
+    /// which go with it. Basis of that: assumed, requirement SYS-451.
+    pub(crate) fn begin_step(
+        &mut self,
+        now: Time,
+        counted: &mut Counted,
+        is_in_reversion: bool,
+    ) -> FlightStep {
         let keys = self.levels.advance(now);
-        self.transponder.advance(now, self.levels.open());
+        if !is_in_reversion && strip::LEVELS.contains(&self.levels.open()) {
+            self.levels.close(now);
+        }
+        self.levels
+            .show_on(if is_in_reversion { REVERSION } else { NORMAL });
+        let open = self.levels.open();
+        self.transponder
+            .advance(now, open, &mut counted.transponder);
         FlightStep {
+            is_in_reversion,
             keys,
             menus: Ok(()),
         }
@@ -228,27 +214,12 @@ impl FlightUnit {
         counted: &mut Counted,
         step: &mut FlightStep,
     ) {
-        let Given { now, readings, .. } = given;
         match act {
             Act::Softkey(slot) => {
-                step.keys = step.keys.and(self.press(slot, now, counted));
+                step.keys = step.keys.and(self.press(slot, given.now, counted));
                 // The next hand may come before the next picture, and works on the airports all the same.
                 self.nearest.follow(given, counted);
             }
-            Act::AltimeterSetting(_) | Act::SelectAltimeter(_) => {
-                let qfe = &mut counted.setup.qfe;
-                self.altimeter.work(act, self.pressure, qfe);
-                self.show_setting();
-            }
-            Act::SelectedCourse(clicks) => self.turn_course(clicks, counted),
-            Act::SelectCourse { nav, degrees } => self.courses.select(nav, degrees),
-            Act::PushCourse => self.centre_course(now, readings, counted),
-            Act::SelectedHeading(clicks) => self.heading = self.heading.turned(clicks),
-            Act::PushHeading => self.take_heading(now, readings),
-            Act::SelectHeading(degrees) => self.select_heading(degrees),
-            Act::LargeAltitude(clicks) => self.turn_altitude(clicks, LARGE),
-            Act::SmallAltitude(clicks) => self.turn_altitude(clicks, SMALL),
-            Act::SelectAltitude(feet) => self.selected.select(feet),
             Act::LargeFms(_) | Act::SmallFms(_) | Act::PushFms => {
                 self.work_window(act, given, counted);
             }
@@ -259,8 +230,12 @@ impl FlightUnit {
             Act::Menu => step.menus = step.menus.and(self.open_menu(counted)),
             // There is no window yet in which this would do anything.
             Act::ClearReleased => {}
-            // The deck tunes for both displays.
-            Act::Radios(_) => {}
+            // The deck does these for both displays.
+            Act::Radios(_) | Act::DisplayBackup => {}
+            Act::AltimeterSetting(_) | Act::SelectAltimeter(_) => {}
+            Act::SelectedHeading(_) | Act::PushHeading | Act::SelectHeading(_) => {}
+            Act::SelectedCourse(_) | Act::PushCourse | Act::SelectCourse { .. } => {}
+            Act::LargeAltitude(_) | Act::SmallAltitude(_) | Act::SelectAltitude(_) => {}
         }
     }
 
@@ -277,7 +252,7 @@ impl FlightUnit {
         self.crew.follow(alerts);
         self.shown.crew = self.crew.window(alerts, is_dark(now));
         let was_unusual = self.shown.is_unusual;
-        self.read(now, readings, &counted.plan, &counted.setup);
+        self.read(now, readings, counted);
         self.shown.attitude_notice = attitude_notice::notice(readings, counted.faults, now);
         if self.shown.is_unusual && !was_unusual {
             self.close_windows();
@@ -294,15 +269,15 @@ impl FlightUnit {
         let north = counted.setup.units.north;
         let east = counted.plan.whereabouts(now, readings).either().east;
         let messages = self.alerts.window(messages, north, east.valid());
-        let references = self.references.window().map(Window::References);
+        let references = self.references.window(&counted.instruments);
+        let references = references.map(Window::References);
         self.shown.window = references.or(messages.map(Window::Alerts));
+        self.shown.engine = step.is_in_reversion.then(|| *counted.strip.shown());
         self.shown.units = counted.setup.units;
         self.shown.clocks.timer = counted.utility.timer();
         let (utc, time) = (counted.utility.time_of_day(), counted.setup.time);
         self.shown.clocks.time_of_day = utc.and_then(|utc| time.time_of_day(utc));
         self.shown.clocks.format = time.format;
-        self.shown.settings.speeds = self.references.speeds();
-        self.shown.settings.flight_id = self.references.flight_id;
         row.map(|_| ())?;
         Ok(step.menus?)
     }
@@ -317,11 +292,6 @@ impl FlightUnit {
     /// Stores the active flight plan if the crew has just confirmed that.
     pub(crate) fn store_plan(&mut self, counted: &Counted, stored: Option<&mut StoredPlans>) {
         self.plan.store(&counted.plan, stored);
-    }
-
-    /// Goes on with what needs to see every step of the deck.
-    pub(crate) fn follow(&mut self, tick: &Tick, readings: &Readings<'_>) {
-        self.shown.airspeed_trend = self.trend.step(tick, readings.air);
     }
 
     /// Shows where the flight plan of the deck leads, and the plan itself if its window is open.
@@ -342,40 +312,18 @@ impl FlightUnit {
         if let Some(nearest) = self.nearest.follow(given, counted) {
             self.shown.window = Some(nearest);
         }
-        // By what the satellites say themselves: they are lost also while the place is reckoned.
-        let integrity = self.satellites.step(now, readings);
         self.shown.navigation = NavigationStatus {
-            integrity,
+            integrity: counted.instruments.integrity,
             arrival: counted.arrival(&ground.either()),
             announced: counted.announced(now, &ground.either()),
             is_low: counted.plan.has_low_sign(now),
             ..NavigationStatus::of(&counted.plan, &ground, north)
         };
-        if self.source() == Source::Satellites {
+        if counted.instruments.source() == Source::Satellites {
             let course = counted.plan.course_from(&ground, north);
             let nothing = || Placed::Measured(Course::without_a_leg());
             self.shown.course = course.unwrap_or_else(nothing);
         }
-    }
-
-    /// What the crew is to hear from the flight instruments after the last step.
-    pub(crate) fn sounds(&self) -> Sounds {
-        let speaks = self.references.minimum.speaks();
-        Sounds {
-            chime: None,
-            altitude_tone: self.selected.sounds(),
-            says: speaks.then_some(Saying::Minimums),
-        }
-    }
-
-    /// The courses that the crew has selected for both radios.
-    pub(crate) const fn selected_courses(&self) -> [u16; 2] {
-        self.courses.selected()
-    }
-
-    /// What the navigation goes by.
-    pub(crate) const fn source(&self) -> Source {
-        self.courses.source()
     }
 
     /// Sets the unit for altitude and vertical speed on this display.
@@ -383,8 +331,8 @@ impl FlightUnit {
         self.shown.height_unit = unit;
     }
 
-    /// Shows what the radios are tuned to, and who answers there.
-    pub(crate) fn tune(&mut self, tuning: &Tuning, given: Given<'_>, counted: &Counted) {
+    /// Shows what the radios are tuned to.
+    pub(crate) fn tune(&mut self, tuning: &Tuning) {
         let shown = &mut self.shown;
         tuning.show(&mut shown.navigation_radios, &mut shown.com_radios);
         // A needle of the station before is not to stand beside the frequency of the next one.
@@ -406,81 +354,20 @@ impl FlightUnit {
                 *pointer = bearings::retuned(khz, its);
             }
         }
-        self.name_facility(given, counted);
     }
 
-    /// Names who answers on the frequency of the radio that transmits.
-    fn name_facility(&mut self, given: Given<'_>, counted: &Counted) {
-        let Given { now, readings, .. } = given;
-        let khz = self
-            .shown
-            .com_radios
-            .in_use()
-            .and_then(|radio| radio.frequencies?.active);
-        let ground = counted.plan.whereabouts(now, readings);
-        let at = ground.either().here().at;
-        self.shown.facility = self.facility.step(now, khz, at, given.database);
-    }
-
-    /// Takes over what the deck knows of the transponder, and its altimeter setting.
-    pub(crate) fn lend(&mut self, transponder: transponder::Shared, altimeter: Altimeter) {
-        self.transponder.shared = transponder;
-        self.altimeter = altimeter;
-        self.show_setting();
-    }
-
-    /// Gives the transponder back, with what the crew has done here.
-    pub(crate) const fn transponder(&self) -> transponder::Shared {
-        self.transponder.shared
-    }
-
-    /// Gives the altimeter setting back in the same way.
-    pub(crate) const fn altimeter(&self) -> Altimeter {
-        self.altimeter
-    }
-
-    /// Resets flight-scoped minimum arming and altitude alerter state when a new flight begins.
-    pub(crate) fn new_flight(&mut self) {
-        self.references.minimum.new_flight();
-        self.selected.new_flight();
-        self.transition.new_flight();
-        self.shown.settings.minimum = self.references.minimum.shown();
-        self.shown.selected_altitude = self.selected.shown(Time::START);
+    /// Shows what the crew is told of the altitudes that it has set.
+    pub(crate) fn show_told(&mut self, now: Time, instruments: &Instruments) {
+        self.shown.settings.minimum = instruments.minimum.shown();
+        self.shown.selected_altitude = instruments.selected.shown(now);
     }
 
     /// Forgets what the crew has begun and not finished.
     pub(crate) const fn forget(&mut self) {
         self.transponder.forget();
     }
-
-    /// Turns the course of what the navigation goes by.
-    fn turn_course(&mut self, clicks: i8, counted: &mut Counted) {
-        match self.source() {
-            Source::Satellites => counted.plan.turn(clicks),
-            Source::Radio(_) => self.courses.turn(clicks),
-        }
-    }
-
-    /// Selects the course straight to its station or waypoint.
-    fn centre_course(&mut self, now: Time, readings: &Readings<'_>, counted: &mut Counted) {
-        match self.source() {
-            Source::Satellites => counted.plan.centre(),
-            Source::Radio(_) => self.courses.centre(now, readings),
-        }
-    }
-
-    /// Goes over to another unit for the setting.
-    fn choose(&mut self, unit: PressureUnit) {
-        self.pressure = unit;
-        self.show_setting();
-    }
-
-    fn show_setting(&mut self) {
-        self.shown.altimeter = self.altimeter.setting().in_unit(self.pressure);
-    }
 }
 
-mod bugs;
 mod keys;
 mod reading;
 mod readout;

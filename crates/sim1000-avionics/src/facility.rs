@@ -53,17 +53,22 @@ pub(crate) struct Watch {
 }
 
 impl Watch {
-    /// Who answers on `khz` near the aircraft. Nobody is known when there is no frequency or no place.
+    /// Who answers there, if that is known.
+    pub(crate) fn named(&self) -> Option<Facility> {
+        self.asked?.facility
+    }
+
+    /// Goes on to who answers on `khz` near the aircraft. Nobody is known when there is no frequency or no place.
     pub(crate) fn step(
         &mut self,
         now: Time,
         khz: Option<u32>,
         at: Option<LatLon>,
         database: &dyn NavDb,
-    ) -> Option<Facility> {
+    ) {
         let Some((khz, at)) = khz.zip(at) else {
             self.asked = None;
-            return None;
+            return;
         };
         let holds = |asked: &Asked| {
             let waits = |failed| now.since(failed).is_some_and(|since| since < AGAIN);
@@ -81,7 +86,6 @@ impl Watch {
             }
         });
         self.asked = Some(asked);
-        asked.facility
     }
 }
 

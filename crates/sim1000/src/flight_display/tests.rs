@@ -3,7 +3,7 @@
 use avionics_base::readings::AltimeterSetting;
 use sim_glass::{Rect, Rgba8, SceneSlot, Sheet};
 use sim1000_avionics::dead_reckoning::Placed;
-use sim1000_avionics::flight_display::Outside;
+use sim1000_avionics::flight_display::{Outside, OverGround};
 use sim1000_avionics::glideslope::Glideslope;
 use sim1000_avionics::navigation_source::{Course, Source};
 use sim1000_avionics::radios::Which;
@@ -18,6 +18,7 @@ use crate::seen::{
 
 mod failed_units;
 mod metric;
+mod reversion;
 
 /// Air of which both temperatures are known.
 fn air_outside() -> Outside {
@@ -65,7 +66,10 @@ fn what_is_lost_is_crossed_out_alone() {
         heading: is(78.0),
         navigation_radios: tuned([113_000, 117_800]),
         com_radios: tuned([121_900, 133_300]),
-        ground_speed: Placed::Measured(is(110.0)),
+        over_ground: OverGround {
+            speed: Placed::Measured(is(110.0)),
+            ..OverGround::default()
+        },
         outside: air_outside(),
         transponder: Some(answering()),
         ..attitude(5.0, 10.0, 0.0)
@@ -86,7 +90,7 @@ fn what_is_lost_is_crossed_out_alone() {
     one[6].navigation_radios.second = Default::default();
     one[7].com_radios.first = Default::default();
     one[8].com_radios.second = Default::default();
-    one[9].ground_speed = Default::default();
+    one[9].over_ground = Default::default();
     one[10].outside.true_airspeed = Default::default();
     one[11].transponder = None;
     one[12].outside.temperatures.outside = Default::default();
@@ -118,9 +122,9 @@ fn what_is_lost_is_crossed_out_alone() {
     assert!(all.iter().zip(corners).all(|(a, b)| near(*a, b)));
 }
 
-/// What the display shows at a usual attitude and at an unusual one, with everything there that it has.
-fn full(is_unusual: bool) -> Vec<Seen> {
-    let display = FlightDisplay {
+/// A display at a usual attitude or at an unusual one, with everything there that it has.
+fn whole(is_unusual: bool) -> FlightDisplay {
+    FlightDisplay {
         is_unusual,
         altitude: is(5_000.0),
         airspeed: is(120.0),
@@ -138,12 +142,19 @@ fn full(is_unusual: bool) -> Vec<Seen> {
         },
         altimeter: AltimeterSetting::Hectopascals { whole: 987 },
         glideslope: Some(Glideslope::Missing),
-        ground_speed: Placed::Measured(is(110.0)),
+        over_ground: OverGround {
+            speed: Placed::Measured(is(110.0)),
+            ..OverGround::default()
+        },
         outside: air_outside(),
         transponder: Some(answering()),
         ..attitude(35.0, 0.0, 0.0)
-    };
-    seen(&display)
+    }
+}
+
+/// What that shows.
+fn full(is_unusual: bool) -> Vec<Seen> {
+    seen(&whole(is_unusual))
 }
 
 /// [2: PFD-214, PFD-216, PFD-217, PFD-218, PFD-219, PFD-223, PFD-224, PFD-226]

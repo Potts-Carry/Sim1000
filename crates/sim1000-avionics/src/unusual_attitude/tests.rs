@@ -87,6 +87,7 @@ fn it_is_usual_again_two_degrees_within_the_limits() {
 /// The flight display and its clock.
 struct Flight {
     unit: FlightUnit,
+    counted: Counted,
     now: Time,
 }
 
@@ -109,9 +110,8 @@ impl Flight {
             attitude: &lies,
             ..Readings::NONE
         };
-        let mut counted = Counted::default();
         self.unit
-            .step(self.now, &readings, &mut counted, act)
+            .step(self.now, &readings, &mut self.counted, act)
             .unwrap();
     }
 
@@ -128,6 +128,7 @@ impl Flight {
 fn an_attitude_that_trembles_about_a_limit_leaves_the_window_open() {
     let mut flight = Flight {
         unit: FlightUnit::new(Time::START),
+        counted: Counted::default(),
         now: Time::START,
     };
     flight.at(30.5, "");
@@ -146,6 +147,7 @@ fn an_attitude_that_trembles_about_a_limit_leaves_the_window_open() {
 fn the_window_of_the_references_closes_and_cannot_be_opened() {
     let mut flight = Flight {
         unit: FlightUnit::new(Time::START),
+        counted: Counted::default(),
         now: Time::START,
     };
     flight.at(0.0, "");
@@ -166,6 +168,7 @@ fn the_window_of_the_references_closes_and_cannot_be_opened() {
 fn the_window_closes_and_the_keys_of_what_is_gone_do_nothing() {
     let mut flight = Flight {
         unit: FlightUnit::new(Time::START),
+        counted: Counted::default(),
         now: Time::START,
     };
     flight.at(0.0, "");

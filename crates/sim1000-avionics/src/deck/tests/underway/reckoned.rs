@@ -227,8 +227,8 @@ impl Trip {
         assert_eq!(self.ahead(), Placed::Measured(Ahead::default()));
         assert_eq!(self.course().measured().unwrap().deviation, None);
         let shown = self.deck.flight_display().unwrap().unit.shown();
-        assert_eq!(shown.track.measured().unwrap().valid(), None);
-        assert_eq!(shown.ground_speed.measured().unwrap().valid(), None);
+        assert_eq!(shown.over_ground.track.measured().unwrap().valid(), None);
+        assert_eq!(shown.over_ground.speed.measured().unwrap().valid(), None);
         assert_eq!(self.integrity(), Integrity::Lost);
         assert!(!self.deck.is_reckoning());
     }
@@ -413,8 +413,8 @@ fn without_a_magnetic_north_it_goes_straight_on() {
     assert!((ahead.distance_nm.unwrap() - left).abs() < 0.01);
     assert_eq!(ahead.bearing, None);
     let shown = trip.deck.flight_display().unwrap().unit.shown();
-    let Placed::Reckoned(track) = shown.track else {
-        panic!("{:?}", shown.track);
+    let Placed::Reckoned(track) = shown.over_ground.track else {
+        panic!("{:?}", shown.over_ground.track);
     };
     assert_eq!(track.valid(), None);
 }
