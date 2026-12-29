@@ -62,3 +62,13 @@ fn the_nearest_of_the_crew_are_those_that_it_has_now() {
     assert_eq!(crew.list().all, MOST);
     assert_eq!(crew.database.asked.get(), 0);
 }
+
+#[test]
+fn a_list_around_a_reckoned_place_says_so() {
+    let mut crew = Crew::new(AIRPORTS, around(many(3), Vec::new()));
+    crew.go(Placed::Reckoned(there(0.0)));
+    assert!(crew.list().is_reckoned);
+    assert_eq!(crew.seen(), ["K01", "K02", "K03"]);
+    crew.at(0.0);
+    assert!(!crew.list().is_reckoned);
+}

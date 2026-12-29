@@ -102,6 +102,29 @@ fn it_has_the_best_approach() {
     }
 }
 
+/// The installed databases do not vouch for having all approaches.
+///
+/// [2: WPT-109]
+#[test]
+fn an_approach_that_the_database_may_lack_is_not_taken_for_none() {
+    use ApproachGuidance::{Ils, Visual};
+    for (guidance, name) in [(Visual, None), (Ils, Some("ILS"))] {
+        let procedures = vec![(ProcedureKind::Approach, guidance)];
+        let field = Field {
+            procedures,
+            ..field("KTOP", 1.0, 5_000.0)
+        };
+        let database = around(vec![field], Vec::new());
+        database.mood.set(Mood::IsPartial);
+        let mut approach = None;
+        let taken = database.airport("KTOP", &mut |airport| {
+            approach = Landing::at(airport, &database).approach;
+        });
+        assert_eq!(taken, Ok(true));
+        assert_eq!(approach.map(Approach::name), name);
+    }
+}
+
 /// It may be one with instruments, unless there is such a one beside it.
 ///
 /// [2: WPT-109]

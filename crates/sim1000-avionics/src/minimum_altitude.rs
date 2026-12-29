@@ -161,11 +161,16 @@ impl Minimum {
             .saturating_add_signed(clicks.into());
         let kind = KINDS.get(to).copied().unwrap_or(Kind::Compensated);
         if self.kind != kind {
+            let voice = match self.voice.said() {
+                // Below one that is only now switched on the aircraft did not come down to it.
+                Voice::Ready if !self.is_on() => Voice::New,
+                voice => voice,
+            };
             *self = Self {
                 kind,
                 feet: self.feet,
                 highest: self.highest,
-                voice: self.voice.said(),
+                voice,
                 ..Self::default()
             };
         }

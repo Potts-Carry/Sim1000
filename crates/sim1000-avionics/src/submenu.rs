@@ -289,6 +289,7 @@ impl Lists {
         match searched {
             Err(_) => (Some(Nobody::Unreadable), false),
             Ok(found) if is_empty && found.left_out > 0 => (Some(Nobody::Unreadable), false),
+            Ok(found) if is_empty && !found.covered => (Some(Nobody::NoneListed), false),
             Ok(_) if is_empty => (Some(Nobody::NoneNear), false),
             Ok(found) => (None, found.left_out > 0),
         }

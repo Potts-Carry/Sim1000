@@ -432,10 +432,20 @@ fn a_plan_that_stays_on_its_leg_says_so_below_the_aircraft() {
             .find(|(text, _)| text == "OBS" || text == "SUSP");
         let wanted = word.map(|word| (word.to_owned(), [496.5, 639.5]));
         assert_eq!(found.cloned(), wanted);
-        assert!(magenta.iter().any(|(text, _)| text == "331\u{b0}"));
+        // In the box to the upper right of the compass, the name before the figures.
+        let white = texts(&seen, WHITE);
+        let place = |texts: &[(String, [f32; 2])], word| {
+            let found = texts.iter().find(|(text, _)| text == word);
+            found.map(|(_, at)| *at)
+        };
+        let [right, y] = place(&magenta, "331\u{b0}").unwrap();
         for name in ["DTK", "CRS"] {
-            let is_there = texts(&seen, WHITE).iter().any(|(text, _)| text == name);
-            assert_eq!(is_there, name == label, "{held:?}");
+            let at = place(&white, name);
+            assert_eq!(at.is_some(), name == label, "{held:?}");
+            if let Some([left, beside]) = at {
+                assert!((551.8..right).contains(&left) && right < 640.3);
+                assert!((beside - y).abs() < 3.0 && (424.0..451.0).contains(&y));
+            }
         }
     }
 }

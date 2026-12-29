@@ -193,6 +193,8 @@ fn why_there_is_no_nearest_one_is_told() {
     for (mood, airports, nobody, may_lack) in [
         (Mood::Tells, 0, Some(Nobody::NoneNear), false),
         (Mood::Tells, 2, None, false),
+        (Mood::IsPartial, 0, Some(Nobody::NoneListed), false),
+        (Mood::IsPartial, 2, None, false),
         (Mood::LeavesOut, 1, Some(Nobody::Unreadable), false),
         (Mood::LeavesOut, 2, None, true),
         (

@@ -157,6 +157,7 @@ fn an_empty_or_incomplete_list_of_the_nearest_says_so() {
     };
     for (nobody, said) in [
         (Nobody::NoneNear, &["None Within 200nm"][..]),
+        (Nobody::NoneListed, &["None in Database"]),
         (Nobody::NoPosition, &["NO GPS POSITION"]),
         (
             Nobody::Unreadable,

@@ -18,6 +18,9 @@ pub(crate) const LARGE: i32 = 10;
 pub(crate) const SMALL: i32 = 1;
 /// What can be selected, in feet, both ends among it. Basis: assumed.
 const SELECTABLE: [i32; 2] = [-1_000, 50_000];
+/// An aircraft that flies level at a mark goes to and fro over it. The tone sounds there again only once the
+/// aircraft has been so many feet back. Basis: assumed.
+const BACK_FT: f64 = 50.0;
 /// Every altitude that can be written.
 const ANY: [i32; 2] = [i32::MIN, i32::MAX];
 
@@ -33,11 +36,15 @@ pub struct SelectedAltitude {
 }
 
 /// The selected altitude with its alerter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct Alerter {
     core: selected::SelectedAltitude,
     /// Its tone sounds in the last step.
     sounds: bool,
+    /// So many feet from the altitude it sounded for a thousand feet, until the aircraft has been back.
+    came_at: Option<f64>,
+    /// The same for the aircraft that left the altitude.
+    left_at: Option<f64>,
 }
 
 impl Alerter {
@@ -65,7 +72,15 @@ impl Alerter {
         let one = i32::from(clicks.signum()).saturating_mul(step);
         let to = (0..clicks.unsigned_abs()).fold(from, |from, _| scale.next(from, one, minimum));
         let by = by(to.saturating_sub(core));
-        self.core.turn(by, scale.selectable(), altitude);
+        self.reselect(by, scale.selectable(), altitude);
+    }
+
+    fn reselect(&mut self, by: selected::Clicks, between: [i32; 2], altitude: Option<Feet>) {
+        let before = self.core.feet();
+        self.core.turn(by, between, altitude);
+        if self.core.feet() != before {
+            [self.came_at, self.left_at] = [None; 2];
+        }
     }
 
     /// Selects this altitude in feet, which starts the alerter anew when it is another one. One that cannot
@@ -75,8 +90,7 @@ impl Alerter {
         if (least..=greatest).contains(&feet) {
             // Without an altitude the core counts from zero.
             let from = self.core.feet().unwrap_or_default();
-            self.core
-                .turn(by(feet.saturating_sub(from)), SELECTABLE, None);
+            self.reselect(by(feet.saturating_sub(from)), SELECTABLE, None);
         }
     }
 
@@ -85,9 +99,25 @@ impl Alerter {
         let before = KeptAltitude::from(self.core).stage;
         self.core.step(now, altitude);
         let after = KeptAltitude::from(self.core).stage;
-        // Where the aircraft was already when the altitude was selected is no news.
-        let has_changed = before.is_some() && after != before;
-        self.sounds = has_changed && matches!(after, Some(Stage::Approaching | Stage::Left));
+        self.sounds = false;
+        let (Some(altitude), Some(feet)) = (altitude, self.core.feet()) else {
+            [self.came_at, self.left_at] = [None; 2];
+            return;
+        };
+        let away = (altitude.0 - f64::from(feet)).abs();
+        self.came_at = self.came_at.filter(|at| away - at < BACK_FT);
+        self.left_at = self.left_at.filter(|at| at - away < BACK_FT);
+        // Where the aircraft was already when the altitude was selected is no news. One that comes past both
+        // marks in one step has passed the first.
+        let sounded_at = match (before, after) {
+            (Some(Stage::Far), Some(Stage::Approaching | Stage::Reached)) => &mut self.came_at,
+            (Some(Stage::Approaching | Stage::Reached), Some(Stage::Left)) => &mut self.left_at,
+            _ => return,
+        };
+        if sounded_at.is_none() {
+            *sounded_at = Some(away);
+            self.sounds = true;
+        }
     }
 
     /// Whether its tone sounds in the last step.

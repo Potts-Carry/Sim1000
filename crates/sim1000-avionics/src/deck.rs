@@ -6,7 +6,9 @@ use core::time::Duration;
 
 use avionics_base::navdata::NavDb;
 use avionics_base::readings::Readings;
-use avionics_base::step::{Clock, Event, Gate, HandedOver, Happening, OtherNumber, StepError};
+use avionics_base::step::{
+    Clock, Event, Gate, HandedOver, Happening, OtherNumber, StepError, Tick,
+};
 use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
@@ -99,6 +101,8 @@ pub struct Deck {
     tuning: Tuning,
     transponder: transponder::Shared,
     paused: bool,
+    /// What sounds once has not been told since the last step, and nothing has come between.
+    is_fresh: bool,
     counted: Counted,
     /// The last step on this clock.
     last: Option<Time>,
@@ -166,6 +170,7 @@ impl Deck {
             tuning,
             transponder,
             paused,
+            is_fresh,
             counted,
             last,
             height_unit,
@@ -179,6 +184,7 @@ impl Deck {
         self.tuning = *tuning;
         self.transponder = *transponder;
         self.paused = *paused;
+        self.is_fresh = *is_fresh;
         self.counted.copy_from(counted);
         self.last = *last;
         self.height_unit = *height_unit;
@@ -275,9 +281,7 @@ impl Deck {
         hands: &[Hand],
         database: &dyn NavDb,
     ) -> Result<(), DeckError> {
-        let readings = self.gate.take(handed)?;
-        let tick = self.clock.tick(now)?;
-        self.paused = false;
+        let (tick, readings) = self.begin(now, handed)?;
         let last = self.last.replace(now).unwrap_or(now);
         self.counted.count(last, now, readings);
         let power = Display::ALL.map(|which| reach::has_power(readings, which.number(), now));
@@ -349,6 +353,19 @@ impl Deck {
         went
     }
 
+    /// Whether the step is taken.
+    fn begin<'a>(
+        &mut self,
+        now: Time,
+        handed: HandedOver<&'a Readings<'a>>,
+    ) -> Result<(Tick, &'a Readings<'a>), DeckError> {
+        let readings = self.gate.take(handed)?;
+        let tick = self.clock.tick(now)?;
+        self.is_fresh = true;
+        self.paused = false;
+        Ok((tick, readings))
+    }
+
     /// The altimeter setting is then in the hands of the other display, and without any the deck forgets what the crew
     /// has entered.
     fn go_without_flight_display(&mut self, has_other: bool, hands: &[Hand]) {
@@ -375,17 +392,19 @@ impl Deck {
         self.transponder.squawks()
     }
 
-    /// What the crew is to hear after the last step. A host tells it to whatever makes sounds, after each step:
-    /// a chime that repeats goes on until this no longer tells it, as it is while the simulation stands still. A
-    /// host without sound leaves it.
+    /// What the crew is to hear after the last step. A host tells it to whatever makes sounds, after each step taken:
+    /// a chime that repeats goes on until this no longer tells it, as it is while the simulation stands still. What
+    /// sounds once is not told after an event. A host without sound leaves it.
     #[must_use]
     pub fn sounds(&self) -> Sounds {
         if self.paused {
             return Sounds::default();
         }
-        let flight = self.flight.unit.as_ref().map(FlightUnit::sounds);
+        let flight = self.flight.unit.as_ref().filter(|_| self.is_fresh);
+        let flight = flight.map(FlightUnit::sounds);
+        let chime = Chime::of(&self.counted.crew.alerts);
         Sounds {
-            chime: Chime::of(&self.counted.crew.alerts),
+            chime: chime.filter(|chime| self.is_fresh || *chime == Chime::Repeats),
             ..flight.unwrap_or_default()
         }
     }
@@ -428,6 +447,7 @@ impl Deck {
     /// Hears of an event. What was measured before it is no longer taken.
     pub fn hear(&mut self, event: &Event) -> Result<(), OtherNumber> {
         self.gate.hear(event)?;
+        self.is_fresh = false;
         // What was asked for before it is not to come after it.
         self.tuning.forget();
         if let Some(unit) = &mut self.multi_function.unit {

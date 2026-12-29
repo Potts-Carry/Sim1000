@@ -27,17 +27,10 @@ fn the_engine_key_brings_the_pages_of_the_strip() {
     assert_eq!(page(&tried), StripPage::Engine);
     press(&mut tried, &[2]);
     assert_eq!(page(&tried), StripPage::Lean);
-    let shown = slots(&tried);
-    for (slot, label) in [
-        (1, "Engine"),
-        (2, "Lean"),
-        (3, "System"),
-        (7, "CYL SLCT"),
-        (8, "Assist"),
-        (11, "Back"),
-    ] {
-        assert_eq!(shown[slot - 1], label, "{shown:?}");
-    }
+    let lean = [
+        "Engine", "Lean", "System", "", "", "", "CYL SLCT", "Assist", "", "", "Back", "",
+    ];
+    assert_eq!(slots(&tried), lean);
     press(&mut tried, &[3]);
     assert_eq!(page(&tried), StripPage::System);
     // The default page of the engine, from either of the two others.

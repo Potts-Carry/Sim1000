@@ -146,20 +146,20 @@ fn one_that_rises_is_to_be_acknowledged_again_and_one_that_falls_is_not() {
             holds(Cause::StandbyBattery, Level::Caution),
         ]
     };
-    alerts.follow(at(1), &two(Level::Advisory));
-    for level in [Level::Advisory, Level::Caution] {
-        alerts.acknowledge(level);
-    }
-    alerts.follow(at(2), &two(Level::Warning));
+    alerts.follow(at(1), &[holds(Cause::LowVacuum, Level::Advisory)]);
+    alerts.acknowledge(Level::Advisory);
+    alerts.follow(at(2), &[holds(Cause::LowVacuum, Level::Warning)]);
     let battery = (Cause::StandbyBattery, Level::Caution, true);
     let vacuum = |level, is_acknowledged| (Cause::LowVacuum, level, is_acknowledged);
-    assert_eq!(shown(&alerts), [vacuum(Level::Warning, false), battery]);
+    assert_eq!(shown(&alerts), [vacuum(Level::Warning, false)]);
     assert_eq!(alerts.came(), Some(Level::Warning));
+    alerts.acknowledge(Level::Warning);
+    alerts.follow(at(3), &two(Level::Warning));
     let risen: Vec<_> = alerts.all().map(|alert| alert.has_risen).collect();
     assert_eq!(risen, [true, false]);
-    alerts.acknowledge(Level::Warning);
+    alerts.acknowledge(Level::Caution);
     // It falls to the top of its new group, though the other one there came later than it did.
-    alerts.follow(at(3), &two(Level::Caution));
+    alerts.follow(at(4), &two(Level::Caution));
     assert_eq!(shown(&alerts), [vacuum(Level::Caution, true), battery]);
     assert_eq!(alerts.came(), None);
     assert!(!alerts.all().any(|alert| alert.has_risen));

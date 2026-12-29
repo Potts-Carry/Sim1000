@@ -15,10 +15,14 @@ pub(crate) const UNREADABLE: &str = "Navigation database cannot be read.";
 /// What stands at a list to which something may belong that cannot be read. Basis: assumed.
 pub(crate) const INCOMPLETE: &str = "INCOMPLETE";
 
+/// What stands where the database has none and does not vouch for having all. Basis: assumed.
+pub(crate) const NONE_LISTED: &str = "None in Database";
+
 /// What stands in place of the list. The guide has the first words, and the others are assumed.
 pub(crate) const fn nobody(why: Nobody) -> &'static str {
     match why {
         Nobody::NoneNear => "None Within 200nm",
+        Nobody::NoneListed => NONE_LISTED,
         Nobody::NoPosition => "NO GPS POSITION",
         Nobody::Unreadable => UNREADABLE,
     }

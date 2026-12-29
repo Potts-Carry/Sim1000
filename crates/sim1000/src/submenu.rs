@@ -11,7 +11,7 @@ use sim1000_avionics::nearest::Nobody;
 use sim1000_avionics::submenu::{LINES, List, Submenu};
 
 use crate::colours::{BLACK, CYAN, WHITE};
-use crate::nearest_words::INCOMPLETE;
+use crate::nearest_words::{INCOMPLETE, NONE_LISTED};
 use crate::scroll_bar::{self, Bar};
 
 /// How wide and how high it is.
@@ -115,6 +115,7 @@ fn title(canvas: &mut Canvas<'_>, middle: Point, lists: &Submenu) {
 const fn nobody(why: Nobody) -> [&'static str; 2] {
     match why {
         Nobody::NoneNear => ["None Within 200nm", ""],
+        Nobody::NoneListed => [NONE_LISTED, ""],
         Nobody::NoPosition => ["NO GPS POSITION", ""],
         Nobody::Unreadable => ["Navigation database", "cannot be read."],
     }

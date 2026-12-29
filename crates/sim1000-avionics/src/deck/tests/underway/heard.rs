@@ -75,3 +75,20 @@ fn a_pause_and_a_dark_flight_display_are_silent() {
         assert_eq!(flight.deck.sounds().says, says);
     }
 }
+
+/// A host may ask again when it has told the event.
+///
+/// [2: PFD-268 failure]
+#[test]
+fn what_sounds_once_is_over_with_an_event() {
+    use avionics_base::step::{Happening, Of};
+    let mut flight = at_the_selected_altitude();
+    flight.hears(3_290.0);
+    assert_eq!(flight.hears(1_100.0), (false, true));
+    let event = flight
+        .events
+        .happen(flight.now, Of::Deck, Happening::Rewind);
+    flight.deck.hear(&event).unwrap();
+    assert_eq!(flight.deck.sounds(), Sounds::default());
+    assert_eq!(flight.hears(1_100.0), (false, false));
+}
