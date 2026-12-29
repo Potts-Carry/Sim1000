@@ -12,12 +12,15 @@ use core::ops::ControlFlow;
 
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
-use avionics_base::navdata::{NavDb, NavDbError, NavPoint, PlaceName, PointKind, Region};
+use avionics_base::navdata::{
+    NavDb, NavDbError, NavPoint, NavaidKind, PlaceName, PointKind, Region,
+};
 
 use crate::user_page::Entry;
 use crate::user_points::{LETTERS, UserPoint, UserPoints};
 
 mod confirmed;
+mod navaid;
 mod search;
 
 pub(crate) use confirmed::Confirmed;
@@ -49,6 +52,8 @@ pub struct Waypoint {
     pub is_towered: bool,
     /// An airport with services. Basis: assumed, for one that sells fuel.
     pub has_services: bool,
+    /// What a navaid sends, where the database marks it.
+    pub sends: Option<NavaidKind>,
     /// What the flight plan takes over beside that.
     figures: Figures,
 }
@@ -75,11 +80,12 @@ impl Waypoint {
             region: Region::EMPTY,
             is_towered: false,
             has_services: false,
+            sends: None,
             figures: Figures::default(),
         }
     }
 
-    /// One of the database, of which that tells the city and the services too if it is an airport.
+    /// One of the database, of which that tells the city too, and of an airport the services.
     #[must_use]
     pub fn of_the_database(point: &NavPoint, database: &dyn NavDb) -> Self {
         let (mut city, mut has_services) = (PlaceName::EMPTY, false);
@@ -88,6 +94,10 @@ impl Waypoint {
             let _is_there = database.airport(&point.ident, &mut |airport| {
                 city = PlaceName::new(airport.city).unwrap_or_default();
                 has_services = airport.fuel == Some(true);
+            });
+        } else {
+            let _is_known = database.station(point, &mut |station| {
+                city = PlaceName::new(station.city).unwrap_or_default();
             });
         }
         Self {
@@ -99,10 +109,15 @@ impl Waypoint {
             region: point.region,
             is_towered: point.towered,
             has_services,
+            sends: if matches!(point.kind, PointKind::Vor | PointKind::Ndb) {
+                navaid::sent_by(point, database)
+            } else {
+                None
+            },
             figures: Figures {
-                elevation_ft: point.elevation_ft,
+                elevation_ft: point.elevation_ft.filter(|ft| ft.is_finite()),
                 khz: point.khz,
-                longest_runway_ft: point.longest_runway_ft,
+                longest_runway_ft: point.longest_runway_ft.filter(|ft| ft.is_finite()),
             },
         }
     }
@@ -115,6 +130,18 @@ impl Waypoint {
             .longest_runway_ft
             .is_some_and(|ft| ft < SMALL_FT);
         self.kind == PointKind::Airport && !self.is_towered && is_short
+    }
+
+    /// How high it lies, in feet, where the database says so.
+    #[must_use]
+    pub const fn elevation_ft(&self) -> Option<f64> {
+        self.figures.elevation_ft
+    }
+
+    /// The frequency of a navaid, kilohertz.
+    #[must_use]
+    pub const fn khz(&self) -> Option<u32> {
+        self.figures.khz
     }
 
     /// The same as a flight plan takes it.
@@ -184,6 +211,8 @@ pub(crate) struct Index<'a> {
     points: &'a UserPoints,
     database: &'a dyn NavDb,
     near: LatLon,
+    /// Waypoints of this kind alone are looked for.
+    only: Option<PointKind>,
 }
 
 impl<'a> Index<'a> {
@@ -199,6 +228,7 @@ impl<'a> Index<'a> {
             points,
             database,
             near,
+            only: None,
         }
     }
 
@@ -214,6 +244,25 @@ impl<'a> Index<'a> {
         self.points.get(ident).is_some()
     }
 
+    /// The same without the waypoints of another `kind`.
+    pub(crate) fn of(self, kind: PointKind) -> Self {
+        Self {
+            only: Some(kind),
+            ..self
+        }
+    }
+
+    fn is_meant(&self, kind: PointKind) -> bool {
+        is_waypoint(kind) && self.only.is_none_or(|only| only == kind)
+    }
+
+    /// The waypoint of the crew with this identifier, where those are looked for too.
+    fn own(&self, ident: Ident) -> Option<&'a UserPoint> {
+        self.points
+            .get(ident)
+            .filter(|_| self.is_meant(PointKind::User))
+    }
+
     /// The first identifier that begins so, in the order of the alphabet with the figures before it, and the
     /// nearest waypoint that has it. Basis of the order: derived from 02177-03b#fig-5-23, where a nearer
     /// airport also begins with the letters up to the cursor. One that has more letters than can be entered
@@ -226,7 +275,7 @@ impl<'a> Index<'a> {
         let searched = self
             .database
             .starting_with(letters, self.near, usize::MAX, &mut |point| {
-                if point.ident.len() <= LETTERS && is_waypoint(point.kind) {
+                if point.ident.len() <= LETTERS && self.is_meant(point.kind) {
                     let order = first
                         .as_ref()
                         .map(|(first, _)| point.ident.as_str().cmp(first.ident.as_str()));
@@ -243,7 +292,9 @@ impl<'a> Index<'a> {
                 ControlFlow::Continue(())
             });
         let first = first.filter(|_| searched.is_ok());
-        let of_the_crew = self.points.beginning(letters).map(Waypoint::of_the_crew);
+        let of_the_crew = self.points.beginning(letters);
+        let of_the_crew = of_the_crew.filter(|_| self.is_meant(PointKind::User));
+        let of_the_crew = of_the_crew.map(Waypoint::of_the_crew);
         let Some((point, has_others)) = first else {
             return of_the_crew.map(|waypoint| Found {
                 waypoint,
@@ -358,7 +409,7 @@ impl<'a> Index<'a> {
         };
         let searched = self.each_named(ident, put);
         if searched.is_err() {
-            let own = self.points.get(ident).map(Waypoint::of_the_crew);
+            let own = self.own(ident).map(Waypoint::of_the_crew);
             let mut lines = [None; LINES];
             let [first, ..] = &mut lines;
             *first = own;
@@ -385,14 +436,14 @@ impl<'a> Index<'a> {
         ident: Ident,
         mut each: impl FnMut(usize, &dyn Fn() -> Waypoint),
     ) -> Result<bool, NavDbError> {
-        let own = self.points.get(ident);
+        let own = self.own(ident);
         let far = |at: LatLon| at.distance_nm(self.near);
         let mut own = own.map(|point| (far(point.at), point));
         let mut place = 0_usize;
         let searched = self
             .database
             .named(&ident, self.near, usize::MAX, &mut |point| {
-                if !is_waypoint(point.kind) {
+                if !self.is_meant(point.kind) {
                     return ControlFlow::Continue(());
                 }
                 if let Some((_, own)) = own.take_if(|(own, _)| *own <= far(point.at)) {
@@ -411,7 +462,7 @@ impl<'a> Index<'a> {
 }
 
 /// Whether a database that answers so may have what was looked for.
-const fn may_hide(why: NavDbError) -> bool {
+pub(crate) const fn may_hide(why: NavDbError) -> bool {
     match why {
         NavDbError::Missing | NavDbError::NotCovered => false,
         NavDbError::Unreadable | NavDbError::TooLong | NavDbError::OtherEdition => true,

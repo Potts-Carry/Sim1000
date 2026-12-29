@@ -25,8 +25,8 @@ const PLACES: Places = Places {
     left: FIELD.x + 8.5,
     ident: FIELD.y + 36.0,
     whole: 90.0,
-    name: ([FIELD.x + 8.5, FIELD.y + 64.0], FIELD.w - 17.0),
-    city: ([FIELD.x + 8.5, FIELD.y + 92.0], FIELD.w - 17.0),
+    name: Some(([FIELD.x + 8.5, FIELD.y + 64.0], FIELD.w - 17.0)),
+    city: Some(([FIELD.x + 8.5, FIELD.y + 92.0], FIELD.w - 17.0)),
     sign: pt(FIELD.x + 111.0, FIELD.y + 36.0),
     letters: (VALUE, entry::LARGE_ROOM),
 };

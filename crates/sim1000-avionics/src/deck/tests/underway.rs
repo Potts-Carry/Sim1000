@@ -14,6 +14,7 @@ mod let_go;
 mod phases;
 mod status_box;
 mod turned_round;
+mod waypoint_pages;
 
 use std::borrow::ToOwned;
 use std::string::String;

@@ -246,10 +246,15 @@ impl EngineStrip {
 /// How long an engine has been in service at `now`, when it was `before` at the instant `last`. It
 /// ages while it turns. Basis: assumed; the original does not say when the hours are counted.
 fn aged(before: Duration, last: Time, now: Time, readings: &Readings<'_>) -> Duration {
-    let turns = engine(readings, now).speed.valid();
-    let turns = turns.is_some_and(|speed| speed.0 >= 1.0);
+    let turns = is_turning(readings, now);
     let passed = now.since(last).filter(|_| turns).unwrap_or_default();
     before.saturating_add(passed)
+}
+
+/// Whether the engine is known to turn.
+pub(crate) fn is_turning(readings: &Readings<'_>, now: Time) -> bool {
+    let speed = engine(readings, now).speed.valid();
+    speed.is_some_and(|speed| speed.0 >= 1.0)
 }
 
 const fn pointer(at: Option<f32>) -> Pointer {

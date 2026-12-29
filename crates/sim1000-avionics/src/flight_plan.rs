@@ -125,7 +125,7 @@ impl FlightPlan {
     /// The airport where it ends: that of an arrival or an approach, or else the last one in it, also with other
     /// points behind it, as with the phases of flight. An airport that others follow is that of departure where
     /// the plan begins with it. Basis of all but the first: assumed.
-    fn destination(&self) -> Option<&NavPoint> {
+    pub(crate) fn destination(&self) -> Option<&NavPoint> {
         let plan = self.navigation.plan();
         let legs = plan.legs();
         let first_landing = usize::from(legs.len() > 1);

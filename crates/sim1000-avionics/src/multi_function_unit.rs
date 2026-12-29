@@ -27,6 +27,7 @@ use crate::tuning::Tuning;
 use crate::unit::{Act, track, variation};
 use crate::user_page::{Work, here};
 use crate::utility::{Cursor, Utility, UtilityPage};
+use crate::waypoint_page;
 
 /// How long the window of the page groups stays after the last click. The crew will choose from two to
 /// ten seconds; 02177-03b#fig-1-14 shows this one.
@@ -65,6 +66,8 @@ pub struct MultiFunctionUnit {
     cursor: Option<Cursor>,
     /// What the crew does on the page with its waypoints.
     user: Work,
+    /// What it does on those with a waypoint of the database.
+    waypoints: waypoint_page::Work,
     /// What it does with the flight plan.
     plan: PlanWork,
     /// The window for a direct course, over whichever page is open.
@@ -85,6 +88,7 @@ impl MultiFunctionUnit {
             clear_held: None,
             cursor: None,
             user: Work::default(),
+            waypoints: waypoint_page::Work::default(),
             plan: PlanWork::default(),
             direct: DirectTo::default(),
             before_plan: None,
@@ -137,6 +141,9 @@ impl MultiFunctionUnit {
         counted: &mut Counted,
     ) -> Result<(), DeckError> {
         let Given { now, readings, .. } = given;
+        // The act before may have opened the page.
+        self.waypoints
+            .follow(self.shown.title, given, &counted.plan);
         if self.work_direct(act, given, counted) {
             return Ok(());
         }
@@ -314,9 +321,12 @@ impl MultiFunctionUnit {
         self.open(self.before_plan, now)
     }
 
-    /// Shows the flight plan of the deck, if its page is open.
+    /// Shows the flight plan of the deck, or what the database has on a waypoint, if a page for that is open.
     pub(crate) fn show_plan(&mut self, given: Given<'_>, counted: &Counted) {
         let Given { now, readings, .. } = given;
+        self.waypoints
+            .follow(self.shown.title, given, &counted.plan);
+        self.shown.waypoint = self.waypoints.page(given, &counted.plan);
         // The menu closes too, or it would stand over the window. Basis: assumed.
         if self.plan.notice(&counted.plan) {
             self.shown.menu = None;

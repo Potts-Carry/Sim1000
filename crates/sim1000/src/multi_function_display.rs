@@ -12,11 +12,13 @@ mod named_box;
 mod title;
 pub(crate) mod user_page;
 mod utility;
+mod waypoint_page;
 mod waypoint_window;
 mod window;
 
-use sim_glass::{CanvasBuffers, Faces, UnitFrame};
+use sim_glass::{Canvas, CanvasBuffers, Faces, LayerId, Rect, UnitFrame};
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
+use sim1000_avionics::plan_work::{PlanFault, PlanWindow};
 
 use crate::FaceError;
 use crate::question;
@@ -55,69 +57,112 @@ impl MultiFunctionFace {
             &shown.com_radios,
             &shown.softkeys,
         )?;
-        let window = shown.window.as_ref().map(|names| {
-            instrument(buffers, window::field(names), |canvas| {
-                window::draw(canvas, names, shown);
-                Ok(())
-            })
-        });
-        let menu = shown.menu.as_ref().map(|open| {
-            instrument(buffers, menu::field(open), |canvas| {
-                menu::draw(canvas, open);
-                Ok(())
-            })
-        });
-        let utility = shown.utility.as_ref().map(|page| {
-            instrument(buffers, utility::FIELD, |canvas| {
-                utility::draw(canvas, page);
-                Ok(())
-            })
-        });
-        let plan = shown.plan.as_ref().map(|plan| {
-            instrument(buffers, flight_plan::FIELD, |canvas| {
-                flight_plan::draw(canvas, plan);
-                Ok(())
-            })
-        });
-        let user = shown.user.as_ref().map(|page| {
-            instrument(buffers, user_page::FIELD, |canvas| {
-                user_page::draw(canvas, page);
-                Ok(())
-            })
-        });
-        let question = user_notice(shown).map(|(words, answers)| {
-            instrument(buffers, user_page::ASKED, |canvas| {
-                let words = words.each_ref().map(String::as_str);
-                question::draw(canvas, user_page::ASKED, words, answers);
-                Ok(())
-            })
-        });
-        let entered = shown.plan.as_ref().and_then(|plan| plan.window.as_ref());
-        let entered = entered.map(|window| {
-            instrument(buffers, waypoint_window::field(window), |canvas| {
-                waypoint_window::draw(canvas, window);
-                Ok(())
-            })
-        });
-        let direct = shown.direct.as_ref().map(|window| {
-            instrument(buffers, direct_to::field(window), |canvas| {
-                direct_to::draw(canvas, window);
-                Ok(())
-            })
-        });
         let edges = [ground, title, navigation, talking, softkeys, engine];
-        let page = [
-            utility.transpose()?,
-            plan.transpose()?,
-            user.transpose()?,
-            question.transpose()?,
-            entered.transpose()?,
-            direct.transpose()?,
-        ];
-        let over = [window.transpose()?, menu.transpose()?];
-        let over = page.into_iter().chain(over).flatten();
+        let over = [page(buffers, shown)?, windows(buffers, shown)?];
+        let over = over.into_iter().flatten();
         Ok(frame(edges.into_iter().chain(over)))
     }
+}
+
+/// Draws one more scene in its field.
+fn add(
+    scenes: &mut Vec<Vec<u8>>,
+    buffers: &mut CanvasBuffers,
+    field: Rect,
+    draw: impl FnOnce(&mut Canvas<'_>),
+) -> Result<(), FaceError> {
+    let scene = instrument(buffers, field, |canvas| {
+        draw(canvas);
+        Ok(())
+    })?;
+    scenes.push(scene);
+    Ok(())
+}
+
+/// What stands on the page that is open. Of these there is one at a time.
+fn page(
+    buffers: &mut CanvasBuffers,
+    shown: &MultiFunctionDisplay,
+) -> Result<Vec<Vec<u8>>, FaceError> {
+    let mut scenes = Vec::new();
+    if let Some(page) = &shown.utility {
+        add(&mut scenes, buffers, utility::FIELD, |canvas| {
+            utility::draw(canvas, page)
+        })?;
+    }
+    if let Some(plan) = &shown.plan {
+        add(&mut scenes, buffers, flight_plan::FIELD, |canvas| {
+            flight_plan::draw(canvas, plan);
+        })?;
+    }
+    if let Some(page) = &shown.user {
+        add(&mut scenes, buffers, user_page::FIELD, |canvas| {
+            user_page::draw(canvas, page)
+        })?;
+    }
+    if let Some(page) = &shown.waypoint {
+        add(&mut scenes, buffers, waypoint_page::FIELD, |canvas| {
+            waypoint_page::draw(canvas, page);
+        })?;
+    }
+    Ok(scenes)
+}
+
+/// The windows over the page, the upper ones behind the others.
+fn windows(
+    buffers: &mut CanvasBuffers,
+    shown: &MultiFunctionDisplay,
+) -> Result<Vec<Vec<u8>>, FaceError> {
+    let mut scenes = Vec::new();
+    let of_page = shown.waypoint.as_ref();
+    if let Some((page, all)) = of_page.and_then(|page| Some((page, page.duplicates.as_ref()?))) {
+        add(&mut scenes, buffers, waypoint_window::ALIKE, |canvas| {
+            canvas.layer(LayerId::Annunciation);
+            waypoint_window::alike(canvas, all, &page.way);
+        })?;
+    }
+    if of_page.is_some_and(|page| page.is_unreadable) {
+        let told = PlanWindow::Fault(PlanFault::DatabaseUnreadable);
+        add(
+            &mut scenes,
+            buffers,
+            waypoint_window::field(&told),
+            |canvas| waypoint_window::draw(canvas, &told),
+        )?;
+    }
+    if let Some((words, answers)) = user_notice(shown) {
+        let words = words.each_ref().map(String::as_str);
+        add(&mut scenes, buffers, user_page::ASKED, |canvas| {
+            question::draw(canvas, user_page::ASKED, words, answers);
+        })?;
+    }
+    let entered = shown.plan.as_ref().and_then(|plan| plan.window.as_ref());
+    if let Some(window) = entered {
+        add(
+            &mut scenes,
+            buffers,
+            waypoint_window::field(window),
+            |canvas| {
+                waypoint_window::draw(canvas, window);
+            },
+        )?;
+    }
+    if let Some(window) = &shown.direct {
+        add(&mut scenes, buffers, direct_to::field(window), |canvas| {
+            direct_to::draw(canvas, window);
+        })?;
+    }
+    if let Some(names) = &shown.window {
+        add(&mut scenes, buffers, window::field(names), |canvas| {
+            window::draw(canvas, names, shown);
+        })?;
+    }
+    if let Some(open) = &shown.menu {
+        add(&mut scenes, buffers, menu::field(open), |canvas| {
+            menu::draw(canvas, open)
+        })?;
+    }
+    Ok(scenes)
 }
 
 fn user_notice(shown: &MultiFunctionDisplay) -> Option<([String; 2], Option<question::Answers>)> {

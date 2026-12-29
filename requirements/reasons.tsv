@@ -164,6 +164,8 @@ CNS-200	the guide does not specify single-field failure when only standby or act
 ADD-308	the guide does not say what happens when a leg is activated with the aircraft already beyond its end; keeping the chosen leg active until crossed was chosen
 WPT-104	the guide gives the 1,000-waypoint limit and the creation prompt but does not specify notice wording when the list is full or the waypoint was created concurrently on the other display
 WPT-105	the guide has a new user waypoint offered for an identifier that is in no database, and does not say what happens while the database cannot be read; its system messages tell of a database with an error and not what an entry does then, so the words are made here in the manner of the notice of a full list
+WPT-106	the guide says with which airport the page opens and how another is chosen, and not for how long that one stays
+WPT-107	the guide lists what the pages show and has the word `Unknown` for the surface and the lights alone; it does not say what stands in place of a usage, a fuel or a time zone that the database lacks
 FPL-220	the guide says that the plan is inverted and activated, for the way back to the original departure point, and does not say which leg is active then
 FPL-221	the guide says that changes of the active flight plan affect navigation as soon as they are entered, and does not say when the first leg of a plan that is entered by hand becomes active
 FPL-222	the guide names no way to leave the window; the key that takes back closes it as other windows, and the flight plan key closes its own window when it is pressed again

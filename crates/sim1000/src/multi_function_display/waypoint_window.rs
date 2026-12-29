@@ -38,8 +38,8 @@ const PLACES: Places = Places {
     left: WINDOW.x + 21.0,
     ident: WINDOW.y + 56.0,
     whole: 76.0,
-    name: ([WINDOW.x + 21.0, WINDOW.y + 80.5], 246.0),
-    city: ([WINDOW.x + 21.0, WINDOW.y + 105.0], 246.0),
+    name: Some(([WINDOW.x + 21.0, WINDOW.y + 80.5], 246.0)),
+    city: Some(([WINDOW.x + 21.0, WINDOW.y + 105.0], 246.0)),
     sign: pt(WINDOW.x + 230.0, WINDOW.y + 62.0),
     letters: (VALUE.coloured(CYAN), entry::ROOM),
 };
