@@ -3,6 +3,7 @@
 //! The command line.
 
 use std::net::SocketAddr;
+use std::num::NonZeroUsize;
 use std::path::PathBuf;
 
 use sim1000_avionics::faults::{self, Faults};
@@ -13,8 +14,8 @@ use crate::panels::PanelPorts;
 /// How the program is called.
 pub const USAGE: &str = "\
 sim1000 [--xplane 127.0.0.1:49000 | --demo] [--cockpit 127.0.0.1:48100]
-        [--window] [--window-right] [--full-screen] [--panels] [--panel-left PORT] [--panel-right PORT]
-        [--panel-speed 115200] [--instants] [--metric] [--silent]
+        [--window] [--window-right] [--full-screen] [--screen-left N] [--screen-right N]
+        [--panels] [--panel-left PORT] [--panel-right PORT] [--panel-speed 115200] [--instants] [--metric] [--silent]
         [--engine-hours FILE] [--user-waypoints FILE] [--memory FOLDER] [--fault HEAD]
 
   --xplane        where X-Plane listens
@@ -28,6 +29,10 @@ sim1000 [--xplane 127.0.0.1:49000 | --demo] [--cockpit 127.0.0.1:48100]
                   is further to the left. With both displays and only one unit, that has the display that its
                   keys work; without --panels, and with both ports named, it goes by where it stands. The key
                   Escape ends the program
+  --screen-left   the display on the left fills the screen with this number, 1, 2 and so on. The log gives each
+                  screen its number
+  --screen-right  the display on the right fills the screen with this number. If only one of the two is given,
+                  only that display is shown, unless --window or --window-right asks for the other one too
   --panels        the keys and knobs of hardware display units on USB work the deck. The first unit on which
                   something is pressed or turned is the one on the left, or with --window-right alone the
                   one on the right
@@ -72,6 +77,8 @@ pub struct Arguments {
     pub windows: [bool; 2],
     /// Whether each of those fills a screen.
     pub full_screen: bool,
+    /// The numbers of the screens that they fill, from 1 on, where the user has named one.
+    pub screens: [Option<NonZeroUsize>; 2],
     /// The hardware display units that work the deck, if there are to be any.
     pub panels: Option<PanelPorts>,
     /// Whether the log says when a key was heard, and when the picture after it was made and sent.
@@ -112,6 +119,7 @@ impl Default for Arguments {
             demo: false,
             windows: [false; 2],
             full_screen: false,
+            screens: [None; 2],
             panels: None,
             instants: false,
             metric: false,
@@ -148,6 +156,9 @@ pub enum UsageError {
     /// This option has no speed behind it.
     #[error("{0} needs a number of bits in a second, such as 115200")]
     Speed(String),
+    /// This option has no number behind it.
+    #[error("{0} needs the number of a screen, which the log tells: 1, 2 and so on")]
+    Screen(String),
     /// This option has no file or folder behind it.
     #[error("{0} needs the name of a file or a folder")]
     File(String),
@@ -204,6 +215,20 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageErr
                 let speed = words.next().and_then(|word| word.parse().ok());
                 let panels = arguments.panels.get_or_insert_default();
                 panels.speed = speed.ok_or(UsageError::Speed(option))?;
+                continue;
+            }
+            "--screen-left" | "--screen-right" => {
+                let number = words.next().and_then(|word| word.parse().ok());
+                let [left, right] = arguments.screens.each_mut();
+                let (place, window) = if option == "--screen-left" {
+                    (left, "--window")
+                } else {
+                    (right, "--window-right")
+                };
+                *place = Some(number.ok_or(UsageError::Screen(option))?);
+                for implied in [window, "--full-screen"] {
+                    switch(&mut arguments, implied);
+                }
                 continue;
             }
             "--engine-hours" | "--user-waypoints" | "--memory" => {
