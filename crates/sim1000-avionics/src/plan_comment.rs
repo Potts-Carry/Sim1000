@@ -12,6 +12,8 @@ use crate::user_points::Comment;
 /// The most letters that it has. Basis: assumed, as many as for a waypoint of the crew.
 pub const LETTERS: usize = 25;
 const BLANK: u8 = b' ';
+/// Stands for a letter that the entry does not have, as from a file that somebody else has written. Basis: assumed.
+const OTHER: u8 = b'?';
 /// The order in which the small ring goes through the letters, round and round.
 const ORDER: &[u8] = b" ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 /// The same for a waypoint, with the stroke that the system writes there.
@@ -30,6 +32,10 @@ pub struct CommentEntry {
     order: &'static [u8],
 }
 
+const fn is_shown(letter: &u8) -> bool {
+    letter.is_ascii_graphic() || *letter == BLANK
+}
+
 impl CommentEntry {
     /// One that begins with this comment.
     #[must_use]
@@ -45,8 +51,8 @@ impl CommentEntry {
 
     fn with(comment: &str, order: &'static [u8]) -> Self {
         let mut letters = [BLANK; LETTERS];
-        for (letter, from) in letters.iter_mut().zip(comment.bytes()) {
-            *letter = from;
+        for (letter, from) in letters.iter_mut().zip(comment.chars()) {
+            *letter = u8::try_from(from).ok().filter(is_shown).unwrap_or(OTHER);
         }
         Self {
             letters,

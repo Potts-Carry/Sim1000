@@ -422,7 +422,7 @@ fn a_list_that_is_put_away_is_not_drawn() {
     );
 }
 
-/// [2: WPT-104] [2: WPT-121] [2: WPT-124] [2: WPT-135]
+/// [2: WPT-104] [2: WPT-121] [2: WPT-124] [2: WPT-135] [2: WPT-137]
 #[test]
 fn a_fault_stands_over_the_page_without_answers() {
     for (fault, first, second) in [
@@ -449,8 +449,18 @@ fn a_fault_stands_over_the_page_without_answers() {
         ),
         (
             UserFault::Flown,
-            "Waypoint is in the flight plan",
+            "Waypoint is in use for navigation",
             "and cannot be moved or renamed.",
+        ),
+        (
+            UserFault::NameFlown,
+            "Name is in use for navigation.",
+            "Choose another name.",
+        ),
+        (
+            UserFault::NoPosition,
+            "NO GPS POSITION",
+            "No waypoint is created.",
         ),
         (
             UserFault::NoVariation,

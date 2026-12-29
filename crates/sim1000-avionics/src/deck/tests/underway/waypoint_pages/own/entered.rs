@@ -6,7 +6,7 @@ use super::*;
 
 /// Also when the flight plan makes it, on either display, and whatever north the crew has set.
 ///
-/// [2: WPT-087] [2: WPT-097 normal] [2: WPT-118] [2: WPT-125]
+/// [2: WPT-087] [2: WPT-118] [2: WPT-125]
 #[test]
 fn a_new_waypoint_is_told_from_the_nearest_vor() {
     for north in [North::Magnetic, North::True] {
@@ -74,7 +74,7 @@ fn without_a_vor_a_new_waypoint_has_an_empty_reference() {
     }
 }
 
-/// [2: WPT-087 normal] [2: WPT-119]
+/// [2: WPT-087 normal] [2: WPT-097] [2: WPT-119]
 #[test]
 fn another_radial_and_another_distance_move_it() {
     let mut crew = Crew::with_own("A");
@@ -114,7 +114,7 @@ fn a_waypoint_keeps_its_place_and_its_reference_without_the_database() {
 
 /// The first is on the parallel of the second, and north of the aircraft.
 ///
-/// [2: WPT-087] [2: WPT-119]
+/// [2: WPT-087] [2: WPT-097] [2: WPT-119]
 #[test]
 fn two_radials_make_a_place() {
     let mut crew = Crew::with_own("A");
@@ -183,7 +183,7 @@ fn the_crew_is_told_that_two_radials_do_not_cross() {
     assert_eq!(crew.point(), point);
 }
 
-/// [2: WPT-087] [2: WPT-122]
+/// [2: WPT-087] [2: WPT-097] [2: WPT-122]
 #[test]
 fn a_latitude_and_a_longitude_make_a_place() {
     for (format, latitude, longitude) in [

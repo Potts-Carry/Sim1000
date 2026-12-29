@@ -6,7 +6,7 @@
 
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
-use avionics_base::navdata::{NavDb, NavPoint};
+use avionics_base::navdata::NavPoint;
 use avionics_base::readings::UnitKind;
 use avionics_base::time::Time;
 
@@ -371,7 +371,7 @@ impl Work {
         &mut self,
         counted: &Counted,
         stored: Option<&mut StoredPlans>,
-        (database, now): (&dyn NavDb, Time),
+        (index, now): (Index<'_>, Time),
     ) {
         let place = self.plan.checked_sub(1).filter(|_| self.is_open);
         let (Some(place), Some(stored)) = (place, stored) else {
@@ -383,7 +383,7 @@ impl Work {
         if self.looked.is_some_and(is_known) {
             return;
         }
-        let plan = stored.look(place, database);
+        let plan = stored.look(place, index);
         let named = plan.map(|plan| ways::of_stored(plan, self.legs, variation));
         self.looked = Some(Looked {
             of,

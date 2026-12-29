@@ -47,7 +47,8 @@ sim1000 [--xplane 127.0.0.1:49000 | --demo] [--cockpit 127.0.0.1:48100]
   --engine-hours  keeps how long the engine has been in service, as whole seconds, in this file. Without it
                   the engine is new at every start
   --user-waypoints  keeps the waypoints that the crew makes in this file, but for the temporary ones: a line
-                  for each with its name, latitude, longitude and comment. Without it they end with the program
+                  for each with its name, latitude, longitude, what they were entered from, and comment. Without
+                  it they end with the program
   --memory        keeps what the crew sets on the setup page in this folder, every half minute and when the last
                   window is closed. Without it that ends with the program
   --navigation-data  looks for airports, navaids and fixes in this folder first, in the place of the folder that

@@ -9,6 +9,12 @@ use crate::engine_strip::{Counted, is_dark};
 use crate::stored_plans::StoredPlans;
 use crate::unit::Act;
 use crate::user_page::is_on_ground;
+use crate::waypoint::Index;
+
+/// Where the points of a stored plan are looked up. That needs no place of the aircraft.
+pub(super) fn index<'a>(given: Given<'a>, counted: &'a Counted) -> Index<'a> {
+    Index::new(&counted.points, given.database, None)
+}
 
 impl MultiFunctionUnit {
     /// Works the page with the stored plans while it is open. False: the hand is for something else.
@@ -22,7 +28,11 @@ impl MultiFunctionUnit {
         let Some(stored) = stored.filter(|_| self.shown.page == CATALOGUE) else {
             return Ok(false);
         };
-        if self.catalogue.look(stored, given.database, given.now) && act == Act::Enter {
+        if self
+            .catalogue
+            .look(stored, index(given, counted), given.now)
+            && act == Act::Enter
+        {
             // The crew has not seen yet that there is nothing to confirm any more.
             return Ok(true);
         }
@@ -65,9 +75,10 @@ impl MultiFunctionUnit {
         let ground = counted.plan.whereabouts(given.now, given.readings);
         let here = ground.either().here();
         let on_ground = is_on_ground(given.readings, given.now);
+        let index = Index::new(&counted.points, given.database, None);
         let active = &mut counted.plan;
         self.catalogue
-            .enter(stored, active, (here, on_ground), given.database);
+            .enter(stored, active, (here, on_ground), index);
     }
 
     /// Stores the active flight plan if the crew has just confirmed that.
@@ -84,12 +95,16 @@ impl MultiFunctionUnit {
     ) -> Result<(), DeckError> {
         (self.shown.catalogue, self.shown.stored) = (None, None);
         let mut stored = stored;
-        self.trip
-            .look(counted, stored.as_deref_mut(), (given.database, given.now));
+        self.trip.look(
+            counted,
+            stored.as_deref_mut(),
+            (index(given, counted), given.now),
+        );
         let Some(stored) = stored.filter(|_| self.shown.page == CATALOGUE) else {
             return Ok(());
         };
-        self.catalogue.look(stored, given.database, given.now);
+        self.catalogue
+            .look(stored, index(given, counted), given.now);
         if self.is_stored() {
             self.show_stored(given, counted, stored)?;
         }

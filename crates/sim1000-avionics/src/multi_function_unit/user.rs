@@ -15,6 +15,7 @@ impl MultiFunctionUnit {
         if let Some(offer) = self.offer(label, counted) {
             self.shown.menu = None;
             self.user.take(offer, &mut Around::of(given, counted));
+            self.user.stand(&counted.points);
         }
     }
 
@@ -52,6 +53,7 @@ impl MultiFunctionUnit {
             }
             _ => return false,
         }
+        self.user.stand(&counted.points);
         true
     }
 }

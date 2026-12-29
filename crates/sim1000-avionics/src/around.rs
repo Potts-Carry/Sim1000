@@ -94,9 +94,13 @@ impl<'a> Around<'a> {
         self.active().variation
     }
 
-    /// Makes a waypoint of the crew there, with the nearest VOR as its reference if one is known. Basis of that VOR:
-    /// assumed.
+    /// Makes a waypoint of the crew there, with the nearest VOR as its reference if one is known. A name in the active
+    /// flight plan is not given again: that has it from a waypoint which the crew has deleted, at another place. Basis
+    /// of both: assumed.
     pub(crate) fn make(&mut self, ident: Ident, at: LatLon) -> Result<(), MakeError> {
+        if self.active().has_own(ident) && self.points.get(ident).is_none() {
+            return Err(MakeError::Flown);
+        }
         let from = nearest(at, self.database, self.variation());
         let reference = Reference::Distance(from);
         self.points.try_add(UserPoint {

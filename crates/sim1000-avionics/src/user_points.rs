@@ -59,6 +59,8 @@ pub enum MakeError {
     Full,
     /// A waypoint with that identifier already exists.
     Exists,
+    /// The active flight plan has one with that identifier at another place, or it is flown to.
+    Flown,
     /// The identifier is empty or the coordinates are off the earth.
     Invalid,
 }

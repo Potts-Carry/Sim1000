@@ -280,7 +280,7 @@ pub(super) const fn storage(storage: Storage, is_dark: bool) -> Answers {
 }
 
 /// The two lines of a notice when a waypoint is not made or not changed. Basis: assumed.
-pub(super) fn fault_words(fault: UserFault) -> [&'static str; 2] {
+pub(crate) const fn fault_words(fault: UserFault) -> [&'static str; 2] {
     match fault {
         UserFault::Full => [
             "User waypoint list is full.",
@@ -294,9 +294,11 @@ pub(super) fn fault_words(fault: UserFault) -> [&'static str; 2] {
         UserFault::Itself => ["A waypoint cannot be", "its own reference."],
         UserFault::NoCrossing => ["The radials do not cross.", "The waypoint is not moved."],
         UserFault::Flown => [
-            "Waypoint is in the flight plan",
+            "Waypoint is in use for navigation",
             "and cannot be moved or renamed.",
         ],
+        UserFault::NameFlown => ["Name is in use for navigation.", "Choose another name."],
+        UserFault::NoPosition => ["NO GPS POSITION", "No waypoint is created."],
         UserFault::NoVariation => [
             "Magnetic variation is not known.",
             "The waypoint is not changed.",

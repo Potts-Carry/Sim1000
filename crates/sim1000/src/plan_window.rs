@@ -8,11 +8,13 @@ use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_work::{PlanFault, PlanOption, PlanQuestion, PlanWindow};
 use sim1000_avionics::setup::{North, Units};
 use sim1000_avionics::stored_plans::StoredFault;
+use sim1000_avionics::user_page::UserFault;
 use sim1000_avionics::waypoint::{Duplicates, Field, Search, Waypoint};
 
 use crate::colours::{BLACK, CYAN, WHITE};
 use crate::entry;
 use crate::multi_function_display::catalogue_page::fault_words;
+use crate::multi_function_display::user_page;
 use crate::plan_list::distance;
 use crate::question::{self, Answers, two};
 use crate::{direction, place, placed, procedure_name, waypoint_sign};
@@ -259,6 +261,10 @@ fn words(window: &PlanWindow) -> Option<([String; 2], Option<Answers>)> {
         PlanWindow::Fault(PlanFault::NoFreePlace) => says(fault_words(StoredFault::Full)),
         PlanWindow::Fault(PlanFault::NoProcedure) => {
             says(["Procedure is no longer available.", "It has been removed."])
+        }
+        PlanWindow::Fault(PlanFault::NoWaypoint) => says(fault_words(StoredFault::NoWaypoint)),
+        PlanWindow::Fault(PlanFault::NameFlown) => {
+            says(user_page::fault_words(UserFault::NameFlown))
         }
         PlanWindow::Fault(PlanFault::UserPointsFull) => says([
             "User waypoint list is full.",

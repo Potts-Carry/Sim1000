@@ -239,6 +239,17 @@ impl<'a> Index<'a> {
         is_own && now.as_ref() != Some(waypoint)
     }
 
+    pub(crate) const fn database(&self) -> &'a dyn NavDb {
+        self.database
+    }
+
+    /// The waypoint of the crew with this identifier, as it stands in a flight plan.
+    pub(crate) fn own_point(&self, ident: Ident) -> Option<NavPoint> {
+        self.points
+            .get(ident)
+            .map(|own| Waypoint::of_the_crew(own).point())
+    }
+
     /// Whether the crew has a waypoint of its own with this identifier.
     pub(crate) fn has_own(&self, ident: Ident) -> bool {
         self.points.get(ident).is_some()

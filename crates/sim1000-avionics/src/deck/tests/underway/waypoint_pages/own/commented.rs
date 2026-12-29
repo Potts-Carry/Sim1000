@@ -3,6 +3,7 @@
 //! What is written about a waypoint of the crew: by the system from its reference, or by the crew.
 
 use super::*;
+use crate::user_points::Comment;
 
 impl Crew {
     fn comment(&self) -> String {
@@ -161,4 +162,37 @@ fn a_comment_for_a_waypoint_that_has_gone_is_none() {
         crew.work(&[Act::Enter]);
         assert!(crew.flight.deck.user_points().all().is_empty(), "{ends:?}");
     }
+}
+
+/// [2: WPT-127]
+#[test]
+fn a_comment_leaves_a_waypoint_as_temporary_as_it_was() {
+    let mut crew = Crew::with_own("A");
+    let name = crew.point().ident;
+    for is_temporary in [true, false] {
+        crew.flight.deck.counted.points.turn_temporary(name);
+        crew.turn_letter(0, 1);
+        assert_eq!(crew.point().is_temporary, is_temporary);
+    }
+}
+
+/// A host can keep letters that no knob has here. They are not taken for the end of the comment.
+///
+/// [2: WPT-127 limit]
+#[test]
+fn a_comment_with_other_letters_is_changed_letter_by_letter() {
+    let mut crew = Crew::with_own("A");
+    let point = crew.point();
+    let comment = Comment::new("B\u{c4}CKER\u{fc}\t").unwrap();
+    assert!(
+        crew.flight
+            .deck
+            .counted
+            .points
+            .replace(UserPoint { comment, ..point })
+    );
+    crew.turn_letter(2, 1);
+    assert_eq!(crew.comment(), "B?DKER??");
+    crew.turn_letter(1, 1);
+    assert_eq!(crew.comment(), "BADKER??");
 }

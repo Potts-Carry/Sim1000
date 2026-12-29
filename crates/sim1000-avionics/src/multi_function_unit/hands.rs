@@ -150,6 +150,7 @@ impl MultiFunctionUnit {
                 let offer = |label| self.user.offers(label, &counted.points, ground);
                 if let Some(offer) = chosen.and_then(offer) {
                     self.user.take(offer, &mut Around::of(given, counted));
+                    self.user.stand(&counted.points);
                     self.shown.menu = None;
                 }
                 return;

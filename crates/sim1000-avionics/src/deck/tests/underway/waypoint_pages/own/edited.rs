@@ -294,3 +294,17 @@ fn the_list_is_put_away_and_comes_back() {
     crew.open_own();
     assert!(!crew.own().is_list_hidden);
 }
+
+/// [2: WPT-137 failure]
+#[test]
+fn a_waypoint_without_a_place_is_not_made() {
+    let mut crew = Crew::new(&[]);
+    crew.open_own();
+    crew.flight.at = None;
+    crew.press("New");
+    crew.work(&[Act::SmallFms(1), Act::Enter]);
+    assert_eq!(crew.own().fault, Some(UserFault::NoPosition));
+    assert_eq!(crew.names(), Vec::<String>::new());
+    crew.work(&[Act::Enter]);
+    assert_eq!(crew.own().fault, None);
+}

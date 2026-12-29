@@ -23,9 +23,9 @@ pub(super) enum Naming {
 }
 
 impl Work {
-    /// Confirms what is highlighted, with the aircraft `here`. A new waypoint is where the aircraft is; while
-    /// that is not known none is made, which is assumed. All of them are deleted only while the aircraft
-    /// `is_on_ground` still.
+    /// Confirms what is highlighted, with the aircraft `here`. A new waypoint is where the aircraft is; while that is
+    /// not known none is made and the crew is told so, which is assumed. All of them are deleted only while the
+    /// aircraft `is_on_ground` still.
     pub(crate) fn enter(
         &mut self,
         around: &mut Around<'_>,
@@ -99,15 +99,22 @@ impl Work {
     fn carry_out(&mut self, question: Question, around: &mut Around<'_>, here: Option<LatLon>) {
         match question {
             Question::Make(ident) => {
-                if let Some(at) = here {
-                    let made = around.make(ident, at);
-                    self.name(ident, made);
+                match here {
+                    Some(at) => {
+                        let made = around.make(ident, at);
+                        self.name(ident, made);
+                    }
+                    None => self.fault = Some(UserFault::NoPosition),
                 }
                 return;
             }
             // The other display may have put it in the plan while the question stood.
             Question::Rename { from, .. } if around.active().has_own(from) => {
                 self.fault = Some(UserFault::Flown);
+                return;
+            }
+            Question::Rename { to, .. } if around.active().has_own(to) => {
+                self.fault = Some(UserFault::NameFlown);
                 return;
             }
             Question::Rename { from, to } => {
@@ -128,6 +135,7 @@ impl Work {
             Ok(()) => self.chosen = Some(ident),
             Err(MakeError::Full) => self.fault = Some(UserFault::Full),
             Err(MakeError::Exists) => self.fault = Some(UserFault::Exists),
+            Err(MakeError::Flown) => self.fault = Some(UserFault::NameFlown),
             Err(MakeError::Invalid) => {}
         }
     }

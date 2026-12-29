@@ -58,7 +58,7 @@ impl Crew {
     }
 }
 
-/// [2: WPT-062] [2: WPT-135]
+/// [2: WPT-135]
 #[test]
 fn a_waypoint_that_is_flown_to_is_neither_moved_nor_renamed() {
     for begin in [Crew::plan_it, Crew::fly_to_it] {
@@ -80,7 +80,7 @@ fn a_waypoint_that_is_flown_to_is_neither_moved_nor_renamed() {
     }
 }
 
-/// [2: WPT-062] [2: WPT-135]
+/// [2: WPT-135]
 #[test]
 fn what_does_not_move_a_waypoint_can_be_changed_in_flight() {
     let mut crew = Crew::with_own("A");
@@ -137,4 +137,47 @@ fn a_waypoint_outside_the_flight_plan_is_moved_and_renamed() {
         (crew.point().ident, crew.own().fault),
         (Ident::new("C").unwrap(), None)
     );
+}
+
+/// The active flight plan keeps a waypoint that the crew has deleted, and its name with it.
+///
+/// [2: WPT-137]
+#[test]
+fn a_name_that_is_flown_to_is_not_given_again() {
+    for begin in [Crew::plan_it, Crew::fly_to_it] {
+        let mut crew = Crew::with_own("A");
+        begin(&mut crew);
+        crew.press("Delete");
+        crew.work(&[Act::Enter]);
+        let names = |crew: &Crew| -> Vec<String> {
+            let all = crew.flight.deck.user_points().all().iter();
+            all.map(|point| point.ident.as_str().to_owned()).collect()
+        };
+        let is_refused = |crew: &mut Crew, has: &[&str]| {
+            assert_eq!(crew.own().fault, Some(UserFault::NameFlown));
+            crew.work(&[Act::Enter]);
+            assert_eq!(names(crew), has);
+        };
+        crew.press("New");
+        crew.work(&[Act::SmallFms(1), Act::Enter]);
+        is_refused(&mut crew, &[]);
+        crew.press("New");
+        crew.work(&[Act::SmallFms(2), Act::Enter]);
+        crew.press("Rename");
+        crew.work(&[Act::SmallFms(-1), Act::Enter, Act::Enter]);
+        is_refused(&mut crew, &["B"]);
+        let plan = &mut crew.flight.deck.counted.plan;
+        let is_outside = plan.navigation().plan().legs().is_empty();
+        plan.command(if is_outside {
+            &PlanCommand::CancelDirect
+        } else {
+            &PlanCommand::Clear
+        });
+        crew.press("Rename");
+        crew.work(&[Act::SmallFms(-1), Act::Enter, Act::Enter]);
+        assert_eq!(
+            (crew.own().fault, &names(&crew)[..]),
+            (None, &["A".to_owned()][..])
+        );
+    }
 }

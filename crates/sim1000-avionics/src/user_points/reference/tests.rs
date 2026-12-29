@@ -124,6 +124,23 @@ fn a_small_angle_and_a_long_way_make_no_place() {
     assert_eq!(meets(9), Err(NoPlace::NoCrossing));
 }
 
+/// The box for the distance could not say how far the place is, whichever of the two is the far one.
+///
+/// [2: WPT-121 limit]
+#[test]
+fn a_place_that_is_far_from_either_station_is_none() {
+    for (east, meets) in [(16.5, true), (16.8, false)] {
+        let there = LatLon::new(1.0, east);
+        let [far, near] = [[0.0, 0.0], [0.0, east]].map(|at| {
+            let magnetic = LatLon::new(at[0], at[1]).course_deg(there) - 10.0;
+            radial(at, (magnetic.rem_euclid(360.0) * 10.0).round() as u16)
+        });
+        for [one, other] in [[far, near], [near, far]] {
+            assert_eq!(cross(one, other).is_ok(), meets, "{east}");
+        }
+    }
+}
+
 #[test]
 fn where_magnetic_north_is_not_known_no_place_follows() {
     let from = radial([0.0, 0.0], 0);

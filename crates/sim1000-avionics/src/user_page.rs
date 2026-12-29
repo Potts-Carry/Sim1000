@@ -73,6 +73,10 @@ pub enum UserFault {
     NoVariation,
     /// It is in the active flight plan or flown to, which would not follow it.
     Flown,
+    /// The active flight plan has one of that name at another place, or it is flown to.
+    NameFlown,
+    /// Nobody knows where the aircraft is, where a new one would be.
+    NoPosition,
 }
 
 /// The cursor of the page, and what is done with it.
@@ -225,6 +229,20 @@ impl Work {
                 resolve_listed(points, ident).and_then(|place| points.all().get(place))
             }
             _ => points.get(self.chosen?),
+        }
+    }
+
+    /// The fields have what the waypoint has again, perhaps without the one of the cursor. That goes to the kind of the
+    /// reference then, which is always there. Basis: assumed.
+    pub(crate) fn stand(&mut self, points: &UserPoints) {
+        let kind = self.form(points).map(|form| form.kind);
+        let Some((WorkField::At(field), kind)) = self.cursor.map(|cursor| cursor.field).zip(kind)
+        else {
+            return;
+        };
+        let mut fields = Field::above_the_list(Some(kind));
+        if fields.all(|one| one != field) {
+            self.go_on(Field::Kind);
         }
     }
 

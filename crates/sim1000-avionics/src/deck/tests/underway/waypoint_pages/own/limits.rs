@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! The fields at their limits, and a waypoint or a display that goes while one of them is entered.
 
+use super::edited::PRESENT;
 use super::*;
+use crate::user_page::Form;
 
 /// [2: WPT-119 limit]
 #[test]
@@ -142,9 +144,9 @@ fn a_waypoint_that_goes_while_it_is_changed_does_not_come_back() {
     }
 }
 
-/// What the other display has changed in between is not taken back.
+/// Whether it is temporary is no part of what is entered there.
 #[test]
-fn a_change_from_elsewhere_stays() {
+fn what_is_entered_of_a_place_leaves_the_rest() {
     let mut crew = Crew::with_own("A");
     let name = Ident::new("A").unwrap();
     crew.go_to(Field::Radial(0));
@@ -167,4 +169,54 @@ fn what_is_entered_goes_with_the_supply_of_the_display() {
     assert_eq!(crew.own().cursor, None);
     let form = crew.own().form;
     assert!(form.is_none_or(|form| form.radials[0].unwrap().tenths == 1_600));
+}
+
+/// Another waypoint of that name does not get what was entered for the one that has gone.
+///
+/// [2: WPT-119 failure]
+#[test]
+fn what_was_entered_goes_with_the_waypoint() {
+    let mut crew = Crew::with_own("A");
+    crew.go_to(Field::Radial(0));
+    crew.work(&[Act::SmallFms(1)]);
+    crew.flight.deck.counted.points.delete_all();
+    crew.work(&[Act::SmallFms(1)]);
+    assert!(
+        crew.flight
+            .deck
+            .counted
+            .points
+            .make(Ident::new("A").unwrap(), TOP)
+    );
+    crew.work(&[]);
+    assert_eq!(crew.own_cursor().number, None);
+    assert_eq!(crew.own().form, Some(Form::of(&crew.point())));
+}
+
+/// Without a field for the cursor that stands on the kind of the reference.
+///
+/// [2: WPT-138]
+#[test]
+fn the_cursor_stands_only_on_a_field_that_is_there() {
+    let on_the_second = |crew: &mut Crew| {
+        crew.go_to(Field::Kind);
+        crew.work(&[Act::SmallFms(-1)]);
+        crew.go(4, Field::Station(1));
+    };
+    // What was chosen is taken back.
+    let mut crew = Crew::with_own("A");
+    on_the_second(&mut crew);
+    crew.work(&[Act::Clear]);
+    assert_eq!(crew.own_cursor().field, Field::Kind);
+    assert_eq!(crew.own().form.unwrap().kind, ReferenceKind::Distance);
+    // The waypoint is put where the aircraft is, and is told from the nearest station then.
+    on_the_second(&mut crew);
+    crew.look_for("HORRO");
+    crew.go_to(Field::Radial(1));
+    crew.choose_option(PRESENT);
+    assert_eq!(crew.own_cursor().field, Field::Kind);
+    // A field that both have keeps the cursor.
+    crew.go_to(Field::Radial(0));
+    crew.choose_option(PRESENT);
+    assert_eq!(crew.own_cursor().field, Field::Radial(0));
 }
