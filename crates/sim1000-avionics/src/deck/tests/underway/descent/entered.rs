@@ -29,7 +29,7 @@ impl Flight {
     }
 
     /// The leg at whose line the cursor stands, and on what of it.
-    fn cursor(&self) -> (String, CursorOn) {
+    pub(super) fn cursor(&self) -> (String, CursorOn) {
         let list = self.right().plan.unwrap();
         let cursor = list.cursor.unwrap();
         let line = list.lines.into_iter().flatten().nth(cursor.line).unwrap();

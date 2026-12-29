@@ -2,9 +2,9 @@
 # navigation map page, of that with an airport, of that with the active flight plan and of the two with the stored
 # ones, of two with the nearest waypoints, of that with the waypoints of the crew, those of the pages for a trip, for
 # the setup and for the state of the system, and the two of every page. Of the two in slot 6 of that one is there: the
-# page says which. That with the sign of the direct-to beside `VNV` in slot 8 of the flight plan is not there yet.
-# Those of the pages with the stored plans and with the waypoints of the crew that are for the map or for a card are
-# there and do nothing yet. A slot without a line is blank.
+# page says which. The sign of the direct-to that belongs to `VNV` is drawn. Those of the pages with the stored plans
+# and with the waypoints of the crew that are for the map or for a card are there and do nothing yet. A slot without
+# a line is blank.
 # rows: the requirements that name the key, its own first. display, page, level: where the key is; `-`
 # stands for any. The pages of the flight display are Normal and Reversion, in which either display
 # shows it with the engine strip; those of the multi-function display have the group and the name of
@@ -204,6 +204,7 @@ FPL-230	MFD	FPL - Active Flight Plan	Top	4	New WPT	do	-	-	-	-
 FPL-230 FPL-062 SYS-291	MFD	FPL - Active Flight Plan	Top	5	View	level	View	-	-	-
 FPL-230 VNV-049	MFD	FPL - Active Flight Plan	Top	6	VNV Prof	do	-	-	-	-
 FPL-230 VNV-037	MFD	FPL - Active Flight Plan	Top	7	ENBL VNV	do	-	-	-	-
+FPL-230 VNV-088	MFD	FPL - Active Flight Plan	Top	8	VNV	do	-	-	-	-
 FPL-230 FPL-131	MFD	FPL - Active Flight Plan	Top	9	ATK OFS	do	-	-	-	-
 FPL-230 FPL-124 ADD-294	MFD	FPL - Active Flight Plan	Top	10	ACT Leg	do	-	-	-	-
 FPL-230 FPL-064	MFD	FPL - Active Flight Plan	Top	11	Charts	switch	-	-	bar	-

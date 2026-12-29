@@ -5,7 +5,7 @@
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 
-use super::{MultiFunctionUnit, USER_POINTS, UTILITY, vertical};
+use super::{MultiFunctionUnit, USER_POINTS, UTILITY};
 use crate::around::Around;
 use crate::catalogue_page::CATALOGUE;
 use crate::deck::{DeckError, Given};
@@ -159,9 +159,8 @@ impl MultiFunctionUnit {
                 counted.utility.reset(reset, now);
                 self.shown.menu = None;
             }
-            if chosen.is_some_and(vertical::is_option) {
-                counted.turn_vertical();
-                self.shown.menu = None;
+            if chosen.is_some_and(|label| self.press_vertical(label, counted)) {
+                return;
             }
             if chosen == Some(VIEW_DESTINATION) {
                 self.waypoints
@@ -195,6 +194,7 @@ impl MultiFunctionUnit {
             self.setup.enter(part, &mut counted.setup, ends);
         } else if self.plan.is_working() {
             self.plan.enter(&mut Around::of(given, counted), at);
+            self.go_down(counted);
         } else if let Some(khz) = self.frequency() {
             self.shown.load = LoadWindow::of(khz);
         } else if self.nearest.has_cursor() {
@@ -319,7 +319,7 @@ impl MultiFunctionUnit {
                 let option = PlanOption::of(label, navigation, spot);
                 Reset::of(label).is_some()
                     || label == RESTORE
-                    || vertical::is_option(label)
+                    || self.offers_vertical(label, counted)
                     || option
                         .is_some_and(|option| option.is_available(navigation, counted.can_store))
             };

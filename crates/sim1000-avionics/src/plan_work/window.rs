@@ -8,7 +8,9 @@ use avionics_base::readings::Degrees;
 use avionics_plan::Here;
 
 use super::{PlanOption, PlanWork, Step};
+use crate::altitude_entry::CrossingAltitude;
 use crate::dead_reckoning::Placed;
+use crate::leg_name::LegName;
 use crate::navigation_status::Ahead;
 use crate::stored_plans::StoredFault;
 use crate::submenu::Submenu;
@@ -27,6 +29,8 @@ pub enum PlanQuestion {
         /// That one, in feet.
         published_ft: Option<f64>,
     },
+    /// Whether to go down at once, all the way along the plan, to this altitude at this point.
+    Down(LegName, CrossingAltitude),
     /// Whether to do this, which the menu offers. The key that takes back asks for the removal of a procedure too.
     Chosen(PlanOption),
 }
@@ -155,6 +159,7 @@ impl PlanWork {
             Step::Remove(_, ident, is_yes) => (PlanQuestion::Remove(ident), is_yes),
             // What is entered stands where the altitude does.
             Step::Altitude(_, step) => step.question()?,
+            Step::Down(_, question, is_yes) => (question, is_yes),
             Step::Chosen(option, is_yes) => (PlanQuestion::Chosen(option), is_yes),
         };
         Some(PlanWindow::Question { what, is_yes })

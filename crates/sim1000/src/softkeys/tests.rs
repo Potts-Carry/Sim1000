@@ -149,3 +149,33 @@ fn a_slot_without_a_key_is_blank() {
     let [_, low] = KEY;
     assert_eq!(rounded(&seen, low).len(), 12);
 }
+
+/// The word and the sign stand in the middle of the key together: 02177-03b#fig-5-57.
+///
+/// [2: VNV-088] [2: FPL-050]
+#[test]
+fn the_sign_of_the_direct_to_stands_beside_its_word() {
+    for (look, colour) in [(Look::Plain, WHITE), (Look::Subdued, IDLE)] {
+        let mut row = Row::default();
+        row[7] = key("VNV", look, None);
+        let seen = told(row);
+        let words = texts(&seen, colour);
+        let at = |word: &str| words.iter().find(|(one, _)| one == word).unwrap().1;
+        let ([name, name_y], [sign, sign_y]) = (at("VNV"), at("D"));
+        assert_eq!((name_y, sign_y), (Y, Y));
+        let arrows = areas(&seen, colour);
+        let arrow = arrows.iter().find(|corners| corners.len() == 7).unwrap();
+        let ends = |least: f32, corner: &At| least.min(corner[0]);
+        let from = arrow.iter().fold(f32::MAX, ends);
+        let to = arrow
+            .iter()
+            .fold(f32::MIN, |most, corner| most.max(corner[0]));
+        assert!(name < from && from < sign && sign < to);
+        assert!((to - from - 25.0).abs() < 0.01);
+        let edges = [
+            name - (middle(8) - PITCH / 2.0),
+            middle(8) + PITCH / 2.0 - to,
+        ];
+        assert!((edges[0] - edges[1]).abs() < 1.7, "{edges:?}");
+    }
+}

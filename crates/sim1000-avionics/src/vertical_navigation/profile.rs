@@ -4,7 +4,7 @@
 
 use core::time::Duration;
 
-use super::{VerticalNavigation, leg_of};
+use super::{ProfileField, VerticalNavigation, leg_of};
 use crate::altitude_entry::CrossingAltitude;
 use crate::flight_plan::Navigation;
 use crate::leg_name::LegName;
@@ -40,6 +40,8 @@ pub struct VerticalProfile {
     pub required_fpm: Option<f64>,
     /// How far the aircraft is above the path, feet.
     pub above_ft: Option<f64>,
+    /// What the cursor of the crew highlights. None: it has none there, or that is in the dark half of its flashing.
+    pub lit: Option<ProfileField>,
 }
 
 impl VerticalNavigation {
@@ -73,6 +75,7 @@ impl VerticalNavigation {
             angle_deg: way.descent.map(|descent| -descent.crossing.angle_deg),
             required_fpm: line.and_then(|descent| descent.needed_fpm).map(|fpm| -fpm),
             above_ft: line.map(|descent| descent.above_path_ft),
+            lit: None,
         }
     }
 }

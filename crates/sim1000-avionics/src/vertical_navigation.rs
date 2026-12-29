@@ -11,6 +11,7 @@
 //! this one.
 
 mod altitudes;
+mod by_hand;
 mod numbers;
 mod profile;
 
@@ -30,6 +31,7 @@ use crate::system_messages::Bar;
 use crate::voices::Saying;
 pub use altitudes::PointAltitude;
 pub(crate) use altitudes::is_open;
+pub use by_hand::ProfileField;
 use numbers::Numbers;
 pub use numbers::VerticalNumbersError;
 pub use profile::{Until, VerticalProfile};
@@ -90,6 +92,8 @@ pub(crate) struct VerticalNavigation {
     is_cancelled: bool,
     /// By what flight levels were told in feet in the last step.
     sea: Sea,
+    /// Where the aircraft was then, how high and how fast.
+    aircraft: Aircraft,
     /// The path with the numbers for it, once it was looked for.
     path: Option<(Numbers, DescentPath)>,
     /// Where the path leads, also while the aircraft is where it cannot be followed.
@@ -108,6 +112,7 @@ impl Default for VerticalNavigation {
         Self {
             is_cancelled: false,
             sea: Sea::default(),
+            aircraft: Aircraft::default(),
             path: None,
             way: None,
             found: Err(Without::Path(NoDescent::NoCrossing)),
@@ -238,6 +243,7 @@ impl VerticalNavigation {
         is_heard: bool,
     ) -> Result<(), VerticalNumbersError> {
         self.speaks = false;
+        self.aircraft = *aircraft;
         let (numbers, mut path) = match self.path {
             Some(path) => path,
             None => {

@@ -8,7 +8,7 @@ use super::super::held::rounds_behind;
 use super::counts::{AT, NO_ROLE, procedure};
 use super::*;
 use crate::leg_name::LegEnd;
-use crate::plan_list::Line;
+use crate::plan_list::{CursorOn, Line};
 use crate::vertical_navigation::PointAltitude::{self, Blank, Counts, Expected, Published, Room};
 use crate::vertical_navigation::{Until, VerticalProfile};
 
@@ -47,13 +47,35 @@ impl Flight {
         self.right().way_down.unwrap()
     }
 
+    /// Whether the menu of the page has this option, and it can be chosen now.
+    pub(super) fn offers(&mut self, option: &str) -> bool {
+        self.work_on(Display::MultiFunction, &[Act::Menu]);
+        let menu = self.right().menu.unwrap();
+        self.work_on(Display::MultiFunction, &[Act::Clear, Act::ClearReleased]);
+        let is_it = |it: &crate::menu::MenuOption| it.label == option;
+        menu.options().find(is_it).unwrap().is_available
+    }
+
+    /// Chooses this option of it.
+    pub(super) fn choose_option(&mut self, option: &str) {
+        self.work_on(Display::MultiFunction, &[Act::Menu]);
+        let menu = self.right().menu.unwrap();
+        let available = || menu.options().filter(|option| option.is_available);
+        let place = available().position(|it| it.label == option).unwrap();
+        let now = available().position(|it| Some(it.label) == menu.chosen());
+        let [place, now] = [place, now.unwrap()].map(|place| i8::try_from(place).unwrap());
+        let clicks = place.saturating_sub(now);
+        self.work_on(Display::MultiFunction, &[Act::SmallFms(clicks), Act::Enter]);
+        assert_eq!(self.right().menu, None);
+    }
+
     /// The label of the key that begins and ends it.
     fn lead(&self) -> &'static str {
         self.right().softkeys[6].unwrap().label
     }
 }
 
-fn near(value: Option<f64>, wanted: f64, within: f64) {
+pub(super) fn near(value: Option<f64>, wanted: f64, within: f64) {
     let value = value.expect("it is not there");
     assert!((value - wanted).abs() < within, "{value} for {wanted}");
 }
@@ -143,17 +165,30 @@ fn an_approach_is_open_up_to_its_final_fix() {
     }
 }
 
-/// Nothing stands beside the rounds of a hold, nor where the crew ends a leg: 02177-03b#fig-5-57.
+/// Nothing stands beside the rounds of a hold, nor where the crew ends a leg, and the cursor finds no room there:
+/// 02177-03b#fig-5-57.
 ///
 /// [2: VNV-006 limit]
 #[test]
 fn rounds_and_what_the_crew_ends_have_no_altitude() {
     // The crew ends the one, and the other is left at its fix.
-    for code in [Code::Hm, Code::Hf] {
+    let flight = [Code::Hm, Code::Hf].map(|code| {
         let flight = rounds_behind(&[], code).on_the_page();
         let round = flight.place("DEPA").saturating_add(1);
         assert_eq!(flight.altitudes()[round], Blank, "{code:?}");
+        flight
+    });
+    let [mut flight, _] = flight;
+    flight.work_on(Display::MultiFunction, &[Act::PushFms]);
+    let mut with_room = Vec::new();
+    for _ in 0..8 {
+        flight.work_on(Display::MultiFunction, &[Act::LargeFms(1)]);
+        let (name, on) = flight.cursor();
+        if matches!(on, CursorOn::Altitude(_)) {
+            with_room.push(name);
+        }
     }
+    assert_eq!(with_room, ["DEPA", "DEPB", "ONE", "TWO"]);
     let leg = |code, altitude_ft| ProcedureLeg {
         leg: Leg::coded(
             code,
@@ -316,26 +351,13 @@ fn an_altitude_out_of_reach_has_no_path_in_the_box() {
 #[test]
 fn the_softkey_and_the_menu_end_it_and_begin_it_again() {
     let mut flight = on_the_way_down().on_the_page();
-    let choose = |flight: &mut Flight, option: &str| {
-        flight.work_on(Display::MultiFunction, &[Act::Menu]);
-        let menu = flight.right().menu.unwrap();
-        let mut available = menu.options().filter(|option| option.is_available);
-        let place = available.position(|it| it.label == option).unwrap();
-        let first = menu.options().filter(|option| option.is_available);
-        let now = first
-            .take_while(|it| Some(it.label) != menu.chosen())
-            .count();
-        let clicks = i8::try_from(place).unwrap() - i8::try_from(now).unwrap();
-        flight.work_on(Display::MultiFunction, &[Act::SmallFms(clicks), Act::Enter]);
-        assert_eq!(flight.right().menu, None);
-    };
     for by_key in [true, false] {
         assert_eq!(flight.lead(), "Cncl VNV");
         assert!(flight.told().path.is_some());
         if by_key {
             flight.work_on(Display::MultiFunction, &[LEAD]);
         } else {
-            choose(&mut flight, "Cancel VNV");
+            flight.choose_option("Cancel VNV");
         }
         assert_eq!(flight.lead(), "ENBL VNV");
         assert_eq!(flight.told().path, None);
@@ -346,7 +368,7 @@ fn the_softkey_and_the_menu_end_it_and_begin_it_again() {
         if by_key {
             flight.work_on(Display::MultiFunction, &[LEAD]);
         } else {
-            choose(&mut flight, "Enable VNV");
+            flight.choose_option("Enable VNV");
         }
         assert_eq!(flight.figures().target.unwrap().1, Feet(3_000.0));
     }

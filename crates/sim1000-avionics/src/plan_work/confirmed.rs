@@ -79,7 +79,8 @@ impl PlanWork {
             Step::Remove(id, _, true) => self.remove(id, around),
             Step::Altitude(id, step) => self.enter_altitude(id, step, around),
             Step::Chosen(option, true) => self.go_by(option, around),
-            Step::Make(..) | Step::Remove(..) | Step::Chosen(..) => {}
+            Step::Down(id, _, true) => self.goes_down = Some(id),
+            Step::Make(..) | Step::Remove(..) | Step::Chosen(..) | Step::Down(..) => {}
             Step::Fault(_) | Step::Modified | Step::Nothing => {}
         }
     }

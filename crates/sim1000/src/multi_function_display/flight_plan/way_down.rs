@@ -5,13 +5,14 @@
 //! Places are derived: measured in 02177-03b#fig-5-57 and on the page before it, scaled as the list is, to about a
 //! unit.
 
-use sim_glass::{Align, Canvas, Rect, Rgba8, pt};
-use sim1000_avionics::vertical_navigation::{Until, VerticalProfile};
+use sim_glass::{Align, Canvas, Rect, pt};
+use sim1000_avionics::vertical_navigation::{ProfileField, Until, VerticalProfile};
 
 use super::super::named_box;
 use super::super::trip_page::enroute;
 use super::{BOX, COLUMN, NAME_X, VALUE};
-use crate::colours::{CYAN, WHITE};
+use crate::colours::{BLACK, CYAN, WHITE};
+use crate::entry::LIT;
 use crate::plan_list::altitude::written;
 use crate::procedure_loading;
 
@@ -63,7 +64,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, way: &VerticalProfile) {
         canvas,
         [altitude_x, first],
         Align::Left,
-        (&altitude, unit, WHITE),
+        (&altitude, unit, Ink::Fixed),
     );
     let time = time.map_or_else(|| NO_TIME.to_owned(), |time| enroute(Some(time)));
     canvas.text(pt(time_end, first), VALUE.right(), &time);
@@ -75,36 +76,46 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, way: &VerticalProfile) {
         )
     };
     let degrees = way.angle_deg.map(|degrees| format!("{degrees:.1}"));
-    // What the crew can change is cyan once it is there.
-    let changes = |is_there: bool| if is_there { CYAN } else { WHITE };
-    for (at, value) in [
+    // What the crew can change is cyan once it is there, and dark on that under the cursor.
+    let changes = |is_there: bool, field| match (is_there, way.lit == Some(field)) {
+        (false, _) => Ink::Fixed,
+        (true, false) => Ink::Changes,
+        (true, true) => Ink::Lit,
+    };
+    let rate = changes(way.path_fpm.is_some(), ProfileField::Rate);
+    let turn = changes(degrees.is_some(), ProfileField::Angle);
+    let degrees = degrees.as_deref().unwrap_or(NO_ANGLE);
+    for (at, value, unit, ink) in [
         (
             [rates, second],
-            (
-                &*whole(way.path_fpm, NO_FIGURE),
-                "FPM",
-                changes(way.path_fpm.is_some()),
-            ),
+            &*whole(way.path_fpm, NO_FIGURE),
+            "FPM",
+            rate,
         ),
-        (
-            [angle, second],
-            (
-                degrees.as_deref().unwrap_or(NO_ANGLE),
-                "°",
-                changes(degrees.is_some()),
-            ),
-        ),
+        ([angle, second], degrees, "°", turn),
         (
             [rates, third],
-            (&*whole(way.required_fpm, NO_FIGURE), "FPM", WHITE),
+            &*whole(way.required_fpm, NO_FIGURE),
+            "FPM",
+            Ink::Fixed,
         ),
         (
             [away, third],
-            (&*whole(way.above_ft, NO_FIGURE), "FT", WHITE),
+            &*whole(way.above_ft, NO_FIGURE),
+            "FT",
+            Ink::Fixed,
         ),
     ] {
-        figures(canvas, at, Align::Centre, value);
+        figures(canvas, at, Align::Centre, (value, unit, ink));
     }
+}
+
+/// How figures stand in the box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Ink {
+    Fixed,
+    Changes,
+    Lit,
 }
 
 /// Writes figures with their unit in smaller letters. The sign of the degrees is as large as the figures.
@@ -112,13 +123,22 @@ fn figures(
     canvas: &mut Canvas<'_>,
     [x, y]: [f32; 2],
     align: Align,
-    (figures, unit, colour): (&str, &str, Rgba8),
+    (figures, unit, ink): (&str, &str, Ink),
 ) {
-    let style = VALUE.coloured(colour);
+    let style = VALUE.coloured(match ink {
+        Ink::Fixed => WHITE,
+        Ink::Changes => CYAN,
+        Ink::Lit => BLACK,
+    });
     let small = if unit == "°" {
         style
     } else {
         style.sized(11.0)
     };
+    if ink == Ink::Lit {
+        // That the ground takes in the unit too is assumed, as beside the names of the list.
+        let wide = canvas.width(style, figures) + canvas.width(small, unit) + 4.0;
+        canvas.fill(Rect::new(x - wide / 2.0, y - LIT / 2.0, wide, LIT), CYAN);
+    }
     canvas.runs(pt(x, y), align, &[(style, figures), (small, unit)]);
 }

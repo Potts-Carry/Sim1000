@@ -3,7 +3,7 @@
 //! What the softkeys do on the multi-function display, and how they stand.
 
 use super::stored_page::{NEW_POINT, loaded_by};
-use super::{MultiFunctionUnit, is_installed, vertical};
+use super::{MultiFunctionUnit, is_installed};
 use crate::catalogue_page::CATALOGUE;
 use crate::deck::{DeckError, Given};
 use crate::engine_strip::Counted;
@@ -50,9 +50,7 @@ impl MultiFunctionUnit {
         }
         self.view.press(key.label);
         self.press_user(key.label, given, counted);
-        if vertical::is_key(key.label) {
-            counted.turn_vertical();
-        }
+        self.press_vertical(key.label, counted);
         if self.is_catalogue() && self.catalogue.choose(key.label, false) {
             self.shown.menu = None;
             self.plan.drop_unconfirmed();
@@ -129,7 +127,7 @@ impl MultiFunctionUnit {
             }
             (label, _) if self.offer(label, counted).is_some() => KeyState::Ready,
             (ACTIVATE_KEY, _) if self.activation(navigation).is_some() => KeyState::Ready,
-            (label, _) if vertical::is_key(label) => KeyState::Ready,
+            (label, _) if self.offers_vertical(label, counted) => KeyState::Ready,
             (label, _) if self.leads(label) => KeyState::Ready,
             (label, _) if Part::title_of(label) == Some(self.shown.title) => KeyState::On,
             (label, _) if Part::title_of(label).is_some() => KeyState::Ready,

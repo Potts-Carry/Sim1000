@@ -33,6 +33,7 @@ use crate::tuning::Tuning;
 use crate::unit::Act;
 use crate::user_page::Work;
 use crate::utility::{Cursor, Utility, UtilityPage};
+use crate::vertical_navigation::{ProfileField, VerticalProfile};
 use crate::waypoint_page;
 
 /// How long the window of the page groups stays after the last click. The crew will choose from two to
@@ -73,6 +74,8 @@ pub struct MultiFunctionUnit {
     trip: trip_page::Work,
     /// What it does with the flight plan.
     plan: PlanWork,
+    /// What it highlights in the box with the way down, while the cursor is there.
+    field: Option<ProfileField>,
     /// How its page shows the plan.
     view: PlanView,
     /// What it does on the page with the stored ones.
@@ -102,6 +105,7 @@ impl MultiFunctionUnit {
             system: system_page::Work::default(),
             trip: trip_page::Work::default(),
             plan: PlanWork::default(),
+            field: None,
             view: PlanView::default(),
             catalogue: catalogue_page::Work::default(),
             key: KeyWork::default(),
@@ -185,6 +189,7 @@ impl MultiFunctionUnit {
             || self.work_procedures(act, given, counted, stored.as_deref_mut())?
             || self.work_direct(act, given, counted, stored.as_deref_mut())
             || self.work_viewed(act, given, counted)?
+            || self.work_box(act, counted)
         {
             return Ok(());
         }
@@ -375,6 +380,7 @@ impl MultiFunctionUnit {
             engine: &self.shown.engine,
         };
         self.shown.trip = self.trip.page(&sources);
+        let lit = self.field(counted).filter(|_| !is_dark(now));
         let mut list = self.shown.plan.as_mut();
         list = list.filter(|_| self.shown.page == ACTIVE_PLAN);
         if let Some(list) = &mut list {
@@ -382,7 +388,10 @@ impl MultiFunctionUnit {
         }
         self.shown.way_down = list.is_some().then(|| {
             let navigation = counted.plan.navigation();
-            counted.vertical.figures(navigation)
+            VerticalProfile {
+                lit,
+                ..counted.vertical.figures(navigation)
+            }
         });
         self.shown.plan_columns = list.and_then(|list| self.view.show(list, &sources));
         let ground = counted.plan.whereabouts(now, readings);

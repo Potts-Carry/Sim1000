@@ -6,7 +6,7 @@ use core::time::Duration;
 
 use avionics_base::navdata::AltitudeLimit;
 use sim1000_avionics::altitude_entry::{AltitudeEntry, CountedFrom, CrossingAltitude};
-use sim1000_avionics::vertical_navigation::{PointAltitude, Until, VerticalProfile};
+use sim1000_avionics::vertical_navigation::{PointAltitude, ProfileField, Until, VerticalProfile};
 
 use super::*;
 use crate::colours::{PENCIL, PENCIL_RING};
@@ -257,4 +257,44 @@ fn the_box_has_dashes_until_there_is_a_way_down() {
     assert_eq!(below(begun, LABEL)[1], "BOD");
     let told = ["FALUR", "8100", "FT", "02:05", "-690", "FPM", "42", "FT"];
     assert_eq!(below(begun, WHITE)[2..], told);
+}
+
+/// Dark on cyan with its unit, and the other one as before.
+///
+/// [2: VNV-049] [2: VNV-104]
+#[test]
+fn the_cursor_stands_on_the_rate_or_on_the_angle() {
+    let way = VerticalProfile {
+        path_fpm: Some(-743.6),
+        angle_deg: Some(-3.0),
+        ..VerticalProfile::default()
+    };
+    let (rate, angle) = (["-744", "FPM"], ["-3.0", "\u{b0}"]);
+    for (lit, black, cyan) in [
+        (ProfileField::Rate, rate, angle),
+        (ProfileField::Angle, angle, rate),
+    ] {
+        let lit = VerticalProfile {
+            lit: Some(lit),
+            ..way
+        };
+        assert_eq!(below(lit, BLACK), black);
+        assert_eq!(below(lit, CYAN), cyan);
+        let seen = with(PointAltitude::Blank, Some(lit));
+        let foot = BOX.y + BOX.h;
+        let grounds = areas(&seen, CYAN);
+        let ground = grounds.iter().find(|ground| ground[0][1] > foot).unwrap();
+        for (_, [x, y]) in texts(&seen, BLACK) {
+            let within = |axis: usize, at: f32| {
+                let least = ground
+                    .iter()
+                    .fold(f32::MAX, |least, one| least.min(one[axis]));
+                let most = ground
+                    .iter()
+                    .fold(f32::MIN, |most, one| most.max(one[axis]));
+                least < at && at < most
+            };
+            assert!(within(0, x) && within(1, y), "{x} {y}: {ground:?}");
+        }
+    }
 }

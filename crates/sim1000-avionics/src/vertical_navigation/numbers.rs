@@ -6,7 +6,7 @@ use avionics_plan::DescentRules;
 use avionics_scales::table::{TableError, entries};
 
 /// The names in the table with their units, in its order.
-const NAMES: [(&str, &str); 11] = [
+const NAMES: [(&str, &str); 13] = [
     ("usual angle", "deg"),
     ("steepest angle", "deg"),
     ("fastest descent", "ft/min"),
@@ -18,6 +18,8 @@ const NAMES: [(&str, &str); 11] = [
     ("before the top", "s"),
     ("again", "s"),
     ("least descent", "ft"),
+    ("step of the angle", "deg"),
+    ("step of the rate", "ft/min"),
 ];
 
 /// The table cannot be used.
@@ -62,6 +64,10 @@ pub(crate) struct Numbers {
     pub(super) again_s: f64,
     /// The shortest descent that is told, feet.
     pub(super) least_ft: f64,
+    /// By so much a click changes the angle, degrees.
+    pub(super) angle_step_deg: f64,
+    /// And by so much the rate, feet per minute.
+    pub(super) rate_step_fpm: f64,
 }
 
 impl Numbers {
@@ -99,6 +105,8 @@ impl Numbers {
             before_s,
             again_s,
             least_ft,
+            angle_step_deg,
+            rate_step_fpm,
         ] = values;
         Ok(Self {
             rules: DescentRules {
@@ -116,6 +124,8 @@ impl Numbers {
             before_s,
             again_s,
             least_ft,
+            angle_step_deg,
+            rate_step_fpm,
         })
     }
 }

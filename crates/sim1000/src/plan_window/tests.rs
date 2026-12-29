@@ -23,6 +23,7 @@ use super::*;
 use crate::colours::{BLACK, WHITE};
 use crate::seen::{Seen, instrument, right, texts};
 
+mod down;
 mod faults;
 
 /// The number of the window among the scenes of the flight display.

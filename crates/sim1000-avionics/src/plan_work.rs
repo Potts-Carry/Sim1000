@@ -53,6 +53,7 @@ enum Step {
     Make(Ident, bool),
     Remove(LegId, Ident, bool),
     Altitude(LegId, AltitudeStep),
+    Down(LegId, PlanQuestion, bool),
     Chosen(PlanOption, bool),
     Fault(PlanFault),
     Modified,
@@ -80,6 +81,8 @@ pub(crate) struct PlanWork {
     known: u32,
     /// The crew has just confirmed that the plan is to be stored.
     stores: bool,
+    /// The crew has just confirmed to go down to the end of this leg.
+    goes_down: Option<LegId>,
 }
 
 impl PlanWork {
@@ -387,6 +390,7 @@ impl PlanWork {
             Step::Make(_, is_yes)
             | Step::Remove(_, _, is_yes)
             | Step::Chosen(_, is_yes)
+            | Step::Down(_, _, is_yes)
             | Step::Altitude(_, AltitudeStep::Remove { is_yes, .. }) => is_yes,
             Step::Duplicates(all) => {
                 // The last one may have been deleted on the other display. Then the old list stays until it is
@@ -448,6 +452,7 @@ impl PlanWork {
 
 mod altitude;
 mod confirmed;
+mod down;
 mod option;
 #[cfg(test)]
 mod tests;

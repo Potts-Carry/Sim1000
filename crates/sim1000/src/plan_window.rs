@@ -15,9 +15,10 @@ use crate::colours::{BLACK, CYAN, WHITE};
 use crate::entry;
 use crate::multi_function_display::catalogue_page::fault_words;
 use crate::multi_function_display::user_page;
+use crate::plan_list::altitude::written;
 use crate::plan_list::distance;
 use crate::question::{self, Answers, two};
-use crate::{direction, place, placed, procedure_name, waypoint_sign};
+use crate::{direction, place, placed, procedure_loading, procedure_name, waypoint_sign};
 
 /// What the window is called in which a name is entered.
 pub(crate) const TITLE: &str = "Waypoint Information";
@@ -275,6 +276,17 @@ fn asked(what: &PlanQuestion, is_yes: bool) -> ([String; 2], Answers) {
             ],
             two(&["OK", "Revert"], is_yes),
         ),
+        PlanQuestion::Down(to, altitude) => {
+            let (figures, unit) = written(*altitude);
+            let at = procedure_loading::leg(to).0;
+            (
+                [
+                    "Activate vertical Direct-to to:".to_owned(),
+                    format!("{figures}{unit} at {at}?"),
+                ],
+                two(&["OK", "Cancel"], is_yes),
+            )
+        }
         // The guide has the answers only. That the option stands over them is assumed.
         PlanQuestion::Chosen(PlanOption::Activate(_)) => (
             ["Activate Leg".to_owned(), String::new()],

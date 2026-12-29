@@ -10,7 +10,7 @@ use crate::colours::{BLACK, CYAN, IDLE, WHITE};
 use crate::scroll_bar::{self, Bar};
 
 /// The option that has the sign of the direct-to behind its letters.
-const WITH_SIGN: &str = "VNV";
+pub(crate) const WITH_SIGN: &str = "VNV";
 /// From the letters to the sign, how long its arrow is, and how far into that the letter of the sign begins.
 /// Derived: 02177-03b#fig-5-62.
 const SIGN: [f32; 3] = [5.0, 19.0, 3.0];
@@ -60,8 +60,7 @@ pub(crate) fn draw(canvas: &mut Canvas<'_>, places: &Places, menu: &Menu) {
         if option.label == WITH_SIGN {
             let [gap, length, inside] = SIGN;
             let from = places.left + canvas.width(letters, option.label) + gap;
-            canvas.text(pt(from + inside, y), letters, "D");
-            bar::arrow(canvas, pt(from, y), length, colour);
+            bar::direct_sign(canvas, pt(from, y), [length, inside], letters);
         }
         y += places.pitch;
     }
