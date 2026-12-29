@@ -40,8 +40,8 @@ sim1000 [--xplane 127.0.0.1:49000 | --demo] [--cockpit 127.0.0.1:48100]
                   the engine is new at every start
   --user-waypoints  keeps the waypoints that the crew makes in this file, but for the temporary ones: a line
                   for each with its name, latitude, longitude and comment. Without it they end with the program
-  --memory        keeps what the crew sets on the setup page in this folder. Without it that ends with the
-                  program
+  --memory        keeps what the crew sets on the setup page in this folder, every half minute and when the last
+                  window is closed. Without it that ends with the program
   --fault         for training: a unit reports the fault whose message has this head, such as \"COM1 SERVICE\".
                   Several faults can have the same head, and the option can be given several times
 

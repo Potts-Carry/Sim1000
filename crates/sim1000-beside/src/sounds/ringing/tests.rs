@@ -22,7 +22,7 @@ fn the_chime_of_a_warning_comes_again_until_the_deck_is_done_with_it() {
     let begun = Instant::now();
     let mut ringing = Ringing::default();
     assert_eq!(begins(ringing.hear(REPEATS, begun)), [Sound::Warning]);
-    assert_eq!(ringing.next(), Some(begun + PERIOD));
+    assert_eq!(ringing.next(), Some(begun + Duration::from_millis(1_500)));
     let short = Duration::from_millis(1);
     // Neither a word of the deck nor the passing of time brings it early.
     let early = begun + PERIOD - short;

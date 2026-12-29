@@ -21,13 +21,18 @@ fn a_warning_has_four_notes_and_the_others_have_one() {
     assert!(rises(&samples).abs_diff(1_000) <= 1, "{}", rises(&samples));
 }
 
+/// The voice of the computer has a mean of 0.24 where it is loudest, which was measured in a file of it.
+///
 /// [2: ANN-355]
 #[test]
 fn every_note_is_soft_at_its_edges_and_none_is_louder_than_the_voice() {
     for (name, tone) in ALL {
         let samples: Vec<_> = tone.samples().collect();
         let loudest = samples.iter().fold(0.0_f64, |most, at| most.max(at.abs()));
-        assert!((0.3..=0.35).contains(&loudest), "{name} {loudest}");
+        assert!((0.2..=0.3).contains(&loudest), "{name} {loudest}");
+        let squares: f64 = samples.iter().map(|at| at * at).sum();
+        let mean = (squares / samples.len() as f64).sqrt();
+        assert!(mean < 0.24 * 0.8, "{name} {mean}");
         let mut begins = 0;
         for (_, seconds) in tone.0 {
             let ends = begins + (seconds * f64::from(RATE)) as usize;

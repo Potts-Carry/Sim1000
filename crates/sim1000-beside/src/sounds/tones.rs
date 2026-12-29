@@ -8,8 +8,9 @@ use std::iter;
 
 /// So many samples are a second.
 const RATE: u32 = 22_050;
-/// The loudest, of what a sample can have. The voice is louder, so that it is heard above a chime.
-const LOUD: f64 = 0.35;
+/// The loudest, of what a sample can have. A tone is as loud all the time and a voice is not, so that this has to be
+/// well below the loudest of a voice for the voice to be heard above a chime.
+const LOUD: f64 = 0.25;
 /// A note begins and ends within so many seconds, so that it does not click.
 const EDGE_S: f64 = 0.01;
 

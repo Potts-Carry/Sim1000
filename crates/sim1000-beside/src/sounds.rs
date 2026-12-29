@@ -25,6 +25,10 @@ use ringing::{Ringing, Sound};
 /// So many words of the deck wait for the thread. It takes them at once, and one that finds no place is late anyway.
 const WAITING: usize = 64;
 
+/// So many programs make the same sound at most. One needs longer than its sound does, so that two chimes of a warning
+/// overlap; if there are more, the first of them hangs.
+const MOST: usize = 3;
+
 /// Whoever makes the sounds. It ends with this.
 #[derive(Debug, Default)]
 pub struct Speaker {
@@ -146,6 +150,13 @@ impl Players {
         let Some(program) = self.programs.of_the_sound(sound) else {
             return;
         };
+        let mut same = self.playing.iter().filter(|(its, _)| *its == sound);
+        if same.nth(MOST - 1).is_some()
+            && let Some(first) = self.playing.iter().position(|(its, _)| *its == sound)
+        {
+            let (_, mut child) = self.playing.remove(first);
+            end_blocking(&mut child);
+        }
         let started = program
             .command(sound, &self.folder)
             .stdin(Stdio::null())

@@ -136,16 +136,7 @@ fn fly_in_blocking<S: Simulator, C: Camera>(
     let mut kept = Kept::read_blocking(&arguments)?;
     // The loop comes round with every record, so that nobody has to ring for it.
     let mut serving = Serving::new(arguments.cockpit, cameras, || {})?;
-    let height_unit = if arguments.metric {
-        HeightUnit::Meters
-    } else {
-        HeightUnit::Feet
-    };
-    *serving.beside() = Beside::with_engine(kept.hours.kept())
-        .with_user_points(kept.waypoints.kept())
-        .with_setup(kept.setup.begins())
-        .with_height_unit(height_unit)
-        .with_faults(faults(arguments.faults, &kept.setup));
+    *serving.beside() = deck(&arguments, &kept);
     let panels = Panels::listen(&arguments)?;
     info!(cockpit = %serving.address(), "waits for {}", S::NAME);
     if arguments.instants {
@@ -167,6 +158,20 @@ fn fly_in_blocking<S: Simulator, C: Camera>(
     kept.setup.keep_blocking(serving.beside().setup());
     kept.waypoints.keep_blocking();
     ended
+}
+
+/// The deck as it is at the start.
+fn deck<O: Observation>(arguments: &Arguments, kept: &Kept) -> Beside<O> {
+    let height_unit = if arguments.metric {
+        HeightUnit::Meters
+    } else {
+        HeightUnit::Feet
+    };
+    Beside::with_engine(kept.hours.kept())
+        .with_user_points(kept.waypoints.kept())
+        .with_setup(kept.setup.begins())
+        .with_height_unit(height_unit)
+        .with_faults(faults(arguments.faults, &kept.setup))
 }
 
 /// The faults that were `asked` for, and that of the display when its memory is damaged.

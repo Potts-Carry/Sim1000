@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use std::path::Path;
+use std::process::Command;
 
 use sim1000_avionics::chimes::Chime;
 use sim1000_avionics::voices::Saying;
@@ -71,8 +72,65 @@ fn a_chime_that_is_acknowledged_ends_at_once_and_the_rest_with_the_deck() {
     assert_eq!(sounds(&mut players), [altitude]);
     let tones = players.folder.clone();
     assert!(tones.join("warning.wav").is_file());
+    let runs = |id: u32| {
+        let mut asks = Command::new("ps");
+        let its = asks.args(["-p", &id.to_string()]).stdout(Stdio::null());
+        its.status().unwrap().success()
+    };
+    let last = players.playing[0].1.id();
+    assert!(runs(last));
     drop(players);
+    assert!(!runs(last));
     assert!(!tones.exists());
+}
+
+/// Two chimes of a program that is slow may overlap, and those of one that hangs do not become more and more.
+#[cfg(unix)]
+#[test]
+fn a_program_that_hangs_is_ended_for_the_next_of_its_sound() {
+    let folder = Folder::new("sounds-hang");
+    let mut players = players(&folder, ENDLESS);
+    players.begin_blocking(Sound::Altitude);
+    let mut begun = Vec::new();
+    for _ in 0..6 {
+        players.begin_blocking(Sound::Warning);
+        begun.extend(players.playing.last().map(|(_, child)| child.id()));
+    }
+    let [first, warnings @ ..] = &mut players.playing[..] else {
+        panic!("nothing sounds");
+    };
+    assert_eq!(first.0, Sound::Altitude);
+    let still: Vec<_> = warnings.iter().map(|(_, child)| child.id()).collect();
+    assert_eq!(still, begun[3..]);
+}
+
+/// The word that nothing sounds any more ends the chime, however long its program takes.
+///
+/// [2: ANN-355]
+#[cfg(unix)]
+#[test]
+fn the_thread_ends_the_chime_that_is_acknowledged() {
+    let folder = Folder::new("sounds-acknowledged");
+    for (then, left) in [
+        (Sounds::default(), &[][..]),
+        (WARNING, &[Sound::Warning]),
+        (
+            Sounds {
+                chime: Some(Chime::Once),
+                ..WARNING
+            },
+            &[Sound::Caution],
+        ),
+    ] {
+        let mut players = players(&folder, ENDLESS);
+        let (to, from) = sync_channel(WAITING);
+        to.try_send(WARNING).unwrap();
+        to.try_send(then).unwrap();
+        drop(to);
+        players.go_on_blocking(&from);
+        let sounds: Vec<_> = players.playing.iter().map(|(sound, _)| *sound).collect();
+        assert_eq!(sounds, left);
+    }
 }
 
 /// Each is told once, for a chime comes again and again.
