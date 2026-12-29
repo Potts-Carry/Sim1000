@@ -55,7 +55,7 @@ impl Crew {
                     _ => None,
                 }
             }
-            Display::MultiFunction => self.page().procedures,
+            Display::MultiFunction => self.page().procedures().copied(),
         }
     }
 
@@ -104,15 +104,14 @@ fn it_has_six_options_and_those_that_cannot_be_used_are_subdued() {
         let options = crew.procedures().unwrap().options;
         let labels: Vec<_> = options.options().map(|option| option.label).collect();
         assert_eq!(labels, OPTIONS);
-        assert_eq!(crew.offered(), Vec::<&str>::new());
-        assert_eq!(crew.highlighted(), None);
-        // Nothing can be turned to or confirmed.
-        crew.work(&[Act::LargeFms(1), Act::SmallFms(-1), Act::Enter]);
-        assert_eq!(crew.highlighted(), None);
+        assert_eq!(crew.offered(), OPTIONS[3..]);
+        // The others cannot be turned to.
+        crew.work(&[Act::LargeFms(-1), Act::SmallFms(-1)]);
+        assert_eq!(crew.highlighted(), Some(OPTIONS[3]));
 
         let mut crew = Crew::with(on, &[&two_points, &approach]);
         crew.work(&[Act::Procedures]);
-        assert_eq!(crew.offered(), OPTIONS[..2]);
+        assert_eq!(crew.offered(), [&OPTIONS[..2], &OPTIONS[3..]].concat());
     }
 }
 
@@ -159,7 +158,7 @@ fn it_and_the_other_windows_take_the_place_of_each_other() {
                 let unit = crew.flight.deck.flight_display().unwrap().unit;
                 unit.shown().direct().is_some()
             }
-            Display::MultiFunction => crew.page().direct.is_some(),
+            Display::MultiFunction => crew.page().direct().is_some(),
         };
         crew.work(&[Act::DirectTo]);
         crew.work(&[Act::Procedures]);
@@ -196,7 +195,7 @@ fn over_a_page_it_has_the_keys_for_itself() {
     crew.work(&[Act::Menu, Act::LargeFms(1), Act::PushFms]);
     crew.work(&(1..=12).map(Act::Softkey).collect::<Vec<_>>());
     let page = crew.page();
-    assert!(page.menu.is_none() && page.window.is_none() && page.procedures.is_some());
+    assert!(page.menu.is_none() && page.window.is_none() && page.procedures().is_some());
     assert_eq!(page.title, before);
     crew.work(&[Act::Procedures]);
     assert_eq!(crew.softkeys(), row);

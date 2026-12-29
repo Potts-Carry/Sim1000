@@ -416,7 +416,7 @@ fn the_direct_to_key_takes_the_waypoint_that_is_selected() {
     let mut crew = Crew::among_airports();
     crew.work(&[Act::PushFms, Act::LargeFms(2)]);
     crew.work(&[Act::DirectTo]);
-    let window = crew.display().direct.unwrap();
+    let window = *crew.display().direct().unwrap();
     assert_eq!(window.found.unwrap().waypoint.ident, *"K03");
 }
 

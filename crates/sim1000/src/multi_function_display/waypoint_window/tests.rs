@@ -56,6 +56,7 @@ fn with(window: PlanWindow) -> Vec<Seen> {
             ..PlanName::default()
         },
         lines: [None; _],
+        procedures: [None; 3],
         above: 0,
         all: 0,
         active: None,

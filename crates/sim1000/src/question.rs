@@ -2,11 +2,13 @@
 // Copyright (C) 2026 Fang Luo
 //! A question over a page or a window, which the crew answers, and what is said there without one.
 //!
-//! No figure shows one: its place and its size are assumed, and its colours are those of the menu.
+//! No figure shows one in two lines: its place and its size are assumed, and its colours are those of the menu. The one
+//! with buttons is that of 02177-03b#fig-5-73, measured there to about one unit.
 
-use sim_glass::{Canvas, FaceId, LayerId, Rect, Text, pt};
+use sim_glass::{Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
 
 use crate::colours::{BLACK, CYAN, WHITE};
+use crate::direct_to::EDGE as BUTTON_EDGE;
 use crate::multi_function_display::menu::{EDGE, GROUND};
 
 /// How high it is.
@@ -28,6 +30,46 @@ pub(crate) type Answers = (&'static [&'static str], usize);
 /// Two answers, of which the first is highlighted or the second.
 pub(crate) const fn two(words: &'static [&'static str; 2], is_first: bool) -> Answers {
     (words, if is_first { 0 } else { 1 })
+}
+
+/// How wide and how high the one with buttons is.
+pub(crate) const WITH_BUTTONS: [f32; 2] = [297.0, 147.0];
+
+/// Draws the question in three lines over `field`, and below a line its two answers as buttons.
+pub(crate) fn draw_with_buttons(
+    canvas: &mut Canvas<'_>,
+    field: Rect,
+    words: [&str; 3],
+    ([first, second], is_first): ([&str; 2], bool),
+) {
+    const LETTERS: Text = Text::new(FaceId::Regular, 14.5, WHITE);
+    const BUTTONS_Y: f32 = 116.0;
+    /// Hardly brighter than the ground.
+    const DIVIDER: Rgba8 = Rgba8::rgb(60, 64, 66);
+    canvas.layer(LayerId::Annunciation);
+    let edge = field.inset(2.0);
+    canvas.rounded(edge, 6.0, Some(BLACK), Some((4.0, EDGE)));
+    let middle = field.centre().x;
+    for (y, words) in [25.0, 51.0, 77.0].into_iter().zip(words) {
+        canvas.text_within(pt(middle, field.y + y), LETTERS, field.w - 20.0, words);
+    }
+    let line = Rect::new(field.x + 15.0, field.y + 94.5, field.w - 30.0, 1.0);
+    canvas.fill(line, DIVIDER);
+    let y = field.y + BUTTONS_Y;
+    canvas.text(pt(field.x + 147.0, y), LETTERS, "or");
+    for (x, wide, word, is_lit) in [
+        (73.0, 40.0, first, is_first),
+        (223.0, 74.0, second, !is_first),
+    ] {
+        let [ground, colour] = if is_lit {
+            [CYAN, BLACK]
+        } else {
+            [BLACK, WHITE]
+        };
+        let button = Rect::new(field.x + x - wide / 2.0, y - 12.5, wide, 25.0);
+        canvas.rounded(button, 8.0, Some(ground), Some((1.0, BUTTON_EDGE)));
+        canvas.text(button.centre(), LETTERS.coloured(colour), word);
+    }
 }
 
 /// Draws the question in two lines over `field`, with one of its answers highlighted.

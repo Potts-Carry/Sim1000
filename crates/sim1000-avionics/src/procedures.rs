@@ -3,16 +3,18 @@
 //! The window with what can be done with the procedures of an airport, and with those that are in the flight
 //! plan.
 //!
-//! Not here yet: choosing one of them to be loaded, and the missed approach. Their options are there and subdued.
+//! Not here yet: the missed approach, whose option is there and subdued.
 
-use avionics_base::navdata::ProcedureKind;
+use avionics_base::navdata::{NavDb, ProcedureKind};
 pub use avionics_plan::LoadedProcedure;
 use avionics_plan::PlanRefusal;
 
 use crate::around::Around;
 use crate::flight_plan::FlightPlan;
+use crate::key_window::Goes;
 use crate::menu::{Menu, MenuOption};
 use crate::plan_work::PlanFault;
+use crate::procedure_loading::Loading;
 use crate::unit::Act;
 
 /// What the window is called.
@@ -59,7 +61,8 @@ impl Choice {
         match self {
             Self::VectorToFinal => plan.has_final_leg(),
             Self::Approach => plan.has_approach(),
-            Self::MissedApproach | Self::Select(_) => false,
+            Self::MissedApproach => false,
+            Self::Select(_) => true,
         }
     }
 }
@@ -92,7 +95,7 @@ pub struct ProceduresWindow {
 
 /// What is remembered of the window while it is open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Open {
+pub(crate) struct Open {
     /// What is highlighted. None: nothing can be chosen.
     choice: Option<Choice>,
     over: Option<Over>,
@@ -100,59 +103,58 @@ struct Open {
     known: u32,
 }
 
-/// The window of one display, open or not.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) struct Procedures(Option<Open>);
+/// What one display has open of all this.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "nothing here allocates, and there is one at a time"
+)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Procedures {
+    /// The window.
+    Window(Open),
+    /// The page on which a procedure is chosen, to which that leads.
+    Loading(Loading),
+}
 
 impl Procedures {
-    /// Opens it on the approach of the `plan`, or without one on the first thing that can be chosen, which is
-    /// assumed.
-    pub(crate) fn open(&mut self, plan: &FlightPlan) {
-        self.0 = Some(Open {
+    /// The window, with the approach of the `plan` highlighted, or without one the first thing that can be chosen,
+    /// which is assumed.
+    pub(crate) fn window(plan: &FlightPlan) -> Self {
+        Self::Window(Open {
             choice: first(plan),
             over: None,
             known: plan.changes(),
-        });
+        })
     }
 
-    pub(crate) const fn close(&mut self) {
-        self.0 = None;
+    /// The page for a procedure of this kind.
+    pub(crate) fn loading(kind: ProcedureKind, plan: &FlightPlan, database: &dyn NavDb) -> Self {
+        Self::Loading(Loading::new(kind, plan, database))
     }
 
-    pub(crate) const fn is_open(&self) -> bool {
-        self.0.is_some()
-    }
-
-    /// Does what this hand does in the window. Another one than those of the knob for the pages and of the keys
-    /// beside it does nothing here.
-    pub(crate) fn work(&mut self, act: Act, around: &mut Around<'_>) {
-        let Some(open) = &mut self.0 else {
-            return;
+    /// Does what this hand does there. Another one than those of the knob for the pages and of the keys beside it does
+    /// nothing here.
+    pub(crate) fn work(&mut self, act: Act, around: &mut Around<'_>) -> Goes {
+        let open = match self {
+            Self::Loading(loading) => return loading.work(act, around),
+            Self::Window(open) => open,
         };
         let stays = match act {
             Act::LargeFms(clicks) | Act::SmallFms(clicks) => {
                 open.turn(clicks, around.plan);
                 true
             }
-            Act::Enter => open.enter(around),
+            Act::Enter => match open.selects() {
+                Some(kind) => {
+                    *self = Self::loading(kind, around.plan, around.database);
+                    true
+                }
+                None => open.enter(around),
+            },
             Act::Clear => open.over.take().is_some(),
             _ => true,
         };
-        if !stays {
-            self.close();
-        }
-    }
-
-    /// The window with the procedures of the `plan`.
-    pub(crate) fn window(&mut self, plan: &FlightPlan) -> Option<ProceduresWindow> {
-        let open = self.0.as_mut()?;
-        open.notice(plan);
-        let own = plan.navigation().plan();
-        Some(ProceduresWindow {
-            options: menu(plan, open.highlighted(plan)),
-            loaded: KINDS.map(|kind| own.procedure(kind).copied()),
-            over: open.over,
-        })
+        if stays { Goes::On } else { Goes::Back }
     }
 }
 
@@ -181,7 +183,7 @@ impl Open {
     /// Takes the plan as it is now. What was asked about another one is not answered any more, and the crew is told so:
     /// it may have been about an approach that is not there now. Basis: assumed, as with the flight plan. True: it was
     /// changed.
-    fn notice(&mut self, plan: &FlightPlan) -> bool {
+    pub(crate) fn notice(&mut self, plan: &FlightPlan) -> bool {
         let is_changed = self.known != plan.changes();
         self.known = plan.changes();
         if is_changed && matches!(self.over, Some(Over::Discontinue { .. })) {
@@ -190,11 +192,29 @@ impl Open {
         is_changed
     }
 
+    /// The window with the procedures of the `plan`.
+    pub(crate) fn shown(&self, plan: &FlightPlan) -> ProceduresWindow {
+        let own = plan.navigation().plan();
+        ProceduresWindow {
+            options: menu(plan, self.highlighted(plan)),
+            loaded: KINDS.map(|kind| own.procedure(kind).copied()),
+            over: self.over,
+        }
+    }
+
     /// What is highlighted now. The other display may have changed the plan, so that what was highlighted cannot
     /// be chosen any more.
     fn highlighted(&self, plan: &FlightPlan) -> Option<Choice> {
         let stays = self.choice.filter(|choice| choice.is_available(plan));
         stays.or_else(|| first(plan))
+    }
+
+    /// The kind of procedure that is to be chosen, if that is highlighted and nothing stands over the window.
+    const fn selects(&self) -> Option<ProcedureKind> {
+        match (self.choice, self.over) {
+            (Some(Choice::Select(kind)), None) => Some(kind),
+            _ => None,
+        }
     }
 
     fn turn(&mut self, clicks: i8, plan: &FlightPlan) {

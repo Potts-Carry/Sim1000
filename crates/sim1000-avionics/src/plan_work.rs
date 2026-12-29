@@ -196,6 +196,11 @@ impl PlanWork {
         self.step = Step::Fault(fault);
     }
 
+    /// A procedure has come into the plan from this display, so that the crew need not be told of it.
+    pub(crate) const fn loaded(&mut self) {
+        self.known = self.known.wrapping_add(1);
+    }
+
     /// Looks whether the other display has changed the plan. True: the crew was at work here, and is told so
     /// now. What was not confirmed is lost then, which is assumed.
     pub(crate) fn notice(&mut self, plan: &FlightPlan) -> bool {

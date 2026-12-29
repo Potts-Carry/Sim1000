@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_base::navdata::{FixRole, ProcedureKind};
 use sim_glass::Rgba8;
 use sim1000_avionics::catalogue_page::StoredPage;
+use sim1000_avionics::leg_name::{LegEnd, LegName};
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
-use sim1000_avionics::plan_list::{ActiveLines, Line, Stands};
+use sim1000_avionics::plan_list::{ActiveLines, Line, Point, Stands};
 use sim1000_avionics::stored_plans::PlanName;
 
 use super::*;
 use crate::colours::{BLACK, MAGENTA};
 use crate::flight_display::flight_plan::tests::{heading, ident, point};
+use crate::procedures::tests::window;
 use crate::scroll_bar::COLOUR as BAR_COLOUR;
 use crate::seen::{Seen, areas, right, texts};
 
@@ -23,12 +26,21 @@ fn page(
     active: Option<ActiveLines>,
     stored: Option<StoredPage>,
 ) -> Vec<Seen> {
-    let plan = PlanList {
+    drawn(list(lines, all, active), stored)
+}
+
+fn list(
+    lines: [Option<Line>; PLAN_LINES],
+    all: usize,
+    active: Option<ActiveLines>,
+) -> PlanList<PLAN_LINES> {
+    PlanList {
         name: PlanName {
             ends: [ident("KMKC"), ident("KCOS")],
             ..PlanName::default()
         },
         lines,
+        procedures: [None; 3],
         above: 0,
         all,
         active,
@@ -36,7 +48,10 @@ fn page(
         cursor: None,
         window: None,
         menu: None,
-    };
+    }
+}
+
+fn drawn(plan: PlanList<PLAN_LINES>, stored: Option<StoredPage>) -> Vec<Seen> {
     let shown = MultiFunctionDisplay {
         plan: Some(plan),
         stored,
@@ -61,7 +76,7 @@ fn the_page_has_the_list_with_three_columns() {
     let mut lines = [None; PLAN_LINES];
     lines[0] = heading("Origin", ident("KMKC"), None);
     lines[1] = point("TIFTO", Stands::Behind, None, None);
-    lines[2] = heading("Enroute", None, None);
+    lines[2] = Some(Line::Enroute);
     lines[3] = point("TOP", Stands::Active, Some(148), Some(7.6));
     lines[4] = point("ULNAZ", Stands::Ahead, None, Some(13.4));
     let active = ActiveLines {
@@ -73,7 +88,7 @@ fn the_page_has_the_list_with_three_columns() {
     assert_eq!(all(&seen, MAGENTA), ["TOP", "148", "\u{b0}", "7.6", "NM"]);
     let cyan = [
         "KMKC / KCOS",
-        "Origin - KMKC",
+        "Origin - KMKC - RW__",
         "TIFTO",
         "Enroute",
         "_____",
@@ -97,6 +112,50 @@ fn the_page_has_the_list_with_three_columns() {
         "NM",
     ];
     assert_eq!(all(&seen, WHITE), white);
+}
+
+/// As in 02177-03b#fig-5-69: a heading and not a course, an altitude and the crew at the end of a leg. What the waypoint
+/// of an approach is for stands behind it in white: #fig-5-75.
+#[test]
+fn a_procedure_has_its_name_above_and_its_legs_say_how_they_end() {
+    let leg = |end, role, is_heading| {
+        let line = point("ANY", Stands::Ahead, Some(8), None);
+        line.map(|line| match line {
+            Line::Point(point) => Line::Point(Point {
+                name: LegName {
+                    end,
+                    is_heading,
+                    role,
+                },
+                ..point
+            }),
+            line => line,
+        })
+    };
+    let mut lines = [None; PLAN_LINES];
+    lines[0] = Some(Line::Procedure(ProcedureKind::Departure));
+    lines[1] = leg(LegEnd::Altitude(2000), FixRole::Enroute, true);
+    lines[2] = leg(LegEnd::ByHand, FixRole::Enroute, true);
+    lines[3] = leg(LegEnd::Point(ident("FIX").unwrap()), FixRole::Final, false);
+    lines[4] = leg(LegEnd::Nameless, FixRole::Enroute, false);
+    let mut plan = list(lines, 5, None);
+    let seen = drawn(plan, None);
+    let cyan = all(&seen, CYAN);
+    let names = ["2000", "FT", "MANSEQ", "FIX"];
+    assert_eq!(
+        cyan.iter()
+            .filter(|word| names.contains(&word.as_str()))
+            .count(),
+        3 + 5
+    );
+    assert!(!cyan.iter().any(|word| word.starts_with("Departure")));
+    let white = all(&seen, WHITE);
+    assert_eq!(white.iter().filter(|word| *word == "hdg ").count(), 2);
+    assert_eq!(white.iter().filter(|word| *word == " faf").count(), 1);
+    // The name of the procedure is there with the procedure.
+    plan.procedures = window().loaded;
+    let above = "Departure - KAAA-RW01.AWAY4.AWAYS".to_owned();
+    assert!(all(&drawn(plan, None), CYAN).contains(&above));
 }
 
 #[test]

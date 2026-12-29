@@ -1,13 +1,41 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! What the crew does in the window with the procedures.
+//! What the crew does in the window with the procedures, and on the page to which that leads.
+
+use avionics_base::navdata::ProcedureKind;
 
 use super::MultiFunctionUnit;
 use crate::around::Around;
-use crate::deck::Given;
+use crate::deck::{DeckError, Given};
 use crate::engine_strip::Counted;
-use crate::softkeys::levels::Row;
+use crate::pages::Group;
+use crate::softkeys::levels::{Look, Row, Softkey};
 use crate::unit::Act;
+
+/// The softkeys that lead to the page of each kind: 02177-03b#fig-5-68.
+const KINDS: [(u8, &str, ProcedureKind); 3] = [
+    (6, "DP", ProcedureKind::Departure),
+    (7, "STAR", ProcedureKind::Arrival),
+    (8, "APR", ProcedureKind::Approach),
+];
+/// The one that leaves the page.
+const GO_BACK: u8 = 11;
+
+/// The softkeys of the page for this `kind`. There is no checklist yet.
+fn keys(kind: ProcedureKind) -> Row {
+    let key = |label, look, bar| Some(Softkey { label, look, bar });
+    let mut row = Row::default();
+    for (place, slot) in (1..=12_u8).zip(&mut row) {
+        let leads = KINDS.iter().find(|(its, ..)| *its == place);
+        *slot = match (leads, place) {
+            (Some((_, label, its)), _) => key(label, Look::Plain, Some(*its == kind)),
+            (None, GO_BACK) => key("Go Back", Look::Plain, None),
+            (None, 12) => key("Checklist", Look::Subdued, None),
+            _ => None,
+        };
+    }
+    row
+}
 
 impl MultiFunctionUnit {
     /// Works the window: its key opens and closes it, and while it is open it has the knob for the pages and the
@@ -17,38 +45,40 @@ impl MultiFunctionUnit {
         act: Act,
         given: Given<'_>,
         counted: &mut Counted,
-    ) -> bool {
+    ) -> Result<bool, DeckError> {
         match act {
             Act::Procedures => self.turn_procedures(counted),
-            _ if !self.procedures.is_open() => return false,
-            Act::LargeFms(_) | Act::SmallFms(_) | Act::PushFms | Act::Enter | Act::Menu => {
-                self.procedures.work(act, &mut Around::of(given, counted));
+            _ if !self.key.has_procedures() => return Ok(false),
+            Act::LargeFms(_)
+            | Act::SmallFms(_)
+            | Act::PushFms
+            | Act::Enter
+            | Act::Menu
+            | Act::Clear => {
+                if act == Act::Clear {
+                    self.clear_held = Some(given.now);
+                }
+                if self.key.work(act, &mut Around::of(given, counted)) {
+                    // The plan with what is new in it: 02177-03b#fig-5-69.
+                    self.go_to_first(Group::FlightPlan, given.now)?;
+                    self.plan.loaded();
+                }
             }
-            Act::Clear => {
-                self.clear_held = Some(given.now);
-                self.procedures.work(act, &mut Around::of(given, counted));
-            }
-            // Its row is blank.
-            Act::Softkey(_) => {}
-            Act::DirectTo => {
-                self.procedures.close();
-                return false;
-            }
-            _ => return false,
+            Act::Softkey(slot) => self.press_loading(slot, given, counted),
+            _ => return Ok(false),
         }
-        true
+        Ok(true)
     }
 
     /// Opens the window over the page, and closes one that is open. What the page asks with its own menu or window
     /// goes, as with the one for a direct course.
     fn turn_procedures(&mut self, counted: &Counted) {
-        if self.procedures.is_open() {
-            self.procedures.close();
+        if self.key.has_procedures() {
+            self.key.close();
             return;
         }
-        self.direct.close();
         self.close_questions();
-        self.procedures.open(&counted.plan);
+        self.key.open_procedures(&counted.plan);
     }
 
     /// Closes what the page asks or offers, for a window that comes over it.
@@ -63,11 +93,27 @@ impl MultiFunctionUnit {
         self.trip.drop_unconfirmed();
     }
 
-    /// The labels of the softkeys. There are none while the window is open: 02177-03b#fig-5-68.
+    /// The labels of the softkeys. There are none while the window is open, or a list on the page on which a procedure
+    /// is chosen: 02177-03b#fig-5-68.
     pub(super) fn labels(&self, row: Row) -> Row {
-        if self.procedures.is_open() {
-            return Row::default();
+        match self.key.page() {
+            Some(loading) if !loading.has_list() => keys(loading.kind()),
+            None if !self.key.has_procedures() => row,
+            _ => Row::default(),
         }
-        row
+    }
+
+    /// Presses a softkey of the page on which a procedure is chosen: it changes to another kind, or leaves the page.
+    fn press_loading(&mut self, slot: u8, given: Given<'_>, counted: &Counted) {
+        let is_there = self.key.page().is_some_and(|page| !page.has_list());
+        if !is_there {
+            return;
+        }
+        let kind = KINDS.iter().find(|(its, ..)| *its == slot);
+        if let Some((_, _, kind)) = kind {
+            self.key.open_loading(*kind, &counted.plan, given.database);
+        } else if slot == GO_BACK {
+            self.key.close();
+        }
     }
 }

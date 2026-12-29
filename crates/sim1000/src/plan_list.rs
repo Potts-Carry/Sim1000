@@ -3,6 +3,7 @@
 //! The lines of a flight plan, which both displays draw alike and each in its own places.
 
 use sim_glass::{Align, Canvas, Rect, Rgba8, Text, pt};
+use sim1000_avionics::leg_name::LegEnd;
 use sim1000_avionics::plan_list::{ActiveLines, Line, PlanList, Point, Stands};
 use sim1000_avionics::setup::North;
 use sim1000_avionics::stored_plans::PlanName;
@@ -10,10 +11,13 @@ use sim1000_avionics::stored_plans::PlanName;
 use crate::colours::{BLACK, CYAN, MAGENTA, WHITE};
 use crate::entry::{self, LIT};
 use crate::scroll_bar::{self, Bar};
-use crate::{direction, placed};
+use crate::{direction, placed, procedure_loading, procedure_name};
 
 /// Where a point can be entered, and what stands for a value that nobody knows or needs.
 pub(crate) const ROOM: &str = "______";
+/// What a heading has for an airport and for a runway that is not chosen: 02177-03b#fig-5-69.
+const NO_AIRPORT: &str = "____";
+const NO_RUNWAY: &str = "RW__";
 const NO_COURSE: &str = "___";
 const NO_DISTANCE: &str = "____";
 const NO_ALTITUDE: &str = "_____";
@@ -79,12 +83,23 @@ pub(crate) fn draw<const LINES: usize>(
                 runway,
             } => {
                 // The original has a longer dash, which the letters here do not have.
-                let more = [airport, runway].into_iter().flatten();
-                let heading = more.fold((*name).to_owned(), |all, one| {
-                    format!("{all} - {}", one.as_str())
-                });
+                let airport = airport.as_ref().map_or(NO_AIRPORT, |ident| ident.as_str());
+                let runway = runway.as_ref().map_or(NO_RUNWAY, |ident| ident.as_str());
                 let [x, width] = places.heading;
+                let heading = format!("{name} - {airport} - {runway}");
                 canvas.text_within(pt(x, y), places.names, width, &heading);
+            }
+            Line::Enroute => {
+                let [x, width] = places.heading;
+                canvas.text_within(pt(x, y), places.names, width, "Enroute");
+            }
+            Line::Procedure(kind) => {
+                if let Some(procedure) = shown.procedure(*kind) {
+                    let [x, width] = places.heading;
+                    let letters = (places.names, places.units);
+                    let letters = (letters.0.coloured(CYAN), letters.1.coloured(CYAN));
+                    procedure_name::heading(procedure).draw(canvas, pt(x, y), letters, width);
+                }
             }
             Line::Room => line_name(canvas, places, y, ROOM, (CYAN, is_lit)),
             Line::Point(point) => leg(canvas, places, y, point, (is_lit, north)),
@@ -173,8 +188,17 @@ fn leg(
     } else {
         [CYAN, WHITE]
     };
-    if let Some(ident) = &point.ident {
-        line_name(canvas, places, y, ident.as_str(), (name, is_lit));
+    if point.name.end != LegEnd::Nameless {
+        let (word, unit, role) = procedure_loading::leg(&point.name);
+        line_name(canvas, places, y, &word, (name, is_lit));
+        let behind = places.point + canvas.width(places.names, &word);
+        let [unit_style, role_style] = [(places.units, name), (places.names, value)]
+            .map(|(text, colour)| text.coloured(colour));
+        canvas.runs(
+            pt(behind, y),
+            Align::Left,
+            &[(unit_style, unit), (role_style, role)],
+        );
     }
     if point.stands == Stands::First {
         return;
@@ -187,6 +211,7 @@ fn leg(
         pt(places.course, y),
         Align::Right,
         &[
+            (style, if point.name.is_heading { "hdg " } else { "" }),
             (style, &course),
             (style, "°"),
             (unit, direction::letter(north)),

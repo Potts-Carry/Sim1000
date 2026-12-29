@@ -20,6 +20,7 @@ use super::*;
 use crate::dead_reckoning::Placed;
 use crate::flight_plan::LEGS;
 use crate::flight_plan::tests::two_points;
+use crate::minimum_altitude::{Minimum, MinimumOf};
 use crate::navigation_status::Ahead;
 use crate::plan_list::PlanList;
 use crate::setup::{NearAirports, North};
@@ -78,6 +79,8 @@ impl Tried {
             database: &*self.database,
             here: self.here,
             north: North::Magnetic,
+            minimum: &mut Minimum::default(),
+            minimum_of: &mut MinimumOf::default(),
             airports: NearAirports::default().criteria(),
         };
         act(&mut self.work, &mut around);

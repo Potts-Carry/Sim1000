@@ -10,6 +10,7 @@ use super::status_box::east_leg;
 use super::*;
 use crate::dead_reckoning::Placed;
 use crate::flight_plan::LEGS as MOST_LEGS;
+use crate::leg_name::LegEnd;
 use crate::plan_list::{Line, Point};
 use crate::plan_view::Coming;
 use crate::softkeys::levels::Look;
@@ -210,7 +211,7 @@ fn the_figures_go_with_their_lines() {
     while flight.cursor_at() != Some("P12") {
         flight.page(&[Act::LargeFms(1)]);
         for (point, beside) in flight.beside() {
-            let ident = point.ident.unwrap();
+            let ident = point.name.ident().unwrap();
             let Ok(place) = ident.as_str()[1..].parse::<f64>() else {
                 continue;
             };
@@ -252,10 +253,11 @@ fn beyond_a_gap_no_sum_is_known() {
     };
     let mut flight = Flight::new(&[&with_departure]);
     flight.page(&[Act::FlightPlan]);
-    assert_eq!(flight.tenths(), [None, Some(30), Some(60), Some(60)]);
+    let legs = [None, None, None, Some(30), Some(60), Some(60)];
+    assert_eq!(flight.tenths(), legs);
     flight.page(&[VIEW]);
     flight.page(&[SUMS]);
-    assert_eq!(flight.tenths(), [None; 4]);
+    assert_eq!(flight.tenths(), [None; 6]);
 }
 
 /// [2: FPL-231 invalid]
@@ -361,7 +363,10 @@ impl Flight {
         let plan = self.right().plan.as_ref()?;
         let line = plan.cursor?.line.checked_sub(plan.above)?;
         match plan.lines.get(line)?.as_ref()? {
-            Line::Point(point) => point.ident.as_ref().map(Ident::as_str),
+            Line::Point(point) => match &point.name.end {
+                LegEnd::Point(ident) => Some(ident.as_str()),
+                _ => None,
+            },
             _ => None,
         }
     }

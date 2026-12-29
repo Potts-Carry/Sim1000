@@ -299,7 +299,7 @@ fn whatever_is_open_on_the_other_display_gives_way_to_the_attitude_and_comes_bac
         cockpit.settle();
         let mut before = *cockpit.pages().unwrap();
         let is_same = (before.softkeys, before.window) == (closed.softkeys, closed.window)
-            && (before.direct, before.plan) == (closed.direct, closed.plan)
+            && (before.key, before.plan) == (closed.key, closed.plan)
             && (before.menu, before.setup, before.user) == (closed.menu, closed.setup, closed.user)
             && before.utility.map(|its| its.cursor) == closed.utility.map(|its| its.cursor);
         assert!(acts.is_empty() || !is_same, "{page} {acts:?}");

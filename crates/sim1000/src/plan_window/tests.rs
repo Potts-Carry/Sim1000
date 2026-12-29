@@ -55,6 +55,7 @@ fn none<const LINES: usize>(window: PlanWindow) -> PlanList<LINES> {
             ..PlanName::default()
         },
         lines: [None; LINES],
+        procedures: [None; 3],
         above: 0,
         all: 0,
         active: None,

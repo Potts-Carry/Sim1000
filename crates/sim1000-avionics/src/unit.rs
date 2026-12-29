@@ -18,18 +18,17 @@ use crate::bearings;
 use crate::crew_window::{self, Scroll};
 use crate::dead_reckoning::Placed;
 use crate::deck::{DeckError, Given};
-use crate::direct_to::DirectTo;
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_display::{FlightDisplay, HeightUnit, Window};
 use crate::glideslope;
 use crate::instruments::Instruments;
+use crate::key_window::KeyWork;
 use crate::menu::MenusError;
 use crate::navigation_source::{Course, Source};
 use crate::navigation_status::NavigationStatus;
 use crate::nearest_window::NearestAirports;
 use crate::plan_list::PlanList;
 use crate::plan_work::PlanWork;
-use crate::procedures::Procedures;
 use crate::softkeys::levels::Levels;
 use crate::softkeys::{Display, NORMAL, REVERSION, SoftkeysError};
 use crate::speed_references::References;
@@ -122,8 +121,8 @@ pub struct FlightUnit {
     alerts: Alerts,
     /// What the crew does with the flight plan. Its cursor is on for as long as its window is open.
     plan: PlanWork,
-    direct: DirectTo,
-    procedures: Procedures,
+    /// What the keys for a direct course and for procedures have opened.
+    key: KeyWork,
     nearest: NearestAirports,
     /// The frequency that the crew takes over from a window.
     taken: Option<u32>,
@@ -141,8 +140,7 @@ impl FlightUnit {
             levels: Levels::new(Display::Flight, NORMAL, now),
             alerts: Alerts::default(),
             plan: PlanWork::default(),
-            direct: DirectTo::default(),
-            procedures: Procedures::default(),
+            key: KeyWork::default(),
             nearest: NearestAirports::default(),
             taken: None,
             references: References::default(),
@@ -231,7 +229,7 @@ impl FlightUnit {
             Act::Enter | Act::Clear | Act::FlightPlan | Act::DirectTo | Act::Procedures => {
                 self.work_window(act, given, counted);
             }
-            Act::Menu if self.direct.is_open() => self.work_window(act, given, counted),
+            Act::Menu if self.key.is_open() => self.work_window(act, given, counted),
             Act::Menu => step.menus = step.menus.and(self.open_menu(counted)),
             // There is no window yet in which this would do anything.
             Act::ClearReleased => {}
@@ -311,11 +309,8 @@ impl FlightUnit {
         }
         let north = counted.setup.units.north;
         let ground = counted.plan.whereabouts(now, readings);
-        let direct = &self.direct;
-        let direct = direct.window(&counted.plan, &ground, north, is_dark(now));
-        self.shown.window = direct.map(Window::Direct).or(self.shown.window);
-        let procedures = self.procedures.window(&counted.plan);
-        self.shown.window = procedures.map(Window::Procedures).or(self.shown.window);
+        let key = self.key.shown(counted, &ground, now);
+        self.shown.window = key.map(Window::from).or(self.shown.window);
         if let Some(nearest) = self.nearest.follow(given, counted) {
             self.shown.window = Some(nearest);
         }

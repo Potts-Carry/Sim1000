@@ -306,8 +306,14 @@ impl References {
         };
         let line = match field {
             Field::Knots(line) | Field::Switch(line) => line,
-            Field::Minimum => return instruments.minimum.choose(clicks),
-            Field::MinimumFeet => return instruments.minimum.turn(clicks),
+            Field::Minimum | Field::MinimumFeet => {
+                if field == Field::Minimum {
+                    instruments.minimum.choose(clicks);
+                } else {
+                    instruments.minimum.turn(clicks);
+                }
+                return instruments.minimum_of.set(plan.approach());
+            }
             Field::MinimumCelsius => return plan.turn_temperature(clicks),
             Field::FlightId => {
                 return self.at_letters(&mut instruments.flight_id, |id| id.turn(clicks));

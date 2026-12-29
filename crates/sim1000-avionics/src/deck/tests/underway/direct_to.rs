@@ -87,7 +87,7 @@ impl Crew {
                 let unit = self.flight.deck.flight_display().unwrap().unit;
                 unit.shown().direct().copied()
             }
-            Display::MultiFunction => self.page().direct,
+            Display::MultiFunction => self.page().direct().copied(),
         }
     }
 

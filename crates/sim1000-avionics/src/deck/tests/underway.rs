@@ -18,6 +18,7 @@ mod let_go;
 mod nearest_airports;
 mod phases;
 mod plan_views;
+mod procedure_loading;
 mod procedures;
 mod qfe;
 mod reckoned;
@@ -299,7 +300,7 @@ fn the_next_leg_follows_by_itself() {
         let unit = flight.deck.flight_display().unwrap().unit;
         let lines = unit.shown().plan().unwrap().lines;
         let mut points = lines.into_iter().flatten().filter_map(|line| match line {
-            Line::Point(point) if point.stands == Stands::Active => point.ident,
+            Line::Point(point) if point.stands == Stands::Active => point.name.ident(),
             _ => None,
         });
         points.next().unwrap()

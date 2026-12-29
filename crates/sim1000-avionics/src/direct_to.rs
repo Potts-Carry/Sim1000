@@ -93,9 +93,9 @@ enum Origin {
     Plan(Option<LegId>),
 }
 
-/// What is remembered of the window while it is open.
+/// What is remembered of the window of one display while it is open.
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Open {
+pub(crate) struct DirectTo {
     cursor: Cursor,
     search: Search,
     found: Option<Found>,
@@ -106,10 +106,6 @@ struct Open {
     has_menu: bool,
 }
 
-/// The window of one display, open or not.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub(crate) struct DirectTo(Option<Open>);
-
 impl Around<'_> {
     /// The course of the great circle to the waypoint, as the window shows it.
     fn course_to(&self, found: Option<&Found>) -> Option<u16> {
@@ -119,15 +115,14 @@ impl Around<'_> {
 }
 
 impl DirectTo {
-    /// Opens it with the end of this `leg`, at which the cursor of the plan stands, or else with the waypoint of
+    /// It opens with the end of this `leg`, at which the cursor of the plan stands, or else with the waypoint of
     /// a `page`, or else with the one that is flown to. Without any of them its field is empty.
     pub(crate) fn open(
-        &mut self,
         leg: Option<LegId>,
         page: Option<Waypoint>,
         plan: &FlightPlan,
         database: &dyn NavDb,
-    ) {
+    ) -> Self {
         let of_the_plan = |to: Destination| {
             let waypoint = Waypoint::of_the_database(&to.point, database);
             (waypoint, Origin::Plan(to.leg))
@@ -138,7 +133,7 @@ impl DirectTo {
             .or_else(|| page.map(|page| (page, Origin::Chosen)))
             .or_else(|| plan.flown_to().map(of_the_plan));
         let (waypoint, origin) = start.unzip();
-        self.0 = Some(Open {
+        Self {
             cursor: Cursor::Waypoint,
             search: Search::whole(waypoint.map(|waypoint| waypoint.ident)),
             found: waypoint.map(Found::alone),
@@ -147,94 +142,79 @@ impl DirectTo {
             lists: None,
             over: None,
             has_menu: false,
-        });
-    }
-
-    pub(crate) const fn close(&mut self) {
-        self.0 = None;
-    }
-
-    pub(crate) const fn is_open(&self) -> bool {
-        self.0.is_some()
+        }
     }
 
     /// Does what this hand does in the window. Another one than those of the knob for the pages and of the keys
-    /// beside it does nothing here.
-    pub(crate) fn work(&mut self, act: Act, around: &mut Around<'_>) {
-        let Some(open) = &mut self.0 else {
-            return;
-        };
-        let stays = match act {
-            Act::LargeFms(clicks) => open.large(clicks, around),
-            Act::SmallFms(clicks) => open.small(clicks, around),
-            Act::Enter => open.enter(around),
-            Act::Clear => open.clear(),
+    /// beside it does nothing here. False: it closes.
+    pub(crate) fn work(&mut self, act: Act, around: &mut Around<'_>) -> bool {
+        match act {
+            Act::LargeFms(clicks) => self.large(clicks, around),
+            Act::SmallFms(clicks) => self.small(clicks, around),
+            Act::Enter => self.enter(around),
+            Act::Clear => self.clear(),
             // One that is open stays as it is, and what stands over the window goes. Basis: assumed.
             Act::Menu => {
-                (open.over, open.lists) = (None, None);
-                open.has_menu = true;
+                (self.over, self.lists) = (None, None);
+                self.has_menu = true;
                 true
             }
             // Without a menu there is always a cursor, which does not go. Basis: assumed, as on the flight
             // display with its other windows.
             Act::PushFms => {
-                open.has_menu = false;
+                self.has_menu = false;
                 true
             }
             _ => true,
-        };
-        if !stays {
-            self.close();
         }
     }
 
     /// The window with the aircraft where `ground` has it, with its courses from this `north`.
-    pub(crate) fn window(
+    pub(crate) fn shown(
         &self,
         plan: &FlightPlan,
         ground: &Placed<Whereabouts>,
         north: North,
         is_dark: bool,
-    ) -> Option<DirectWindow> {
-        let open = self.0.as_ref()?;
+    ) -> DirectWindow {
         let ground = ground.map(|ground| ground.seen_from(north));
-        let listed = open
+        let listed = self
             .lists
             .as_ref()
             .and_then(|lists| lists.chosen().copied());
-        let to = match &open.over {
+        let to = match &self.over {
             Some(Over::Duplicates(all)) => all.chosen().copied(),
-            _ => listed.or(open.found.map(|found| found.waypoint)),
+            _ => listed.or(self.found.map(|found| found.waypoint)),
         };
         let straight = |ground: &Whereabouts, to: LatLon| {
             Ahead::straight(to, ground.here(), ground.east.valid())
         };
         let way = |ground: &Whereabouts| to.map(|to| straight(ground, to.at));
         let course = || plan.course_into(to?.at, ground.either().at?, north);
-        let menu = open.has_menu.then(|| {
+        let menu = self.has_menu.then(|| {
             let option = MenuOption {
                 label: CANCEL,
                 is_available: plan.is_direct(),
             };
             Menu::new([option], plan.is_direct().then_some(0))
         });
-        Some(DirectWindow {
-            cursor: open.cursor,
-            is_dark: is_dark && open.is_entering(),
-            search: listed.map_or(open.search, |listed| Search::whole(Some(listed.ident))),
-            found: listed.map(Found::alone).or(open.found),
+        DirectWindow {
+            cursor: self.cursor,
+            is_dark: is_dark && self.is_entering(),
+            search: listed.map_or(self.search, |listed| Search::whole(Some(listed.ident))),
+            found: listed.map(Found::alone).or(self.found),
             way: ground.as_ref().map(way).transpose().unwrap_or_default(),
             straight: course(),
             // The one that was entered belongs to the waypoint that the window had before.
-            course: open.course.filter(|_| listed.is_none()),
-            lists: open.lists.map(|lists| lists.shown),
-            over: open.over,
+            course: self.course.filter(|_| listed.is_none()),
+            lists: self.lists.map(|lists| lists.shown),
+            over: self.over,
             menu,
-        })
+        }
     }
 }
 
-impl Open {
+impl DirectTo {
     fn is_entering(&self) -> bool {
         if self.lists.is_some() {
             return false;

@@ -4,6 +4,7 @@ use avionics_base::memory::Ident;
 use sim_glass::{Faces, Rgba8};
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
+use sim1000_avionics::leg_name::{LegEnd, LegName};
 use sim1000_avionics::plan_comment::{CommentEntry, PlanComment};
 use sim1000_avionics::plan_list::{ActiveLines, Line, ListCursor, NameCursor, Point, Stands};
 use sim1000_avionics::stored_plans::PlanName;
@@ -27,7 +28,10 @@ pub(crate) fn point(
     distance_nm: Option<f64>,
 ) -> Option<Line> {
     Some(Line::Point(Point {
-        ident: ident(name),
+        name: LegName {
+            end: ident(name).map_or(LegEnd::Nameless, LegEnd::Point),
+            ..LegName::default()
+        },
         stands,
         course,
         distance_nm: distance_nm.map(Placed::Measured),
@@ -55,11 +59,12 @@ fn like_the_figure() -> PlanList<PLAN_LINES> {
         },
         lines: [
             point("TIFTO", Stands::Behind, None, None),
-            heading("Enroute", None, None),
+            Some(Line::Enroute),
             point("TOP", Stands::Active, Some(61), Some(2.94)),
             point("ULNAZ", Stands::Ahead, Some(261), Some(12.44)),
             Some(Line::Room),
         ],
+        procedures: [None; 3],
         above: 3,
         all: 20,
         active: Some(ActiveLines {
@@ -134,6 +139,7 @@ fn a_heading_has_the_airport_and_the_runway_and_the_first_point_no_figures() {
             None,
             None,
         ],
+        procedures: [None; 3],
         above: 0,
         all: 3,
         active: None,
@@ -148,7 +154,7 @@ fn a_heading_has_the_airport_and_the_runway_and_the_first_point_no_figures() {
         "KMKC / ______",
         "Origin - KMKC - RW01",
         "RW01",
-        "Destination",
+        "Destination - ____ - RW__",
     ];
     assert_eq!(all(&seen, CYAN), cyan);
     assert_eq!(all(&seen, WHITE), ["DTK", "DIS"]);
@@ -217,6 +223,7 @@ fn the_bracket_runs_upward_when_its_start_lies_below_the_active_line() {
     let [left, width, _] = PLACES.bracket;
     let [_, half] = PLACES.head;
     let plan = PlanList {
+        procedures: [None; 3],
         above: 0,
         active: Some(ActiveLines {
             from: Some(3),
@@ -245,6 +252,7 @@ fn the_bracket_runs_upward_when_its_start_lies_below_the_active_line() {
 fn the_thumb_goes_from_the_upper_to_the_lower_end_of_the_bar() {
     let thumb = |above| {
         let plan = PlanList {
+            procedures: [None; 3],
             above,
             ..like_the_figure()
         };

@@ -199,7 +199,7 @@ fn a_direct_course_is_entered_from_the_north_that_is_set() {
     let window = |flight: &Flight, on| -> DirectWindow {
         match on {
             Display::Flight => *left(flight).direct().unwrap(),
-            Display::MultiFunction => flight.right().direct.unwrap(),
+            Display::MultiFunction => *flight.right().direct().unwrap(),
         }
     };
     for (north, straight, true_deg) in [(North::Magnetic, 10, 100.0), (North::True, 360, 60.0)] {

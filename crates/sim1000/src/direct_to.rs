@@ -19,7 +19,8 @@ pub(crate) mod tests;
 pub(crate) const TITLE: &str = "Direct To";
 
 /// The edge of a button and its ground, as the timer of the references has them.
-const EDGE: Rgba8 = Rgba8::rgb(114, 138, 150);
+/// The edge of a button.
+pub(crate) const EDGE: Rgba8 = Rgba8::rgb(114, 138, 150);
 const GROUND: Rgba8 = Rgba8::rgb(0, 0, 0);
 
 /// Where a display has what is in the window.
@@ -102,7 +103,12 @@ fn course(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWindow, north
 }
 
 /// Draws a button, whose word is dark on cyan under the cursor.
-fn button(canvas: &mut Canvas<'_>, field: Rect, letters: Text, (word, is_here): (&str, bool)) {
+pub(crate) fn button(
+    canvas: &mut Canvas<'_>,
+    field: Rect,
+    letters: Text,
+    (word, is_here): (&str, bool),
+) {
     canvas.rounded(field, 8.0, Some(GROUND), Some((1.0, EDGE)));
     let middle = field.centre();
     if is_here {

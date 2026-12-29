@@ -3,8 +3,12 @@
 //! What the crew does with the departure, the arrival and the approach of the plan.
 
 use avionics_base::legs::Path;
-use avionics_base::navdata::FixRole;
-use avionics_plan::{Direct, Here, LegId, Part, PlanCommand, PlanLeg, PlanRefusal};
+use avionics_base::memory::Ident;
+use avionics_base::navdata::{FixRole, ProcedureKind, ProcedureLeg};
+use avionics_plan::{
+    Direct, Here, LegId, LoadedProcedure, Part, PlanCommand, PlanEnd, PlanLeg, PlanRefusal,
+    ProcedureName,
+};
 
 use super::FlightPlan;
 
@@ -35,6 +39,44 @@ impl FlightPlan {
         let active = self.navigation.active_place();
         let leg = active.and_then(|place| self.navigation.plan().legs().get(place));
         leg.is_some_and(|leg| leg.part() == Part::Approach && !leg.role().is_missed())
+    }
+
+    /// Which approach it has: its airport, and what the crew calls it.
+    pub(crate) fn approach(&self) -> Option<(Ident, ProcedureName)> {
+        let approach = self.navigation.plan().procedure(ProcedureKind::Approach)?;
+        Some((approach.airport, approach.title))
+    }
+
+    /// Puts a procedure into it, where it belongs, and in the place of one of that kind. The airport at its `end`
+    /// comes with it if it is not there yet, and so does the runway from which a departure leads. With `flies` its
+    /// approach begins at once: that is done too, or nothing is.
+    pub(crate) fn load_procedure(
+        &mut self,
+        (procedure, end, legs): (LoadedProcedure, PlanEnd, &[ProcedureLeg]),
+        flies: bool,
+        here: Here,
+    ) -> Result<(), PlanRefusal> {
+        let begins_with_a_line = |leg: &ProcedureLeg| matches!(leg.leg.path(), Path::Course { .. });
+        let is_somewhere = here.at.is_some() || self.reckoned().is_some();
+        if flies && !is_somewhere && !legs.first().is_some_and(begins_with_a_line) {
+            return Err(PlanRefusal::NoPosition);
+        }
+        let own = self.navigation.plan().destination();
+        let is_there = own.is_some_and(|own| own.airport.ident == end.airport.ident);
+        let departs = procedure.kind == ProcedureKind::Departure;
+        let end = (departs || !is_there).then_some(end);
+        let flown = |plan: &Self| plan.navigation.active().map(|active| active.leg().clone());
+        let before = flown(self);
+        self.navigation.load(here, procedure, end, legs)?;
+        self.changes = self.changes.wrapping_add(1);
+        if before != flown(self) {
+            self.take_up();
+        }
+        self.settle(here.at);
+        if flies {
+            self.activate_approach(here)?;
+        }
+        Ok(())
     }
 
     /// Flies its approach from the first waypoint, straight there from where the aircraft is `here`. One that

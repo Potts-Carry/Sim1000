@@ -2,22 +2,25 @@
 // Copyright (C) 2026 Fang Luo
 //! The list of the active flight plan, of which a display shows so many lines at a time.
 //!
-//! Not here yet: procedures and airways, and altitudes. The cursor stands on no heading, and not where
-//! the plan begins and ends while it has no airport there: nothing here knows one yet.
+//! Not here yet: airways, altitudes, and the line for a point behind an approach. The cursor stands on no heading, and
+//! not where the plan begins and ends while it has no airport there: nothing here knows one yet.
 
 use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::memory::Ident;
+use avionics_base::navdata::ProcedureKind;
 use avionics_base::readings::{Bearing, Readings};
 use avionics_base::time::Time;
-use avionics_plan::{Here, Part, Progress};
+use avionics_plan::{Here, LoadedProcedure, Part, Plan, PlanLeg, Progress};
 use avionics_systems::selected::SelectedHeading;
 
 use crate::dead_reckoning::Placed;
 use crate::engine_strip::{Counted, is_dark};
-use crate::flight_plan::{FlightPlan, Navigation, Variation};
+use crate::flight_plan::{FlightPlan, LEGS, Navigation, Variation};
+use crate::leg_name::LegName;
 use crate::menu::Menu;
 use crate::plan_comment::CommentEntry;
 use crate::plan_work::{PlanWindow, PlanWork, Spot};
+use crate::procedure_loading::threshold;
 use crate::setup::North;
 use crate::stored_plans::PlanName;
 
@@ -37,8 +40,8 @@ pub enum Stands {
 /// A point of the plan with the leg that leads to it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Point {
-    /// Its name. None where the leg ends at no point.
-    pub ident: Option<Ident>,
+    /// What it is called, also where the leg ends at no point.
+    pub name: LegName,
     /// How the leg stands.
     pub stands: Stands,
     /// Its course where it begins, from the north of the display, in whole degrees from 1 to 360. That it is
@@ -51,15 +54,19 @@ pub struct Point {
 /// A line of the list.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Line {
-    /// Above the points of a part.
+    /// Where the plan begins or ends, above the point there.
     Heading {
-        /// What the part is called.
+        /// What that end is called.
         name: &'static str,
         /// The airport there.
         airport: Option<Ident>,
-        /// Its runway, where one is chosen.
+        /// Its runway as its threshold is called, where one is chosen.
         runway: Option<Ident>,
     },
+    /// Above the points that belong to no procedure.
+    Enroute,
+    /// Above the points of a procedure of this kind.
+    Procedure(ProcedureKind),
     /// Room for a point that can be entered.
     Room,
     /// A point.
@@ -78,10 +85,12 @@ pub struct ActiveLines {
 /// The part of the list that a display with room for so many `LINES` shows.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PlanList<const LINES: usize> {
-    /// What the plan is called: the active one by the airports where it begins and ends.
+    /// What the plan is called: the active one by where it begins and ends.
     pub name: PlanName,
     /// The lines from the top. Below a list that is shorter there is nothing.
     pub lines: [Option<Line>; LINES],
+    /// The departure, the arrival and the approach that are in the plan.
+    pub procedures: [Option<LoadedProcedure>; 3],
     /// How many lines are above the first of them.
     pub above: usize,
     /// How many lines the whole list has.
@@ -116,6 +125,22 @@ pub struct ListCursor {
     pub is_dark: bool,
 }
 
+/// The kinds of procedures in the order in which they are flown.
+const KINDS: [ProcedureKind; 3] = [
+    ProcedureKind::Departure,
+    ProcedureKind::Arrival,
+    ProcedureKind::Approach,
+];
+
+impl<const LINES: usize> PlanList<LINES> {
+    /// The procedure of this `kind`.
+    #[must_use]
+    pub fn procedure(&self, kind: ProcedureKind) -> Option<&LoadedProcedure> {
+        let mut all = self.procedures.iter().flatten();
+        all.find(|procedure| procedure.kind == kind)
+    }
+}
+
 /// What a line is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -125,19 +150,41 @@ enum Kind {
     Leg(usize),
 }
 
-/// The three parts that are always there. One without points has a line in which to enter one, and the
-/// middle one always has it.
-const PARTS: [Part; 3] = [Part::Origin, Part::Enroute, Part::Destination];
-
-/// Which lines there are, from the top.
+/// Which lines there are, from the top. Where it begins, the enroute part and where it ends are always there. One
+/// without points has a line in which to enter one, and the middle one always has it. A departure stands in the place
+/// of where the plan begins, and an arrival and an approach before where it ends, to which no leg leads then:
+/// 02177-03b#fig-5-69, #fig-5-71 and #fig-5-75.
 fn kinds(navigation: &Navigation) -> impl Iterator<Item = Kind> {
-    PARTS.into_iter().flat_map(|part| {
-        let places = navigation.plan().places(part);
-        let has_room = places.is_empty() || part == Part::Enroute;
-        core::iter::once(Kind::Heading(part))
-            .chain(places.map(Kind::Leg))
-            .chain(has_room.then_some(Kind::Room(part)))
-    })
+    let plan = navigation.plan();
+    let has = |kind| plan.procedure(kind).is_some();
+    let departs = has(ProcedureKind::Departure);
+    let (arrives, approaches) = (has(ProcedureKind::Arrival), has(ProcedureKind::Approach));
+    let ends_alone = !arrives && !approaches;
+    let heading = |part, is_there: bool| is_there.then_some(Kind::Heading(part)).into_iter();
+    let legs = |part| plan.places(part).map(Kind::Leg);
+    let room = |part, has_room: bool| has_room.then_some(Kind::Room(part)).into_iter();
+    let is_empty = |part| plan.places(part).is_empty();
+    let departure = heading(Part::Departure, departs)
+        .chain(heading(Part::Origin, !departs))
+        .chain(legs(Part::Origin))
+        .chain(room(Part::Origin, !departs && is_empty(Part::Origin)))
+        .chain(legs(Part::BeforeDeparture))
+        .chain(legs(Part::Departure));
+    let enroute = heading(Part::Enroute, true)
+        .chain(legs(Part::Enroute))
+        .chain(room(Part::Enroute, true));
+    let arrival = heading(Part::Arrival, arrives)
+        .chain(legs(Part::Arrival))
+        .chain(heading(Part::Destination, ends_alone))
+        .chain(legs(Part::Destination))
+        .chain(room(
+            Part::Destination,
+            ends_alone && is_empty(Part::Destination),
+        ));
+    let approach = heading(Part::Approach, approaches)
+        .chain(legs(Part::Approach))
+        .chain(heading(Part::Destination, !ends_alone));
+    departure.chain(enroute).chain(arrival).chain(approach)
 }
 
 /// The place in the plan of the leg on each line below so many others. None on a line without a leg.
@@ -165,19 +212,39 @@ pub(crate) fn spots(navigation: &Navigation) -> impl Iterator<Item = Spot> {
     kinds(navigation).filter_map(|kind| spot(navigation, kind))
 }
 
-/// The line above the points of `part`.
+/// The line above the points of `part`. Of where the plan ends it has the runway of the approach there too, as in
+/// 02177-03b#fig-5-75.
 fn heading(navigation: &Navigation, part: Part) -> Line {
+    let plan = navigation.plan();
     let (name, end) = match part {
-        Part::Origin => ("Origin", navigation.plan().origin()),
-        Part::Destination => ("Destination", navigation.plan().destination()),
-        _ => ("Enroute", None),
+        Part::Departure => return Line::Procedure(ProcedureKind::Departure),
+        Part::Arrival => return Line::Procedure(ProcedureKind::Arrival),
+        Part::Approach => return Line::Procedure(ProcedureKind::Approach),
+        Part::Origin => ("Origin", plan.origin()),
+        Part::Destination => ("Destination", plan.destination()),
+        Part::BeforeDeparture | Part::Enroute => return Line::Enroute,
     };
-    let runway = end.and_then(|end| end.runway.as_ref());
+    let approach = plan.procedure(ProcedureKind::Approach);
+    let approach = approach.filter(|_| part == Part::Destination);
+    let own = end.and_then(|end| end.runway.as_ref());
+    let runway = approach
+        .and_then(|approach| approach.runway)
+        .or(own.map(|runway| runway.ident));
     Line::Heading {
         name,
         airport: end.map(|end| end.airport.ident),
-        runway: runway.map(|runway| runway.ident),
+        runway: runway.and_then(|runway| threshold(&runway).ok()),
     }
+}
+
+/// The names of the ends of a plan: their airports, and where it ends at none its last waypoint behind the origin, as
+/// in 02177-03b#fig-5-69.
+fn ends(plan: &Plan<LEGS>) -> [Option<Ident>; 2] {
+    let own = [plan.origin(), plan.destination()];
+    let [from, to] = own.map(|end| end.map(|end| end.airport.ident));
+    let behind = plan.legs().iter().filter(|leg| leg.part() != Part::Origin);
+    let last = behind.filter_map(PlanLeg::point).next_back();
+    [from, to.or(last.map(|point| point.ident))]
 }
 
 /// A true course as one from magnetic north, which lies `east_deg` to the east of true north.
@@ -247,8 +314,11 @@ impl<const LINES: usize> PlanList<LINES> {
         let line = kinds(navigation).position(is_there);
         let cursor = line.map(|line| ListCursor { line, is_dark });
         let above = line.map_or(above, |line| {
-            let least = line.saturating_add(1).saturating_sub(LINES);
-            above.max(least).min(line)
+            // With the last line on which it can stand those below come too, as nothing else would show them.
+            let mut below = kinds(navigation).skip(line.saturating_add(1));
+            let is_last = !below.any(|kind| spot(navigation, kind).is_some());
+            let lowest = if is_last { all } else { line.saturating_add(1) };
+            above.max(lowest.saturating_sub(LINES)).min(line)
         });
 
         let mut lines = [None; LINES];
@@ -259,13 +329,13 @@ impl<const LINES: usize> PlanList<LINES> {
                 Kind::Leg(place) => Line::Point(point(navigation, place, here, variation)),
             });
         }
-        let ends = [plan.origin(), plan.destination()];
         Self {
             name: PlanName {
                 comment,
-                ends: ends.map(|end| end.map(|end| end.airport.ident)),
+                ends: ends(plan),
             },
             lines,
+            procedures: KINDS.map(|kind| plan.procedure(kind).copied()),
             above,
             all,
             active,
@@ -318,16 +388,15 @@ fn point(navigation: &Navigation, place: usize, here: Placed<Here>, variation: V
             (course, left.transpose())
         }
         Stands::Ahead => {
-            let before = place
-                .checked_sub(1)
-                .and_then(|place| plan.legs().get(place));
-            let from = before.and_then(|leg| leg.known_end());
+            // From an altitude, or where the crew ends a leg, the aircraft goes on from somewhere near.
+            let before = plan.legs().iter().take(place).rev();
+            let from = before.filter_map(PlanLeg::known_end).next();
             let long = figures.nm.map(Placed::Measured);
             (course_from(from, figures.course_deg), long)
         }
     };
     Point {
-        ident: leg.and_then(|leg| leg.ends_at()).map(|point| point.ident),
+        name: leg.map(LegName::of).unwrap_or_default(),
         stands,
         course,
         distance_nm,

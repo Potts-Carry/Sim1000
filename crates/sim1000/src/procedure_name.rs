@@ -32,6 +32,34 @@ pub(crate) fn whole(procedure: &LoadedProcedure) -> Name {
     ])
 }
 
+/// A procedure as the line above its points names it: 02177-03b#fig-5-69, #fig-5-71 and #fig-5-75. An arrival for every
+/// runway does not say so there. The original has a longer dash, which the letters here do not have.
+pub(crate) fn heading(procedure: &LoadedProcedure) -> Name {
+    let Name([mut before, middle, behind]) = whole(procedure);
+    match procedure.kind {
+        ProcedureKind::Departure => before.insert_str(0, "Departure - "),
+        ProcedureKind::Arrival => {
+            before.insert_str(0, "Arrival - ");
+            if procedure.runway.is_none() {
+                let long = before.strip_suffix(".ALL").map_or(before.len(), str::len);
+                before.truncate(long);
+            }
+        }
+        ProcedureKind::Approach => {}
+    }
+    Name([before, middle, behind])
+}
+
+/// A name of which all letters have one size.
+pub(crate) fn plain(name: &str) -> Name {
+    Name([name.to_owned(), String::new(), String::new()])
+}
+
+/// A name in its three parts, of which the second one has small letters.
+pub(crate) const fn in_parts(parts: [String; 3]) -> Name {
+    Name(parts)
+}
+
 /// The runway of a departure or of an arrival. None: it is for every one.
 pub(crate) fn runway(ident: Option<&str>) -> String {
     ident.map_or_else(

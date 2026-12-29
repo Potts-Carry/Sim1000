@@ -199,6 +199,16 @@ impl FlightPlan {
         Some(self.entered.at(self.destination()?))
     }
 
+    /// The temperature that the crew has entered, whichever airport it is for.
+    pub(crate) const fn temperature(&self) -> EnteredTemperature {
+        self.entered
+    }
+
+    /// Goes by the `temperature` that the crew has entered on another page.
+    pub(crate) const fn set_temperature(&mut self, temperature: EnteredTemperature) {
+        self.entered = temperature;
+    }
+
     /// Makes the air at its end so many degrees warmer. Without an airport there nothing can be entered.
     pub(crate) fn turn_temperature(&mut self, clicks: i8) {
         let mut entered = self.entered;

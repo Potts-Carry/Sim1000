@@ -9,6 +9,7 @@ mod direct_to;
 pub(crate) mod engine_strip;
 mod flight_plan;
 pub(crate) mod load_window;
+mod loading_page;
 pub(crate) mod menu;
 mod named_box;
 mod nearest_page;
@@ -25,9 +26,12 @@ mod window;
 
 use sim_glass::{Canvas, CanvasBuffers, Faces, LayerId, Rect, UnitFrame};
 use sim1000_avionics::dead_reckoning::Placed;
+use sim1000_avionics::key_window::KeyWindow;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_work::{PlanFault, PlanWindow};
+use sim1000_avionics::procedure_loading::LoadingPage;
+use sim1000_avionics::setup::North;
 use sim1000_avionics::setup_page::SetupPage;
 use sim1000_avionics::waypoint::Duplicates;
 
@@ -69,7 +73,12 @@ impl MultiFunctionFace {
             &shown.softkeys,
         )?;
         let edges = [ground, title, navigation, talking, softkeys, engine];
-        let over = [page(buffers, shown)?, windows(buffers, shown)?];
+        let over = match &shown.key {
+            Some(KeyWindow::Loading(page)) => {
+                [loading(buffers, page, shown.units.north)?, Vec::new()]
+            }
+            _ => [page(buffers, shown)?, windows(buffers, shown)?],
+        };
         let over = over.into_iter().flatten();
         Ok(frame(edges.into_iter().chain(over)))
     }
@@ -151,6 +160,24 @@ fn page(
     Ok(scenes)
 }
 
+/// The page on which a procedure is chosen, which hides the one that is open, and its menu.
+fn loading(
+    buffers: &mut CanvasBuffers,
+    page: &LoadingPage,
+    north: North,
+) -> Result<Vec<Vec<u8>>, FaceError> {
+    let mut scenes = Vec::new();
+    add(&mut scenes, buffers, loading_page::field(page), |canvas| {
+        loading_page::draw(canvas, page, north);
+    })?;
+    if let Some(open) = &page.menu() {
+        add(&mut scenes, buffers, menu::field(open), |canvas| {
+            menu::draw(canvas, open);
+        })?;
+    }
+    Ok(scenes)
+}
+
 /// The windows over the page, the upper ones behind the others.
 fn windows(
     buffers: &mut CanvasBuffers,
@@ -202,15 +229,18 @@ fn windows(
             },
         )?;
     }
-    if let Some(window) = &shown.direct {
-        add(&mut scenes, buffers, direct_to::field(window), |canvas| {
-            direct_to::draw(canvas, window, units);
-        })?;
-    }
-    if let Some(window) = &shown.procedures {
-        add(&mut scenes, buffers, procedures::field(window), |canvas| {
-            procedures::draw(canvas, window);
-        })?;
+    match &shown.key {
+        Some(KeyWindow::Direct(window)) => {
+            add(&mut scenes, buffers, direct_to::field(window), |canvas| {
+                direct_to::draw(canvas, window, units);
+            })?;
+        }
+        Some(KeyWindow::Procedures(window)) => {
+            add(&mut scenes, buffers, procedures::field(window), |canvas| {
+                procedures::draw(canvas, window);
+            })?;
+        }
+        Some(KeyWindow::Loading(_)) | None => {}
     }
     if let Some(names) = &shown.window {
         add(&mut scenes, buffers, window::field(names), |canvas| {

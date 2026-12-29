@@ -3,6 +3,7 @@
 use avionics_base::memory::{Ident, Name};
 use avionics_base::navdata::{ApproachGuidance, ProcedureKind};
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
+use sim1000_avionics::key_window::KeyWindow;
 use sim1000_avionics::menu::{Menu, MenuOption};
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::plan_work::PlanFault;
@@ -61,7 +62,7 @@ pub(crate) fn both(window: ProceduresWindow) -> [Vec<Seen>; 2] {
         ..FlightDisplay::default()
     };
     let multi_function = MultiFunctionDisplay {
-        procedures: Some(window),
+        key: Some(KeyWindow::Procedures(window)),
         ..MultiFunctionDisplay::default()
     };
     let without = right(&MultiFunctionDisplay::default()).len();

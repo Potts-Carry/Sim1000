@@ -12,7 +12,7 @@ impl Crew {
         Some((self.flight.goal(), active.direct().is_some(), from))
     }
 
-    fn fly(&mut self, ident: &str) {
+    pub(in super::super) fn fly(&mut self, ident: &str) {
         let legs = self.flight.deck.navigation().plan().legs();
         let is_it = |leg: &&PlanLeg| leg.point().is_some_and(|point| *point.ident == *ident);
         let id = legs.iter().find(is_it).unwrap().id();
@@ -130,7 +130,7 @@ fn an_approach_that_has_gone_is_not_flown() {
         plan.carry_out(&part, Here::default()).unwrap();
         crew.work(&[Act::Enter]);
         assert_eq!(crew.over(), None);
-        assert_eq!(crew.highlighted(), None);
+        assert_eq!(crew.highlighted(), Some("Select Approach"));
         assert_eq!(crew.flown(), Some(("ONE", false, from("AAAA"))));
     }
 }

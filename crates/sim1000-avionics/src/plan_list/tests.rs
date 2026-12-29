@@ -58,9 +58,11 @@ fn read<const LINES: usize>(list: &PlanList<LINES>) -> Vec<String> {
                 format!("{all} {}", one.as_str())
             })
         }
+        Line::Enroute => String::from("Enroute"),
+        Line::Procedure(kind) => format!("{kind:?}"),
         Line::Room => String::from("room"),
         Line::Point(point) => {
-            let ident = point.ident.unwrap();
+            let ident = point.name.ident().unwrap();
             let miles = point.distance_nm.and_then(Placed::measured);
             let miles = miles.map_or(0.0, f64::round);
             format!(

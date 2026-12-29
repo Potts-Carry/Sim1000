@@ -7,6 +7,7 @@ use avionics_base::readings::Bearing;
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::direct_to::{CANCEL, CourseEntry, Over};
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
+use sim1000_avionics::key_window::KeyWindow;
 use sim1000_avionics::menu::{Menu, MenuOption};
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::navigation_status::Ahead;
@@ -72,7 +73,7 @@ pub(crate) fn both_from(window: DirectWindow, north: North) -> [Vec<Seen>; 2] {
         ..FlightDisplay::default()
     };
     let multi_function = MultiFunctionDisplay {
-        direct: Some(window),
+        key: Some(KeyWindow::Direct(window)),
         units,
         ..MultiFunctionDisplay::default()
     };

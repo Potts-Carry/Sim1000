@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 //! The minimum altitude of an approach, which the crew sets, and how the aircraft stands to it.
-//!
-//! Not here yet: the activation of another approach, which sets it back.
 
 use crate::temperature_compensation::DestinationAir;
+
+mod approach;
+
+pub(crate) use approach::{Approach, MinimumOf};
 
 /// The highest that can be set, in feet. The lowest is zero.
 const HIGHEST: u16 = 16_000;
@@ -159,7 +161,23 @@ impl Minimum {
         let to = place
             .unwrap_or_default()
             .saturating_add_signed(clicks.into());
-        let kind = KINDS.get(to).copied().unwrap_or(Kind::Compensated);
+        self.become_of(KINDS.get(to).copied().unwrap_or(Kind::Compensated));
+    }
+
+    /// Sets it so many clicks higher.
+    pub(crate) fn turn(&mut self, clicks: i8) {
+        let more = i32::from(clicks).saturating_mul(STEP);
+        let to = i32::from(self.feet).saturating_add(more);
+        self.lie_at(u16::try_from(to.max(0)).unwrap_or(HIGHEST).min(HIGHEST));
+    }
+
+    /// Takes over what the crew has `set` elsewhere, as if it had been set here.
+    pub(crate) fn take(&mut self, set: &Self) {
+        self.become_of(set.kind);
+        self.lie_at(set.feet);
+    }
+
+    fn become_of(&mut self, kind: Kind) {
         if self.kind != kind {
             let voice = match self.voice.said() {
                 // Below one that is only now switched on the aircraft did not come down to it.
@@ -176,11 +194,7 @@ impl Minimum {
         }
     }
 
-    /// Sets it so many clicks higher.
-    pub(crate) fn turn(&mut self, clicks: i8) {
-        let more = i32::from(clicks).saturating_mul(STEP);
-        let to = i32::from(self.feet).saturating_add(more);
-        let feet = u16::try_from(to.max(0)).unwrap_or(HIGHEST).min(HIGHEST);
+    fn lie_at(&mut self, feet: u16) {
         if self.feet != feet {
             *self = Self {
                 kind: self.kind,

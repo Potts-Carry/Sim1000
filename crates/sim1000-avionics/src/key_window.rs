@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The window for a direct course and what there is for procedures. Each comes with a key of its own over whatever
+//! page is open, and in the place of the other.
+
+use avionics_base::navdata::{NavDb, ProcedureKind};
+use avionics_base::time::Time;
+use avionics_plan::LegId;
+
+use crate::around::Around;
+use crate::dead_reckoning::Placed;
+use crate::direct_to::{DirectTo, DirectWindow};
+use crate::engine_strip::{Counted, is_dark};
+use crate::flight_display::Window;
+use crate::flight_plan::FlightPlan;
+use crate::flight_plan::reckoned::Whereabouts;
+use crate::procedure_loading::{Loading, LoadingPage};
+use crate::procedures::{Procedures, ProceduresWindow};
+use crate::unit::Act;
+use crate::waypoint::Waypoint;
+
+/// What such a key has opened, as it is shown.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "nothing here allocates, and there is one at a time"
+)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum KeyWindow {
+    /// The window in which a waypoint is chosen to fly to direct.
+    Direct(DirectWindow),
+    /// The window with what can be done with procedures.
+    Procedures(ProceduresWindow),
+    /// The page on which a departure, an arrival or an approach is chosen, in the place of the page that is open.
+    Loading(LoadingPage),
+}
+
+impl From<KeyWindow> for Window {
+    fn from(window: KeyWindow) -> Self {
+        match window {
+            KeyWindow::Direct(window) => Self::Direct(window),
+            KeyWindow::Procedures(window) => Self::Procedures(window),
+            KeyWindow::Loading(page) => Self::Loading(page),
+        }
+    }
+}
+
+/// What is remembered of it on one display.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "nothing here allocates, and there is one at a time"
+)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(crate) enum KeyWork {
+    /// Neither key has opened anything.
+    #[default]
+    Closed,
+    Direct(DirectTo),
+    Procedures(Procedures),
+}
+
+impl KeyWork {
+    /// Opens the window for a direct course, as [`DirectTo::open`] says.
+    pub(crate) fn open_direct(
+        &mut self,
+        leg: Option<LegId>,
+        page: Option<Waypoint>,
+        plan: &FlightPlan,
+        database: &dyn NavDb,
+    ) {
+        *self = Self::Direct(DirectTo::open(leg, page, plan, database));
+    }
+
+    /// Opens the window with what can be done with the procedures of the `plan`.
+    pub(crate) fn open_procedures(&mut self, plan: &FlightPlan) {
+        *self = Self::Procedures(Procedures::window(plan));
+    }
+
+    /// Opens the page for a procedure of this kind.
+    pub(crate) fn open_loading(
+        &mut self,
+        kind: ProcedureKind,
+        plan: &FlightPlan,
+        database: &dyn NavDb,
+    ) {
+        *self = Self::Procedures(Procedures::loading(kind, plan, database));
+    }
+
+    pub(crate) fn close(&mut self) {
+        *self = Self::Closed;
+    }
+
+    pub(crate) const fn is_open(&self) -> bool {
+        !matches!(self, Self::Closed)
+    }
+
+    pub(crate) const fn is_direct(&self) -> bool {
+        matches!(self, Self::Direct(_))
+    }
+
+    pub(crate) const fn has_procedures(&self) -> bool {
+        matches!(self, Self::Procedures(_))
+    }
+
+    /// The page on which a procedure is chosen, if that is open.
+    pub(crate) const fn page(&self) -> Option<&Loading> {
+        match self {
+            Self::Procedures(Procedures::Loading(page)) => Some(page),
+            Self::Procedures(Procedures::Window(_)) | Self::Closed | Self::Direct(_) => None,
+        }
+    }
+
+    /// Does what this hand does there. True: a procedure has come into the plan, which the display shows from now on.
+    pub(crate) fn work(&mut self, act: Act, around: &mut Around<'_>) -> bool {
+        let goes = match self {
+            Self::Closed => return false,
+            Self::Direct(direct) => {
+                if direct.work(act, around) {
+                    Goes::On
+                } else {
+                    Goes::Back
+                }
+            }
+            Self::Procedures(procedures) => procedures.work(act, around),
+        };
+        if goes != Goes::On {
+            self.close();
+        }
+        goes == Goes::Loaded
+    }
+
+    /// What is open, with the aircraft where `ground` has it.
+    pub(crate) fn shown(
+        &mut self,
+        counted: &Counted,
+        ground: &Placed<Whereabouts>,
+        now: Time,
+    ) -> Option<KeyWindow> {
+        let north = counted.setup.units.north;
+        Some(match self {
+            Self::Closed => return None,
+            Self::Direct(direct) => {
+                KeyWindow::Direct(direct.shown(&counted.plan, ground, north, is_dark(now)))
+            }
+            Self::Procedures(Procedures::Window(open)) => {
+                open.notice(&counted.plan);
+                KeyWindow::Procedures(open.shown(&counted.plan))
+            }
+            Self::Procedures(Procedures::Loading(page)) => {
+                KeyWindow::Loading(counted.loading_page(page, now))
+            }
+        })
+    }
+}
+
+/// How it goes on when a hand has done something there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Goes {
+    /// It stays open.
+    On,
+    /// With what was there before it.
+    Back,
+    /// With the flight plan, into which a procedure has come.
+    Loaded,
+}

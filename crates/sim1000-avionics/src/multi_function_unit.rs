@@ -14,8 +14,8 @@ use avionics_base::time::Time;
 use crate::catalogue_page;
 use crate::data_bar::Sources;
 use crate::deck::{DeckError, Given};
-use crate::direct_to::DirectTo;
 use crate::engine_strip::{Counted, is_dark};
+use crate::key_window::KeyWork;
 use crate::load_frequency::{LoadWindow, Place};
 use crate::multi_function_display::MultiFunctionDisplay;
 use crate::nearest_page;
@@ -23,7 +23,6 @@ use crate::pages::{Group, Title};
 use crate::plan_list::PlanList;
 use crate::plan_view::PlanView;
 use crate::plan_work::{ACTIVE_PLAN, PlanWork};
-use crate::procedures::Procedures;
 use crate::setup_page::{self, Moment, Part};
 use crate::softkeys::Display;
 use crate::softkeys::levels::Levels;
@@ -78,10 +77,8 @@ pub struct MultiFunctionUnit {
     view: PlanView,
     /// What it does on the page with the stored ones.
     catalogue: catalogue_page::Work,
-    /// The window for a direct course, over whichever page is open.
-    direct: DirectTo,
-    /// The window with what can be done with procedures, over it too.
-    procedures: Procedures,
+    /// What the keys for a direct course and for procedures have opened, over whichever page is open.
+    key: KeyWork,
     /// The frequency that the crew has just loaded, and into which field, until the deck takes it.
     loaded: Option<(LoadWindow, Place)>,
     /// The page from which the crew came to those of the flight plan.
@@ -107,8 +104,7 @@ impl MultiFunctionUnit {
             plan: PlanWork::default(),
             view: PlanView::default(),
             catalogue: catalogue_page::Work::default(),
-            direct: DirectTo::default(),
-            procedures: Procedures::default(),
+            key: KeyWork::default(),
             loaded: None,
             before_plan: None,
         }
@@ -174,7 +170,7 @@ impl MultiFunctionUnit {
             self.plan.notice(&counted.plan);
         }
         if self.work_load(act, now)
-            || self.work_procedures(act, given, counted)
+            || self.work_procedures(act, given, counted)?
             || self.work_direct(act, given, counted, stored.as_deref_mut())
         {
             return Ok(());
@@ -308,8 +304,7 @@ impl MultiFunctionUnit {
         self.shown.menu = None;
         self.turned = None;
         self.shown.load = None;
-        self.direct.close();
-        self.procedures.close();
+        self.key.close();
         self.open(self.first(group)?, now)
     }
 
@@ -355,9 +350,7 @@ impl MultiFunctionUnit {
         let list = list.filter(|_| self.shown.page == ACTIVE_PLAN);
         self.shown.plan_columns = list.and_then(|list| self.view.show(list, &sources));
         let ground = counted.plan.whereabouts(now, readings);
-        let direct = &self.direct;
-        self.shown.direct = direct.window(&counted.plan, &ground, north, is_dark(now));
-        self.shown.procedures = self.procedures.window(&counted.plan);
+        self.shown.key = self.key.shown(counted, &ground, now);
     }
 
     /// Whether the crew has asked for the tone of the alerts in the last step.

@@ -63,7 +63,7 @@ fn the_window_for_a_direct_course_goes_by_the_reckoned_place() {
             }
             Display::MultiFunction => {
                 let unit = trip.deck.multi_function_display().unwrap().unit;
-                unit.shown().direct
+                unit.shown().direct().copied()
             }
         };
         let window = window.unwrap();

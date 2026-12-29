@@ -62,3 +62,24 @@ fn an_approach_says_whether_and_how_satellites_guide_on_it() {
         assert_eq!(whole(&procedure), Name(name.map(str::to_owned)));
     }
 }
+
+/// 02177-03b#fig-5-69, #fig-5-71 and #fig-5-75.
+#[test]
+fn above_its_points_a_procedure_says_what_it_is() {
+    use ProcedureKind::{Approach, Arrival, Departure};
+    let words = |kind, runway: Option<&str>| {
+        let mut procedure = procedure(kind, "MADE4");
+        procedure.runway = runway.and_then(|runway| Ident::new(runway).ok());
+        heading(&procedure).words()
+    };
+    assert_eq!(
+        words(Departure, Some("01")),
+        "Departure - KAAA-RW01.MADE4.AROUN"
+    );
+    assert_eq!(
+        words(Arrival, Some("01")),
+        "Arrival - KAAA-AROUN.MADE4.RW01"
+    );
+    assert_eq!(words(Arrival, None), "Arrival - KAAA-AROUN.MADE4");
+    assert_eq!(words(Approach, Some("01")), "KAAA-MADE4");
+}

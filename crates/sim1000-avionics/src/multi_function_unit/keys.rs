@@ -77,7 +77,7 @@ impl MultiFunctionUnit {
 
     /// What the key for a leg asks: whether to fly the one at the cursor. None where the plan does not allow that.
     fn activation(&self, navigation: &Navigation) -> Option<PlanOption> {
-        let is_free = self.shown.page == ACTIVE_PLAN && !self.direct.is_open();
+        let is_free = self.shown.page == ACTIVE_PLAN && !self.key.is_direct();
         let spot = self.plan.spot(navigation).filter(|_| is_free);
         PlanOption::of(ACTIVATE, spot).filter(|option| option.is_available(navigation, false))
     }
@@ -85,7 +85,7 @@ impl MultiFunctionUnit {
     /// Whether the softkeys are for the page with the stored plans. None of them does what needs the aircraft on
     /// the ground.
     fn is_catalogue(&self) -> bool {
-        self.shown.page == CATALOGUE && !self.direct.is_open()
+        self.shown.page == CATALOGUE && !self.key.is_direct()
     }
 
     /// How a key stands, with what is counted.

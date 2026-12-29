@@ -10,6 +10,7 @@ use std::time::Duration;
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::data_bar::{Datum, Says};
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
+use sim1000_avionics::procedure_loading;
 use sim1000_avionics::setup::Units;
 
 use crate::bar::{self, FOOT};
@@ -49,9 +50,13 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &MultiFunctionDisplay) {
         canvas.runs(pt(left + FIGURES_FROM, Y), Align::Left, &runs);
         left += PITCH;
     }
-    if !shown.title.is_empty() {
+    let loading = shown.loading();
+    if !shown.title.is_empty() || loading.is_some() {
         // The original has a longer dash, which the letters here do not have.
-        let title = format!("{} - {}", shown.group.name(), shown.title);
+        let title = loading.map_or_else(
+            || format!("{} - {}", shown.group.name(), shown.title),
+            |page| procedure_loading::title(page.kind).to_owned(),
+        );
         let at = pt(FIELD.centre().x, TITLE_Y);
         canvas.text_within(at, TITLE, FIELD.w - 20.0, &title);
     }
