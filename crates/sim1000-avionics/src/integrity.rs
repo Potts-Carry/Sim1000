@@ -2,12 +2,15 @@
 // Copyright (C) 2026 Fang Luo
 //! Whether the navigation by satellite can be relied on.
 //!
-//! Not here yet: a position that is there and yet not sure enough for the phase of the flight. No sensor
-//! tells how sure it is.
+//! Not here yet: that one phase of the flight wants a surer position than another. A receiver tells only
+//! whether it vouches for its own.
 
 use core::time::Duration;
 
+use avionics_base::readings::{Position, Readings, UnitKind};
 use avionics_base::time::Time;
+
+use crate::unit::told;
 
 /// For so long it is said that the position is there again.
 const RESTORED: Duration = Duration::from_secs(5);
@@ -18,14 +21,20 @@ pub enum Integrity {
     /// Nothing: it can be relied on.
     #[default]
     Normal,
-    /// There is none.
+    /// There is none, or its receiver does not vouch for it.
     Lost,
     /// It has just come back.
     Restored,
 }
 
-/// Watches whether there is a position. After the power comes on there is none at first, and the first one
-/// counts as one that came back. Basis: assumed.
+/// Whether the navigation can go by this position: there is one, and its receiver does not say that it does not
+/// vouch for it. One that says nothing of that is believed. Basis of the last: assumed, requirement PFD-291.
+pub(crate) fn is_sure(position: &Position) -> bool {
+    position.place().is_some() && position.is_vouched_for.known() != Some(false)
+}
+
+/// Watches whether there is a position that is sure. After the power comes on there is none at first, and the
+/// first one counts as one that came back. Basis: assumed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Watch {
     #[default]
@@ -39,8 +48,9 @@ pub(crate) enum Watch {
 
 impl Watch {
     /// Goes on to `now`, and tells what there is to say.
-    pub(crate) fn step(&mut self, now: Time, has_position: bool) -> Integrity {
-        if !has_position {
+    pub(crate) fn step(&mut self, now: Time, readings: &Readings<'_>) -> Integrity {
+        let position = told(readings.position, UnitKind::SatelliteReceiver, 1, now);
+        if !is_sure(&position) {
             *self = Self::Without;
             return Integrity::Lost;
         }

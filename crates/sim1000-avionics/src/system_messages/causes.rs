@@ -11,8 +11,10 @@ use avionics_base::readings::{
 };
 use avionics_base::time::Time;
 
-use super::{About, Localizer, Notice, SystemMessages};
+use super::{About, Localizer, SystemMessages};
 use crate::engine_strip::is_silent as interface_is_silent;
+use crate::integrity;
+use crate::messages::Notice;
 use crate::navigation_source::{heard, radio};
 use crate::radios::Which;
 use crate::reach;
@@ -25,6 +27,9 @@ const SETTLED: Duration = Duration::from_secs(3);
 const TALKS: Duration = Duration::from_secs(35);
 /// A selected course may differ by so many degrees from that of the localizer: requirement ANN-083.
 const OFF_DEG: f64 = 10.0;
+/// A localizer that is named with whole degrees has another course once that is so many of them away. One that
+/// lies between two would else be another one with each step. Basis: assumed, requirement ANN-343.
+const SAME_DEG: f64 = 1.0;
 
 /// Where there is no heading: beyond this latitude, north or south, between these longitudes.
 /// Requirement ANN-342.
@@ -196,11 +201,13 @@ impl<'a> Heard<'a> {
             About::ReceiverFailed => self.receiver_failed(),
             About::PoorCoverage => self.has_no_position() && !self.receiver_failed(),
             About::NotSure => {
-                let has_place = self.position.place().is_some();
-                has_place && self.position.is_vouched_for.known() == Some(false)
+                self.position.place().is_some() && !integrity::is_sure(&self.position)
             }
             About::CheckCourse(which) => self.localizer(which).is_some(),
-            About::Glideslope(which) => is_told_failed(self.signal(which).hears_slope.state()),
+            // Of a radio that is silent nothing is heard, so that this is what it says itself.
+            About::Glideslope(which) => {
+                matches!(self.signal(which).hears_slope.state(), State::Failed(_))
+            }
             About::RadioSilent(which) => {
                 is_silent(radio(self.readings, which, self.now).active.state())
             }
@@ -214,6 +221,14 @@ impl<'a> Heard<'a> {
             About::TransponderTests => is_on(self.transponder.testing),
             About::PathFailed => self.has_silent_unit(),
         }
+    }
+}
+
+impl Localizer {
+    /// Whether it is the one that is `heard` now.
+    fn is_still(self, heard: Self) -> bool {
+        let away = wrap_180(f64::from(self.course) - f64::from(heard.course));
+        self.letters == heard.letters && away.abs() <= SAME_DEG
     }
 }
 
@@ -245,7 +260,7 @@ impl SystemMessages {
             let had_come = has_held(*held);
             *held = holds.then(|| held.map_or(Duration::ZERO, |held| held.saturating_add(passed)));
             let has_come = !had_come && has_held(*held);
-            *notice = Notice::after(*notice, about, [holds, has_come]);
+            *notice = about.after(*notice, [holds, has_come]);
             let (which, named) = match about {
                 About::CheckCourse(Which::First) => (Which::First, &mut *first),
                 About::CheckCourse(Which::Second) => (Which::Second, &mut *second),
@@ -255,8 +270,8 @@ impl SystemMessages {
                 continue;
             };
             // Of another station than before the crew has not read.
-            let before = named.replace(localizer);
-            if before.is_some_and(|before| before != localizer) {
+            if !named.is_some_and(|named| named.is_still(localizer)) {
+                *named = Some(localizer);
                 *notice = notice.map(|_| Notice::Waits);
             }
         }

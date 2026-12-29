@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-use core::iter::repeat_n;
 use core::time::Duration;
 
 use avionics_base::memory::Ident;
@@ -17,7 +16,7 @@ use sim1000_avionics::deck::{Deck, Hand};
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::messages::{Came, MOST};
 use sim1000_avionics::softkeys::Display;
-use sim1000_avionics::system_messages::{About, SystemMessage};
+use sim1000_avionics::system_messages::{About, Localizer, SystemMessage};
 use sim1000_avionics::unit::Act;
 use sim1000_avionics::utility::Words;
 
@@ -40,7 +39,11 @@ fn with(all: &[Came], selected: usize) -> Vec<Seen> {
     for (place, came) in messages.iter_mut().zip(all) {
         *place = Some(*came);
     }
-    let window = AlertsWindow { messages, selected };
+    let window = AlertsWindow {
+        messages,
+        above: selected.saturating_sub(LINES - 1),
+        selected,
+    };
     let display = FlightDisplay {
         window: Some(Window::Alerts(window)),
         ..FlightDisplay::default()
@@ -74,14 +77,11 @@ fn a_message_has_a_head_and_that_of_the_selected_one_is_black_on_white() {
 fn the_message_of_the_timer_says_what_the_guide_has() {
     let mut rows = alerts().unwrap().map(Result::unwrap);
     let row = rows.find(|alert| alert.row == "ANN-279").unwrap();
-    let all = [1, 2, 3, 4].map(|number| crew(number, "CALL"));
-    let seen = with(&[&all[..], &[Came::TimerExpired]].concat(), 0);
+    let seen = with(&[crew(4, "CALL"), Came::TimerExpired], 0);
     let seen = texts(&seen, WHITE);
     let at = |word: &str| seen.iter().find(|(is, _)| is == word).unwrap().1;
-    // Under four of the crew it is still inside the window.
     let [left, y] = at(row.text);
-    assert_eq!([left, y], [LEFT, FIRST + 4.0 * PITCH]);
-    assert!(y + SELECTED / 2.0 < FIELD.y + FIELD.h - EDGE_WIDTH);
+    assert_eq!([left, y], [LEFT, FIRST + PITCH]);
     let [after, beside] = at(&format!("  - {}", row.detail.unwrap()));
     assert!(after > left && beside == y);
 }
@@ -93,46 +93,97 @@ const fn system(about: About) -> Came {
     })
 }
 
+/// Three of them, of which the first has one row and the others two, as in the figure.
+///
+/// [2: ANN-026]
 #[test]
-fn a_long_message_goes_on_in_a_second_row() {
-    let seen = with(&[system(About::NotSure), system(About::PathFailed)], 1);
-    let white = texts(&seen, WHITE);
-    let [head, first, second, below, ..] = &white[..] else {
-        panic!("{white:?}");
+fn every_message_has_the_room_of_two_rows_and_a_line_below_it() {
+    let all = [About::Transponder, About::NotSure, About::PathFailed].map(system);
+    let seen = with(&all, 2);
+    let heads = [
+        (WHITE, "XPDR1 FAIL"),
+        (WHITE, "LOI"),
+        (BLACK, "FAILED PATH"),
+    ];
+    for (place, (colour, head)) in heads.into_iter().enumerate() {
+        let mut texts = texts(&seen, colour).into_iter();
+        let (_, at) = texts.find(|(word, _)| word == head).unwrap();
+        assert_eq!(at, [LEFT, PITCH.mul_add(place as f32, FIRST)]);
+    }
+    let rest = "with other NAVS.";
+    let mut rows = texts(&seen, WHITE).into_iter();
+    let (_, at) = rows.find(|(word, _)| word == rest).unwrap();
+    assert_eq!(at, [LEFT, FIRST + PITCH + ROW]);
+    let below = |seen: &[Seen]| -> Vec<_> {
+        let lines = areas(seen, BELOW).into_iter();
+        lines.map(|line| (line[0], line[2])).collect()
     };
-    assert_eq!((head.0.as_str(), head.1), ("LOI", [LEFT, FIRST]));
-    assert_eq!(first.1[1], FIRST);
-    assert_eq!(second.1, [LEFT, FIRST + ROW]);
-    assert_eq!(below.1[1], FIRST + ROW + PITCH);
+    // As far under the edge of the window as in the figure.
+    let [first, second, third] = [571.0, 634.0, 697.0].map(|y| ([728.0, y], [1010.0, y + 1.0]));
+    assert_eq!(below(&seen), [first, second, third]);
+    // One of the scheduler has one while another follows.
+    let [call, tanks] = [crew(1, "CALL HOME"), crew(2, "SWITCH TANKS")];
+    assert_eq!(below(&with(&[call], 0)), []);
+    assert_eq!(below(&with(&[all[0], call, tanks], 0)), [first, second]);
+    assert_eq!(
+        below(&with(&[call, Came::TimerExpired], 0)),
+        [first, second]
+    );
+}
+
+/// Each message there can be, with the longest words. None is set closer than to nine tenths of its width.
+#[test]
+fn every_message_has_room_in_two_rows() {
+    use sim1000_avionics::utility::LETTERS;
+    let widest = Ident::new("WWWWW").unwrap();
+    let localizer = Some(Localizer {
+        letters: widest,
+        course: 360,
+    });
+    let words = ["W".repeat(LETTERS), "WWWWWWWWWWWWWWW WWWW".to_owned()];
+    let of_the_crew = words.map(|words| crew(4, &words));
+    let system = About::ALL.map(|about| Came::System(SystemMessage { about, localizer }));
     let mut buffers = sim_glass::CanvasBuffers::new(sim_glass::Faces::load().unwrap());
     let scene = buffers.scene(|canvas| {
-        for (words, [left, _]) in &white {
-            assert!(left + canvas.width(WORDS, words) <= RIGHT, "{words}");
+        for came in system
+            .iter()
+            .chain(&of_the_crew)
+            .chain(&[Came::TimerExpired])
+        {
+            let message = Message::new(canvas, words::of(came));
+            assert!(message.rows.len() <= 2, "{came:?}");
+            for (row, words) in message.rows.iter().enumerate() {
+                let left = if row == 0 { LEFT + message.wide } else { LEFT };
+                let room = (RIGHT - left) / CLOSER;
+                assert!(canvas.width(WORDS, words) <= room, "{words}");
+            }
         }
     });
     scene.unwrap();
-    let line = areas(&seen, BETWEEN);
-    assert_eq!(line[0][0], [LINE[1], FIRST + ROW + PITCH - LINE[0]]);
 }
 
 #[test]
-fn a_list_that_is_too_long_is_scrolled_to_the_selected_message() {
-    let all: Vec<_> = repeat_n(system(About::NotSure), MOST).collect();
+fn a_list_that_is_too_long_shows_the_messages_behind_those_that_are_away() {
+    let all: Vec<_> = (1..=4)
+        .cycle()
+        .take(MOST)
+        .map(|number| crew(number, "CALL"))
+        .collect();
     let mut tops = Vec::new();
     for selected in 0..MOST {
         let seen = with(&all, selected);
-        // The selected one is there with all its rows, and none is outside the window.
-        let [(_, [_, y])] = texts(&seen, BLACK)[..] else {
+        let line = selected.min(LINES - 1);
+        let [(word, [_, y])] = &texts(&seen, BLACK)[..] else {
             panic!("{selected}");
         };
-        assert!(y + ROW <= LAST, "{selected}");
-        assert!(texts(&seen, WHITE).iter().all(|(_, [_, y])| *y <= LAST));
+        assert_eq!(*word, format!("SCHEDULER {}", selected % 4 + 1));
+        assert_eq!(*y, PITCH.mul_add(line as f32, FIRST));
+        assert_eq!(texts(&seen, WHITE).len(), LINES * 2 - 1);
         let bar = areas(&seen, BAR_COLOUR);
         tops.push(bar[1][0][1]);
     }
     assert!(tops.is_sorted() && tops[MOST - 1] > tops[0]);
-    let short = with(&all[..2], 1);
-    assert!(areas(&short, BAR_COLOUR).is_empty());
+    assert!(areas(&with(&all[..LINES], 1), BAR_COLOUR).is_empty());
 }
 
 const KHZ: f64 = 110_300.0;

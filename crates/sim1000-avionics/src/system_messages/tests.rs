@@ -3,6 +3,8 @@
 extern crate std;
 
 mod limits;
+mod told;
+mod window;
 
 use core::num::NonZeroU8;
 use std::boxed::Box;
@@ -11,8 +13,8 @@ use std::vec::Vec;
 use avionics_base::memory::Ident;
 use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{
-    AirData, Attitude, Display as Report, Engine, Failure, Heading, Heard, Message, NavSignal,
-    Position, Quantity, Radio, Range, Reading, Readings, State, Transponder, UnitKind,
+    AirData, Attitude, Degrees, Display as Report, Engine, Failure, Heading, Heard, Message,
+    NavSignal, Position, Quantity, Radio, Range, Reading, Readings, State, Transponder, UnitKind,
 };
 use avionics_base::step::{Events, HandedOver, Happening, Of};
 use avionics_base::time::Time;
@@ -56,6 +58,7 @@ struct Aircraft {
     events: Events,
     now: Time,
     volts: f64,
+    pitch: Reading<Degrees>,
     heading: Heading,
     air: AirData,
     /// None where there is no receiver.
@@ -74,6 +77,7 @@ impl Aircraft {
             events: Events::new(),
             now: Time::START,
             volts: 28.0,
+            pitch: is(0.0),
             heading: Heading {
                 magnetic: Reading::no_data(),
                 magnetometer: State::Valid,
@@ -105,7 +109,7 @@ impl Aircraft {
             _ => self.now,
         };
         let level = Attitude {
-            pitch: is(0.0),
+            pitch: self.pitch,
             ..Attitude::default()
         };
         let [ahrs, gps] = [UnitKind::Attitude, UnitKind::SatelliteReceiver].map(|kind| (kind, 1));
@@ -201,8 +205,10 @@ impl Aircraft {
 
     /// The crew reads what is in the open window, closes it and opens it again.
     fn reads_all(&mut self) {
-        if self.calls() {
-            self.step(&[ALERTS]);
+        for _ in About::ALL {
+            if self.calls() {
+                self.step(&[ALERTS]);
+            }
         }
         self.step(&[ALERTS]);
         assert!(!self.is_open());

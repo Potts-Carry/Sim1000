@@ -251,9 +251,10 @@ impl FlightUnit {
         &mut self,
         now: Time,
         readings: &Readings<'_>,
-        counted: &Counted,
+        counted: &mut Counted,
         step: FlightStep,
     ) -> Result<(), DeckError> {
+        self.alerts.follow(counted.utility.messages_mut());
         let messages = counted.utility.messages();
         let alerts = &counted.crew.alerts;
         self.crew.follow(alerts);
@@ -347,7 +348,7 @@ impl FlightUnit {
             .direct
             .window(&counted.plan, (here, east), is_dark(now));
         self.shown.window = direct.map(Window::Direct).or(self.shown.window);
-        let integrity = self.satellites.step(now, here.at.is_some());
+        let integrity = self.satellites.step(now, readings);
         self.shown.navigation = NavigationStatus {
             integrity,
             ..NavigationStatus::of(&counted.plan, here, east)

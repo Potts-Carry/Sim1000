@@ -12,32 +12,77 @@ use crate::softkeys::levels::{KeyState, Look, Row};
 pub(crate) const KEY: &str = "Alerts";
 const CALLS: &str = "Message";
 
+/// So many messages stand in the window at a time.
+pub const LINES: usize = 3;
+
 /// The window as it is shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct AlertsWindow {
-    /// The messages from the top.
+    /// All messages from the top.
     pub messages: [Option<Came>; MOST],
+    /// So many of them are away above. The next [`LINES`] of them stand in the window.
+    pub above: usize,
     /// Which of them is selected, from zero. There may be none there.
     pub selected: usize,
+}
+
+/// The open window: how many messages are away above, and which is selected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct Open {
+    above: usize,
+    selected: usize,
+}
+
+impl Open {
+    /// Where it stands with so many messages: none of them goes on behind the last one, and the selected one is
+    /// in sight. It is scrolled only as far as that needs. Basis of that: assumed, requirement ANN-351.
+    fn within(self, count: usize) -> Self {
+        let selected = self.selected.min(count.saturating_sub(1));
+        let lowest = selected.saturating_sub(LINES - 1);
+        let above = self.above.min(count.saturating_sub(LINES));
+        Self {
+            above: above.max(lowest).min(selected),
+            selected,
+        }
+    }
 }
 
 /// The window, open or not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct Alerts {
-    /// The line that is selected in the open window.
-    open: Option<usize>,
+    open: Option<Open>,
 }
 
 impl Alerts {
-    /// Presses the softkey. While a message waits it opens the window and acknowledges the message; otherwise
-    /// it opens the window, or closes it and deletes what was read.
+    /// Presses the softkey. While a message calls the crew, that acknowledges what stands or stood in the window,
+    /// and goes to the first one that did not, which it acknowledges with those that come into sight beside it.
+    /// Otherwise it opens the window, or closes it and deletes what was read.
     pub(crate) fn press(&mut self, messages: &mut Messages) {
         if self.open.is_some() && !messages.calls() {
             self.open = None;
             messages.delete_read();
-        } else {
-            self.open = self.open.or(Some(0));
-            messages.acknowledge();
+            return;
+        }
+        // Behind a window that is closed the crew reads nothing: what stood there comes into sight again.
+        if self.open.is_some() {
+            messages.acknowledge_seen();
+        }
+        self.open = self.open.or(Some(Open::default()));
+        if let Some(first) = messages.first_that_calls() {
+            self.open = Some(Open {
+                above: first,
+                selected: first,
+            });
+            self.follow(messages);
+            messages.acknowledge_seen();
+        }
+    }
+
+    /// Goes on with the messages, of which the crew sees those that stand in the open window.
+    pub(crate) fn follow(&mut self, messages: &mut Messages) {
+        if let Some(open) = &mut self.open {
+            *open = open.within(messages.came().count());
+            messages.look(open.above..open.above.saturating_add(LINES));
         }
     }
 
@@ -49,9 +94,12 @@ impl Alerts {
     /// Turns the knob: it selects another message in the open window. Basis of that it does not go beyond
     /// the first and the last: assumed, as with the pages.
     pub(crate) fn turn(&mut self, clicks: i8, messages: &Messages) {
-        if let Some(line) = &mut self.open {
-            let last = messages.came().count().saturating_sub(1);
-            *line = line.saturating_add_signed(isize::from(clicks)).min(last);
+        if let Some(open) = &mut self.open {
+            let turned = Open {
+                selected: open.selected.saturating_add_signed(isize::from(clicks)),
+                ..*open
+            };
+            *open = turned.within(messages.came().count());
         }
     }
 
@@ -79,13 +127,14 @@ impl Alerts {
 
     /// The window, if it is open.
     pub(crate) fn window(self, messages: &Messages) -> Option<AlertsWindow> {
-        let selected = self.open?;
+        let Open { above, selected } = self.open?;
         let mut lines = [None; MOST];
         for (place, came) in lines.iter_mut().zip(messages.came()) {
             *place = Some(came);
         }
         Some(AlertsWindow {
             messages: lines,
+            above,
             selected,
         })
     }

@@ -10,7 +10,7 @@ use core::time::Duration;
 use avionics_base::calendar::Date;
 use avionics_base::memory::Name;
 
-use crate::messages::Came;
+use crate::messages::{Came, Notice};
 
 /// How many messages there are at a time.
 pub const MESSAGES: usize = 4;
@@ -85,9 +85,7 @@ struct Slot {
     /// The event has come.
     is_over: bool,
     /// The words that have come and that the crew has not deleted.
-    came: Option<Words>,
-    /// The crew has acknowledged them.
-    is_read: bool,
+    came: Option<(Words, Notice)>,
 }
 
 impl Slot {
@@ -114,8 +112,7 @@ impl Slot {
             Kind::OneTime | Kind::Periodic => self.run_down(passed),
         };
         if comes {
-            self.came = Some(self.set.words);
-            self.is_read = false;
+            self.came = Some((self.set.words, Notice::Waits));
         }
     }
 
@@ -200,10 +197,8 @@ impl Scheduler {
     pub(crate) fn say(&mut self, number: usize, words: Words) {
         if let Some(slot) = self.slots.get_mut(number) {
             if words.is_empty() {
-                let Slot { came, is_read, .. } = *slot;
                 *slot = Slot {
-                    came,
-                    is_read,
+                    came: slot.came,
                     ..Slot::default()
                 };
                 return;
@@ -225,23 +220,22 @@ impl Scheduler {
         }
     }
 
-    /// Whether a message has come that the crew has not acknowledged.
-    pub(crate) fn calls(&self) -> bool {
-        let mut slots = self.slots.iter();
-        slots.any(|slot| slot.came.is_some() && !slot.is_read)
+    /// How far the crew is with each of [those that have come](Self::came), in their order.
+    pub(crate) fn notices(&self) -> impl Iterator<Item = &Notice> {
+        let came = self.slots.iter().filter_map(|slot| slot.came.as_ref());
+        came.map(|(_, notice)| notice)
     }
 
-    /// Acknowledges everything that has come.
-    pub(crate) fn acknowledge(&mut self) {
-        for slot in &mut self.slots {
-            slot.is_read = true;
-        }
+    /// The same, to change them.
+    pub(crate) fn notices_mut(&mut self) -> impl Iterator<Item = &mut Notice> {
+        let came = self.slots.iter_mut().filter_map(|slot| slot.came.as_mut());
+        came.map(|(_, notice)| notice)
     }
 
     /// Deletes what has come and was acknowledged. What is scheduled stays.
     pub(crate) fn delete_read(&mut self) {
-        for slot in self.slots.iter_mut().filter(|slot| slot.is_read) {
-            slot.came = None;
+        for slot in &mut self.slots {
+            slot.came = slot.came.filter(|(_, notice)| *notice != Notice::Read);
         }
     }
 
@@ -251,7 +245,7 @@ impl Scheduler {
         let all = came.into_iter().enumerate();
         all.filter_map(|(place, words)| {
             let number = place.saturating_add(1);
-            words.map(|words| Came::Scheduled { number, words })
+            words.map(|(words, _)| Came::Scheduled { number, words })
         })
     }
 }

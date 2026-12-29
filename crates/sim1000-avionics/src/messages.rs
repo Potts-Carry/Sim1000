@@ -4,6 +4,8 @@
 //!
 //! Not here yet: the messages of the system that [`system_messages`] names as missing.
 
+use core::ops::Range;
+
 use crate::system_messages::{self, SystemMessage, SystemMessages};
 use crate::utility::{MESSAGES, Scheduler, Words};
 
@@ -26,11 +28,24 @@ pub enum Came {
     System(SystemMessage),
 }
 
-/// Whether the crew has acknowledged a message of the system that has come.
+/// How far the crew is with a message that has come.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Notice {
+pub(crate) enum Notice {
+    /// It has not stood in the window yet.
     Waits,
+    /// It stood there, and the crew has not acknowledged it.
+    Seen,
+    /// It was acknowledged, and stands in the open window until that is closed.
     Read,
+    /// The window was closed over it. Only one that a unit causes stays then, for as long as its cause.
+    Left,
+}
+
+impl Notice {
+    /// The crew has not acknowledged it.
+    const fn calls(self) -> bool {
+        matches!(self, Self::Waits | Self::Seen)
+    }
 }
 
 /// All of them. The default has none.
@@ -49,16 +64,41 @@ impl Messages {
         self.timer = Some(Notice::Waits);
     }
 
-    /// Whether one has come that the crew has not acknowledged.
-    pub(crate) fn calls(&self) -> bool {
-        self.scheduler.calls() || self.timer == Some(Notice::Waits) || self.system.calls()
+    /// How far the crew is with each of [those that have come](Self::came), in their order.
+    fn notices(&self) -> impl Iterator<Item = &Notice> {
+        let system = self.system.notices.iter().flatten();
+        system.chain(self.scheduler.notices()).chain(&self.timer)
     }
 
-    /// Acknowledges everything that has come.
-    pub(crate) fn acknowledge(&mut self) {
-        self.scheduler.acknowledge();
-        self.timer = self.timer.map(|_| Notice::Read);
-        self.system.acknowledge();
+    /// The same, to change them.
+    fn notices_mut(&mut self) -> impl Iterator<Item = &mut Notice> {
+        let system = self.system.notices.iter_mut().flatten();
+        let scheduled = self.scheduler.notices_mut();
+        system.chain(scheduled).chain(&mut self.timer)
+    }
+
+    /// The place of the first one that the crew has not acknowledged.
+    pub(crate) fn first_that_calls(&self) -> Option<usize> {
+        self.notices().position(|notice| notice.calls())
+    }
+
+    /// Whether one has come that the crew has not acknowledged.
+    pub(crate) fn calls(&self) -> bool {
+        self.first_that_calls().is_some()
+    }
+
+    /// The crew sees those at these places.
+    pub(crate) fn look(&mut self, places: Range<usize>) {
+        let seen = self.notices_mut().skip(places.start).take(places.len());
+        for notice in seen.filter(|notice| **notice == Notice::Waits) {
+            *notice = Notice::Seen;
+        }
+    }
+
+    /// Acknowledges every one that the crew has seen, and none that it has not.
+    pub(crate) fn acknowledge_seen(&mut self) {
+        let seen = self.notices_mut().filter(|notice| **notice == Notice::Seen);
+        seen.for_each(|notice| *notice = Notice::Read);
     }
 
     /// Deletes what has come and was acknowledged. What the units cause stays for as long as its cause.

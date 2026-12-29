@@ -25,6 +25,7 @@ use crate::navigation_source::Source;
 use crate::pages::PagesError;
 use crate::reach;
 use crate::softkeys::{Display, SoftkeysError};
+use crate::system_messages::SystemMessages;
 use crate::transponder;
 use crate::tuning::Tuning;
 use crate::unit::{self, Act, FlightUnit};
@@ -303,7 +304,7 @@ impl Deck {
         let watched = counted.watch([last, now], readings, courses, has_power);
         let mut went = watched.map_err(DeckError::from);
         if let Some((unit, step)) = left {
-            went = went.and(unit.finish_step(now, readings, &self.counted, step));
+            went = went.and(unit.finish_step(now, readings, &mut self.counted, step));
             unit.follow(&tick, readings);
             unit.show_plan(given, &self.counted);
             self.transponder = unit.transponder();
@@ -388,6 +389,8 @@ impl Deck {
         if let Some(unit) = &mut self.multi_function.unit {
             unit.new_flight();
         }
+        // What the units say is watched as after new power: ANN-343.
+        self.counted.utility.messages_mut().system = SystemMessages::default();
     }
 
     /// Hears of an event. What was measured before it is no longer taken.

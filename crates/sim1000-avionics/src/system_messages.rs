@@ -11,6 +11,7 @@ use core::time::Duration;
 
 use avionics_base::memory::Ident;
 
+use crate::messages::Notice;
 use crate::radios::Which;
 
 /// What the message is about. Where there are two radios it is about one of them.
@@ -53,7 +54,7 @@ pub enum About {
 impl About {
     /// Each of them, in the order of the window. The guide says that they have an order by weight, and not
     /// which. Basis: assumed, requirement ANN-344.
-    const ALL: [Self; 20] = [
+    pub const ALL: [Self; 20] = [
         Self::Magnetometer,
         Self::TooFarNorthOrSouth,
         Self::NoAirspeed,
@@ -76,7 +77,8 @@ impl About {
         Self::PathFailed,
     ];
 
-    /// It is there until the power goes, also when it was read and its cause is gone: requirement ANN-330.
+    /// It is there until the power goes or a new flight begins, also when it was read and its cause is gone:
+    /// requirement ANN-330.
     const fn stays(self) -> bool {
         matches!(self, Self::PathFailed)
     }
@@ -103,40 +105,19 @@ pub struct SystemMessage {
     pub localizer: Option<Localizer>,
 }
 
-/// How far the crew is with a message that has come.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Notice {
-    /// The crew has not acknowledged it.
-    Waits,
-    /// It was acknowledged, and stands in the open window until that is closed.
-    Read,
-    /// The window was closed over it. It goes as soon as its cause is gone.
-    Left,
-}
-
 /// All of them, each in the order of [`About::ALL`]. The default has none, as when the power has just come.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct SystemMessages {
     /// For how long the cause of each has held, if it does.
     held: [Option<Duration>; MOST],
-    /// Those that have come.
-    notices: [Option<Notice>; MOST],
+    /// How far the crew is with those that have come.
+    pub(crate) notices: [Option<Notice>; MOST],
     /// Those of the first and of the second radio whose course was not the selected one the last time.
     localizers: [Option<Localizer>; 2],
     known: causes::Known,
 }
 
 impl SystemMessages {
-    /// Whether one has come that the crew has not acknowledged.
-    pub(crate) fn calls(&self) -> bool {
-        self.notices.contains(&Some(Notice::Waits))
-    }
-
-    /// Acknowledges every one that has come.
-    pub(crate) fn acknowledge(&mut self) {
-        self.notices = self.notices.map(|notice| notice.map(|_| Notice::Read));
-    }
-
     /// The window is closed over what was read. A message goes with that and not under the eyes of the crew,
     /// who may open the window when the cause is gone already.
     pub(crate) fn delete_read(&mut self) {
@@ -162,17 +143,13 @@ impl SystemMessages {
     }
 }
 
-impl Notice {
-    /// How a message stands after a step: `before`, while its cause `holds` or not, which `has_come` when it
+impl About {
+    /// How the message stands after a step: `before`, while its cause `holds` or not, which `has_come` when it
     /// has just held for long enough.
-    const fn after(
-        before: Option<Self>,
-        about: About,
-        [holds, has_come]: [bool; 2],
-    ) -> Option<Self> {
+    const fn after(self, before: Option<Notice>, [holds, has_come]: [bool; 2]) -> Option<Notice> {
         match before {
-            _ if has_come => Some(Self::Waits),
-            Some(Self::Left) if !holds && !about.stays() => None,
+            _ if has_come => Some(Notice::Waits),
+            Some(Notice::Left) if !holds && !self.stays() => None,
             before => before,
         }
     }
