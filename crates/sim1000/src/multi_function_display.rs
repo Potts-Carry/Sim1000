@@ -15,6 +15,7 @@ mod nearest_page;
 mod setup_page;
 mod system_page;
 mod title;
+mod trip_page;
 pub(crate) mod user_page;
 mod utility;
 mod waypoint_page;
@@ -22,8 +23,11 @@ mod waypoint_window;
 mod window;
 
 use sim_glass::{Canvas, CanvasBuffers, Faces, LayerId, Rect, UnitFrame};
+use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
+use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_work::{PlanFault, PlanWindow};
+use sim1000_avionics::waypoint::Duplicates;
 
 use crate::FaceError;
 use crate::question;
@@ -137,6 +141,11 @@ fn page(
             system_page::draw(canvas, page);
         })?;
     }
+    if let Some(page) = &shown.trip {
+        add(&mut scenes, buffers, trip_page::FIELD, |canvas| {
+            trip_page::draw(canvas, page, units);
+        })?;
+    }
     Ok(scenes)
 }
 
@@ -147,10 +156,10 @@ fn windows(
 ) -> Result<Vec<Vec<u8>>, FaceError> {
     let (mut scenes, units) = (Vec::new(), shown.units);
     let of_page = shown.waypoint.as_ref();
-    if let Some((page, all)) = of_page.and_then(|page| Some((page, page.duplicates.as_ref()?))) {
+    if let Some((all, way)) = duplicates(shown) {
         add(&mut scenes, buffers, waypoint_window::ALIKE, |canvas| {
             canvas.layer(LayerId::Annunciation);
-            waypoint_window::alike(canvas, all, page.way, units);
+            waypoint_window::alike(canvas, all, way, units);
         })?;
     }
     if of_page.is_some_and(|page| page.is_unreadable) {
@@ -219,6 +228,14 @@ fn windows(
         })?;
     }
     Ok(scenes)
+}
+
+/// The waypoints among which the crew has to choose, and the way to the highlighted one.
+fn duplicates(shown: &MultiFunctionDisplay) -> Option<(&Duplicates, Placed<Ahead>)> {
+    let of_page = shown.waypoint.as_ref();
+    let of_page = of_page.and_then(|page| Some((page.duplicates.as_ref()?, page.way)));
+    let of_trip = shown.trip.as_ref();
+    of_page.or_else(|| of_trip.and_then(|page| Some((page.duplicates.as_ref()?, page.way))))
 }
 
 fn user_notice(shown: &MultiFunctionDisplay) -> Option<([String; 2], Option<question::Answers>)> {

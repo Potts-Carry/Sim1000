@@ -3,7 +3,7 @@
 # a page without a line has no options. option: its label.
 # Not here: what needs equipment that no aircraft of ours has, and two options of the active flight plan that
 # the figure does not show, so that their place is not known: FPL-134 and FPL-147.
-# The place of those of the user waypoints, of the stored flight plans and of the setup is assumed: it is the order in
+# The place of those of the user waypoints, of the stored flight plans, of a trip and of the setup is assumed: it is the order in
 # which the guide names them. Those for a card and for plans that wait for the crew are not there yet.
 # The sign of the direct-to that belongs to `VNV` is drawn.
 rows	group	page	option
@@ -25,6 +25,11 @@ WPT-113 CNS-068 CNS-085	NRST	Nearest Airports	Load Approach
 WPT-113 CNS-068 CNS-085	NRST	Nearest Airports	Charts
 WPT-083 WPT-113 CNS-085	NRST	Nearest VOR	Select VOR Window
 WPT-113 CNS-085	NRST	Nearest VOR	Select Frequency Window
+TRP-033	Aux	Trip Planning	Auto Mode
+TRP-033	Aux	Trip Planning	Manual Mode
+TRP-033	Aux	Trip Planning	Flight Plan Mode
+TRP-033	Aux	Trip Planning	Waypoints Mode
+TRP-038	Aux	Trip Planning	Set WPT to Present Position
 SYS-359	Aux	Utility	Reset Flight Timer
 SYS-361	Aux	Utility	Reset Departure Time
 SYS-363	Aux	Utility	Reset Trip ODOM/AVG GS

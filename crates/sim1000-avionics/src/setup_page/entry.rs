@@ -7,9 +7,9 @@ const MOST: usize = 5;
 
 /// What a number can be: whether it has a sign, and the largest figure at each of its places.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Shape {
-    pub(super) has_sign: bool,
-    pub(super) largest: &'static [u8],
+pub(crate) struct Shape {
+    pub(crate) has_sign: bool,
+    pub(crate) largest: &'static [u8],
 }
 
 /// The figures that are being entered, and the one on which the cursor stands.
@@ -24,7 +24,7 @@ pub struct Entry {
 
 impl Entry {
     /// One that begins with this number at its first place. Without a number it begins with noughts.
-    pub(super) fn of(number: Option<i32>, shape: Shape) -> Self {
+    pub(crate) fn of(number: Option<i32>, shape: Shape) -> Self {
         let number = number.unwrap_or_default();
         let mut left = number.unsigned_abs();
         let mut figures = [0; MOST];
@@ -41,7 +41,7 @@ impl Entry {
     }
 
     /// Goes so many places on, and not beyond the first and the last.
-    pub(super) fn go(&mut self, clicks: i8) {
+    pub(crate) fn go(&mut self, clicks: i8) {
         let signs = usize::from(self.shape.has_sign);
         let last = signs
             .saturating_add(self.shape.largest.len())
@@ -51,7 +51,7 @@ impl Entry {
     }
 
     /// Chooses another figure at the cursor, round and round, or the other sign.
-    pub(super) fn turn(&mut self, clicks: i8) {
+    pub(crate) fn turn(&mut self, clicks: i8) {
         let place = self.place.checked_sub(usize::from(self.shape.has_sign));
         let Some(place) = place else {
             self.is_minus ^= clicks % 2 != 0;

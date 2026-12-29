@@ -3,6 +3,7 @@
 //! What is being entered, letter by letter.
 
 use sim_glass::{Canvas, Rect, Text, pt};
+use sim1000_avionics::setup_page::NumberEntry;
 use sim1000_avionics::user_page::Entry;
 
 use crate::colours::{BLACK, CYAN};
@@ -42,6 +43,36 @@ pub(crate) fn draw(
         );
         left += wide;
     }
+}
+
+/// Draws a number that is being entered so that it ends at `end`, and hands back where it begins. The figure at the
+/// cursor is dark on cyan, unless the cursor `is_dark`. A sign that nobody enters stands before so many of the last
+/// figures.
+pub(crate) fn draw_number(
+    canvas: &mut Canvas<'_>,
+    [mut end, y]: [f32; 2],
+    (style, high): (Text, f32),
+    (entry, is_dark): (&NumberEntry, bool),
+    sign: Option<(char, usize)>,
+) -> f32 {
+    let mut letters: Vec<_> = entry.letters().map(|letter| (letter, false)).collect();
+    if let Some((_, is_here)) = letters.get_mut(entry.place) {
+        *is_here = !is_dark;
+    }
+    if let Some((sign, behind)) = sign {
+        letters.insert(letters.len().saturating_sub(behind), (sign, false));
+    }
+    for (letter, is_lit) in letters.into_iter().rev() {
+        let letter = letter.to_string();
+        let wide = canvas.width(style, &letter);
+        if is_lit {
+            canvas.fill(Rect::new(end - wide, y - high / 2.0, wide, high), CYAN);
+        }
+        let colour = if is_lit { BLACK } else { CYAN };
+        canvas.text(pt(end, y), style.right().coloured(colour), &letter);
+        end -= wide;
+    }
+    end
 }
 
 /// Draws a name of which no letter is being entered, dark on cyan in the field that is `lit`. Without a name there

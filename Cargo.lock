@@ -2708,6 +2708,7 @@ dependencies = [
  "avionics-plan",
  "avionics-scales",
  "avionics-systems",
+ "libm",
  "rows",
  "serde",
  "source-rules",

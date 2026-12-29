@@ -7,7 +7,7 @@ use sim1000_avionics::softkeys::{Display, Key, Kind, REVERSION, TOP};
 
 use super::{
     CATALOGUE, FLIGHT_PLAN, NAVIGATION_MAP, NEAREST_AIRPORTS, NEAREST_VOR, SETUP, STATUS, STORED,
-    all, cited, place,
+    TRIP, all, cited, place,
 };
 use crate::requirements::rows;
 use crate::words::Words;
@@ -121,7 +121,7 @@ fn says_level(text: &str, key: &Key<'_>) -> bool {
                 Some(NEAREST_VOR) => "Top level of the nearest VOR page",
                 Some(FLIGHT_PLAN) => "Top level of the active flight plan page",
                 // Their requirements name no level, for each has this one alone.
-                Some(SETUP | STATUS | CATALOGUE | STORED) => return text.is_empty(),
+                Some(SETUP | STATUS | TRIP | CATALOGUE | STORED) => return text.is_empty(),
                 Some(_) => return false,
             };
             says(text, level)
@@ -209,6 +209,7 @@ fn list_place(key: &Key<'_>) -> &'static str {
         (None, _) => "Both displays",
         (Some(Display::Flight), _) => "Flight display",
         (Some(Display::MultiFunction), Some(NAVIGATION_MAP)) => "Navigation map page",
+        (Some(Display::MultiFunction), Some(TRIP)) => "Trip planning page",
         (Some(Display::MultiFunction), Some(SETUP)) => "Setup pages",
         (Some(Display::MultiFunction), Some(STATUS)) => "System status page",
         (Some(Display::MultiFunction), Some(FLIGHT_PLAN)) => "Active flight plan page",

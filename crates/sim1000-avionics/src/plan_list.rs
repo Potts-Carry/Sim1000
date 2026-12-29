@@ -181,7 +181,7 @@ fn heading(navigation: &Navigation, part: Part) -> Line {
 }
 
 /// A true course as one from magnetic north, which lies `east_deg` to the east of true north.
-fn from_north(true_deg: f64, east_deg: f64) -> Option<u16> {
+pub(crate) fn from_north(true_deg: f64, east_deg: f64) -> Option<u16> {
     let degrees = Bearing(wrap_360(true_deg - east_deg));
     SelectedHeading::next_to(degrees).map(SelectedHeading::degrees)
 }
@@ -275,6 +275,16 @@ impl<const LINES: usize> PlanList<LINES> {
             menu: None,
         }
     }
+}
+
+/// The course of the leg at `place` as the list shows it, with the aircraft `here`.
+pub(crate) fn course(
+    navigation: &Navigation,
+    place: usize,
+    here: Here,
+    variation: Variation,
+) -> Option<u16> {
+    point(navigation, place, Placed::Measured(here), variation).course
 }
 
 /// The point at `place` of the plan.

@@ -1,6 +1,6 @@
 # The softkeys, one on a line: every level of the flight display, and of the multi-function display
 # those of the navigation map page, of that with the active flight plan and of the two with the stored ones, of two
-# with the nearest waypoints, those of the pages for the setup and for the state of the system, and the two of every
+# with the nearest waypoints, those of the pages for a trip, for the setup and for the state of the system, and the two of every
 # page. Of the two in slot 6 of that one is there: the page says which. That with the sign of the direct-to beside
 # `VNV` in slot 8 of the flight plan is not there yet. Those of the two pages with the stored plans that are for the
 # map, for a card or for a procedure are there and do nothing yet. A slot without a line is blank.
@@ -101,12 +101,17 @@ SYS-213 SYS-444 EIS-002	MFD	-	Top	1	Engine	level	Engine	-	-	-
 SYS-227 MAP-081	MFD	Map - Navigation Map	Top	3	Map Opt	level	Map Opt	-	-	-
 SYS-238 MAP-008 MAP-081 MAP-195 ADD-019 MAP-200	MFD	Map - Navigation Map	Top	10	Detail	choice	-	All/3/2/1	-	-
 SYS-239 SYS-303 MAP-081 ADD-069	MFD	Map - Navigation Map	Top	11	Charts	level	Charts	-	bar	-
-SYS-257 SYS-443 MAP-081 FPL-063 FPL-214 ADD-256 ADD-257	MFD	-	Top	12	Checklist	do	-	-	-	-
+SYS-257 SYS-443 MAP-081 FPL-063 FPL-214 ADD-256 ADD-257 TRP-032	MFD	-	Top	12	Checklist	do	-	-	-	-
 SYS-311	MFD	Aux - System Setup 1/2	Top	6	Setup 1	switch	-	-	bar	-
 SYS-311	MFD	Aux - System Setup 1/2	Top	7	Setup 2	switch	-	-	bar	-
 SYS-330	MFD	Aux - System Setup 1/2	Top	8	Import	do	-	-	-	-
 SYS-333	MFD	Aux - System Setup 1/2	Top	9	Export	do	-	-	-	-
 SYS-310 MAP-065	MFD	Aux - System Setup 1/2	Top	10	Defaults	do	-	-	-	-
+TRP-032	MFD	Aux - Trip Planning	Top	3	Map Opt	do	-	-	-	-
+TRP-032	MFD	Aux - Trip Planning	Top	5	Auto	switch	-	-	bar	-
+TRP-032	MFD	Aux - Trip Planning	Top	6	Manual	switch	-	-	bar	-
+TRP-032	MFD	Aux - Trip Planning	Top	8	FPL	switch	-	-	bar	-
+TRP-032 TRP-037	MFD	Aux - Trip Planning	Top	9	WPTs	switch	-	-	bar	-
 SYS-097	MFD	Aux - System Status	Top	4	LRU	switch	-	-	bar	-
 SYS-098	MFD	Aux - System Status	Top	5	ARFRM	switch	-	-	bar	-
 SYS-099 DBM-012	MFD	Aux - System Status	Top	6	MFD1 DB	switch	-	-	bar	-

@@ -28,6 +28,7 @@ use crate::softkeys::Display;
 use crate::softkeys::levels::Levels;
 use crate::stored_plans::StoredPlans;
 use crate::system_page;
+use crate::trip_page;
 use crate::tuning::Tuning;
 use crate::unit::Act;
 use crate::user_page::Work;
@@ -68,6 +69,8 @@ pub struct MultiFunctionUnit {
     setup: setup_page::Work,
     /// What it does on that with the state of the system.
     system: system_page::Work,
+    /// What it does on that which works out a trip.
+    trip: trip_page::Work,
     /// What it does with the flight plan.
     plan: PlanWork,
     /// How its page shows the plan.
@@ -97,6 +100,7 @@ impl MultiFunctionUnit {
             nearest: nearest_page::Work::default(),
             setup: setup_page::Work::default(),
             system: system_page::Work::default(),
+            trip: trip_page::Work::default(),
             plan: PlanWork::default(),
             view: PlanView::default(),
             catalogue: catalogue_page::Work::default(),
@@ -169,7 +173,8 @@ impl MultiFunctionUnit {
         {
             return Ok(());
         }
-        let is_done = self.work_catalogue(act, given, counted, stored.as_deref_mut())?;
+        let is_done = self.work_catalogue(act, given, counted, stored.as_deref_mut())?
+            || self.work_trip(act, given, counted, stored.as_deref());
         let went = if is_done {
             Ok(())
         } else {
@@ -338,6 +343,7 @@ impl MultiFunctionUnit {
             counted,
             engine: &self.shown.engine,
         };
+        self.shown.trip = self.trip.page(&sources);
         let list = self.shown.plan.as_mut();
         let list = list.filter(|_| self.shown.page == ACTIVE_PLAN);
         self.shown.plan_columns = list.and_then(|list| self.view.show(list, &sources));
@@ -371,3 +377,4 @@ mod paging;
 mod stored_page;
 #[cfg(test)]
 mod tests;
+mod trip;
