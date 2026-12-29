@@ -11,9 +11,11 @@ use sim1000_avionics::chimes::Chime;
 use sim1000_avionics::crew_window::CrewWindow;
 use sim1000_avionics::deck::{Deck, Hand};
 use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::softkeys::levels::Softkey;
 use sim1000_avionics::unit::Act;
 
 use super::*;
+use crate::colours::CYAN;
 use crate::scroll_bar::COLOUR as BAR_COLOUR;
 use crate::seen::{At, Seen, areas, instrument, is, lines, near, texts};
 
@@ -146,6 +148,14 @@ fn a_caution_stands_black_on_amber_until_its_softkey_is_pressed_and_amber_until_
 
 /// A window with these lines.
 fn with(lines: &[(Level, bool)], away: [usize; 2]) -> Vec<Seen> {
+    let display = FlightDisplay {
+        crew: window(lines, away),
+        ..FlightDisplay::default()
+    };
+    instrument(&display, SCENE)
+}
+
+fn window(lines: &[(Level, bool)], away: [usize; 2]) -> CrewWindow {
     let mut window = CrewWindow {
         away,
         ..CrewWindow::default()
@@ -158,11 +168,42 @@ fn with(lines: &[(Level, bool)], away: [usize; 2]) -> Vec<Seen> {
             is_dark: false,
         });
     }
-    let display = FlightDisplay {
-        crew: window,
-        ..FlightDisplay::default()
-    };
-    instrument(&display, SCENE)
+    window
+}
+
+/// The title of the other window can be read whole over two alerts.
+///
+/// [2: ANN-350]
+#[test]
+fn from_three_alerts_on_the_window_covers_the_head_of_the_one_below_it() {
+    let mut aircraft = Aircraft::in_flight();
+    let keys = aircraft
+        .deck
+        .flight_display()
+        .unwrap()
+        .unit
+        .shown()
+        .softkeys;
+    let is_meant = |key: &Option<Softkey>| key.is_some_and(|key| key.label == "TMR/REF");
+    let slot = keys.iter().position(is_meant).unwrap() + 1;
+    let slot = u8::try_from(slot).unwrap();
+    aircraft.step(&[Act::Softkey(slot)]);
+    for (count, is_covered) in [(1, false), (2, false), (3, true), (LINES, true)] {
+        let shown = aircraft.deck.flight_display().unwrap().unit.shown();
+        let display = FlightDisplay {
+            crew: window(&[(Level::Caution, true); LINES][..count], [0, 0]),
+            ..*shown
+        };
+        let title = |scene| {
+            let mut all = texts(&instrument(&display, scene), CYAN).into_iter();
+            all.rfind(|(word, _)| word == "References")
+        };
+        // The scenes are drawn in the order of their numbers.
+        let (_, [middle, y]) = (0..SCENE).find_map(title).unwrap();
+        let ground = &areas(&instrument(&display, SCENE), GROUND)[0];
+        assert!(ground[0][0] > middle, "the left half can be read");
+        assert_eq!(ground[2][1] > y, is_covered, "{count}");
+    }
 }
 
 /// How high each line across the window lies, of those in this colour.

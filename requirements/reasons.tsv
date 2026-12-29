@@ -87,6 +87,7 @@ ANN-338	the guide shows a new advisory inverse and does not say what ends that; 
 ANN-339	the guide orders the window by level first, so both kinds can alternate, and it speaks of one line; the pictures show one border only
 ANN-340	the guide does not say it; without it a new caution could come unseen
 ANN-341	the guide describes each label alone, and that a second press opens the window; the order follows the levels
+ANN-350	the figures show the two windows one above the other with one or a few alerts, and none shows twelve, for which there is no room between them; an alert is heavier than what a window that the crew has opened says
 DBM-003	the table shows the text in a picture only; the meaning is our reading
 DBM-005	the guide says that data can be viewed until the disables date; that this text stands for that time is our reading
 WXR-111	the table says "Icing" where it describes these softkeys of the turbulence; read as turbulence

@@ -4,7 +4,7 @@
 //!
 //! Places, sizes and colours are derived: measured in 02177-03b#fig-a-1, and the inverse line in #fig-a-2.
 //! How a line looks that flashes in its dark half is assumed: its words are not there. So is that the window
-//! lies over those of the lower right corner, which it reaches from the third line on.
+//! lies over those of the lower right corner, which it reaches from the third line on: ANN-350.
 
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::crew_alerts::Level;

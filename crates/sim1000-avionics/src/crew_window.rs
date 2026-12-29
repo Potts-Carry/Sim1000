@@ -4,7 +4,9 @@
 //! with it.
 //!
 //! Not here yet: the window on the multi-function display, which takes over the flight instruments when
-//! the flight display fails. The list belongs to the deck, so that it can stand on either.
+//! the flight display fails. The list belongs to the deck, so that it can stand on either. Until then a
+//! warning that rings while the flight display is dark goes on ringing: no key of the other display
+//! acknowledges it.
 
 use crate::crew_alerts::{Cause, CrewAlerts, Level, in_places};
 use crate::softkeys::levels::{KeyState, Look, Row};
@@ -68,7 +70,8 @@ pub struct CrewWindow {
     pub away: [usize; 2],
 }
 
-/// Every line there is, from the top.
+/// Every line there is, from the top. That of both tanks stands for the alert that came last of the two: a press
+/// acknowledges both at once, so while one waits that one does.
 fn all(alerts: &CrewAlerts, is_dark: bool) -> impl Iterator<Item = CrewLine> {
     const TANKS: [Cause; 2] = [Cause::LowFuelLeft, Cause::LowFuelRight];
     let tanks = || alerts.all().filter(|alert| TANKS.contains(&alert.cause));
@@ -77,24 +80,15 @@ fn all(alerts: &CrewAlerts, is_dark: bool) -> impl Iterator<Item = CrewLine> {
     let shown = alerts
         .all()
         .filter(move |alert| !both || !TANKS.contains(&alert.cause) || Some(alert.cause) == upper);
-    let is_both_read = tanks().all(|alert| alert.is_acknowledged);
-    shown.map(move |alert| {
-        let is_both = both && TANKS.contains(&alert.cause);
-        let is_acknowledged = if is_both {
-            is_both_read
+    shown.map(move |alert| CrewLine {
+        words: if both && TANKS.contains(&alert.cause) {
+            BOTH_TANKS
         } else {
-            alert.is_acknowledged
-        };
-        CrewLine {
-            words: if is_both {
-                BOTH_TANKS
-            } else {
-                words(alert.cause)
-            },
-            level: alert.level,
-            is_acknowledged,
-            is_dark: is_dark && alert.has_risen && !is_acknowledged,
-        }
+            words(alert.cause)
+        },
+        level: alert.level,
+        is_acknowledged: alert.is_acknowledged,
+        is_dark: is_dark && alert.has_risen && !alert.is_acknowledged,
     })
 }
 
