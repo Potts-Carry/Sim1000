@@ -3,10 +3,9 @@
 //! What the deck asks of the units that it does not hold: the radios and the transponder.
 
 use avionics_base::transponder::Squawk;
-use avionics_base::tuning::Tune;
+use avionics_base::tuning::{Listen, Tune};
 
 use super::Deck;
-use crate::tuning::Listen;
 
 impl Deck {
     /// What the last step asks of the radios. Only a hand on a knob or a transfer key makes it ask. A

@@ -12,8 +12,7 @@ use avionics_base::readings::{
 };
 use avionics_base::time::Time;
 use avionics_base::transponder::{Code, Mode, Squawk, Working};
-use avionics_base::tuning::Tune;
-use sim1000_avionics::tuning::Listen;
+use avionics_base::tuning::{Listen, Tune};
 use sim1000_cockpit::variation;
 
 use super::is;

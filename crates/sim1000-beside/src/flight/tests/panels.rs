@@ -9,9 +9,8 @@ use avionics_base::readings::{Kilohertz, Percent, Unit, UnitKind};
 use avionics_base::step::{Events, Pacer};
 use avionics_base::time::STEP;
 use avionics_base::transponder::Squawk;
-use avionics_base::tuning::Tune;
+use avionics_base::tuning::{Listen, Tune};
 use serialport::{SerialPort as _, TTYPort};
-use sim1000_avionics::tuning::Listen;
 use sim1000_cockpit::Turn;
 
 use super::*;

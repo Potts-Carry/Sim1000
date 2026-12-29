@@ -9,26 +9,13 @@ use core::time::Duration;
 
 use avionics_base::readings::{Percent, Radio, Unit};
 use avionics_base::time::Time;
+use avionics_base::tuning::Listen;
 
 use super::{Kind, lasts};
 
 /// How long a changed volume replaces the standby frequency: CNS-059, CNS-078.
 const SHOWN: Duration = Duration::from_secs(2);
 const LOUDEST: i16 = 100;
-
-/// What a deck asks of how a radio is listened to. It says what is to be and never by how much that is to change, so
-/// asking twice does what asking once does.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Listen {
-    /// The radio, of the kind `Com` or `Nav`.
-    pub radio: Unit,
-    /// How loud it is to be; none leaves it as it is.
-    pub volume: Option<Percent>,
-    /// Whether the automatic squelch is to be off, so that the noise is heard; none leaves it as it is.
-    pub squelch_off: Option<bool>,
-    /// Whether the letters of the station are to be heard; none leaves it as it is.
-    pub ident_audio: Option<bool>,
-}
 
 /// One thing about how a radio is listened to. Each waits for its own answer, so that a radio that does one and
 /// not another shows that soon, however often the first is asked for.
