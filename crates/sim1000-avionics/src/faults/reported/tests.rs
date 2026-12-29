@@ -41,14 +41,14 @@ fn every_head_stands_once_in_the_list() {
                     continue;
                 };
                 assert_eq!(all().filter(|it| it.head == head).count(), 1, "{head}");
-                let is_without_number = ["AHRS MAG DB", "CNFG MODULE"].contains(&head);
+                let is_without_number = head == "CNFG MODULE";
                 assert!(is_without_number || head.contains(digit), "{head}");
-                assert!(head.contains(name) || head == "CNFG MODULE", "{head}");
+                assert!(is_without_number || head.contains(name), "{head}");
                 found += 1;
             }
         }
     }
-    assert_eq!(found, 46);
+    assert_eq!(found, 45);
 }
 
 /// [2: ANN-353]
@@ -59,11 +59,17 @@ fn the_reports_last_as_long_as_their_units_send_them() {
         let fault = Reading::told(fault);
         Message::measured(start, UnitKind::Com, number, Report { fault })
     };
+    // That message is about two such units whose models differ.
+    let attitude = |fault| {
+        let fault = Reading::told(fault);
+        Message::measured(start, UnitKind::Attitude, 1, Report { fault })
+    };
     let faults = [
         report(2, FaultKind::Temperature),
         report(1, FaultKind::PowerSupply),
         // There are no words for it.
         report(1, FaultKind::AntennaOpen),
+        attitude(FaultKind::FieldModelInvalid),
     ];
     let readings = Readings {
         faults: &faults,

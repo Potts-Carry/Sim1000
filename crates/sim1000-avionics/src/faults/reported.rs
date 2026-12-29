@@ -2,7 +2,11 @@
 // Copyright (C) 2026 Fang Luo
 //! The faults that come with the readings, by the words of the list. A report says what is wrong with a unit and
 //! not how a deck calls that, and which of its faults that is follows from the words. One without words that fit
-//! has no message. So it is with a transponder that is too hot or too cold: the report does not say which.
+//! has no message.
+//!
+//! A report about the temperature or the supply does not say on which side of its limits that is. Where the list
+//! has one message about it, that is the one. A transponder has one for too hot and one for too cold, and none of
+//! them is shown. That the magnetic models of two attitude units differ is no fault that one of them can have.
 
 use avionics_base::cause::FaultKind;
 use avionics_base::readings::{Readings, Unit, UnitKind};
@@ -26,13 +30,12 @@ pub(crate) fn reported(readings: &Readings<'_>, now: Time) -> Faults {
 /// The head of the message for this fault of this unit.
 const fn head(unit: Unit, fault: FaultKind) -> Option<&'static str> {
     use FaultKind::{
-        ConfigurationError, ConfigurationMissing, FieldModelInvalid, FieldModelOutOfDate, Hardware,
-        NotCalibrated, PowerSupply, Temperature,
+        ConfigurationError, ConfigurationMissing, FieldModelOutOfDate, Hardware, NotCalibrated,
+        PowerSupply, Temperature,
     };
     Some(match (unit.kind, unit.number, fault) {
         (UnitKind::Attitude, 1, NotCalibrated) => "AHRS1 CAL",
         (UnitKind::Attitude, 1, ConfigurationError | ConfigurationMissing) => "AHRS1 CONFIG",
-        (UnitKind::Attitude, 1, FieldModelInvalid) => "AHRS MAG DB",
         (UnitKind::Attitude, 1, FieldModelOutOfDate) => "AHRS1 SERVICE",
         (UnitKind::Display, 1, ConfigurationMissing) => "CNFG MODULE",
         (UnitKind::Display, 1, ConfigurationError) => "PFD1 CONFIG",
