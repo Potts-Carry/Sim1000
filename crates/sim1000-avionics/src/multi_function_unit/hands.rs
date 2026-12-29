@@ -146,9 +146,10 @@ impl MultiFunctionUnit {
         if let Some(menu) = &self.shown.menu {
             let chosen = menu.chosen();
             if self.shown.page == USER_POINTS {
-                let offer = |label| self.user.offers(label, &counted.points, on_ground);
+                let ground = (at, on_ground);
+                let offer = |label| self.user.offers(label, &counted.points, ground);
                 if let Some(offer) = chosen.and_then(offer) {
-                    self.user.take(offer);
+                    self.user.take(offer, &mut Around::of(given, counted));
                     self.shown.menu = None;
                 }
                 return;
@@ -291,19 +292,16 @@ impl MultiFunctionUnit {
             let (group, page) = (self.shown.group.name(), self.menu_page());
             let navigation = counted.plan.navigation();
             let spot = self.plan.spot(navigation);
-            let on_ground = is_on_ground(readings, now);
+            let ground = (here(readings, now), is_on_ground(readings, now));
             let is_available = |label: &str| {
                 if self.key.offers(label) {
                     return true;
                 }
                 if page == USER_POINTS {
-                    return self
-                        .user
-                        .offers(label, &counted.points, on_ground)
-                        .is_some();
+                    return self.user.offers(label, &counted.points, ground).is_some();
                 }
                 if page == CATALOGUE {
-                    return self.catalogue.offers(label, on_ground);
+                    return self.catalogue.offers(label, ground.1);
                 }
                 if self.waypoints.offers(label, &counted.plan)
                     || self.nearest.offers(label)

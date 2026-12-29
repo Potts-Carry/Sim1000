@@ -206,18 +206,7 @@ impl Work {
         match form.settled(around.variation()) {
             Ok(None) => {}
             Ok(Some((reference, at))) => {
-                // What the crew has written itself stays.
-                let is_ours = point.comment == point.reference.comment();
-                around.points.replace(UserPoint {
-                    reference,
-                    at,
-                    comment: if is_ours {
-                        reference.comment()
-                    } else {
-                        point.comment
-                    },
-                    ..point
-                });
+                around.points.replace(point.moved(reference, at));
                 self.changing = None;
             }
             Err(why) => self.fault = Some(why.into()),

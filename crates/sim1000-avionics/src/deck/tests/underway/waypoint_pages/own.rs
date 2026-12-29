@@ -7,11 +7,13 @@ use avionics_base::navdata::NavDbError;
 use super::*;
 use crate::plan_work::PlanWindow;
 use crate::setup::{North, PositionFormat};
+use crate::softkeys::levels::Look;
 use crate::user_page::{Cursor as OwnCursor, Field, Question, UserFault, UserPage};
 use crate::user_points::{Radial, Reference, ReferenceKind, UserPoint};
 use crate::waypoint::tests::few;
 
 mod commented;
+mod edited;
 mod entered;
 mod limits;
 mod looked_for;
@@ -149,6 +151,19 @@ impl Crew {
             Some(PlanWindow::Entry { search, .. }) => search.ident.letters[place],
             other => panic!("{other:?}"),
         }
+    }
+
+    /// The softkeys, each with its slot and whether it can be pressed.
+    fn keys(&self) -> Vec<(u8, &'static str, bool)> {
+        let keys = (1..).zip(self.display().softkeys);
+        let keys = keys.filter_map(|(slot, key)| Some((slot, key?)));
+        keys.map(|(slot, key)| (slot, key.label, key.look != Look::Subdued))
+            .collect()
+    }
+
+    fn press(&mut self, label: &str) {
+        let slot = self.keys().iter().find(|key| key.1 == label).unwrap().0;
+        self.work(&[Act::Softkey(slot)]);
     }
 
     /// How far to the east magnetic north is taken to lie at the VOR.

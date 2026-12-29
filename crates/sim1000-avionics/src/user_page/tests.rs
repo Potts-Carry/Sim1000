@@ -268,12 +268,10 @@ fn the_line_of_the_cursor_is_always_shown() {
         page.above
     };
     assert_eq!((above(&tried), tried.page().all), (0, 10));
-    tried.large(9);
+    tried.large(10);
     assert_eq!(above(&tried), 0);
     tried.large(1);
     assert_eq!(above(&tried), 1);
-    tried.large(1);
-    assert_eq!(above(&tried), 2);
     assert_eq!(tried.page().lines[LINES - 1].unwrap().ident, ident("J"));
 }
 

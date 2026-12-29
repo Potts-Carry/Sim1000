@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 //! The page with the waypoints that the crew has made: what is chosen and entered there.
-//!
-//! Not here yet: another name for one that is there, and the softkeys.
 
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
@@ -13,7 +11,7 @@ use avionics_plan::Here;
 pub use entry::Entry;
 pub use fields::Field;
 pub use form::Form;
-pub(crate) use offers::is_on_ground;
+pub(crate) use offers::{Offer, is_on_ground};
 
 use crate::around::Around;
 use crate::dead_reckoning::Placed;
@@ -22,9 +20,10 @@ use crate::plan_work::PlanWindow;
 use crate::setup::PositionFormat;
 use crate::setup_page::NumberEntry;
 use crate::unit::told;
-use crate::user_points::{MakeError, UserPoint, UserPoints};
+use crate::user_points::{UserPoint, UserPoints};
 
 mod comment;
+mod confirmed;
 mod degrees;
 mod entry;
 mod fields;
@@ -33,16 +32,24 @@ mod offers;
 mod placing;
 mod seek;
 
+use confirmed::Naming;
 use placing::Changing;
 
 /// How many lines of the list the page shows.
-pub const LINES: usize = 8;
+pub const LINES: usize = 9;
 
 /// What the page asks. The answer that is highlighted is yes at first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Question {
     /// Whether to make a waypoint of this name.
     Make(Ident),
+    /// Whether to give this one another name.
+    Rename {
+        /// The name that it has.
+        from: Ident,
+        /// The new one.
+        to: Ident,
+    },
     /// Whether to delete it.
     Delete(Ident),
     /// Whether to delete all of them.
@@ -94,6 +101,8 @@ pub struct UserPage {
     pub above: usize,
     /// How many waypoints there are.
     pub all: usize,
+    /// The crew has put the list away.
+    pub is_list_hidden: bool,
     /// The cursor, while it is on.
     pub cursor: Option<Cursor>,
     /// What is asked, and whether yes is highlighted.
@@ -126,8 +135,8 @@ impl Default for WorkField {
 struct WorkCursor {
     field: WorkField,
     entry: Option<Entry>,
-    /// The entry was begun with the option for a new waypoint, of which nothing more is asked.
-    is_new: bool,
+    /// For what the name is entered.
+    naming: Naming,
 }
 
 fn resolve_listed(points: &UserPoints, ident: Ident) -> Option<usize> {
@@ -148,6 +157,8 @@ pub(crate) struct Work {
     cursor: Option<WorkCursor>,
     question: Option<(Question, bool)>,
     fault: Option<UserFault>,
+    /// It stays so on other pages too, until the power goes. Basis: assumed.
+    is_list_hidden: bool,
     /// What is being written about the chosen one.
     comment: Option<CommentEntry>,
     /// The fields about the place, while they have another one than the waypoint.
@@ -237,7 +248,8 @@ impl Work {
             Field::Listed(place) => place.saturating_add(high),
             field => above.clone().position(|one| one == field).unwrap_or(0),
         };
-        let last = all.len().saturating_add(high).saturating_sub(1);
+        let listed = if self.is_list_hidden { 0 } else { all.len() };
+        let last = listed.saturating_add(high).saturating_sub(1);
         let to = place.saturating_add_signed(clicks.into()).min(last);
         cursor.field = match to.checked_sub(high).and_then(|place| all.get(place)) {
             Some(point) => WorkField::Listed(point.ident),
@@ -266,7 +278,9 @@ impl Work {
         if let Some(cursor) = &mut self.cursor
             && cursor.field == WorkField::At(Field::Name)
         {
-            cursor.is_new &= cursor.entry.is_some();
+            if cursor.entry.is_none() {
+                cursor.naming = Naming::Choose;
+            }
             cursor.entry.get_or_insert(first).turn(clicks);
         }
     }
@@ -282,85 +296,6 @@ impl Work {
             _ => *is_yes = true,
         }
         true
-    }
-
-    /// Confirms what is highlighted, with the aircraft `here`. A new waypoint is where the aircraft is; while
-    /// that is not known none is made, which is assumed. All of them are deleted only while the aircraft
-    /// `is_on_ground` still.
-    pub(crate) fn enter(
-        &mut self,
-        around: &mut Around<'_>,
-        here: Option<LatLon>,
-        is_on_ground: bool,
-        format: PositionFormat,
-    ) {
-        if self.fault.take().is_some() {
-            return;
-        }
-        if let Some((question, is_yes)) = self.question.take() {
-            if is_yes && (is_on_ground || question != Question::DeleteAll) {
-                self.carry_out(question, around, here);
-            }
-            return;
-        }
-        if self.enter_in_place(around, format) || self.enter_comment(around.points) {
-            return;
-        }
-        let points = &mut *around.points;
-        let shown = self.point(points).map(|point| point.ident);
-        let Some(cursor) = &mut self.cursor else {
-            return;
-        };
-        match (cursor.field, cursor.entry.take()) {
-            (WorkField::At(Field::Name), Some(entry)) => {
-                let ident = entry.ident();
-                if points.get(ident).is_some() {
-                    if cursor.is_new {
-                        self.fault = Some(UserFault::Exists);
-                    } else {
-                        self.chosen = Some(ident);
-                    }
-                } else if !ident.is_empty() {
-                    let question = Question::Make(ident);
-                    if cursor.is_new {
-                        self.carry_out(question, around, here);
-                    } else {
-                        self.question = Some((question, true));
-                    }
-                }
-            }
-            (WorkField::At(Field::Temporary), _) => {
-                if let Some(ident) = shown {
-                    points.turn_temporary(ident);
-                }
-            }
-            (WorkField::At(_), _) => {}
-            // The cursor goes back to the fields of the one that is chosen. Basis: assumed.
-            (WorkField::Listed(_), _) => {
-                self.chosen = shown;
-                cursor.field = WorkField::At(Field::Name);
-            }
-        }
-    }
-
-    fn carry_out(&mut self, question: Question, around: &mut Around<'_>, here: Option<LatLon>) {
-        match question {
-            Question::Make(ident) => {
-                if let Some(at) = here {
-                    match around.make(ident, at) {
-                        Ok(()) => self.chosen = Some(ident),
-                        Err(MakeError::Full) => self.fault = Some(UserFault::Full),
-                        Err(MakeError::Exists) => self.fault = Some(UserFault::Exists),
-                        Err(MakeError::Invalid) => {}
-                    }
-                }
-                return;
-            }
-            Question::Delete(ident) => around.points.delete(ident),
-            Question::DeleteAll => around.points.delete_all(),
-        }
-        // The cursor may have stood on the last one.
-        self.large(0, around);
     }
 
     /// Takes back: a notice, question or what is entered goes. Otherwise it asks whether to delete the waypoint.
@@ -420,6 +355,7 @@ impl Work {
             lines,
             above,
             all: all.len(),
+            is_list_hidden: self.is_list_hidden,
             cursor,
             question: self.question,
             window: self.window(points, ground, is_dark),

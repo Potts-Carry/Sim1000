@@ -4,9 +4,10 @@
 //!
 //! Places and sizes are derived. The width, the edges and the letters are those of the page of an airport. The
 //! heights were measured in 02177-03b#fig-5-34, a pixel of which is 1.21 units by the height of its letters, and
-//! in the last picture of #fig-5-31, a pixel of which is 1.75; the two agree to about two units. Both are of a
-//! wider screen: what stands in the middle has the same share of the width here. The list has one line there.
-//! Assumed: that the others are 30 units apart, and how high its box is.
+//! in the last picture of #fig-5-31, a pixel of which is 1.75; the two agree to about two units. The list and what
+//! stands below it are those of 02177-00b#fig-5-40, a pixel of which is 1.54 units. All are of a wider screen: what
+//! stands in the middle has the same share of the width here. The list has one line there. Assumed: that the others
+//! are as far apart as those of the box above.
 //!
 //! Not here yet: the map at the left.
 
@@ -14,6 +15,7 @@ use avionics_base::memory::Ident;
 use sim_glass::{Canvas, LayerId, Point, Rect, Rgba8, Text, pt};
 use sim1000_avionics::setup::Units;
 use sim1000_avionics::user_page::{Cursor, Field, Question, UserFault, UserPage};
+use sim1000_avionics::user_points::MOST;
 
 use super::named_box::{self, GROUND};
 use super::utility;
@@ -40,7 +42,7 @@ pub(super) const ASKED: Rect = Rect::new(BOX_X, 330.0, BOX_WIDTH, question::HIGH
 const POINT: [f32; 2] = [79.3, 106.1];
 const COMMENT: [f32; 2] = [210.3, 44.6];
 const PLACE: [f32; 2] = [280.1, 106.9];
-const LIST: [f32; 2] = [408.9, 262.0];
+const LIST: [f32; 2] = [408.9, 288.2];
 /// The lines of the first box, and what stands in them.
 const IDENT_Y: f32 = 102.3;
 const SYMBOL: [f32; 2] = [875.2, 102.3];
@@ -54,11 +56,20 @@ const COMMENT_Y: f32 = 233.9;
 /// A comment that is wider is drawn narrower. Basis: assumed.
 const COMMENT_ROOM: f32 = 257.0;
 const FIRST: f32 = 436.1;
-const PITCH: f32 = 30.0;
+const PITCH: f32 = 24.1;
 /// Where the symbol and the comment stand in a line of the list, and how much room the comment has. By their share
 /// of the width both would stand ten units further to the left, where the widest identifier still is.
 const LISTED_SYMBOL: f32 = 866.0;
 const LISTED_COMMENT: [f32; 2] = [886.0, 119.0];
+/// The thin line below the list, and what stands under it: the height of its middle, the right end of the highest
+/// number, and from there the middle of the stroke and the right end of the other number.
+const RULE: Rect = Rect::new(TEXT_X, 659.4, 254.7, 1.0);
+/// Uncertain: it was measured in a picture as printed, which is lighter or darker than the screen.
+const RULE_COLOUR: Rgba8 = Rgba8::rgb(114, 128, 140);
+const USED_Y: f32 = 678.2;
+const USED_END: f32 = 1007.7;
+const STROKE: f32 = 8.3;
+const BEFORE: f32 = 18.2;
 /// The bar beside the list: its left edge, its upper edge, its width and its height.
 const BAR: [f32; 4] = [1008.5, 424.9, 5.0, 230.0];
 
@@ -77,12 +88,13 @@ const NO_IDENT: &str = "______";
 pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UserPage, units: Units) {
     canvas.layer(LayerId::Annunciation);
     canvas.fill(FIELD, GROUND);
-    for (name, [top, high]) in [
+    let list_box = (!shown.is_list_hidden).then_some(("User Waypoint List", LIST));
+    let boxes = [
         ("User Waypoint", POINT),
         ("Comment", COMMENT),
         (reference::name(shown), PLACE),
-        ("User Waypoint List", LIST),
-    ] {
+    ];
+    for (name, [top, high]) in boxes.into_iter().chain(list_box) {
         let whole = Rect::new(BOX_X, top, BOX_WIDTH, high);
         named_box::draw_in(canvas, &LOOK, name, NAME_X, whole);
     }
@@ -109,7 +121,10 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UserPage, units: Units) {
         symbol(canvas, SYMBOL);
         comment(canvas, &point.comment, shown.cursor);
     }
-    list(canvas, shown, lit);
+    if !shown.is_list_hidden {
+        list(canvas, shown, lit);
+        used(canvas, shown.all);
+    }
 }
 
 /// A name that can be chosen. Under the cursor it is dark on cyan.
@@ -216,6 +231,17 @@ fn list(canvas: &mut Canvas<'_>, shown: &UserPage, lit: Option<Cursor>) {
     }
 }
 
+/// How many there are, and how many there can be.
+fn used(canvas: &mut Canvas<'_>, all: usize) {
+    canvas.fill(RULE, RULE_COLOUR);
+    canvas.text(pt(TEXT_X, USED_Y), WORD.left(), "Used Waypoints");
+    let most = MOST.to_string();
+    canvas.text(pt(USED_END, USED_Y), VALUE.right(), &most);
+    let left = USED_END - canvas.width(VALUE, &most);
+    canvas.text(pt(left - STROKE, USED_Y), VALUE.sized(12.0), "/");
+    canvas.text(pt(left - BEFORE, USED_Y), VALUE.right(), &all.to_string());
+}
+
 /// The two lines of a question. Those about deleting are assumed: the guide has a window for it and
 /// not its words.
 pub(super) fn words(question: &Question) -> [String; 2] {
@@ -223,6 +249,10 @@ pub(super) fn words(question: &Question) -> [String; 2] {
         Question::Make(ident) => [
             "Are you sure you want to create".to_owned(),
             format!("the new user waypoint {}?", ident.as_str()),
+        ],
+        Question::Rename { from, to } => [
+            "Do you want to rename the user".to_owned(),
+            format!("waypoint {} to {}?", from.as_str(), to.as_str()),
         ],
         Question::Delete(ident) => [
             "Are you sure you want to delete".to_owned(),

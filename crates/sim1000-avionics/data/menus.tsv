@@ -16,6 +16,9 @@ WPT-032	WPT	Airport Information	View Destination Airport
 PRC-023	WPT	Departure Information	Load Departure
 PRC-028	WPT	Arrival Information	Load Arrival
 WPT-092	WPT	User Waypoint Information	Create New User Waypoint
+WPT-129	WPT	User Waypoint Information	Rename User Waypoint
+WPT-130	WPT	User Waypoint Information	Use Present Position
+WPT-131	WPT	User Waypoint Information	Auto Comment
 WPT-100	WPT	User Waypoint Information	Waypoint Setup
 WPT-101	WPT	User Waypoint Information	Delete User Waypoint
 WPT-102	WPT	User Waypoint Information	Delete All User Waypoints

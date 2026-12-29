@@ -50,6 +50,7 @@ fn with_two(cursor: Option<Cursor>) -> UserPage {
         lines,
         above: 0,
         all: 2,
+        is_list_hidden: false,
         cursor,
         question: None,
         window: None,
@@ -109,7 +110,7 @@ fn the_page_is_as_large_as_in_the_figures() {
         [79.3, 185.2],
         [211.8, 256.0],
         [281.4, 388.1],
-        [408.9, 671.0],
+        [408.9, 697.1],
     ];
     for (is, to) in foots.zip(measured) {
         near(is[0], to[0]);
@@ -150,7 +151,7 @@ fn the_fields_stand_where_they_do_in_the_figure() {
     }
     let listed = texts(seen, CYAN).into_iter().rfind(|(it, _)| it == "CARA");
     let (_, [_, second]) = listed.unwrap();
-    assert!((second - height("BELA", CYAN) - 30.0).abs() < 0.5);
+    assert!((second - height("BELA", CYAN) - 24.1).abs() < 0.5);
     let on_the_field = Cursor {
         field: Field::Temporary,
         ..Cursor::default()
@@ -304,6 +305,15 @@ fn a_question_stands_over_the_page_with_its_answer() {
         (Question::Make(ident("HOME")), "HOME?", true, "Yes"),
         (Question::Delete(ident("HOME")), "HOME?", false, "No"),
         (Question::DeleteAll, "all user waypoints?", true, "Yes"),
+        (
+            Question::Rename {
+                from: ident("HOME"),
+                to: ident("FARM"),
+            },
+            "waypoint HOME to FARM?",
+            true,
+            "Yes",
+        ),
     ] {
         let page = UserPage {
             question: Some((question, is_yes)),
@@ -327,7 +337,7 @@ fn a_longer_list_has_a_bar() {
         page.lines = [Some(point("BELA", false)); LINES];
         (page.above, page.all) = (above, count);
         let seen = told(page).remove(0);
-        assert_eq!(all(&seen, WHITE).len(), 5 + LINES);
+        assert_eq!(all(&seen, WHITE).len(), 8 + LINES);
         let tops = areas(&seen, BAR_COLOUR);
         tops.last().map(|corners| corners[0][1])
     };
@@ -335,6 +345,59 @@ fn a_longer_list_has_a_bar() {
     let [_, top, _, _] = BAR;
     assert_eq!(bar(0, LINES + 1), Some(top));
     assert!(bar(1, LINES + 1) > Some(top));
+}
+
+/// Where they stand in 02177-00b#fig-5-40, which has one waypoint.
+///
+/// [2: WPT-133]
+#[test]
+fn under_the_list_stands_how_many_there_are() {
+    let page = UserPage {
+        all: 1,
+        ..with_two(None)
+    };
+    let seen = &told(page)[0];
+    let place = |word: &str, colour| {
+        let texts = texts(seen, colour);
+        texts.into_iter().rfind(|(it, _)| it == word).unwrap().1
+    };
+    let faces = Faces::load().unwrap();
+    let wide = |style: Text, word| faces.width(style.face, style.size, word).unwrap();
+    let near = |is: f32, to: f32| assert!((is - to).abs() < 2.0, "{is} {to}");
+    let [name, y] = place("Used Waypoints", LABEL);
+    near(name, 752.4);
+    near(y, 678.2);
+    near(place("1000", WHITE)[0], 1007.7);
+    // As every word of this size here it is a little wider than in the figure.
+    let [measured, ours] = [118.0, wide(WORD, "Used Waypoints")];
+    assert!((ours / measured - 1.0).abs() < 0.05, "{ours}");
+    // The last line of the list ends above the rule.
+    assert!(FIRST + PITCH * (LINES as f32 - 0.5) < RULE.y, "{LINES}");
+    assert!(place("1", WHITE)[0] < place("/", WHITE)[0]);
+    let full = UserPage {
+        all: MOST,
+        ..with_two(None)
+    };
+    let both = all(&told(full)[0], WHITE);
+    assert_eq!(both.iter().filter(|word| *word == "1000").count(), 2);
+}
+
+/// [2: WPT-132]
+#[test]
+fn a_list_that_is_put_away_is_not_drawn() {
+    let page = UserPage {
+        is_list_hidden: true,
+        ..with_two(None)
+    };
+    let seen = &told(page)[0];
+    assert_eq!(boxes(seen).count(), 3);
+    assert!(!all(seen, CYAN).contains(&"BELA".to_owned()));
+    let words = [all(seen, WHITE), all(seen, LABEL)].concat();
+    assert!(
+        !words
+            .iter()
+            .any(|word| word.contains("Used") || word.contains("List"))
+    );
 }
 
 /// [2: WPT-104] [2: WPT-121] [2: WPT-124]

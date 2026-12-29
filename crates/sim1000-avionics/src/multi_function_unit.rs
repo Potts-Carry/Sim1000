@@ -211,7 +211,7 @@ impl MultiFunctionUnit {
     ) -> Result<(), DeckError> {
         let Given { now, readings, .. } = given;
         match act {
-            Act::Softkey(slot) => self.press(slot, now, counted),
+            Act::Softkey(slot) => self.press(slot, given, counted),
             Act::LargeFms(clicks) => self.turn_large(clicks, given, counted),
             Act::SmallFms(clicks) => self.turn_small(clicks, given, counted),
             Act::Menu => self.open_menu(now, readings, counted),
@@ -279,6 +279,7 @@ impl MultiFunctionUnit {
         self.shown.window = names.unwrap_or_default();
         let row = self.levels.row(|key| self.state(key, counted));
         self.shown.softkeys = self.labels(row.unwrap_or_default());
+        self.user.name_key(&mut self.shown.softkeys);
         went.and(names.map(|_| ()).map_err(DeckError::from))
             .and(row.map(|_| ()).map_err(DeckError::from))
     }

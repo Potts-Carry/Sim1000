@@ -34,6 +34,24 @@ pub struct UserPoint {
     pub is_temporary: bool,
 }
 
+impl UserPoint {
+    /// The same at another place, which follows from this reference. The comment follows too, unless the crew has
+    /// written another one.
+    pub(crate) fn moved(self, reference: Reference, at: LatLon) -> Self {
+        let is_ours = self.comment == self.reference.comment();
+        Self {
+            at,
+            reference,
+            comment: if is_ours {
+                reference.comment()
+            } else {
+                self.comment
+            },
+            ..self
+        }
+    }
+}
+
 /// Why creating a user waypoint failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MakeError {
@@ -137,6 +155,19 @@ impl UserPoints {
             let only = place..place.saturating_add(1);
             self.0.splice(only, &[point]).is_ok()
         })
+    }
+
+    /// Gives the waypoint `from` another name, which none of the others may have. One that has gone in between is not
+    /// missed.
+    pub(crate) fn rename(&mut self, from: Ident, to: Ident) -> Result<(), MakeError> {
+        let Some(point) = self.get(from).copied() else {
+            return Ok(());
+        };
+        if self.get(to).is_some() {
+            return Err(MakeError::Exists);
+        }
+        self.delete(from);
+        self.try_add(UserPoint { ident: to, ..point })
     }
 
     /// Lets it go with the power, or stay.
