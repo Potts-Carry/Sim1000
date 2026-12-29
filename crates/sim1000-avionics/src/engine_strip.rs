@@ -141,6 +141,7 @@ impl Counted {
         if has_power {
             let ground = self.plan.whereabouts(now, readings);
             let here = ground.either().here();
+            let is_told = system.tells_of_an_idle_approach();
             let flown = Flown {
                 courses: self.instruments.courses.selected(),
                 is_reckoning: self.plan.is_reckoning(),
@@ -148,6 +149,9 @@ impl Counted {
                 turns_steeply: turn_ahead::is_steep(&self.plan, &ground.either()),
                 is_out_of_reach: self.vertical.is_out_of_reach(),
                 bar: self.vertical.bar(),
+                lacks: self
+                    .plan
+                    .lacks(now, readings, (self.instruments.source(), is_told)),
                 north: self.setup.units.north,
             };
             system.follow([last, now], readings, flown);

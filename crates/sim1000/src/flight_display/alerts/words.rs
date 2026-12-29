@@ -5,7 +5,7 @@
 use sim1000_avionics::messages::Came;
 use sim1000_avionics::radios::Which;
 use sim1000_avionics::setup::North;
-use sim1000_avionics::system_messages::{About, Bar, SystemMessage};
+use sim1000_avionics::system_messages::{About, Bar, Lacks, SystemMessage};
 
 use crate::direction;
 
@@ -66,6 +66,11 @@ fn system(message: &SystemMessage, north: North) -> [String; 2] {
             };
             ["VNV UNAVAILABLE", why]
         }
+        About::Approach(Lacks::Activation) => ["APR INACTV", "Approach is not active."],
+        About::Approach(Lacks::Frequency) => {
+            ["SLCT FREQ", "Select appropriate frequency for approach."]
+        }
+        About::Approach(Lacks::Source) => ["SLCT NAV", "Select NAV on CDI for approach."],
         About::Arrival => {
             let waypoint = message.waypoint;
             let waypoint = waypoint.map_or_else(|| "____".to_owned(), |is| is.to_string());

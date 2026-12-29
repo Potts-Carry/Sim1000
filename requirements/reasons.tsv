@@ -114,6 +114,7 @@ ANN-353	the list of messages has words for each unit, and what a unit reports ha
 ANN-354	the guide has the first radios of both kinds in the first unit and no message of the unit itself comes with the readings, so that both radios failed together are the unit
 ANN-355	the guide says when a chime sounds, that it goes on or comes once, and that there is a tone; it does not say how they sound (looked at 02177-03b#audio-alerting-system-test, #annunciations-and-alerts, #s2-4-altitude-alerting and 02177-03a)
 ANN-356	the guide says that a tone is played and not which; those of the alerts are the only ones that it describes, and a warning would repeat until it is acknowledged
+ANN-357	the guide says what each message asks for and not when it comes; the distance is that of the change to the localizer, 02177-03b#s2-1-changing-navigation-sources
 DBM-003	the table shows the text in a picture only; the meaning is our reading
 DBM-005	the guide says that data can be viewed until the disables date; that this text stands for that time is our reading
 WXR-111	the table says "Icing" where it describes these softkeys of the turbulence; read as turbulence

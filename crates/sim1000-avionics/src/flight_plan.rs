@@ -24,6 +24,7 @@ use crate::temperature_compensation::{DestinationAir, EnteredTemperature};
 mod approach;
 mod direct;
 pub(crate) mod held;
+mod lacks;
 mod localizer;
 mod low_altitude;
 mod ocean;

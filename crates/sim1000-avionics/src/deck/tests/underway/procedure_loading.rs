@@ -20,6 +20,7 @@ mod boxes;
 mod departures;
 mod failing;
 mod handed_over;
+mod lacks;
 mod minimums;
 mod removals;
 mod stored;

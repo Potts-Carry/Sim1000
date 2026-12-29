@@ -18,7 +18,7 @@ use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::messages::{Came, MOST};
 use sim1000_avionics::radios::Which;
 use sim1000_avionics::softkeys::Display;
-use sim1000_avionics::system_messages::{About, Bar, Localizer, SystemMessage};
+use sim1000_avionics::system_messages::{About, Localizer, SystemMessage};
 use sim1000_avionics::unit::Act;
 use sim1000_avionics::utility::Words;
 
@@ -28,6 +28,7 @@ use crate::scroll_bar::COLOUR as BAR_COLOUR;
 use crate::seen::{Seen, areas, instrument, is, texts};
 
 mod faults;
+mod flown;
 
 /// The number of the window among the scenes of the display.
 const SCENE: usize = 12;
@@ -180,44 +181,6 @@ fn the_course_of_a_localizer_has_the_letter_of_its_north() {
     display.units.north = North::True;
     let seen = instrument(&display, SCENE);
     assert!(said(&seen, WHITE).concat().contains("036°T"));
-}
-
-/// [2: ANN-287]
-#[test]
-fn the_message_of_the_arrival_names_the_waypoint() {
-    let mut all = alerts().unwrap().map(Result::unwrap);
-    let row = all.find(|alert| alert.row == "ANN-287").unwrap();
-    for (waypoint, name) in [(Ident::new("KEST").ok(), "KEST"), (None, "____")] {
-        let message = SystemMessage {
-            about: About::Arrival,
-            localizer: None,
-            waypoint,
-        };
-        let sentence = row.detail.unwrap().replace("{waypoint}", name);
-        let words = words::of(&Came::System(message), North::Magnetic);
-        assert_eq!(words, [row.text.to_owned(), sentence]);
-    }
-}
-
-/// [2: ANN-266 normal]
-#[test]
-fn the_message_of_a_steep_turn_has_the_words_of_the_guide() {
-    let words = words::of(&system(About::SteepTurn), North::Magnetic);
-    assert_eq!(words.join(" - "), of_the_table("ANN-266", None));
-}
-
-/// [2: ANN-282 normal] [2: ANN-283 normal] [2: ANN-284 normal] [2: ANN-286 normal]
-#[test]
-fn the_messages_of_the_way_down_have_the_words_of_the_guide() {
-    for (about, row) in [
-        (About::AltitudeOutOfReach, "ANN-282"),
-        (About::NoWayDown(Bar::BesideCourse), "ANN-283"),
-        (About::NoWayDown(Bar::OffTrack), "ANN-284"),
-        (About::NoWayDown(Bar::Leg), "ANN-286"),
-    ] {
-        let words = words::of(&system(about), North::Magnetic);
-        assert_eq!(words.join(" - "), of_the_table(row, None));
-    }
 }
 
 /// [2: ANN-241]

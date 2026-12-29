@@ -9,8 +9,8 @@ use crate::radios::Which;
 use crate::setup::North;
 
 /// That of the approach, and that of another one.
-const ITS: u32 = 110_300;
-const ANOTHER: u32 = 111_100;
+pub(super) const ITS: u32 = 110_300;
+pub(super) const ANOTHER: u32 = 111_100;
 const TO_IT: [[u32; 2]; 2] = [[ITS, HAD[0][1]], [ITS, HAD[1][1]]];
 /// The final fix is so far north, and the line leads to the north. A nautical mile is so many degrees.
 const FIX_DEG: f64 = world::FINAL_DEG;
@@ -20,12 +20,12 @@ const FIRST: Source = Source::Radio(Which::First);
 const SECOND: Source = Source::Radio(Which::Second);
 
 impl Crew {
-    fn source(&self) -> Source {
+    pub(super) fn source(&self) -> Source {
         self.flight.deck.counted.instruments.source()
     }
 
     /// The aircraft is so far before the final fix and so far to the right of the line, on this true track.
-    fn put(&mut self, before_nm: f64, right_nm: f64, track_deg: f64) {
+    pub(super) fn put(&mut self, before_nm: f64, right_nm: f64, track_deg: f64) {
         let north = FIX_DEG - before_nm * NM_DEG;
         self.flight.at = Some(LatLon::new(north, right_nm * NM_DEG));
         self.flight.says.track_deg = Some(track_deg);
@@ -50,7 +50,7 @@ impl Crew {
 }
 
 /// On the leg to the final fix of this approach, but far from the fix, with these frequencies in the radios.
-fn on_the_way(title: &str, nav: [[u32; 2]; 2]) -> (Crew, Shared) {
+pub(super) fn on_the_way(title: &str, nav: [[u32; 2]; 2]) -> (Crew, Shared) {
     let (mut crew, world) = crew(Display::Flight, &[&two_points]);
     crew.load_approach(title, "BEGIN", Cursor::Load);
     crew.flight.says.nav = nav.map(Some);

@@ -62,6 +62,8 @@ pub enum About {
     AltitudeOutOfReach,
     /// Something keeps the crew from being led down to the next altitude of the plan.
     NoWayDown(Bar),
+    /// The approach that is loaded wants something of the crew.
+    Approach(Lacks),
     /// The end of the flight is as near as the crew has set.
     Arrival,
 }
@@ -77,10 +79,21 @@ pub enum Bar {
     Leg,
 }
 
+/// What the approach in the plan still lacks, near its final fix.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lacks {
+    /// None of its legs is flown.
+    Activation,
+    /// No radio is tuned to its localizer.
+    Frequency,
+    /// A radio is, and is not the source of the course.
+    Source,
+}
+
 impl About {
     /// Each of them, in the order of the window. The guide says that they have an order by weight, and not
     /// which. Basis: assumed, requirement ANN-344.
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 30] = [
         Self::Magnetometer,
         Self::TooFarNorthOrSouth,
         Self::NoAirspeed,
@@ -107,6 +120,9 @@ impl About {
         Self::NoWayDown(Bar::BesideCourse),
         Self::NoWayDown(Bar::OffTrack),
         Self::NoWayDown(Bar::Leg),
+        Self::Approach(Lacks::Activation),
+        Self::Approach(Lacks::Frequency),
+        Self::Approach(Lacks::Source),
         Self::Arrival,
     ];
 
@@ -212,6 +228,12 @@ impl SystemMessages {
     pub(crate) fn arrived_for(&self) -> Option<Duration> {
         let mut held = About::ALL.into_iter().zip(self.held);
         held.find(|(about, _)| *about == About::Arrival)?.1
+    }
+
+    /// Whether the crew has been told that nobody flies the approach in the plan, for as long as that is so.
+    pub(crate) fn tells_of_an_idle_approach(&self) -> bool {
+        let mut all = About::ALL.into_iter().zip(self.notices);
+        all.any(|(about, notice)| about == About::Approach(Lacks::Activation) && notice.is_some())
     }
 
     /// Whether nothing makes the sounds of the deck.
