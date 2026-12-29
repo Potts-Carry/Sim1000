@@ -52,7 +52,7 @@ impl FlightPlan {
     /// Goes on to the next leg where the one that is flown is over, with what the database has of an approach
     /// and of airports near, and with the scale that the crew has chosen. `altitude` is what the altimeter shows.
     /// Without a place, or a direction in which the aircraft moves, nothing is over; a place alone tells the phase
-    /// of the flight.
+    /// of the flight and the scale.
     pub(crate) fn follow(
         &mut self,
         now: Time,
@@ -60,7 +60,7 @@ impl FlightPlan {
         altitude: Option<Feet>,
         (database, chosen): (&dyn NavDb, ScaleChoice),
     ) {
-        self.follow_approach(database);
+        self.follow_approach(now, database);
         self.choose_scale(chosen);
         let (Placed::Measured(ground) | Placed::Reckoned(ground)) = self.find(now, readings);
         if let Some(at) = ground.at.filter(|at| self.is_between(*at)) {
@@ -69,19 +69,25 @@ impl FlightPlan {
         let moving = moving(now, readings, altitude, &self.turns, &ground);
         let east = ground.east.valid();
         self.seen = moving.map(|moving| Seen { moving, east });
-        match moving {
-            Some(moving) => self.go_on(&moving),
-            None => self.phase = self.phase_at(ground.at, None),
+        match (moving, ground.at) {
+            (Some(moving), _) => self.go_on(&moving),
+            (None, Some(at)) => self.go_to(at, None),
+            (None, None) => self.phase = self.phase_at(None, None),
         }
     }
 
-    /// Goes on along the plan, and brings the phase of the flight and the scale of the bar to where the
-    /// aircraft is. That is for the place where it really is: the scale changes with the way that was flown.
+    /// Goes on along the plan with the aircraft where it really is.
     pub(super) fn go_on(&mut self, moving: &Moving) {
         let _outcome = self.navigation.step(moving);
-        self.phase = self.phase_at(Some(moving.at), Some(moving.track_deg));
+        self.go_to(moving.at, Some(moving.track_deg));
+    }
+
+    /// Brings the phase of the flight and the scale of the bar to where the aircraft is, on this true track. That
+    /// is for the place where it really is: the scale changes with the way that was flown.
+    fn go_to(&mut self, at: LatLon, track_deg: Option<f64>) {
+        self.phase = self.phase_at(Some(at), track_deg);
         self.begin_approach(matches!(self.phase, Some(Phase::Approach(_))));
-        self.scale_at(moving);
+        self.scale_at(at);
     }
 
     /// The phase of the flight with the aircraft `at` this place on this true track. While no place is known

@@ -4,11 +4,10 @@
 
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
-use avionics_plan::Here;
 
 use super::{MultiFunctionUnit, USER_POINTS, UTILITY};
+use crate::around::Around;
 use crate::deck::{DeckError, Given};
-use crate::direct_to::Around;
 use crate::engine_strip::Counted;
 use crate::load_frequency::{LoadWindow, Place};
 use crate::menu::Menu;
@@ -179,8 +178,7 @@ impl MultiFunctionUnit {
             let ends = counted.plan.field_elevations();
             self.setup.enter(part, &mut counted.setup, ends);
         } else if self.plan.is_working() {
-            let (points, plan) = (&mut counted.points, &mut counted.plan);
-            self.plan.enter(points, plan, given.database, Here { at });
+            self.plan.enter(&mut Around::of(given, counted), at);
         } else if let Some(khz) = self.frequency() {
             self.shown.load = LoadWindow::of(khz);
         } else if self.nearest.has_cursor() {
@@ -203,7 +201,7 @@ impl MultiFunctionUnit {
         &mut self,
         clicks: i8,
         given: Given<'_>,
-        counted: &Counted,
+        counted: &mut Counted,
     ) -> Result<(), DeckError> {
         match &mut self.cursor {
             Some(cursor) if self.shown.menu.is_none() => {
@@ -228,11 +226,7 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             _ if self.plan.is_working() && self.shown.menu.is_none() => {
-                self.plan.large(
-                    clicks,
-                    counted.plan.navigation(),
-                    given.index(&counted.points, &counted.plan),
-                );
+                self.plan.large(clicks, &Around::of(given, counted));
                 Ok(())
             }
             _ => self.turn(clicks, given.now, Self::go_to_group),
@@ -269,11 +263,7 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             _ if self.plan.is_working() && self.shown.menu.is_none() => {
-                self.plan.small(
-                    clicks,
-                    counted.plan.navigation(),
-                    given.index(&counted.points, &counted.plan),
-                );
+                self.plan.small(clicks, &Around::of(given, counted));
                 Ok(())
             }
             _ => self.turn(clicks, given.now, Self::go_to_page),

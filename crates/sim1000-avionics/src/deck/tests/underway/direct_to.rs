@@ -16,6 +16,7 @@ use crate::user_points::UserPoints;
 use crate::waypoint::tests::few;
 
 mod kept;
+mod listed;
 mod worked;
 
 const BOTH: [Display; 2] = Display::ALL;

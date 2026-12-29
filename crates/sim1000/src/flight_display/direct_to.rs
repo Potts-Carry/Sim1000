@@ -16,6 +16,7 @@ use crate::colours::WHITE;
 use crate::direct_to::{self, Places, TITLE};
 use crate::entry::LARGE_ROOM;
 use crate::plan_window::{self as waypoint_fields, VALUE};
+use crate::submenu;
 
 const LEFT: f32 = FIELD.x + 8.5;
 const SMALL: Text = Text::new(FaceId::Regular, 12.0, WHITE);
@@ -79,6 +80,9 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &DirectWindow, units: Units)
         canvas.fill(rule, WHITE);
     }
     direct_to::draw(canvas, &PLACES, window, units.north);
+    if let Some(lists) = &window.lists {
+        submenu::draw(canvas, plan_window::LISTS, lists);
+    }
     if let Some(Over::Fault(why)) = window.over {
         waypoint_fields::said(canvas, plan_window::ASKED, &PlanWindow::Fault(why));
     }

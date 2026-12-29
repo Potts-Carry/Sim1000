@@ -316,7 +316,9 @@ impl Work {
         }
         let at = plan.whereabouts(now, readings).either().at;
         let at = at.filter(|_| sort == Sort::Airport && is_turning(readings, now));
-        if let Some(at) = at.filter(|at| self.is_to_ask(*at)) {
+        // While the crew or the plan has one it is not shown, and the crew is not told that it cannot be read.
+        let is_wanted = |at: &LatLon| self.is_to_ask(*at) && self.chosen(plan, database).is_none();
+        if let Some(at) = at.filter(is_wanted) {
             // Once is enough while a page is open.
             let is_first = self.asked_at.replace(at).is_none();
             let near = nearest_airport(at, database);

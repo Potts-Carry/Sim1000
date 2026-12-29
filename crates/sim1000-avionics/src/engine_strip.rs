@@ -22,6 +22,7 @@ use crate::crew_alerts::causes::Watched;
 use crate::flight_plan::FlightPlan;
 use crate::gauges::{Gauge, GaugesError, OF_172S, Part, read};
 use crate::setup::Setup;
+use crate::submenu::Recent;
 use crate::system_messages::SystemMessages;
 use crate::totalizer::Totalizer;
 use crate::unit::told;
@@ -95,6 +96,8 @@ pub struct Counted {
     pub utility: Utility,
     /// The waypoints of the crew.
     pub points: UserPoints,
+    /// Those that it has taken last.
+    pub(crate) recent: Recent,
     /// What the crew has set on the pages for that.
     pub setup: Setup,
     /// The active flight plan.
@@ -131,6 +134,7 @@ impl Default for Counted {
             fuel: Totalizer::default(),
             utility: Utility::default(),
             points: UserPoints::NONE,
+            recent: Recent::default(),
             setup: Setup::default(),
             plan: FlightPlan::NONE,
             crew: Watched::default(),
@@ -146,6 +150,7 @@ impl Counted {
             fuel,
             utility,
             points,
+            recent,
             setup,
             plan,
             crew,
@@ -154,6 +159,7 @@ impl Counted {
         self.fuel = *fuel;
         self.utility.clone_from(utility);
         self.points.clone_from(points);
+        self.recent = *recent;
         self.setup = *setup;
         self.plan.clone_from(plan);
         self.crew = *crew;

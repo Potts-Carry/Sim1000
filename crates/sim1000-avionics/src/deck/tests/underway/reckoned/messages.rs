@@ -61,35 +61,51 @@ fn while_the_place_is_reckoned_the_satellites_are_lost() {
 ///
 /// [2: MAP-242] [2: ANN-188 failure]
 #[test]
-fn where_the_place_is_not_reckoned_the_coverage_is_poor() {
-    let mut trip = Trip::along(&[&two_points], 1, LatLon::new(0.4, 0.0));
-    trip.work(ONE_STEP, Display::Flight, &[ALERTS]);
-    trip.go_for(5);
-    trip.lose(Receiver::Empty);
-    assert!(!trip.deck.is_reckoning());
-    trip.go_for(4);
-    assert_eq!(trip.told(), [About::PoorCoverage]);
+fn where_the_place_is_not_reckoned_a_receiver_that_works_has_poor_coverage() {
+    for (receiver, about) in [
+        (Receiver::Empty, About::PoorCoverage),
+        (Receiver::Broken, About::ReceiverFailed),
+    ] {
+        let mut trip = Trip::along(&[&two_points], 1, LatLon::new(0.4, 0.0));
+        trip.work(ONE_STEP, Display::Flight, &[ALERTS]);
+        trip.go_for(5);
+        trip.lose(receiver);
+        assert!(!trip.deck.is_reckoning());
+        trip.go_for(4);
+        assert_eq!(trip.told(), [about], "{receiver:?}");
+    }
 }
 
 /// 31 miles before the destination the reckoning ends, and the receiver has no place yet.
 ///
 /// [2: MAP-242 limit]
 #[test]
-fn once_the_reckoning_ends_the_coverage_is_poor() {
-    let mut trip = Trip::along(&[&two_points], 3, LatLon::new(3.4, 0.0));
-    trip.work(ONE_STEP, Display::Flight, &[ALERTS]);
-    trip.go_for(5);
-    trip.lose(Receiver::Empty);
-    trip.go_for(4);
-    trip.reads_all();
-    assert_eq!(trip.told(), [About::ReceiverFailed]);
-    let began = trip.now;
-    while trip.deck.is_reckoning() {
-        assert_eq!(trip.told(), [About::ReceiverFailed]);
-        trip.go(SECOND);
-        assert!(trip.now < began.after(SECOND * 600));
+fn once_the_reckoning_ends_the_coverage_of_a_receiver_that_works_is_poor() {
+    use About::{PoorCoverage, ReceiverFailed};
+    for (receiver, is_read, about) in [
+        (Receiver::Empty, true, &[PoorCoverage][..]),
+        (Receiver::Empty, false, &[ReceiverFailed, PoorCoverage]),
+        (Receiver::Broken, true, &[ReceiverFailed]),
+    ] {
+        let mut trip = Trip::along(&[&two_points], 3, LatLon::new(3.4, 0.0));
+        trip.work(ONE_STEP, Display::Flight, &[ALERTS]);
+        trip.go_for(5);
+        trip.lose(receiver);
+        trip.go_for(4);
+        if is_read {
+            trip.reads_all();
+        }
+        assert_eq!(trip.told(), [ReceiverFailed]);
+        let began = trip.now;
+        while trip.deck.is_reckoning() {
+            assert_eq!(trip.told(), [ReceiverFailed]);
+            trip.go(SECOND);
+            assert!(trip.now < began.after(SECOND * 600));
+        }
+        trip.go_for(4);
+        assert!(is_read || trip.told() == about);
+        trip.reads_all();
+        let left = &about[about.len() - 1..];
+        assert_eq!(trip.told(), left, "{receiver:?}");
     }
-    trip.go_for(4);
-    trip.reads_all();
-    assert_eq!(trip.told(), [About::PoorCoverage]);
 }

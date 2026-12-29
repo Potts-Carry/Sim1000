@@ -13,13 +13,17 @@ use std::vec::Vec;
 
 use avionics_base::earth::LatLon;
 use avionics_base::navdata::{EmptyNavDb, NavDb, PointKind};
+use avionics_base::readings::Degrees;
 use avionics_plan::PlanLeg;
 
 use super::*;
+use crate::dead_reckoning::Placed;
 use crate::flight_plan::LEGS;
 use crate::flight_plan::tests::two_points;
+use crate::navigation_status::Ahead;
 use crate::plan_list::PlanList;
 use crate::setup::North;
+use crate::submenu::Recent;
 use crate::user_points::UserPoints;
 
 /// The deck without its displays, and what one of them does.
@@ -27,6 +31,7 @@ struct Tried {
     work: PlanWork,
     points: Box<UserPoints>,
     plan: Box<FlightPlan>,
+    recent: Recent,
     database: Box<dyn NavDb>,
     here: Here,
 }
@@ -56,6 +61,7 @@ impl Tried {
             work,
             points,
             plan: Box::default(),
+            recent: Recent::default(),
             database: Box::new(EmptyNavDb),
             here: Here {
                 at: Some(LatLon::new(0.5, 0.0)),
@@ -63,19 +69,29 @@ impl Tried {
         }
     }
 
+    fn with(&mut self, act: impl FnOnce(&mut PlanWork, &mut Around<'_>)) {
+        let mut around = Around {
+            points: &mut self.points,
+            plan: &mut self.plan,
+            recent: &mut self.recent,
+            database: &*self.database,
+            here: self.here,
+            north: North::Magnetic,
+        };
+        act(&mut self.work, &mut around);
+    }
+
     fn large(&mut self, clicks: i8) {
-        let index = Index::new(&self.points, &*self.database, self.here.at);
-        self.work.large(clicks, self.plan.navigation(), index);
+        self.with(|work, around| work.large(clicks, around));
     }
 
     fn small(&mut self, clicks: i8) {
-        let index = Index::new(&self.points, &*self.database, self.here.at);
-        self.work.small(clicks, self.plan.navigation(), index);
+        self.with(|work, around| work.small(clicks, around));
     }
 
     fn enter(&mut self) {
-        let (points, plan) = (&mut self.points, &mut self.plan);
-        self.work.enter(points, plan, &*self.database, self.here);
+        let at = self.here.at;
+        self.with(|work, around| work.enter(around, at));
     }
 
     fn clear(&mut self) -> bool {

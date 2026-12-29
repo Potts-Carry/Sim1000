@@ -44,6 +44,7 @@ fn window(waypoint: Option<Waypoint>, way: Ahead) -> Vec<Seen> {
         is_dark: false,
         found,
         way: Placed::Measured(way),
+        lists: None,
     })
 }
 
@@ -112,6 +113,7 @@ fn the_foot_says_when_others_have_the_same_name() {
                 has_others,
             }),
             way: Placed::default(),
+            lists: None,
         });
         let white = white(&seen);
         assert!(white.iter().any(|word| word == "NY"), "{white:?}");

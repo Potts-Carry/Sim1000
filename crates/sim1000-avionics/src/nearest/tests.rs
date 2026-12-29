@@ -40,6 +40,8 @@ pub(crate) enum Mood {
     Fails(NavDbError),
     /// It leaves the nearest one out.
     LeavesOut,
+    /// It gives what is near, and fails at the end.
+    BreaksOff,
 }
 
 /// What lies around the aircraft.
@@ -107,6 +109,7 @@ impl Around {
         }
         match self.mood.get() {
             Mood::Fails(why) => Err(why),
+            Mood::BreaksOff => Err(NavDbError::Unreadable),
             Mood::Tells | Mood::LeavesOut => Ok(count.found()),
         }
     }

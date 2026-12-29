@@ -6,7 +6,7 @@ use avionics_base::navdata::NavDbError;
 
 use super::*;
 use crate::plan_work::PlanFault;
-use crate::waypoint::tests::Failing;
+use crate::waypoint::tests::{Failing, Few};
 
 /// The other one of two displays.
 fn other(on: Display) -> Display {
@@ -165,6 +165,41 @@ fn a_waypoint_that_was_not_shown_is_shown_before_it_is_accepted() {
         assert_eq!(crew.stands(), whole("KAAA", Cursor::Activate));
         crew.work(&[Act::Enter]);
         assert_eq!(crew.goes(), (true, "KAAA"));
+    }
+}
+
+/// Another database has the name elsewhere. That place is shown first, without the course that was entered for the
+/// one before.
+#[test]
+fn a_waypoint_that_lies_elsewhere_now_is_shown_before_it_is_accepted() {
+    let elsewhere = LatLon::new(0.2, 0.0);
+    // One that the crew knows alone, and one of several, past which it has gone without a choice.
+    for (letter, name, has_course) in [(11, "KAAA", true), (9, "IA", false)] {
+        for on in BOTH {
+            let mut crew = Crew::along_the_corner(on);
+            crew.work(&[Act::DirectTo]);
+            crew.letters(&[letter]);
+            crew.work(&[Act::LargeFms(20)]);
+            assert_eq!(crew.stands().1, Cursor::Activate);
+            if has_course {
+                crew.work(&[Act::LargeFms(-1), Act::SmallFms(1), Act::LargeFms(-9)]);
+                assert!(crew.window().unwrap().course.is_some());
+            }
+            let mut there = few().0;
+            there.retain(|(point, _)| *point.ident == *name);
+            there.truncate(1);
+            there[0].0.at = elsewhere;
+            crew.database = Box::new(Few(there));
+            crew.work(&[Act::Enter]);
+            let window = crew.window().unwrap();
+            let at = window.found.map(|found| found.waypoint.at);
+            assert_eq!((at, window.course), (Some(elsewhere), None));
+            assert_eq!((window.cursor, window.over), (Cursor::Waypoint, None));
+            crew.work(&[Act::Enter, Act::Enter]);
+            assert_eq!(crew.window(), None);
+            let ends = crew.active().leg().ends_at().unwrap();
+            assert_eq!((ends.ident.as_str(), ends.at), (name, elsewhere));
+        }
     }
 }
 

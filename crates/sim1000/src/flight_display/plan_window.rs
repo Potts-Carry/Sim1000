@@ -6,7 +6,7 @@
 //! and as many pixels as the window has units. Where the latitude and the longitude stand is assumed, and so is all
 //! of the window with the waypoints of one name, which the guide shows on the other display only.
 
-use sim_glass::{Canvas, FaceId, Rect, Text, pt};
+use sim_glass::{Canvas, FaceId, Point, Rect, Text, pt};
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_display::PLAN_LINES;
 use sim1000_avionics::navigation_status::Ahead;
@@ -19,7 +19,7 @@ use super::corner::{self, EDGE_WIDTH, FIELD};
 use super::{flight_plan, menu};
 use crate::colours::WHITE;
 use crate::plan_window::{self, DUPLICATES, Lines, Places, TITLE, VALUE};
-use crate::{entry, place, question};
+use crate::{entry, place, question, submenu};
 
 const RULE: f32 = FIELD.y + 105.0;
 const ALIKE_RULE: f32 = FIELD.y + 126.0;
@@ -32,6 +32,11 @@ const PLACES: Places = Places {
     sign: pt(FIELD.x + 111.0, FIELD.y + 36.0),
     letters: (VALUE, entry::LARGE_ROOM),
 };
+/// Where the lists of waypoints stand, below the identifier and at the right. Assumed.
+pub(super) const LISTS: Point = pt(
+    FIELD.x + FIELD.w - submenu::SIZE[0],
+    FIELD.y + FIELD.h - submenu::SIZE[1],
+);
 /// The middle of the lines with the latitude and the longitude.
 const AT: [f32; 2] = [FIELD.y + 124.0, FIELD.y + 152.0];
 pub(super) const ASKED: Rect = Rect::new(
@@ -94,14 +99,19 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, plan: &PlanList<PLAN_LINES>, units: 
             is_dark,
             found,
             way: _,
+            lists,
         }) => {
             corner::draw(canvas, TITLE);
             rule(canvas, RULE);
             let found = found.as_ref().map(|found| &found.waypoint);
-            plan_window::waypoint(canvas, &PLACES, search, *is_dark, found);
+            let is_dark = *is_dark || lists.is_some();
+            plan_window::waypoint(canvas, &PLACES, search, is_dark, found);
             if let Some(found) = found {
                 let ends = AT.map(|y| pt(PLACES.left, y));
                 place::draw(canvas, ends, VALUE, (Some(found.at), units.position));
+            }
+            if let Some(lists) = lists {
+                submenu::draw(canvas, LISTS, lists);
             }
         }
         Some(PlanWindow::Duplicates { all, way }) => alike(canvas, all, *way, units),

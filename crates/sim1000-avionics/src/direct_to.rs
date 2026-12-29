@@ -2,25 +2,24 @@
 // Copyright (C) 2026 Fang Luo
 //! The window in which the crew chooses a waypoint to fly to direct. Both displays have one, and each its own.
 //!
-//! Not here yet: the altitude there and the distance before it, a hold there, the lists that the knob opens the
-//! other way round, and the map around the waypoint. Their fields are empty and the cursor passes over them.
+//! Not here yet: the altitude there and the distance before it, a hold there, and the map around the waypoint.
+//! Their fields are empty and the cursor passes over them.
 
 use avionics_base::earth::LatLon;
 use avionics_base::navdata::NavDb;
-use avionics_plan::{Here, LegId};
+use avionics_plan::LegId;
 
+use crate::around::Around;
 use crate::dead_reckoning::Placed;
-use crate::deck::Given;
-use crate::engine_strip::Counted;
 use crate::flight_plan::reckoned::Whereabouts;
 use crate::flight_plan::{Destination, FlightPlan};
 use crate::menu::{Menu, MenuOption};
 use crate::navigation_status::Ahead;
 use crate::plan_work::PlanFault;
 use crate::setup::North;
+use crate::submenu::{Lists, Submenu};
 use crate::unit::Act;
 use crate::user_page::Entry;
-use crate::user_points::UserPoints;
 use crate::waypoint::{Duplicates, Field, Found, Index, Search, Waypoint};
 
 mod confirmed;
@@ -75,6 +74,8 @@ pub struct DirectWindow {
     pub straight: Option<u16>,
     /// The course that the crew has entered.
     pub course: Option<CourseEntry>,
+    /// The lists of waypoints, if they are open. The one that is highlighted there stands in the window.
+    pub lists: Option<Submenu>,
     /// What stands over it.
     pub over: Option<Over>,
     /// Its menu, if that is open.
@@ -100,6 +101,7 @@ struct Open {
     found: Option<Found>,
     origin: Origin,
     course: Option<CourseEntry>,
+    lists: Option<Lists>,
     over: Option<Over>,
     has_menu: bool,
 }
@@ -108,34 +110,7 @@ struct Open {
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct DirectTo(Option<Open>);
 
-/// What the hands in the window work with.
-pub(crate) struct Around<'a> {
-    pub(crate) points: &'a mut UserPoints,
-    pub(crate) plan: &'a mut FlightPlan,
-    pub(crate) database: &'a dyn NavDb,
-    pub(crate) here: Here,
-    /// From which the display counts its courses, and the crew those that are entered.
-    pub(crate) north: North,
-}
-
-impl<'a> Around<'a> {
-    /// What a deck has for the hands of this step.
-    pub(crate) fn of(given: Given<'a>, counted: &'a mut Counted) -> Self {
-        let ground = counted.plan.whereabouts(given.now, given.readings);
-        let ground = ground.either();
-        Self {
-            points: &mut counted.points,
-            plan: &mut counted.plan,
-            database: given.database,
-            here: ground.here(),
-            north: counted.setup.units.north,
-        }
-    }
-
-    fn index(&self) -> Index<'_> {
-        Index::new(self.points, self.database, self.here.at)
-    }
-
+impl Around<'_> {
     /// The course of the great circle to the waypoint, as the window shows it.
     fn course_to(&self, found: Option<&Found>) -> Option<u16> {
         let there = found?.waypoint.at;
@@ -166,9 +141,10 @@ impl DirectTo {
         self.0 = Some(Open {
             cursor: Cursor::Waypoint,
             search: Search::whole(waypoint.map(|waypoint| waypoint.ident)),
-            found: waypoint.map(alone),
+            found: waypoint.map(Found::alone),
             origin: origin.unwrap_or(Origin::Entered),
             course: None,
+            lists: None,
             over: None,
             has_menu: false,
         });
@@ -189,13 +165,13 @@ impl DirectTo {
             return;
         };
         let stays = match act {
-            Act::LargeFms(clicks) => open.large(clicks, around.index()),
+            Act::LargeFms(clicks) => open.large(clicks, around),
             Act::SmallFms(clicks) => open.small(clicks, around),
             Act::Enter => open.enter(around),
             Act::Clear => open.clear(),
             // One that is open stays as it is, and what stands over the window goes. Basis: assumed.
             Act::Menu => {
-                open.over = None;
+                (open.over, open.lists) = (None, None);
                 open.has_menu = true;
                 true
             }
@@ -222,9 +198,13 @@ impl DirectTo {
     ) -> Option<DirectWindow> {
         let open = self.0.as_ref()?;
         let ground = ground.map(|ground| ground.seen_from(north));
+        let listed = open
+            .lists
+            .as_ref()
+            .and_then(|lists| lists.chosen().copied());
         let to = match &open.over {
             Some(Over::Duplicates(all)) => all.chosen().copied(),
-            _ => open.found.map(|found| found.waypoint),
+            _ => listed.or(open.found.map(|found| found.waypoint)),
         };
         let straight = |ground: &Whereabouts, to: LatLon| {
             Ahead::straight(to, ground.here(), ground.east.valid())
@@ -241,11 +221,13 @@ impl DirectTo {
         Some(DirectWindow {
             cursor: open.cursor,
             is_dark: is_dark && open.is_entering(),
-            search: open.search,
-            found: open.found,
+            search: listed.map_or(open.search, |listed| Search::whole(Some(listed.ident))),
+            found: listed.map(Found::alone).or(open.found),
             way: ground.as_ref().map(way).transpose().unwrap_or_default(),
             straight: course(),
-            course: open.course,
+            // The one that was entered belongs to the waypoint that the window had before.
+            course: open.course.filter(|_| listed.is_none()),
+            lists: open.lists.map(|lists| lists.shown),
             over: open.over,
             menu,
         })
@@ -254,6 +236,9 @@ impl DirectTo {
 
 impl Open {
     fn is_entering(&self) -> bool {
+        if self.lists.is_some() {
+            return false;
+        }
         match self.cursor {
             Cursor::Waypoint => !self.search.is_whole(),
             Cursor::Course => self.course.is_some(),
@@ -263,8 +248,10 @@ impl Open {
 
     /// Turns the large ring: to another letter, figure or field, and not beyond the first and the last. Among
     /// several waypoints it highlights another one. True, as with the other hands: the window stays open.
-    fn large(&mut self, clicks: i8, index: Index<'_>) -> bool {
-        if !self.choose(clicks, index) {
+    fn large(&mut self, clicks: i8, around: &Around<'_>) -> bool {
+        if let Some(lists) = &mut self.lists {
+            lists.large(clicks, around);
+        } else if !self.choose(clicks, around.index()) {
             for _ in 0..clicks.unsigned_abs() {
                 if clicks > 0 {
                     self.go_on();
@@ -314,10 +301,17 @@ impl Open {
 
     /// Turns the small ring: it chooses the letter or the figure at the cursor.
     fn small(&mut self, clicks: i8, around: &Around<'_>) -> bool {
+        if let Some(lists) = &mut self.lists {
+            lists.small(clicks, around);
+            return true;
+        }
         if clicks == 0 || self.choose(clicks, around.index()) {
             return true;
         }
         match self.cursor {
+            Cursor::Waypoint if clicks < 0 && self.search.is_blank() => {
+                self.lists = Some(Lists::open(around));
+            }
             Cursor::Waypoint => self.enter_letter(clicks, around.index()),
             Cursor::Course => {
                 let shown = around.course_to(self.found.as_ref());
@@ -329,15 +323,11 @@ impl Open {
         true
     }
 
-    /// The first click to the right opens an empty entry, as in the flight plan, and to the left there is
-    /// nothing yet. Another waypoint has another course: one that was entered for the last one goes, which is
-    /// assumed.
+    /// The first click opens an empty entry, as in the flight plan. Another waypoint has another course: one that
+    /// was entered for the last one goes, which is assumed.
     fn enter_letter(&mut self, clicks: i8, index: Index<'_>) {
         let mut left = clicks;
         if self.search.is_whole() && self.search.field == Field::Ident {
-            if clicks < 0 {
-                return;
-            }
             self.search = Search::of(Entry::of(None));
             left = clicks.saturating_sub(1);
         }
@@ -368,14 +358,8 @@ impl Open {
 
     /// Takes back: what stands over the window closes, and otherwise the window. False: that.
     fn clear(&mut self) -> bool {
-        core::mem::take(&mut self.has_menu) || self.over.take().is_some()
-    }
-}
-
-/// The one that is meant, whoever else is called so.
-const fn alone(waypoint: Waypoint) -> Found {
-    Found {
-        waypoint,
-        has_others: false,
+        core::mem::take(&mut self.has_menu)
+            || self.lists.take().is_some()
+            || self.over.take().is_some()
     }
 }

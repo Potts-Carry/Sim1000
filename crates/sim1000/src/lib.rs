@@ -29,6 +29,7 @@ mod scroll_bar;
 #[cfg(test)]
 mod seen;
 mod softkeys;
+mod submenu;
 mod waypoint_sign;
 
 pub use error::FaceError;

@@ -22,7 +22,7 @@ use super::named_box::{self, Look};
 use crate::colours::{CYAN, LABEL, WHITE};
 use crate::entry;
 use crate::plan_window::{self, DUPLICATES, Lines, Places, TITLE};
-use crate::{place, question};
+use crate::{place, question, submenu};
 
 /// The window with the waypoint, and what is asked or said over the page.
 pub(super) const WINDOW: Rect = Rect::new(731.0, 58.0, 293.0, 680.0);
@@ -45,6 +45,8 @@ const PLACES: Places = Places {
     sign: pt(WINDOW.x + 230.0, WINDOW.y + 62.0),
     letters: (VALUE.coloured(CYAN), entry::ROOM),
 };
+/// Where the lists of waypoints stand, over the map. Assumed.
+pub(super) const LISTS: Point = pt(BOX_X + WIDE - submenu::SIZE[0], WINDOW.y + 155.0);
 /// The way to the waypoint: the left end of its names and of its figures, and the middle of its two lines.
 const WAY_X: [f32; 2] = [WINDOW.x + 21.5, WINDOW.x + 64.0];
 const WAY_Y: [f32; 2] = [WINDOW.y + 497.0, WINDOW.y + 522.0];
@@ -119,13 +121,14 @@ pub(super) fn field(window: &PlanWindow) -> Rect {
 /// Draws the window over the page.
 pub(super) fn draw(canvas: &mut Canvas<'_>, window: &PlanWindow, units: Units) {
     canvas.layer(LayerId::Annunciation);
-    let (search, is_dark, found, way) = match window {
+    let (search, is_dark, found, way, lists) = match window {
         PlanWindow::Entry {
             search,
             is_dark,
             found,
             way,
-        } => (search, *is_dark, found, *way),
+            lists,
+        } => (search, *is_dark || lists.is_some(), found, *way, lists),
         PlanWindow::Duplicates { all, way } => {
             alike(canvas, all, *way, units);
             return;
@@ -165,6 +168,9 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &PlanWindow, units: Units) {
             "Press \"ENT\" to accept"
         };
         canvas.text(FOOT, VALUE, foot);
+    }
+    if let Some(lists) = lists {
+        submenu::draw(canvas, LISTS, lists);
     }
 }
 

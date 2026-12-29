@@ -39,6 +39,15 @@ fn another_airport_does_not_stand_for_the_one_that_cannot_be_read() {
     assert_eq!(crew.ident(), some("KEST"));
 }
 
+/// [2: WPT-107 failure]
+#[test]
+fn an_airport_that_is_not_shown_is_not_told_of() {
+    let crew = without("KLSD", 0, &[&over_the_large_to_the_bare]);
+    assert_eq!(crew.ident(), some("KEST"));
+    assert!(crew.page().facts.is_some());
+    assert!(!crew.page().is_unreadable);
+}
+
 /// Of the waypoint at the end of the plan only its place is known.
 ///
 /// [2: WPT-107 failure]

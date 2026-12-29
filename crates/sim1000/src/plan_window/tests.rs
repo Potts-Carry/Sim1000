@@ -97,6 +97,7 @@ fn entered(is_dark: bool, point: Option<&UserPoint>) -> [Vec<Seen>; 2] {
             has_others: false,
         }),
         way: Placed::default(),
+        lists: None,
     })
 }
 
@@ -127,6 +128,7 @@ fn a_facility_is_entered_where_it_stands() {
             is_dark,
             found,
             way: Placed::default(),
+            lists: None,
         })
     };
     for (words, is_dark, found, lit, around) in [
@@ -163,6 +165,7 @@ fn a_long_name_stays_in_its_window() {
         is_dark: false,
         found: None,
         way: Placed::default(),
+        lists: None,
     }) {
         assert_eq!(all(&seen, BLACK), ["X"]);
         let cyan = all(&seen, CYAN);

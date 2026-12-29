@@ -104,6 +104,12 @@ impl Search {
         }
     }
 
+    /// Whether the cursor is on an identifier of which no letter has been entered. The small ring opens the lists of
+    /// waypoints there when it is turned to the left.
+    pub(crate) fn is_blank(&self) -> bool {
+        self.field == Field::Ident && (self.is_whole || self.ident.begun().is_empty())
+    }
+
     /// Whether no letter of the identifier is being entered, wherever the cursor is.
     #[must_use]
     pub const fn is_whole_ident(&self) -> bool {

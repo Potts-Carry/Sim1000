@@ -4,6 +4,8 @@
 
 mod joined;
 
+use std::cell::Cell;
+
 use avionics_base::earth::FEET_PER_NM;
 use avionics_base::navdata::{
     Airport, ApproachGuidance, NavDb, NavDbError, PathPoint, Runway, RunwayEnd, RunwayLights,
@@ -36,15 +38,18 @@ const WITH_WIDTH: [(ApproachGuidance, Approach); 4] = [
     (ApproachGuidance::Lp, Approach::Lp),
 ];
 
-/// A database that has the path point of the approach and the threshold of its runway, or cannot be read.
+/// A database that has the path point of the approach and the threshold of its runway, or cannot be read. It counts
+/// how often it is asked for the point.
 struct Points(
     Result<Option<PathPoint>, NavDbError>,
     Result<LatLon, NavDbError>,
+    Cell<usize>,
 );
 
 impl NavDb for Points {
     fn path_point(&self, ident: &str, key: &str) -> Result<Option<PathPoint>, NavDbError> {
         assert_eq!((ident, key), ("BBBB", "MADE1"));
+        self.2.set(self.2.get().wrapping_add(1));
         self.0
     }
 
@@ -140,7 +145,11 @@ impl Approaching {
         let threshold = behind(threshold_nm);
         let mut approaching = Self {
             flight: Flight::new(&[&two_points, &approach]),
-            database: Points(Ok(Some(path_to(threshold_nm))), Ok(threshold)),
+            database: Points(
+                Ok(Some(path_to(threshold_nm))),
+                Ok(threshold),
+                Cell::default(),
+            ),
         };
         approaching.lead_to(points[1].0);
         approaching
@@ -172,6 +181,14 @@ impl Approaching {
         });
         let course = flight.deck.flight_display().unwrap().unit.shown().course;
         course.either()
+    }
+
+    /// Ten seconds go by with the aircraft on the line, so far behind the final fix.
+    fn wait(&mut self, nm: f64) {
+        let end = self.flight.now.after(Duration::from_secs(10));
+        while self.flight.now < end {
+            self.step(Some(behind(nm)));
+        }
     }
 
     /// The phase and the deviation at the second dot, beside the line so far behind the final fix.
@@ -279,6 +296,7 @@ fn without_its_path_point_an_approach_has_the_scale_of_one_without_a_width() {
     flown.assert_scale(-1.0, on, f64::midpoint(1.0, two_degrees(5.0).min(0.3)));
     flown.assert_scale(4.0, on, two_degrees(1.0));
     flown.database.0 = known;
+    flown.wait(4.0);
     flown.assert_scale(5.0, on, HALF_WIDTH_FT / FEET_PER_NM);
     // It has been read, and is not asked for again.
     flown.database.0 = Err(NavDbError::Unreadable);
@@ -364,7 +382,12 @@ fn an_approach_begins_towards_the_final_fix() {
     // A change elsewhere in the plan does not end it.
     begun.command(&PlanCommand::Remove(begun.id("ONE")));
     assert_eq!(begins(&mut begun, 80.0, Some(60.0), 0.1), on);
-    // On the leg to the same fix that is activated anew it has to begin again.
+    // More than two miles away it is over, and has to begin again.
+    let mut left = new();
+    assert_eq!(begins(&mut left, 0.0, Some(0.0), 1.0), on);
+    assert_eq!(begins(&mut left, 0.0, Some(180.0), 2.01), Phase::Terminal);
+    assert_eq!(begins(&mut left, 80.0, Some(60.0), 0.1), Phase::Terminal);
+    // On the leg to the same fix that is activated anew it has to begin again too.
     begun.lead_to("FINAL");
     let again = begins(&mut begun, 80.0, Some(60.0), 0.1);
     assert_eq!(again, Phase::Terminal);
