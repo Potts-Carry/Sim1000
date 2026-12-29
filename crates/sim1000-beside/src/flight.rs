@@ -11,7 +11,7 @@ use sim1000_avionics::deck::DeckError;
 use sim1000_avionics::faults::{DATA_LOST, Faults};
 use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::softkeys::Display;
-use sim1000_cockpit::{Beside, Observation, Serving, ServingError};
+use sim1000_cockpit::{Beside, Database, Observation, Serving, ServingError};
 use tracing::{info, warn};
 
 use crate::arguments::Arguments;
@@ -118,11 +118,21 @@ fn fly_at_blocking<C: Camera>(
     pace: Pace,
 ) -> Result<(), FlightError> {
     if arguments.demo {
-        return fly_in_blocking(demo::Aircraft::new(), arguments, cameras, pane, pace);
+        let aircraft = demo::Aircraft::new();
+        return fly_in_blocking(aircraft, arguments, cameras, pane, pace);
     }
     let xplane = xplane::Aircraft::open(arguments.xplane)?;
     info!(address = %arguments.xplane, "asks X-Plane");
     fly_in_blocking(xplane, arguments, cameras, pane, pace)
+}
+
+/// Where the crew finds its waypoints. What the demonstration has is made up, and nobody may fly to that in X-Plane.
+fn database(arguments: &Arguments) -> Database {
+    if arguments.demo {
+        demo::database()
+    } else {
+        Database::default()
+    }
 }
 
 /// The same with this `simulator`.
@@ -172,6 +182,7 @@ fn deck<O: Observation>(arguments: &Arguments, kept: &Kept) -> Beside<O> {
         .with_setup(kept.setup.begins())
         .with_height_unit(height_unit)
         .with_faults(faults(arguments.faults, &kept.setup))
+        .with_database(database(arguments))
 }
 
 /// The faults that were `asked` for, and that of the display when its memory is damaged.
@@ -213,6 +224,11 @@ fn go_on_blocking<S: Simulator, C: Camera>(
         for tune in serving.beside().asks() {
             if let Err(refused) = simulator.tune(tune, Instant::now()) {
                 warn!(?tune, %refused, "a radio is not tuned");
+            }
+        }
+        for listen in serving.beside().listens() {
+            if let Err(refused) = simulator.listen(listen, Instant::now()) {
+                warn!(?listen, %refused, "a radio is not listened to in this way");
             }
         }
         for squawk in serving.beside().squawks() {

@@ -1,6 +1,7 @@
 # The softkeys, one on a line: every level of the flight display, and of the multi-function display
 # those of the navigation map page, of that with the active flight plan, of two with the nearest waypoints, those of
-# the pages for the setup and the two of every page. That with the sign of the direct-to beside `VNV` in slot 8 of the
+# the pages for the setup and for the state of the system, and the two of every page. Of the two in slot 6 of that one
+# is there: the page says which. That with the sign of the direct-to beside `VNV` in slot 8 of the
 # flight plan is not there yet. A slot without a line is blank.
 # rows: the requirements that name the key, its own first. display, page, level: where the key is; `-`
 # stands for any. The pages of the flight display are Normal and Reversion, in which either display
@@ -104,6 +105,11 @@ SYS-311	MFD	Aux - System Setup 1/2	Top	7	Setup 2	switch	-	-	bar	-
 SYS-330	MFD	Aux - System Setup 1/2	Top	8	Import	do	-	-	-	-
 SYS-333	MFD	Aux - System Setup 1/2	Top	9	Export	do	-	-	-	-
 SYS-310 MAP-065	MFD	Aux - System Setup 1/2	Top	10	Defaults	do	-	-	-	-
+SYS-097	MFD	Aux - System Status	Top	4	LRU	switch	-	-	bar	-
+SYS-098	MFD	Aux - System Status	Top	5	ARFRM	switch	-	-	bar	-
+SYS-099 DBM-012	MFD	Aux - System Status	Top	6	MFD1 DB	switch	-	-	bar	-
+SYS-099 DBM-012	MFD	Aux - System Status	Top	6	PFD1 DB	switch	-	-	bar	-
+SYS-100 ANN-060	MFD	Aux - System Status	Top	9	ANN Test	switch	-	-	bar	-
 SYS-214 SYS-417 EIS-026 EIS-027	-	-	Engine	1	Engine	level	Engine	-	-	-
 SYS-215 SYS-417 EIS-026 EIS-028	-	-	Engine	2	Lean	level	Lean	-	-	-
 SYS-218 SYS-417 EIS-026 EIS-031	-	-	Engine	3	System	level	System	-	-	-

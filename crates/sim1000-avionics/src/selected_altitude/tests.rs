@@ -170,6 +170,15 @@ fn without_an_altitude_it_starts_anew_too() {
     assert_eq!(tried.at(4_300.0), Stage::Approaching);
     // Nor does it go on with the call that it had begun.
     assert_eq!(tried.flashes(4_300.0), 0);
+
+    // And what sounded before is news again, although the aircraft has not been farther back.
+    let mut tried = Tried::new();
+    for _ in 0..2 {
+        tried.at(4_199.0);
+        tried.at(4_201.0);
+        assert!(tried.alerter.sounds());
+        tried.alerter.step(tried.now, None);
+    }
 }
 
 #[test]

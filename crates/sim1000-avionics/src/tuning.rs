@@ -7,7 +7,9 @@
 //!
 //! Both displays tune the same radios. With a display that has no power the radios of its number are lost.
 //!
-//! Not here yet: the knobs for the volume, and the channels of 8.33 kHz between those of 25.
+//! Not here yet: the channels of 8.33 kHz between those of 25.
+
+mod listening;
 
 use core::time::Duration;
 
@@ -16,6 +18,9 @@ use avionics_base::readings::{Kilohertz, Radio, Readings, Unit, UnitKind};
 use avionics_base::time::Time;
 use avionics_base::tuning::{Channels, Tune};
 
+pub use listening::Listen;
+
+use self::listening::Listening;
 use crate::load_frequency::{LoadWindow, Place};
 use crate::navigation_source::{self, Source};
 use crate::radios::{ComRadio, ComSign, Frequencies, NavRadio, Radios, Which};
@@ -30,8 +35,6 @@ const HELD: Duration = Duration::from_secs(2);
 pub(crate) const PATIENCE: Duration = Duration::from_secs(1);
 /// What a radio says so soon after it was asked may still be from before. Basis: assumed.
 pub(crate) const ON_ITS_WAY: Duration = Duration::from_millis(200);
-/// How long a changed volume replaces the standby frequency: CNS-059, CNS-078.
-const VOLUME_SHOWN: Duration = Duration::from_secs(2);
 
 /// The two kinds of radio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -62,6 +65,10 @@ pub enum Hand {
     Small(Kind, i8),
     /// Pushes the knob.
     Push(Kind),
+    /// Turns the knob for the volume by so many clicks, to the right positive.
+    Volume(Kind, i8),
+    /// Pushes that knob.
+    PushVolume(Kind),
     /// Presses the transfer key.
     Press(Kind),
     /// Lets it go.
@@ -88,14 +95,10 @@ struct Tuned {
     asks: Fields,
     /// The letters of the station that it hears, and on which frequency.
     station: Option<(u32, Ident)>,
-    /// What the box shows beside a COM radio's frequencies.
+    /// Whether one to talk with sends or hears something.
     sign: Option<ComSign>,
-    /// Whether the crew listens to a NAV radio's identifier audio.
-    heard: bool,
-    /// Last reported volume in whole percent.
-    volume: Option<u8>,
-    /// Volume banner shown after a change, and when it last changed.
-    volume_shown: Option<(u8, Time)>,
+    /// How the crew listens to it.
+    listening: Listening,
 }
 
 impl Tuned {
@@ -126,7 +129,6 @@ impl Tuned {
         self.says = says;
         self.asks = Fields::default();
         self.asked = self.asked.filter(|(asked, at)| {
-            let since = now.since(*at).unwrap_or(PATIENCE);
             says != Fields::default() && {
                 let is_there = asked
                     .active
@@ -134,21 +136,17 @@ impl Tuned {
                     && asked
                         .standby
                         .is_none_or(|standby| Some(standby) == says.standby);
-                since < if is_there { ON_ITS_WAY } else { PATIENCE }
+                lasts(*at, now, is_there)
             }
         });
+        self.listening.hear(radio, now);
         self.sign = com_sign(radio);
-        self.heard = radio.ident_audio.known() == Some(true);
-        let next_volume = percent(radio);
-        if let (Some(old), Some(new)) = (self.volume, next_volume)
-            && old != new
-        {
-            self.volume_shown = Some((new, now));
-        }
-        self.volume = next_volume;
-        self.volume_shown = self.volume_shown.filter(|(_, at)| {
-            next_volume.is_some() && now.since(*at).is_some_and(|since| since < VOLUME_SHOWN)
-        });
+    }
+
+    /// What the box shows in the place of the arrow when it is one to talk with. Precedence: TX, RX, SQ (CNS-198).
+    fn sign(&self) -> Option<ComSign> {
+        let squelch = self.listening.is_squelch_off();
+        self.sign.or(squelch.then_some(ComSign::SquelchOff))
     }
 
     /// Asks it at `now` for what `change` makes of what it has. Nobody knows that of one that has said
@@ -302,6 +300,14 @@ impl Tuning {
                     Which::Second => Which::First,
                 };
             }
+            Hand::Volume(kind, clicks) => {
+                let (pair, _) = self.pair(kind);
+                pair.boxed().listening.turn(clicks, now);
+            }
+            Hand::PushVolume(kind) => {
+                let (pair, _) = self.pair(kind);
+                pair.boxed().listening.push(kind, now);
+            }
             Hand::Press(Kind::Nav) => self.nav.boxed().transfer(now),
             // It may be held for the other thing that it does, so it waits for the release.
             Hand::Press(Kind::Com) => *held = Some(now),
@@ -387,27 +393,35 @@ impl Tuning {
             radio.asked = None;
             radio.asks = Fields::default();
             radio.sign = None;
-            radio.heard = false;
-            radio.volume = None;
-            radio.volume_shown = None;
+            radio.listening = Listening::default();
         }
     }
 
     /// What the radios are asked for in this step.
     pub(crate) fn asks(&self) -> impl Iterator<Item = Tune> + use<> {
-        let radios = [
-            (UnitKind::Com, 1, self.com.first),
-            (UnitKind::Com, 2, self.com.second),
-            (UnitKind::Nav, 1, self.nav.first),
-            (UnitKind::Nav, 2, self.nav.second),
-        ];
         let khz = |khz: u32| Kilohertz(f64::from(khz));
-        let asks = radios.into_iter().map(move |(kind, number, radio)| Tune {
-            radio: Unit { kind, number },
+        let asks = self.radios().into_iter().map(move |(unit, radio)| Tune {
+            radio: unit,
             active: radio.asks.active.map(khz),
             standby: radio.asks.standby.map(khz),
         });
         asks.filter(|tune| tune.active.is_some() || tune.standby.is_some())
+    }
+
+    /// The same of how they are listened to.
+    pub(crate) fn listens(&self) -> impl Iterator<Item = Listen> + use<> {
+        let radios = self.radios().into_iter();
+        radios.filter_map(|(unit, radio)| radio.listening.asks(unit))
+    }
+
+    fn radios(&self) -> [(Unit, Tuned); 4] {
+        [
+            (UnitKind::Com, 1, self.com.first),
+            (UnitKind::Com, 2, self.com.second),
+            (UnitKind::Nav, 1, self.nav.first),
+            (UnitKind::Nav, 2, self.nav.second),
+        ]
+        .map(|(kind, number, radio)| (Unit { kind, number }, radio))
     }
 
     /// Writes into the bars of a display what the radios have or will have.
@@ -416,8 +430,8 @@ impl Tuning {
         nav.second.frequencies = self.nav.second.frequencies();
         nav.first.station = self.nav.first.station();
         nav.second.station = self.nav.second.station();
-        nav.first.heard = self.nav.first.heard;
-        nav.second.heard = self.nav.second.heard;
+        nav.first.heard = self.nav.first.listening.hears_letters();
+        nav.second.heard = self.nav.second.listening.hears_letters();
         nav.tuned = self.nav.boxed;
         nav.volume = shown_volume(&self.nav);
         nav.selected = match self.source {
@@ -426,44 +440,36 @@ impl Tuning {
         };
         com.first.frequencies = self.com.first.frequencies();
         com.second.frequencies = self.com.second.frequencies();
-        com.first.sign = self.com.first.sign;
-        com.second.sign = self.com.second.sign;
+        com.first.sign = self.com.first.sign();
+        com.second.sign = self.com.second.sign();
         com.tuned = self.com.boxed;
         com.selected = self.com_selected;
         com.volume = shown_volume(&self.com);
     }
 }
 
-const fn shown_volume(pair: &Pair) -> Option<u8> {
+fn shown_volume(pair: &Pair) -> Option<u8> {
     let radio = match pair.boxed {
         Which::First => &pair.first,
         Which::Second => &pair.second,
     };
-    match radio.volume_shown {
-        Some((volume, _)) => Some(volume),
-        None => None,
-    }
+    radio.listening.shown()
 }
 
-/// The sign shown in place of the arrow for a COM radio. Precedence: TX, RX, SQ (CNS-198).
+/// Whether what was asked for `at` a time still counts at `now`, when the radio says that it is there or not.
+fn lasts(at: Time, now: Time, is_there: bool) -> bool {
+    let since = now.since(at).unwrap_or(PATIENCE);
+    since < if is_there { ON_ITS_WAY } else { PATIENCE }
+}
+
 fn com_sign(radio: &Radio) -> Option<ComSign> {
     if radio.transmitting.known() == Some(true) {
         Some(ComSign::Transmitting)
     } else if radio.receiving.known() == Some(true) {
         Some(ComSign::Receiving)
-    } else if radio.squelch_off.known() == Some(true) {
-        Some(ComSign::SquelchOff)
     } else {
         None
     }
-}
-
-/// Rounded volume in whole percent when valid and finite.
-fn percent(radio: &Radio) -> Option<u8> {
-    let value = radio.volume.valid()?.0;
-    value
-        .is_finite()
-        .then(|| (value + 0.5).clamp(0.0, 100.0) as u8)
 }
 
 /// What a radio is tuned to in each field, independently.

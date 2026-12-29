@@ -14,8 +14,10 @@ use avionics_xplane::{
     Change, DmeTuning, EngineSensors, Installation, Powerplant, Ranges, Sensed, Sensors,
     Simulation, Supplies, Supply, XPlane,
 };
+use sim1000_avionics::tuning::Listen;
 use sim1000_avionics::unit::Act;
 use sim1000_cockpit::{Observation, Turn};
+use thiserror::Error;
 
 use crate::flight::FlightError;
 use crate::simulator::Simulator;
@@ -65,10 +67,22 @@ impl Simulator for Aircraft {
         self.xplane.tune(tune, now)
     }
 
+    fn listen(&mut self, _: &Listen, _: Instant) -> Result<(), impl Display> {
+        Err::<(), _>(NoWay)
+    }
+
     fn squawk(&mut self, squawk: &Squawk, now: Instant) -> Result<(), impl Display> {
         self.xplane.squawk(squawk, now)
     }
 }
+
+/// The link to X-Plane has no words yet for the volume of a radio and for its letters. Until it has, the plugin in the
+/// cockpit can leave the knobs of the volume to X-Plane, and the displays show what they do there.
+#[derive(Debug, Error)]
+#[error(
+    "X-Plane cannot be asked for the volume and the letters of a radio yet: leave `nvol*` and `cvol*` to it"
+)]
+struct NoWay;
 
 /// What the sensors in X-Plane say.
 #[derive(Debug)]

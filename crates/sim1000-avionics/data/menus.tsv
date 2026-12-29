@@ -34,6 +34,8 @@ SYS-366	Aux	Utility	Reset All
 SYS-310	Aux	System Setup 1/2	Restore Page Defaults
 SYS-330	Aux	System Setup 1/2	Import Crew Profile
 SYS-333	Aux	System Setup 1/2	Export Crew Profile
+SYS-101	Aux	System Status	Select LRU
+ANN-060	Aux	System Status	Enable Annunciator Test Mode
 FPL-153 FPL-124	FPL	Active Flight Plan	Activate Leg
 FPL-153	FPL	Active Flight Plan	Show Flight Plan Map
 FPL-153 FPL-111	FPL	Active Flight Plan	Load Airway

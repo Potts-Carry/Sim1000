@@ -156,13 +156,13 @@ fn the_audio_panel_takes_no_place_of_a_display() {
 #[test]
 fn a_control_that_does_nothing_yet_is_told_of_once() {
     let mut seats = Seats::new([Some("a".to_string()), None], [true; 2]);
-    let volume = Control::Key(Key::NavVolume);
+    let stick = Control::Key(Key::Stick);
     for clicks in [1, 2] {
-        let turned = What::Moved(volume, Movement::Turn(clicks));
+        let turned = What::Moved(stick, Movement::Turn(clicks));
         assert_eq!(seats.hear(&news("a", turned)), None);
     }
     // To let a key go is not to do nothing with it.
     seats.press("a");
     seats.hear(&news("a", What::Moved(ENTER, Movement::Release)));
-    assert_eq!(seats.idle, [volume]);
+    assert_eq!(seats.idle, [stick]);
 }

@@ -10,8 +10,6 @@ use avionics_base::step::{
     Clock, Event, Gate, HandedOver, Happening, OtherNumber, StepError, Tick,
 };
 use avionics_base::time::Time;
-use avionics_base::transponder::Squawk;
-use avionics_base::tuning::Tune;
 
 use crate::altimeter::Altimeter;
 use crate::chimes::{Chime, Sounds};
@@ -38,6 +36,7 @@ use crate::waypoint::Index;
 use above_sea::Reference;
 
 mod above_sea;
+mod asks;
 mod hands;
 
 /// What a hand does, and on which display.
@@ -379,19 +378,6 @@ impl Deck {
         }
     }
 
-    /// What the last step asks of the radios. Only a hand on a knob or a transfer key makes it ask. A
-    /// host hands this on after each step, once: what is lost is not asked for again.
-    pub fn asks(&self) -> impl Iterator<Item = Tune> + use<> {
-        self.tuning.asks()
-    }
-
-    /// What the last step asks of the transponder. A host hands it on as it does with what
-    /// [`asks`](Self::asks) gives, once.
-    #[must_use]
-    pub fn squawks(&self) -> Option<Squawk> {
-        self.transponder.squawks()
-    }
-
     /// What the crew is to hear after the last step. A host tells it to whatever makes sounds, after each step taken:
     /// a chime that repeats goes on until this no longer tells it, as it is while the simulation stands still. What
     /// sounds once is not told after an event. A host without sound leaves it.
@@ -402,7 +388,9 @@ impl Deck {
         }
         let flight = self.flight.unit.as_ref().filter(|_| self.is_fresh);
         let flight = flight.map(FlightUnit::sounds);
-        let chime = Chime::of(&self.counted.crew.alerts);
+        let tests = self.multi_function.unit.as_ref();
+        let chime = Chime::of(&self.counted.crew.alerts)
+            .or_else(|| tests?.tests_tone().then_some(Chime::Once));
         Sounds {
             chime: chime.filter(|chime| self.is_fresh || *chime == Chime::Repeats),
             ..flight.unwrap_or_default()

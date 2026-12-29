@@ -16,7 +16,7 @@ use crate::colours::{BEARING, CYAN, FIGURES, MAGENTA, WHITE};
 use crate::flight_display::navigation_status::distance;
 use crate::placed;
 
-/// The colour of the pointers, which is darker than that of the letters.
+/// How wide the lines of the pointers are.
 const WIDTH: f32 = 1.7;
 /// The ring.
 const RING: f32 = 81.0;

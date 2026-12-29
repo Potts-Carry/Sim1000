@@ -337,6 +337,11 @@ fn the_key_activates_the_leg_at_the_cursor() {
     }
     assert!(flight.activates());
     let asks = |flight: &Flight| flight.right().plan.unwrap().window.is_some();
+    // The window for flying direct lies over the page and has the cursor.
+    flight.page(&[Act::DirectTo]);
+    assert!(!flight.activates());
+    flight.page(&[ACTIVATE, Act::DirectTo]);
+    assert_eq!((asks(&flight), flight.activates()), (false, true));
     // Taken back the plan is as before.
     flight.page(&[ACTIVATE]);
     assert!(asks(&flight));

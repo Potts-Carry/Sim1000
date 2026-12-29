@@ -15,6 +15,7 @@ mod wording;
 /// The pages whose softkeys the table has. To the first of a display most of its softkeys belong.
 const NAVIGATION_MAP: &str = "Map - Navigation Map";
 const SETUP: &str = "Aux - System Setup 1/2";
+const STATUS: &str = "Aux - System Status";
 
 /// Pages of the multi-function display with keys of their own beside those of the navigation map.
 const NEAREST_AIRPORTS: &str = "NRST - Nearest Airports";
@@ -22,13 +23,14 @@ const NEAREST_VOR: &str = "NRST - Nearest VOR";
 const FLIGHT_PLAN: &str = "FPL - Active Flight Plan";
 
 /// Where a strip of softkeys can be seen.
-const PLACES: [(Display, &str); 7] = [
+const PLACES: [(Display, &str); 8] = [
     (Display::Flight, NORMAL),
     (Display::Flight, REVERSION),
     (Display::MultiFunction, NAVIGATION_MAP),
     (Display::MultiFunction, NEAREST_AIRPORTS),
     (Display::MultiFunction, NEAREST_VOR),
     (Display::MultiFunction, SETUP),
+    (Display::MultiFunction, STATUS),
     (Display::MultiFunction, FLIGHT_PLAN),
 ];
 
@@ -110,7 +112,8 @@ fn the_first_requirement_has_the_option_of_the_key() {
     }
 }
 
-/// Which of the two is there follows from what they need, so they must not need the same.
+/// Which of the two is there follows from what they need, so they must not need the same. The one page that says it
+/// itself is that with the databases of either display.
 #[test]
 fn two_keys_in_one_slot_need_different_options() {
     let all = all();
@@ -118,7 +121,10 @@ fn two_keys_in_one_slot_need_different_options() {
         for level in levels(&all, page).keys() {
             let strip = strip(&all, page, level);
             for (at, key) in strip.iter().enumerate() {
-                let same = |other: &&Key<'_>| (other.slot, other.needs) == (key.slot, key.needs);
+                let by_page = page.1 == STATUS && key.label.ends_with(" DB");
+                let same = |other: &&Key<'_>| {
+                    !by_page && (other.slot, other.needs) == (key.slot, key.needs)
+                };
                 let twice = strip[at + 1..].iter().find(same).map(place);
                 assert_eq!(twice, None, "beside {}", place(key));
             }

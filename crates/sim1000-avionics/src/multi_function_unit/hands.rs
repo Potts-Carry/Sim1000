@@ -125,6 +125,7 @@ impl MultiFunctionUnit {
         }
         self.waypoints.push();
         self.nearest.push();
+        self.system.push();
         if let Some(part) = Part::titled(self.shown.title) {
             self.setup.push(part);
         }
@@ -158,7 +159,7 @@ impl MultiFunctionUnit {
                     .view_destination(&counted.plan, given.database);
                 self.shown.menu = None;
             }
-            if chosen.is_some_and(|label| self.nearest.go_to(label)) {
+            if chosen.is_some_and(|label| self.nearest.go_to(label) || self.system.work(label)) {
                 self.shown.menu = None;
             }
             if chosen == Some(RESTORE) {
@@ -186,6 +187,8 @@ impl MultiFunctionUnit {
         } else if self.waypoints.is_to_enter() {
             let index = given.index(&counted.points, &counted.plan);
             self.waypoints.enter(index, &counted.plan);
+        } else if self.system.has_cursor() {
+            self.system.turn(1);
         } else {
             self.user.enter(&mut counted.points, at, on_ground);
         }
@@ -225,6 +228,10 @@ impl MultiFunctionUnit {
                 self.nearest.large(clicks);
                 Ok(())
             }
+            _ if self.system.has_cursor() && self.shown.menu.is_none() => {
+                self.system.turn(clicks);
+                Ok(())
+            }
             _ if self.plan.is_working() && self.shown.menu.is_none() => {
                 self.plan.large(clicks, &Around::of(given, counted));
                 Ok(())
@@ -262,6 +269,10 @@ impl MultiFunctionUnit {
                 self.nearest.small(clicks);
                 Ok(())
             }
+            _ if self.system.has_cursor() && self.shown.menu.is_none() => {
+                self.system.turn(clicks);
+                Ok(())
+            }
             _ if self.plan.is_working() && self.shown.menu.is_none() => {
                 self.plan.small(clicks, &Around::of(given, counted));
                 Ok(())
@@ -289,7 +300,10 @@ impl MultiFunctionUnit {
                         .offers(label, &counted.points, on_ground)
                         .is_some();
                 }
-                if self.waypoints.offers(label, &counted.plan) || self.nearest.offers(label) {
+                if self.waypoints.offers(label, &counted.plan)
+                    || self.nearest.offers(label)
+                    || self.system.offers(label)
+                {
                     return true;
                 }
                 let option = PlanOption::of(label, spot);

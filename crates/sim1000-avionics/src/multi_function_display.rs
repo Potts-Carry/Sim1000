@@ -18,6 +18,7 @@ use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::setup::{DataBar, Units};
 use crate::setup_page::SetupPage;
 use crate::softkeys::levels::Row;
+use crate::system_page::SystemPage;
 use crate::user_page::UserPage;
 use crate::utility::UtilityPage;
 use crate::waypoint_page::WaypointPage;
@@ -65,6 +66,8 @@ pub struct MultiFunctionDisplay {
     pub nearest: Option<NearestPage>,
     /// What stands on a page on which the system is set up, while one is open.
     pub setup: Option<SetupPage>,
+    /// What stands on the page with the state of the system, while that is open.
+    pub system: Option<SystemPage>,
     /// The units in which it shows what it knows.
     pub units: Units,
     /// The window over the page that loads a frequency, for as long as it is open.
@@ -96,6 +99,7 @@ impl Default for MultiFunctionDisplay {
             waypoint: None,
             nearest: None,
             setup: None,
+            system: None,
             units: Units::default(),
             load: None,
             direct: None,

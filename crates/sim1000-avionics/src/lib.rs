@@ -59,6 +59,7 @@ pub mod softkeys;
 pub mod speed_references;
 pub mod submenu;
 pub mod system_messages;
+pub mod system_page;
 pub mod temperature_compensation;
 pub mod temperatures;
 pub mod totalizer;

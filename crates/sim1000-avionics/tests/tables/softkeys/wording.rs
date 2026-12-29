@@ -5,7 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use sim1000_avionics::softkeys::{Display, Key, Kind, REVERSION, TOP};
 
-use super::{FLIGHT_PLAN, NAVIGATION_MAP, NEAREST_AIRPORTS, NEAREST_VOR, SETUP, all, cited, place};
+use super::{
+    FLIGHT_PLAN, NAVIGATION_MAP, NEAREST_AIRPORTS, NEAREST_VOR, SETUP, STATUS, all, cited, place,
+};
 use crate::requirements::rows;
 use crate::words::Words;
 
@@ -117,8 +119,8 @@ fn says_level(text: &str, key: &Key<'_>) -> bool {
                 Some(NEAREST_AIRPORTS) => "Top level of the nearest airports page",
                 Some(NEAREST_VOR) => "Top level of the nearest VOR page",
                 Some(FLIGHT_PLAN) => "Top level of the active flight plan page",
-                // Its requirements name no level, for it has this one alone.
-                Some(SETUP) => return text.is_empty(),
+                // Their requirements name no level, for each has this one alone.
+                Some(SETUP | STATUS) => return text.is_empty(),
                 Some(_) => return false,
             };
             says(text, level)
@@ -205,6 +207,7 @@ fn list_place(key: &Key<'_>) -> &'static str {
         (Some(Display::Flight), _) => "Flight display",
         (Some(Display::MultiFunction), Some(NAVIGATION_MAP)) => "Navigation map page",
         (Some(Display::MultiFunction), Some(SETUP)) => "Setup pages",
+        (Some(Display::MultiFunction), Some(STATUS)) => "System status page",
         (Some(Display::MultiFunction), Some(FLIGHT_PLAN)) => "Active flight plan page",
         _ => panic!("no name for {}", place(key)),
     }

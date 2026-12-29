@@ -251,6 +251,20 @@ fn a_list_that_breaks_off_is_not_shown() {
     assert_eq!((seen(&lists), stands(&lists)), (vec![], (0, 0, None)));
     assert_eq!(lists.shown.nobody, Some(Nobody::Unreadable));
     assert_eq!(lists.chosen(), None);
+
+    // It breaks off after the crew has highlighted the first one, which it still gives.
+    crew.database.mood.set(Mood::Tells);
+    let mut lists = crew.open(List::Nearest);
+    crew.try_with(|around| lists.large(1, around));
+    assert!(lists.chosen().is_some());
+    crew.database.mood.set(Mood::BreaksOff);
+    let Taken::Changed(now) = crew.try_with(|around| lists.confirm(around)) else {
+        panic!("it was taken")
+    };
+    assert_eq!(
+        (seen(&now), now.shown.nobody),
+        (vec![], Some(Nobody::Unreadable))
+    );
 }
 
 /// The database fails before the crew confirms, or the other display deletes the waypoint. The list is shown as it

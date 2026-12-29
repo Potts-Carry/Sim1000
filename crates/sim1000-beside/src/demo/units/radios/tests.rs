@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-use avionics_base::readings::Unit;
+use avionics_base::readings::Percent;
 
 use super::*;
 
@@ -39,14 +39,59 @@ fn only_the_frequency_that_is_asked_for_changes() {
         standby,
     };
     radios.tune(&ask(UnitKind::Nav, 2, Some(Kilohertz(STATION_KHZ)), None));
-    assert_eq!(radios.navs, [NAVS[0], [STATION_KHZ, NAVS[1][1]]]);
+    assert_eq!(
+        radios.navs,
+        [NAVS[0], Set::to(STATION_KHZ, NAVS[1].standby)]
+    );
     radios.tune(&ask(UnitKind::Com, 1, None, Some(Kilohertz(127_000.0))));
-    assert_eq!(radios.coms, [[COMS[0][0], 127_000.0], COMS[1]]);
+    assert_eq!(radios.coms, [Set::to(COMS[0].active, 127_000.0), COMS[1]]);
     // There is no such radio.
     for (kind, number) in [(UnitKind::Com, 0), (UnitKind::Com, 3), (UnitKind::Dme, 1)] {
         let before = (radios.coms, radios.navs);
         radios.tune(&ask(kind, number, Some(Kilohertz(118_000.0)), None));
         assert_eq!((radios.coms, radios.navs), before);
+    }
+}
+
+#[test]
+fn a_radio_is_listened_to_as_the_crew_asks_and_says_so() {
+    let mut radios = Radios::new();
+    let radio = Unit {
+        kind: UnitKind::Nav,
+        number: 2,
+    };
+    let nothing = Listen {
+        radio,
+        volume: None,
+        squelch_off: None,
+        ident_audio: None,
+    };
+    radios.listen(&Listen {
+        volume: Some(Percent(35.0)),
+        ..nothing
+    });
+    radios.listen(&Listen {
+        ident_audio: Some(true),
+        ..nothing
+    });
+    let [_, _, first, second] = radios.say(NOW).map(|radio| radio.read_at(NOW));
+    assert_eq!(first.volume.valid(), Some(Percent(50.0)));
+    assert_eq!(second.volume.valid(), Some(Percent(35.0)));
+    assert_eq!(first.ident_audio, Reading::told(false));
+    assert_eq!(second.ident_audio, Reading::told(true));
+    assert_eq!(second.squelch_off, Reading::told(false));
+    for is_off in [true, false] {
+        radios.listen(&Listen {
+            radio: Unit {
+                kind: UnitKind::Com,
+                number: 1,
+            },
+            squelch_off: Some(is_off),
+            ..nothing
+        });
+        let squelch = radios.say(NOW).map(|radio| radio.read_at(NOW).squelch_off);
+        let [first, others @ ..] = squelch.map(|is_off| is_off.known());
+        assert_eq!((first, others), (Some(is_off), [Some(false); 3]));
     }
 }
 

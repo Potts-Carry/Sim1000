@@ -24,6 +24,9 @@ struct Aircraft {
     said: Option<(Attitude, Duration)>,
     on_ground: Option<bool>,
     reports: Vec<(UnitKind, FaultKind)>,
+    /// The number of the unit that speaks, and of those with a report.
+    number: u8,
+    reporting: u8,
 }
 
 fn is<Q: Quantity>(value: f64) -> Reading<Q> {
@@ -47,6 +50,8 @@ impl Aircraft {
             said: Some((said, Duration::ZERO)),
             on_ground: Some(true),
             reports: Vec::new(),
+            number: 1,
+            reporting: 1,
         }
     }
 
@@ -60,14 +65,14 @@ impl Aircraft {
         };
         let said = self
             .said
-            .map(|(said, old)| Message::measured(ago(old), UnitKind::Attitude, 1, said));
+            .map(|(said, old)| Message::measured(ago(old), UnitKind::Attitude, self.number, said));
         let airframe = Airframe {
             on_ground: self.on_ground.map_or(Reading::no_data(), Reading::told),
             ..Airframe::default()
         };
         let reports = self.reports.iter().map(|(kind, fault)| {
             let fault = Reading::told(*fault);
-            Message::measured(self.now, *kind, 1, Report { fault })
+            Message::measured(self.now, *kind, self.reporting, Report { fault })
         });
         let reports: Vec<_> = reports.collect();
         let readings = Readings {
@@ -103,11 +108,16 @@ fn a_unit_without_an_attitude_yet_aligns_and_a_lost_one_does_not() {
         Some((level, Duration::from_millis(300))),
         Some((lying(failed, failed), Duration::ZERO)),
         Some((lying(is(0.0), Reading::no_data()), Duration::ZERO)),
+        Some((lying(Reading::no_data(), is(0.0)), Duration::ZERO)),
         None,
     ] {
         aircraft.said = lost;
         assert_eq!(aircraft.tells(), None, "{lost:?}");
     }
+    // Another unit that aligns is not the one that the display goes by.
+    aircraft.said = Some((Attitude::default(), Duration::ZERO));
+    aircraft.number = 2;
+    assert_eq!(aircraft.tells(), None);
 }
 
 /// Whatever it says beside that. The scale of the attitude and the compass have the red X then.
@@ -130,10 +140,13 @@ fn a_unit_that_reports_that_it_has_broken_does_not_align_and_gives_nothing() {
             assert_eq!(shown.heading.state(), has_failed);
         }
         // The fault of another unit is none of this one.
-        aircraft.reports = [(UnitKind::AirData, FaultKind::Hardware)].to_vec();
-        aircraft.tells();
-        let shown = aircraft.deck.flight_display().unwrap().unit.shown();
-        assert_ne!(shown.attitude.pitch.state(), has_failed);
+        for (other, number) in [((UnitKind::AirData, FaultKind::Hardware), 1), (broken, 2)] {
+            aircraft.reports = [other].to_vec();
+            aircraft.reporting = number;
+            aircraft.tells();
+            let shown = aircraft.deck.flight_display().unwrap().unit.shown();
+            assert_ne!(shown.attitude.pitch.state(), has_failed);
+        }
     }
 }
 

@@ -16,6 +16,7 @@ mod dark;
 mod hold;
 mod partial;
 mod status;
+mod volume;
 
 const LEFT: Display = Display::Flight;
 const RIGHT: Display = Display::MultiFunction;

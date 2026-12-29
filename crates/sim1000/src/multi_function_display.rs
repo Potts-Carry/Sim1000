@@ -12,6 +12,7 @@ pub(crate) mod menu;
 mod named_box;
 mod nearest_page;
 mod setup_page;
+mod system_page;
 mod title;
 pub(crate) mod user_page;
 mod utility;
@@ -122,6 +123,11 @@ fn page(
     if let Some(page) = &shown.nearest {
         add(&mut scenes, buffers, nearest_page::FIELD, |canvas| {
             nearest_page::draw(canvas, page, units);
+        })?;
+    }
+    if let Some(page) = &shown.system {
+        add(&mut scenes, buffers, system_page::FIELD, |canvas| {
+            system_page::draw(canvas, page);
         })?;
     }
     Ok(scenes)

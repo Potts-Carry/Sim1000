@@ -8,35 +8,61 @@ use std::time::Duration;
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
 use avionics_base::readings::{
-    Dme, Heard, Kilohertz, Message, NavSignal, Radio, Reading, Transponder, UnitKind,
+    Dme, Heard, Kilohertz, Message, NavSignal, Radio, Reading, Transponder, Unit, UnitKind,
 };
 use avionics_base::time::Time;
 use avionics_base::transponder::{Code, Mode, Squawk, Working};
 use avionics_base::tuning::Tune;
+use sim1000_avionics::tuning::Listen;
 use sim1000_cockpit::variation;
 
 use super::is;
 
 /// The station: its letters, its frequency, where it is, and how far it is heard. Nobody has built it.
-const LETTERS: &str = "DEM";
-const STATION_KHZ: f64 = 113_700.0;
-const STATION: LatLon = LatLon::new(37.6, -122.35);
+pub(crate) const LETTERS: &str = "DEM";
+pub(crate) const STATION_KHZ: f64 = 113_700.0;
+pub(crate) const STATION: LatLon = LatLon::new(37.6, -122.35);
 const REACH_NM: f64 = 60.0;
-/// The active and the standby frequency of both radios to talk with and of both to navigate by. The first of those
-/// hears the station.
-const COMS: [[f64; 2]; 2] = [[118_300.0, 121_900.0], [122_800.0, 124_850.0]];
-const NAVS: [[f64; 2]; 2] = [[STATION_KHZ, 110_300.0], [115_800.0, STATION_KHZ]];
+/// Both radios to talk with and both to navigate by. The first of those hears the station.
+const COMS: [Set; 2] = [Set::to(118_300.0, 121_900.0), Set::to(122_800.0, 124_850.0)];
+const NAVS: [Set; 2] = [
+    Set::to(STATION_KHZ, 110_300.0),
+    Set::to(115_800.0, STATION_KHZ),
+];
 /// How long the transponder marks its answers.
 const IDENT: Duration = Duration::from_secs(18);
 /// How often a radar asks, and how long the sign of an answer stays.
 const SWEEP: Duration = Duration::from_secs(6);
 const REPLY: Duration = Duration::from_millis(600);
 
+/// What a radio is set to.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Set {
+    active: f64,
+    standby: f64,
+    /// In percent.
+    volume: f64,
+    squelch_off: bool,
+    ident_audio: bool,
+}
+
+impl Set {
+    const fn to(active: f64, standby: f64) -> Self {
+        Self {
+            active,
+            standby,
+            volume: 50.0,
+            squelch_off: false,
+            ident_audio: false,
+        }
+    }
+}
+
 /// What they are set to.
 #[derive(Debug)]
 pub(super) struct Radios {
-    coms: [[f64; 2]; 2],
-    navs: [[f64; 2]; 2],
+    coms: [Set; 2],
+    navs: [Set; 2],
     code: Code,
     mode: Mode,
     /// Until when it marks its answers.
@@ -54,21 +80,29 @@ impl Radios {
         }
     }
 
-    pub(super) fn tune(&mut self, tune: &Tune) {
-        let radios = match tune.radio.kind {
+    fn radio(&mut self, unit: Unit) -> Option<&mut Set> {
+        let radios = match unit.kind {
             UnitKind::Com => &mut self.coms,
             UnitKind::Nav => &mut self.navs,
-            _ => return,
+            _ => return None,
         };
-        let number = usize::from(tune.radio.number);
-        let Some([active, standby]) = number.checked_sub(1).and_then(|at| radios.get_mut(at))
-        else {
-            return;
-        };
-        for (set, to) in [(active, tune.active), (standby, tune.standby)] {
-            if let Some(Kilohertz(khz)) = to {
-                *set = khz;
-            }
+        let at = usize::from(unit.number).checked_sub(1)?;
+        radios.get_mut(at)
+    }
+
+    pub(super) fn tune(&mut self, tune: &Tune) {
+        if let Some(radio) = self.radio(tune.radio) {
+            let khz = |to: Option<Kilohertz>, is| to.map_or(is, |Kilohertz(khz)| khz);
+            radio.active = khz(tune.active, radio.active);
+            radio.standby = khz(tune.standby, radio.standby);
+        }
+    }
+
+    pub(super) fn listen(&mut self, listen: &Listen) {
+        if let Some(radio) = self.radio(listen.radio) {
+            radio.volume = listen.volume.map_or(radio.volume, |volume| volume.0);
+            radio.squelch_off = listen.squelch_off.unwrap_or(radio.squelch_off);
+            radio.ident_audio = listen.ident_audio.unwrap_or(radio.ident_audio);
         }
     }
 
@@ -81,16 +115,16 @@ impl Radios {
     }
 
     pub(super) fn say(&self, at: Time) -> [Message<Radio>; 4] {
-        let radio = |kind, number, [active, standby]: [f64; 2]| {
+        let radio = |kind, number, set: Set| {
             let radio = Radio {
-                active: is(active),
-                standby: is(standby),
+                active: is(set.active),
+                standby: is(set.standby),
                 selected_to_transmit: Reading::told(kind == UnitKind::Com && number == 1),
                 transmitting: Reading::told(false),
                 receiving: Reading::told(false),
-                squelch_off: Reading::told(false),
-                ident_audio: Reading::told(false),
-                volume: is(50.0),
+                squelch_off: Reading::told(set.squelch_off),
+                ident_audio: Reading::told(set.ident_audio),
+                volume: is(set.volume),
             };
             Message::measured(at, kind, number, radio)
         };
@@ -105,7 +139,7 @@ impl Radios {
 
     /// What both radios to navigate by hear at `place`.
     pub(super) fn signals(&self, place: LatLon, at: Time) -> [Message<NavSignal>; 2] {
-        let hears = |number, [khz, _]: [f64; 2]| {
+        let hears = |number, khz| {
             let silent = NavSignal {
                 khz: is(khz),
                 is_on: Reading::told(true),
@@ -128,12 +162,12 @@ impl Radios {
             Message::measured(at, UnitKind::Nav, number, signal)
         };
         let [first, second] = self.navs;
-        [hears(1, first), hears(2, second)]
+        [hears(1, first.active), hears(2, second.active)]
     }
 
     /// The unit for distances goes by the first radio to navigate by.
     pub(super) fn distance(&self, place: LatLon, at: Time) -> Message<Dme> {
-        let [[khz, _], _] = self.navs;
+        let [Set { active: khz, .. }, _] = self.navs;
         let hears = is_heard(khz, place);
         let mut dme = Dme {
             khz: is(khz),

@@ -8,6 +8,7 @@
 //! sensors say, and a [camera](sim_glass_screen::Camera).
 
 mod beside;
+mod database;
 mod hands;
 mod instants;
 mod pictures;
@@ -15,6 +16,7 @@ mod serving;
 mod variation;
 
 pub use beside::{Beside, NOMINAL_V, Observation, Turn};
+pub use database::Database;
 pub use hands::hand;
 pub use pictures::{Face, Frames, Pictures};
 pub use serving::{OWN_SIZE, Serving, ServingError};

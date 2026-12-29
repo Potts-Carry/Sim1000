@@ -3,7 +3,11 @@
 use avionics_base::readings::{Kilohertz, Message, State, Told, Unit, UnitKind};
 use sim1000_avionics::chimes::Sounds;
 use sim1000_avionics::crew_window::CrewWindow;
+use sim1000_avionics::deck::Hand;
+use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::softkeys::levels::Look;
+use sim1000_avionics::tuning;
+use sim1000_avionics::unit::Act;
 use sim1000_cockpit::Beside;
 
 use super::*;
@@ -50,6 +54,34 @@ fn everything_is_known_and_nobody_is_alerted() {
             assert_eq!(lost(&beside.right().unwrap().unit.shown().engine), "");
         }
     }
+}
+
+/// [2: CNS-059]
+#[test]
+fn a_radio_is_as_loud_as_its_knob_says() {
+    let (mut aircraft, mut beside) = (Aircraft::new(), Beside::default());
+    fly(&mut aircraft, &mut beside, 1);
+    let turned = |beside: &mut Beside<Said>, clicks| {
+        beside.take(Hand {
+            on: Display::Flight,
+            act: Act::Radios(tuning::Hand::Volume(tuning::Kind::Com, clicks)),
+        });
+    };
+    turned(&mut beside, 7);
+    let turn = |pacer: &mut Pacer, events: &mut Events| aircraft.turn(&STEP, pacer, events);
+    beside.go_on(turn).unwrap();
+    let [listen] = beside.listens() else {
+        panic!("{:?}", beside.listens());
+    };
+    assert!(aircraft.listen(listen, Instant::now()).is_ok());
+    // What was asked for is believed for a second only, unless the radio says it too.
+    fly(&mut aircraft, &mut beside, 2);
+    turned(&mut beside, 0);
+    fly(&mut aircraft, &mut beside, 1);
+    assert_eq!(
+        beside.left().unwrap().unit.shown().com_radios.volume,
+        Some(57)
+    );
 }
 
 /// A frequency that the crew sets stays, in the radio and on the display.

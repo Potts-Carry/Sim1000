@@ -53,8 +53,12 @@ pub fn hand(moved: &cockpit_link::Hand) -> Option<Hand> {
 /// that a simulator's word for that says nothing.
 fn radios(control: Control, movement: Movement) -> Option<tuning::Hand> {
     let kind = match control {
-        Control::Knob(TwoRings::Com, _) | Control::Key(Key::ComTransfer) => Kind::Com,
-        Control::Knob(TwoRings::Nav, _) | Control::Key(Key::NavTransfer) => Kind::Nav,
+        Control::Knob(TwoRings::Com, _) | Control::Key(Key::ComTransfer | Key::ComVolume) => {
+            Kind::Com
+        }
+        Control::Knob(TwoRings::Nav, _) | Control::Key(Key::NavTransfer | Key::NavVolume) => {
+            Kind::Nav
+        }
         _ => return None,
     };
     Some(match (control, movement) {
@@ -65,8 +69,18 @@ fn radios(control: Control, movement: Movement) -> Option<tuning::Hand> {
             tuning::Hand::Small(kind, near(clicks))
         }
         (Control::Knob(..), Movement::Press) => tuning::Hand::Push(kind),
-        (Control::Key(_), Movement::Press) => tuning::Hand::Press(kind),
-        (Control::Key(_), Movement::Release) => tuning::Hand::Release(kind),
+        (Control::Key(Key::ComVolume | Key::NavVolume), Movement::Turn(clicks)) => {
+            tuning::Hand::Volume(kind, near(clicks))
+        }
+        (Control::Key(Key::ComVolume | Key::NavVolume), Movement::Press) => {
+            tuning::Hand::PushVolume(kind)
+        }
+        (Control::Key(Key::ComTransfer | Key::NavTransfer), Movement::Press) => {
+            tuning::Hand::Press(kind)
+        }
+        (Control::Key(Key::ComTransfer | Key::NavTransfer), Movement::Release) => {
+            tuning::Hand::Release(kind)
+        }
         _ => return None,
     })
 }

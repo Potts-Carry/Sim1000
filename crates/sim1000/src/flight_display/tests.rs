@@ -16,6 +16,7 @@ use crate::seen::{
     Seen, Shape, answering, attitude, is, is_of_the_screen, lines, near, seen, tuned, words,
 };
 
+mod failed_units;
 mod metric;
 
 /// Air of which both temperatures are known.
