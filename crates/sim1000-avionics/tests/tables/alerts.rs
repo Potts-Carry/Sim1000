@@ -56,7 +56,14 @@ fn first_text(row: &Row) -> Option<(Kind, &str)> {
 }
 
 /// The requirements about alerts that state no text of one, from the first to the last of a row.
-const RULES: [(u16, u16); 5] = [(1, 27), (45, 46), (59, 62), (330, 330), (332, 337)];
+const RULES: [(u16, u16); 6] = [
+    (1, 27),
+    (45, 46),
+    (59, 62),
+    (330, 330),
+    (332, 341),
+    (350, 350),
+];
 
 #[test]
 fn a_requirement_that_states_no_text_is_a_rule_or_about_the_voice() {

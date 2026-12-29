@@ -16,9 +16,10 @@ use avionics_plan::Here;
 use avionics_systems::selected::SelectedHeading;
 
 use crate::airspeed_trend::AirspeedTrend;
-use crate::alerts_window::Alerts;
+use crate::alerts_window::{self, Alerts};
 use crate::altimeter::Altimeter;
 use crate::bearings::{self, Bearings};
+use crate::crew_window::{self, Scroll};
 use crate::deck::{DeckError, Given};
 use crate::direct_to::DirectTo;
 use crate::engine_strip::{Counted, is_dark};
@@ -131,6 +132,7 @@ pub struct FlightUnit {
     transponder: Panel,
     wind: wind_box::Choice,
     satellites: Watch,
+    crew: Scroll,
 }
 
 impl FlightUnit {
@@ -159,6 +161,7 @@ impl FlightUnit {
             transponder: Panel::default(),
             wind: wind_box::Choice::default(),
             satellites: Watch::default(),
+            crew: Scroll::default(),
         }
     }
 
@@ -252,6 +255,9 @@ impl FlightUnit {
         step: FlightStep,
     ) -> Result<(), DeckError> {
         let messages = counted.utility.messages();
+        let alerts = &counted.crew.alerts;
+        self.crew.follow(alerts);
+        self.shown.crew = self.crew.window(alerts, is_dark(now));
         let was_unusual = self.shown.is_unusual;
         self.read(now, readings, &counted.plan);
         if self.shown.is_unusual && !was_unusual {
@@ -262,11 +268,13 @@ impl FlightUnit {
             .keys
             .and_then(|()| self.levels.row(|key| self.state(key, counted)));
         self.shown.softkeys = row.unwrap_or_default();
+        let key = alerts_window::KEY;
+        crew_window::call(&mut self.shown.softkeys, key, alerts, is_dark(now));
         Alerts::call(&mut self.shown.softkeys, messages, is_dark(now));
         counted.plan.name_key(&mut self.shown.softkeys);
-        let alerts = || self.alerts.window(messages).map(Window::Alerts);
+        let messages = || self.alerts.window(messages).map(Window::Alerts);
         let references = self.references.window().map(Window::References);
-        self.shown.window = references.or_else(alerts);
+        self.shown.window = references.or_else(messages);
         self.shown.clocks.timer = counted.utility.timer();
         self.shown.clocks.time_of_day = counted.utility.time_of_day();
         self.shown.settings.speeds = self.references.speeds();

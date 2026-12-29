@@ -34,6 +34,9 @@ const EDGE: Rgba8 = Rgba8::rgb(125, 129, 132);
 const KEY: [Rgba8; 2] = [Rgba8::rgb(66, 70, 73), Rgba8::rgb(40, 44, 47)];
 const MARKED: [Rgba8; 2] = [Rgba8::rgb(255, 255, 255), Rgba8::rgb(210, 235, 243)];
 const OFF: Rgba8 = Rgba8::rgb(108, 112, 115);
+/// The grounds of a warning and of a caution, which are not shaded, measured in 02177-03b#fig-a-3.
+const WARNING: Rgba8 = Rgba8::rgb(239, 62, 34);
+const CAUTION: Rgba8 = Rgba8::rgb(237, 220, 53);
 
 /// Draws every key. A slot without one is a blank key.
 pub(super) fn draw(canvas: &mut Canvas<'_>, row: &Row) {
@@ -63,7 +66,12 @@ pub fn softkey_at(at: Point) -> Option<u8> {
 }
 
 fn ground(canvas: &mut Canvas<'_>, place: Rect, look: Look) {
-    let [top, low] = if look == Look::Marked { MARKED } else { KEY };
+    let [top, low] = match look {
+        Look::Plain | Look::Subdued => KEY,
+        Look::Marked => MARKED,
+        Look::Warning => [WARNING; 2],
+        Look::Caution => [CAUTION; 2],
+    };
     // The lower corners lie beyond the edge of the screen.
     let whole = Rect::new(place.x, place.y, place.w, place.h + 2.0 * ROUND);
     canvas.clipped(place, |canvas| {
@@ -78,7 +86,8 @@ fn label(canvas: &mut Canvas<'_>, place: Rect, key: &Softkey) {
     let style = match key.look {
         Look::Plain => LABEL,
         Look::Subdued => LABEL.coloured(IDLE),
-        Look::Marked => Text::new(FaceId::Bold, 12.0, BLACK),
+        Look::Marked | Look::Caution => Text::new(FaceId::Bold, 12.0, BLACK),
+        Look::Warning => Text::new(FaceId::Bold, 12.0, WHITE),
     };
     let x = place.centre().x;
     canvas.text_within(pt(x, Y), style, ROOM, key.label);

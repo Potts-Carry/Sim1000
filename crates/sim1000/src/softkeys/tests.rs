@@ -82,6 +82,27 @@ fn a_label_looks_as_its_key_stands() {
     assert!(ground.iter().all(|[x, _]| (x - middle(12)).abs() < 42.0));
 }
 
+/// [2: ANN-025]
+#[test]
+fn a_warning_and_a_caution_have_their_colours_in_the_last_cell() {
+    for (label, look, letters, ground) in [
+        ("WARNING", Look::Warning, WHITE, WARNING),
+        ("CAUTION", Look::Caution, BLACK, CAUTION),
+    ] {
+        let mut row = Row::default();
+        row[11] = key(label, look, None);
+        let seen = told(row);
+        let all = texts(&seen, letters);
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].0, label);
+        let grounds = rounded(&seen, ground);
+        let [ground] = &grounds[..] else {
+            panic!("{grounds:?}");
+        };
+        assert!(ground.iter().all(|[x, _]| (x - middle(12)).abs() < 42.0));
+    }
+}
+
 /// Dark letters on a light ground look thinner than light ones, so they are heavier.
 #[test]
 fn a_marked_label_has_heavier_letters() {

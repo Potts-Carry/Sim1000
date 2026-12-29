@@ -14,6 +14,7 @@ use avionics_base::readings::{
 
 use crate::alerts_window::AlertsWindow;
 use crate::bearings::Pointer;
+use crate::crew_window::CrewWindow;
 use crate::direct_to::DirectWindow;
 use crate::flight_id::FlightId;
 use crate::glideslope::Glideslope;
@@ -154,6 +155,8 @@ pub struct FlightDisplay {
     pub clocks: Clocks,
     /// The window in the lower right corner, if one is open.
     pub window: Option<Window>,
+    /// The window of the crew alerts.
+    pub crew: CrewWindow,
     /// The transponder; nothing when it has failed or nobody has heard of it.
     pub transponder: Option<TransponderStatus>,
     /// The labels of the softkeys, which `Levels::row` gives.

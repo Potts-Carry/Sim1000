@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 mod ends;
+mod softkey;
 
 use avionics_base::cause::FaultKind;
 use avionics_base::readings::{
