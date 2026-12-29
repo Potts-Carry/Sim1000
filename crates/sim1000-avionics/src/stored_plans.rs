@@ -404,7 +404,7 @@ impl StoredPlans {
 }
 
 /// Puts the waypoints of the crew in a `plan` where they are now. False: one is not there any more, or it was moved and
-/// a point lies on the way at a distance from it, which does not move with it.
+/// a point lies at a distance along the way to it or from it, which does not move with it.
 fn take_up_own(plan: &mut Plan<LEGS>, index: Index<'_>) -> bool {
     let mut has_all = true;
     for place in 0..plan.legs().len() {
@@ -417,7 +417,7 @@ fn take_up_own(plan: &mut Plan<LEGS>, index: Index<'_>) -> bool {
         let now = index.own_point(had.ident);
         let is_there = match now {
             Some(now) if now.at == had.at => true,
-            Some(now) if !has_offset(plan, had.ident) => plan.look_up(id, Some(now)).is_ok(),
+            Some(now) if !has_offset(plan, place, had.ident) => plan.look_up(id, Some(now)).is_ok(),
             Some(_) | None => false,
         };
         has_all &= is_there;
@@ -425,10 +425,13 @@ fn take_up_own(plan: &mut Plan<LEGS>, index: Index<'_>) -> bool {
     has_all
 }
 
-/// Whether a point in the plan lies at a distance from the one with this name.
-fn has_offset(plan: &Plan<LEGS>, from: Ident) -> bool {
-    let mut legs = plan.legs().iter();
-    legs.any(|leg| matches!(leg.source(), LegSource::Along(way) if way.of == from))
+/// Whether a point at a distance is measured from the waypoint with this `name` at this `place` of the plan, or lies on
+/// the way beside it.
+fn has_offset(plan: &Plan<LEGS>, place: usize, name: Ident) -> bool {
+    let mut legs = plan.legs().iter().enumerate();
+    legs.any(|(at, leg)| {
+        matches!(leg.source(), LegSource::Along(way) if way.of == name || at.abs_diff(place) == 1)
+    })
 }
 
 #[cfg(test)]
