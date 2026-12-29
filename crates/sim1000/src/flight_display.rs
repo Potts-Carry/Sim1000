@@ -32,6 +32,9 @@ use sim_glass::{Canvas, CanvasBuffers, Faces, Point, Rect, UnitFrame, pt};
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::scales::{Scale, scales};
 
+pub(crate) use self::compass::across;
+pub(crate) use self::navigation_status::distance;
+pub(crate) use self::temperatures::above_standard;
 use crate::FaceError;
 use crate::screen::{edges, frame, ground, instrument};
 

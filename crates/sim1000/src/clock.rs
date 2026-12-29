@@ -19,6 +19,13 @@ pub(crate) const fn name(format: TimeFormat) -> &'static str {
     }
 }
 
+/// The same without the seconds.
+pub(crate) fn minutes(time: Duration, format: TimeFormat) -> (String, &'static str) {
+    let (mut figures, half) = written(time, format);
+    figures.truncate("00:00".len());
+    (figures, half)
+}
+
 /// The figures of this time since midnight, and the half of the day where they do not tell it.
 pub(crate) fn written(time: Duration, format: TimeFormat) -> (String, &'static str) {
     let (time, half) = match format {

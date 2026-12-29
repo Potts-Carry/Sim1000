@@ -19,6 +19,7 @@ pub mod chimes;
 pub mod controls;
 pub mod crew_alerts;
 pub mod crew_window;
+pub mod data_bar;
 pub mod dead_reckoning;
 pub mod deck;
 pub mod direct_to;

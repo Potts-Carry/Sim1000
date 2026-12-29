@@ -125,7 +125,7 @@ fn ahead(canvas: &mut Canvas<'_>, status: &NavigationStatus, north: North) {
 }
 
 /// The distance as it is read: assumed, PFD-238.
-pub(super) fn distance(nm: f64) -> Option<String> {
+pub(crate) fn distance(nm: f64) -> Option<String> {
     match nm {
         near if (0.0..99.95).contains(&near) => Some(format!("{near:.1}")),
         far if (99.95..9_999.5).contains(&far) => Some(format!("{far:.0}")),

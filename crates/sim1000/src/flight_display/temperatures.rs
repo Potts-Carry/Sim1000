@@ -47,10 +47,20 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
     let outside = temperatures.outside.valid();
     let outside = outside.map(|outside| written(outside.0, [freezing, step]));
     one(canvas, OUTSIDE, "OAT", (outside, unit));
-    // A difference has the larger steps of the other scale and not its other zero.
     let above = temperatures.above_standard.valid();
-    let above = above.map(|above| format!("{:+}°", whole(above.0, [0.0, step])));
-    one(canvas, STANDARD, "ISA", (above, unit));
+    let above = above_standard(above.map(|above| above.0), shown.units.temperature);
+    one(canvas, STANDARD, "ISA", above);
+}
+
+/// So many degrees Celsius above the standard as they are written in this unit, and its letter.
+pub(crate) fn above_standard(
+    celsius: Option<f64>,
+    unit: TemperatureUnit,
+) -> (Option<String>, &'static str) {
+    // A difference has the larger steps of the other scale and not its other zero.
+    let ([_, step], letter) = scale(unit);
+    let figures = celsius.map(|celsius| format!("{:+}°", whole(celsius, [0.0, step])));
+    (figures, letter)
 }
 
 /// What the scale of this unit has at the freezing point, how many degrees it has for one of Celsius, and its

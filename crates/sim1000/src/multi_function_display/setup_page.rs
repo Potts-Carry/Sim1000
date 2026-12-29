@@ -11,8 +11,9 @@
 
 use avionics_base::calendar::Date;
 use sim_glass::{Canvas, LayerId, Rect};
+use sim1000_avionics::data_bar::Item;
 use sim1000_avionics::setup::{
-    ArrivalAlert, North, PositionFormat, Qfe, QfeReference, ScaleChoice, TemperatureUnit,
+    ArrivalAlert, DataBar, North, PositionFormat, Qfe, QfeReference, ScaleChoice, TemperatureUnit,
     TimeFormat, Transition,
 };
 use sim1000_avionics::setup_page::{Field, Part, SetupPage};
@@ -22,8 +23,10 @@ use super::utility;
 use super::waypoint_page::written_variation;
 use crate::{clock, question};
 
+mod list;
 mod pen;
 
+pub(super) use list::{draw as draw_list, field as list_field};
 use pen::{Box, Pen, Value};
 
 /// The page.
@@ -97,15 +100,11 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
     );
     qfe(&mut pen, shown.setup.qfe);
     pen.open(&DATA_BAR);
-    // They are those that the bar at the top always has.
-    let fields = [
-        ("Field 1", "GS"),
-        ("Field 2", "DTK"),
-        ("Field 3", "TRK"),
-        ("Field 4", "ETE"),
-    ];
-    for (line, (label, name)) in (0..).zip(fields) {
-        pen.fixed(DATA_BAR.line(line), label, &[(name, "")]);
+    let DataBar(items) = shown.setup.data_bar;
+    let fields = Field::OF_THE_BAR.into_iter().zip(items.map(Item::name));
+    for (number, (field, name)) in (0..).zip(fields) {
+        let label = format!("Field {}", number + 1);
+        pen.field(DATA_BAR.line(number), &label, (&[(name, "")], field));
     }
     course(&mut pen, shown);
     pen.open(&COM);

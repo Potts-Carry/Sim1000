@@ -335,7 +335,7 @@ impl FlightUnit {
         let integrity = self.satellites.step(now, readings);
         self.shown.navigation = NavigationStatus {
             integrity,
-            arrival: counted.arrival(ground.either()),
+            arrival: counted.arrival(&ground.either()),
             ..NavigationStatus::of(&counted.plan, &ground, north)
         };
         if self.source() == Source::Satellites {

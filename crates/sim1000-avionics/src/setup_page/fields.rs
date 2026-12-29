@@ -3,8 +3,9 @@
 //! The fields in which the crew sets something, and what the knob does in each.
 
 use super::entry::{Entry, Shape};
+use crate::data_bar::Item;
 use crate::setup::{
-    North, PositionFormat, QfeReference, ScaleChoice, Setup, TemperatureUnit, TimeFormat,
+    DataBar, North, PositionFormat, QfeReference, ScaleChoice, Setup, TemperatureUnit, TimeFormat,
     TimeSetting, Transition, Units, elevation,
 };
 
@@ -41,11 +42,19 @@ pub enum Field {
     QfeElevation,
     /// Whether the altimeter is to show such heights.
     Qfe,
+    /// What the first field of the data bar tells.
+    DataFirst,
+    /// The second one.
+    DataSecond,
+    /// The third one.
+    DataThird,
+    /// The fourth one.
+    DataFourth,
     /// The scale of the course from the satellites.
     Scale,
 }
 
-const FIELDS: [Field; 15] = [
+const FIELDS: [Field; 19] = [
     Field::TimeFormat,
     Field::TimeOffset,
     Field::Angle,
@@ -60,6 +69,10 @@ const FIELDS: [Field; 15] = [
     Field::QfeReference,
     Field::QfeElevation,
     Field::Qfe,
+    Field::DataFirst,
+    Field::DataSecond,
+    Field::DataThird,
+    Field::DataFourth,
     Field::Scale,
 ];
 
@@ -131,6 +144,20 @@ fn set(it: &mut u16, number: i32, highest: u16) -> bool {
 }
 
 impl Field {
+    /// The four of the data bar, from the left.
+    pub const OF_THE_BAR: [Self; 4] = [
+        Self::DataFirst,
+        Self::DataSecond,
+        Self::DataThird,
+        Self::DataFourth,
+    ];
+
+    /// What the field of the bar tells for which this one is.
+    fn of_the_bar(self, DataBar(items): &mut DataBar) -> Option<&mut Item> {
+        let mut all = Self::OF_THE_BAR.into_iter().zip(items);
+        all.find(|(field, _)| *field == self).map(|(_, item)| item)
+    }
+
     /// Whether the cursor can go there while this is set.
     fn is_open(self, setup: &Setup) -> bool {
         match self {
@@ -193,6 +220,7 @@ impl Field {
             time,
             transition,
             arrival,
+            data_bar,
             scale,
             qfe,
         } = setup;
@@ -206,6 +234,11 @@ impl Field {
             Self::AltitudeAlert => transition.altitude.is_on = clicks > 0,
             Self::LevelAlert => transition.level.is_on = clicks > 0,
             Self::ArrivalAlert => arrival.is_on = clicks > 0,
+            Self::DataFirst | Self::DataSecond | Self::DataThird | Self::DataFourth => {
+                if let Some(item) = self.of_the_bar(data_bar) {
+                    *item = moved(&Item::ALL, *item, clicks);
+                }
+            }
             Self::Scale => *scale = moved(&SCALES, *scale, clicks),
             Self::QfeReference => qfe.reference = moved(&REFERENCES, qfe.reference, clicks),
             Self::Qfe => qfe.is_on = clicks > 0 && qfe.elevation_ft.is_some(),
@@ -229,6 +262,7 @@ impl Field {
             time: TimeSetting { format, offset_min },
             transition: Transition { altitude, level },
             arrival,
+            mut data_bar,
             scale,
             qfe,
         } = *chosen;
@@ -252,6 +286,12 @@ impl Field {
             Self::QfeReference => {}
             Self::QfeElevation => to.qfe.elevation_ft = qfe.elevation_ft,
             Self::Qfe => to.qfe.is_on = qfe.is_on,
+            Self::DataFirst | Self::DataSecond | Self::DataThird | Self::DataFourth => {
+                let chosen = self.of_the_bar(&mut data_bar);
+                if let Some((to, chosen)) = self.of_the_bar(&mut to.data_bar).zip(chosen) {
+                    *to = *chosen;
+                }
+            }
             Self::Scale => to.scale = scale,
         }
     }

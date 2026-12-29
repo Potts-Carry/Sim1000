@@ -4,10 +4,7 @@
 //!
 //! As with the flight display, its unit works this out, and whoever draws the screen has this alone.
 
-use core::time::Duration;
-
-use avionics_base::readings::{Bearing, Knots, Reading};
-
+use crate::data_bar::{Datum, FIELDS};
 use crate::dead_reckoning::Placed;
 use crate::direct_to::DirectWindow;
 use crate::engine_strip::EngineStrip;
@@ -17,7 +14,7 @@ use crate::nearest_page::NearestPage;
 use crate::pages::Group;
 use crate::plan_list::PlanList;
 use crate::radios::{ComRadio, NavRadio, Radios};
-use crate::setup::Units;
+use crate::setup::{DataBar, Units};
 use crate::setup_page::SetupPage;
 use crate::softkeys::levels::Row;
 use crate::user_page::UserPage;
@@ -29,19 +26,6 @@ pub const MOST_PAGES: usize = 12;
 
 /// How many lines of the active flight plan its page shows.
 pub const PLAN_LINES: usize = 10;
-
-/// A field of the data bar at the top.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Datum {
-    /// The speed over the ground.
-    GroundSpeed(Reading<Knots>),
-    /// The course of the active leg in whole degrees from 1 to 360 from magnetic north, as the compass has it.
-    DesiredTrack(Option<u16>),
-    /// The track over the ground, from magnetic north.
-    Track(Reading<Bearing>),
-    /// The time to the end of the active leg.
-    TimeEnroute(Option<Duration>),
-}
 
 /// The names of the pages in the group that is chosen, from the top.
 pub type PageNames = [Option<&'static str>; MOST_PAGES];
@@ -57,7 +41,7 @@ pub struct MultiFunctionDisplay {
     /// The strip at the left, which every page has.
     pub engine: EngineStrip,
     /// The fields of the data bar from the left.
-    pub data: Placed<[Datum; 4]>,
+    pub data: [Placed<Datum>; FIELDS],
     /// The group of the page.
     pub group: Group,
     /// The page, as the window of the page groups lists it.
@@ -92,16 +76,12 @@ pub struct MultiFunctionDisplay {
 
 impl Default for MultiFunctionDisplay {
     fn default() -> Self {
+        let DataBar(items) = DataBar::default();
         Self {
             navigation_radios: Radios::default(),
             com_radios: Radios::default(),
             engine: EngineStrip::default(),
-            data: Placed::Measured([
-                Datum::GroundSpeed(Reading::default()),
-                Datum::DesiredTrack(None),
-                Datum::Track(Reading::default()),
-                Datum::TimeEnroute(None),
-            ]),
+            data: items.map(|item| Placed::Measured(Datum::unknown(item))),
             group: Group::Map,
             page: "",
             title: "",

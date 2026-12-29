@@ -7,15 +7,16 @@
 
 use std::time::Duration;
 
-use glass_instruments::whole_degrees;
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
-use sim1000_avionics::multi_function_display::{Datum, MultiFunctionDisplay};
-use sim1000_avionics::setup::North;
+use sim1000_avionics::data_bar::{Datum, Says};
+use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
+use sim1000_avionics::setup::Units;
 
 use crate::bar::{self, FOOT};
 use crate::colours::{CYAN, LABEL, MAGENTA};
+use crate::flight_display::{above_standard, across, distance};
 use crate::screen::SCREEN;
-use crate::{direction, placed};
+use crate::{clock, direction, placed};
 
 /// The whole box.
 pub(super) const FIELD: Rect = Rect::new(250.5, 0.0, 523.0, FOOT);
@@ -39,11 +40,11 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &MultiFunctionDisplay) {
     canvas.layer(LayerId::Annunciation);
     bar::ground(canvas, [FIELD.x, FIELD.right()], SCREEN);
     let mut left = FIRST;
-    let (data, colour) = placed::coloured(shown.data, MAGENTA);
-    let [value, small] = [FIGURES, UNIT].map(|text| text.coloured(colour));
-    for datum in &data {
-        let (name, figures, unit) = written(datum, shown.units.north);
-        canvas.text(pt(left, Y + 1.0), NAME, name);
+    for datum in shown.data {
+        let (Datum { item, says }, colour) = placed::coloured(datum, MAGENTA);
+        let [value, small] = [FIGURES, UNIT].map(|text| text.coloured(colour));
+        let (figures, unit) = written(says, shown.units);
+        canvas.text(pt(left, Y + 1.0), NAME, item.name());
         let runs = [(value, figures.as_str()), (small, unit)];
         canvas.runs(pt(left + FIGURES_FROM, Y), Align::Left, &runs);
         left += PITCH;
@@ -56,28 +57,56 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &MultiFunctionDisplay) {
     }
 }
 
-/// The name of a field, its figures and their unit. In the place of figures that are not known there
-/// are lines.
-fn written(datum: &Datum, north: North) -> (&'static str, String, &'static str) {
-    match datum {
-        Datum::GroundSpeed(speed) => {
-            let known = speed.valid().map(|speed| speed.0);
-            let known = known.filter(|knots| (0.0..999.5).contains(knots));
-            let figures = known.map_or_else(|| "___".to_owned(), |knots| format!("{knots:.0}"));
-            ("GS", figures, "KT")
+/// The figures of a field and their unit. In the place of figures that are not known there are lines.
+fn written(says: Says, units: Units) -> (String, &'static str) {
+    let lines = |figures: Option<String>, lines: &str| figures.unwrap_or_else(|| lines.to_owned());
+    match says {
+        Says::Place(ident) => {
+            let name = ident.map(|ident| ident.as_str().to_owned());
+            (lines(name, "____"), "")
         }
-        Datum::DesiredTrack(course) => {
-            ("DTK", direction::figures(*course), direction::letter(north))
+        Says::Direction(degrees) => (direction::figures(degrees), direction::letter(units.north)),
+        Says::Aside(degrees) => {
+            let side = degrees.map_or("", |degrees| match degrees {
+                0 => "",
+                1.. => "R",
+                _ => "L",
+            });
+            let figures = degrees.map(|degrees| format!("{}°", degrees.unsigned_abs()));
+            (lines(figures, "___°"), side)
         }
-        Datum::Track(track) => {
-            let known = track.valid();
-            let degrees = known.and_then(|track| whole_degrees(track.0 as f32));
-            ("TRK", direction::figures(degrees), direction::letter(north))
+        Says::Way(nm) => (lines(nm.and_then(distance), "__._"), "NM"),
+        Says::Beside(nm) => (lines(nm.and_then(across), "_.__"), "NM"),
+        Says::Speed(knots) => {
+            let known = knots.filter(|knots| (0.0..999.5).contains(knots));
+            (lines(known.map(|knots| format!("{knots:.0}")), "___"), "KT")
         }
-        Datum::TimeEnroute(time) => {
-            let figures = time.map_or_else(|| "__:__".to_owned(), hours_or_minutes);
-            ("ETE", figures, "")
+        Says::Time(time) => (lines(time.map(hours_or_minutes), "__:__"), ""),
+        Says::Clock(time, format) => {
+            let (figures, half) = time.map_or_else(
+                || ("__:__".to_owned(), ""),
+                |time| clock::minutes(time, format),
+            );
+            (
+                figures,
+                if half.is_empty() {
+                    clock::name(format)
+                } else {
+                    half
+                },
+            )
         }
+        Says::Fuel(gallons) => {
+            // As in the strip beside the page: no more than there is.
+            let whole = gallons.map(|gallons| format!("{}", gallons.floor() as i64));
+            (lines(whole, "___"), "GAL")
+        }
+        Says::Warmer(celsius) => {
+            let (figures, letter) = above_standard(celsius, units.temperature);
+            (lines(figures, "___°"), letter)
+        }
+        Says::Altitude => ("_____".to_owned(), "FT"),
+        Says::Climb => ("_____".to_owned(), "FPM"),
     }
 }
 

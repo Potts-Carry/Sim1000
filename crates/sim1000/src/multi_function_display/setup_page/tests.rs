@@ -18,6 +18,8 @@ use super::*;
 use crate::colours::{BLACK, CYAN, GREEN, LABEL, WHITE};
 use crate::seen::{Seen, areas, right, texts};
 
+mod list;
+
 fn page() -> SetupPage {
     SetupPage {
         part: Part::First,
@@ -96,14 +98,19 @@ fn each_line_has_its_label_and_its_value_and_only_what_can_be_changed_is_cyan() 
     }
     for (whole, number, all) in [
         (&FLIGHT_DIRECTOR, 0, "Format ActiveSingle Cue"),
-        (&DATA_BAR, 0, "Field 1GS"),
-        (&DATA_BAR, 1, "Field 2DTK"),
-        (&DATA_BAR, 2, "Field 3TRK"),
-        (&DATA_BAR, 3, "Field 4ETE"),
         (&COURSE, 1, "System CDI2.00NM"),
         (&COM, 0, "Channel Spacing25.0 kHz"),
     ] {
         assert_eq!(line(&seen, whole, number), (all.into(), String::new()));
+    }
+    let data_bar = [
+        ("Field 1GS", "GS"),
+        ("Field 2DTK", "DTK"),
+        ("Field 3TRK", "TRK"),
+        ("Field 4ETE", "ETE"),
+    ];
+    for (number, (all, cyan)) in (0..).zip(data_bar) {
+        assert_eq!(line(&seen, &DATA_BAR, number), (all.into(), cyan.into()));
     }
     let names: Vec<_> = texts(&seen, WHITE)
         .into_iter()
@@ -151,6 +158,7 @@ fn the_field_at_the_cursor_is_dark_on_cyan_while_it_is_bright() {
         page.cursor = Some(Cursor {
             field,
             entry: None,
+            chooses: false,
             is_dark,
         });
         told(page).remove(0)
