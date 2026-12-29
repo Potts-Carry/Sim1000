@@ -201,11 +201,12 @@ impl<'a> Heard<'a> {
         })
     }
 
-    /// Whether the first avionics unit has failed. The first radios of both kinds are in it: requirement ANN-354.
+    /// Whether the first avionics unit has failed. The first radios of both kinds are in it: requirement ANN-354. It
+    /// makes the sounds itself, so that it does not matter whether a display reaches it.
     fn has_lost_first_unit(&self) -> bool {
         [UnitKind::Com, UnitKind::Nav].into_iter().all(|kind| {
-            let [first, _] = self.radio_is_silent(kind);
-            first
+            let radio = told(self.readings.radios, kind, 1, self.now);
+            matches!(radio.active.state(), State::Failed(_))
         })
     }
 

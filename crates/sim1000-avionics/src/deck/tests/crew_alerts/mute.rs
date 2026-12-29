@@ -14,7 +14,7 @@ const NAV: UnitKind = UnitKind::Nav;
 /// [2: ANN-059] [2: ANN-354]
 #[test]
 fn without_the_first_avionics_unit_nothing_is_heard() {
-    for (silent, is_heard) in [
+    for (lost, is_heard) in [
         (&[][..], true),
         (&[(COM, 1)], true),
         (&[(NAV, 1)], true),
@@ -22,20 +22,35 @@ fn without_the_first_avionics_unit_nothing_is_heard() {
         (&[(COM, 1), (NAV, 2)], true),
         (&[(COM, 1), (NAV, 1)], false),
     ] {
-        let mut aircraft = Aircraft::in_flight();
-        let now = aircraft.now;
-        for (kind, number, since) in &mut aircraft.radios {
-            *since = silent.contains(&(*kind, *number)).then_some(now);
+        // It says nothing any more, or says itself that it has failed, and the one display or both are there.
+        for (is_told, supplies) in [
+            (false, [28.0; 2]),
+            (true, [28.0; 2]),
+            (false, [0.0, 28.0]),
+            (true, [0.0, 28.0]),
+        ] {
+            let mut aircraft = Aircraft::in_flight();
+            aircraft.supplies = supplies;
+            let now = aircraft.now;
+            if is_told {
+                aircraft.broken = lost.to_vec();
+            } else {
+                for (kind, number, since) in &mut aircraft.radios {
+                    *since = lost.contains(&(*kind, *number)).then_some(now);
+                }
+            }
+            aircraft.psi = is(0.0);
+            aircraft.go(80);
+            let expected = is_heard.then_some(Chime::Repeats);
+            let chime = aircraft.deck.sounds().chime;
+            assert_eq!(chime, expected, "{lost:?} {is_told} {supplies:?}");
+            aircraft.broken.clear();
+            for (_, _, since) in &mut aircraft.radios {
+                *since = None;
+            }
+            aircraft.go(1);
+            assert_eq!(aircraft.deck.sounds().chime, Some(Chime::Repeats));
         }
-        aircraft.psi = is(0.0);
-        aircraft.go(80);
-        let expected = is_heard.then_some(Chime::Repeats);
-        assert_eq!(aircraft.deck.sounds().chime, expected, "{silent:?}");
-        for (_, _, since) in &mut aircraft.radios {
-            *since = None;
-        }
-        aircraft.go(1);
-        assert_eq!(aircraft.deck.sounds().chime, Some(Chime::Repeats));
     }
 }
 

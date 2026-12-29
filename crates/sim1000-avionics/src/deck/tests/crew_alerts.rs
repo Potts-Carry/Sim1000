@@ -7,7 +7,8 @@ mod softkey;
 
 use avionics_base::cause::FaultKind;
 use avionics_base::readings::{
-    Amperes, Battery, Bus, Pounds, PoundsPerSquareInch, Quantity, Radio, Report as Fault, Tank,
+    Amperes, Battery, Bus, Failure, Pounds, PoundsPerSquareInch, Quantity, Radio, Report as Fault,
+    Tank,
 };
 
 use super::*;
@@ -49,6 +50,8 @@ struct Aircraft {
     supplies: [f64; 2],
     /// The radios, each with the instant at which it was heard last if it is silent.
     radios: [(UnitKind, u8, Option<Time>); 4],
+    /// Those that say themselves that they have failed.
+    broken: Vec<(UnitKind, u8)>,
 }
 
 impl Aircraft {
@@ -70,6 +73,7 @@ impl Aircraft {
                 (UnitKind::Nav, 1, None),
                 (UnitKind::Nav, 2, None),
             ],
+            broken: Vec::new(),
         }
     }
 
@@ -121,7 +125,11 @@ impl Aircraft {
         });
         let radios = self.radios.map(|(kind, number, since)| {
             let radio = Radio {
-                active: Reading::measured(118_000.0, Range::new(100_000.0, 140_000.0).unwrap()),
+                active: if self.broken.contains(&(kind, number)) {
+                    Reading::failed(Failure::Told)
+                } else {
+                    Reading::measured(118_000.0, Range::new(100_000.0, 140_000.0).unwrap())
+                },
                 ..Radio::default()
             };
             Message::measured(since.unwrap_or(now), kind, number, radio)
