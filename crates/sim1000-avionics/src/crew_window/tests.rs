@@ -210,6 +210,8 @@ fn a_press_acknowledges_every_advisory_and_only_one_of_the_heavier_levels() {
 }
 
 /// No readings bring so many alerts, so the unit is given a list that has them.
+///
+/// [2: ANN-003]
 #[test]
 fn the_softkeys_of_the_display_scroll_its_window() {
     let mut counted = Counted::default();
