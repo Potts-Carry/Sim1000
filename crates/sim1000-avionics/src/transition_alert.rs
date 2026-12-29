@@ -7,7 +7,8 @@
 //! goes on when the aircraft turns back before that.
 //!
 //! Assumed: nothing flashes when the setting is already the one that it is to become. The altitude counts as the
-//! altimeter shows it, and the level by the standard pressure.
+//! altimeter shows it, or above the sea where that shows heights above a field, and the level by the standard
+//! pressure.
 
 use avionics_base::readings::AltimeterSetting;
 
@@ -25,6 +26,15 @@ pub(crate) struct Height {
     pub(crate) pressure_ft: f64,
 }
 
+/// By what the altitude is told.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct By {
+    /// The altimeter setting.
+    pub(crate) setting: AltimeterSetting,
+    /// How high above the sea the altimeter shows zero, in feet.
+    pub(crate) zero_ft: i16,
+}
+
 /// Which of the two it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Flashes {
@@ -37,30 +47,28 @@ enum Flashes {
 /// What is remembered of the last step.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct Watch {
-    /// Where the aircraft was when that was known last, and by which setting.
-    last: Option<(Height, AltimeterSetting)>,
+    /// Where the aircraft was when that was known last, and by what.
+    last: Option<(Height, By)>,
     flashes: Option<Flashes>,
 }
 
 impl Watch {
     /// Goes on to where the aircraft is now. While that is not known the last place stays, so that a transition
     /// that was passed meanwhile is not missed.
-    pub(crate) fn step(
-        &mut self,
-        height: Option<Height>,
-        setting: AltimeterSetting,
-        wanted: Transition,
-    ) {
+    pub(crate) fn step(&mut self, height: Option<Height>, by: By, wanted: Transition) {
         let Transition { altitude, level } = wanted;
         let is_wanted = |flashes: &Flashes| match flashes {
             Flashes::Altitude => altitude.is_on,
             Flashes::Level => level.is_on,
         };
-        // Another setting moves the altitude that is shown without a climb.
-        let before = self.last.filter(|(_, by)| *by == setting);
-        if self.last.is_some() && before.is_none() {
+        if self
+            .last
+            .is_some_and(|(_, last)| last.setting != by.setting)
+        {
             self.flashes = None;
         }
+        // Without a climb the altitude is another one by another setting.
+        let before = self.last.filter(|(_, last)| *last == by);
         self.flashes = self.flashes.filter(is_wanted);
         let Some(now) = height else {
             if before.is_none() {
@@ -68,11 +76,11 @@ impl Watch {
             }
             return;
         };
-        self.last = Some((now, setting));
+        self.last = Some((now, by));
         let Some((before, _)) = before else {
             return;
         };
-        let is_standard = setting == AltimeterSetting::Standard;
+        let is_standard = by.setting == AltimeterSetting::Standard;
         let begins_ft = f64::from(altitude.at) - BEFORE_FT;
         let climbs = before.altitude_ft < begins_ft && now.altitude_ft >= begins_ft;
         if altitude.is_on && !is_standard && climbs {

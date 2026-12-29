@@ -48,7 +48,8 @@ impl FlightUnit {
             HECTOPASCALS_KEY => self.choose(PressureUnit::Hectopascals),
             STANDARD_KEY => {
                 let standard = Act::SelectAltimeter(AltimeterSetting::Standard);
-                self.altimeter.work(standard, self.pressure);
+                let qfe = &mut counted.setup.qfe;
+                self.altimeter.work(standard, self.pressure, qfe);
                 self.show_setting();
                 self.levels.close(now);
             }

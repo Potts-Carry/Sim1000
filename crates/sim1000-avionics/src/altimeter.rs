@@ -7,6 +7,7 @@
 
 use avionics_base::readings::{AltimeterSetting, PressureUnit};
 
+use crate::setup::Qfe;
 use crate::unit::Act;
 
 /// What the altimeter is set to, as it was set. What a display shows of it is rounded to the unit that is
@@ -27,8 +28,10 @@ impl Altimeter {
         self.0
     }
 
-    /// Does `act`, of which each click is a step of `unit`. What is no setting of it changes nothing.
-    pub(crate) fn work(&mut self, act: Act, unit: PressureUnit) {
+    /// Does `act`, of which each click is a step of `unit`. What is no setting of it changes nothing. `qfe` hears of
+    /// every setting, whoever makes it.
+    pub(crate) fn work(&mut self, act: Act, unit: PressureUnit, qfe: &mut Qfe) {
+        let before = self.0;
         self.0 = match act {
             Act::AltimeterSetting(clicks) => self.0.turned(clicks, unit),
             // No click in its own unit: that brings it within the reach of the knob and rounds nothing.
@@ -41,5 +44,6 @@ impl Altimeter {
             },
             _ => self.0,
         };
+        qfe.hear(before, self.0);
     }
 }

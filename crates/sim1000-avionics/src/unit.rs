@@ -230,7 +230,8 @@ impl FlightUnit {
                 self.nearest.follow(given, counted);
             }
             Act::AltimeterSetting(_) | Act::SelectAltimeter(_) => {
-                self.altimeter.work(act, self.pressure);
+                let qfe = &mut counted.setup.qfe;
+                self.altimeter.work(act, self.pressure, qfe);
                 self.show_setting();
             }
             Act::SelectedCourse(clicks) => self.turn_course(clicks, counted),

@@ -189,16 +189,18 @@ impl Minimum {
     /// Goes on to this altitude in feet. While it is not known there is nothing to tell, and the aircraft
     /// need not climb again afterwards. Nor need it when the setting or the `air` at the destination is another:
     /// what counts is whether the aircraft has been high enough above it since the ground, so that a figure
-    /// entered late on the way down to the runway is told too. Basis of all: assumed.
+    /// entered late on the way down to the runway is told too. Basis of all: assumed. With the air comes how high
+    /// above the sea the altimeter shows zero.
     pub(crate) fn step(
         &mut self,
         altitude: Option<f64>,
         on_ground: bool,
-        air: Option<DestinationAir>,
+        air: Option<(DestinationAir, i16)>,
     ) {
         self.stage = Stage::Set;
         self.voice = self.voice.said();
-        let feet = air.and_then(|air| air.compensated(self.feet));
+        let feet = air.and_then(|(air, zero_ft)| air.compensated_above(self.feet, zero_ft));
+        let air = air.map(|(air, _)| air);
         self.compensated = Compensated { air, feet };
         if on_ground {
             self.highest = None;

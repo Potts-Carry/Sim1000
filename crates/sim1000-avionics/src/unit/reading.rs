@@ -13,7 +13,7 @@ use crate::flight_plan::FlightPlan;
 use crate::glideslope;
 use crate::setup::{North, Setup};
 use crate::temperatures::Temperatures;
-use crate::transition_alert::Height;
+use crate::transition_alert::{By, Height};
 use crate::unusual_attitude;
 use crate::wind_box::Flown;
 
@@ -35,12 +35,15 @@ impl FlightUnit {
         // By the setting as it was made: the one that is shown is rounded to the unit that is chosen.
         shown.altitude = altitude(air.pressure_altitude, self.altimeter.setting());
         let height = shown.altitude.valid().zip(air.pressure_altitude.valid());
+        let setting = self.altimeter.setting();
+        shown.settings.qfe = setup.qfe.mode(setting);
+        let zero_ft = setup.qfe.zero_ft(setting);
         let height = height.map(|(altitude, pressure)| Height {
-            altitude_ft: altitude.0,
+            altitude_ft: altitude.0 + f64::from(zero_ft),
             pressure_ft: pressure.0,
         });
-        let setting = self.altimeter.setting();
-        self.transition.step(height, setting, setup.transition);
+        let by = By { setting, zero_ft };
+        self.transition.step(height, by, setup.transition);
         shown.settings.is_altimeter_dark = self.transition.flashes() && is_dark(now);
         shown.true_airspeed = true_airspeed(&air);
         shown.outside.temperatures = Temperatures::of(&air);
@@ -50,7 +53,8 @@ impl FlightUnit {
         let on_ground = airframe.unwrap_or_default().on_ground.known();
         let altitude = shown.altitude.valid().map(|altitude| altitude.0);
         let minimum = &mut self.references.minimum;
-        minimum.step(altitude, on_ground == Some(true), plan.destination_air());
+        let air = plan.destination_air().map(|air| (air, zero_ft));
+        minimum.step(altitude, on_ground == Some(true), air);
         shown.settings.minimum = minimum.shown();
         shown.marker = marker(readings, now);
         shown.transponder = self.transponder.shown();

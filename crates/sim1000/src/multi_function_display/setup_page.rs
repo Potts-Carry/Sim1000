@@ -7,12 +7,12 @@
 //! guide calls fixed is white here, though the figure has some of it in cyan.
 //!
 //! Not here yet: the boxes for the profiles of the crew, the alerts of airspaces, of the arrival and of the
-//! runway, the altimeter for heights above a field, and the airports that count as near. Their places are empty.
+//! runway, and the airports that count as near. Their places are empty.
 
 use avionics_base::calendar::Date;
 use sim_glass::{Canvas, LayerId, Rect};
 use sim1000_avionics::setup::{
-    North, PositionFormat, ScaleChoice, TemperatureUnit, TimeFormat, Transition,
+    North, PositionFormat, Qfe, QfeReference, ScaleChoice, TemperatureUnit, TimeFormat, Transition,
 };
 use sim1000_avionics::setup_page::{Field, Part, SetupPage};
 
@@ -50,6 +50,11 @@ const FLIGHT_DIRECTOR: Box = Box {
     ends: [579.1, 621.3],
     name: "Flight Director",
 };
+const QFE: Box = Box {
+    column: 1,
+    ends: [644.1, 714.9],
+    name: "BARO QFE",
+};
 const DATA_BAR: Box = Box {
     column: 2,
     ends: [202.1, 334.6],
@@ -83,6 +88,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
         "Format Active",
         &[("Single Cue", "")],
     );
+    qfe(&mut pen, shown.setup.qfe);
     pen.open(&DATA_BAR);
     // They are those that the bar at the top always has.
     let fields = [
@@ -215,6 +221,31 @@ fn course(pen: &mut Pen<'_, '_>, shown: &SetupPage) {
     let now = shown.moment.scale_nm;
     let now = now.map_or_else(|| "_.__".to_owned(), |nm| format!("{nm:.2}"));
     pen.fixed(COURSE.line(1), "System CDI", &[(&now, "NM")]);
+}
+
+/// Draws the box with the reference point for heights above a field.
+fn qfe(pen: &mut Pen<'_, '_>, shown: Qfe) {
+    pen.open(&QFE);
+    let [reference, elevation] = QFE.halves(0);
+    let its = match shown.reference {
+        QfeReference::Manual => "Manual",
+        QfeReference::Origin => "FMS ORIG",
+        QfeReference::Destination => "FMS DEST",
+    };
+    pen.field(reference, "REF", (&[(its, "")], Field::QfeReference));
+    let feet = shown.elevation_ft.map(|feet| feet.to_string());
+    let feet = feet.as_deref().unwrap_or("____");
+    if shown.reference == QfeReference::Manual {
+        pen.number(elevation, "ELEV", (feet, "FT", Field::QfeElevation));
+    } else {
+        pen.fixed(elevation, "ELEV", &[(feet, "FT")]);
+    }
+    let line = QFE.beside_switch(1);
+    if shown.elevation_ft.is_some() {
+        pen.switch(line, shown.is_on, Field::Qfe);
+    } else {
+        pen.no_switch(line);
+    }
 }
 
 /// The two lines of the question whether to go back to what was set at first.

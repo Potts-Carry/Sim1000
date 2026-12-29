@@ -24,7 +24,7 @@ use crate::multi_function_unit::MultiFunctionUnit;
 use crate::navigation_source::Source;
 use crate::pages::PagesError;
 use crate::reach;
-use crate::setup::Setup;
+use crate::setup::{Qfe, Setup};
 use crate::softkeys::{Display, SoftkeysError};
 use crate::system_messages::SystemMessages;
 use crate::transponder;
@@ -229,9 +229,13 @@ impl Deck {
         &self.counted.points
     }
 
-    /// Gives it what the crew has set on the pages for that, in place of its own.
+    /// Gives it what the crew has set on the pages for that, in place of its own. The altimeter for heights above a
+    /// field is off then: this deck has another altimeter setting.
     pub const fn take_setup(&mut self, setup: Setup) {
-        self.counted.setup = setup;
+        self.counted.setup = Setup {
+            qfe: Qfe::NONE,
+            ..setup
+        };
     }
 
     /// What the crew has set on the pages for that. A host keeps it from one flight to the next.
@@ -343,18 +347,26 @@ impl Deck {
             self.counted.plan.clear();
             self.counted.points.lose_power();
             self.altimeter = Altimeter::default();
+            self.counted.setup.qfe = Qfe::NONE;
         }
     }
 
-    /// What the altimeter shows, by which a leg ends: what the `flight` display has shown last, if that has
+    /// The altitude above the sea, by which a leg ends: what the `flight` display has shown last, if that has
     /// power, so that no leg ends by an altitude the crew has not seen there. While it is dark the altitude
-    /// comes from the air data by the setting of the deck.
+    /// comes from the air data by the setting of the deck. Where the altimeter shows heights above a field, the
+    /// elevation of that is added.
     fn altitude(&self, now: Time, readings: &Readings<'_>, flight: bool) -> Option<Feet> {
-        if flight {
-            return self.flight.unit.as_ref()?.shown().altitude.valid();
-        }
-        let air = unit::told(readings.air, UnitKind::AirData, 1, now);
-        unit::altitude(air.pressure_altitude, self.altimeter.setting()).valid()
+        let setting = self.altimeter.setting();
+        let shown = if flight {
+            self.flight.unit.as_ref()?.shown().altitude
+        } else {
+            let air = unit::told(readings.air, UnitKind::AirData, 1, now);
+            unit::altitude(air.pressure_altitude, setting)
+        };
+        let zero_ft = self.counted.setup.qfe.zero_ft(setting);
+        shown
+            .valid()
+            .map(|shown| Feet(shown.0 + f64::from(zero_ft)))
     }
 
     /// What the last step asks of the radios. Only a hand on a knob or a transfer key makes it ask. A
@@ -404,10 +416,12 @@ impl Deck {
         self.counted.plan.is_reckoning()
     }
 
-    /// Resets flight-scoped state when a new flight begins, keeping power, engine hours, and user waypoints. The
-    /// crew alerts are watched as after new power: ANN-337.
+    /// Resets flight-scoped state when a new flight begins, keeping power, engine hours, user waypoints, and what is
+    /// set on the pages for that but for the altimeter for heights above a field. The crew alerts are watched as after
+    /// new power: ANN-337.
     pub fn new_flight(&mut self) {
         self.counted.plan.new_flight();
+        self.counted.setup.qfe = Qfe::NONE;
         self.transponder.new_flight();
         self.counted.crew = Watched::default();
         if let Some(unit) = &mut self.flight.unit {

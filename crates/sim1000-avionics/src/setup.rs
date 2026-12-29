@@ -6,15 +6,17 @@
 //! to the next one. That it outlives a loss of power is assumed: the guide says only that it can be saved
 //! under the name of a crew.
 //!
-//! Not here yet: the grids among the formats of a position, the altimeter that shows heights above a field, and
-//! everything on the second page.
+//! Not here yet: the grids among the formats of a position, and everything on the second page.
 
 mod north;
+mod qfe;
 mod scale;
 mod time;
 mod transition;
 
 pub use north::North;
+pub(crate) use qfe::elevation;
+pub use qfe::{Qfe, QfeMode, QfeReference};
 pub use scale::ScaleChoice;
 pub use time::{TimeFormat, TimeSetting};
 pub use transition::{Transition, TransitionAlert};
@@ -61,4 +63,6 @@ pub struct Setup {
     pub transition: Transition,
     /// The scale of the course from the satellites.
     pub scale: ScaleChoice,
+    /// The altimeter for heights above a field. This alone goes with the altimeter setting and not with the rest.
+    pub qfe: Qfe,
 }

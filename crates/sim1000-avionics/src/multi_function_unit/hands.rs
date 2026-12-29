@@ -176,7 +176,8 @@ impl MultiFunctionUnit {
         } else if let Some(part) =
             Part::titled(self.shown.title).filter(|_| self.setup.has_cursor())
         {
-            self.setup.enter(part, &mut counted.setup);
+            let ends = counted.plan.field_elevations();
+            self.setup.enter(part, &mut counted.setup, ends);
         } else if self.plan.is_working() {
             let (points, plan) = (&mut counted.points, &mut counted.plan);
             self.plan.enter(points, plan, given.database, Here { at });

@@ -113,6 +113,7 @@ fn each_line_has_its_label_and_its_value_and_only_what_can_be_changed_is_cyan() 
         &TIME,
         &UNITS,
         &TRANSITION,
+        &QFE,
         &FLIGHT_DIRECTOR,
         &DATA_BAR,
         &COURSE,
@@ -233,6 +234,40 @@ fn the_scale_of_the_course_has_what_is_allowed_and_what_there_is() {
         shown.moment.scale_nm = scale_nm;
         let seen = told(shown).remove(0);
         assert_eq!(line(&seen, &COURSE, 1), (said.to_owned(), String::new()));
+    }
+}
+
+#[test]
+fn the_box_for_heights_above_a_field_has_its_reference_with_the_elevation() {
+    let mut shown = page();
+    let mut lines = |reference, elevation_ft, is_on| {
+        shown.setup.qfe = Qfe {
+            reference,
+            elevation_ft,
+            is_on,
+        };
+        let seen = told(shown).remove(0);
+        let both = [0, 1].map(|number| line(&seen, &QFE, number));
+        let green = areas(&seen, GREEN).len();
+        // Two belong to the box with the transition.
+        (both, green - 2)
+    };
+    let said = |[a, b]: [&str; 2]| (a.to_owned(), b.to_owned());
+    // As in the figure. The switch cannot be turned without an elevation.
+    let empty = [["REFManualELEV____FT", "Manual____FT"], ["Off", ""]];
+    let blank = lines(QfeReference::Manual, None, false);
+    assert_eq!(blank, (empty.map(said), 0));
+    let entered = lines(QfeReference::Manual, Some(-11), false);
+    let wanted = [["REFManualELEV-11FT", "Manual-11FT"], ["Off", "Off"]];
+    assert_eq!(entered, (wanted.map(said), 1));
+    // What comes from the plan is not to be entered.
+    for (reference, name) in [
+        (QfeReference::Origin, "FMS ORIG"),
+        (QfeReference::Destination, "FMS DEST"),
+    ] {
+        let all = format!("REF{name}ELEV2093FT");
+        let wanted = [[all.as_str(), name], ["On", "On"]].map(said);
+        assert_eq!(lines(reference, Some(2_093), true), (wanted, 1));
     }
 }
 

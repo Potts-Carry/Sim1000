@@ -16,6 +16,8 @@ const NAME_IN: f32 = 21.0;
 /// From there to where the label begins and to where the value ends: in a line of its own, and beside a switch.
 const ALONE: [f32; 2] = [8.3, 261.2];
 const BESIDE: [f32; 2] = [77.6, 261.2];
+/// The same for two that share a line.
+const HALVES: [[f32; 2]; 2] = [[8.3, 146.6], [156.3, 261.2]];
 /// From there to where the word of a switch begins; from the word to the feet of its arrows; how long an arrow is
 /// and half its height.
 const SWITCH: f32 = 20.4;
@@ -48,6 +50,11 @@ impl Box {
     /// The same, where it begins with a switch.
     pub(super) fn beside_switch(&self, number: u8) -> Line {
         self.part(number, BESIDE)
+    }
+
+    /// The two parts of the line of this number.
+    pub(super) fn halves(&self, number: u8) -> [Line; 2] {
+        HALVES.map(|ends| self.part(number, ends))
     }
 
     /// The part of the line that has its label and the end of its value so far from the left edge of the box.
@@ -117,12 +124,27 @@ impl<'a, 'b> Pen<'a, 'b> {
 
     /// Draws what is switched at the beginning of a line. The arrow to where it can be turned is green.
     pub(super) fn switch(&mut self, line: Line, is_on: bool, field: Field) {
-        let word = if is_on { "On" } else { "Off" };
+        self.either(
+            line,
+            if is_on { "On" } else { "Off" },
+            Some(field),
+            [is_on, !is_on],
+        );
+    }
+
+    /// Draws one that is off and cannot be turned.
+    pub(super) fn no_switch(&mut self, line: Line) {
+        self.either(line, "Off", None, [false; 2]);
+    }
+
+    /// Draws the word of a switch, and its arrows with the ways to which it can be turned.
+    fn either(&mut self, line: Line, word: &str, field: Option<Field>, ways: [bool; 2]) {
         let [from, long, half] = ARROW;
         let begins = line.left + SWITCH;
         let ends = begins + self.canvas.width(VALUE, word);
-        self.value([ends, line.y], &[(word, "")], Some(field));
-        for (side, foot, is_way) in [(-1.0, begins - from, is_on), (1.0, ends + from, !is_on)] {
+        self.value([ends, line.y], &[(word, "")], field);
+        let [to_left, to_right] = ways;
+        for (side, foot, is_way) in [(-1.0, begins - from, to_left), (1.0, ends + from, to_right)] {
             let points = [
                 pt(foot, line.y - half),
                 pt(foot + side * long, line.y),

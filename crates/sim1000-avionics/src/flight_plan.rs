@@ -12,10 +12,10 @@ use avionics_base::memory::List;
 use avionics_base::navdata::NavPoint;
 use avionics_plan::{
     ActiveRemoved, DestinationLeg, Here, Inverting, LegId, MissedApproach, Part, PlanCommand,
-    PlanLeg, PlanRefusal, PlanRules, ProcedureAirport, TurnedAirway, UnitNumber,
+    PlanEnd, PlanLeg, PlanRefusal, PlanRules, ProcedureAirport, TurnedAirway, UnitNumber,
 };
 
-use crate::setup::ScaleChoice;
+use crate::setup::{ScaleChoice, elevation};
 use crate::temperature_compensation::{DestinationAir, EnteredTemperature};
 
 mod approach;
@@ -152,6 +152,22 @@ impl FlightPlan {
         let mut landing = legs.iter().skip(first_landing).rev();
         let last = || landing.find_map(|leg| leg.point().filter(|point| point.is_airport()));
         plan.destination().map(|end| &end.airport).or_else(last)
+    }
+
+    /// How high the fields lie where it begins and where it ends, in feet: their runways, if those are chosen.
+    pub(crate) fn field_elevations(&self) -> [Option<i16>; 2] {
+        let plan = self.navigation.plan();
+        let of = |end: Option<&PlanEnd>| {
+            let runway = end.and_then(|end| end.runway.as_ref());
+            runway.map(|runway| runway.elevation_ft)
+        };
+        let origin = plan.origin().and_then(|end| end.airport.elevation_ft);
+        let destination = self.destination().and_then(|airport| airport.elevation_ft);
+        [
+            of(plan.origin()).or(origin),
+            of(plan.destination()).or(destination),
+        ]
+        .map(|feet| feet.and_then(elevation))
     }
 
     /// The air at its end.

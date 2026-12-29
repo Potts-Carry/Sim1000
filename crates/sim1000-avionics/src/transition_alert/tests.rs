@@ -22,6 +22,14 @@ fn shown(altitude_ft: f64) -> Option<Height> {
     at(altitude_ft - HIGHER_FT)
 }
 
+/// The altimeter shows altitudes above the sea.
+const fn by(setting: AltimeterSetting) -> By {
+    By {
+        setting,
+        zero_ft: 0,
+    }
+}
+
 /// Whether it flashes after each of these steps.
 fn flown<const STEPS: usize>(
     wanted: Transition,
@@ -29,7 +37,7 @@ fn flown<const STEPS: usize>(
 ) -> [bool; STEPS] {
     let mut watch = Watch::default();
     steps.map(|(height, setting)| {
-        watch.step(height, setting, wanted);
+        watch.step(height, by(setting), wanted);
         watch.flashes()
     })
 }
@@ -99,9 +107,9 @@ fn an_alert_that_is_not_wanted_does_not_flash() {
     // One that is switched off while it flashes stops.
     let mut watch = Watch::default();
     for (height, setting) in up {
-        watch.step(height, setting, usual);
+        watch.step(height, by(setting), usual);
     }
-    watch.step(shown(17_900.0), LOCAL, no_altitude);
+    watch.step(shown(17_900.0), by(LOCAL), no_altitude);
     assert!(!watch.flashes());
 }
 
@@ -119,4 +127,24 @@ fn a_transition_that_is_passed_while_the_height_is_lost_is_not_missed() {
     // With its first height an aircraft has not climbed.
     let begins = [(None, LOCAL), (shown(18_100.0), LOCAL)];
     assert_eq!(flown(Transition::default(), begins), [false; 2]);
+}
+
+/// The same height is told from another zero. That is no climb, and what flashes goes on until the setting is
+/// changed.
+#[test]
+fn another_zero_is_neither_a_climb_nor_a_new_setting() {
+    let from = |zero_ft| By {
+        zero_ft,
+        ..by(LOCAL)
+    };
+    let mut watch = Watch::default();
+    let mut step = |feet, zero_ft| {
+        watch.step(shown(feet), from(zero_ft), Transition::default());
+        watch.flashes()
+    };
+    assert!(!step(17_000.0, 0));
+    assert!(!step(18_500.0, 1_500));
+    assert!(!step(17_000.0, 0));
+    assert!(step(17_900.0, 0));
+    assert!(step(19_400.0, 1_500));
 }

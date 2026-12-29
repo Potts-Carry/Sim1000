@@ -1,0 +1,282 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! Each altitude of the program, one by one, while the altimeter shows heights above a field.
+
+use super::super::altitude_without_pfd::waits;
+use super::*;
+use crate::minimum_altitude::Stage as Minimum;
+use crate::selected_altitude::Stage;
+use crate::setup::TransitionAlert;
+
+/// A flight that is set to the pressure of this field, with the mode for it or without.
+fn set_to((elevation_ft, pressure): (i16, AltimeterSetting), is_on: bool, flight: &mut Flight) {
+    flight.work(&[select(pressure)]);
+    if is_on {
+        switch_on(flight, elevation_ft);
+    }
+}
+
+/// The altitude that is shown is that of the setting, and so is all that the crew compares with it: neither the
+/// selected altitude nor a minimum altitude is converted.
+///
+/// [2: PFD-274]
+#[test]
+fn what_the_crew_reads_from_the_tape_is_the_same_with_it_and_without() {
+    for field in [HIGH, LOW] {
+        let [with, without] = [true, false].map(|is_on| {
+            let mut flight = Flight::new(&[]);
+            set_to(field, is_on, &mut flight);
+            assert_eq!(left(&flight).settings.qfe.is_some(), is_on);
+            // A selected altitude and a minimum altitude of 500 feet.
+            flight.work(&[
+                Act::SelectAltitude(500),
+                Act::Softkey(10),
+                Act::LargeFms(8),
+                Act::SmallFms(1),
+                Act::Enter,
+                Act::SmallFms(50),
+                Act::Enter,
+            ]);
+            let mut all = Vec::new();
+            for height in [2_000.0, 1_400.0, 620.0, 560.0, 490.0] {
+                flight.says.altitude_ft = Some(f64::from(field.0) + height);
+                flight.step();
+                let shown = left(&flight);
+                all.push((
+                    shown.altitude,
+                    shown.selected_altitude.feet,
+                    shown.selected_altitude.stage,
+                    shown.settings.minimum,
+                ));
+            }
+            all
+        });
+        assert_eq!(with, without);
+        let stages: Vec<_> = with.iter().map(|(_, _, stage, _)| *stage).collect();
+        assert!(stages.contains(&Stage::Approaching) && stages.contains(&Stage::Reached));
+        let (_, feet, _, minimum) = with.last().unwrap();
+        let minimum = minimum.unwrap();
+        assert_eq!((*feet, minimum.feet), (Some(500), 500));
+        assert_eq!(minimum.stage, Minimum::Reached);
+    }
+}
+
+/// The air is as much colder above the sea as it was, whatever the altimeter shows: 545 feet above a field of 655
+/// feet are 1,200 above the sea, which become 1,295.
+///
+/// [2: PFD-275]
+#[test]
+fn cold_air_is_reckoned_with_by_the_height_above_the_sea() {
+    let field = |ident, east| {
+        let there = LatLon::new(0.0, east);
+        let mut airport = NavPoint::new(Ident::new(ident).unwrap(), PointKind::Airport, there);
+        airport.elevation_ft = Some(655.4);
+        airport
+    };
+    let there = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
+        plan.add(field("KAAA", 0.0), numbers)?;
+        plan.add(field("KBBB", 0.5), numbers)
+    };
+    let compensated = |is_on, tens| {
+        let mut flight = Flight::new(&[&there]);
+        set_to((655, inches(2_922)), is_on, &mut flight);
+        flight.work(&[
+            Act::Softkey(10),
+            Act::LargeFms(8),
+            Act::SmallFms(2),
+            Act::Enter,
+            Act::SmallFms(tens),
+            Act::Enter,
+            Act::SmallFms(-29),
+        ]);
+        let minimum = left(&flight).settings.minimum.unwrap();
+        (minimum.feet, minimum.compensated.unwrap().feet.unwrap())
+    };
+    assert_eq!(compensated(false, 120), (1_200, 1_295));
+    let (feet, corrected) = compensated(true, 55);
+    assert_eq!(feet, 550);
+    // By the height above the field it would be next to nothing.
+    assert!((640..650).contains(&corrected), "{corrected}");
+}
+
+/// The leg ends at 3,000 feet above the sea. With or without power the flight display has no part in that.
+///
+/// [2: PFD-276]
+#[test]
+fn a_leg_ends_at_its_altitude_above_the_sea() {
+    for power in [BOTH, DARK] {
+        for field in [HIGH, LOW] {
+            let mut flight = departs(Code::Fa);
+            set_to(field, true, &mut flight);
+            flight.activate(2);
+            // Both are far from 3,000 on the tape: some 900 feet above the one, and 3,900 above the other field.
+            for _ in 0..3 {
+                step(&mut flight, Some(2_900.0), power, &[]);
+                assert!(waits(&flight), "{power:?} {field:?}");
+            }
+            for _ in 0..2 {
+                step(&mut flight, Some(3_050.0), power, &[]);
+            }
+            assert!(!waits(&flight), "{power:?} {field:?}");
+        }
+        // Without the mode the leg goes by what is shown.
+        let mut flight = departs(Code::Fa);
+        set_to(HIGH, false, &mut flight);
+        flight.activate(2);
+        for _ in 0..3 {
+            step(&mut flight, Some(3_050.0), power, &[]);
+        }
+        assert!(waits(&flight), "{power:?}");
+    }
+}
+
+/// Armed it changes nothing: the altimeter shows the altitude by the standard pressure.
+///
+/// [2: PFD-276]
+#[test]
+fn while_it_is_armed_a_leg_ends_by_what_is_shown() {
+    for power in [BOTH, DARK] {
+        let mut flight = departs(Code::Fa);
+        set_to((HIGH.0, AltimeterSetting::Standard), true, &mut flight);
+        assert_eq!(left(&flight).settings.qfe, Some(QfeMode::Armed));
+        flight.activate(2);
+        for _ in 0..3 {
+            step(&mut flight, Some(2_900.0), power, &[]);
+            assert!(waits(&flight), "{power:?}");
+        }
+        for _ in 0..2 {
+            step(&mut flight, Some(3_050.0), power, &[]);
+        }
+        assert!(!waits(&flight), "{power:?}");
+    }
+}
+
+/// What is shown and what is added to it change in one step: neither the old height with the new elevation nor
+/// the other way round is ever an altitude.
+///
+/// [2: PFD-276 limit]
+#[test]
+fn no_leg_ends_while_it_becomes_active_or_goes_off() {
+    let standard = AltimeterSetting::Standard;
+    for power in [BOTH, DARK] {
+        for (first, next) in [(standard, HIGH.1), (HIGH.1, standard), (HIGH.1, SEA)] {
+            let mut flight = departs(Code::Fa);
+            set_to((HIGH.0, first), true, &mut flight);
+            flight.activate(2);
+            // By the other setting of the last case the aircraft is 2,000 feet higher.
+            let feet = if next == SEA { 900.0 } else { 2_900.0 };
+            step(&mut flight, Some(feet), power, &[]);
+            for on in Display::ALL {
+                step(&mut flight, Some(feet), power, &[hand(on, select(next))]);
+                assert!(waits(&flight), "{power:?} {first:?} {next:?}");
+            }
+            for _ in 0..3 {
+                step(&mut flight, Some(feet), power, &[]);
+                assert!(waits(&flight), "{power:?} {first:?} {next:?}");
+            }
+        }
+    }
+}
+
+/// That the transition altitude is one above the sea is assumed.
+///
+/// [2: PFD-277]
+#[test]
+fn the_transition_altitude_is_one_above_the_sea() {
+    for (field, is_on, from, to) in [
+        (HIGH, true, 4_700.0, 4_900.0),
+        (LOW, true, 4_700.0, 4_900.0),
+        // Without the mode what is shown is taken for the altitude.
+        (HIGH, false, 6_700.0, 6_900.0),
+        (LOW, false, 3_700.0, 3_900.0),
+    ] {
+        let mut flight = Flight::new(&[]);
+        let mut setup = Setup::default();
+        setup.transition.altitude.at = 5_000;
+        flight.deck.take_setup(setup);
+        set_to(field, is_on, &mut flight);
+        let mut flashes = |feet| {
+            flight.says.altitude_ft = Some(feet);
+            (0..60).any(|_| {
+                flight.step();
+                left(&flight).settings.is_altimeter_dark
+            })
+        };
+        assert!(!flashes(from - 1_000.0), "{field:?} {is_on}");
+        assert!(!flashes(from), "{field:?} {is_on}");
+        assert!(flashes(to), "{field:?} {is_on}");
+    }
+}
+
+/// Nobody climbs when it is switched on, though the altitude above the sea is told anew.
+///
+/// [2: PFD-277]
+#[test]
+fn switching_it_on_is_no_climb_through_the_transition() {
+    let mut flight = Flight::new(&[]);
+    let mut setup = Setup::default();
+    setup.transition.altitude.at = 4_000;
+    flight.deck.take_setup(setup);
+    flight.says.altitude_ft = Some(4_500.0);
+    set_to(HIGH, true, &mut flight);
+    let is_dark = (0..60).any(|_| {
+        flight.step();
+        left(&flight).settings.is_altimeter_dark
+    });
+    assert!(!is_dark);
+}
+
+/// The transition level goes by the standard pressure, with which the mode is armed at most.
+///
+/// [2: PFD-277]
+#[test]
+fn the_transition_level_is_not_moved() {
+    let mut flight = Flight::new(&[]);
+    let mut setup = Setup::default();
+    setup.transition.level = TransitionAlert {
+        is_on: true,
+        at: 60,
+    };
+    flight.deck.take_setup(setup);
+    set_to((HIGH.0, AltimeterSetting::Standard), true, &mut flight);
+    for (feet, wanted) in [(7_000.0, false), (6_210.0, false), (6_190.0, true)] {
+        flight.says.altitude_ft = Some(feet);
+        let flashes = (0..60).any(|_| {
+            flight.step();
+            left(&flight).settings.is_altimeter_dark
+        });
+        assert_eq!(flashes, wanted, "{feet}");
+    }
+}
+
+/// What the air does is told by the standard pressure.
+#[test]
+fn temperature_and_true_airspeed_are_the_same() {
+    let [with, without] = [true, false].map(|is_on| {
+        let mut flight = Flight::new(&[]);
+        flight.says.mach = Some(0.2);
+        flight.says.altitude_ft = Some(5_000.0);
+        set_to(HIGH, is_on, &mut flight);
+        let shown = left(&flight);
+        assert!(shown.true_airspeed.valid().is_some());
+        (shown.outside.temperatures, shown.true_airspeed)
+    });
+    assert_eq!(with, without);
+}
+
+/// Neither the setting nor the mode goes to a simulator, and it is told nothing of an altitude.
+#[test]
+fn a_simulator_is_asked_for_nothing() {
+    let mut flight = Flight::new(&[]);
+    flight.says.altitude_ft = Some(3_000.0);
+    set_to(HIGH, true, &mut flight);
+    for act in [
+        select(AltimeterSetting::Standard),
+        select(HIGH.1),
+        Act::AltimeterSetting(1),
+    ] {
+        flight.work(&[act]);
+        assert_eq!(flight.deck.asks().count(), 0);
+        assert_eq!(flight.deck.squawks(), None);
+    }
+}

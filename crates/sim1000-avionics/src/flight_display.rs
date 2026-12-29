@@ -26,7 +26,7 @@ use crate::nearest_window::{AirportWindow, NearestWindow};
 use crate::plan_list::PlanList;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::selected_altitude::SelectedAltitude;
-use crate::setup::{TimeFormat, Units};
+use crate::setup::{QfeMode, TimeFormat, Units};
 use crate::softkeys::levels::Row;
 use crate::speed_references::{Reference, ReferencesWindow, SPEEDS};
 use crate::temperatures::Temperatures;
@@ -70,6 +70,8 @@ pub struct Settings {
     pub flight_id: FlightId,
     /// The altimeter setting flashes, and this is the half in which it is not there.
     pub is_altimeter_dark: bool,
+    /// Whether the altimeter shows heights above a field, or will.
+    pub qfe: Option<QfeMode>,
 }
 
 /// The air outside.

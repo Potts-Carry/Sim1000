@@ -4,8 +4,8 @@
 
 use super::entry::{Entry, Shape};
 use crate::setup::{
-    North, PositionFormat, ScaleChoice, Setup, TemperatureUnit, TimeFormat, TimeSetting,
-    Transition, Units,
+    North, PositionFormat, QfeReference, ScaleChoice, Setup, TemperatureUnit, TimeFormat,
+    TimeSetting, Transition, Units, elevation,
 };
 
 /// Where the cursor can stand, in the order of the large ring: down each column of boxes, from the left.
@@ -31,11 +31,17 @@ pub enum Field {
     LevelAlert,
     /// That flight level.
     TransitionLevel,
+    /// From where the elevation for heights above a field comes.
+    QfeReference,
+    /// That elevation.
+    QfeElevation,
+    /// Whether the altimeter is to show such heights.
+    Qfe,
     /// The scale of the course from the satellites.
     Scale,
 }
 
-const FIELDS: [Field; 10] = [
+const FIELDS: [Field; 13] = [
     Field::TimeFormat,
     Field::TimeOffset,
     Field::Angle,
@@ -45,6 +51,9 @@ const FIELDS: [Field; 10] = [
     Field::TransitionAltitude,
     Field::LevelAlert,
     Field::TransitionLevel,
+    Field::QfeReference,
+    Field::QfeElevation,
+    Field::Qfe,
     Field::Scale,
 ];
 
@@ -55,6 +64,11 @@ const TIMES: [TimeFormat; 3] = [
 ];
 const NORTHS: [North; 2] = [North::Magnetic, North::True];
 const TEMPERATURES: [TemperatureUnit; 2] = [TemperatureUnit::Celsius, TemperatureUnit::Fahrenheit];
+const REFERENCES: [QfeReference; 3] = [
+    QfeReference::Manual,
+    QfeReference::Origin,
+    QfeReference::Destination,
+];
 const SCALES: [ScaleChoice; 4] = [
     ScaleChoice::Automatic,
     ScaleChoice::Two,
@@ -76,6 +90,11 @@ const ALTITUDE: Shape = Shape {
 const LEVEL: Shape = Shape {
     has_sign: false,
     largest: &[5, 9, 9],
+};
+/// An elevation in feet. That it can be below the sea is assumed.
+const ELEVATION: Shape = Shape {
+    has_sign: true,
+    largest: &[9, 9, 9, 9],
 };
 /// The highest of each, as high as an altitude can be selected. Basis: assumed.
 const HIGHEST_FT: u16 = 50_000;
@@ -103,6 +122,9 @@ impl Field {
     fn is_open(self, setup: &Setup) -> bool {
         match self {
             Self::TimeOffset => setup.time.format != TimeFormat::Utc,
+            Self::QfeElevation => setup.qfe.reference == QfeReference::Manual,
+            // Without an elevation it cannot be switched: 02177-03b#fig-1-14 has both of its arrows dark.
+            Self::Qfe => setup.qfe.elevation_ft.is_some(),
             _ => true,
         }
     }
@@ -132,17 +154,20 @@ impl Field {
     }
 
     /// Where the cursor goes when this field is confirmed. By itself it goes on from the form of the time to what
-    /// that needs: 02177-03b#s1-4-configuring-the-system-time.
+    /// that needs, and through the box for heights above a field to its switch:
+    /// 02177-03b#s1-4-configuring-the-system-time, 02177-03b#s2-1-setting-baro-qfe-while-on-the-ground.
     pub(super) fn next(self, setup: &Setup) -> Self {
         match self {
             Self::TimeFormat if Self::TimeOffset.is_open(setup) => Self::TimeOffset,
+            Self::QfeReference if Self::QfeElevation.is_open(setup) => Self::QfeElevation,
+            Self::QfeReference | Self::QfeElevation if Self::Qfe.is_open(setup) => Self::Qfe,
             _ => self,
         }
     }
 
     /// Whether something is switched here, which the small ring does at once.
     pub(super) const fn is_switch(self) -> bool {
-        matches!(self, Self::AltitudeAlert | Self::LevelAlert)
+        matches!(self, Self::AltitudeAlert | Self::LevelAlert | Self::Qfe)
     }
 
     /// Chooses in this field what lies so many clicks further. A number is entered instead.
@@ -152,6 +177,7 @@ impl Field {
             time,
             transition,
             scale,
+            qfe,
         } = setup;
         match self {
             Self::TimeFormat => time.format = moved(&TIMES, time.format, clicks),
@@ -163,12 +189,17 @@ impl Field {
             Self::AltitudeAlert => transition.altitude.is_on = clicks > 0,
             Self::LevelAlert => transition.level.is_on = clicks > 0,
             Self::Scale => *scale = moved(&SCALES, *scale, clicks),
-            Self::TimeOffset | Self::TransitionAltitude | Self::TransitionLevel => {}
+            Self::QfeReference => qfe.reference = moved(&REFERENCES, qfe.reference, clicks),
+            Self::Qfe => qfe.is_on = clicks > 0 && qfe.elevation_ft.is_some(),
+            Self::TimeOffset
+            | Self::TransitionAltitude
+            | Self::TransitionLevel
+            | Self::QfeElevation => {}
         }
     }
 
     /// Sets what stands in this field of `chosen`, and nothing else.
-    pub(super) const fn put(self, chosen: &Setup, to: &mut Setup) {
+    pub(super) fn put(self, chosen: &Setup, to: &mut Setup) {
         let Setup {
             units:
                 Units {
@@ -179,6 +210,7 @@ impl Field {
             time: TimeSetting { format, offset_min },
             transition: Transition { altitude, level },
             scale,
+            qfe,
         } = *chosen;
         match self {
             Self::TimeFormat => to.time.format = format,
@@ -190,6 +222,14 @@ impl Field {
             Self::TransitionAltitude => to.transition.altitude.at = altitude.at,
             Self::LevelAlert => to.transition.level.is_on = level.is_on,
             Self::TransitionLevel => to.transition.level.at = level.at,
+            // The elevation of another reference is not known before that is confirmed.
+            Self::QfeReference if to.qfe.reference != qfe.reference => {
+                to.qfe.reference = qfe.reference;
+                to.qfe.elevation_ft = None;
+            }
+            Self::QfeReference => {}
+            Self::QfeElevation => to.qfe.elevation_ft = qfe.elevation_ft,
+            Self::Qfe => to.qfe.is_on = qfe.is_on,
             Self::Scale => to.scale = scale,
         }
     }
@@ -211,6 +251,13 @@ impl Field {
                 let its = i32::from(setup.transition.level.at);
                 Some(Entry::of(Some(its), LEVEL))
             }
+            Self::QfeElevation => {
+                let its = setup.qfe.elevation_ft.map(i32::from);
+                let mut entry = Entry::of(its, ELEVATION);
+                // At the first figure, so that nobody sets a field below the sea with the first click.
+                entry.go(1);
+                Some(entry)
+            }
             _ => None,
         }
     }
@@ -227,7 +274,28 @@ impl Field {
             }
             Self::TransitionAltitude => set(&mut setup.transition.altitude.at, number, HIGHEST_FT),
             Self::TransitionLevel => set(&mut setup.transition.level.at, number, HIGHEST_LEVEL),
+            Self::QfeElevation => {
+                let feet = elevation(f64::from(number));
+                if feet.is_some() {
+                    setup.qfe.refer(QfeReference::Manual, feet);
+                }
+                feet.is_some()
+            }
             _ => false,
         }
+    }
+
+    /// Takes the reference for heights above a field, and with it the elevation that it has now of the two `ends`
+    /// of the plan. One that the crew has entered stays until it comes from elsewhere.
+    pub(super) fn refer(to: QfeReference, setup: &mut Setup, ends: [Option<i16>; 2]) {
+        let [origin, destination] = ends;
+        let qfe = &mut setup.qfe;
+        let entered = qfe.elevation_ft.filter(|_| qfe.reference == to);
+        let feet = match to {
+            QfeReference::Manual => entered,
+            QfeReference::Origin => origin,
+            QfeReference::Destination => destination,
+        };
+        qfe.refer(to, feet);
     }
 }

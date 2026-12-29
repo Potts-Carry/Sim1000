@@ -192,6 +192,13 @@ PFD-270	the guide does not say what a lost altitude does; an alert that is misse
 PFD-271	the guide says that the setting flashes, and its figure stands still
 PFD-272	the guide does not say what a database does that cannot be read; a scale that is wider than it should be would hide a deviation, so doubt keeps the narrower one
 PFD-273	the guide has the enroute and the terminal phase for a chosen scale and does not name the oceanic one, in which each of them is narrower
+PFD-274	the guide says what the altimeter shows and that the constraints of the plan are converted; of the selected altitude and the minimum altitude it says nothing (looked in the sections on both alerts and on the setting); what the crew sets by the altimeter must go by what the altimeter shows
+PFD-275	the guide does not name QFE there; by the height alone the correction would be too small, and the minimum too low
+PFD-276	the guide shows the altitudes of the plan as heights while QFE is active and so has them above the sea by themselves; it does not say by which altitude a leg ends then
+PFD-277	the guide warns of QFE above the transition altitude and does not say by which altitude its alert goes then
+PFD-278	the guide has STD Baro alone to switch it off; an elevation that stays with another setting would make an altitude above the sea of a height that is none
+PFD-279	the figure of the page has the arrows of the switch dark while the elevation is blank; the guide does not say what a change of the reference does while QFE is on
+PFD-280	the guide gives no limits; no airport lies outside of these
 PFD-290	the figures show an approach that is flown in over its FAF, with the missed approach point at the runway, and the guide says nothing of any other (looked at 02177-03b, 02177-03a and 02177-00b); a scale that jumps would throw the bar about while the aircraft stays where it is, and the rate is the one that the guide has for the way from 2.0 to 1.0 nm; the missed approach point can lie before the threshold, or behind it, and the figures count from the threshold; without a FAF there is no fix towards which the aircraft could turn first
 PFD-291	the guide gives the sign and the message the same meaning and does not say how a receiver judges its position; without a position nothing vouches for one, and that has a message of its own; a receiver of a simulator that never tells whether it vouches would else have the sign for the whole flight
 CNS-197	the guide says that the key Back leads to the modes and that an entry ends after ten seconds; it does not say what becomes of the digits when their level is left, and an entry that nobody sees was not wanted

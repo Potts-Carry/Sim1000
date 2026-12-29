@@ -224,8 +224,9 @@ impl Work {
     }
 
     /// Confirms what is highlighted on this page. A number that cannot be stays there to be corrected, which is
-    /// assumed.
-    pub(crate) fn enter(&mut self, part: Part, setup: &mut Setup) {
+    /// assumed. The `ends` of the plan have these elevations, which are taken over anew each time that their field
+    /// is confirmed.
+    pub(crate) fn enter(&mut self, part: Part, setup: &mut Setup, ends: [Option<i16>; 2]) {
         if let Some(is_yes) = self.restores.take() {
             if is_yes && part == Part::First {
                 *setup = Setup::default();
@@ -236,7 +237,15 @@ impl Work {
             return;
         }
         if let Some((field, chosen)) = &mut self.cursor {
+            let reference = match chosen {
+                Chosen::Setup(whole) => whole.qfe.reference,
+                Chosen::Nothing | Chosen::Entry(_) => setup.qfe.reference,
+            };
             let is_set = match chosen {
+                _ if *field == Field::QfeReference => {
+                    Field::refer(reference, setup, ends);
+                    true
+                }
                 Chosen::Nothing => false,
                 Chosen::Setup(whole) => {
                     field.put(whole, setup);
