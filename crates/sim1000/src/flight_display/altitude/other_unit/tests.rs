@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::{Feet, Reading};
-use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::flight_display::{FlightDisplay, Settings};
 use sim1000_avionics::selected_altitude::SelectedAltitude;
 
 use super::*;
@@ -11,7 +11,10 @@ fn told(unit: HeightUnit, altitude: Reading<Feet>, selected: Option<i32>, on: bo
     let display = FlightDisplay {
         altitude,
         height_unit: unit,
-        has_other_unit: on,
+        settings: Settings {
+            has_other_unit: on,
+            ..Settings::default()
+        },
         selected_altitude: SelectedAltitude {
             feet: selected,
             ..SelectedAltitude::default()

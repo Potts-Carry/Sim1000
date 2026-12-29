@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The window of the crew alerts, right of the vertical speed.
 //!
-//! Places, sizes and colours are derived: measured in 02177-03b#fig-a-1, and the inverse line in #fig-a-2.
+//! Places and sizes are derived: measured in 02177-03b#fig-a-1, and the inverse line in #fig-a-2.
 //! How a line looks that flashes in its dark half is assumed: its words are not there. So is that the window
 //! lies over those of the lower right corner, which it reaches from the third line on: ANN-350.
 
@@ -31,9 +31,9 @@ const AWAY: [f32; 2] = [FIELD.x + 86.0, FIELD.x + 122.0];
 const ARROW: [f32; 3] = [6.0, 13.0, 3.5];
 const WORDS: Text = Text::new(FaceId::Regular, 14.0, WHITE);
 
-const GROUND: Rgba8 = Rgba8::rgb(38, 41, 42);
-const EDGE: Rgba8 = Rgba8::rgb(90, 96, 98);
-const FAINT: Rgba8 = Rgba8::rgb(125, 130, 132);
+const GROUND: Rgba8 = Rgba8::rgb(0, 0, 0);
+const EDGE: Rgba8 = Rgba8::rgb(90, 90, 90);
+const FAINT: Rgba8 = Rgba8::rgb(132, 132, 132);
 
 /// Draws the window over the display. Without an alert there is none.
 pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {

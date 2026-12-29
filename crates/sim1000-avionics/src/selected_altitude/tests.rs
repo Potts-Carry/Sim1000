@@ -292,6 +292,7 @@ fn the_tone_sounds_once_a_thousand_feet_before_and_when_the_altitude_is_left() {
         (4_201.0, true),
         (4_300.0, false),
         (4_200.0, false),
+        (4_000.0, false),
         (3_799.0, true),
     ] {
         tried.at(altitude);
@@ -323,4 +324,65 @@ fn each_approach_is_told_and_a_new_flight_is_not() {
     tried.at(3_100.0);
     tried.alerter.new_flight();
     assert!(!tried.alerter.sounds());
+}
+
+/// An aircraft that flies level at a mark goes to and fro over it. It hears the tone once, and again when it has been
+/// farther back.
+///
+/// [2: PFD-268]
+#[test]
+fn to_and_fro_over_a_mark_makes_one_tone() {
+    let mut tried = Tried::new();
+    let mut tones = |[before, beyond]: [f64; 2]| {
+        tried.at(before);
+        let looks = (0..9).flat_map(|_| [beyond, before]);
+        let sounds = looks.map(|altitude| {
+            tried.at(altitude);
+            tried.alerter.sounds()
+        });
+        sounds.filter(|sounds| *sounds).count()
+    };
+    // A thousand feet are left.
+    assert_eq!(tones([2_999.5, 3_000.5]), 1);
+    assert_eq!(tones([2_951.0, 3_000.5]), 0);
+    assert_eq!(tones([2_949.0, 3_001.0]), 9);
+    // The aircraft leaves the altitude.
+    let _comes = tones([4_000.0, 4_000.0]);
+    assert_eq!(tones([4_199.5, 4_200.5]), 1);
+    assert_eq!(tones([4_149.0, 4_201.0]), 9);
+}
+
+/// Another altitude has tones of its own, also when the aircraft is where it was.
+///
+/// [2: PFD-268 normal]
+#[test]
+fn another_altitude_has_its_own_tones() {
+    let mut tried = Tried::new();
+    for _ in 0..3 {
+        tried.at(2_990.0);
+        tried.at(3_010.0);
+        assert!(tried.alerter.sounds());
+        tried.alerter.turn(1, LARGE, InFeet, None, None);
+        tried.alerter.turn(-1, LARGE, InFeet, None, None);
+    }
+}
+
+/// Who comes past both marks in one step has passed the first. The way back to an altitude that was left makes no
+/// tone: its amber stays until the aircraft is there.
+///
+/// [2: PFD-268 limit]
+#[test]
+fn a_jump_to_the_altitude_is_told_and_the_way_back_is_not() {
+    let mut tried = Tried::new();
+    for (altitude, sounds) in [
+        (2_000.0, false),
+        (3_900.0, true),
+        (4_201.0, true),
+        (6_000.0, false),
+        (4_900.0, false),
+        (4_000.0, false),
+    ] {
+        tried.at(altitude);
+        assert_eq!(tried.alerter.sounds(), sounds, "{altitude}");
+    }
 }

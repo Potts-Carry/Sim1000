@@ -433,3 +433,32 @@ fn the_list_has_the_airports_with_the_runway_that_the_crew_wants() {
     crew.work(&[]);
     assert_eq!(crew.list().list.lines, Err(Nobody::NoneNear));
 }
+
+/// What the crew has under its hand does not go while it is there.
+///
+/// [2: WPT-117 normal]
+#[test]
+fn the_airport_at_the_cursor_stays_when_it_is_not_wanted_any_more() {
+    for (hand, stays) in [(&[][..], &[][..]), (&[Act::LargeFms(2)], &["K02"])] {
+        let mut crew = Crew::new(3);
+        crew.work(&[NEAREST]);
+        crew.work(hand);
+        crew.flight.deck.take_setup(Setup {
+            near_airports: NearAirports {
+                runway_ft: 5_001,
+                ..NearAirports::default()
+            },
+            ..Setup::default()
+        });
+        let listed = |crew: &Crew| {
+            let lines = crew.list().list.lines.ok().into_iter().flatten().flatten();
+            let idents = lines.map(|near| near.ident.as_str().to_owned());
+            idents.collect::<Vec<_>>()
+        };
+        crew.work(&[]);
+        assert_eq!(listed(&crew), stays);
+        crew.work(&[NEAREST]);
+        crew.work(&[NEAREST]);
+        assert!(listed(&crew).is_empty());
+    }
+}

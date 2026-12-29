@@ -17,12 +17,14 @@ mod integrity;
 mod let_go;
 mod nearest_airports;
 mod phases;
+mod plan_views;
 mod qfe;
 mod reckoned;
 mod scale;
 mod setup_page;
 mod status_box;
 mod turned_round;
+mod turns;
 mod waypoint_pages;
 
 use core::num::NonZeroU8;
@@ -34,7 +36,7 @@ use avionics_base::earth::wrap_360;
 use avionics_base::legs::{Code, Fix, Given, Leg, Moving, Pace};
 use avionics_base::navdata::{FixRole, NavPoint, PointKind, ProcedureKind, ProcedureLeg};
 use avionics_base::readings::{
-    AirData, Attitude, Engine, Position, Quantity, Track, Utc, Variation as FieldThere,
+    AirData, Airframe, Attitude, Engine, Position, Quantity, Track, Utc, Variation as FieldThere,
 };
 use avionics_plan::{Here, Numbers, Plan, PlanCommand, PlanEnd, PlanRefusal, Waits};
 
@@ -71,6 +73,8 @@ struct Says {
     fuel_flow: Option<f64>,
     /// Seconds since midnight, of a day in 2021.
     utc_s: Option<f64>,
+    /// None: nothing on board tells it.
+    on_ground: Option<bool>,
 }
 
 const DAY: Date = Date {
@@ -89,6 +93,7 @@ const FLIES: Says = Says {
     pitch_deg: None,
     fuel_flow: None,
     utc_s: None,
+    on_ground: None,
 };
 
 impl Says {
@@ -129,10 +134,18 @@ impl Says {
             };
             Message::measured(now, UnitKind::EngineInterface, 1, engine)
         });
+        let airframe = self.on_ground.map(|on_ground| {
+            let airframe = Airframe {
+                on_ground: Reading::told(on_ground),
+                ..Airframe::default()
+            };
+            Message::measured(now, UnitKind::Airframe, 1, airframe)
+        });
         let utc = self.utc_s.zip(DAY.begins_s());
         let utc = utc.map(|(time, day)| Message::measured(now, RECEIVER, 1, Utc::of(day + time)));
         work(&Readings {
             engines: engine.as_slice(),
+            airframe,
             utc: utc.as_slice(),
             position: &[Message::measured(now, RECEIVER, 1, position)],
             track: &[Message::measured(now, RECEIVER, 1, track)],

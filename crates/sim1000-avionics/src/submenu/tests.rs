@@ -193,6 +193,8 @@ fn why_there_is_no_nearest_one_is_told() {
     for (mood, airports, nobody, may_lack) in [
         (Mood::Tells, 0, Some(Nobody::NoneNear), false),
         (Mood::Tells, 2, None, false),
+        (Mood::IsPartial, 0, Some(Nobody::NoneListed), false),
+        (Mood::IsPartial, 2, None, false),
         (Mood::LeavesOut, 1, Some(Nobody::Unreadable), false),
         (Mood::LeavesOut, 2, None, true),
         (
@@ -252,7 +254,7 @@ fn a_list_that_breaks_off_is_not_shown() {
 }
 
 /// The database fails before the crew confirms, or the other display deletes the waypoint. The list is shown as it
-/// is then, and nothing is taken.
+/// is then with the cursor on its name, and nothing is taken, however often the crew confirms.
 ///
 /// [2: FPL-226]
 #[test]
@@ -278,10 +280,57 @@ fn what_is_no_longer_there_is_not_taken() {
     };
     assert_eq!(
         (seen(&now), stands(&now)),
-        (vec!["OWN00".into(), "OWN01".into()], (0, 2, Some(1)))
+        (vec!["OWN00".into(), "OWN01".into()], (0, 2, None))
     );
     let taken = crew.try_with(|around| now.confirm(around));
-    assert!(matches!(taken, Taken::It(listed) if listed.waypoint.ident == name("OWN01")));
+    assert_eq!(taken, Taken::Nothing);
+}
+
+/// The other display deletes or makes one before it. The highlight belongs to the waypoint and not to its line.
+///
+/// [2: FPL-226]
+#[test]
+fn the_highlight_stays_with_its_waypoint() {
+    let highlighted = |lists: &Lists| lists.chosen().unwrap().ident;
+    for clicks in [0, 1, -1] {
+        let mut crew = Crew::with_own(5);
+        let mut lists = crew.open(List::User);
+        crew.try_with(|around| lists.large(3, around));
+        assert_eq!(highlighted(&lists), name("OWN02"));
+        crew.points.delete(name("OWN00"));
+        if clicks == 0 {
+            let taken = crew.try_with(|around| lists.confirm(around));
+            let Taken::It(listed) = taken else {
+                panic!("{taken:?}")
+            };
+            assert_eq!(listed.waypoint.ident, name("OWN02"));
+        } else {
+            crew.try_with(|around| lists.large(clicks, around));
+            let next = if clicks > 0 { "OWN03" } else { "OWN01" };
+            assert_eq!(highlighted(&lists), name(next));
+        }
+    }
+}
+
+/// Two waypoints have one name. Each of them is highlighted in its turn, and taken.
+///
+/// [2: FPL-226 normal]
+#[test]
+fn of_two_with_one_name_it_is_the_highlighted_one() {
+    let mut crew = Crew::new(0);
+    let there = [("SAME", 1.0), ("SAME", 2.0), ("LAST", 3.0)];
+    for (ident, north_deg) in there.into_iter().rev() {
+        crew.recent.remember(fix(ident, north_deg));
+    }
+    let mut lists = crew.open(List::Recent);
+    for (ident, north_deg) in there {
+        crew.try_with(|around| lists.large(1, around));
+        let taken = crew.try_with(|around| lists.confirm(around));
+        let Taken::It(Listed { waypoint, .. }) = taken else {
+            panic!("{taken:?}")
+        };
+        assert_eq!(waypoint, fix(ident, north_deg));
+    }
 }
 
 fn fix(ident: &str, north_deg: f64) -> Waypoint {

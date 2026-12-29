@@ -83,6 +83,34 @@ fn the_faults_stand_behind_what_the_system_finds_itself() {
     assert!(!aircraft.calls());
 }
 
+/// The softkey alone says that the crew has done with them, and only then do they go with their cause.
+///
+/// [2: ANN-343] [2: ANN-352]
+#[test]
+fn what_was_read_stays_when_another_window_takes_the_place() {
+    const REFERENCES: Act = Act::Softkey(10);
+    let mut aircraft = Aircraft::new();
+    aircraft.transponder.testing = Reading::told(true);
+    aircraft.reports(&[COM]);
+    aircraft.go(4);
+    // Without the last press, which would close the window.
+    while aircraft.calls() {
+        aircraft.step(&[ALERTS]);
+    }
+    assert!(aircraft.is_open());
+    assert_eq!(aircraft.heads(), ["*", COM]);
+    aircraft.step(&[REFERENCES]);
+    assert!(!aircraft.is_open());
+    aircraft.transponder.testing = Reading::told(false);
+    aircraft.reports(&[]);
+    aircraft.go(4);
+    aircraft.step(&[ALERTS]);
+    assert_eq!(aircraft.heads(), ["*", COM]);
+    aircraft.step(&[ALERTS]);
+    aircraft.step(&[ALERTS]);
+    assert_eq!(aircraft.heads(), <[&str; 0]>::default());
+}
+
 /// [2: ANN-352]
 #[test]
 fn after_a_loss_of_power_and_with_a_new_flight_a_fault_is_news() {

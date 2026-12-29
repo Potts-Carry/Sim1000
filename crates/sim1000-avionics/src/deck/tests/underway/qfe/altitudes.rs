@@ -197,8 +197,16 @@ fn no_leg_ends_while_the_crew_turns_to_the_pressure_of_the_field() {
         AltimeterSetting::InchesOfMercury { hundredths } => i32::from(hundredths),
         other => panic!("{other:?}"),
     };
-    for power in [BOTH, DARK] {
-        for (field, feet) in [(HIGH, 2_100.0), (HIGH, 2_900.0), (LOW, 2_900.0)] {
+    // One click a step, and ten in a second, which takes much longer than a setting has to stand.
+    for (power, field, feet, steps) in [
+        (BOTH, HIGH, 2_100.0, 1),
+        (BOTH, HIGH, 2_900.0, 5),
+        (BOTH, LOW, 2_900.0, 1),
+        (DARK, HIGH, 2_100.0, 5),
+        (DARK, HIGH, 2_900.0, 1),
+        (DARK, LOW, 2_900.0, 5),
+    ] {
+        {
             let armed = || {
                 let mut flight = departs(Code::Fa);
                 set_to((field.0, AltimeterSetting::Standard), true, &mut flight);
@@ -216,6 +224,9 @@ fn no_leg_ends_while_the_crew_turns_to_the_pressure_of_the_field() {
                     power,
                     &[hand(Display::MultiFunction, act)],
                 );
+                for _ in 1..steps {
+                    step(&mut flight, Some(feet), power, &[]);
+                }
                 assert!(waits(&flight), "{power:?} {field:?} {click}");
             }
             for _ in 0..2 {
@@ -235,6 +246,62 @@ fn no_leg_ends_while_the_crew_turns_to_the_pressure_of_the_field() {
             assert!(!waits(&flight), "{power:?} {field:?}");
         }
     }
+}
+
+/// The crew switches the mode on and leaves the standard pressure, or has hardly begun to turn. With the elevation
+/// that would be a pressure at the sea above all that an altimeter can be set to.
+///
+/// [2: PFD-276 limit]
+#[test]
+fn an_elevation_far_from_its_setting_ends_no_leg_however_long_it_stands() {
+    for power in [BOTH, DARK] {
+        for setting in [SEA, inches(2_991), inches(2_982)] {
+            let mut flight = departs(Code::Fa);
+            set_to((HIGH.0, AltimeterSetting::Standard), true, &mut flight);
+            flight.activate(2);
+            step(&mut flight, Some(2_100.0), power, &[]);
+            let turned = [hand(Display::MultiFunction, select(setting))];
+            step(&mut flight, Some(2_100.0), power, &turned);
+            for _ in 0..3 {
+                stands(&mut flight, 2_100.0, power);
+            }
+            assert!(waits(&flight), "{power:?} {setting:?}");
+            // The leg still ends there, by the setting before.
+            for _ in 0..2 {
+                step(&mut flight, Some(3_050.0), power, &[]);
+            }
+            assert!(!waits(&flight), "{power:?} {setting:?}");
+        }
+    }
+}
+
+/// The clock is set back while the new elevation stands. It counts five seconds after that and not when the clock
+/// comes again to where it was.
+///
+/// [2: PFD-276]
+#[test]
+fn an_elevation_counts_also_after_the_clock_was_set_back() {
+    let mut flight = departs(Code::Fa);
+    set_to(HIGH, true, &mut flight);
+    flight.activate(2);
+    for _ in 0..6 {
+        stands(&mut flight, 2_100.0, BOTH);
+    }
+    flight.go_to(Field::QfeElevation);
+    flight.set_up(&[Act::SmallFms(1), Act::Enter]);
+    // It has been standing since before the clock goes back.
+    step(&mut flight, Some(2_100.0), BOTH, &[]);
+    let set_back = flight
+        .events
+        .happen(Time::START, Of::Deck, Happening::ClockSet);
+    flight.deck.hear(&set_back).unwrap();
+    flight.now = Time::START;
+    stands(&mut flight, 2_100.0, BOTH);
+    assert!(waits(&flight));
+    for _ in 0..3 {
+        step(&mut flight, Some(2_100.0), BOTH, &[]);
+    }
+    assert!(!waits(&flight));
 }
 
 /// At 2,100 feet over a field that lies 3,000 and not 2,000 feet high the aircraft is some 3,100 feet high. The

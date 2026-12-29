@@ -3,6 +3,7 @@
 //! The final course of an approach that satellites guide, with its name and its scale.
 
 mod joined;
+mod low;
 
 use std::cell::Cell;
 
@@ -140,8 +141,13 @@ impl Approaching {
         let legs: Vec<_> = legs
             .map(|(ident, nm, role)| ProcedureLeg::to(fix(ident, behind(*nm).lat_deg), *role))
             .collect();
+        Self::along(&legs, procedure, threshold_nm)
+    }
+
+    /// On the way to the end of the second of these legs.
+    fn along(legs: &[ProcedureLeg], procedure: LoadedProcedure, threshold_nm: f64) -> Self {
         let approach =
-            |plan: &mut Plan<LEGS>, numbers: &mut Numbers| plan.load(procedure, &legs, numbers);
+            |plan: &mut Plan<LEGS>, numbers: &mut Numbers| plan.load(procedure, legs, numbers);
         let threshold = behind(threshold_nm);
         let mut approaching = Self {
             flight: Flight::new(&[&two_points, &approach]),
@@ -151,7 +157,8 @@ impl Approaching {
                 Cell::default(),
             ),
         };
-        approaching.lead_to(points[1].0);
+        let second = legs[1].point.as_ref().unwrap();
+        approaching.lead_to(&second.ident);
         approaching
     }
 

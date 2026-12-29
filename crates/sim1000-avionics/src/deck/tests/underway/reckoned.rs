@@ -9,7 +9,8 @@ mod windows;
 
 use core::time::Duration;
 
-use avionics_base::readings::Failure;
+use avionics_base::cause::FaultKind;
+use avionics_base::readings::{Failure, Report};
 use avionics_base::step::EventNumber;
 
 use super::*;
@@ -50,6 +51,8 @@ struct Trip {
     at: LatLon,
     says: Says,
     receiver: Receiver,
+    /// The unit for the attitude says of itself that it has broken.
+    is_broken: bool,
     database: &'static dyn NavDb,
     /// The last thing that has happened to the time.
     last: EventNumber,
@@ -103,6 +106,7 @@ impl Trip {
             at,
             says,
             receiver: Receiver::Tells,
+            is_broken: false,
             database: &EmptyNavDb,
             last: EventNumber::default(),
         }
@@ -138,6 +142,13 @@ impl Trip {
                     air: own.air,
                     ..*told
                 };
+                let broken = Report {
+                    fault: Reading::told(FaultKind::Hardware),
+                };
+                let broken = [Message::measured(now, UnitKind::Attitude, 1, broken)];
+                if self.is_broken {
+                    readings.faults = &broken;
+                }
                 const RECEIVER: UnitKind = UnitKind::SatelliteReceiver;
                 let nothing = [Message::measured(now, RECEIVER, 1, Position::default())];
                 let failed = Position {
@@ -361,6 +372,29 @@ fn wind_heading_and_airspeed_have_something_in_their_place() {
     trip.go(ONE_STEP);
     trip.go(ONE_STEP);
     assert!(wind(&trip).unwrap().measured().is_some());
+}
+
+/// A unit that says of itself that it has broken points nowhere, whatever it still measures.
+#[test]
+fn the_nose_of_a_broken_unit_turns_nothing() {
+    let mut works = Trip::new();
+    works.lose(Receiver::Empty);
+    let (mut silent, mut broken) = (works.clone(), works.clone());
+    silent.says.nose_deg = None;
+    broken.is_broken = true;
+    for trip in [&mut works, &mut broken] {
+        trip.says.nose_deg = Some(75.0);
+    }
+    // Nor does the crew take over such a heading.
+    let selected = [&mut works, &mut silent, &mut broken].map(|trip| {
+        trip.work(ONE_STEP, Display::Flight, &[Act::PushHeading]);
+        trip.go_for(300);
+        let unit = trip.deck.flight_display().unwrap().unit;
+        unit.shown().selected_heading
+    });
+    assert_eq!(selected, [Some(75), Some(360), Some(360)]);
+    assert_eq!(broken.ahead(), silent.ahead());
+    assert_ne!(broken.ahead(), works.ahead());
 }
 
 /// Where nobody knows how far north is off, the nose says nothing, and neither has a direction a figure.

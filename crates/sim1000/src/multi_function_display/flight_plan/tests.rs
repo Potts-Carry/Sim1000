@@ -52,7 +52,7 @@ fn the_page_has_the_list_with_three_columns() {
         to: 3,
     };
     let seen = told(lines, 5, Some(active));
-    assert_eq!(all(&seen, LABEL), ["DTK", "DIS", "ALT", HINT]);
+    assert_eq!(all(&seen, LABEL), [HINT, "DTK", "DIS", "ALT"]);
     assert_eq!(all(&seen, MAGENTA), ["TOP", "148", "\u{b0}", "7.6", "NM"]);
     let cyan = [
         "KMKC / KCOS",

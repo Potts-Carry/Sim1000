@@ -37,9 +37,12 @@ fn the_window_is_as_in_the_figure() {
         [312.5, 341.0],
         [356.0, 384.0],
     ];
-    for ([_, top, _, foot], [from, to]) in boxes(&seen).zip(measured) {
+    let mut boxes: Vec<_> = boxes(&seen).collect();
+    // The buttons have the same ground, and none is so wide.
+    boxes.retain(|[left, _, right, _]| right - left > 100.0);
+    for ([_, top, _, foot], [from, to]) in boxes.iter().zip(measured) {
         near(top - WINDOW.y, from);
         near(foot - WINDOW.y, to);
     }
-    assert_eq!(boxes(&seen).count(), measured.len());
+    assert_eq!(boxes.len(), measured.len());
 }

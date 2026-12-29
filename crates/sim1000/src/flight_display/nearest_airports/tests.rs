@@ -145,7 +145,22 @@ fn an_airport_has_two_lines() {
     assert_eq!(place(&seen, BLACK, "KAAA"), [10.0, 38.5]);
     assert_eq!(place(&seen, CYAN, "KBBB"), [10.0, 101.5]);
     assert_eq!(place(&seen, CYAN, "KCCC"), [10.0, 164.5]);
-    assert_eq!(place(&seen, WHITE, "ILS"), [241.5, 38.5]);
+    for (word, left_of_it) in [
+        ("0.4", [172.5, 38.5]),
+        ("ILS", [241.5, 38.5]),
+        ("TOWER", [10.0, 69.0]),
+        ("RWY", [181.5, 69.0]),
+        ("6827", [217.5, 67.5]),
+    ] {
+        assert_eq!(place(&seen, WHITE, word), left_of_it, "{word}");
+    }
+    for (word, y) in [("133.300", 67.5), ("122.800", 193.5)] {
+        assert_eq!(place(&seen, CYAN, word), [89.5, y], "{word}");
+    }
+    // A bearing ends there, whatever it is.
+    for (word, y) in [("180\u{b0}", 38.5), ("329\u{b0}", 101.5)] {
+        assert_eq!(place(&seen, WHITE, word), [156.0, y], "{word}");
+    }
 }
 
 /// [2: SYS-448]
@@ -252,6 +267,7 @@ fn the_cursor_stands_on_the_airport_or_on_its_frequency() {
 fn a_list_without_airports_says_why() {
     for (why, words) in [
         (Nobody::NoneNear, "None Within 200nm"),
+        (Nobody::NoneListed, "None in Database"),
         (Nobody::NoPosition, "NO GPS POSITION"),
         (Nobody::Unreadable, "Navigation database cannot be read."),
     ] {

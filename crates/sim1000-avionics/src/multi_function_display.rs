@@ -13,6 +13,7 @@ use crate::menu::Menu;
 use crate::nearest_page::NearestPage;
 use crate::pages::Group;
 use crate::plan_list::PlanList;
+use crate::plan_view::Columns;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::setup::{DataBar, Units};
 use crate::setup_page::SetupPage;
@@ -54,6 +55,8 @@ pub struct MultiFunctionDisplay {
     pub utility: Option<UtilityPage>,
     /// The active flight plan, while its page is open.
     pub plan: Option<PlanList<PLAN_LINES>>,
+    /// What stands beside its lines while its page is wide.
+    pub plan_columns: Option<Columns>,
     /// What stands on the page with the waypoints of the crew, while that is open.
     pub user: Option<UserPage>,
     /// What stands on a page with a waypoint of the database, while one is open.
@@ -88,6 +91,7 @@ impl Default for MultiFunctionDisplay {
             window: None,
             utility: None,
             plan: None,
+            plan_columns: None,
             user: None,
             waypoint: None,
             nearest: None,

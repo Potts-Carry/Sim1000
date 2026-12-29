@@ -74,8 +74,8 @@ impl Approach {
             }
             ControlFlow::Continue(())
         });
-        // One that cannot be read may be an approach with instruments.
-        let is_whole = searched.is_ok_and(|found| found.left_out == 0);
+        // One that cannot be read, or that the database does not have, may be an approach with instruments.
+        let is_whole = searched.is_ok_and(|found| found.left_out == 0 && found.covered);
         (is_whole || best != Self::Sight).then_some(best)
     }
 }

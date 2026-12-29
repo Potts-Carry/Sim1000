@@ -4,7 +4,7 @@
 //! back to what was set at first.
 //!
 //! Not here yet: the profiles of the crew with their import and export, the alerts of airspaces, the
-//! channels between those of 25 kHz, the airports that count as near, and everything on the second page.
+//! channels between those of 25 kHz, and everything on the second page.
 
 use core::time::Duration;
 

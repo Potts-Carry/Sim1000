@@ -10,7 +10,7 @@ use super::{FIELD, ROUND, SMALL, TALL, parts};
 use crate::colours::{AMBER, BLACK, BOX, CYAN};
 
 /// The box, and the middle of its figures.
-const PLACE: Rect = Rect::new(703.5, 83.0, 105.0, 32.0);
+pub(super) const PLACE: Rect = Rect::new(703.5, 83.0, 105.0, 32.0);
 const FIGURES_AT: [f32; 2] = [763.3, 100.0];
 /// The lines that stand there while nothing is selected: the first one, and from one to the next.
 const LINE: Rect = Rect::new(732.5, 101.0, 9.6, 1.8);

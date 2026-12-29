@@ -105,6 +105,8 @@ impl Near {
 pub enum Nobody {
     /// There is none within reach.
     NoneNear,
+    /// The database has none there, and does not say that it has all there are.
+    NoneListed,
     /// Nobody knows where the aircraft is.
     NoPosition,
     /// The database does not say. There may be one.
@@ -135,6 +137,8 @@ struct Asked {
     at: LatLon,
     /// The database did not say all, so that there may be one more.
     may_hide: bool,
+    /// It does not vouch for having all that is there.
+    is_partial: bool,
     /// When it could not be read at all.
     failed: Option<Time>,
 }
@@ -212,6 +216,7 @@ impl Nearest {
             wanted,
             at,
             may_hide: searched.map_or(true, |found| found.left_out > 0),
+            is_partial: searched.is_ok_and(|found| !found.covered),
             failed: searched.is_err().then_some(now),
         });
         if wanted == Wanted::Points(PointKind::User) {
@@ -385,6 +390,7 @@ impl Nearest {
         let nobody = match &self.asked {
             None => Nobody::NoPosition,
             Some(asked) if asked.may_hide => Nobody::Unreadable,
+            Some(asked) if asked.is_partial => Nobody::NoneListed,
             Some(_) => Nobody::NoneNear,
         };
         NearestList {

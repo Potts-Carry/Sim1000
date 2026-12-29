@@ -58,7 +58,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &MultiFunctionDisplay) {
 }
 
 /// The figures of a field and their unit. In the place of figures that are not known there are lines.
-fn written(says: Says, units: Units) -> (String, &'static str) {
+pub(super) fn written(says: Says, units: Units) -> (String, &'static str) {
     let lines = |figures: Option<String>, lines: &str| figures.unwrap_or_else(|| lines.to_owned());
     match says {
         Says::Place(ident) => {

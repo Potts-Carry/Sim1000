@@ -36,6 +36,8 @@ fn the_name_stands_below_the_box_with_a_sign_when_others_have_the_frequency() {
         panic!("{alone:?}");
     };
     assert_eq!(name, "KAAA TOWER");
+    // As in 02177-03b#fig-4-1.
+    assert!(near(*at, [898.0, 69.5]), "{at:?}");
     let both = texts(&told(Some(tower("Tower", true))), GREEN);
     let [(same, there), (sign, beside)] = &both[..] else {
         panic!("{both:?}");

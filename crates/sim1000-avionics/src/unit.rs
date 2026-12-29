@@ -17,6 +17,7 @@ use avionics_systems::selected::SelectedHeading;
 use crate::airspeed_trend::AirspeedTrend;
 use crate::alerts_window::{self, Alerts};
 use crate::altimeter::Altimeter;
+use crate::attitude_notice;
 use crate::bearings::{self, Bearings};
 use crate::chimes::Sounds;
 use crate::crew_window::{self, Scroll};
@@ -44,8 +45,9 @@ use crate::tuning::{self, Tuning};
 use crate::voices::Saying;
 use crate::wind_box;
 
-use readout::first;
-pub(crate) use readout::{altitude, magnetic, once_round, told, true_airspeed, variation};
+pub(crate) use readout::{
+    altitude, attitude, has_broken, magnetic, nose, once_round, told, true_airspeed, variation,
+};
 
 /// What a hand does on the bezel of a display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -275,6 +277,7 @@ impl FlightUnit {
         self.shown.crew = self.crew.window(alerts, is_dark(now));
         let was_unusual = self.shown.is_unusual;
         self.read(now, readings, &counted.plan, &counted.setup);
+        self.shown.attitude_notice = attitude_notice::notice(readings, counted.faults, now);
         if self.shown.is_unusual && !was_unusual {
             self.close_windows();
             self.levels.close(now);
@@ -336,6 +339,8 @@ impl FlightUnit {
         self.shown.navigation = NavigationStatus {
             integrity,
             arrival: counted.arrival(&ground.either()),
+            announced: counted.announced(now, &ground.either()),
+            is_low: counted.plan.has_low_sign(now),
             ..NavigationStatus::of(&counted.plan, &ground, north)
         };
         if self.source() == Source::Satellites {

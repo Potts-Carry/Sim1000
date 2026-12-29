@@ -199,7 +199,30 @@ fn the_message_of_the_arrival_names_the_waypoint() {
     }
 }
 
-/// Each message there can be, with the longest words. None is set closer than to 0.86 of its width.
+/// [2: ANN-266 normal]
+#[test]
+fn the_message_of_a_steep_turn_has_the_words_of_the_guide() {
+    let words = words::of(&system(About::SteepTurn), North::Magnetic);
+    assert_eq!(words.join(" - "), of_the_table("ANN-266", None));
+}
+
+/// [2: ANN-241]
+#[test]
+fn the_message_of_the_north_has_the_words_of_the_guide() {
+    let words = words::of(&system(About::NotMagnetic), North::True);
+    assert_eq!(words.join(" - "), of_the_table("ANN-241", None));
+    // Its first word has no room behind the head.
+    let seen = with(&[system(About::NotMagnetic), Came::TimerExpired], 1);
+    let rows = [
+        "NON-MAGNETIC UNITS",
+        "  - Non-",
+        "magnetic NAV ANGLE display units are active.",
+    ];
+    assert_eq!(said(&seen, WHITE)[..3], rows);
+}
+
+/// Each message there can be, with the longest words. None is set closer than to 0.86 of its width, but for that of
+/// the directions, which has more words than room.
 #[test]
 fn every_message_has_room_in_two_rows() {
     use sim1000_avionics::utility::LETTERS;
@@ -218,6 +241,10 @@ fn every_message_has_room_in_two_rows() {
         })
     });
     let faults: Vec<_> = all_faults().map(Came::Fault).collect();
+    let longest = system
+        .into_iter()
+        .find(|came| matches!(came, Came::System(message) if message.about == About::NotMagnetic))
+        .unwrap();
     let mut buffers = sim_glass::CanvasBuffers::new(sim_glass::Faces::load().unwrap());
     let scene = buffers.scene(|canvas| {
         for came in system
@@ -230,8 +257,9 @@ fn every_message_has_room_in_two_rows() {
             assert!(message.rows.len() <= 2, "{came:?}");
             for (row, words) in message.rows.iter().enumerate() {
                 let left = if row == 0 { LEFT + message.wide } else { LEFT };
-                let room = (RIGHT - left) / 0.86;
-                assert!(canvas.width(WORDS, words) <= room, "{words}");
+                let part = (RIGHT - left) / canvas.width(WORDS, words);
+                let least = if *came == longest { 0.75 } else { 0.86 };
+                assert!(part >= least, "{words}: {part}");
             }
         }
     });

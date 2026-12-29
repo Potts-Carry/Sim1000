@@ -2,10 +2,11 @@
 // Copyright (C) 2026 Fang Luo
 //! What the units of the aircraft say, as a display reads it.
 
+use avionics_base::cause::FaultKind;
 use avionics_base::laws;
 use avionics_base::readings::{
-    AirData, AltimeterSetting, Bearing, Degrees, Feet, Knots, Message, Range, Reading, Readings,
-    Told, UnitKind,
+    AirData, AltimeterSetting, Attitude, Bearing, Degrees, Failure, Feet, Heading, Knots, Message,
+    Range, Reading, Readings, State, Told, UnitKind,
 };
 use avionics_base::time::Time;
 
@@ -37,6 +38,38 @@ pub(crate) fn told<T: Told + Default>(
 /// measures the same and is none of them.
 pub(super) fn first<T: Told + Default>(messages: &[Message<T>], kind: UnitKind, now: Time) -> T {
     told(messages, kind, 1, now)
+}
+
+/// Whether this unit reports that it has broken. One with several faults gives a message for each, in any order.
+pub(crate) fn has_broken(readings: &Readings<'_>, kind: UnitKind, number: u8, now: Time) -> bool {
+    let mut reports = readings.faults.iter();
+    reports.any(|told| {
+        let unit = told.from().unit();
+        let fault = told.read_at(now).fault.known();
+        unit.kind == kind && unit.number == number && fault == Some(FaultKind::Hardware)
+    })
+}
+
+/// How a value stands of a unit that reports that it has broken: that counts and no value beside it.
+const BROKEN: State = State::Failed(Failure::Told);
+
+/// How the aircraft lies.
+pub(crate) fn attitude(readings: &Readings<'_>, now: Time) -> Attitude {
+    let said: Attitude = first(readings.attitude, UnitKind::Attitude, now);
+    if has_broken(readings, UnitKind::Attitude, 1, now) {
+        said.outdated(BROKEN)
+    } else {
+        said
+    }
+}
+
+/// Where its nose points. How the magnetometer is stays as it was said, since that is a unit of its own.
+pub(crate) fn nose(readings: &Readings<'_>, now: Time) -> Heading {
+    let mut said: Heading = first(readings.heading, UnitKind::Attitude, now);
+    if has_broken(readings, UnitKind::Attitude, 1, now) {
+        said.magnetic = said.magnetic.outdated(BROKEN);
+    }
+    said
 }
 
 /// How far magnetic north lies to the east of true north where the aircraft is.

@@ -123,6 +123,48 @@ fn the_page_is_as_large_as_in_the_figures() {
     assert!(TEXT_X + widest < LISTED_SYMBOL, "{widest}");
 }
 
+/// The lines in the boxes, and the field with its frame: 02177-03b#fig-5-34.
+#[test]
+fn the_fields_stand_where_they_do_in_the_figure() {
+    let seen = &told(with_two(None))[0];
+    let height = |word: &str, colour| {
+        let texts = texts(seen, colour);
+        let (_, at) = texts.iter().find(|(it, _)| it == word).unwrap();
+        at[1]
+    };
+    for (word, colour, y) in [
+        ("CARA", CYAN, 102.3),
+        ("Temporary", WHITE, 135.2),
+        ("Waypoint Type", LABEL, 165.8),
+        ("LAT/LON", CYAN, 165.8),
+        ("N", CYAN, 303.9),
+        ("W", CYAN, 328.0),
+        // The first line of the list, and from there to the second.
+        ("BELA", CYAN, 436.1),
+    ] {
+        assert!((height(word, colour) - y).abs() < 1.0, "{word}");
+    }
+    let listed = texts(seen, CYAN).into_iter().rfind(|(it, _)| it == "CARA");
+    let (_, [_, second]) = listed.unwrap();
+    assert!((second - height("BELA", CYAN) - 30.0).abs() < 0.5);
+    let on_the_field = Cursor {
+        field: Field::Temporary,
+        is_dark: false,
+        entry: None,
+    };
+    let lit = areas(&told(with_two(Some(on_the_field)))[0], CYAN);
+    let ends = |axis: usize| {
+        let all = lit[0].iter().map(move |at| at[axis]);
+        [
+            all.clone().fold(f32::MAX, f32::min),
+            all.fold(0.0, f32::max),
+        ]
+    };
+    for (is, to) in [(ends(0), [747.9, 841.5]), (ends(1), [124.7, 145.7])] {
+        assert!((is[0] - to[0]).abs() < 1.0 && (is[1] - to[1]).abs() < 1.0);
+    }
+}
+
 /// The box above the list has the whole of the longest comment, and the list as much of it as has room.
 ///
 /// [2: WPT-089 limit]

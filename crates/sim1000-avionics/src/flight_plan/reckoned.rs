@@ -19,7 +19,7 @@ use super::FlightPlan;
 use crate::dead_reckoning::{Motion, Placed};
 use crate::navigation_source::Course;
 use crate::setup::North;
-use crate::unit::{magnetic, told, true_airspeed, variation};
+use crate::unit::{magnetic, nose, told, true_airspeed, variation};
 use crate::user_page::here;
 
 /// Every direction there is.
@@ -80,7 +80,7 @@ impl Whereabouts {
 /// How the aircraft moves through the air, where magnetic north lies `east` of true north. An airspeed of zero
 /// is what is measured of a wind from behind too, and none to go by: PFD-262.
 fn through_air(now: Time, readings: &Readings<'_>, east: Option<Degrees>) -> Option<Motion> {
-    let nose = told(readings.heading, UnitKind::Attitude, 1, now).magnetic;
+    let nose = nose(readings, now).magnetic;
     let air = told(readings.air, UnitKind::AirData, 1, now);
     let speed = true_airspeed(&air).valid().filter(|speed| speed.0 > 0.0)?;
     let to = Bearing(wrap_360(nose.valid()?.0 + east?.0));

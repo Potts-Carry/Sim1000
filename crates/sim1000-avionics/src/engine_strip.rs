@@ -10,7 +10,6 @@
 use core::num::NonZeroU8;
 use core::time::Duration;
 
-use avionics_base::cause::FaultKind;
 use avionics_base::navdata::NavDb;
 use avionics_base::readings::{
     Battery, Celsius, Cylinder, Engine, Failure, Feet, Message, Quantity, Reading, Readings, State,
@@ -20,7 +19,7 @@ use avionics_base::time::Time;
 
 use crate::arrival;
 use crate::crew_alerts::causes::Watched;
-use crate::faults::Faults;
+use crate::faults::{self, Faults};
 use crate::flight_plan::FlightPlan;
 use crate::gauges::{Gauge, GaugesError, OF_172S, Part, read};
 use crate::setup::Setup;
@@ -28,7 +27,8 @@ use crate::submenu::Recent;
 use crate::system_messages::SystemMessages;
 use crate::system_messages::causes::Flown;
 use crate::totalizer::Totalizer;
-use crate::unit::told;
+use crate::turn_ahead;
+use crate::unit::{has_broken, told};
 use crate::user_points::UserPoints;
 use crate::utility::Utility;
 
@@ -107,7 +107,7 @@ pub struct Counted {
     pub(crate) plan: FlightPlan,
     /// The crew alerts.
     pub(crate) crew: Watched,
-    /// The faults that the units report.
+    /// The faults that the units report, but for those that come with the readings.
     pub(crate) faults: Faults,
 }
 
@@ -128,10 +128,12 @@ impl Counted {
             let flown = Flown {
                 courses,
                 is_reckoning: self.plan.is_reckoning(),
-                arrives: arrival::reached(&self.plan, here, self.setup.arrival),
+                arrival: arrival::nearness(&self.plan, here, self.setup.arrival),
+                turns_steeply: turn_ahead::is_steep(&self.plan, &ground.either()),
+                north: self.setup.units.north,
             };
             system.follow([last, now], readings, flown);
-            system.hear(&self.faults);
+            system.hear(&self.faults.and(faults::reported(readings, now)));
         } else {
             *system = SystemMessages::default();
         }
@@ -416,8 +418,8 @@ pub(crate) fn is_silent(readings: &Readings<'_>, now: Time) -> bool {
 
 /// Whether the unit that hears the sensors works: it is there, not silent, and reports no fault of its own.
 pub(crate) fn hears_sensors(readings: &Readings<'_>, now: Time) -> bool {
-    let fault = told(readings.faults, UnitKind::EngineInterface, FIRST.get(), now).fault;
-    is_mute(readings, now) == Some(false) && fault.known() != Some(FaultKind::Hardware)
+    is_mute(readings, now) == Some(false)
+        && !has_broken(readings, UnitKind::EngineInterface, FIRST.get(), now)
 }
 
 /// The volts of the main and the essential bus. A bus tells them itself, but here they come through the

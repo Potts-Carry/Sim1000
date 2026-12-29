@@ -27,7 +27,7 @@ fn pointer(which: Which, name: Option<Name>, to: Option<f64>) -> Option<Pointer>
 
 /// How far each place of the pointers is from the middle, and at what angle from straight up.
 fn places(seen: &[Seen]) -> Vec<(f32, f32)> {
-    let its = seen.iter().filter(|seen| seen.colour == LINES);
+    let its = seen.iter().filter(|seen| seen.colour == BEARING);
     let all = its.flat_map(|seen| match &seen.shape {
         Shape::Line(points, _) => points.clone(),
         other => panic!("{other:?}"),

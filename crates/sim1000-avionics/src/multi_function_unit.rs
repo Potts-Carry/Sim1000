@@ -15,13 +15,15 @@ use crate::data_bar::Sources;
 use crate::deck::{DeckError, Given};
 use crate::direct_to::DirectTo;
 use crate::engine_strip::{Counted, StripPage, is_dark};
+use crate::flight_plan::Navigation;
 use crate::leaning::Leaning;
 use crate::load_frequency::{LoadWindow, Place};
 use crate::multi_function_display::MultiFunctionDisplay;
 use crate::nearest_page;
 use crate::pages::{Group, Title};
 use crate::plan_list::PlanList;
-use crate::plan_work::{ACTIVE_PLAN, PlanWork};
+use crate::plan_view::PlanView;
+use crate::plan_work::{ACTIVATE, ACTIVE_PLAN, PlanOption, PlanWork};
 use crate::setup_page::{self, Moment, Part};
 use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, TOP};
@@ -50,6 +52,9 @@ const USER_POINTS: &str = "User Waypoint Information";
 
 /// The key that asks whether to set the page back.
 const DEFAULTS_KEY: &str = "Defaults";
+
+/// The key that asks whether to fly the leg at the cursor.
+const ACTIVATE_KEY: &str = "ACT Leg";
 
 /// The key that is there and dead without charts.
 const CHARTS_KEY: &str = "Charts";
@@ -80,6 +85,8 @@ pub struct MultiFunctionUnit {
     setup: setup_page::Work,
     /// What it does with the flight plan.
     plan: PlanWork,
+    /// How its page shows the plan.
+    view: PlanView,
     /// The window for a direct course, over whichever page is open.
     direct: DirectTo,
     /// The frequency that the crew has just loaded, and into which field, until the deck takes it.
@@ -104,6 +111,7 @@ impl MultiFunctionUnit {
             nearest: nearest_page::Work::default(),
             setup: setup_page::Work::default(),
             plan: PlanWork::default(),
+            view: PlanView::default(),
             direct: DirectTo::default(),
             loaded: None,
             before_plan: None,
@@ -226,7 +234,9 @@ impl MultiFunctionUnit {
         });
         let names = self.turned.map(|_| self.names()).transpose();
         self.shown.window = names.unwrap_or_default();
-        let row = self.levels.row(|key| self.state(key));
+        let row = self
+            .levels
+            .row(|key| self.state(key, counted.plan.navigation()));
         self.shown.softkeys = row.unwrap_or_default();
         went.and(names.map(|_| ()).map_err(DeckError::from))
             .and(row.map(|_| ()).map_err(DeckError::from))
@@ -254,17 +264,25 @@ impl MultiFunctionUnit {
     fn press(&mut self, slot: u8, now: Time, counted: &mut Counted) -> Result<(), DeckError> {
         self.levels.advance(now)?;
         let before = self.levels.open();
+        let navigation = counted.plan.navigation();
         let mut levels = self.levels;
-        let pressed = levels.press(slot, now, |key| self.state(key));
+        let pressed = levels.press(slot, now, |key| self.state(key, navigation));
         self.levels = levels;
         let Some(key) = pressed? else {
             return Ok(());
         };
         self.nearest.go_to(key.label);
+        self.view.press(key.label);
         match key.label {
             NEXT_CYLINDER => self.leaning.select_next(self.shown.engine.selected),
             ASSISTANCE => self.leaning.turn_assistance(),
             DEFAULTS_KEY => self.setup.ask(),
+            ACTIVATE_KEY => {
+                if let Some(option) = self.activation(counted.plan.navigation()) {
+                    self.shown.menu = None;
+                    self.plan.ask(option);
+                }
+            }
             _ => {}
         }
         if let Some(title) = Part::title_of(key.label) {
@@ -285,8 +303,15 @@ impl MultiFunctionUnit {
         Ok(())
     }
 
-    /// How a key stands.
-    fn state(&self, key: &Key<'_>) -> KeyState {
+    /// What the key for a leg asks: whether to fly the one at the cursor. None where the plan does not allow that.
+    fn activation(&self, navigation: &Navigation) -> Option<PlanOption> {
+        let is_free = self.shown.page == ACTIVE_PLAN && !self.direct.is_open();
+        let spot = self.plan.spot(navigation).filter(|_| is_free);
+        PlanOption::of(ACTIVATE, spot).filter(|option| option.is_available(navigation))
+    }
+
+    /// How a key stands while the plan is flown like this.
+    fn state(&self, key: &Key<'_>, navigation: &Navigation) -> KeyState {
         let assisting = self.leaning.is_assisting();
         match (key.label, key.kind) {
             _ if key.needs.is_some_and(|option| !is_installed(option)) => KeyState::Missing,
@@ -297,6 +322,9 @@ impl MultiFunctionUnit {
             (ASSISTANCE, _) if assisting => KeyState::On,
             (ASSISTANCE | DEFAULTS_KEY, _) => KeyState::Ready,
             (label, _) if self.nearest.offers(label) => KeyState::Ready,
+            (label, _) if self.view.has(label) == Some(true) => KeyState::On,
+            (label, _) if self.view.has(label).is_some() => KeyState::Ready,
+            (ACTIVATE_KEY, _) if self.activation(navigation).is_some() => KeyState::Ready,
             (label, _) if Part::title_of(label) == Some(self.shown.title) => KeyState::On,
             (label, _) if Part::title_of(label).is_some() => KeyState::Ready,
             _ => KeyState::Unavailable,
@@ -361,6 +389,14 @@ impl MultiFunctionUnit {
         self.plan.renew(given.index(&counted.points, &counted.plan));
         let list = || PlanList::now(counted, readings, now, &self.plan);
         self.shown.plan = (self.shown.page == ACTIVE_PLAN).then(list);
+        let sources = Sources {
+            now,
+            readings,
+            counted,
+            engine: &self.shown.engine,
+        };
+        let list = self.shown.plan.as_mut();
+        self.shown.plan_columns = list.and_then(|list| self.view.show(list, &sources));
         let ground = counted.plan.whereabouts(now, readings);
         let direct = &self.direct;
         self.shown.direct = direct.window(&counted.plan, &ground, north, is_dark(now));

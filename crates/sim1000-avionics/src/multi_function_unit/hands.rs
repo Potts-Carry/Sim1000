@@ -81,11 +81,11 @@ impl MultiFunctionUnit {
             self.direct.close();
             return;
         }
-        let leg = self.plan.leg(counted.plan.navigation());
+        let (leg, waypoint) = self.plan.selected(counted.plan.navigation());
         let user = || self.user.point(&counted.points);
         let page = (self.shown.page == USER_POINTS).then(user).flatten();
-        let page = page
-            .map(Waypoint::of_the_crew)
+        let page = waypoint
+            .or_else(|| page.map(Waypoint::of_the_crew))
             .or_else(|| self.waypoints.chosen(&counted.plan, given.database))
             .or_else(|| self.nearest.chosen());
         self.shown.menu = None;

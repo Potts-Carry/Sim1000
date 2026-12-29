@@ -487,7 +487,7 @@ fn the_key_for_meters_shows_the_other_unit_and_takes_it_away() {
         unit.step(now, &Readings::NONE, &mut Counted::default(), act)
             .unwrap();
         (
-            unit.shown().has_other_unit,
+            unit.shown().settings.has_other_unit,
             find(&unit).and_then(|(bar, _)| bar),
         )
     };

@@ -19,15 +19,17 @@ const SETUP: &str = "Aux - System Setup 1/2";
 /// Pages of the multi-function display with keys of their own beside those of the navigation map.
 const NEAREST_AIRPORTS: &str = "NRST - Nearest Airports";
 const NEAREST_VOR: &str = "NRST - Nearest VOR";
+const FLIGHT_PLAN: &str = "FPL - Active Flight Plan";
 
 /// Where a strip of softkeys can be seen.
-const PLACES: [(Display, &str); 6] = [
+const PLACES: [(Display, &str); 7] = [
     (Display::Flight, NORMAL),
     (Display::Flight, REVERSION),
     (Display::MultiFunction, NAVIGATION_MAP),
     (Display::MultiFunction, NEAREST_AIRPORTS),
     (Display::MultiFunction, NEAREST_VOR),
     (Display::MultiFunction, SETUP),
+    (Display::MultiFunction, FLIGHT_PLAN),
 ];
 
 fn all() -> Vec<Key<'static>> {

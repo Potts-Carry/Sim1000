@@ -47,6 +47,8 @@ pub(crate) enum Mood {
     Fails(NavDbError),
     /// It leaves the nearest one out.
     LeavesOut,
+    /// It has what it has, as the installed ones, and does not vouch for having all.
+    IsPartial,
     /// It gives what is near, and fails at the end.
     BreaksOff,
 }
@@ -105,8 +107,9 @@ impl Around {
             far(one).total_cmp(&far(other))
         });
         let mut count = Count::of(most);
-        // As the installed ones say it.
-        count.uncovered();
+        if self.mood.get() == Mood::IsPartial {
+            count.uncovered();
+        }
         for (place, point) in found.into_iter().enumerate() {
             if place == 0 && self.mood.get() == Mood::LeavesOut {
                 count.leave_out();
@@ -117,7 +120,7 @@ impl Around {
         match self.mood.get() {
             Mood::Fails(why) => Err(why),
             Mood::BreaksOff => Err(NavDbError::Unreadable),
-            Mood::Tells | Mood::LeavesOut => Ok(count.found()),
+            Mood::Tells | Mood::LeavesOut | Mood::IsPartial => Ok(count.found()),
         }
     }
 }
@@ -214,6 +217,9 @@ impl NavDb for Around {
         let mut count = Count::of(most);
         if field.is_some_and(|field| field.lacks_one) {
             count.leave_out();
+        }
+        if self.mood.get() == Mood::IsPartial {
+            count.uncovered();
         }
         for (kind, guidance) in field.into_iter().flat_map(|field| &field.procedures) {
             let head = ProcedureHead {
@@ -429,10 +435,13 @@ fn it_is_in_order_at_every_step_and_asks_only_after_some_way() {
 }
 
 /// An empty list never says that there is nothing when the database did not say so.
+///
+/// [2: WPT-108]
 #[test]
 fn why_a_list_is_empty_is_said() {
     for (mood, why) in [
         (Mood::Tells, Nobody::NoneNear),
+        (Mood::IsPartial, Nobody::NoneListed),
         (Mood::LeavesOut, Nobody::Unreadable),
         (Mood::Fails(NavDbError::Unreadable), Nobody::Unreadable),
         (Mood::Fails(NavDbError::Missing), Nobody::Unreadable),
@@ -482,14 +491,4 @@ fn a_database_that_can_be_read_again_tells_the_list() {
     crew.now = Time::START.after(Duration::from_secs(1));
     assert_eq!(crew.at(1.0), ["K01", "K02", "K03"]);
     assert!(!crew.list().may_lack);
-}
-
-#[test]
-fn a_list_around_a_reckoned_place_says_so() {
-    let mut crew = Crew::new(AIRPORTS, around(many(3), Vec::new()));
-    crew.go(Placed::Reckoned(there(0.0)));
-    assert!(crew.list().is_reckoned);
-    assert_eq!(crew.seen(), ["K01", "K02", "K03"]);
-    crew.at(0.0);
-    assert!(!crew.list().is_reckoned);
 }

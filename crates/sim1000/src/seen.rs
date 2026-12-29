@@ -59,6 +59,14 @@ impl State {
     }
 }
 
+/// Whether the screen has this colour for words and signals, and not only a printed figure: a grey, or one of the
+/// pure ones.
+pub(crate) fn is_of_the_screen(colour: Rgba8) -> bool {
+    let parts = [colour.r, colour.g, colour.b];
+    let [least, most] = [parts.iter().min(), parts.iter().max()].map(|part| *part.unwrap());
+    most - least <= 10 || parts.iter().all(|part| matches!(part, 0 | 255))
+}
+
 /// A reading that is there.
 pub(crate) fn is<Q: Quantity>(value: f64) -> Reading<Q> {
     Reading::measured(value, Range::new(value, value).unwrap())

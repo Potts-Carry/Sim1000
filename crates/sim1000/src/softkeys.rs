@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The labels of the softkeys along the lower edge.
 //!
-//! Places, sizes and colours are derived: measured in 02177-03b#fig-5-83, which has the original size, to
+//! Places and sizes are derived: measured in 02177-03b#fig-5-83, which has the original size, to
 //! about half a unit, and the bar that is on in #fig-4-21.
 //!
 //! Not here yet: the word after a label that says which choice is taken.
@@ -10,7 +10,7 @@
 use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Rgba8, Text, pt};
 use sim1000_avionics::softkeys::levels::{Look, Row, Softkey};
 
-use crate::colours::{BLACK, GREEN, IDLE, WHITE};
+use crate::colours::{BLACK, IDLE, KEY_ON, WHITE};
 use crate::screen::SCREEN;
 
 /// The whole strip.
@@ -19,7 +19,8 @@ pub(super) const FIELD: Rect = Rect::new(0.0, 737.5, SCREEN.w, SCREEN.h - 737.5)
 const FIRST: f32 = 2.0;
 const KEYS: u8 = 12;
 const PITCH: f32 = 85.1;
-/// The gap between two keys, the radius of the upper corners, and how far down a key is shaded.
+/// The gap between two keys, the radius of the upper corners, and how far down a key that is on is shaded. One that
+/// is not is shaded to its foot.
 const BETWEEN: f32 = 1.6;
 const ROUND: f32 = 4.0;
 const SHADED: f32 = 9.0;
@@ -30,13 +31,13 @@ const ROOM: f32 = 78.0;
 const BAR: [f32; 2] = [32.0, 4.2];
 const LABEL: Text = Text::new(FaceId::Regular, 12.0, WHITE);
 
-const EDGE: Rgba8 = Rgba8::rgb(125, 129, 132);
-const KEY: [Rgba8; 2] = [Rgba8::rgb(66, 70, 73), Rgba8::rgb(40, 44, 47)];
-const MARKED: [Rgba8; 2] = [Rgba8::rgb(255, 255, 255), Rgba8::rgb(210, 235, 243)];
-const OFF: Rgba8 = Rgba8::rgb(108, 112, 115);
-/// The grounds of a warning and of a caution, which are not shaded, measured in 02177-03b#fig-a-3.
-const WARNING: Rgba8 = Rgba8::rgb(239, 62, 34);
-const CAUTION: Rgba8 = Rgba8::rgb(237, 220, 53);
+const EDGE: Rgba8 = Rgba8::rgb(123, 123, 123);
+const KEY: [Rgba8; 2] = [Rgba8::rgb(70, 70, 70), Rgba8::rgb(0, 0, 0)];
+const MARKED: [Rgba8; 2] = [Rgba8::rgb(252, 253, 255), Rgba8::rgb(213, 242, 249)];
+const OFF: Rgba8 = Rgba8::rgb(108, 109, 109);
+/// The grounds of a warning and of a caution, which are not shaded: 02177-03b#fig-a-3.
+pub(crate) const WARNING: Rgba8 = Rgba8::rgb(255, 0, 0);
+pub(crate) const CAUTION: Rgba8 = Rgba8::rgb(255, 255, 0);
 
 /// Draws every key. A slot without one is a blank key.
 pub(super) fn draw(canvas: &mut Canvas<'_>, row: &Row) {
@@ -76,8 +77,12 @@ fn ground(canvas: &mut Canvas<'_>, place: Rect, look: Look) {
     let whole = Rect::new(place.x, place.y, place.w, place.h + 2.0 * ROUND);
     canvas.clipped(place, |canvas| {
         canvas.rounded(whole, ROUND, Some(low), None);
-        let shaded = Rect::new(place.x + 1.0, place.y + ROUND, place.w - 2.0, SHADED);
-        canvas.shade(shaded, top, low);
+        let within = |high| Rect::new(place.x + 1.0, place.y + ROUND, place.w - 2.0, high);
+        if matches!(look, Look::Plain | Look::Subdued) {
+            canvas.gloss(within(place.h - ROUND), top, low);
+        } else {
+            canvas.shade(within(SHADED), top, low);
+        }
         canvas.rounded(whole, ROUND, None, Some((1.0, EDGE)));
     });
 }
@@ -94,7 +99,7 @@ fn label(canvas: &mut Canvas<'_>, place: Rect, key: &Softkey) {
     if let Some(on) = key.bar {
         let [width, height] = BAR;
         let bar = Rect::new(x - width / 2.0, SCREEN.h - height, width, height);
-        canvas.fill(bar, if on { GREEN } else { OFF });
+        canvas.fill(bar, if on { KEY_ON } else { OFF });
     }
 }
 

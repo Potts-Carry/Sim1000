@@ -30,7 +30,7 @@ use sim1000_avionics::setup::North;
 
 use super::{NOSE, Scales};
 use crate::FaceError;
-use crate::colours::{BLACK, BOX as BOX_GROUND, CARD, CYAN, LOST, MAGENTA, POINTER, WHITE};
+use crate::colours::{BLACK, CARD, CYAN, LOST, MAGENTA, POINTER, SIGN, WHITE};
 use crate::{direction, placed};
 
 /// The middle of the card, under the nose.
@@ -251,7 +251,7 @@ fn bug(canvas: &mut Canvas<'_>, angle: f32) {
 
 /// The box with the selected heading, which is there also without a heading.
 fn selected(canvas: &mut Canvas<'_>, degrees: Option<u16>, north: North) {
-    canvas.rounded(SELECTED, 5.0, Some(BOX_GROUND), None);
+    canvas.rounded(SELECTED, 5.0, Some(SIGN), None);
     let y = SELECTED.centre().y;
     canvas.text(pt(SELECTED.x + 2.0, y), HDG, "HDG");
     let right = pt(SELECTED.right() - 2.0, y - 1.0);

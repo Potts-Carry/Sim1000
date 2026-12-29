@@ -35,8 +35,8 @@ const PITCH: f32 = 20.0;
 const HEAD: f32 = 18.5;
 
 const NAME: Text = Text::new(FaceId::Regular, 11.5, IDLE).left();
-const GROUND: Rgba8 = Rgba8::rgb(38, 42, 45);
-const EDGE: Rgba8 = Rgba8::rgb(98, 102, 105);
+const GROUND: Rgba8 = Rgba8::rgb(0, 0, 0);
+const EDGE: Rgba8 = Rgba8::rgb(95, 95, 95);
 
 /// The whole window with these names.
 pub(super) fn field(names: &PageNames) -> Rect {

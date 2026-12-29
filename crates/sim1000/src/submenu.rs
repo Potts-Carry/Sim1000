@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The small window with the lists of waypoints, alike on both displays.
 //!
-//! Its places, sizes and colours are derived: measured in 02177-03b#fig-5-48, which has as many pixels as the
+//! Its places and sizes are derived: measured in 02177-03b#fig-5-48, which has as many pixels as the
 //! window has units. Where it stands over the window of the waypoint is assumed, and so are the words for a list
 //! that is empty or lacks something.
 
@@ -11,23 +11,23 @@ use sim1000_avionics::nearest::Nobody;
 use sim1000_avionics::submenu::{LINES, List, Submenu};
 
 use crate::colours::{BLACK, CYAN, WHITE};
-use crate::nearest_words::INCOMPLETE;
+use crate::nearest_words::{INCOMPLETE, NONE_LISTED};
 use crate::scroll_bar::{self, Bar};
 
 /// How wide and how high it is.
 pub(crate) const SIZE: [f32; 2] = [180.0, 167.0];
 
 const EDGE_WIDTH: f32 = 4.0;
-pub(crate) const EDGE: Rgba8 = Rgba8::rgb(183, 188, 191);
-pub(crate) const GROUND: Rgba8 = Rgba8::rgb(38, 42, 43);
+pub(crate) const EDGE: Rgba8 = Rgba8::rgb(192, 192, 192);
+pub(crate) const GROUND: Rgba8 = Rgba8::rgb(0, 0, 0);
 /// The middle of the name of the list, how high its ground is, and the line below.
 const TITLE: f32 = 28.0;
 const TITLE_HIGH: f32 = 24.0;
 const RULE: f32 = 44.0;
 /// The triangles beside it, for the list before and the one behind: how far from its ground, how wide and how high.
 const TRIANGLE: [f32; 3] = [4.0, 7.0, 13.0];
-const ANOTHER: Rgba8 = Rgba8::rgb(122, 194, 87);
-const NO_OTHER: Rgba8 = Rgba8::rgb(90, 94, 95);
+const ANOTHER: Rgba8 = Rgba8::rgb(0, 255, 0);
+const NO_OTHER: Rgba8 = Rgba8::rgb(78, 78, 78);
 /// The left end of the lines, their room, the middle of the first and from one to the next.
 const LEFT: f32 = 15.0;
 const WIDE: f32 = 140.0;
@@ -115,6 +115,7 @@ fn title(canvas: &mut Canvas<'_>, middle: Point, lists: &Submenu) {
 const fn nobody(why: Nobody) -> [&'static str; 2] {
     match why {
         Nobody::NoneNear => ["None Within 200nm", ""],
+        Nobody::NoneListed => [NONE_LISTED, ""],
         Nobody::NoPosition => ["NO GPS POSITION", ""],
         Nobody::Unreadable => ["Navigation database", "cannot be read."],
     }

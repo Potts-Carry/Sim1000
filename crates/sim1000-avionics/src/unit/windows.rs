@@ -22,9 +22,6 @@ impl FlightUnit {
             self.levels.touch(given.now);
             return;
         }
-        if matches!(act, Act::FlightPlan | Act::DirectTo) {
-            self.transponder.release_knob();
-        }
         if act == Act::DirectTo {
             self.turn_direct(given, counted);
             return;
@@ -67,6 +64,7 @@ impl FlightUnit {
                 let opens = !self.plan.has_cursor() && !self.shown.is_unusual;
                 self.close_windows();
                 if opens {
+                    self.transponder.release_knob();
                     self.plan.open();
                 }
             }
@@ -82,11 +80,12 @@ impl FlightUnit {
     /// as with the flight plan.
     fn turn_direct(&mut self, given: Given<'_>, counted: &Counted) {
         let opens = !self.direct.is_open() && !self.shown.is_unusual;
-        let leg = self.plan.leg(counted.plan.navigation());
+        let (leg, waypoint) = self.plan.selected(counted.plan.navigation());
         let database = given.database;
-        let near = self.nearest.chosen(database);
+        let near = waypoint.or_else(|| self.nearest.chosen(database));
         self.close_windows();
         if opens {
+            self.transponder.release_knob();
             self.direct.open(leg, near, &counted.plan, database);
         }
     }

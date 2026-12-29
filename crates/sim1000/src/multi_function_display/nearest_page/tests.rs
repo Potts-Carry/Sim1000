@@ -15,8 +15,8 @@ use sim1000_avionics::nearest_page::{ApproachList, LINES as MOST, ShownApproach}
 use sim1000_avionics::waypoint_page::{AirportFacts, Service, ShownFrequency, ShownRunway};
 
 use super::*;
+use crate::colours::ORANGE;
 use crate::multi_function_display::named_box::tests::boxes;
-use crate::multi_function_display::user_page::ORANGE;
 use crate::seen::{At, Seen, Shape, areas, right, texts};
 use crate::waypoint_sign::PURPLE;
 
@@ -385,6 +385,7 @@ fn each_page_has_its_boxes() {
 fn an_empty_list_says_why() {
     for (why, words_of_it) in [
         (Nobody::NoneNear, "None Within 200nm"),
+        (Nobody::NoneListed, "None in Database"),
         (Nobody::NoPosition, "NO GPS POSITION"),
         (Nobody::Unreadable, UNREADABLE),
     ] {

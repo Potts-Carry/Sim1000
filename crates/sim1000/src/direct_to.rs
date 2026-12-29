@@ -19,8 +19,8 @@ pub(crate) mod tests;
 pub(crate) const TITLE: &str = "Direct To";
 
 /// The edge of a button and its ground, as the timer of the references has them.
-const EDGE: Rgba8 = Rgba8::rgb(110, 140, 155);
-const GROUND: Rgba8 = Rgba8::rgb(43, 48, 49);
+const EDGE: Rgba8 = Rgba8::rgb(114, 138, 150);
+const GROUND: Rgba8 = Rgba8::rgb(0, 0, 0);
 
 /// Where a display has what is in the window.
 #[derive(Debug, Clone, Copy)]

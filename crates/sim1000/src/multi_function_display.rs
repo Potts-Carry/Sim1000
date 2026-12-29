@@ -94,9 +94,15 @@ fn page(
         })?;
     }
     if let Some(plan) = &shown.plan {
-        add(&mut scenes, buffers, flight_plan::FIELD, |canvas| {
-            flight_plan::draw(canvas, plan, units.north);
-        })?;
+        let columns = shown.plan_columns.as_ref();
+        add(
+            &mut scenes,
+            buffers,
+            flight_plan::field(columns),
+            |canvas| {
+                flight_plan::draw(canvas, plan, columns, units);
+            },
+        )?;
     }
     if let Some(page) = &shown.user {
         add(&mut scenes, buffers, user_page::FIELD, |canvas| {

@@ -16,6 +16,7 @@ use crate::flight_plan::reckoned::Whereabouts;
 use crate::flight_plan::{FlightPlan, Navigation};
 use crate::integrity::Integrity;
 use crate::setup::North;
+use crate::turn_ahead::Announced;
 
 /// What is flown now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,10 +62,14 @@ pub struct NavigationStatus {
     pub leg: Option<Leg>,
     /// What stands in the place of the leg while the flight comes to its end.
     pub arrival: Option<Arrival>,
+    /// What stands in the place of both while the next leg is seconds ahead.
+    pub announced: Option<Announced>,
     /// The way to its end.
     pub ahead: Placed<Ahead>,
     /// What there is to say of the position from the satellites, beside the compass.
     pub integrity: Integrity,
+    /// The sign that the aircraft is too low for the final fix ahead is there.
+    pub is_low: bool,
 }
 
 impl NavigationStatus {

@@ -126,14 +126,14 @@ fn without_a_final_fix_the_scale_narrows_on_behind_its_end() {
     }
 }
 
-/// The scale is as narrow at the threshold as with a final fix. The approach begins later, and so it narrows by a
-/// mile for each mile first.
+/// The approach begins as far before the threshold as with a final fix there, however far behind it the missed
+/// approach point lies.
 ///
 /// [2: PFD-290 limit]
 #[test]
 fn without_a_final_fix_the_scale_is_narrow_at_the_threshold_before_its_end() {
     let toward = |before: f64| HALF[1] + (1.0 - HALF[1]) * before / 2.0;
-    for end_nm in [5.0, 5.3, 6.0] {
+    for end_nm in [5.0, 5.3, 6.0, 7.5] {
         let points = [
             ("BEGIN", -9.0, FixRole::Initial),
             ("MISSED", end_nm, FixRole::MissedApproachPoint),
@@ -141,10 +141,8 @@ fn without_a_final_fix_the_scale_is_narrow_at_the_threshold_before_its_end() {
         for point in [Ok(Some(path_to(5.0))), Ok(None)] {
             let mut flown = Approaching::over(&points, to_36(ApproachGuidance::Lnav), 5.0);
             flown.database.0 = point;
-            let begins = end_nm - 2.0;
-            flown.assert_scale(begins - 0.01, Phase::Terminal, 1.0);
-            flown.assert_scale(begins + 0.01, LNAV, toward(6.99 - end_nm).max(0.98));
-            for before in [0.1, 0.05] {
+            flown.assert_scale(2.99, Phase::Terminal, 1.0);
+            for before in [1.99, 1.0, 0.1, 0.05] {
                 flown.assert_scale(5.0 - before, LNAV, toward(before));
             }
             for behind_it in [0.0, 0.1, 0.9] {

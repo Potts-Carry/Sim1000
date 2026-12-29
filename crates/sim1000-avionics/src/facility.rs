@@ -85,11 +85,11 @@ impl Watch {
     }
 }
 
-/// The nearest airport with this frequency.
+/// The nearest airport with this frequency. Where the database has left one out, that could be a nearer one.
 fn nearest(khz: u32, at: LatLon, database: &dyn NavDb) -> Result<Option<Facility>, NavDbError> {
     let mut first: Option<Facility> = None;
     let mut failed = Ok(true);
-    database.airports_within(at, NEAR_NM, usize::MAX, &mut |point| {
+    let searched = database.airports_within(at, NEAR_NM, usize::MAX, &mut |point| {
         let mut service = None;
         failed = database.airport(&point.ident, &mut |airport| service = on(airport, khz));
         if failed.is_err() {
@@ -111,7 +111,7 @@ fn nearest(khz: u32, at: LatLon, database: &dyn NavDb) -> Result<Option<Facility
         }
         ControlFlow::Continue(())
     })?;
-    failed.map(|_| first)
+    failed.map(|_| first.filter(|_| searched.left_out == 0))
 }
 
 /// What the airport has on this frequency. A landing aid is not talked to.

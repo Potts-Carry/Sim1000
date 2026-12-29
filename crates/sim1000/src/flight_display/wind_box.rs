@@ -10,12 +10,11 @@ use sim_glass::{Align, Canvas, FaceId, LayerId, Point, Rect, Rgba8, Text, pt};
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::wind_box::{Form, Wind};
 
-use crate::colours::WHITE;
+use crate::colours::{SIGN, WHITE};
 use crate::{direction, placed};
 
 pub(super) const FIELD: Rect = Rect::new(243.0, 455.3, 88.0, 56.0);
 const ROUND: f32 = 5.0;
-const GROUND: Rgba8 = Rgba8::rgb(55, 57, 55);
 /// Below this speed, which is written as zero, there is no direction. Basis: assumed.
 const CALM_KT: f64 = 0.5;
 /// The arrow: half its length, half its thickness, and the length and half the width of its head.
@@ -39,7 +38,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
         return;
     };
     canvas.layer(LayerId::Annunciation);
-    canvas.rounded(FIELD, ROUND, Some(GROUND), None);
+    canvas.rounded(FIELD, ROUND, Some(SIGN), None);
     let Some(wind) = its.wind else {
         canvas.text(at(44.0, 18.0), SMALLER, "NO WIND");
         canvas.text(at(44.0, 37.3), SMALLER, "DATA");

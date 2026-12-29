@@ -12,7 +12,9 @@ use sim1000_avionics::temperatures::Temperatures;
 
 use super::*;
 use crate::colours::CYAN;
-use crate::seen::{Seen, Shape, answering, attitude, is, lines, near, seen, tuned, words};
+use crate::seen::{
+    Seen, Shape, answering, attitude, is, is_of_the_screen, lines, near, seen, tuned, words,
+};
 
 mod metric;
 
@@ -192,4 +194,34 @@ fn what_is_cleared_away_is_not_crossed_out_either() {
     };
     // The true airspeed, the transponder and two temperatures, with two lines each.
     assert_eq!(crosses(false) - crosses(true), 8);
+}
+
+/// [2: PFD-296]
+#[test]
+fn words_and_figures_have_the_pure_colours_of_the_screen() {
+    for one in full(false) {
+        let is_word = matches!(one.shape, Shape::Text(..));
+        assert!(!is_word || is_of_the_screen(one.colour), "{one:?}");
+    }
+    use crate::colours as its;
+    let signals = [
+        its::YELLOW,
+        its::AMBER,
+        its::MAGENTA,
+        its::CYAN,
+        its::GREEN,
+        its::GAUGE_AMBER,
+        its::GAUGE_RED,
+        its::RANGE_RED,
+        its::RANGE_AMBER,
+        its::CHEVRON,
+        its::POINTER,
+        crate::softkeys::WARNING,
+        crate::softkeys::CAUTION,
+    ];
+    assert!(signals.into_iter().all(is_of_the_screen));
+    // The bands of normal flight and the bar of a softkey that is on are green, and darker than the pure one.
+    for green in [its::GAUGE_GREEN, its::RANGE_GREEN, its::KEY_ON] {
+        assert!(!is_of_the_screen(green) && green.g > 100 && green.r.max(green.b) < green.g / 2);
+    }
 }

@@ -8,19 +8,55 @@
 
 use avionics_scales::rolling::Counter;
 use avionics_scales::scales::Mark;
-use glass_instruments::Window;
+use glass_instruments::{Outer, Window, plate};
 use sim_glass::{Canvas, FaceId, Point, Rect, Rgba8, Text, pt};
 use sim1000_avionics::scales::Scale;
 
 use super::{NOSE, Scales};
 use crate::FaceError;
-use crate::colours::{LOST, WHITE};
+use crate::colours::{BLACK, LOST, WHITE};
 
 /// The upper edge of both tapes and their height.
 pub(super) const TOP: f32 = 115.0;
 pub(super) const HEIGHT: f32 = 340.0;
+/// The ground of a strip is painted in slices of this height. The two at its upper edge are one, which has the
+/// corner.
+const SLICE: f32 = 10.0;
+/// To which part of its value the ground darkens the picture beside the pointer, and how much less is left with
+/// every unit away from there.
+const LEAVES: [f32; 2] = [0.80, 0.0013];
+/// So much light goes with a value: the canvas mixes light.
+const LIGHT: f32 = 2.2;
 /// Width of a tick.
 const TICK: f32 = 2.0;
+
+/// Paints the ground of a strip, which lets the most of the picture through beside the pointer. With a `round`
+/// corner that is the upper one at the left.
+pub(super) fn ground(canvas: &mut Canvas<'_>, field: Rect, round: Option<f32>) {
+    let paint = |part: Rect| {
+        let [beside, less] = LEAVES;
+        let left = beside - less * (part.centre().y - NOSE.y).abs();
+        let hides = 255.0 * (1.0 - left.powf(LIGHT));
+        Rgba8 {
+            a: hides as u8,
+            ..BLACK
+        }
+    };
+    let first = Rect::new(field.x, field.y, field.w, 2.0 * SLICE);
+    match round {
+        Some(round) => {
+            let corners = plate(first, Outer::Left, round, [true, false]);
+            canvas.polygon(&corners, paint(first));
+        }
+        None => canvas.fill(first, paint(first)),
+    }
+    let mut y = first.bottom();
+    while y < field.bottom() {
+        let part = Rect::new(field.x, y, field.w, SLICE);
+        canvas.fill(part, paint(part));
+        y += SLICE;
+    }
+}
 
 /// A strip whose marks move past the pointer, greater values from above.
 pub(super) struct Tape {

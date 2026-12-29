@@ -6,7 +6,7 @@ use avionics_base::readings::{Readings, UnitKind};
 use avionics_base::time::Time;
 
 use super::FlightUnit;
-use super::readout::{altitude, first, marker, true_airspeed};
+use super::readout::{altitude, attitude, first, marker, nose, true_airspeed};
 use crate::dead_reckoning::Placed;
 use crate::engine_strip::is_dark;
 use crate::flight_plan::FlightPlan;
@@ -27,7 +27,7 @@ impl FlightUnit {
         setup: &Setup,
     ) {
         let shown = &mut self.shown;
-        shown.attitude = first(readings.attitude, UnitKind::Attitude, now);
+        shown.attitude = attitude(readings, now);
         shown.is_unusual = unusual_attitude::is_unusual(&shown.attitude, shown.is_unusual);
         let air = first(readings.air, UnitKind::AirData, now);
         shown.airspeed = air.airspeed;
@@ -73,7 +73,7 @@ impl FlightUnit {
         let east = ground.either().east;
         let ground = ground.map(|ground| ground.seen_from(north));
         // The compass, the selected heading and the courses of the radios go by magnetic north themselves.
-        let nose = first(readings.heading, UnitKind::Attitude, now).magnetic;
+        let nose = nose(readings, now).magnetic;
         shown.heading = north.measured(nose, east);
         shown.selected_heading = north.whole(self.heading.degrees(), east.valid());
         shown.track = ground.map(|ground| ground.track_shown());

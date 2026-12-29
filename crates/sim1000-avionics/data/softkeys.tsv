@@ -1,6 +1,7 @@
 # The softkeys, one on a line: every level of the flight display, and of the multi-function display
-# those of the navigation map page, of two pages with the nearest waypoints, those of the pages for the setup and
-# the two of every page. A slot without a line is blank.
+# those of the navigation map page, of that with the active flight plan, of two with the nearest waypoints, those of
+# the pages for the setup and the two of every page. That with the sign of the direct-to beside `VNV` in slot 8 of the
+# flight plan is not there yet. A slot without a line is blank.
 # rows: the requirements that name the key, its own first. display, page, level: where the key is; `-`
 # stands for any. The pages of the flight display are Normal and Reversion, in which either display
 # shows it with the engine strip; those of the multi-function display have the group and the name of
@@ -171,3 +172,16 @@ WPT-046 WPT-111	MFD	NRST - Nearest Airports	Top	8	APR	do	-	-	-	-
 WPT-046 WPT-111	MFD	NRST - Nearest Airports	Top	10	LD APR	do	-	-	-	-
 WPT-083 WPT-112 CNS-086	MFD	NRST - Nearest VOR	Top	5	VOR	do	-	-	-	-
 WPT-073 WPT-112 CNS-084 CNS-086	MFD	NRST - Nearest VOR	Top	6	FREQ	do	-	-	-	-
+FPL-230	MFD	FPL - Active Flight Plan	Top	3	Map Opt	do	-	-	-	-
+FPL-230	MFD	FPL - Active Flight Plan	Top	4	New WPT	do	-	-	-	-
+FPL-230 FPL-062 SYS-291	MFD	FPL - Active Flight Plan	Top	5	View	level	View	-	-	-
+FPL-230 VNV-049	MFD	FPL - Active Flight Plan	Top	6	VNV Prof	do	-	-	-	-
+FPL-230 VNV-037	MFD	FPL - Active Flight Plan	Top	7	ENBL VNV	do	-	-	-	-
+FPL-230 FPL-131	MFD	FPL - Active Flight Plan	Top	9	ATK OFS	do	-	-	-	-
+FPL-230 FPL-124 ADD-294	MFD	FPL - Active Flight Plan	Top	10	ACT Leg	do	-	-	-	-
+FPL-230 FPL-064	MFD	FPL - Active Flight Plan	Top	11	Charts	switch	-	-	bar	-
+FPL-062 FPL-230	MFD	FPL - Active Flight Plan	View	5	Wide	switch	-	-	bar	-
+FPL-062 FPL-230	MFD	FPL - Active Flight Plan	View	6	Narrow	switch	-	-	bar	-
+FPL-062 FPL-230	MFD	FPL - Active Flight Plan	View	8	Leg-Leg	switch	-	-	bar	-
+FPL-062 FPL-230	MFD	FPL - Active Flight Plan	View	9	CUM	switch	-	-	bar	-
+FPL-062 FPL-230	MFD	FPL - Active Flight Plan	View	11	Back	level	Top	-	-	-

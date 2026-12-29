@@ -65,7 +65,7 @@ fn name(name: &str) -> Ident {
 }
 
 /// What both displays show, each with this window over an empty plan.
-fn both(window: PlanWindow) -> [Vec<Seen>; 2] {
+pub(crate) fn both(window: PlanWindow) -> [Vec<Seen>; 2] {
     let flight = FlightDisplay {
         window: Some(Window::Plan(none(window))),
         ..FlightDisplay::default()

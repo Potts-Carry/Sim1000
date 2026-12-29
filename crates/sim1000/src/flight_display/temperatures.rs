@@ -17,7 +17,7 @@ const OUTSIDE: Rect = Rect::new(0.0, 687.5, 99.0, 47.5);
 const STANDARD: Rect = Rect::new(100.0, 687.5, 99.0, 47.5);
 /// Both of them.
 pub(super) const FIELD: Rect = Rect::new(0.0, 687.5, 200.0, 47.5);
-const RULE: Rgba8 = Rgba8::rgb(58, 66, 68);
+const RULE: Rgba8 = Rgba8::rgb(44, 49, 53);
 /// The room of the figures and the unit, which is crossed out for a missing value, from the upper left corner of
 /// the field.
 const ROOM: Rect = Rect::new(38.7, 30.0, 50.6, 15.0);

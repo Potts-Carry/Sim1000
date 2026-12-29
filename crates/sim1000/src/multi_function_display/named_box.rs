@@ -10,9 +10,9 @@ use sim_glass::{Canvas, FaceId, Rect, Rgba8, Text, pt};
 use crate::colours::WHITE;
 
 /// The ground of a page, that of a box on it, and the edge of the box.
-pub(super) const GROUND: Rgba8 = Rgba8::rgb(54, 58, 60);
-pub(super) const BOX_GROUND: Rgba8 = Rgba8::rgb(38, 42, 45);
-pub(super) const EDGE: Rgba8 = Rgba8::rgb(110, 124, 132);
+pub(super) const GROUND: Rgba8 = Rgba8::rgb(32, 32, 32);
+pub(super) const BOX_GROUND: Rgba8 = Rgba8::rgb(0, 0, 0);
+pub(super) const EDGE: Rgba8 = Rgba8::rgb(114, 128, 140);
 
 /// How a box looks: the letters of its name, what is around it, and its edge.
 #[derive(Debug, Clone, Copy)]

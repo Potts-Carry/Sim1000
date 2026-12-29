@@ -55,10 +55,27 @@ impl End {
     }
 }
 
-/// The waypoint at the end of the flight, once it is as near as the crew has set in this `alert`.
-pub(crate) fn reached(plan: &FlightPlan, here: Here, alert: ArrivalAlert) -> Option<Ident> {
-    let end = End::of(plan, here).filter(|_| alert.is_on)?;
-    (end.nm <= alert.distance_nm()).then_some(end.ident)
+/// How the flight stands to the distance that the crew has set for its end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Nearness {
+    /// The aircraft is farther away, or there is no end, or the crew wants no alert.
+    Far,
+    /// Nobody knows where the aircraft is.
+    Unknown,
+    /// The waypoint at the end is as near as that.
+    Reached(Ident),
+}
+
+/// How near the end of the flight is for this `alert`.
+pub(crate) fn nearness(plan: &FlightPlan, here: Here, alert: ArrivalAlert) -> Nearness {
+    if !alert.is_on || plan.navigation().active().is_none() {
+        return Nearness::Far;
+    }
+    if here.at.is_none() {
+        return Nearness::Unknown;
+    }
+    let end = End::of(plan, here).filter(|end| end.nm <= alert.distance_nm());
+    end.map_or(Nearness::Far, |end| Nearness::Reached(end.ident))
 }
 
 impl Counted {

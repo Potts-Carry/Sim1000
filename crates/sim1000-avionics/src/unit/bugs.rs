@@ -2,16 +2,16 @@
 // Copyright (C) 2026 Fang Luo
 //! What the crew selects for the bugs of the compass and of the altitude tape.
 
-use avionics_base::readings::{Bearing, Readings, UnitKind};
+use avionics_base::readings::{Bearing, Readings};
 use avionics_base::time::Time;
 use avionics_systems::selected::SelectedHeading;
 
-use super::{FlightUnit, first};
+use super::{FlightUnit, nose};
 
 impl FlightUnit {
     /// Makes the present heading the selected one. Without a heading that stays as it is.
     pub(super) fn take_heading(&mut self, now: Time, readings: &Readings<'_>) {
-        let heading = first(readings.heading, UnitKind::Attitude, now).magnetic;
+        let heading = nose(readings, now).magnetic;
         let present = heading.valid().and_then(SelectedHeading::next_to);
         self.heading = present.unwrap_or(self.heading);
     }

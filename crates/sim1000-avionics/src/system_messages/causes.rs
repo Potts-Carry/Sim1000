@@ -5,7 +5,6 @@
 use core::time::Duration;
 
 use avionics_base::earth::{LatLon, wrap_180};
-use avionics_base::memory::Ident;
 use avionics_base::readings::{
     AirData, Attitude, Failure, Heading, NavSignal, Position, Reading, Readings, State,
     Transponder, UnitKind,
@@ -13,13 +12,15 @@ use avionics_base::readings::{
 use avionics_base::time::Time;
 
 use super::{About, Localizer, SystemMessages};
+use crate::arrival::Nearness;
 use crate::engine_strip::is_silent as interface_is_silent;
 use crate::integrity;
 use crate::messages::Notice;
 use crate::navigation_source::{heard, radio};
 use crate::radios::Which;
 use crate::reach;
-use crate::unit::{once_round, told, true_airspeed};
+use crate::setup::North;
+use crate::unit::{attitude, nose, once_round, told, true_airspeed};
 
 /// A cause that lasts no longer makes no message: a unit that falls silent has no value first and has failed
 /// two seconds later. Basis: assumed, requirement ANN-343.
@@ -85,8 +86,12 @@ pub(crate) struct Flown {
     pub(crate) courses: Option<[u16; 2]>,
     /// Whether the place is reckoned, because no satellites tell it.
     pub(crate) is_reckoning: bool,
-    /// The end of the flight, once it is as near as the crew has set.
-    pub(crate) arrives: Option<Ident>,
+    /// How near the end of the flight is.
+    pub(crate) arrival: Nearness,
+    /// Whether a steep turn is seconds ahead.
+    pub(crate) turns_steeply: bool,
+    /// From which north the directions count.
+    pub(crate) north: North,
 }
 
 /// What the units say at one moment.
@@ -100,20 +105,28 @@ struct Heard<'a> {
     position: Position,
     transponder: Transponder,
     flown: Flown,
+    /// Whether the directions have counted from magnetic north since the power came.
+    was_magnetic: bool,
 }
 
 impl<'a> Heard<'a> {
-    fn new(now: Time, readings: &'a Readings<'a>, known: Known, flown: Flown) -> Self {
+    fn new(
+        now: Time,
+        readings: &'a Readings<'a>,
+        known: Known,
+        (flown, was_magnetic): (Flown, bool),
+    ) -> Self {
         Self {
             now,
             readings,
             known,
-            attitude: told(readings.attitude, UnitKind::Attitude, 1, now),
-            heading: told(readings.heading, UnitKind::Attitude, 1, now),
+            attitude: attitude(readings, now),
+            heading: nose(readings, now),
             air: told(readings.air, UnitKind::AirData, 1, now),
             position: told(readings.position, UnitKind::SatelliteReceiver, 1, now),
             transponder: told(readings.transponders, UnitKind::Transponder, 1, now),
             flown,
+            was_magnetic,
         }
     }
 
@@ -237,7 +250,9 @@ impl<'a> Heard<'a> {
             About::NoPositionSent => is_on(self.transponder.is_on) && self.has_no_position(),
             About::TransponderTests => is_on(self.transponder.testing),
             About::PathFailed => self.has_silent_unit(),
-            About::Arrival => self.flown.arrives.is_some(),
+            About::NotMagnetic => !self.was_magnetic,
+            About::SteepTurn => self.flown.turns_steeply,
+            About::Arrival => matches!(self.flown.arrival, Nearness::Reached(_)),
         }
     }
 }
@@ -260,19 +275,27 @@ impl SystemMessages {
     /// Goes on from the instant `last` to `now`, with what the deck knows itself.
     pub(crate) fn follow(&mut self, [last, now]: [Time; 2], readings: &Readings<'_>, flown: Flown) {
         let passed = now.since(last).unwrap_or_default();
-        let heard = Heard::new(now, readings, self.known, flown);
+        // What the crew chooses itself needs no message.
+        self.was_magnetic |= flown.north == North::Magnetic;
+        let heard = Heard::new(now, readings, self.known, (flown, self.was_magnetic));
+        let arrives = match flown.arrival {
+            Nearness::Reached(ident) => Some(ident),
+            Nearness::Far | Nearness::Unknown => None,
+        };
         // The end of another flight is reached anew.
-        let is_another = flown.arrives.is_some() && self.arrived != flown.arrives;
-        self.arrived = flown.arrives.or(self.arrived);
+        let is_another = arrives.is_some() && self.arrived != arrives;
+        self.arrived = arrives.or(self.arrived);
         let [first, second] = &mut self.localizers;
         let entries = self.held.iter_mut().zip(&mut self.notices);
         for (about, (held, notice)) in About::ALL.into_iter().zip(entries) {
             let after = match about {
                 About::KeyStuck(_) => TALKS,
-                About::Arrival => Duration::ZERO,
+                About::SteepTurn | About::Arrival => Duration::ZERO,
                 _ => SETTLED,
             };
-            let holds = heard.holds(about);
+            // A position that is lost for a while is no reason to say again that the end is reached.
+            let is_open = about == About::Arrival && flown.arrival == Nearness::Unknown;
+            let holds = heard.holds(about) || (is_open && held.is_some());
             let has_held = |held: Option<Duration>| held.is_some_and(|held| held >= after);
             *held = held.filter(|_| about != About::Arrival || !is_another);
             let had_come = has_held(*held);

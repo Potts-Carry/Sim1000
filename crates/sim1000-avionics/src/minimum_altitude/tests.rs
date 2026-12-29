@@ -383,3 +383,24 @@ fn a_minimum_that_is_switched_on_low_down_is_told() {
     minimum.choose(1);
     assert_eq!(stage(&mut minimum, 1_250.0), Some(Stage::Near));
 }
+
+/// The aircraft did not come down to it. The next time it does the voice speaks.
+///
+/// [2: PFD-268]
+#[test]
+fn the_voice_is_silent_about_a_minimum_that_is_switched_on_below_it() {
+    let mut minimum = seen(&[(3_000.0, Stage::Set)]);
+    let speaks = |minimum: &mut Minimum, altitude| {
+        minimum.step(Some(altitude), false, None);
+        minimum.speaks()
+    };
+    minimum.choose(-1);
+    for altitude in [3_000.0, 1_000.0] {
+        assert!(!speaks(&mut minimum, altitude));
+    }
+    minimum.choose(1);
+    assert!(!speaks(&mut minimum, 1_000.0));
+    assert_eq!(minimum.shown().unwrap().stage, Stage::Reached);
+    assert!(!speaks(&mut minimum, 1_400.0));
+    assert!(speaks(&mut minimum, 1_100.0));
+}

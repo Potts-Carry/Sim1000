@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The sign that tells what a waypoint is.
 //!
-//! Sizes and colours are derived: measured in 02177-03b#tab-5-3 and in 02177-03b#fig-5-83.
+//! Sizes are derived: measured in 02177-03b#tab-5-3 and in 02177-03b#fig-5-83.
 
 use core::f32::consts::TAU;
 
@@ -10,12 +10,11 @@ use avionics_base::navdata::{NavaidKind, PointKind};
 use sim_glass::{Canvas, Point, Rect, Rgba8, pt};
 use sim1000_avionics::waypoint::Sign;
 
-use crate::colours::{BLACK, CYAN, WHITE};
-use crate::multi_function_display::user_page::ORANGE;
+use crate::colours::{BLACK, CYAN, ORANGE, WHITE};
 
 /// An airport with a control tower, and one without. The second is the colour of a beacon too.
-const BLUE: Rgba8 = Rgba8::rgb(62, 126, 200);
-pub(crate) const PURPLE: Rgba8 = Rgba8::rgb(157, 67, 137);
+const BLUE: Rgba8 = Rgba8::rgb(48, 128, 245);
+pub(crate) const PURPLE: Rgba8 = Rgba8::rgb(159, 50, 130);
 
 /// The radius of an airport, and how wide the ring is that is a small one.
 const AIRPORT: f32 = 8.0;

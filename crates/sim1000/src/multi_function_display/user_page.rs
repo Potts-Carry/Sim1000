@@ -18,7 +18,7 @@ use sim1000_avionics::user_page::{Cursor, Field, Question, UserFault, UserPage};
 use super::named_box::{self, EDGE, GROUND};
 use super::utility;
 use super::waypoint_page::{BOX_WIDTH, BOX_X, LOOK, NAME_X, PLACE_X, RIGHT_END, TEXT_X, VALUE};
-use crate::colours::{BLACK, CYAN, LABEL, WHITE};
+use crate::colours::{BLACK, CYAN, LABEL, ORANGE, WHITE};
 use crate::entry;
 use crate::place;
 use crate::question;
@@ -68,9 +68,7 @@ const WORD: Text = VALUE.sized(12.0).coloured(LABEL);
 /// The comments in the list. One that is longer than its room keeps its size and loses its end, since the box
 /// above has the whole of that under the cursor. Basis: assumed.
 const LISTED: Text = VALUE.sized(12.0).left();
-/// A waypoint of the crew is a small square of this colour.
-pub(crate) const ORANGE: Rgba8 = Rgba8::rgb(240, 133, 40);
-const GREEN: Rgba8 = Rgba8::rgb(40, 220, 60);
+const GREEN: Rgba8 = Rgba8::rgb(0, 255, 0);
 
 const NO_IDENT: &str = "______";
 

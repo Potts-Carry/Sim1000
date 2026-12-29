@@ -4,6 +4,7 @@ extern crate std;
 
 mod faults;
 mod limits;
+mod north;
 mod told;
 mod window;
 
@@ -11,11 +12,13 @@ use core::num::NonZeroU8;
 use std::boxed::Box;
 use std::vec::Vec;
 
+use avionics_base::cause::FaultKind;
 use avionics_base::memory::Ident;
 use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{
-    AirData, Attitude, Degrees, Display as Report, Engine, Failure, Heading, Heard, Message,
+    self, AirData, Attitude, Degrees, Display as Report, Engine, Failure, Heading, Heard, Message,
     NavSignal, Position, Quantity, Radio, Range, Reading, Readings, State, Transponder, UnitKind,
+    Variation,
 };
 use avionics_base::step::{Events, HandedOver, Happening, Of};
 use avionics_base::time::Time;
@@ -66,7 +69,11 @@ struct Aircraft {
     position: Option<Position>,
     talks: [bool; 2],
     signals: [NavSignal; 2],
+    /// How far magnetic north lies to the east of true north.
+    variation: Option<Degrees>,
     transponder: Transponder,
+    /// The unit for the attitude reports that it has broken.
+    is_broken: bool,
     /// This unit has told nothing since then.
     silent: Option<(UnitKind, u8, Time)>,
 }
@@ -92,10 +99,12 @@ impl Aircraft {
             position: Some(at(47.0, 8.0)),
             talks: [false; 2],
             signals: [NavSignal::default(); 2],
+            variation: None,
             transponder: Transponder {
                 is_on: Reading::told(true),
                 ..Transponder::default()
             },
+            is_broken: false,
             silent: None,
         };
         aircraft.step(&[ALERTS]);
@@ -139,7 +148,15 @@ impl Aircraft {
         let [air, xpdr] = [UnitKind::AirData, UnitKind::Transponder];
         let sensors = UnitKind::EngineInterface;
         let engine = Engine::of(NonZeroU8::MIN);
+        let east = |east: Degrees| Variation { east: is(east.0) };
+        let variation = self.variation.map(east);
+        let variation = variation.map(|is| Message::measured(self.now, gps.0, 1, is));
+        let broken = readings::Report {
+            fault: Reading::told(FaultKind::Hardware),
+        };
         let readings = Readings {
+            faults: &[Message::measured(self.now, ahrs.0, 1, broken)]
+                [..usize::from(self.is_broken)],
             displays: &[supply(1), supply(2)],
             attitude: &[Message::measured(when(ahrs.0, 1), ahrs.0, 1, level)],
             heading: &[Message::measured(when(ahrs.0, 1), ahrs.0, 1, self.heading)],
@@ -155,6 +172,7 @@ impl Aircraft {
             signals: &[signal(1), signal(2)],
             engines: &[Message::measured(when(sensors, 1), sensors, 1, engine)],
             transponders: &[Message::measured(when(xpdr, 1), xpdr, 1, self.transponder)],
+            variation,
             ..Readings::NONE
         };
         let on = Display::Flight;
@@ -187,6 +205,13 @@ impl Aircraft {
     /// What the messages in the window are about.
     fn told(&self) -> Vec<About> {
         self.messages().iter().map(|is| is.about).collect()
+    }
+
+    /// Whether one of them is about this, whatever stands beside it.
+    fn says(&self, about: About) -> bool {
+        let window = self.deck.flight_display().unwrap().unit.shown().alerts();
+        let mut all = window.unwrap().all();
+        all.any(|came| matches!(came, Came::System(message) if message.about == about))
     }
 
     fn is_open(&self) -> bool {
@@ -356,6 +381,27 @@ fn what_was_never_told_is_not_lost() {
         About::NoPositionSent,
     ];
     assert_eq!(aircraft.told(), of_position);
+}
+
+/// Where all directions count from true north, the course of the localizer does too. Without the variation there is
+/// none.
+///
+/// [2: ANN-083] [2: SYS-448]
+#[test]
+fn the_message_of_the_course_counts_from_the_north_that_is_set() {
+    let mut aircraft = Aircraft::new();
+    let mut setup = *aircraft.deck.setup();
+    setup.units.north = North::True;
+    aircraft.deck.take_setup(setup);
+    aircraft.signals[0] = localizer("IABC", 45.4);
+    for (variation, course) in [(None, None), (Some(Degrees(5.0)), Some(50))] {
+        aircraft.variation = variation;
+        aircraft.go(4);
+        let [message] = aircraft.messages()[..] else {
+            panic!("{:?}", aircraft.messages());
+        };
+        assert_eq!(message.localizer.unwrap().course, course);
+    }
 }
 
 /// [2: ANN-083 invalid]

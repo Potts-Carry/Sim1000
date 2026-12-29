@@ -30,13 +30,18 @@ pub enum Phase {
 
 impl Phase {
     /// The one of a flight along the plan with the aircraft `at` this place, on the `approach` that there is
-    /// for it there. None without a leg that is flown.
+    /// for it there, which begins so many miles before its fix. None without a leg that is flown.
     pub(super) fn of(
         navigation: &Navigation,
         at: LatLon,
+        approach_nm: f64,
         approach: impl FnOnce() -> Option<Approach>,
     ) -> Option<Self> {
-        Some(match navigation.phase(at, &REACH)? {
+        let reach = PhaseReach {
+            approach_nm,
+            ..REACH
+        };
+        Some(match navigation.phase(at, &reach)? {
             FlightPhase::Terminal if departs_straight(navigation) => Self::Departure,
             FlightPhase::MissedApproach if misses_straight(navigation) => Self::MissedApproach,
             FlightPhase::Terminal | FlightPhase::MissedApproach => Self::Terminal,

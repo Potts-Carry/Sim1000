@@ -4,7 +4,7 @@
 
 use sim_glass::{Canvas, Rect, Rgba8, pt};
 
-pub(crate) const COLOUR: Rgba8 = Rgba8::rgb(180, 186, 188);
+pub(crate) const COLOUR: Rgba8 = Rgba8::rgb(192, 192, 192);
 
 /// Where a display has the bar of a list.
 #[derive(Debug, Clone, Copy)]

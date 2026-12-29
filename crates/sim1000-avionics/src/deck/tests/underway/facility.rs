@@ -133,6 +133,27 @@ fn an_airport_answers_from_fifty_miles_on_and_the_nearest_one_changes() {
     assert_eq!(trip.after(1), "KFAS Tower");
 }
 
+/// The frequency of a landing aid is none to talk on, though the radio has it.
+///
+/// [2: CNS-010 invalid]
+#[test]
+fn an_airport_that_only_sends_on_the_frequency_does_not_answer() {
+    let mut fields = three();
+    let (_, _, usable) = &mut fields[2].services[0];
+    *usable = FrequencyUse::Navigate;
+    assert_eq!(Trip::new(fields).after(1), "KAAA Tower");
+}
+
+/// The one that was left out may be nearer and have the frequency too.
+///
+/// [2: CNS-202 invalid]
+#[test]
+fn nobody_is_named_while_the_database_has_left_an_airport_out() {
+    let mut trip = Trip::new(three());
+    trip.database.mood.set(Mood::LeavesOut);
+    assert_eq!(trip.after(1), "");
+}
+
 /// [2: CNS-010 invalid] [2: CNS-010 failure] [2: CNS-202]
 #[test]
 fn without_a_place_a_frequency_or_a_database_nobody_is_named() {

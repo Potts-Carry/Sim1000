@@ -4,6 +4,7 @@
 
 use avionics_plan::Direct;
 
+use super::held::approaches;
 use super::*;
 use crate::arrival::Arrival;
 use crate::messages::Came;
@@ -186,4 +187,53 @@ fn the_alert_is_switched_and_its_distance_entered_on_the_page() {
     flight.set_up(&[Act::Enter]);
     assert_eq!(set(&flight).tenths_nm, 999);
     assert_eq!(flight.field(), Some(Field::ArrivalDistance));
+}
+
+/// The missed approach behind the landing is flown only when the crew cannot land. The points are six miles apart, and
+/// that of the landing is the second.
+///
+/// [2: FPL-229]
+#[test]
+fn before_a_missed_approach_the_flight_ends_at_the_landing() {
+    let mut flight = flight(&[&approaches], wanted(true, 50));
+    assert_eq!(flight.goal(), "FAF");
+    flight.is_at(6.8);
+    assert_eq!(flight.message(), None);
+    flight.is_at(7.2);
+    assert_eq!(flight.message().as_deref(), Some("MAP"));
+    // On the missed approach it ends where that does.
+    flight.activate(3);
+    assert_eq!(flight.goal(), "MISS");
+    flight.is_at(12.8);
+    flight.is_at(13.2);
+    assert_eq!(flight.message().as_deref(), Some("MISS"));
+}
+
+/// Where the aircraft is again it was all the time, for all that is known.
+///
+/// [2: FPL-229 invalid]
+#[test]
+fn a_position_that_is_lost_for_a_while_says_nothing_new() {
+    let mut flight = flight(&[&corner], wanted(true, 150));
+    // Without a nose nothing is reckoned from the place before.
+    flight.says.nose_deg = None;
+    flight.is_at(3.1);
+    assert!(flight.calls());
+    flight.work(&[ALERTS]);
+    let lose = |flight: &mut Flight| {
+        flight.at = None;
+        flight.wait(1);
+        assert!(!flight.deck.is_reckoning());
+    };
+    for _ in 0..2 {
+        lose(&mut flight);
+        assert!(!flight.calls());
+        flight.is_at(3.1);
+        assert!(!flight.calls());
+    }
+    // Lost while it was far it is reached when it is found near.
+    flight.is_at(2.0);
+    lose(&mut flight);
+    flight.is_at(3.1);
+    assert!(flight.calls());
 }

@@ -23,7 +23,7 @@ const HALVES: [[f32; 2]; 2] = [[8.3, 146.6], [156.3, 261.2]];
 const SWITCH: f32 = 20.4;
 const ARROW: [f32; 3] = [5.7, 6.4, 4.8];
 /// An arrow to where a switch cannot be turned.
-const DARK: Rgba8 = Rgba8::rgb(90, 92, 90);
+const DARK: Rgba8 = Rgba8::rgb(78, 78, 78);
 /// From the upper edge of a box to its first line, and from one line to the next.
 const FIRST: f32 = 23.4;
 const PITCH: f32 = 29.9;
