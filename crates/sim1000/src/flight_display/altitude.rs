@@ -22,6 +22,7 @@ use crate::FaceError;
 use crate::colours::{self, BOX, CYAN, FIGURES, NAME, RIM, STRIP, WHITE};
 
 mod glideslope;
+mod low;
 mod marker;
 mod minimum;
 mod other_unit;
@@ -67,6 +68,7 @@ pub(super) struct Shown {
     has_other_unit: bool,
     marker: Option<Marker>,
     qfe: Option<QfeMode>,
+    is_low: bool,
     vertical_speed: Reading<FeetPerMinute>,
     /// These go at an unusual attitude.
     /// With the word whether it is dark, because it flashes.
@@ -85,6 +87,7 @@ impl Shown {
             has_other_unit: display.settings.has_other_unit,
             marker: display.marker,
             qfe: display.settings.qfe,
+            is_low: display.navigation.is_low,
             vertical_speed: display.vertical_speed,
             setting: stays.then_some((display.altimeter, display.settings.is_altimeter_dark)),
             selected: stays.then_some(display.selected_altitude),
@@ -211,6 +214,9 @@ fn beside(canvas: &mut Canvas<'_>, shown: &Shown) {
     }
     if let Some(mode) = shown.qfe {
         qfe::draw(canvas, mode);
+    }
+    if shown.is_low {
+        low::draw(canvas);
     }
 }
 

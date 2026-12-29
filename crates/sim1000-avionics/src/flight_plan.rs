@@ -10,6 +10,7 @@ use avionics_base::command::carry_out;
 use avionics_base::earth::LatLon;
 use avionics_base::memory::List;
 use avionics_base::navdata::NavPoint;
+use avionics_base::time::Time;
 use avionics_plan::{
     ActiveRemoved, DestinationLeg, Here, Inverting, LegId, MissedApproach, Part, PlanCommand,
     PlanEnd, PlanLeg, PlanRefusal, PlanRules, ProcedureAirport, TurnedAirway, UnitNumber,
@@ -21,6 +22,7 @@ use crate::temperature_compensation::{DestinationAir, EnteredTemperature};
 mod approach;
 mod direct;
 pub(crate) mod held;
+mod low_altitude;
 mod ocean;
 pub(crate) mod phases;
 pub(crate) mod reckoned;
@@ -111,6 +113,8 @@ pub(crate) struct FlightPlan {
     approach: approach::OnApproach,
     /// Where the aircraft is while the satellites do not tell it.
     reckoning: DeadReckoning,
+    /// Since when the aircraft is too low for the final fix ahead.
+    low_since: Option<Time>,
 }
 
 impl Default for FlightPlan {
@@ -136,6 +140,7 @@ impl FlightPlan {
         entered: EnteredTemperature::NONE,
         approach: approach::OnApproach::NONE,
         reckoning: DeadReckoning::NONE,
+        low_since: None,
     };
 
     pub(crate) const fn navigation(&self) -> &Navigation {

@@ -39,7 +39,7 @@ pub enum Approach {
 impl Approach {
     /// The one with this guidance. None where it is not by satellite: such an approach has the phase and the
     /// scale near an airport, PFD-266.
-    const fn of(guidance: ApproachGuidance) -> Option<Self> {
+    pub(super) const fn of(guidance: ApproachGuidance) -> Option<Self> {
         Some(match guidance {
             ApproachGuidance::Lnav => Self::Lnav,
             ApproachGuidance::LnavPlusV => Self::LnavPlusV,
@@ -53,6 +53,14 @@ impl Approach {
             | ApproachGuidance::Vor
             | ApproachGuidance::Ndb => return None,
         })
+    }
+
+    /// Satellites lead it down to the runway too.
+    pub(super) const fn has_path_down(self) -> bool {
+        match self {
+            Self::LnavPlusV | Self::LnavVnav | Self::LpPlusV | Self::Lpv => true,
+            Self::Lnav | Self::Visual | Self::Lp => false,
+        }
     }
 
     /// The database has the width of its course.

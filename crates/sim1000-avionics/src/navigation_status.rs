@@ -65,6 +65,8 @@ pub struct NavigationStatus {
     pub ahead: Placed<Ahead>,
     /// What there is to say of the position from the satellites, beside the compass.
     pub integrity: Integrity,
+    /// The sign that the aircraft is too low for the final fix ahead is there.
+    pub is_low: bool,
 }
 
 impl NavigationStatus {

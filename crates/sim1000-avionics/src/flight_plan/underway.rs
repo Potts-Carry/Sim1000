@@ -62,7 +62,9 @@ impl FlightPlan {
     ) {
         self.follow_approach(now, database);
         self.choose_scale(chosen);
-        let (Placed::Measured(ground) | Placed::Reckoned(ground)) = self.find(now, readings);
+        let found = self.find(now, readings);
+        let is_measured = matches!(&found, Placed::Measured(ground) if ground.at.is_some());
+        let (Placed::Measured(ground) | Placed::Reckoned(ground)) = found;
         if let Some(at) = ground.at.filter(|at| self.is_between(*at)) {
             self.ocean.look(at, database);
         }
@@ -74,6 +76,7 @@ impl FlightPlan {
             (None, Some(at)) => self.go_to(at, None),
             (None, None) => self.phase = self.phase_at(None, None),
         }
+        self.watch_altitude(now, readings, altitude.filter(|_| is_measured));
     }
 
     /// Goes on along the plan with the aircraft where it really is.
