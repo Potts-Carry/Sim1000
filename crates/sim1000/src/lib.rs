@@ -8,6 +8,7 @@
 
 mod bar;
 mod colours;
+mod direct_to;
 mod entry;
 mod error;
 mod flight_display;

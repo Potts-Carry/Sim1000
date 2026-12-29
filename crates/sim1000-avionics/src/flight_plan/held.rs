@@ -124,13 +124,10 @@ impl FlightPlan {
     pub(crate) fn centre(&mut self) {
         let straight = || {
             let there = self.navigation.active()?.leg().ends_at()?.at;
-            // As it arrives, since the course is that at the waypoint.
-            let back = there.course_deg(self.seen?.moving.at);
-            let magnetic = wrap_360(back + 180.0 - (self.variation.0)(there)?);
-            SelectedHeading::next_to(Bearing(magnetic))
+            self.course_into(there, self.seen?.moving.at)
         };
         if let Some(course) = self.selected().and_then(|_| straight()) {
-            self.go_by(course.degrees());
+            self.go_by(course);
         }
     }
 

@@ -23,8 +23,8 @@ use crate::plan_window::{self, DUPLICATES, Lines, Places, TITLE};
 use crate::{place, question};
 
 /// The window with the waypoint, and what is asked or said over the page.
-const WINDOW: Rect = Rect::new(731.0, 58.0, 293.0, 680.0);
-const ASKED: Rect = Rect::new(640.0, 330.0, 334.0, question::HIGH);
+pub(super) const WINDOW: Rect = Rect::new(731.0, 58.0, 293.0, 680.0);
+pub(super) const ASKED: Rect = Rect::new(640.0, 330.0, 334.0, question::HIGH);
 const TITLE_AT: Point = pt(WINDOW.x + 146.0, WINDOW.y + 16.0);
 /// The boxes, all of one width, and where their names begin.
 const NAME_X: f32 = WINDOW.x + 33.5;
@@ -36,8 +36,10 @@ const LOCATION: Rect = Rect::new(BOX_X, WINDOW.y + 467.5, WIDE, 79.0);
 const FOOT: Point = pt(WINDOW.x + 143.5, WINDOW.y + 571.5);
 const PLACES: Places = Places {
     left: WINDOW.x + 21.0,
-    width: 246.0,
-    lines: [WINDOW.y + 56.0, WINDOW.y + 80.5, WINDOW.y + 105.0],
+    ident: WINDOW.y + 56.0,
+    whole: 76.0,
+    name: ([WINDOW.x + 21.0, WINDOW.y + 80.5], 246.0),
+    city: ([WINDOW.x + 21.0, WINDOW.y + 105.0], 246.0),
     sign: pt(WINDOW.x + 230.0, WINDOW.y + 62.0),
     letters: (VALUE.coloured(CYAN), entry::ROOM),
 };
@@ -55,14 +57,14 @@ const VALUE: Text = Text::new(FaceId::Regular, 12.0, WHITE);
 const UNIT: Text = VALUE.sized(8.5);
 const NAMED: Text = VALUE.sized(9.5);
 /// The window lies on the page like its menu, and the boxes look like the list of that.
-const BOX: Look = Look {
+pub(super) const BOX: Look = Look {
     name: NAMED.left(),
     around: GROUND,
     edge: (1.0, LIST_EDGE),
 };
 
 /// The window with the waypoints of one name, its boxes and its foot of two lines.
-const ALIKE: Rect = Rect::new(570.0, 145.0, 439.0, 488.0);
+pub(super) const ALIKE: Rect = Rect::new(570.0, 145.0, 439.0, 488.0);
 const ALIKE_TITLE: Point = pt(ALIKE.x + 218.0, ALIKE.y + 21.0);
 const ALIKE_NAME_X: f32 = ALIKE.x + 30.0;
 const ALIKE_LEFT: f32 = ALIKE.x + 23.5;
@@ -163,7 +165,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &PlanWindow) {
 }
 
 /// Draws the window with the waypoints of one name.
-fn alike(canvas: &mut Canvas<'_>, all: &Duplicates, way: &Ahead) {
+pub(super) fn alike(canvas: &mut Canvas<'_>, all: &Duplicates, way: &Ahead) {
     ground(canvas, ALIKE);
     canvas.text(ALIKE_TITLE, VALUE, DUPLICATES);
     for (name, whole) in ALIKE_BOXES {
@@ -177,7 +179,7 @@ fn alike(canvas: &mut Canvas<'_>, all: &Duplicates, way: &Ahead) {
 }
 
 /// Draws an empty window.
-fn ground(canvas: &mut Canvas<'_>, window: Rect) {
+pub(super) fn ground(canvas: &mut Canvas<'_>, window: Rect) {
     let edge = Rect::new(
         window.x + EDGE_WIDTH / 2.0,
         window.y + EDGE_WIDTH / 2.0,

@@ -44,6 +44,23 @@ pub(crate) fn draw(
     }
 }
 
+/// Draws a name of which no letter is being entered, dark on cyan in the field that is `lit`. Without a name there
+/// are dashes.
+pub(crate) fn draw_whole(
+    canvas: &mut Canvas<'_>,
+    [left, y]: [f32; 2],
+    style: Text,
+    name: &str,
+    lit: Option<Rect>,
+) {
+    if let Some(lit) = lit {
+        canvas.fill(lit, CYAN);
+    }
+    let colour = if lit.is_some() { BLACK } else { CYAN };
+    let shown = if name.is_empty() { "______" } else { name };
+    canvas.text(pt(left, y), style.coloured(colour).left(), shown);
+}
+
 /// Draws `words` in `room`, of which so many letters are entered and the last of them is dark on cyan. Without
 /// any the whole field is. Basis: assumed, for the guide shows it with the identifier only. Of longer ones the
 /// beginning is cut off, so that the cursor stays in the room, and the letters keep their size.

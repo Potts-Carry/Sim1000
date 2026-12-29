@@ -8,6 +8,7 @@ use core::time::Duration;
 
 use avionics_base::readings::{Bearing, Knots, Reading};
 
+use crate::direct_to::DirectWindow;
 use crate::engine_strip::EngineStrip;
 use crate::menu::Menu;
 use crate::pages::Group;
@@ -65,6 +66,8 @@ pub struct MultiFunctionDisplay {
     pub plan: Option<PlanList<PLAN_LINES>>,
     /// What stands on the page with the waypoints of the crew, while that is open.
     pub user: Option<UserPage>,
+    /// The window over the page in which a waypoint is chosen to fly to direct, for as long as it is open.
+    pub direct: Option<DirectWindow>,
     /// The page menu, for as long as it is open.
     pub menu: Option<Menu>,
     /// The labels of the softkeys.
@@ -90,6 +93,7 @@ impl Default for MultiFunctionDisplay {
             utility: None,
             plan: None,
             user: None,
+            direct: None,
             menu: None,
             softkeys: Row::default(),
         }

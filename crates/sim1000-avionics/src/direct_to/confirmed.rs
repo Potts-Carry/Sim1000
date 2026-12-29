@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What becomes of it when the crew confirms something in the window.
+
+use avionics_base::navdata::PointKind;
+
+use super::{Around, Cursor, Open, Origin, Over, alone};
+use crate::flight_plan::Destination;
+use crate::plan_work::PlanFault;
+use crate::waypoint::{Confirmed, Index, Search, Waypoint};
+
+impl Open {
+    /// Confirms. The first time it accepts the waypoint, or the course, and the second time that is flown.
+    pub(super) fn enter(&mut self, around: &mut Around<'_>) -> bool {
+        if self.has_menu {
+            // The menu stays while nothing in it can be chosen.
+            return !around.plan.cancel_direct(around.here);
+        }
+        match self.over.take() {
+            Some(Over::Duplicates(all)) => {
+                self.settle(around.index().confirm_of(&all));
+                return true;
+            }
+            Some(Over::Fault(_)) => return true,
+            None => {}
+        }
+        match self.cursor {
+            Cursor::Waypoint => self.accept(around.index()),
+            Cursor::Course => {
+                let is_course = self.course.is_none_or(|course| course.degrees().is_some());
+                if is_course {
+                    self.cursor = Cursor::Activate;
+                }
+            }
+            Cursor::Activate => return self.activate(around),
+        }
+        true
+    }
+
+    /// Accepts the waypoint that is shown, or asks which one is meant. A name that nobody knows is not accepted,
+    /// and no waypoint is made of it here. Basis of that: assumed; the guide has the making of one with the pages
+    /// of the waypoints and the flight plan. A database that cannot be read may know it, and the crew is told so.
+    fn accept(&mut self, index: Index<'_>) {
+        if self.renew(index) {
+            // The crew has not seen yet what it would accept.
+            return;
+        }
+        if self.origin == Origin::Entered {
+            let ident = self.search.ident.ident();
+            self.settle(index.confirm(ident, self.found.as_ref()));
+        } else if self.found.is_some() {
+            self.cursor = Cursor::Activate;
+        } else if self.search.may_be_there(index) {
+            self.over = Some(Over::Fault(PlanFault::DatabaseUnreadable));
+        }
+    }
+
+    /// What an identifier leads to that the crew has confirmed.
+    fn settle(&mut self, answer: Confirmed) {
+        match answer {
+            Confirmed::It(waypoint) => self.take(&waypoint),
+            Confirmed::Several(all) => self.over = Some(Over::Duplicates(all)),
+            Confirmed::Another(found) => {
+                self.found = Some(found);
+                self.course = None;
+                self.cursor = Cursor::Waypoint;
+            }
+            Confirmed::Unreadable => self.over = Some(Over::Fault(PlanFault::DatabaseUnreadable)),
+            Confirmed::Nobody => {}
+        }
+    }
+
+    /// Looks again for what the letters have found, or not found, once the crew has deleted or made a waypoint
+    /// on the other display. True: the window shows something else now.
+    fn renew(&mut self, index: Index<'_>) -> bool {
+        let is_stale = self.origin == Origin::Entered
+            && match &self.found {
+                Some(found) => index.is_gone(&found.waypoint),
+                None => index.has_own(self.search.ident.ident()),
+            };
+        if is_stale {
+            self.found = index.follow(&mut self.search.ident);
+            self.course = None;
+        }
+        is_stale
+    }
+
+    fn take(&mut self, waypoint: &Waypoint) {
+        // A course that was entered belongs to the one that was shown then.
+        let is_shown = self.found.map(|found| found.waypoint.at) == Some(waypoint.at);
+        self.course = self.course.filter(|_| is_shown);
+        self.search = Search::whole(Some(waypoint.ident));
+        self.found = Some(alone(*waypoint));
+        self.origin = Origin::Chosen;
+        self.cursor = Cursor::Activate;
+    }
+
+    /// Flies there. False: the window has done its work.
+    fn activate(&mut self, around: &mut Around<'_>) -> bool {
+        if self.found.is_some_and(|found| found.has_others) {
+            // The crew has gone past the name without saying which one is meant.
+            self.accept(around.index());
+            return true;
+        }
+        let found = self.found.map(|found| found.waypoint);
+        // The other display may have deleted one of the crew. One of the plan stays there.
+        let can_go = !matches!(self.origin, Origin::Plan(_));
+        let is_there = |waypoint: &Waypoint| {
+            let own = around.points.get(waypoint.ident).map(|point| point.at);
+            !can_go || waypoint.kind != PointKind::User || own == Some(waypoint.at)
+        };
+        let Some(waypoint) = found.filter(is_there) else {
+            self.found = None;
+            self.cursor = Cursor::Waypoint;
+            return true;
+        };
+        let leg = match self.origin {
+            Origin::Plan(leg) => leg,
+            Origin::Entered | Origin::Chosen => None,
+        };
+        if around.here.at.is_none() {
+            self.over = Some(Over::Fault(PlanFault::NoPosition));
+            return true;
+        }
+        let to = Destination {
+            leg,
+            point: waypoint.point(),
+        };
+        let course = self.course.and_then(|course| course.degrees());
+        let is_flown = around.plan.fly_direct(to, course, around.here);
+        if !is_flown {
+            self.over = Some(Over::Fault(PlanFault::Invalid));
+        }
+        !is_flown
+    }
+}

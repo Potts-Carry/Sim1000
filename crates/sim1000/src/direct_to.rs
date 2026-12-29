@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The window in which a waypoint is chosen to fly to direct, as far as both displays have it alike.
+//!
+//! Not here yet: an altitude and a distance before the waypoint, whose fields are empty, and the hold, whose button
+//! does nothing.
+
+use sim_glass::{Canvas, Point, Rect, Rgba8, Text, pt};
+use sim1000_avionics::direct_to::{Cursor, DirectWindow};
+
+use crate::colours::{BLACK, CYAN, LABEL, WHITE};
+use crate::plan_window;
+
+#[cfg(test)]
+pub(crate) mod tests;
+
+/// What the window is called.
+pub(crate) const TITLE: &str = "Direct To";
+
+/// The edge of a button and its ground, as the timer of the references has them.
+const EDGE: Rgba8 = Rgba8::rgb(110, 140, 155);
+const GROUND: Rgba8 = Rgba8::rgb(43, 48, 49);
+
+/// Where a display has what is in the window.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Places {
+    pub(crate) waypoint: plan_window::Places,
+    /// The names of the lines, with their left ends.
+    pub(crate) names: &'static [(Point, &'static str)],
+    /// Where the altitude, the distance before the waypoint, the bearing, the distance and the course begin.
+    pub(crate) altitude: Point,
+    pub(crate) offset: Point,
+    pub(crate) way: [Point; 2],
+    pub(crate) course: Point,
+    /// The buttons that begin to fly there, and that make a hold.
+    pub(crate) buttons: [Rect; 2],
+    /// The letters of the values, of units and names, and of the buttons.
+    pub(crate) value: Text,
+    pub(crate) small: Text,
+    pub(crate) button: Text,
+}
+
+/// Draws all that stands in the window.
+pub(crate) fn draw(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWindow) {
+    let found = window.found.as_ref().map(|found| &found.waypoint);
+    // The window of a waypoint has no other field to which its cursor could go.
+    let is_dark = window.is_dark || window.cursor != Cursor::Waypoint;
+    plan_window::waypoint(canvas, &places.waypoint, &window.search, is_dark, found);
+    for (at, name) in places.names {
+        canvas.text(*at, places.small.coloured(LABEL).left(), name);
+    }
+    let (value, small) = (places.value.coloured(CYAN), places.small.coloured(CYAN));
+    for (at, figures, unit) in [
+        (places.altitude, "_____", "FT"),
+        (places.offset, "+0", "NM"),
+    ] {
+        canvas.runs(
+            at,
+            sim_glass::Align::Left,
+            &[(value, figures), (small, unit)],
+        );
+    }
+    let [figures, unit] = [places.value, places.small].map(|text| text.coloured(WHITE));
+    plan_window::way_to(canvas, places.way, [figures, unit], &window.way);
+    course(canvas, places, window);
+    let [activate, hold] = places.buttons;
+    let is_here = window.cursor == Cursor::Activate;
+    button(canvas, activate, places.button, ("Activate?", is_here));
+    button(canvas, hold, places.button, ("Hold?", false));
+}
+
+/// Draws the course: the figures that are entered, with the cursor on one of them, or else those of the way
+/// straight there.
+fn course(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWindow) {
+    let figures = match (&window.course, window.straight) {
+        (Some(entry), _) => entry
+            .figures
+            .map(|figure| char::from(b'0'.saturating_add(figure))),
+        (None, Some(degrees)) => [100, 10, 1]
+            .map(|ten| char::from_digit(u32::from(degrees) / ten % 10, 10).unwrap_or('_')),
+        (None, None) => ['_'; 3],
+    };
+    let is_here = window.cursor == Cursor::Course && !window.is_dark;
+    let high = places.waypoint.letters.1[1];
+    let mut left = places.course;
+    for (place, figure) in figures.into_iter().enumerate() {
+        let at = window.course.map(|entry| entry.place);
+        let is_lit = is_here && at.is_none_or(|at| at == place);
+        let figure = figure.to_string();
+        let wide = canvas.width(places.value, &figure);
+        if is_lit {
+            canvas.fill(Rect::new(left.x, left.y - high / 2.0, wide, high), CYAN);
+        }
+        let colour = if is_lit { BLACK } else { CYAN };
+        canvas.text(left, places.value.coloured(colour).left(), &figure);
+        left.x += wide;
+    }
+    canvas.text(left, places.value.coloured(CYAN).left(), "\u{b0}");
+}
+
+/// Draws a button, whose word is dark on cyan under the cursor.
+fn button(canvas: &mut Canvas<'_>, field: Rect, letters: Text, (word, is_here): (&str, bool)) {
+    canvas.rounded(field, 8.0, Some(GROUND), Some((1.0, EDGE)));
+    let middle = field.centre();
+    if is_here {
+        let wide = canvas.width(letters, word) + 2.0;
+        let high = field.h - 5.0;
+        canvas.fill(
+            Rect::new(middle.x - wide / 2.0, middle.y - high / 2.0, wide, high),
+            CYAN,
+        );
+    }
+    let colour = if is_here { BLACK } else { WHITE };
+    canvas.text(pt(middle.x, middle.y), letters.coloured(colour), word);
+}

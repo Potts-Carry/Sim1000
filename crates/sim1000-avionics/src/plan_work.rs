@@ -113,6 +113,8 @@ pub enum PlanFault {
     UserPointExists,
     /// The database may have a waypoint with that identifier and cannot be read there, so none is made.
     DatabaseUnreadable,
+    /// Nobody knows where the aircraft is, from where a course would begin.
+    NoPosition,
     /// The plan does not allow it. The guide says so of a point that cannot be taken out; that it goes
     /// for one that cannot be put in too is assumed.
     Invalid,
@@ -322,6 +324,14 @@ impl PlanWork {
             .filter(is_there)
             .or_else(|| active.map(|leg| Spot::Leg(leg.id())))
             .or_else(|| spots(navigation).next())
+    }
+
+    /// The leg at whose end the cursor stands.
+    pub(crate) fn leg(&self, navigation: &Navigation) -> Option<LegId> {
+        match self.spot(navigation)? {
+            Spot::Leg(id) => Some(id),
+            Spot::Room => None,
+        }
     }
 
     /// Turns the large ring: to another letter of an entry, and otherwise to another line. It stops at the

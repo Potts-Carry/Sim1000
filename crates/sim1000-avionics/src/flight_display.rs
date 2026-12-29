@@ -14,6 +14,7 @@ use avionics_base::readings::{
 
 use crate::alerts_window::AlertsWindow;
 use crate::bearings::Pointer;
+use crate::direct_to::DirectWindow;
 use crate::flight_id::FlightId;
 use crate::glideslope::Glideslope;
 use crate::minimum_altitude::MinimumAltitude;
@@ -83,10 +84,6 @@ pub struct Clocks {
 }
 
 /// What is open in the lower right corner, where there is room for one window at a time.
-#[expect(
-    clippy::large_enum_variant,
-    reason = "nothing here allocates, and the display keeps room for the largest anyway"
-)]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Window {
     /// The messages of the system.
@@ -95,6 +92,8 @@ pub enum Window {
     References(ReferencesWindow),
     /// The active flight plan.
     Plan(PlanList<PLAN_LINES>),
+    /// The waypoint that the crew chooses to fly to direct.
+    Direct(DirectWindow),
 }
 
 /// The state of the flight display. The default is a display that has been told nothing yet.
@@ -185,6 +184,15 @@ impl FlightDisplay {
     pub const fn plan(&self) -> Option<&PlanList<PLAN_LINES>> {
         match &self.window {
             Some(Window::Plan(list)) => Some(list),
+            _ => None,
+        }
+    }
+
+    /// The window in which a waypoint is chosen to fly to direct, if it is open.
+    #[must_use]
+    pub const fn direct(&self) -> Option<&DirectWindow> {
+        match &self.window {
+            Some(Window::Direct(window)) => Some(window),
             _ => None,
         }
     }

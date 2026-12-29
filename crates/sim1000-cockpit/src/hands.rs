@@ -41,6 +41,7 @@ pub fn hand(moved: &cockpit_link::Hand) -> Option<Hand> {
         (Control::Key(Key::Enter), Movement::Press) => Act::Enter,
         (Control::Key(Key::Menu), Movement::Press) => Act::Menu,
         (Control::Key(Key::FlightPlan), Movement::Press) => Act::FlightPlan,
+        (Control::Key(Key::DirectTo), Movement::Press) => Act::DirectTo,
         (Control::Key(Key::Clear), Movement::Press) => Act::Clear,
         (Control::Key(Key::Clear), Movement::Release) => Act::ClearReleased,
         (control, movement) => Act::Radios(radios(control, movement)?),

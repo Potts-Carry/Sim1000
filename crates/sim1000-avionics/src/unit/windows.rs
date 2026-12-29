@@ -6,6 +6,7 @@ use avionics_plan::Here;
 
 use super::{Act, FlightUnit};
 use crate::deck::Given;
+use crate::direct_to::Around;
 use crate::engine_strip::Counted;
 use crate::user_page::here;
 
@@ -19,6 +20,14 @@ impl FlightUnit {
             return;
         }
         let at = here(given.readings, given.now);
+        if act == Act::DirectTo {
+            self.turn_direct(given, counted);
+            return;
+        }
+        if self.direct.is_open() && act != Act::FlightPlan {
+            self.direct.work(act, &mut Around::of(given, counted));
+            return;
+        }
         let index = given.index(&counted.points);
         let utility = &mut counted.utility;
         match act {
@@ -60,10 +69,23 @@ impl FlightUnit {
         }
     }
 
+    /// Opens the window for a direct course in the place of the others, or closes it. Basis of that: assumed,
+    /// as with the flight plan.
+    fn turn_direct(&mut self, given: Given<'_>, counted: &Counted) {
+        let opens = !self.direct.is_open() && !self.shown.is_unusual;
+        let leg = self.plan.leg(counted.plan.navigation());
+        self.close_windows();
+        if opens {
+            let database = given.database;
+            self.direct.open(leg, None, &counted.plan, database);
+        }
+    }
+
     /// Closes whichever window of the lower right corner is open.
     pub(super) fn close_windows(&mut self) {
         self.alerts.close();
         self.references.close();
         self.plan.leave();
+        self.direct.close();
     }
 }

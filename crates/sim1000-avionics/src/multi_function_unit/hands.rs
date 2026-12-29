@@ -8,13 +8,58 @@ use avionics_plan::Here;
 
 use super::{MultiFunctionUnit, USER_POINTS, UTILITY};
 use crate::deck::{DeckError, Given};
+use crate::direct_to::Around;
 use crate::engine_strip::Counted;
 use crate::menu::Menu;
 use crate::plan_work::{ACTIVE_PLAN, PlanOption};
+use crate::unit::Act;
 use crate::user_page::{here, is_on_ground};
 use crate::utility::{Cursor, Reset};
+use crate::waypoint::Waypoint;
 
 impl MultiFunctionUnit {
+    /// Works the window for a direct course: its key opens and closes it, and while it is open it has the knob for
+    /// the pages and the keys beside that. False: the hand is for something else.
+    pub(super) fn work_direct(
+        &mut self,
+        act: Act,
+        given: Given<'_>,
+        counted: &mut Counted,
+    ) -> bool {
+        match act {
+            Act::DirectTo => self.turn_direct(given, counted),
+            Act::LargeFms(_) | Act::SmallFms(_) | Act::PushFms | Act::Enter | Act::Menu
+                if self.direct.is_open() =>
+            {
+                self.direct.work(act, &mut Around::of(given, counted));
+            }
+            Act::Clear if self.direct.is_open() => {
+                self.clear_held = Some(given.now);
+                self.direct.work(act, &mut Around::of(given, counted));
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// Opens the window with what the page has chosen, and closes one that is open. Basis of that: assumed, as on
+    /// the flight display. What the page asks with its own menu or window goes, which is assumed too.
+    fn turn_direct(&mut self, given: Given<'_>, counted: &Counted) {
+        if self.direct.is_open() {
+            self.direct.close();
+            return;
+        }
+        let leg = self.plan.leg(counted.plan.navigation());
+        let user = || self.user.point(&counted.points);
+        let page = (self.shown.page == USER_POINTS).then(user).flatten();
+        let page = page.map(Waypoint::of_the_crew);
+        self.shown.menu = None;
+        self.turned = None;
+        self.plan.drop_unconfirmed();
+        self.user.drop_unconfirmed();
+        self.direct.open(leg, page, &counted.plan, given.database);
+    }
+
     /// Presses the key that takes back: a menu closes, and otherwise what is entered at the cursor goes.
     pub(super) fn clear(&mut self, now: Time, counted: &Counted) {
         self.clear_held = Some(now);

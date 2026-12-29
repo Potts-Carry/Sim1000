@@ -124,7 +124,8 @@ impl Entry {
     }
 
     /// The name without its blanks.
-    pub(crate) fn ident(&self) -> Ident {
+    #[must_use]
+    pub fn ident(&self) -> Ident {
         let mut joined = [BLANK; LETTERS];
         let letters = self.letters.iter().filter(|letter| **letter != BLANK);
         for (to, letter) in joined.iter_mut().zip(letters) {
@@ -214,6 +215,17 @@ impl Work {
         self.fault = None;
     }
 
+    /// What is entered or asked and is not confirmed goes, and so does a notice, because something else opens
+    /// over the page. The cursor stays. Basis: assumed.
+    pub(crate) fn drop_unconfirmed(&mut self) {
+        let cursor = self.cursor.map(|cursor| WorkCursor {
+            entry: None,
+            ..cursor
+        });
+        self.leave();
+        self.cursor = cursor;
+    }
+
     /// Whether the knobs belong to the page.
     pub(crate) const fn has_cursor(&self) -> bool {
         self.cursor.is_some() || self.question.is_some() || self.fault.is_some()
@@ -237,7 +249,7 @@ impl Work {
     }
 
     /// The waypoint of the list on which the cursor stands, and otherwise the chosen one.
-    fn point<'a>(&self, points: &'a UserPoints) -> Option<&'a UserPoint> {
+    pub(crate) fn point<'a>(&self, points: &'a UserPoints) -> Option<&'a UserPoint> {
         match self.cursor.map(|cursor| cursor.field) {
             Some(WorkField::Listed(ident)) => {
                 resolve_listed(points, ident).and_then(|place| points.all().get(place))

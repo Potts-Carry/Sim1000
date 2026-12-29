@@ -5,6 +5,7 @@ mod altitude_without_pfd;
 mod at_once;
 mod compass;
 mod data_bar;
+mod direct_to;
 mod entered;
 mod held;
 mod integrity;
@@ -19,7 +20,9 @@ use std::string::String;
 use avionics_base::earth::wrap_360;
 use avionics_base::legs::{Code, Fix, Given, Leg, Moving, Pace};
 use avionics_base::navdata::{FixRole, NavPoint, PointKind, ProcedureKind, ProcedureLeg};
-use avionics_base::readings::{AirData, Position, Quantity, Track, Variation as FieldThere};
+use avionics_base::readings::{
+    AirData, Attitude, Position, Quantity, Track, Variation as FieldThere,
+};
 use avionics_plan::{Here, Numbers, Plan, PlanCommand, PlanEnd, PlanRefusal, Waits};
 
 use super::*;
@@ -48,6 +51,8 @@ struct Says {
     east_deg: Option<f64>,
     mach: Option<f64>,
     altitude_ft: Option<f64>,
+    /// Nose up, with the wings level.
+    pitch_deg: Option<f64>,
 }
 
 const FLIES: Says = Says {
@@ -57,6 +62,7 @@ const FLIES: Says = Says {
     east_deg: None,
     mach: None,
     altitude_ft: None,
+    pitch_deg: None,
 };
 
 impl Says {
@@ -76,6 +82,11 @@ impl Says {
             magnetic: is(self.nose_deg, 0.0, 360.0),
             ..Heading::default()
         };
+        let attitude = Attitude {
+            pitch: is(self.pitch_deg, -90.0, 90.0),
+            bank: is(self.pitch_deg.map(|_| 0.0), -180.0, 180.0),
+            ..Attitude::default()
+        };
         let air = AirData {
             mach: is(self.mach, 0.0, 1.0),
             pressure_altitude: is(self.altitude_ft, -1_000.0, 50_000.0),
@@ -89,6 +100,7 @@ impl Says {
             position: &[Message::measured(now, RECEIVER, 1, position)],
             track: &[Message::measured(now, RECEIVER, 1, track)],
             heading: &[Message::measured(now, UnitKind::Attitude, 1, heading)],
+            attitude: &[Message::measured(now, UnitKind::Attitude, 1, attitude)],
             air: &[Message::measured(now, UnitKind::AirData, 1, air)],
             variation: Some(Message::measured(now, RECEIVER, 1, field)),
             ..Readings::NONE
@@ -389,6 +401,7 @@ fn the_wind_and_the_nose_are_told_from_true_north() {
         east_deg: Some(10.0),
         mach: Some(0.2),
         altitude_ft: None,
+        pitch_deg: None,
     };
     let told = moves(windy);
     assert!((told.heading_deg.unwrap() - 90.0).abs() < 1e-9);

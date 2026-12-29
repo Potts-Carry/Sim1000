@@ -15,6 +15,7 @@ mod altimeter;
 pub mod bearings;
 pub mod controls;
 pub mod deck;
+pub mod direct_to;
 pub mod engine_strip;
 pub mod flight_display;
 pub mod flight_id;

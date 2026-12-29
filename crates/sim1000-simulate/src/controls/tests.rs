@@ -29,14 +29,13 @@ fn named() -> Vec<PanelControl> {
 }
 
 /// What is on the bezel and does nothing on this deck yet. One that begins to do something leaves here.
-const IDLE: [&str; 8] = [
+const IDLE: [&str; 7] = [
     "nav_volume",
     "nav_volume_push",
     "com_volume",
     "com_volume_push",
     "stick",
     "stick_push",
-    "direct_to",
     "procedures",
 ];
 

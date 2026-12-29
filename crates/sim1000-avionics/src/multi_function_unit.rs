@@ -10,8 +10,10 @@ use core::time::Duration;
 use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
+use avionics_plan::Here;
 
 use crate::deck::{DeckError, Given};
+use crate::direct_to::DirectTo;
 use crate::engine_strip::{Counted, StripPage, is_dark};
 use crate::leaning::Leaning;
 use crate::multi_function_display::{Datum, MultiFunctionDisplay};
@@ -22,8 +24,8 @@ use crate::softkeys::levels::{KeyState, Levels};
 use crate::softkeys::{Display, Key, Kind, TOP};
 use crate::totalizer::Entry;
 use crate::tuning::Tuning;
-use crate::unit::{Act, track};
-use crate::user_page::Work;
+use crate::unit::{Act, track, variation};
+use crate::user_page::{Work, here};
 use crate::utility::{Cursor, Utility, UtilityPage};
 
 /// How long the window of the page groups stays after the last click. The crew will choose from two to
@@ -65,6 +67,8 @@ pub struct MultiFunctionUnit {
     user: Work,
     /// What it does with the flight plan.
     plan: PlanWork,
+    /// The window for a direct course, over whichever page is open.
+    direct: DirectTo,
     /// The page from which the crew came to those of the flight plan.
     before_plan: Option<Title<'static>>,
 }
@@ -82,6 +86,7 @@ impl MultiFunctionUnit {
             cursor: None,
             user: Work::default(),
             plan: PlanWork::default(),
+            direct: DirectTo::default(),
             before_plan: None,
         }
     }
@@ -132,6 +137,9 @@ impl MultiFunctionUnit {
         counted: &mut Counted,
     ) -> Result<(), DeckError> {
         let Given { now, readings, .. } = given;
+        if self.work_direct(act, given, counted) {
+            return Ok(());
+        }
         match act {
             Act::Softkey(slot) => self.press(slot, now, counted),
             Act::LargeFms(clicks) => self.turn_large(clicks, given, counted),
@@ -155,7 +163,7 @@ impl MultiFunctionUnit {
             }
             Act::FlightPlan => self.turn_plan(now),
             // The unit of the flight display takes the one, and the deck the other.
-            Act::AltimeterSetting(_) | Act::Radios(_) => Ok(()),
+            Act::AltimeterSetting(_) | Act::Radios(_) | Act::DirectTo => Ok(()),
             Act::SelectedHeading(_) | Act::PushHeading | Act::SelectHeading(_) => Ok(()),
             Act::SelectedCourse(_) | Act::PushCourse => Ok(()),
             Act::SelectAltimeter(_)
@@ -292,6 +300,7 @@ impl MultiFunctionUnit {
     fn go_to_first(&mut self, group: Group, now: Time) -> Result<(), DeckError> {
         self.shown.menu = None;
         self.turned = None;
+        self.direct.close();
         self.open(self.first(group)?, now)
     }
 
@@ -315,6 +324,12 @@ impl MultiFunctionUnit {
         self.plan.renew(given.index(&counted.points));
         let list = || PlanList::now(counted, readings, now, &self.plan);
         self.shown.plan = (self.shown.page == ACTIVE_PLAN).then(list);
+        let here = Here {
+            at: here(readings, now),
+        };
+        let east = variation(readings, now).valid();
+        let direct = &self.direct;
+        self.shown.direct = direct.window(&counted.plan, (here, east), is_dark(now));
         data_bar::follow(&mut self.shown.data, now, readings, &counted.plan);
     }
 
