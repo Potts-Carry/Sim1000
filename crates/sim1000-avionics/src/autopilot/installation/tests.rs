@@ -78,7 +78,6 @@ fn what_the_modes_keep_goes_where_it_belongs() {
     assert_eq!(is.rules.go_around.pitch_deg, 23.0);
 }
 
-/// [2: AFC-199, AFC-200]
 #[test]
 fn what_the_crew_is_told_and_the_airspeeds_go_where_they_belong() {
     let is = numbered();

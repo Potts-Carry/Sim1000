@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-use avionics_afcs::shown::{Disconnected, Shown};
+use avionics_afcs::demand::Commands;
+use avionics_afcs::shown::{Director, Disconnected, SetBack, Shown};
 use sim1000_avionics::flight_display::FlightDisplay;
 
 use super::*;
-use crate::seen::{At, Seen, Shape, areas, instrument, is_of_the_screen, lines, texts, words};
+use crate::seen::{
+    At, Seen, Shape, areas, attitude, instrument, is, is_of_the_screen, lines, texts, words,
+};
 
 /// The lower half of the box at the top.
 fn told(autopilot: Autopilot) -> Vec<Seen> {
@@ -77,14 +80,45 @@ fn what_is_active_is_green_and_what_waits_white_each_in_its_place() {
     assert!(words.all(|one| is_of_the_screen(one.colour)));
 }
 
+/// The line is 5 units above the lower edge of the box: 02177-03b#fig-7-2.
+///
 /// [2: AFC-065]
 #[test]
 fn every_word_stands_on_one_line() {
-    for style in [ACTIVE, ARMED, FIGURES] {
-        assert!((middle(style) + style.size / 2.0 - 51.0).abs() < 1e-3);
+    let seen = told(Autopilot {
+        modes: Modes {
+            lateral_armed: Some(Lateral::Localizer),
+            lateral: steady(Lateral::Heading),
+            vertical: steady(Vertical::VerticalSpeed),
+            reference: Some(Reference::VerticalSpeed(-700.0)),
+            vertical_armed: [Vertical::SelectedCapture, Vertical::Glideslope]
+                .map(|mode| Some(Waiting::One(mode))),
+        },
+        sign: Some(Sign::Engaged),
+        ..Autopilot::default()
+    });
+    let mut heights = Vec::new();
+    for one in &seen {
+        let Shape::Text(word, [_, middle], tall, _) = &one.shape else {
+            continue;
+        };
+        if *middle > 28.0 {
+            let foot = middle + tall / 2.0;
+            assert!((foot - 51.0).abs() < 0.1, "{word} stands at {foot}");
+            heights.push((word.as_str(), *tall));
+        }
     }
-    assert!((17.0..=18.0).contains(&ACTIVE.size));
-    assert!((ARMED.size, FIGURES.size) == (13.0, 14.0));
+    let tall = |wanted: &str| {
+        let all = heights.iter().filter(|(word, _)| *word == wanted);
+        all.map(|(_, tall)| *tall).collect::<Vec<_>>()
+    };
+    for active in ["HDG", "VS", "AP"] {
+        assert!(matches!(tall(active)[..], [17.0..=18.0]), "{active}");
+    }
+    for armed in ["LOC", "ALTS", "GS"] {
+        assert_eq!(tall(armed), [13.0], "{armed}");
+    }
+    assert_eq!((tall("7"), tall("FPM").len()), (vec![14.0], 1));
 }
 
 /// [2: AFC-062]
@@ -139,9 +173,106 @@ fn an_arrow_says_whether_the_aircraft_climbs() {
     assert_eq!(stem(0.0), None);
 }
 
+/// [2: AFC-094 limit]
+#[test]
+fn a_reference_of_nothing_has_neither_a_sign_nor_an_arrow() {
+    for (reference, unit) in [
+        (Reference::Altitude as fn(f64) -> Reference, "FT"),
+        (Reference::VerticalSpeed, "FPM"),
+        (Reference::Airspeed, "KT"),
+    ] {
+        for nothing in [0.0, -0.0, -0.4] {
+            let seen = with(Modes {
+                reference: Some(reference(nothing)),
+                ..Modes::default()
+            });
+            assert_eq!(letters(below(&seen, GREEN)), ["0", unit]);
+            assert!(lines(&seen, GREEN, 1.7).is_empty());
+        }
+    }
+}
+
+/// What the flight display shows of a director that is on.
+fn directed(director: Director) -> Autopilot {
+    let shown = Shown {
+        director: Some(director),
+        has_attitude: true,
+        ..Shown::default()
+    };
+    Autopilot::of(&shown, avionics_base::time::Time::START, false)
+}
+
+/// What the aircraft comes back to afterwards is still told.
+///
+/// [2: AFC-383]
+#[test]
+fn what_a_low_airspeed_has_set_back_is_white_with_what_it_keeps() {
+    let seen = |set_back| {
+        told(directed(Director {
+            lateral: Lateral::Heading,
+            vertical: Vertical::VerticalSpeed,
+            reference: Some(Reference::VerticalSpeed(500.0)),
+            set_back,
+            ..Director::default()
+        }))
+    };
+    let of = |set_back, colour| {
+        let seen = seen(set_back);
+        let arrows = lines(&seen, colour, 1.7).len();
+        (letters(below(&seen, colour)), arrows)
+    };
+    let nothing = || (Vec::<String>::new(), 0);
+    let both = of(None, GREEN);
+    assert_eq!(both.0, ["HDG", "VS", "500", "FPM"]);
+    assert!(both.1 > 0, "the arrow");
+    assert_eq!(of(None, WHITE), nothing());
+    assert_eq!(of(Some(SetBack::Both), WHITE), both);
+    assert_eq!(of(Some(SetBack::Both), GREEN), nothing());
+    let places = |set_back, colour| below(&seen(set_back), colour);
+    assert_eq!(places(Some(SetBack::Both), WHITE), places(None, GREEN));
+    let of_one = of(Some(SetBack::Vertical), GREEN);
+    assert_eq!(of_one, (vec!["HDG".into()], 0));
+}
+
+/// From the autopilot's own words to the instruments.
+///
+/// [2: AFC-084 invalid] [2: AFC-109 invalid] [2: AFC-115 invalid]
+#[test]
+fn an_autopilot_that_says_no_number_leaves_each_instrument_as_it_is() {
+    let plain = FlightDisplay {
+        airspeed: is(110.0),
+        vertical_speed: is(200.0),
+        ..attitude(2.0, 5.0, 0.0)
+    };
+    let [bars, tape, scale] = [1, 2, 4];
+    for odd in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        for (reference, place) in [
+            (Reference::Pitch(odd), bars),
+            (Reference::Airspeed(odd), tape),
+            (Reference::VerticalSpeed(odd), scale),
+        ] {
+            let autopilot = directed(Director {
+                commands: Some(Commands {
+                    roll_deg: 0.0,
+                    pitch_deg: odd,
+                }),
+                reference: Some(reference),
+                ..Director::default()
+            });
+            let display = FlightDisplay { autopilot, ..plain };
+            for number in [bars, tape, scale] {
+                let [seen, usual] = [&display, &plain].map(|of| instrument(of, number));
+                assert_eq!(seen, usual, "{odd} in {place}, seen in {number}");
+            }
+            let box_at_the_top = instrument(&display, 7);
+            assert_eq!(letters(below(&box_at_the_top, GREEN)), ["ROL", "PIT"]);
+        }
+    }
+}
+
 /// The plate goes beyond the word at both sides: 02177-03b#fig-7-3 and #fig-7-6.
 ///
-/// [2: AFC-074, AFC-076, AFC-081, AFC-383, AFC-384]
+/// [2: AFC-074, AFC-076, AFC-081, AFC-384]
 #[test]
 fn the_look_of_an_active_mode_says_what_has_become_of_it() {
     let of = |look, colour: Rgba8, plate: Option<Rgba8>| {
@@ -176,7 +307,7 @@ fn the_look_of_an_active_mode_says_what_has_become_of_it() {
     of(Look::Lost { on_plate: false }, AMBER, None);
 }
 
-/// [2: AFC-198, AFC-199, AFC-203, AFC-205]
+/// [2: AFC-198, AFC-203, AFC-205]
 #[test]
 fn the_word_in_the_middle_says_who_flies() {
     let of = |sign| {
@@ -275,8 +406,6 @@ fn the_longest_words_have_room() {
 }
 
 /// From the autopilot's own words to the letters on the screen.
-///
-/// [2: AFC-199]
 #[test]
 fn an_autopilot_that_is_disconnected_shows_an_amber_word() {
     let shown = Shown {

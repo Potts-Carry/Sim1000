@@ -94,28 +94,35 @@ fn active(canvas: &mut Canvas<'_>, left: f32, look: Look, word: &str) {
     canvas.text(pt(left, middle(ACTIVE)), style, word);
 }
 
-/// Draws what the vertical mode keeps, with its unit. Assumed: a vertical speed of nothing has no arrow.
+/// Draws what the vertical mode keeps, with its unit. Assumed: a vertical speed of nothing has no arrow, and what
+/// a mode keeps that is set back has the colour of that mode.
 fn reference(canvas: &mut Canvas<'_>, modes: &Modes) {
-    let (value, unit) = match modes.reference {
-        Some(Reference::Altitude(feet)) => (feet, "FT"),
-        Some(Reference::VerticalSpeed(rate)) => (rate.abs(), "FPM"),
-        Some(Reference::Airspeed(knots)) => (knots, "KT"),
+    let (value, unit, way) = match modes.reference {
+        Some(Reference::Altitude(feet)) => (feet, "FT", 0.0),
+        Some(Reference::VerticalSpeed(rate)) => (rate.abs(), "FPM", rate.round()),
+        Some(Reference::Airspeed(knots)) => (knots, "KT", 0.0),
         Some(Reference::Pitch(_)) | None => return,
     };
-    let figures = format!("{value:.0}");
-    let runs = [(FIGURES, figures.as_str()), (UNIT, unit)];
+    let is_set_back = matches!(modes.vertical, Some(active) if active.look == Look::SetBack);
+    let colour = if is_set_back { WHITE } else { GREEN };
+    let figures = whole(value);
+    let runs = [(FIGURES, figures.as_str()), (UNIT, unit)]
+        .map(|(style, text)| (style.coloured(colour), text));
     let wide: f32 = runs
         .map(|(style, text)| canvas.width(style, text))
         .iter()
         .sum();
     canvas.runs(pt(REFERENCE, middle(FIGURES)), Align::Right, &runs);
-    if let Some(Reference::VerticalSpeed(rate)) = modes.reference
-        && rate != 0.0
-    {
+    if way != 0.0 {
         let at = pt(REFERENCE - wide - 5.5, middle(FIGURES));
-        let up = if rate > 0.0 { -1.0 } else { 1.0 };
-        arrow(canvas, at, [0.0, up], GREEN);
+        let up = if way > 0.0 { -1.0 } else { 1.0 };
+        arrow(canvas, at, [0.0, up], colour);
     }
+}
+
+/// The figures of a whole number. Nothing has no sign.
+pub(super) fn whole(value: f64) -> String {
+    format!("{:.0}", value.round() + 0.0)
 }
 
 /// Draws an arrow with its middle at `at`, as long as the figures are high, which points along `way`.
