@@ -80,8 +80,8 @@ pub(crate) struct Minimum {
     feet: u16,
     /// What becomes of it in the air at the destination.
     compensated: Compensated,
-    /// The aircraft has been high enough above it.
-    is_armed: bool,
+    /// The highest altitude in feet that the aircraft has had since it left the ground.
+    highest: Option<f64>,
     stage: Stage,
 }
 
@@ -107,12 +107,13 @@ impl Minimum {
             *self = Self {
                 kind,
                 feet: self.feet,
+                highest: self.highest,
                 ..Self::default()
             };
         }
     }
 
-    /// Sets it so many clicks higher, and begins anew to watch.
+    /// Sets it so many clicks higher.
     pub(crate) fn turn(&mut self, clicks: i8) {
         let more = i32::from(clicks).saturating_mul(STEP);
         let to = i32::from(self.feet).saturating_add(more);
@@ -121,14 +122,16 @@ impl Minimum {
             *self = Self {
                 kind: self.kind,
                 feet,
+                highest: self.highest,
                 ..Self::default()
             };
         }
     }
 
     /// Goes on to this altitude in feet. While it is not known there is nothing to tell, and the aircraft
-    /// need not climb again afterwards. Nor need it when the `air` at the destination is another: on the way
-    /// down to the runway a warning that was ready must not be lost by that. Basis of all: assumed.
+    /// need not climb again afterwards. Nor need it when the setting or the `air` at the destination is another:
+    /// what counts is whether the aircraft has been high enough above it since the ground, so that a figure
+    /// entered late on the way down to the runway is told too. Basis of all: assumed.
     pub(crate) fn step(
         &mut self,
         altitude: Option<f64>,
@@ -139,15 +142,19 @@ impl Minimum {
         let feet = air.and_then(|air| air.compensated(self.feet));
         self.compensated = Compensated { air, feet };
         if on_ground {
-            self.is_armed = false;
+            self.highest = None;
         }
-        let told_at = self.shown().and_then(|shown| shown.told_at());
-        let (Some(altitude), Some(feet)) = (altitude.filter(|_| !on_ground), told_at) else {
+        let Some(altitude) = altitude.filter(|_| !on_ground) else {
             return;
         };
-        let above = altitude - f64::from(feet);
-        self.is_armed |= above >= ARMED;
-        if self.is_armed {
+        let highest = self.highest.map_or(altitude, |before| before.max(altitude));
+        self.highest = Some(highest);
+        let told_at = self.shown().and_then(|shown| shown.told_at());
+        let Some(feet) = told_at.map(f64::from) else {
+            return;
+        };
+        let above = altitude - feet;
+        if highest - feet >= ARMED {
             self.stage = match above {
                 _ if above <= 0.0 => Stage::Reached,
                 _ if above <= NEAR => Stage::Near,
@@ -158,7 +165,7 @@ impl Minimum {
 
     /// Disarms the setting when a new flight begins; the configured altitude and switch stay.
     pub(crate) const fn new_flight(&mut self) {
-        self.is_armed = false;
+        self.highest = None;
         self.stage = Stage::Set;
     }
 

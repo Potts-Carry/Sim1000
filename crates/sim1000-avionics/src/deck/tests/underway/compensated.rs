@@ -142,3 +142,30 @@ fn a_plan_that_ends_at_no_airport_has_no_temperature() {
         assert_eq!(made(&flight), (None, None));
     }
 }
+
+/// So it is when the crew flies direct to it without a plan.
+///
+/// [2: PFD-265]
+#[test]
+fn the_one_airport_of_a_plan_is_its_end() {
+    let to = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| plan.add(high("KAAA", 0.5), numbers);
+    let mut flight = Flight::new(&[&to]);
+    flight.work(&TO_THE_TEMPERATURE);
+    flight.work(&[Act::SmallFms(-29)]);
+    let at = Some(("KAAA".to_owned(), Some(-29)));
+    assert_eq!(made(&flight), (at, Some(1_295)));
+}
+
+/// [2: PFD-193] [2: PFD-265]
+#[test]
+fn a_temperature_that_is_entered_low_down_is_told_at_once() {
+    let mut flight = Flight::new(&[&there]);
+    flight.says.altitude_ft = Some(3_000.0);
+    flight.work(&TO_THE_TEMPERATURE);
+    flight.says.altitude_ft = Some(1_290.0);
+    flight.step();
+    assert_eq!(shown(&flight).stage, Stage::Set);
+    flight.work(&[Act::SmallFms(-29)]);
+    assert_eq!(made(&flight).1, Some(1_295));
+    assert_eq!(shown(&flight).stage, Stage::Reached);
+}

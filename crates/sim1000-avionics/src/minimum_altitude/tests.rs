@@ -57,7 +57,7 @@ fn it_says_nothing_before_the_aircraft_was_high_enough_and_on_the_ground() {
 
 /// [2: PFD-193] [2: PFD-259]
 #[test]
-fn another_setting_begins_anew_and_a_lost_altitude_does_not() {
+fn another_setting_and_a_lost_altitude_do_not_begin_anew() {
     let mut minimum = seen(&[(2_000.0, Stage::Set), (1_200.0, Stage::Near)]);
     minimum.step(None, false, None);
     assert_eq!(minimum.shown().unwrap().stage, Stage::Set);
@@ -69,7 +69,16 @@ fn another_setting_begins_anew_and_a_lost_altitude_does_not() {
     assert_eq!(minimum, before);
     minimum.turn(1);
     minimum.step(Some(1_200.0), false, None);
-    assert_eq!(minimum.shown().unwrap().stage, Stage::Set);
+    assert_eq!(minimum.shown().unwrap().stage, Stage::Near);
+    minimum.turn(1);
+    minimum.step(Some(1_200.0), false, None);
+    assert_eq!(minimum.shown().unwrap().stage, Stage::Reached);
+    // The aircraft has been 150 feet above this one, and never above the other.
+    for (clicks, stage) in [(65, Stage::Reached), (1, Stage::Set)] {
+        minimum.turn(clicks);
+        minimum.step(Some(1_200.0), false, None);
+        assert_eq!(minimum.shown().unwrap().stage, stage);
+    }
     let mut off = before;
     off.choose(-1);
     off.step(Some(1_200.0), false, None);
@@ -77,7 +86,11 @@ fn another_setting_begins_anew_and_a_lost_altitude_does_not() {
     off.choose(1);
     off.step(Some(1_200.0), false, None);
     let shown = off.shown().unwrap();
-    assert_eq!((shown.feet, shown.stage), (1_180, Stage::Set));
+    assert_eq!((shown.feet, shown.stage), (1_180, Stage::Near));
+    // A new flight does begin anew.
+    off.new_flight();
+    off.step(Some(1_200.0), false, None);
+    assert_eq!(off.shown().unwrap().stage, Stage::Set);
 }
 
 /// [2: PFD-195] [2: PFD-196 normal] [2: PFD-196 limit] [2: PFD-259]
@@ -156,6 +169,23 @@ fn without_a_temperature_or_an_airport_it_tells_nothing() {
             assert_eq!(shown.compensated, Some(Compensated { air, feet: None }));
         }
     }
+}
+
+/// The crew that enters the temperature late has gone down almost to the altitude, and is told all the same.
+///
+/// [2: PFD-193] [2: PFD-265]
+#[test]
+fn a_temperature_that_comes_late_is_told_at_once() {
+    let mut minimum = cold();
+    let mut stage = |altitude: f64, celsius: Option<i8>| {
+        minimum.step(Some(altitude), false, air(celsius));
+        minimum.shown().unwrap().stage
+    };
+    assert_eq!(stage(3_000.0, None), Stage::Set);
+    assert_eq!(stage(1_300.0, None), Stage::Set);
+    assert_eq!(stage(1_300.0, Some(-29)), Stage::Near);
+    assert_eq!(stage(1_290.0, None), Stage::Set);
+    assert_eq!(stage(1_290.0, Some(-29)), Stage::Reached);
 }
 
 /// [2: PFD-265]
