@@ -8,8 +8,10 @@
 
 use avionics_base::earth::{FEET_PER_NM, LatLon, wrap_180};
 use avionics_base::memory::Ident;
-use avionics_base::navdata::{ApproachGuidance, FixRole, NavDb, PathPoint, ProcedureKind};
-use avionics_plan::{PlanLeg, ProcedureName, Revision};
+use avionics_base::navdata::{
+    ApproachGuidance, FixRole, NavDb, NavDbError, PathPoint, ProcedureKind,
+};
+use avionics_plan::{LegId, LoadedProcedure, ProcedureName};
 
 use super::phases::{REACH, WIDE_NM};
 use super::{FlightPlan, Navigation};
@@ -127,26 +129,24 @@ pub(super) struct FinalCourse {
 }
 
 impl FinalCourse {
-    /// Without a path point the threshold is taken to be at the missed approach point. Basis: assumed.
-    fn of(navigation: &Navigation, point: Option<&PathPoint>) -> Option<Self> {
+    /// Where the `threshold` is not known it is taken to be at the missed approach point. Basis: assumed,
+    /// PFD-290.
+    fn of(navigation: &Navigation, threshold: Option<LatLon>, beam: Beam) -> Option<Self> {
         let plan = navigation.plan();
         let find = |role| {
             let mut legs = plan.legs().iter().zip(plan.figures());
             legs.find(|(leg, _)| leg.role() == role)
         };
         let (last, figures) = find(FixRole::MissedApproachPoint)?;
-        let threshold = point.map_or_else(|| last.known_end(), |point| Some(point.threshold))?;
+        let (end, course_deg) = (last.known_end()?, figures.course_deg?);
         let fix = find(FixRole::Final).and_then(|(leg, _)| leg.known_end());
-        let course_deg = match fix {
-            Some(fix) => fix.course_deg(threshold),
-            None => figures.course_deg?,
-        };
-        let fix = fix.or_else(|| last.known_end())?;
+        let fix = fix.unwrap_or(end);
+        let threshold = threshold.unwrap_or(end);
         Some(Self {
             fix,
             course_deg,
             length_nm: threshold.about(fix, course_deg).along_nm,
-            beam: point.map_or(Beam::WITHOUT_WIDTH, Beam::of),
+            beam,
         })
     }
 
@@ -178,17 +178,45 @@ pub(super) struct OnApproach {
     of: Option<(Ident, ProcedureName)>,
     /// What the database has of its last path.
     point: Option<PathPoint>,
-    /// The leg to the final fix on which it has begun, by the state of the navigation. It goes on there also
-    /// where the bearing to the fix turns away close beside it: PFD-266.
-    begun: Option<Revision>,
+    /// The threshold of its runway, where the database has it.
+    threshold: Option<LatLon>,
+    /// The leg to the final fix on which it has begun. It goes on there also where the bearing to the fix turns
+    /// away close beside it, and with another course to that: PFD-266.
+    begun: Option<LegId>,
 }
 
 impl OnApproach {
     pub(super) const NONE: Self = Self {
         of: None,
         point: None,
+        threshold: None,
         begun: None,
     };
+
+    /// A hand has activated a leg, on which it has to begin first.
+    pub(super) fn begin_anew(&mut self) {
+        self.begun = None;
+    }
+}
+
+/// What the database has of the last path of an approach, and the threshold of its runway.
+fn last_path(
+    loaded: &LoadedProcedure,
+    database: &dyn NavDb,
+) -> Result<(Option<PathPoint>, Option<LatLon>), NavDbError> {
+    let point = database.path_point(&loaded.airport, &loaded.key)?;
+    // One without a width guides nowhere.
+    let point = point.filter(|point| point.half_width_ft > 0.0);
+    let mut threshold = point.map(|point| point.threshold);
+    if let (None, Some(runway)) = (threshold, &loaded.runway) {
+        database.airport(&loaded.airport, &mut |airport| {
+            let mut ends = airport.runways.iter().flat_map(|runway| &runway.ends);
+            threshold = ends
+                .find(|end| *end.ident == **runway)
+                .map(|end| end.threshold);
+        })?;
+    }
+    Ok((point, threshold))
 }
 
 impl FlightPlan {
@@ -197,17 +225,19 @@ impl FlightPlan {
     pub(super) fn follow_approach(&mut self, database: &dyn NavDb) {
         let plan = self.navigation.plan();
         let loaded = plan.procedure(ProcedureKind::Approach);
-        let loaded = loaded.map(|loaded| (loaded.airport, loaded.key));
-        if self.approach.of == loaded {
+        let of = loaded.map(|loaded| (loaded.airport, loaded.key));
+        if self.approach.of == of {
             return;
         }
-        self.approach = OnApproach::NONE;
-        let point = loaded.map(|(airport, key)| database.path_point(&airport, &key));
-        if let Some(Ok(point)) = point {
-            // One without a width guides nowhere.
-            let point = point.filter(|point| point.half_width_ft > 0.0);
-            self.approach.of = loaded;
+        let path = loaded.map(|loaded| last_path(loaded, database));
+        self.approach = OnApproach {
+            begun: self.approach.begun,
+            ..OnApproach::NONE
+        };
+        if let Some(Ok((point, threshold))) = path {
+            self.approach.of = of;
             self.approach.point = point;
+            self.approach.threshold = threshold;
         }
     }
 
@@ -216,30 +246,35 @@ impl FlightPlan {
         let plan = self.navigation.plan();
         let loaded = plan.procedure(ProcedureKind::Approach)?;
         let level = Approach::of(loaded.guidance)?;
+        // That of another one stays until the database is asked for this.
         let is_its_own = self.approach.of == Some((loaded.airport, loaded.key));
-        let point = self.approach.point.as_ref();
-        let point = point.filter(|_| is_its_own && level.has_course_width());
-        Some((level, FinalCourse::of(&self.navigation, point)?))
+        let kept = is_its_own.then_some(&self.approach);
+        let point = kept.and_then(|kept| kept.point.as_ref());
+        let point = point.filter(|_| level.has_course_width());
+        let beam = point.map_or(Beam::WITHOUT_WIDTH, Beam::of);
+        let threshold = kept.and_then(|kept| kept.threshold);
+        Some((level, FinalCourse::of(&self.navigation, threshold, beam)?))
     }
 
     /// The approach on which the aircraft is `at` this place near the final fix or behind it. None where it does
     /// not fly towards that, and has not done so on this leg.
     pub(super) fn approach_at(&self, at: LatLon, track_deg: Option<f64>) -> Option<Approach> {
         let (level, course) = self.final_course()?;
-        let has_begun = !self.leads_to_final_fix()
-            || self.approach.begun == Some(self.navigation.revision())
-            || track_deg.is_some_and(|track| course.leads(at, track));
+        let has_begun = self.leg_to_final_fix().is_none_or(|leg| {
+            self.approach.begun == Some(leg)
+                || track_deg.is_some_and(|track| course.leads(at, track))
+        });
         has_begun.then_some(level)
     }
 
     /// Keeps in mind whether the approach has begun.
     pub(super) fn begin_approach(&mut self, is_flown: bool) {
-        let is_kept = is_flown && self.leads_to_final_fix();
-        self.approach.begun = is_kept.then(|| self.navigation.revision());
+        self.approach.begun = self.leg_to_final_fix().filter(|_| is_flown);
     }
 
-    fn leads_to_final_fix(&self) -> bool {
-        let leg = self.navigation.active().map(|active| active.leg());
-        leg.map(PlanLeg::role) == Some(FixRole::Final)
+    /// The leg to the final fix, while that is the one that is flown.
+    fn leg_to_final_fix(&self) -> Option<LegId> {
+        let leg = self.navigation.active()?.leg();
+        (leg.role() == FixRole::Final).then(|| leg.id())
     }
 }

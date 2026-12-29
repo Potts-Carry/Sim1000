@@ -185,6 +185,9 @@ impl FlightPlan {
                 | PlanCommand::DirectTo { .. }
                 | PlanCommand::DirectToPoint { .. }
         );
+        if begins_a_leg {
+            self.approach.begin_anew();
+        }
         if is_turned || begins_a_leg || outcome.active_changed {
             self.take_up();
         }

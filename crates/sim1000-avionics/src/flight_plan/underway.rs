@@ -79,7 +79,7 @@ impl FlightPlan {
             (Phase::Approach(_), Some((_, course))) => course.full_nm(moving.at),
             _ => phase.full_nm(),
         };
-        let scale = CourseScale::next(self.scale, moving.at, full_nm);
+        let scale = CourseScale::next(self.scale, moving.at, phase, full_nm);
         self.scale = self.navigation.active().map(|_| scale);
     }
 

@@ -55,8 +55,7 @@ impl Phase {
     }
 }
 
-/// The scale is narrower than this only on an approach and at the beginning of a procedure, where it changes at
-/// once.
+/// The scale is narrower than this only on an approach and at the beginning of a procedure.
 pub(super) const WIDE_NM: f64 = 1.0;
 /// A leg is aligned with a course up to so many degrees. Basis: assumed.
 const ALIGNED_DEG: f64 = 3.0;
@@ -154,8 +153,9 @@ pub(super) const REACH: PhaseReach = PhaseReach {
     inside_final_fix: true,
 };
 
-/// The scale. From two miles to one, or back, it goes over along the way, while the aircraft flies one mile.
-/// To a narrower one, and from there, it goes at once.
+/// The scale. From two miles to one, or back, it goes over along the way, while the aircraft flies one mile. As
+/// fast it narrows on an approach that is joined late, so that the bar does not jump: PFD-290. To that of
+/// another procedure, and to a wider one from there, it goes at once.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct CourseScale {
     at: LatLon,
@@ -164,10 +164,14 @@ pub(crate) struct CourseScale {
 }
 
 impl CourseScale {
-    /// The scale with the aircraft `at` this place, where it was `before` until now and has to come `to` so
-    /// many nautical miles.
-    pub(super) fn next(before: Option<Self>, at: LatLon, to: f64) -> Self {
-        let goes_over = |before: &Self| before.full_nm >= WIDE_NM && to >= WIDE_NM;
+    /// The scale with the aircraft `at` this place in this phase, where it was `before` until now and has to
+    /// come `to` so many nautical miles.
+    pub(super) fn next(before: Option<Self>, at: LatLon, phase: Phase, to: f64) -> Self {
+        let is_approach = matches!(phase, Phase::Approach(_));
+        let goes_over = |before: &Self| {
+            let is_wide = before.full_nm >= WIDE_NM && to >= WIDE_NM;
+            is_wide || (is_approach && to < before.full_nm)
+        };
         let full_nm = before.filter(goes_over).map_or(to, |before| {
             let flown_nm = before.at.distance_nm(at);
             before.full_nm + (to - before.full_nm).min(flown_nm).max(-flown_nm)

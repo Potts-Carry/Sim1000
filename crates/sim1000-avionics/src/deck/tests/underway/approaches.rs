@@ -2,9 +2,14 @@
 // Copyright (C) 2026 Fang Luo
 //! The final course of an approach that satellites guide, with its name and its scale.
 
+mod joined;
+
 use avionics_base::earth::FEET_PER_NM;
-use avionics_base::navdata::{ApproachGuidance, NavDb, NavDbError, PathPoint};
-use avionics_plan::LoadedProcedure;
+use avionics_base::navdata::{
+    Airport, ApproachGuidance, NavDb, NavDbError, PathPoint, Runway, RunwayEnd, RunwayLights,
+    RunwaySurface, Site, Usage,
+};
+use avionics_plan::{LegId, LoadedProcedure};
 
 use super::*;
 use crate::flight_plan::{Approach, Phase};
@@ -30,13 +35,50 @@ const WITH_WIDTH: [(ApproachGuidance, Approach); 4] = [
     (ApproachGuidance::Lp, Approach::Lp),
 ];
 
-/// A database that has the path point of the approach alone, and one that cannot be read.
-struct Points(Result<Option<PathPoint>, NavDbError>);
+/// A database that has the path point of the approach and the threshold of its runway, or cannot be read.
+struct Points(
+    Result<Option<PathPoint>, NavDbError>,
+    Result<LatLon, NavDbError>,
+);
 
 impl NavDb for Points {
     fn path_point(&self, ident: &str, key: &str) -> Result<Option<PathPoint>, NavDbError> {
         assert_eq!((ident, key), ("BBBB", "MADE1"));
         self.0
+    }
+
+    fn airport(&self, ident: &str, take: &mut dyn FnMut(&Airport<'_>)) -> Result<bool, NavDbError> {
+        assert_eq!(ident, "BBBB");
+        let there = self.1?;
+        let ends = [("18", there.moved(0.0, 1.0)), ("36", there)].map(|(ident, threshold)| {
+            let course_deg = if ident == "36" { 0.0 } else { 180.0 };
+            RunwayEnd {
+                ident,
+                threshold,
+                course_deg,
+                elevation_ft: 0.0,
+                displaced_ft: 0.0,
+                traffic: None,
+            }
+        });
+        take(&Airport {
+            point: fix("BBBB", there.lat_deg),
+            city: "",
+            usage: Usage::Public,
+            site: Site::Land,
+            fuel: None,
+            fuels: &[],
+            runways: &[Runway {
+                length_ft: 6_000.0,
+                width_ft: 100.0,
+                surface: RunwaySurface::Unknown,
+                lights: RunwayLights::Unknown,
+                ends,
+            }],
+            frequencies: &[],
+            time_zone: None,
+        });
+        Ok(true)
     }
 }
 
@@ -50,39 +92,73 @@ struct Approaching {
     database: Points,
 }
 
+/// The threshold is so far behind the final fix.
+fn path_to(length_nm: f64) -> PathPoint {
+    PathPoint {
+        threshold: behind(length_nm),
+        elevation_ft: 0.0,
+        beyond: behind(length_nm + LINE_NM),
+        crossing_ft: 50.0,
+        angle_deg: Some(3.0),
+        half_width_ft: HALF_WIDTH_FT,
+    }
+}
+
+/// An approach to the runway of the database.
+fn to_36(guidance: ApproachGuidance) -> LoadedProcedure {
+    LoadedProcedure {
+        guidance,
+        runway: Some(Ident::new("36").unwrap()),
+        ..made(ProcedureKind::Approach, "BBBB")
+    }
+}
+
 impl Approaching {
     /// On the way to the final fix, from which it is so far to the threshold.
     fn new(guidance: ApproachGuidance, length_nm: f64) -> Self {
-        let to = |ident, at: LatLon, role| ProcedureLeg::to(fix(ident, at.lat_deg), role);
-        let legs = [
-            to("BEGIN", behind(-9.0), FixRole::Initial),
-            to("FINAL", behind(0.0), FixRole::Final),
-            to("MISSED", behind(length_nm), FixRole::MissedApproachPoint),
+        let points = [
+            ("BEGIN", -9.0, FixRole::Initial),
+            ("FINAL", 0.0, FixRole::Final),
+            ("MISSED", length_nm, FixRole::MissedApproachPoint),
         ];
-        let approach = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
-            let made = made(ProcedureKind::Approach, "BBBB");
-            plan.load(LoadedProcedure { guidance, ..made }, &legs, numbers)
-        };
+        Self::over(&points, to_36(guidance), length_nm)
+    }
+
+    /// On the way to the second of these points, which lie so far behind the final fix.
+    fn over(
+        points: &[(&str, f64, FixRole)],
+        procedure: LoadedProcedure,
+        threshold_nm: f64,
+    ) -> Self {
+        let legs = points.iter();
+        let legs: Vec<_> = legs
+            .map(|(ident, nm, role)| ProcedureLeg::to(fix(ident, behind(*nm).lat_deg), *role))
+            .collect();
+        let approach =
+            |plan: &mut Plan<LEGS>, numbers: &mut Numbers| plan.load(procedure, &legs, numbers);
+        let threshold = behind(threshold_nm);
         let mut approaching = Self {
             flight: Flight::new(&[&two_points, &approach]),
-            database: Points(Ok(Some(PathPoint {
-                threshold: behind(length_nm),
-                elevation_ft: 0.0,
-                beyond: behind(length_nm + LINE_NM),
-                crossing_ft: 50.0,
-                angle_deg: Some(3.0),
-                half_width_ft: HALF_WIDTH_FT,
-            }))),
+            database: Points(Ok(Some(path_to(threshold_nm))), Ok(threshold)),
         };
-        approaching.lead_to("FINAL");
+        approaching.lead_to(points[1].0);
         approaching
     }
 
+    fn id(&self, ident: &str) -> LegId {
+        let mut legs = self.flight.deck.navigation().plan().legs().iter();
+        let leg = legs.find(|leg| leg.point().is_some_and(|point| *point.ident == *ident));
+        leg.unwrap().id()
+    }
+
+    fn command(&mut self, command: &PlanCommand) {
+        let here = Here { at: self.flight.at };
+        let plan = &mut self.flight.deck.counted.plan;
+        plan.carry_out(command, here).unwrap();
+    }
+
     fn lead_to(&mut self, ident: &str) {
-        let legs = self.flight.deck.navigation().plan().legs().iter();
-        let mut idents = legs.map(|leg| leg.point().map(|point| point.ident));
-        let place = idents.position(|one| one.as_deref() == Some(ident));
-        self.flight.activate(place.unwrap());
+        self.command(&PlanCommand::Activate(self.id(ident)));
     }
 
     fn step(&mut self, at: Option<LatLon>) -> Course {
@@ -98,15 +174,20 @@ impl Approaching {
 
     /// The phase and the deviation at the second dot, beside the line so far behind the final fix.
     fn scale(&mut self, nm: f64) -> (Phase, f64) {
+        let course = self.step(Some(behind(nm).moved(90.0, BESIDE_NM)));
+        let deviation = -course.deviation.unwrap().right();
+        (course.phase.unwrap(), course.across_nm.unwrap() / deviation)
+    }
+
+    /// Behind the final fix the leg from there is flown.
+    fn assert_scale(&mut self, nm: f64, phase: Phase, full_nm: f64) {
         if nm > 0.0 && self.flight.goal() == "FINAL" {
             self.lead_to("MISSED");
         }
-        let course = self.step(Some(behind(nm).moved(90.0, BESIDE_NM)));
-        let deviation = -course.deviation.unwrap().right();
-        (course.phase.unwrap(), BESIDE_NM / deviation)
+        self.assert_scale_on_the_leg(nm, phase, full_nm);
     }
 
-    fn assert_scale(&mut self, nm: f64, phase: Phase, full_nm: f64) {
+    fn assert_scale_on_the_leg(&mut self, nm: f64, phase: Phase, full_nm: f64) {
         let (is_in, is) = self.scale(nm);
         assert_eq!(is_in, phase, "{nm}");
         assert!((is - full_nm).abs() < 1e-3, "{nm}: {is}, not {full_nm}");
@@ -173,9 +254,11 @@ fn an_approach_with_a_width_narrows_to_that() {
 #[test]
 fn the_angle_opens_to_one_mile_at_most() {
     let mut flown = Approaching::new(ApproachGuidance::Lpv, 9.0);
-    if let Points(Ok(Some(point))) = &mut flown.database {
-        point.beyond = point.threshold;
-    }
+    let short = |point: PathPoint| PathPoint {
+        beyond: point.threshold,
+        ..point
+    };
+    flown.database.0 = flown.database.0.map(|point| point.map(short));
     let on = Phase::Approach(Approach::Lpv);
     for nm in [-1.0, -0.001, 5.0] {
         flown.assert_scale(nm, on, 1.0);
@@ -262,11 +345,19 @@ fn an_approach_begins_towards_the_final_fix() {
     assert_eq!(begins(&mut begun, 80.0, Some(60.0), 0.1), on);
     assert_eq!(begins(&mut begun, 0.0, None, 0.5), on);
     assert_eq!(begun.step(None).phase, Some(on));
+    // A change elsewhere in the plan does not end it.
+    begun.command(&PlanCommand::Remove(begun.id("ONE")));
+    assert_eq!(begins(&mut begun, 80.0, Some(60.0), 0.1), on);
     // On the leg to the same fix that is activated anew it has to begin again.
-    begun.lead_to("BEGIN");
     begun.lead_to("FINAL");
     let again = begins(&mut begun, 80.0, Some(60.0), 0.1);
     assert_eq!(again, Phase::Terminal);
+
+    // Nor does it end while the database cannot be read.
+    let mut begun = new();
+    begun.database.0 = Err(NavDbError::Unreadable);
+    assert_eq!(begins(&mut begun, 0.0, Some(0.0), 1.0), on);
+    assert_eq!(begins(&mut begun, 80.0, Some(60.0), 0.1), on);
 }
 
 /// The first leg behind the point goes straight on, and the turn to the second begins before its end.
