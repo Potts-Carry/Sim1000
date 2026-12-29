@@ -53,7 +53,24 @@ fn a_port_is_listed_once_and_only_on_usb() {
 /// It asks the system, whatever is plugged in here.
 #[test]
 fn this_computer_can_be_asked() {
-    for port in ports_blocking().unwrap() {
-        assert!(!port.path.is_empty());
+    let ports = ports_blocking().unwrap();
+    assert!(ports.iter().all(|port| !port.path.is_empty()));
+    for numbers in without_port_blocking(&ports).unwrap() {
+        assert!(KNOWN.contains(&numbers));
     }
+}
+
+#[test]
+fn a_unit_without_a_port_is_missed_and_nothing_else() {
+    let port = |(vid, pid)| Port::of(info("COM3", usb(vid, pid))).unwrap();
+    let [new, old] = KNOWN;
+    let keyboard = (0x05AC, 0x0250);
+    let left =
+        |plugged: &[(u16, u16)], ports: &[Port]| without_port(plugged.iter().copied(), ports);
+    assert_eq!(left(&[keyboard, new], &[port(new)]), []);
+    assert_eq!(left(&[keyboard, old, new], &[port(new)]), [old]);
+    assert_eq!(left(&[old, old], &[]), [old, old]);
+    // The two units of a cockpit are of the same make: one port is not enough for both.
+    assert_eq!(left(&[new, new], &[port(new)]), [new]);
+    assert_eq!(left(&[new, new], &[port(new), port(new)]), []);
 }

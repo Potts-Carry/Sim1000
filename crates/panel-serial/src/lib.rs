@@ -22,5 +22,5 @@ mod units;
 pub use capture::{capture_blocking, new_file_blocking};
 pub use checklist::Checklist;
 pub use hearing::{News, What};
-pub use ports::{KNOWN, Port, PortsError, ports_blocking};
+pub use ports::{KNOWN, PluggedError, Port, PortsError, ports_blocking, without_port_blocking};
 pub use units::{SPEED, Units, UnitsError, Wanted};

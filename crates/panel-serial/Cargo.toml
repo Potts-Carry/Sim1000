@@ -14,6 +14,8 @@ path = "src/main.rs"
 
 [dependencies]
 cockpit-link = { workspace = true }
+# Lists what is plugged in, which `serialport` tells only of devices that have a port.
+nusb = "0.2.11"
 panel-link = { path = "../panel-link" }
 # Without its default feature it needs no library of the system on Linux and finds the ports in /sys.
 serialport = { version = "4.10.1", default-features = false }

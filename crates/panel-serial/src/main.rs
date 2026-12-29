@@ -10,7 +10,9 @@ use std::sync::mpsc::channel;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use panel_serial::arguments::{Asked, USAGE, parse};
-use panel_serial::{Units, Wanted, capture_blocking, new_file_blocking, ports_blocking};
+use panel_serial::{
+    Units, Wanted, capture_blocking, new_file_blocking, ports_blocking, without_port_blocking,
+};
 use tracing_subscriber::EnvFilter;
 
 fn main() -> ExitCode {
@@ -35,12 +37,23 @@ fn main() -> ExitCode {
     ExitCode::FAILURE
 }
 
-/// Lists the serial ports on USB.
+/// Lists the serial ports on USB, and the units that have none.
 fn list_blocking() -> Result<(), Box<dyn Error>> {
     let mut screen = stdout();
     let ports = ports_blocking()?;
     if ports.is_empty() {
         writeln!(screen, "There is no serial port on USB.")?;
+    }
+    let without = without_port_blocking(&ports).unwrap_or_else(|error| {
+        tracing::warn!(%error, "nobody can tell whether a display unit without a port is plugged in");
+        Vec::new()
+    });
+    for (vendor, product) in without {
+        writeln!(
+            screen,
+            "A display unit {vendor:04x}:{product:04x} is plugged in and has no serial port, so nothing it sends can \
+             be heard. If that stays so, this computer has no driver for its chip."
+        )?;
     }
     for port in ports {
         let (vendor, product) = port.numbers;
