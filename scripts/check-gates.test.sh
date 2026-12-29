@@ -263,14 +263,20 @@ no_alloc() {
 
 rows() {
     begin rows
+    # The gate runs every test that there is. One run of them all shows that it lets a tree pass in which no
+    # rule is broken. For the rest these few tell as much, in a small part of the time.
+    few() {
+        sed -i.tmp 's/^fail-fast = false$/&\ndefault-filter = "test(\/(^|::)a$\/) | package(sim1000-aircraft)"/' "$tree/.config/nextest.toml"
+        rejects check-rows "$@"
+    }
     mkdir -p "$logic/tests"
     printf '// %s\n//! A.\n\n/// [2: SYS-999]\n#[test]\nfn a() {}\n' "$spdx" > "$logic/tests/a.rs"
-    rejects check-rows "no row [2: SYS-999]"
+    few "no row [2: SYS-999]"
     printf '\n#[cfg(test)]\nmod more {\n    /// [2: SYS-999]\n    #[test]\n    fn a() {}\n}\n' >> "$tree/tools/no-alloc/src/lib.rs"
-    rejects check-rows "no row [2: SYS-999]"
+    few "no row [2: SYS-999]"
     mkdir -p "$logic/tests"
     printf '// %s\n//! A.\n\n/// [2: MAP-220]\n#[test]\nfn a() {\n    assert_eq!(1, 2);\n}\n' "$spdx" > "$logic/tests/a.rs"
-    rejects check-rows "a\` failed"
+    few "a\` failed"
     local out
     out="$("$tree/scripts/check-rows.sh" 2>&1)" || {
         printf 'check-gates: check-rows failed, though no rule is broken\n%s\n' "$out" >&2
@@ -279,13 +285,13 @@ rows() {
     mkdir -p "$logic/tests"
     printf '// %s\nbroken\n' "$spdx" > "$logic/tests/a.rs"
     # The words for a missing file differ from system to system, the number does not.
-    rejects check-rows "junit.xml: " "(os error 2)"
+    few "junit.xml: " "(os error 2)"
     printf 'fms 7' >> "$tree/requirements/done.txt"
-    rejects check-rows "[2: MAP-220] is in a finished step and has neither test nor picture"
+    few "[2: MAP-220] is in a finished step and has neither test nor picture"
     printf 'SYS-001\tno need\n' >> "$tree/requirements/reasons.tsv"
-    rejects check-rows "a reason for [2: SYS-001]"
+    few "a reason for [2: SYS-001]"
     sed -i.tmp '1d' "$tree/requirements/anchors.txt"
-    rejects check-rows "which is not among the anchors"
+    few "which is not among the anchors"
 }
 
 tool() {
@@ -296,7 +302,7 @@ tool() {
 
 running=()
 for each in source boundaries pins licenses no_alloc rows tool; do
-    "$each" &
+    { "$each"; echo "check-gates: $each ok after $SECONDS s"; } &
     running+=("$!")
 done
 failed=0
