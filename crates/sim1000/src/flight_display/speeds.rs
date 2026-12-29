@@ -3,8 +3,6 @@
 //! The boxes under the tape of the airspeed: the speed over the ground, and the true airspeed.
 //!
 //! Places and sizes are derived: measured in 02177-03b#fig-5-83, to about half a unit.
-//!
-//! Not here yet: that the ground speed is amber while the place is reckoned without satellites.
 
 use avionics_base::readings::Knots;
 use glass_instruments::{Outer, plate};
@@ -13,6 +11,7 @@ use sim1000_avionics::flight_display::FlightDisplay;
 
 use super::airspeed;
 use crate::colours::{LOST, POINTER, WHITE};
+use crate::placed;
 
 /// The box under the tape, and the one beside it.
 const TRUE: Rect = Rect::new(
@@ -45,23 +44,24 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
         let strip = plate(TRUE, Outer::Left, ROUND, [false, true]);
         canvas.polygon(&strip, POINTER);
     }
+    let (over_ground, colour) = placed::coloured(shown.ground_speed, WHITE);
     let boxes = [
-        (GROUND, "GS", shown.ground_speed),
-        (TRUE, "TAS", shown.true_airspeed),
+        (GROUND, "GS", over_ground, colour),
+        (TRUE, "TAS", shown.true_airspeed, WHITE),
     ];
     let count = if shown.is_unusual { 1 } else { boxes.len() };
-    for (field, name, speed) in boxes.into_iter().take(count) {
+    for (field, name, speed, colour) in boxes.into_iter().take(count) {
         let known = speed.valid().filter(|speed| speed.0 <= MOST);
         let Some(Knots(speed)) = known else {
             LOST.field(canvas, field);
             LOST.cross(canvas, field);
             continue;
         };
-        canvas.text(pt(field.x + 2.0, LINE), NAME, name);
+        canvas.text(pt(field.x + 2.0, LINE), NAME.coloured(colour), name);
         let right = field.right() - 1.5;
-        canvas.text(pt(right, UNIT_LINE), UNIT, "KT");
+        canvas.text(pt(right, UNIT_LINE), UNIT.coloured(colour), "KT");
         let figures = pt(right - canvas.width(UNIT, "KT") - 1.0, LINE);
-        canvas.text(figures, FIGURES, &format!("{speed:.0}"));
+        canvas.text(figures, FIGURES.coloured(colour), &format!("{speed:.0}"));
     }
 }
 

@@ -12,6 +12,7 @@ use avionics_base::memory::Ident;
 use avionics_base::readings::Degrees;
 use avionics_plan::{Here, LegId, PlanCommand, Progress};
 
+use crate::dead_reckoning::Placed;
 use crate::flight_plan::{FlightPlan, Navigation};
 use crate::menu::{Menu, MenusError};
 use crate::navigation_status::Ahead;
@@ -136,14 +137,14 @@ pub enum PlanWindow {
         /// The waypoint that it has found.
         found: Option<Found>,
         /// The way straight to it.
-        way: Ahead,
+        way: Placed<Ahead>,
     },
     /// Several waypoints have the identifier that was entered.
     Duplicates {
         /// These.
         all: Duplicates,
         /// The way to the one that is highlighted.
-        way: Ahead,
+        way: Placed<Ahead>,
     },
     /// Something is asked.
     Question {
@@ -417,16 +418,16 @@ impl PlanWork {
         true
     }
 
-    /// The window over the list, if there is one, with the aircraft `here`, where magnetic north lies `east` of
-    /// true north.
+    /// The window over the list, if there is one, with the aircraft where `ground` has it, and how far magnetic
+    /// north lies to the east of true north there.
     pub(crate) fn window(
         &self,
-        (here, east): (Here, Option<Degrees>),
+        ground: Placed<(Here, Option<Degrees>)>,
         is_dark: bool,
     ) -> Option<PlanWindow> {
         let way = |to: Option<LatLon>| {
-            to.map(|to| Ahead::straight(to, here, east))
-                .unwrap_or_default()
+            let straight = |(here, east)| to.map(|to| Ahead::straight(to, here, east));
+            ground.map(straight).transpose().unwrap_or_default()
         };
         let (what, is_yes) = match self.step {
             Step::Nothing => return None,

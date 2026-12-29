@@ -15,6 +15,7 @@ use avionics_base::readings::{
 use crate::alerts_window::AlertsWindow;
 use crate::bearings::Pointer;
 use crate::crew_window::CrewWindow;
+use crate::dead_reckoning::Placed;
 use crate::direct_to::DirectWindow;
 use crate::flight_id::FlightId;
 use crate::glideslope::Glideslope;
@@ -120,9 +121,9 @@ pub struct FlightDisplay {
     pub heading: Reading<Bearing>,
     /// Track over the ground from the same north as the heading, which the unit works out from that of
     /// true north.
-    pub track: Reading<Bearing>,
+    pub track: Placed<Reading<Bearing>>,
     /// The speed over the ground.
-    pub ground_speed: Reading<Knots>,
+    pub ground_speed: Placed<Reading<Knots>>,
     /// The speed through the air around the aircraft.
     pub true_airspeed: Reading<Knots>,
     /// The air outside.
@@ -140,7 +141,7 @@ pub struct FlightDisplay {
     /// The heading that the crew has selected, in whole degrees from 1 to 360 from magnetic north.
     pub selected_heading: u16,
     /// The course that the compass shows, and how the aircraft lies to it.
-    pub course: Course,
+    pub course: Placed<Course>,
     /// The two bearing pointers with their windows.
     pub bearings: [Option<Pointer>; 2],
     /// The glideslope, where there is a scale for it.

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_display::Outside;
 use sim1000_avionics::wind_box::WindBox;
 
@@ -22,7 +23,10 @@ fn told(form: Form, from: f64, [ahead, right]: [f64; 2], is_unusual: bool) -> Ve
 fn with(form: Form, wind: Option<Wind>, is_unusual: bool) -> Vec<Seen> {
     let display = FlightDisplay {
         outside: Outside {
-            wind: Some(WindBox { form, wind }),
+            wind: Some(WindBox {
+                form,
+                wind: wind.map(Placed::Measured),
+            }),
             ..Outside::default()
         },
         is_unusual,

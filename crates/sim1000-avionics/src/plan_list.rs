@@ -12,12 +12,11 @@ use avionics_base::time::Time;
 use avionics_plan::{Here, Part, Progress};
 use avionics_systems::selected::SelectedHeading;
 
+use crate::dead_reckoning::Placed;
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_plan::{FlightPlan, Navigation, Variation};
 use crate::menu::Menu;
 use crate::plan_work::{PlanWindow, PlanWork, Spot};
-use crate::unit::variation;
-use crate::user_page::here;
 
 /// How the leg to a point is flown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -43,7 +42,7 @@ pub struct Point {
     /// not the north where the aircraft is, is assumed.
     pub course: Option<u16>,
     /// Its length in nautical miles; of the active one what is left of it.
-    pub distance_nm: Option<f64>,
+    pub distance_nm: Option<Placed<f64>>,
 }
 
 /// A line of the list.
@@ -173,13 +172,12 @@ impl<const LINES: usize> PlanList<LINES> {
         now: Time,
         work: &PlanWork,
     ) -> Self {
-        let here = Here {
-            at: here(readings, now),
-        };
+        let ground = counted.plan.whereabouts(now, readings);
+        let here = ground.map(|ground| ground.here());
         let (cursor, is_dark) = (work.spot(counted.plan.navigation()), is_dark(now));
-        let east = variation(readings, now).valid();
+        let with_north = ground.map(|ground| (ground.here(), ground.east.valid()));
         Self {
-            window: work.window((here, east), is_dark),
+            window: work.window(with_north, is_dark),
             menu: work.menu(),
             ..Self::of(&counted.plan, here, cursor, is_dark)
         }
@@ -188,7 +186,12 @@ impl<const LINES: usize> PlanList<LINES> {
     /// The list as it stands with the aircraft `here`. As far as the list goes on above and below, the
     /// active leg stands in the middle: so it does in two figures, and that it always does is assumed. From
     /// there it moves no further than the cursor needs it to, which is assumed too.
-    pub(crate) fn of(plan: &FlightPlan, here: Here, cursor: Option<Spot>, is_dark: bool) -> Self {
+    pub(crate) fn of(
+        plan: &FlightPlan,
+        here: Placed<Here>,
+        cursor: Option<Spot>,
+        is_dark: bool,
+    ) -> Self {
         let (navigation, variation) = (plan.navigation(), plan.variation);
         let plan = navigation.plan();
         let line_of = |place: usize| kinds(navigation).position(|kind| kind == Kind::Leg(place));
@@ -239,7 +242,7 @@ impl<const LINES: usize> PlanList<LINES> {
 }
 
 /// The point at `place` of the plan.
-fn point(navigation: &Navigation, place: usize, here: Here, variation: Variation) -> Point {
+fn point(navigation: &Navigation, place: usize, here: Placed<Here>, variation: Variation) -> Point {
     let plan = navigation.plan();
     let leg = plan.legs().get(place);
     let stands = match navigation.progress(place) {
@@ -259,19 +262,22 @@ fn point(navigation: &Navigation, place: usize, here: Here, variation: Variation
         Stands::Active => {
             // As it is flown, which need not be from the point before.
             let flown = navigation.active();
+            let (Placed::Measured(Here { at }) | Placed::Reckoned(Here { at })) = here;
             let course = flown.and_then(|flown| {
-                let from = flown.from().or_else(|| flown.leg().known_end()).or(here.at);
+                // A place that is reckoned says no more here than how far off north is.
+                let from = flown.from().or_else(|| flown.leg().known_end()).or(at);
                 magnetic_from(from, flown.figures().course_deg)
             });
-            let left = navigation.to_active(here).and_then(|left| left.nm);
-            (course, left)
+            let left = here.map(|here| navigation.to_active(here).and_then(|left| left.nm));
+            (course, left.transpose())
         }
         Stands::Ahead => {
             let before = place
                 .checked_sub(1)
                 .and_then(|place| plan.legs().get(place));
             let from = before.and_then(|leg| leg.known_end());
-            (magnetic_from(from, figures.course_deg), figures.nm)
+            let long = figures.nm.map(Placed::Measured);
+            (magnetic_from(from, figures.course_deg), long)
         }
     };
     Point {

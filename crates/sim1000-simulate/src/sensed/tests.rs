@@ -110,7 +110,7 @@ fn what_the_sensors_measure_is_on_the_flight_display() {
     near(seen.airspeed.valid().map(|it| it.0), 250.0, 0.1);
     near(seen.altitude.valid().map(|it| it.0), 0.0, 1.0);
     // The receiver has found nothing, and nothing is made up for it.
-    let track: Reading<Bearing> = seen.track;
+    let track: Reading<Bearing> = seen.track.measured().unwrap();
     assert_eq!(track.state(), State::NoData);
     assert!(set.deck().multi_function_display().is_some());
 }
@@ -143,20 +143,25 @@ fn fly_over(set: &mut Set, millis: u64, [lat_deg, lon_deg]: [f64; 2]) {
     );
 }
 
+/// The track of a place that is measured.
+fn track(set: &Set) -> Reading<Bearing> {
+    shown(set).track.measured().unwrap()
+}
+
 #[test]
 fn the_track_is_shown_from_magnetic_north() {
     // Magnetic north lies 12 degrees to the west of true north in Delaware, and 13 to the east in Alaska.
     for (place, wanted) in [([39.1, -75.5], 12.0), ([61.2, -150.0], 346.0)] {
         let mut set = Set::switched_on(Rc::default());
         fly_over(&mut set, 20, place);
-        near(shown(&set).track.valid().map(|it| it.0), wanted, 1.5);
+        near(track(&set).valid().map(|it| it.0), wanted, 1.5);
         let right = set.deck().multi_function_display().unwrap();
-        let mut data = right.unit.shown().data.into_iter();
-        let track = data.find_map(|datum| match datum {
+        let mut data = right.unit.shown().data.measured().unwrap().into_iter();
+        let on_the_right = data.find_map(|datum| match datum {
             Datum::Track(track) => Some(track),
             _ => None,
         });
-        near(track.unwrap().valid().map(|it| it.0), wanted, 1.5);
+        near(on_the_right.unwrap().valid().map(|it| it.0), wanted, 1.5);
     }
 }
 
@@ -164,9 +169,9 @@ fn the_track_is_shown_from_magnetic_north() {
 fn a_receiver_that_finds_nothing_any_more_has_no_track_for_long() {
     let mut set = Set::switched_on(Rc::default());
     fly_over(&mut set, 20, [39.1, -75.5]);
-    assert_eq!(shown(&set).track.state(), State::Valid);
+    assert_eq!(track(&set).state(), State::Valid);
     fly(&mut set, 10_000, Some(LIES), Some(AIR));
-    assert_ne!(shown(&set).track.state(), State::Valid);
+    assert_ne!(track(&set).state(), State::Valid);
 }
 
 #[test]

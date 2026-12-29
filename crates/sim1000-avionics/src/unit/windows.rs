@@ -28,7 +28,7 @@ impl FlightUnit {
             self.direct.work(act, &mut Around::of(given, counted));
             return;
         }
-        let index = given.index(&counted.points);
+        let index = given.index(&counted.points, &counted.plan);
         let utility = &mut counted.utility;
         match act {
             Act::LargeFms(clicks) => {

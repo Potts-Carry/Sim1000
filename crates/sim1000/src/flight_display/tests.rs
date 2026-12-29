@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::AltimeterSetting;
 use sim_glass::{Rect, Rgba8, SceneSlot, Sheet};
+use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_display::Outside;
 use sim1000_avionics::glideslope::Glideslope;
 use sim1000_avionics::navigation_source::{Course, Source};
@@ -60,7 +61,7 @@ fn what_is_lost_is_crossed_out_alone() {
         heading: is(78.0),
         navigation_radios: tuned([113_000, 117_800]),
         com_radios: tuned([121_900, 133_300]),
-        ground_speed: is(110.0),
+        ground_speed: Placed::Measured(is(110.0)),
         true_airspeed: is(124.0),
         outside: air_outside(),
         transponder: Some(answering()),
@@ -122,19 +123,19 @@ fn full(is_unusual: bool) -> Vec<Seen> {
         airspeed: is(120.0),
         heading: is(78.0),
         selected_heading: 123,
-        course: Course {
+        course: Placed::Measured(Course {
             source: Source::Radio(Which::First),
             is_localizer: true,
             degrees: Some(234),
             ..Course::default()
-        },
+        }),
         selected_altitude: SelectedAltitude {
             feet: Some(9_900),
             ..SelectedAltitude::default()
         },
         altimeter: AltimeterSetting::Hectopascals { whole: 987 },
         glideslope: Some(Glideslope::Missing),
-        ground_speed: is(110.0),
+        ground_speed: Placed::Measured(is(110.0)),
         true_airspeed: is(124.0),
         outside: air_outside(),
         transponder: Some(answering()),

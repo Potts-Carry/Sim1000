@@ -11,7 +11,7 @@ use avionics_base::time::STEP;
 
 use super::*;
 use crate::menu::Menu;
-use crate::multi_function_display::PageNames;
+use crate::multi_function_display::{Datum, PageNames};
 use crate::pages::pages;
 use crate::softkeys::levels::{LEVEL_TIME, Look};
 
@@ -380,7 +380,7 @@ fn the_data_bar_has_ground_speed_and_track_from_magnetic_north() {
     let mut unit = MultiFunctionUnit::new(now);
     unit.step(now, &readings, &mut Counted::default(), [])
         .unwrap();
-    let [speed, desired, track, time] = unit.shown().data;
+    let [speed, desired, track, time] = unit.shown().data.measured().unwrap();
     let Datum::GroundSpeed(speed) = speed else {
         panic!("{speed:?}");
     };
@@ -399,7 +399,7 @@ fn the_data_bar_has_ground_speed_and_track_from_magnetic_north() {
         [],
     )
     .unwrap();
-    let [Datum::GroundSpeed(speed), ..] = unit.shown().data else {
+    let [Datum::GroundSpeed(speed), ..] = unit.shown().data.measured().unwrap() else {
         panic!();
     };
     assert_eq!(speed.valid(), None);

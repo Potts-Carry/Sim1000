@@ -11,6 +11,7 @@ use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::wind_box::{Form, Wind};
 
 use crate::colours::WHITE;
+use crate::placed;
 
 pub(super) const FIELD: Rect = Rect::new(243.0, 455.3, 88.0, 56.0);
 const ROUND: f32 = 5.0;
@@ -25,7 +26,7 @@ const HEAD: [f32; 2] = [7.5, 5.6];
 const FIGURES: Text = Text::new(FaceId::Regular, 14.5, WHITE);
 /// The same where there are more of them.
 const SMALLER: Text = Text::new(FaceId::Regular, 13.4, WHITE);
-const UNIT: Text = Text::new(FaceId::Regular, 10.5, WHITE).left();
+const UNIT: Text = Text::new(FaceId::Regular, 10.5, WHITE);
 
 /// A place in the box.
 fn at(x: f32, y: f32) -> Point {
@@ -44,45 +45,50 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
         canvas.text(at(44.0, 37.3), SMALLER, "DATA");
         return;
     };
+    let (wind, colour) = placed::coloured(wind, WHITE);
+    let [figures, smaller, unit] =
+        [FIGURES, SMALLER, UNIT].map(|text| text.coloured(colour).left());
     match its.form {
-        Form::Parts => parts(canvas, &wind),
+        Form::Parts => parts(canvas, &wind, colour),
         Form::Speed => {
-            blowing(canvas, &wind);
-            canvas.text(at(38.5, 28.2), FIGURES.left(), &whole(wind.speed));
+            blowing(canvas, &wind, colour);
+            canvas.text(at(38.5, 28.2), figures, &whole(wind.speed));
         }
         Form::Whole => {
-            blowing(canvas, &wind);
-            canvas.text(at(35.8, 17.9), SMALLER.left(), &direction(wind.from));
+            blowing(canvas, &wind, colour);
+            canvas.text(at(35.8, 17.9), smaller, &direction(wind.from));
             let speed = whole(wind.speed);
-            canvas.text(at(35.8, 37.8), SMALLER.left(), &speed);
-            let end = 35.8 + canvas.width(SMALLER, &speed) + 1.0;
-            canvas.text(at(end, 39.3), UNIT, "KT");
+            canvas.text(at(35.8, 37.8), smaller, &speed);
+            let end = 35.8 + canvas.width(smaller, &speed) + 1.0;
+            canvas.text(at(end, 39.3), unit, "KT");
         }
     }
 }
 
 /// The part along the nose with its figures below, and the one across with its figures beside it.
-fn parts(canvas: &mut Canvas<'_>, wind: &Wind) {
+fn parts(canvas: &mut Canvas<'_>, wind: &Wind, colour: Rgba8) {
     let centre = at(19.0, 19.0);
     if wind.ahead.0.abs() >= CALM_KT {
-        arrow(canvas, centre, [0.0, wind.ahead.0]);
+        arrow(canvas, centre, [0.0, wind.ahead.0], colour);
     }
     if wind.right.0.abs() >= CALM_KT {
-        arrow(canvas, centre, [wind.right.0, 0.0]);
+        arrow(canvas, centre, [wind.right.0, 0.0], colour);
     }
-    canvas.text(at(8.2, 43.0), FIGURES.left(), &whole(wind.ahead));
-    canvas.text(at(34.3, 18.8), FIGURES.left(), &whole(wind.right));
+    let figures = FIGURES.coloured(colour).left();
+    canvas.text(at(8.2, 43.0), figures, &whole(wind.ahead));
+    canvas.text(at(34.3, 18.8), figures, &whole(wind.right));
 }
 
 /// The one arrow of the whole wind.
-fn blowing(canvas: &mut Canvas<'_>, wind: &Wind) {
+fn blowing(canvas: &mut Canvas<'_>, wind: &Wind, colour: Rgba8) {
     if wind.speed.0 >= CALM_KT {
-        arrow(canvas, at(21.7, 28.5), [wind.right.0, wind.ahead.0]);
+        let to = [wind.right.0, wind.ahead.0];
+        arrow(canvas, at(21.7, 28.5), to, colour);
     }
 }
 
 /// An arrow about this centre to where a wind carries that has these parts to the right and ahead.
-fn arrow(canvas: &mut Canvas<'_>, centre: Point, [right, ahead]: [f64; 2]) {
+fn arrow(canvas: &mut Canvas<'_>, centre: Point, [right, ahead]: [f64; 2], colour: Rgba8) {
     let long = right.hypot(ahead);
     let (x, y) = ((right / long) as f32, (-ahead / long) as f32);
     let place = |along: f32, aside: f32| {
@@ -99,9 +105,9 @@ fn arrow(canvas: &mut Canvas<'_>, centre: Point, [right, ahead]: [f64; 2]) {
         place(neck, THIN),
         place(-HALF, THIN),
     ];
-    canvas.polygon(&shaft, WHITE);
+    canvas.polygon(&shaft, colour);
     let tip = [place(HALF, 0.0), place(neck, wide), place(neck, -wide)];
-    canvas.polygon(&tip, WHITE);
+    canvas.polygon(&tip, colour);
 }
 
 /// A speed in whole knots, whichever way it goes.

@@ -2,20 +2,19 @@
 // Copyright (C) 2026 Fang Luo
 //! The two bearing pointers of the compass: what the crew has chosen for each, and what it says.
 //!
-//! Not here yet: the distance to the source, and a receiver for beacons, which is an option.
+//! Not here yet: the distance to a station, and a receiver for beacons, which is an option.
 
 use avionics_base::earth::wrap_360;
 use avionics_base::memory::Ident;
 use avionics_base::readings::{Heard, Kilohertz, Readings};
 use avionics_base::time::Time;
-use avionics_plan::Here;
 
+use crate::dead_reckoning::Placed;
 use crate::flight_plan::FlightPlan;
+use crate::flight_plan::reckoned::Whereabouts;
 use crate::navigation_source::{Source, heard, is_localizer, radio};
 use crate::radios::Which;
 use crate::tuning::whole;
-use crate::unit::variation;
-use crate::user_page::here;
 
 /// The words on the softkey of each pointer.
 pub(crate) const KEYS: [&str; 2] = ["Bearing 1", "Bearing 2"];
@@ -37,7 +36,9 @@ pub struct Pointer {
     /// How that is called; nothing while there is none.
     pub name: Option<Name>,
     /// Where it lies, in degrees from magnetic north. Without that there is a window and no pointer.
-    pub to: Option<f64>,
+    pub to: Option<Placed<f64>>,
+    /// The way straight to the waypoint, nautical miles.
+    pub distance_nm: Option<Placed<f64>>,
 }
 
 /// What the crew has chosen for each pointer. At first there is none. Basis: assumed.
@@ -69,7 +70,7 @@ impl Bearings {
         plan: &FlightPlan,
     ) -> [Option<Pointer>; 2] {
         self.chosen.map(|source| match source? {
-            Source::Satellites => Some(by_satellites(now, readings, plan)),
+            Source::Satellites => Some(by_satellites(plan, &plan.whereabouts(now, readings))),
             Source::Radio(which) => by_radio(which, now, readings),
         })
     }
@@ -85,25 +86,26 @@ pub(crate) fn retuned(khz: u32, pointer: Pointer) -> Option<Pointer> {
 }
 
 /// What the active flight-plan leg says. Without an active waypoint there are dashes and no pointer.
-fn by_satellites(now: Time, readings: &Readings<'_>, plan: &FlightPlan) -> Pointer {
+fn by_satellites(plan: &FlightPlan, ground: &Placed<Whereabouts>) -> Pointer {
     let navigation = plan.navigation();
     let name = navigation
         .active()
         .and_then(|active| active.leg().ends_at())
         .map(|point| Name::Letters(point.ident));
-    let here = Here {
-        at: here(readings, now),
+    let figures = |ground: &Whereabouts| {
+        name.and_then(|_| navigation.to_active(ground.here()))
+            .unwrap_or_default()
     };
-    let east = variation(readings, now).valid();
-    let to = name
-        .and_then(|_| navigation.to_active(here))
-        .and_then(|figures| figures.course_deg)
-        .zip(east)
-        .map(|(deg, east)| wrap_360(deg - east.0));
+    let to = |ground: &Whereabouts| {
+        let deg = figures(ground).course_deg;
+        deg.zip(ground.east.valid())
+            .map(|(deg, east)| wrap_360(deg - east.0))
+    };
     Pointer {
         source: Source::Satellites,
         name,
-        to,
+        to: ground.as_ref().map(to).transpose(),
+        distance_nm: ground.as_ref().map(|at| figures(at).nm).transpose(),
     }
 }
 
@@ -122,7 +124,8 @@ fn by_radio(which: Which, now: Time, readings: &Readings<'_>) -> Option<Pointer>
         name: letters
             .map(Name::Letters)
             .or(frequency.map(|khz| Name::Frequency(whole(khz)))),
-        to: radial.map(|radial| (radial.0 + 180.0) % 360.0),
+        to: radial.map(|radial| Placed::Measured((radial.0 + 180.0) % 360.0)),
+        distance_nm: None,
     })
 }
 

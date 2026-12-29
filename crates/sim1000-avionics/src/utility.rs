@@ -14,7 +14,7 @@ pub use avionics_systems::timers::Counts;
 use avionics_systems::timers::{Airborne, CrewTimer, FlightTime};
 
 use crate::messages::Messages;
-use crate::unit::{told, track};
+use crate::unit::told;
 
 mod fields;
 mod plans;
@@ -171,8 +171,9 @@ impl Utility {
         if self.generic.step(tick) {
             self.messages.timer_expires();
         }
-        let (_, speed) = track(readings, now);
-        let speed = speed.valid();
+        // The way that is flown is counted by what is measured alone: with a reckoned speed it stands still.
+        let track = told(readings.track, UnitKind::SatelliteReceiver, 1, now);
+        let speed = track.ground_speed.valid();
         self.fly(tick, readings, speed);
         let utc = told(readings.utc, UnitKind::SatelliteReceiver, 1, now);
         self.record(&utc, now);

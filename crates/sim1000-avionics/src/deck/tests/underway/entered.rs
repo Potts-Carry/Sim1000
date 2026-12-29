@@ -18,9 +18,10 @@ fn the_window_of_a_waypoint_has_the_way_there_from_the_aircraft() {
     let way = |flight: &Flight| {
         let shown = flight.deck.multi_function_display().unwrap().unit.shown();
         match shown.plan.unwrap().window {
-            Some(PlanWindow::Entry { found, way, .. }) => {
-                (found.map(|found| found.waypoint.at), way)
-            }
+            Some(PlanWindow::Entry { found, way, .. }) => (
+                found.map(|found| found.waypoint.at),
+                way.measured().unwrap(),
+            ),
             other => panic!("{other:?}"),
         }
     };

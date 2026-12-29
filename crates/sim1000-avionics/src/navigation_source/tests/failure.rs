@@ -59,7 +59,7 @@ fn step_with_active(
     let handed = HandedOver::new(flight.events.last(), &readings);
     flight.deck.step(now, handed, &hands, &EmptyNavDb).unwrap();
     let shown = flight.deck.flight_display().unwrap().unit.shown();
-    (shown.course, shown.glideslope)
+    (shown.course.measured().unwrap(), shown.glideslope)
 }
 
 /// [2: PFD-264]

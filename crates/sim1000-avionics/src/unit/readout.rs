@@ -39,13 +39,6 @@ pub(super) fn first<T: Told + Default>(messages: &[Message<T>], kind: UnitKind, 
     told(messages, kind, 1, now)
 }
 
-/// The track over the ground from magnetic north, and the speed along it.
-pub(crate) fn track(readings: &Readings<'_>, now: Time) -> (Reading<Bearing>, Reading<Knots>) {
-    let track = first(readings.track, UnitKind::SatelliteReceiver, now);
-    let east = variation(readings, now);
-    (magnetic(track.true_track, east), track.ground_speed)
-}
-
 /// How far magnetic north lies to the east of true north where the aircraft is.
 pub(crate) fn variation(readings: &Readings<'_>, now: Time) -> Reading<Degrees> {
     let told = readings.variation.map(|told| told.read_at(now));
@@ -96,7 +89,10 @@ pub(crate) fn once_round(degrees: i32) -> u16 {
 }
 
 /// A direction from magnetic north, which lies `variation` to the east of true north.
-fn magnetic(direction: Reading<Bearing>, variation: Reading<Degrees>) -> Reading<Bearing> {
+pub(crate) fn magnetic(
+    direction: Reading<Bearing>,
+    variation: Reading<Degrees>,
+) -> Reading<Bearing> {
     let (Some(range), Some(variation)) = (ROUND, variation.valid()) else {
         // Without the variation a direction from the other north is not known.
         return match direction.valid() {

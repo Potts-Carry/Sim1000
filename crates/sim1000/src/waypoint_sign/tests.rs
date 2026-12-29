@@ -3,8 +3,8 @@
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{EmptyNavDb, NavPoint};
+use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
-use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_list::PlanList;
 use sim1000_avionics::plan_work::PlanWindow;
 use sim1000_avionics::user_page::Entry;
@@ -49,7 +49,7 @@ fn window(waypoint: Option<Waypoint>) -> Vec<Seen> {
                 waypoint,
                 has_others: false,
             }),
-            way: Ahead::default(),
+            way: Placed::default(),
         }),
         menu: None,
     };

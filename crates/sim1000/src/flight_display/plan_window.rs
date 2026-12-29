@@ -7,6 +7,7 @@
 //! of the window with the waypoints of one name, which the guide shows on the other display only.
 
 use sim_glass::{Canvas, FaceId, Rect, Text, pt};
+use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_display::PLAN_LINES;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_list::PlanList;
@@ -69,7 +70,7 @@ fn rule(canvas: &mut Canvas<'_>, y: f32) {
 }
 
 /// Draws the window with the waypoints of one name.
-pub(super) fn alike(canvas: &mut Canvas<'_>, all: &Duplicates, way: &Ahead) {
+pub(super) fn alike(canvas: &mut Canvas<'_>, all: &Duplicates, way: Placed<Ahead>) {
     corner::draw(canvas, DUPLICATES);
     let ident = pt(PLACES.left, PLACES.ident);
     canvas.text(ident, ALIKE_LETTERS.left(), &all.ident);
@@ -102,7 +103,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, plan: &PlanList<PLAN_LINES>) {
                 place::draw(canvas, ends, VALUE, Some(found.at));
             }
         }
-        Some(PlanWindow::Duplicates { all, way }) => alike(canvas, all, way),
+        Some(PlanWindow::Duplicates { all, way }) => alike(canvas, all, *way),
         window => {
             flight_plan::draw(canvas, plan);
             if let Some(window) = window {

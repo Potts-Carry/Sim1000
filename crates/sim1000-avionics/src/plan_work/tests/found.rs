@@ -135,11 +135,16 @@ fn of_two_with_one_name_the_crew_chooses_too() {
     letters(&mut tried, &[9]);
     tried.enter();
     let far = |tried: &Tried| {
-        let window = tried.work.window((tried.here, None), false);
+        let window = tried
+            .work
+            .window(Placed::Measured((tried.here, None)), false);
         let Some(PlanWindow::Duplicates { all, way }) = window else {
             panic!("{window:?}");
         };
-        (all.all, way.distance_nm.unwrap().round())
+        (
+            all.all,
+            way.measured().unwrap().distance_nm.unwrap().round(),
+        )
     };
     // From half a degree north to two degrees and to five.
     assert_eq!(far(&tried), (2, 90.0));

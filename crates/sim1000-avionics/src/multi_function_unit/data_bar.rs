@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! What the data bar says of the active flight plan.
+//! What the data bar says of the aircraft on its way along the active flight plan. All of it goes by the place of
+//! the aircraft.
 //!
 //! While the crew selects the course that one is the desired track, as beside the compass, and the time is that to
 //! the waypoint also with it behind. Basis of both: assumed.
@@ -9,36 +10,36 @@ use core::time::Duration;
 
 use avionics_base::readings::{Knots, Readings};
 use avionics_base::time::Time;
-use avionics_plan::Here;
 
+use crate::dead_reckoning::Placed;
 use crate::flight_plan::FlightPlan;
 use crate::multi_function_display::Datum;
-use crate::navigation_status::NavigationStatus;
-use crate::unit::{track, variation};
-use crate::user_page::here;
 
 /// The field has two figures for the hours.
 const MOST: Duration = Duration::from_secs(100 * 3_600);
 
-/// Puts the course and the time of the active leg into those of the fields that show them.
-pub(super) fn follow(data: &mut [Datum], now: Time, readings: &Readings<'_>, plan: &FlightPlan) {
-    let here = Here {
-        at: here(readings, now),
-    };
-    let east = variation(readings, now).valid();
-    let course = plan.course(here.at, east);
-    let left_nm = NavigationStatus::of(plan, here, east).ahead.distance_nm;
-    let (_, speed) = track(readings, now);
-    let time = left_nm
-        .zip(speed.valid())
-        .and_then(|(nm, speed)| time_enroute(nm, speed));
-    for datum in data {
-        match datum {
-            Datum::DesiredTrack(degrees) => *degrees = course.and_then(|course| course.degrees),
-            Datum::TimeEnroute(enroute) => *enroute = time,
-            Datum::GroundSpeed(_) | Datum::Track(_) => {}
-        }
-    }
+/// The same fields with what they say `now`.
+pub(super) fn read<const FIELDS: usize>(
+    fields: Placed<[Datum; FIELDS]>,
+    now: Time,
+    readings: &Readings<'_>,
+    plan: &FlightPlan,
+) -> Placed<[Datum; FIELDS]> {
+    let (Placed::Measured(fields) | Placed::Reckoned(fields)) = fields;
+    plan.whereabouts(now, readings).map(|ground| {
+        let course = plan.course(ground.at, ground.east.valid());
+        let left = plan.navigation().to_active(ground.here());
+        let time = left
+            .and_then(|left| left.nm)
+            .zip(ground.ground_speed.valid())
+            .and_then(|(nm, speed)| time_enroute(nm, speed));
+        fields.map(|field| match field {
+            Datum::GroundSpeed(_) => Datum::GroundSpeed(ground.ground_speed),
+            Datum::DesiredTrack(_) => Datum::DesiredTrack(course.and_then(|course| course.degrees)),
+            Datum::Track(_) => Datum::Track(ground.magnetic_track()),
+            Datum::TimeEnroute(_) => Datum::TimeEnroute(time),
+        })
+    })
 }
 
 /// None for an aircraft that stands, and for a time that has no room.

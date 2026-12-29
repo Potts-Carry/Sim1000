@@ -38,7 +38,15 @@ pub(super) fn hold(flight: &mut Flight) {
 }
 
 pub(super) fn course(flight: &Flight) -> Course {
-    flight.deck.flight_display().unwrap().unit.shown().course
+    flight
+        .deck
+        .flight_display()
+        .unwrap()
+        .unit
+        .shown()
+        .course
+        .measured()
+        .unwrap()
 }
 
 fn leg(flight: &Flight) -> Option<Shown> {

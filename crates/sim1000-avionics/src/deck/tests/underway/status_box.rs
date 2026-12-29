@@ -34,12 +34,12 @@ fn the_box_has_the_active_leg_and_the_way_to_its_end() {
     let first = shown(&mut flight);
     let between = |from, to| Some(Shown::Between(ident(from), ident(to)));
     assert_eq!(first.leg, between("AAAA", "ONE"));
-    assert!((first.ahead.distance_nm.unwrap() - 6.0).abs() < 0.03);
-    assert!((first.ahead.bearing.unwrap().0 - 10.0).abs() < 0.01);
+    assert!((first.ahead.measured().unwrap().distance_nm.unwrap() - 6.0).abs() < 0.03);
+    assert!((first.ahead.measured().unwrap().bearing.unwrap().0 - 10.0).abs() < 0.01);
     flight.fly(9.0);
     let second = shown(&mut flight);
     assert_eq!(second.leg, between("ONE", "TWO"));
-    assert!((second.ahead.bearing.unwrap().0 - 100.0).abs() < 1.0);
+    assert!((second.ahead.measured().unwrap().bearing.unwrap().0 - 100.0).abs() < 1.0);
 }
 
 /// [2: MAP-022]
@@ -53,7 +53,7 @@ fn a_waypoint_that_is_flown_direct_to_stands_alone() {
     plan.command_at(&PlanCommand::Remove(id), Here { at: flight.at });
     let shown = shown(&mut flight);
     assert_eq!(shown.leg, Some(Shown::Direct(ident("ONE"))));
-    assert!((shown.ahead.distance_nm.unwrap() - 6.0).abs() < 0.03);
+    assert!((shown.ahead.measured().unwrap().distance_nm.unwrap() - 6.0).abs() < 0.03);
 }
 
 /// Also with a leg of the plan before it, which is not flown then, and on a course that the crew has chosen.
@@ -88,7 +88,7 @@ fn a_waypoint_in_the_plan_that_is_flown_direct_to_stands_alone() {
 fn what_is_not_known_is_not_in_the_box() {
     let mut flight = Flight::new(&[&corner]);
     flight.activate(1);
-    let without_north = shown(&mut flight).ahead;
+    let without_north = shown(&mut flight).ahead.measured().unwrap();
     assert!(without_north.distance_nm.is_some() && without_north.bearing.is_none());
     flight.says.east_deg = Some(0.0);
     flight.at = None;

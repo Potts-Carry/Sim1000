@@ -69,7 +69,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &DirectWindow) {
         return;
     }
     if let Some(Over::Duplicates(all)) = &window.over {
-        plan_window::alike(canvas, all, &window.way);
+        plan_window::alike(canvas, all, window.way);
         return;
     }
     corner::draw(canvas, TITLE);

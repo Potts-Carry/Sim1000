@@ -26,7 +26,8 @@ const NORTH: fn() -> Flown = || Flown {
 };
 
 fn wind(flown: Flown) -> Option<Wind> {
-    Choice(Some(Form::Whole)).shown(&flown).unwrap().wind
+    let shown = Choice(Some(Form::Whole)).shown(Some(Placed::Measured(flown)));
+    shown.unwrap().wind.and_then(Placed::measured)
 }
 
 /// Presses softkeys one after the other.
@@ -149,6 +150,7 @@ fn the_unit_hands_over_what_it_shows_of_the_flight() {
     };
     let unit = after(&["PFD Opt", "Wind", "Option 3"], &readings);
     let its = unit.shown().outside.wind.unwrap().wind.unwrap();
+    let its = its.measured().unwrap();
     // A fifth of the speed of sound is 132.3 knots.
     assert!(
         (its.speed.0 - 12.3).abs() < 0.1 && (its.from.0 - 30.0).abs() < 1e-6,
@@ -184,7 +186,8 @@ fn without_one_of_the_four_there_is_no_wind() {
     without[3].ground_speed = Reading::no_data();
     for flown in without {
         assert_eq!(wind(flown), None);
-        assert!(Choice(Some(Form::Parts)).shown(&flown).is_some());
-        assert_eq!(Choice(None).shown(&flown), None);
+        let flown = Placed::Measured(flown);
+        assert!(Choice(Some(Form::Parts)).shown(Some(flown)).is_some());
+        assert_eq!(Choice(None).shown(Some(flown)), None);
     }
 }

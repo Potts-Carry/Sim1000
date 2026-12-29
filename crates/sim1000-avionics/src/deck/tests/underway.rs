@@ -13,6 +13,7 @@ mod held;
 mod integrity;
 mod let_go;
 mod phases;
+mod reckoned;
 mod status_box;
 mod turned_round;
 mod waypoint_pages;
@@ -29,6 +30,7 @@ use avionics_base::readings::{
 use avionics_plan::{Here, Numbers, Plan, PlanCommand, PlanEnd, PlanRefusal, Waits};
 
 use super::*;
+use crate::flight_plan::reckoned::Whereabouts;
 use crate::flight_plan::tests::{Change, airport, fix, made, two_points};
 use crate::flight_plan::underway::moving;
 use crate::flight_plan::{LEGS, Turns};
@@ -390,7 +392,8 @@ fn the_wind_and_the_nose_are_told_from_true_north() {
     let at = Some(LatLon::new(0.0, 0.0));
     let moves = |says: Says| -> Moving {
         says.hand(at, Time::START, |readings| {
-            moving(Time::START, readings, None, &Turns::USUAL).unwrap()
+            let ground = Whereabouts::measured(Time::START, readings);
+            moving(Time::START, readings, None, &Turns::USUAL, &ground).unwrap()
         })
     };
     let calm = moves(FLIES);

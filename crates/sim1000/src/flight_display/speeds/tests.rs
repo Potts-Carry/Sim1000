@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::Reading;
+use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_display::FlightDisplay;
 
 use super::*;
@@ -8,7 +9,7 @@ use crate::seen::{Seen, crossed, instrument, is, texts};
 
 fn told(ground_speed: Reading<Knots>, true_airspeed: Reading<Knots>) -> Vec<Seen> {
     let display = FlightDisplay {
-        ground_speed,
+        ground_speed: Placed::Measured(ground_speed),
         true_airspeed,
         ..FlightDisplay::default()
     };

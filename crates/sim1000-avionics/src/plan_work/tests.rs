@@ -108,7 +108,7 @@ impl Tried {
     }
 
     fn window(&self) -> Option<PlanWindow> {
-        self.work.window(NOWHERE, false)
+        self.work.window(Placed::Measured(NOWHERE), false)
     }
 
     fn asks(&self) -> Option<(PlanQuestion, bool)> {
@@ -174,7 +174,7 @@ fn the_line_of_the_cursor_is_always_shown() {
     let mut tried = Tried::new();
     let shown = |tried: &Tried| {
         let spot = tried.work.spot(tried.plan.navigation());
-        let list = PlanList::<4>::of(&tried.plan, tried.here, spot, true);
+        let list = PlanList::<4>::of(&tried.plan, Placed::Measured(tried.here), spot, true);
         let cursor = list.cursor.unwrap();
         assert!(cursor.is_dark);
         (list.above, cursor.line)
@@ -319,9 +319,12 @@ fn without_a_place_for_it_none_is_made() {
 fn the_way_to_the_waypoint_is_told_as_far_as_it_is_known() {
     let mut tried = Tried::new();
     tried.small(3);
-    let way = |tried: &Tried, at, east| match tried.work.window((Here { at }, east), false) {
-        Some(PlanWindow::Entry { way, .. }) => way,
-        other => panic!("{other:?}"),
+    let way = |tried: &Tried, at, east| {
+        let ground = Placed::Measured((Here { at }, east));
+        match tried.work.window(ground, false) {
+            Some(PlanWindow::Entry { way, .. }) => way.measured().unwrap(),
+            other => panic!("{other:?}"),
+        }
     };
     let (south, west) = (Some(LatLon::new(0.6, 0.1)), Some(Degrees(-10.0)));
     let told = way(&tried, south, west);

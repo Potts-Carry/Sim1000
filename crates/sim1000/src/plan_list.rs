@@ -8,6 +8,7 @@ use sim1000_avionics::plan_list::{ActiveLines, Line, PlanList, Point, Stands};
 
 use crate::colours::{BLACK, CYAN, MAGENTA, WHITE};
 use crate::entry::LIT;
+use crate::placed;
 use crate::scroll_bar::{self, Bar};
 
 /// Where a point can be entered, and what stands for a value that nobody knows or needs.
@@ -141,10 +142,11 @@ fn leg(canvas: &mut Canvas<'_>, places: &Places, y: f32, point: &Point, is_lit: 
         Align::Right,
         &[(style, &course), (style, "°")],
     );
-    let distance = point
-        .distance_nm
-        .map_or_else(|| NO_DISTANCE.to_owned(), distance);
-    let unit = places.units.coloured(value);
+    let (distance, value) = point.distance_nm.map_or_else(
+        || (NO_DISTANCE.to_owned(), value),
+        |nm| placed::coloured(nm.map(distance), value),
+    );
+    let (style, unit) = (style.coloured(value), places.units.coloured(value));
     canvas.runs(
         pt(places.distance, y),
         Align::Right,

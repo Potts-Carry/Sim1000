@@ -119,7 +119,7 @@ fn windows(
     if let Some((page, all)) = of_page.and_then(|page| Some((page, page.duplicates.as_ref()?))) {
         add(&mut scenes, buffers, waypoint_window::ALIKE, |canvas| {
             canvas.layer(LayerId::Annunciation);
-            waypoint_window::alike(canvas, all, &page.way);
+            waypoint_window::alike(canvas, all, page.way);
         })?;
     }
     if of_page.is_some_and(|page| page.is_unreadable) {

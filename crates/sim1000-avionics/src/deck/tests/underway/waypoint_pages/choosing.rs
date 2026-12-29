@@ -207,9 +207,9 @@ fn of_several_with_one_name_the_crew_chooses() {
     crew.enter("TO");
     let all = crew.page().duplicates.unwrap();
     assert_eq!((all.all, all.selected), (2, 0));
-    let nearest = crew.page().way.distance_nm.unwrap();
+    let nearest = crew.page().way.either().distance_nm.unwrap();
     crew.work(&[Act::SmallFms(1)]);
-    assert!(crew.page().way.distance_nm.unwrap() > nearest);
+    assert!(crew.page().way.either().distance_nm.unwrap() > nearest);
     // Taken back, what was entered is still there.
     crew.work(&[Act::Clear]);
     assert_eq!(crew.page().duplicates, None);

@@ -11,6 +11,7 @@
 //! Not here yet: the map around the waypoint, whose box is empty.
 
 use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Text, pt};
+use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_work::PlanWindow;
 use sim1000_avionics::waypoint::Duplicates;
@@ -123,9 +124,9 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &PlanWindow) {
             is_dark,
             found,
             way,
-        } => (search, *is_dark, found, way),
+        } => (search, *is_dark, found, *way),
         PlanWindow::Duplicates { all, way } => {
-            alike(canvas, all, way);
+            alike(canvas, all, *way);
             return;
         }
         PlanWindow::Question { .. } | PlanWindow::Fault(_) | PlanWindow::Modified => {
@@ -165,7 +166,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &PlanWindow) {
 }
 
 /// Draws the window with the waypoints of one name.
-pub(super) fn alike(canvas: &mut Canvas<'_>, all: &Duplicates, way: &Ahead) {
+pub(super) fn alike(canvas: &mut Canvas<'_>, all: &Duplicates, way: Placed<Ahead>) {
     ground(canvas, ALIKE);
     canvas.text(ALIKE_TITLE, VALUE, DUPLICATES);
     for (name, whole) in ALIKE_BOXES {

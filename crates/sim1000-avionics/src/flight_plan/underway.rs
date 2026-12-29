@@ -13,9 +13,10 @@ use avionics_systems::selected::SelectedHeading;
 use super::FlightPlan;
 use super::held::Seen;
 use super::phases::{CourseScale, Phase};
+use super::reckoned::Whereabouts;
+use crate::dead_reckoning::Placed;
 use crate::navigation_source::{Course, Deviation, Leads};
-use crate::unit::{told, true_airspeed, variation};
-use crate::user_page::here;
+use crate::unit::{told, true_airspeed};
 
 /// How an aircraft turns from one leg to the next. That belongs to its installation, which can give it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -58,12 +59,13 @@ impl FlightPlan {
         database: &dyn NavDb,
     ) {
         self.follow_approach(database);
-        let moving = moving(now, readings, altitude, &self.turns);
-        let east = variation(readings, now).valid();
+        let (Placed::Measured(ground) | Placed::Reckoned(ground)) = self.find(now, readings);
+        let moving = moving(now, readings, altitude, &self.turns, &ground);
+        let east = ground.east.valid();
         self.seen = moving.map(|moving| Seen { moving, east });
         match moving {
             Some(moving) => self.go_on(&moving),
-            None => self.phase = self.phase_at(here(readings, now), None),
+            None => self.phase = self.phase_at(ground.at, None),
         }
     }
 
@@ -129,22 +131,22 @@ impl FlightPlan {
     }
 }
 
-/// How the aircraft moves, by its first satellite receiver and its first units for air and attitude.
+/// How the aircraft moves that is where `ground` says, by its first units for air and attitude.
 pub(crate) fn moving(
     now: Time,
     readings: &Readings<'_>,
     altitude: Option<Feet>,
     turns: &Turns,
+    ground: &Whereabouts,
 ) -> Option<Moving> {
-    let at = here(readings, now)?;
-    let over_ground = told(readings.track, UnitKind::SatelliteReceiver, 1, now);
-    let ground_speed = over_ground.ground_speed.valid();
+    let at = ground.at?;
+    let ground_speed = ground.ground_speed.valid();
     let nose = told(readings.heading, UnitKind::Attitude, 1, now).magnetic;
-    let east = variation(readings, now).valid();
+    let east = ground.east.valid();
     let heading = nose.valid().zip(east);
     let heading = heading.map(|(nose, east)| Bearing(wrap_360(nose.0 + east.0)));
     // One that stands goes nowhere: then the nose says where it will.
-    let track = over_ground.true_track.valid().or(heading)?;
+    let track = ground.track.valid().or(heading)?;
     let through_air = true_airspeed(&told(readings.air, UnitKind::AirData, 1, now)).valid();
     let wind = || laws::wind(heading?, through_air?, track, ground_speed?);
     // Without a wind the air is taken to be calm. Basis: assumed.

@@ -42,7 +42,7 @@ const HERE: Here = Here {
 };
 
 fn list<const LINES: usize>(plan: &FlightPlan) -> PlanList<LINES> {
-    PlanList::of(plan, HERE, None, false)
+    PlanList::of(plan, Placed::Measured(HERE), None, false)
 }
 
 /// The lines as somebody would read them.
@@ -61,7 +61,8 @@ fn read<const LINES: usize>(list: &PlanList<LINES>) -> Vec<String> {
         Line::Room => String::from("room"),
         Line::Point(point) => {
             let ident = point.ident.unwrap();
-            let miles = point.distance_nm.map_or(0.0, f64::round);
+            let miles = point.distance_nm.and_then(Placed::measured);
+            let miles = miles.map_or(0.0, f64::round);
             format!(
                 "{} {:?} {:?} {miles}",
                 ident.as_str(),
@@ -144,7 +145,7 @@ fn the_legs_have_their_courses_and_the_active_one_the_way_that_is_left() {
 fn without_a_place_or_a_variation_there_is_no_value_in_its_place() {
     let mut plan = flying(Some(1));
     let active = |plan: &FlightPlan| {
-        let list = PlanList::<10>::of(plan, Here::default(), None, false);
+        let list = PlanList::<10>::of(plan, Placed::default(), None, false);
         let Some(Line::Point(point)) = list.lines[3] else {
             panic!("{list:?}");
         };
@@ -155,7 +156,7 @@ fn without_a_place_or_a_variation_there_is_no_value_in_its_place() {
     assert_eq!(active(&plan), (Some(350), None));
     plan.variation = Variation::default();
     assert_eq!(active(&plan), (None, None));
-    let ahead = read(&PlanList::<10>::of(&plan, HERE, None, false));
+    let ahead = read(&list::<10>(&plan));
     assert_eq!(ahead[4], "TWO Ahead None 60");
 }
 
@@ -359,7 +360,14 @@ fn obs_mode_shows_course_in_active_plan_list_row() {
     assert_eq!(active_course(&deck), Some(Some(360)));
     step_nav(&mut deck, &mut now, &[Act::Softkey(obs)]);
     assert_eq!(
-        deck.flight_display().unwrap().unit.shown().course.held,
+        deck.flight_display()
+            .unwrap()
+            .unit
+            .shown()
+            .course
+            .measured()
+            .unwrap()
+            .held,
         None
     );
     assert_eq!(active_course(&deck), Some(Some(360)));

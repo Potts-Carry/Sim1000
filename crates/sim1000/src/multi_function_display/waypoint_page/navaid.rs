@@ -4,6 +4,7 @@
 
 use avionics_base::navdata::{NavaidKind, StationClass};
 use sim_glass::{Canvas, Rect, pt};
+use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::waypoint::Waypoint;
 use sim1000_avionics::waypoint_page::{Beside, Cursor, Facts, Sort, WaypointPage};
 
@@ -63,7 +64,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage) {
     boxed(canvas, "Nearest Airport", [421.0, 494.0]);
     let way = nearest.map(|nearest| nearest.way).unwrap_or_default();
     let ends = WAY_X.map(|x| pt(x, WAY_Y));
-    plan_window::way_to(canvas, ends, [VALUE, UNIT], &way);
+    plan_window::way_to(canvas, ends, [VALUE, UNIT], Placed::Measured(way));
     if let Some(Beside { waypoint, .. }) = nearest {
         let line = pt(TEXT_X, AIRPORT_Y);
         canvas.text(line, VALUE.left(), waypoint.ident.as_str());

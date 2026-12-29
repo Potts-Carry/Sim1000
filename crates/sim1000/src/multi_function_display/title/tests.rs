@@ -1,31 +1,36 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::{Knots, Reading};
+use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::pages::Group;
 
 use super::*;
 use crate::seen::{is, right, texts};
 
-type Placed = Vec<(String, [f32; 2])>;
+type Words = Vec<(String, [f32; 2])>;
 
 /// The names of the fields, their figures, and the title.
-fn told(shown: &MultiFunctionDisplay) -> [Placed; 3] {
+fn told(shown: &MultiFunctionDisplay) -> [Words; 3] {
     let scenes = right(shown);
     [LABEL, MAGENTA, CYAN].map(|colour| texts(&scenes[1], colour))
 }
 
-fn words(placed: &Placed) -> Vec<&str> {
+fn words(placed: &Words) -> Vec<&str> {
     placed.iter().map(|(word, _)| word.as_str()).collect()
+}
+
+fn data(speed: Reading<Knots>, track: f64) -> [Datum; 4] {
+    [
+        Datum::GroundSpeed(speed),
+        Datum::DesiredTrack(None),
+        Datum::Track(is(track)),
+        Datum::TimeEnroute(None),
+    ]
 }
 
 fn with(speed: Reading<Knots>, track: f64) -> MultiFunctionDisplay {
     MultiFunctionDisplay {
-        data: [
-            Datum::GroundSpeed(speed),
-            Datum::DesiredTrack(None),
-            Datum::Track(is(track)),
-            Datum::TimeEnroute(None),
-        ],
+        data: Placed::Measured(data(speed, track)),
         ..MultiFunctionDisplay::default()
     }
 }
@@ -52,9 +57,13 @@ fn four_fields_stand_from_left_to_right_with_lines_for_what_is_not_known() {
 #[test]
 fn course_and_time_of_the_leg_stand_in_their_fields() {
     let figures = |course: u16, seconds: u64| {
-        let mut shown = with(is(260.0), 288.0);
-        shown.data[1] = Datum::DesiredTrack(Some(course));
-        shown.data[3] = Datum::TimeEnroute(Some(Duration::from_secs(seconds)));
+        let mut data = data(is(260.0), 288.0);
+        data[1] = Datum::DesiredTrack(Some(course));
+        data[3] = Datum::TimeEnroute(Some(Duration::from_secs(seconds)));
+        let shown = MultiFunctionDisplay {
+            data: Placed::Measured(data),
+            ..MultiFunctionDisplay::default()
+        };
         let [_, figures, _] = told(&shown);
         words(&figures).join(" ")
     };

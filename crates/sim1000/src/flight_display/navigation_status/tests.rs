@@ -3,10 +3,12 @@
 use avionics_base::memory::Ident;
 use avionics_base::readings::Bearing;
 use sim_glass::Rgba8;
+use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::navigation_status::Ahead;
 
 use super::*;
+use crate::colours::AMBER;
 use crate::seen::{Seen, Shape, areas, instrument, texts};
 
 /// What the box shows.
@@ -28,12 +30,16 @@ fn shown(seen: &[Seen], colour: Rgba8) -> Vec<String> {
     all.map(|(word, _)| word).collect()
 }
 
+fn ahead(distance_nm: f64, bearing: f64) -> Ahead {
+    Ahead {
+        distance_nm: Some(distance_nm),
+        bearing: Some(Bearing(bearing)),
+    }
+}
+
 fn at(distance_nm: f64, bearing: f64) -> NavigationStatus {
     NavigationStatus {
-        ahead: Ahead {
-            distance_nm: Some(distance_nm),
-            bearing: Some(Bearing(bearing)),
-        },
+        ahead: Placed::Measured(ahead(distance_nm, bearing)),
         ..NavigationStatus::default()
     }
 }
@@ -117,8 +123,8 @@ fn a_figure_that_is_not_known_has_lines_in_its_place() {
 fn what_is_reckoned_is_amber_and_the_leg_is_not() {
     let seen = told(NavigationStatus {
         leg: Some(Leg::Direct(name("TOP"))),
-        dead_reckoning: true,
-        ..at(22.9, 148.0)
+        ahead: Placed::Reckoned(ahead(22.9, 148.0)),
+        ..NavigationStatus::default()
     });
     assert_eq!(shown(&seen, AMBER), ["22.9", "NM", "148\u{b0}"]);
     assert_eq!(shown(&seen, MAGENTA), ["D", "TOP"]);

@@ -61,7 +61,7 @@ pub(crate) fn draw(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWind
         );
     }
     let [figures, unit] = [places.value, places.small].map(|text| text.coloured(WHITE));
-    plan_window::way_to(canvas, places.way, [figures, unit], &window.way);
+    plan_window::way_to(canvas, places.way, [figures, unit], window.way);
     course(canvas, places, window);
     let [activate, hold] = places.buttons;
     let is_here = window.cursor == Cursor::Activate;

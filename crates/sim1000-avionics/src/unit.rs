@@ -12,7 +12,6 @@ use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{AltimeterSetting, Bearing, PressureUnit, Readings, UnitKind};
 use avionics_base::step::Tick;
 use avionics_base::time::Time;
-use avionics_plan::Here;
 use avionics_systems::selected::SelectedHeading;
 
 use crate::airspeed_trend::AirspeedTrend;
@@ -20,6 +19,7 @@ use crate::alerts_window::{self, Alerts};
 use crate::altimeter::Altimeter;
 use crate::bearings::{self, Bearings};
 use crate::crew_window::{self, Scroll};
+use crate::dead_reckoning::Placed;
 use crate::deck::{DeckError, Given};
 use crate::direct_to::DirectTo;
 use crate::engine_strip::{Counted, is_dark};
@@ -39,10 +39,9 @@ use crate::temperatures::Temperatures;
 use crate::transponder::{self, Panel};
 use crate::tuning::{self, Tuning};
 use crate::unusual_attitude;
-use crate::user_page::here;
 use crate::wind_box::{self, Flown};
 
-pub(crate) use readout::{altitude, once_round, told, track, true_airspeed, variation};
+pub(crate) use readout::{altitude, magnetic, once_round, told, true_airspeed, variation};
 use readout::{first, marker};
 
 /// What a hand does on the bezel of a display.
@@ -300,15 +299,18 @@ impl FlightUnit {
         shown.vertical_speed = air.vertical_speed;
         // By the setting as it was made: the one that is shown is rounded to the unit that is chosen.
         shown.altitude = altitude(air.pressure_altitude, self.altimeter.setting());
-        (shown.track, shown.ground_speed) = track(readings, now);
+        let ground = plan.whereabouts(now, readings);
+        shown.track = ground.map(|ground| ground.magnetic_track());
+        shown.ground_speed = ground.map(|ground| ground.ground_speed);
         shown.true_airspeed = true_airspeed(&air);
         shown.outside.temperatures = Temperatures::of(&air);
-        shown.outside.wind = self.wind.shown(&Flown {
+        let flown = ground.map(|ground| Flown {
             heading: shown.heading,
             true_airspeed: shown.true_airspeed,
-            track: shown.track,
-            ground_speed: shown.ground_speed,
+            track: ground.magnetic_track(),
+            ground_speed: ground.ground_speed,
         });
+        shown.outside.wind = self.wind.shown(plan.tells_wind().then_some(flown));
         self.selected.step(now, shown.altitude.valid());
         shown.selected_altitude = self.selected.shown(now);
         shown.selected_heading = self.heading.degrees();
@@ -318,10 +320,11 @@ impl FlightUnit {
         let minimum = &mut self.references.minimum;
         minimum.step(altitude, on_ground == Some(true), plan.destination_air());
         shown.settings.minimum = minimum.shown();
-        shown.course = self.courses.shown(now, readings);
+        let course = self.courses.shown(now, readings);
         shown.bearings = self.bearings.shown(now, readings, plan);
         let signal = self.courses.signal(now, readings);
-        shown.glideslope = glideslope::beside(&shown.course, signal, shown.heading);
+        shown.glideslope = glideslope::beside(&course, signal, shown.heading);
+        shown.course = Placed::Measured(course);
         shown.marker = marker(readings, now);
         shown.transponder = self.transponder.shown();
     }
@@ -335,29 +338,24 @@ impl FlightUnit {
     pub(crate) fn show_plan(&mut self, given: Given<'_>, counted: &Counted) {
         let Given { now, readings, .. } = given;
         self.plan.lose_entry(counted.plan.navigation());
-        self.plan.renew(given.index(&counted.points));
+        self.plan.renew(given.index(&counted.points, &counted.plan));
         if self.plan.has_cursor() {
             let list = PlanList::now(counted, readings, now, &self.plan);
             self.shown.window = Some(Window::Plan(list));
         }
-        let here = Here {
-            at: here(readings, now),
-        };
-        let east = variation(readings, now).valid();
-        let direct = self
-            .direct
-            .window(&counted.plan, (here, east), is_dark(now));
+        let ground = counted.plan.whereabouts(now, readings);
+        let direct = self.direct.window(&counted.plan, &ground, is_dark(now));
         self.shown.window = direct.map(Window::Direct).or(self.shown.window);
+        // By what the satellites say themselves: they are lost also while the place is reckoned.
         let integrity = self.satellites.step(now, readings);
         self.shown.navigation = NavigationStatus {
             integrity,
-            ..NavigationStatus::of(&counted.plan, here, east)
+            ..NavigationStatus::of(&counted.plan, &ground)
         };
         if self.source() == Source::Satellites {
-            self.shown.course = counted
-                .plan
-                .course(here.at, east)
-                .unwrap_or_else(Course::without_a_leg);
+            let course = counted.plan.course_from(&ground);
+            let nothing = || Placed::Measured(Course::without_a_leg());
+            self.shown.course = course.unwrap_or_else(nothing);
         }
     }
 
@@ -385,10 +383,12 @@ impl FlightUnit {
             Source::Radio(which) => tuning.goes_to(which),
             Source::Satellites => None,
         };
-        if let Some(khz) = goes_to(shown.course.source) {
-            shown.course.retune(khz);
+        if let Placed::Measured(course) = &mut shown.course
+            && let Some(khz) = goes_to(course.source)
+        {
+            course.retune(khz);
             // Nor its glideslope: 02177-03b#s2-1-vertical-deviation has a word for a localizer without one.
-            shown.glideslope = glideslope::beside(&shown.course, None, shown.heading);
+            shown.glideslope = glideslope::beside(course, None, shown.heading);
         }
         for pointer in &mut shown.bearings {
             if let Some(its) = *pointer

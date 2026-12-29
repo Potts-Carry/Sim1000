@@ -43,7 +43,7 @@ fn window(waypoint: Option<Waypoint>, way: Ahead) -> Vec<Seen> {
         }),
         is_dark: false,
         found,
-        way,
+        way: Placed::Measured(way),
     })
 }
 
@@ -111,7 +111,7 @@ fn the_foot_says_when_others_have_the_same_name() {
                 waypoint,
                 has_others,
             }),
-            way: Ahead::default(),
+            way: Placed::default(),
         });
         let white = white(&seen);
         assert!(white.iter().any(|word| word == "NY"), "{white:?}");
@@ -211,7 +211,7 @@ fn the_duplicates_have_their_boxes_kinds_signs_and_regions() {
         all: 2,
         selected: 0,
     };
-    let way = Ahead::default();
+    let way = Placed::default();
     let seen = with(PlanWindow::Duplicates { all, way });
     let white = white(&seen);
     for word in ["Waypoint", "Duplicates", "Information", "BAN", "APT", "VRP"] {
@@ -252,7 +252,7 @@ fn the_window_of_duplicates_is_as_large_as_in_the_figure() {
         all: 3,
         selected: 0,
     };
-    let way = Ahead::default();
+    let way = Placed::default();
     let seen = with(PlanWindow::Duplicates { all, way });
     let near = |is: f32, to: f32| assert!((is - to).abs() < 2.0, "{is} {to}");
     let of = |word: &str, [x, y]: [f32; 2]| {

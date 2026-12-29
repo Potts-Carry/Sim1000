@@ -25,7 +25,15 @@ fn leg(code: Code, course_deg: f64, north_deg: f64) -> ProcedureLeg {
 
 fn shown(flight: &mut Flight) -> Course {
     flight.step();
-    flight.deck.flight_display().unwrap().unit.shown().course
+    flight
+        .deck
+        .flight_display()
+        .unwrap()
+        .unit
+        .shown()
+        .course
+        .measured()
+        .unwrap()
 }
 
 /// The course on a line to the north through this place, after a step along it and one beside it, 0.15 miles

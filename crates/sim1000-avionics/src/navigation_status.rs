@@ -10,6 +10,8 @@ use avionics_base::memory::Ident;
 use avionics_base::readings::{Bearing, Degrees};
 use avionics_plan::Here;
 
+use crate::dead_reckoning::Placed;
+use crate::flight_plan::reckoned::Whereabouts;
 use crate::flight_plan::{FlightPlan, Navigation};
 use crate::integrity::Integrity;
 
@@ -55,27 +57,27 @@ pub struct NavigationStatus {
     /// The active leg.
     pub leg: Option<Leg>,
     /// The way to its end.
-    pub ahead: Ahead,
-    /// Whether the position is only reckoned.
-    pub dead_reckoning: bool,
+    pub ahead: Placed<Ahead>,
     /// What there is to say of the position from the satellites, beside the compass.
     pub integrity: Integrity,
 }
 
 impl NavigationStatus {
-    /// What there is to say with the aircraft `here`, where magnetic north lies `east` of true north. Of the
-    /// position it says nothing: that takes a memory, which the unit has.
-    pub(crate) fn of(plan: &FlightPlan, here: Here, east: Option<Degrees>) -> Self {
+    /// What there is to say with the aircraft where `ground` has it. Of the satellites it says nothing: that
+    /// takes a memory, which the unit has.
+    pub(crate) fn of(plan: &FlightPlan, ground: &Placed<Whereabouts>) -> Self {
         let navigation = plan.navigation();
-        let figures = navigation.to_active(here).unwrap_or_default();
-        let bearing = figures.course_deg.zip(east);
-        Self {
-            leg: selected(plan).or_else(|| leg(navigation)),
-            ahead: Ahead {
+        let ahead = |ground: &Whereabouts| {
+            let figures = navigation.to_active(ground.here()).unwrap_or_default();
+            let bearing = figures.course_deg.zip(ground.east.valid());
+            Ahead {
                 distance_nm: figures.nm,
                 bearing: bearing.map(|(deg, east)| from_magnetic(deg, east)),
-            },
-            dead_reckoning: false,
+            }
+        };
+        Self {
+            leg: selected(plan).or_else(|| leg(navigation)),
+            ahead: ground.as_ref().map(ahead),
             integrity: Integrity::default(),
         }
     }

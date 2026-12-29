@@ -169,7 +169,8 @@ impl Approaching {
             let handed = HandedOver::new(last, readings);
             deck.step(now, handed, &[], &self.database).unwrap();
         });
-        flight.deck.flight_display().unwrap().unit.shown().course
+        let course = flight.deck.flight_display().unwrap().unit.shown().course;
+        course.either()
     }
 
     /// The phase and the deviation at the second dot, beside the line so far behind the final fix.
@@ -387,8 +388,9 @@ fn a_missed_approach_leaves_the_narrow_scale_where_its_turn_begins() {
     let mut went = Vec::new();
     for _ in 0..200 {
         flight.fly(STEP_NM);
-        let phase = flight.deck.flight_display().unwrap().unit.shown().course;
-        let now = (flight.goal().to_owned(), phase.phase.unwrap());
+        let course = flight.deck.flight_display().unwrap().unit.shown().course;
+        let phase = course.measured().unwrap().phase.unwrap();
+        let now = (flight.goal().to_owned(), phase);
         if went.last() != Some(&now) {
             went.push(now);
         }

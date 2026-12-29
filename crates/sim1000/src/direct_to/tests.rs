@@ -4,6 +4,7 @@ use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{EmptyNavDb, NavPoint, PlaceName, PointKind, Region};
 use avionics_base::readings::Bearing;
+use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::direct_to::{CANCEL, CourseEntry, Over};
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::menu::{Menu, MenuOption};
@@ -41,10 +42,10 @@ pub(crate) fn window() -> DirectWindow {
             waypoint: waypoint(),
             has_others: false,
         }),
-        way: Ahead {
+        way: Placed::Measured(Ahead {
             distance_nm: Some(203.4),
             bearing: Some(Bearing(182.2)),
-        },
+        }),
         straight: Some(177),
         course: None,
         over: None,
@@ -107,7 +108,7 @@ fn what_is_not_known_is_a_line() {
     let empty = DirectWindow {
         search: Search::whole(None),
         found: None,
-        way: Ahead::default(),
+        way: Placed::default(),
         straight: None,
         ..window()
     };

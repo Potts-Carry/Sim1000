@@ -96,7 +96,7 @@ fn entered(is_dark: bool, point: Option<&UserPoint>) -> [Vec<Seen>; 2] {
             waypoint: Waypoint::of_the_crew(point),
             has_others: false,
         }),
-        way: Ahead::default(),
+        way: Placed::default(),
     })
 }
 
@@ -126,7 +126,7 @@ fn a_facility_is_entered_where_it_stands() {
             search,
             is_dark,
             found,
-            way: Ahead::default(),
+            way: Placed::default(),
         })
     };
     for (words, is_dark, found, lit, around) in [
@@ -162,7 +162,7 @@ fn a_long_name_stays_in_its_window() {
         search,
         is_dark: false,
         found: None,
-        way: Ahead::default(),
+        way: Placed::default(),
     }) {
         assert_eq!(all(&seen, BLACK), ["X"]);
         let cyan = all(&seen, CYAN);
@@ -231,10 +231,10 @@ fn alike() -> Duplicates {
 /// Each has a line with what it is and where. Of the highlighted one there is all that is known.
 #[test]
 fn the_waypoints_of_one_name_stand_below_one_another() {
-    let way = Ahead {
+    let way = Placed::Measured(Ahead {
         distance_nm: Some(764.8),
         bearing: Some(Bearing(66.0)),
-    };
+    });
     let window = PlanWindow::Duplicates { all: alike(), way };
     let told = [
         "KATHI",
@@ -291,7 +291,7 @@ fn the_highlight_is_where_the_list_has_been_moved_to() {
         selected: 4,
         ..alike()
     };
-    let way = Ahead::default();
+    let way = Placed::default();
     for seen in both(PlanWindow::Duplicates { all: moved, way }) {
         assert_eq!(all(&seen, BLACK), ["NY"]);
     }

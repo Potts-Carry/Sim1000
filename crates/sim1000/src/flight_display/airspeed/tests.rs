@@ -54,7 +54,7 @@ fn each_long_tick_has_its_figure() {
     }
 }
 
-/// [2: PFD-014 limit]
+/// [2: PFD-014 limit] [2: PFD-234]
 #[test]
 fn the_indication_starts_at_twenty_knots() {
     let held = |speed: f64| -> Vec<String> {

@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 //! The phase of a flight along the plan, and the scale of the deviation that belongs to it.
 //!
-//! Not here yet: the oceanic one, a scale that the crew chooses, and that the phase is amber under cautionary
-//! conditions.
+//! Not here yet: the oceanic one, a scale that the crew chooses, and the cautionary conditions besides a
+//! reckoned place under which the phase is amber.
 
 use avionics_base::earth::{LatLon, wrap_180};
 use avionics_base::legs::{Code, Flown, Path, Segment};

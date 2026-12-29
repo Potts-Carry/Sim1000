@@ -15,6 +15,7 @@ mod flight_display;
 mod menu_options;
 mod multi_function_display;
 mod place;
+mod placed;
 mod plan_list;
 mod plan_window;
 mod question;

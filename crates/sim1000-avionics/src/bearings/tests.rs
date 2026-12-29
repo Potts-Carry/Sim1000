@@ -82,16 +82,17 @@ fn a_pointer_shows_the_way_to_the_station_and_its_window_the_name() {
     let pointer = |name, to| Pointer {
         source: FIRST,
         name: Some(name),
-        to,
+        to: Some(Placed::Measured(to)),
+        distance_nm: None,
     };
     let frequency = Name::Frequency(113_900);
-    assert_eq!(by(signal), [Some(pointer(frequency, Some(254.0))), None]);
+    assert_eq!(by(signal), [Some(pointer(frequency, 254.0)), None]);
     let letters = Ident::new("TOP").unwrap();
     signal.letters = Reading::told(letters);
-    let named = pointer(Name::Letters(letters), Some(254.0));
+    let named = pointer(Name::Letters(letters), 254.0);
     assert_eq!(by(signal), [Some(named), None]);
     signal.radial = is(300.0);
-    assert_eq!(by(signal)[0].unwrap().to, Some(120.0));
+    assert_eq!(by(signal)[0].unwrap().to, Some(Placed::Measured(120.0)));
 }
 
 /// [2: PFD-111 invalid]
@@ -118,6 +119,7 @@ fn without_a_station_or_a_waypoint_there_is_a_window_and_no_pointer() {
                 source,
                 name: Some(Name::Frequency(khz)),
                 to: None,
+                distance_nm: None,
             })
         };
         let wanted = [of(FIRST, 113_900), of(SECOND, 117_800)];
@@ -127,6 +129,7 @@ fn without_a_station_or_a_waypoint_there_is_a_window_and_no_pointer() {
         source: Source::Satellites,
         name: None,
         to: None,
+        distance_nm: None,
     });
     let by = [None, Some(Source::Satellites)];
     assert_eq!(shown(by, VOR, on_radial(74.0)), [None, gps]);
