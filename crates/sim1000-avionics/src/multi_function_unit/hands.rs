@@ -106,6 +106,7 @@ impl MultiFunctionUnit {
         self.waypoints.drop_unconfirmed();
         self.setup.drop_unconfirmed();
         self.catalogue.drop_unconfirmed();
+        self.trip.drop_unconfirmed();
         self.direct.open(leg, page, &counted.plan, given.database);
     }
 
@@ -171,7 +172,11 @@ impl MultiFunctionUnit {
                     .view_destination(&counted.plan, given.database);
                 self.shown.menu = None;
             }
-            if chosen.is_some_and(|label| self.nearest.go_to(label) || self.system.work(label)) {
+            if chosen.is_some_and(|label| {
+                self.nearest.go_to(label)
+                    || self.system.work(label)
+                    || self.trip.work(label, &counted.plan)
+            }) {
                 self.shown.menu = None;
             }
             if chosen == Some(RESTORE) {
@@ -318,6 +323,7 @@ impl MultiFunctionUnit {
                 if self.waypoints.offers(label, &counted.plan)
                     || self.nearest.offers(label)
                     || self.system.offers(label)
+                    || self.trip.offers(label)
                 {
                     return true;
                 }
@@ -332,6 +338,7 @@ impl MultiFunctionUnit {
             self.waypoints.drop_unconfirmed();
             self.setup.drop_unconfirmed();
             self.catalogue.drop_unconfirmed();
+            self.trip.drop_unconfirmed();
             self.turned = None;
         }
         Ok(())

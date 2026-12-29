@@ -25,6 +25,7 @@ pub use north::North;
 pub(crate) use qfe::elevation;
 pub use qfe::{Qfe, QfeMode, QfeReference};
 pub use scale::ScaleChoice;
+pub(crate) use time::begins_s;
 pub use time::{TimeFormat, TimeSetting};
 pub use transition::{Transition, TransitionAlert};
 
@@ -38,6 +39,25 @@ pub enum TemperatureUnit {
     Celsius,
     /// Degrees Fahrenheit.
     Fahrenheit,
+}
+
+impl TemperatureUnit {
+    /// So many degrees Celsius in this unit.
+    #[must_use]
+    pub fn of(self, celsius: f64) -> f64 {
+        match self {
+            Self::Celsius => celsius,
+            Self::Fahrenheit => celsius * 1.8 + 32.0,
+        }
+    }
+
+    /// The degrees Celsius of what is `shown` in this unit.
+    pub(crate) fn celsius(self, shown: f64) -> f64 {
+        match self {
+            Self::Celsius => shown,
+            Self::Fahrenheit => (shown - 32.0) / 1.8,
+        }
+    }
 }
 
 /// How a position is written.

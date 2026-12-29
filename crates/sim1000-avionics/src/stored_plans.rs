@@ -160,6 +160,14 @@ impl StoredPlans {
         Some(PlanInfo { ends, nm })
     }
 
+    /// The plan at `place`, for whoever only looks at it.
+    pub(crate) fn look(&mut self, place: usize) -> Option<&Plan<LEGS>> {
+        self.name(place)?;
+        // Nobody keeps the numbers of its legs.
+        let mut numbers = Numbers::of(UnitNumber::ONLY);
+        self.take_out(place, &mut numbers, false).ok()
+    }
+
     /// The first place without a plan.
     pub(crate) fn free(&self) -> Option<usize> {
         self.names.iter().position(Option::is_none)

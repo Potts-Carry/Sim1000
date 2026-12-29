@@ -42,6 +42,13 @@ impl MultiFunctionUnit {
         self.nearest.go_to(key.label);
         counted.strip.press(&key, before, &mut counted.fuel);
         self.system.work(key.label);
+        if self.trip.work(key.label, &counted.plan) {
+            self.shown.menu = None;
+            if self.trip.has_cursor() {
+                // The knob belongs to the cursor now, and no longer to the window of the pages.
+                self.turned = None;
+            }
+        }
         self.view.press(key.label);
         if self.is_catalogue() && self.catalogue.choose(key.label, false) {
             self.shown.menu = None;
@@ -97,6 +104,8 @@ impl MultiFunctionUnit {
             (label, _) if self.system.hides(label) => KeyState::Missing,
             (label, _) if self.system.has(label) == Some(true) => KeyState::On,
             (label, _) if self.system.has(label).is_some() => KeyState::Ready,
+            (label, _) if self.trip.has(label) == Some(true) => KeyState::On,
+            (label, _) if self.trip.has(label).is_some() => KeyState::Ready,
             (label, _) if self.view.has(label) == Some(true) => KeyState::On,
             (label, _) if self.view.has(label).is_some() => KeyState::Ready,
             (NEW_POINT, _) if self.is_stored() && self.is_catalogue() => KeyState::Ready,

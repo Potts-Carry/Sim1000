@@ -6,6 +6,7 @@ use sim_glass::{Align, Canvas, FaceId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::setup_page::{Cursor, Field};
 
 use crate::colours::{BLACK, CYAN, GREEN, LABEL, WHITE};
+use crate::entry;
 use crate::multi_function_display::named_box;
 
 /// The left edges of the three columns of boxes, and how wide a box is.
@@ -177,32 +178,16 @@ impl<'a, 'b> Pen<'a, 'b> {
         let [large, small] = [VALUE, UNIT].map(|text| text.coloured(CYAN));
         self.canvas.text(pt(end, y), small.right(), unit);
         end -= self.canvas.width(small, unit);
-        let mut letters: Vec<_> = entry.letters().map(|letter| (letter, false)).collect();
-        if let Some((_, is_here)) = letters.get_mut(entry.place) {
-            *is_here = !is_dark;
-        }
         // What stands among the figures and is not entered.
-        match field {
-            Field::TimeOffset => letters.insert(letters.len().saturating_sub(2), (':', false)),
-            Field::ArrivalDistance => {
-                letters.insert(letters.len().saturating_sub(1), ('.', false));
-            }
-            Field::TransitionLevel => letters
-                .splice(..0, [('F', false), ('L', false)])
-                .for_each(drop),
-            _ => {}
-        }
-        for (letter, is_lit) in letters.into_iter().rev() {
-            let letter = letter.to_string();
-            let wide = self.canvas.width(large, &letter);
-            if is_lit {
-                let ground = Rect::new(end - wide, y - LIT / 2.0, wide, LIT);
-                self.canvas.fill(ground, CYAN);
-            }
-            let colour = if is_lit { BLACK } else { CYAN };
-            let style = large.right().coloured(colour);
-            self.canvas.text(pt(end, y), style, &letter);
-            end -= wide;
+        let sign = match field {
+            Field::TimeOffset => Some((':', 2)),
+            Field::ArrivalDistance => Some(('.', 1)),
+            _ => None,
+        };
+        let entered = (&entry, is_dark);
+        let begins = entry::draw_number(self.canvas, [end, y], (large, LIT), entered, sign);
+        if field == Field::TransitionLevel {
+            self.canvas.text(pt(begins, y), large.right(), "FL");
         }
     }
 

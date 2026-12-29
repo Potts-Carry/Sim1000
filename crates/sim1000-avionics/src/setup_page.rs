@@ -19,7 +19,8 @@ use crate::unit::{told, variation};
 mod entry;
 mod fields;
 
-pub use entry::Entry;
+pub(crate) use entry::Shape;
+pub use entry::{Entry, Entry as NumberEntry};
 pub use fields::Field;
 
 /// The option of the menu that does what the softkey for the defaults does.

@@ -82,6 +82,8 @@ impl MultiFunctionUnit {
         stored: Option<&mut StoredPlans>,
     ) -> Result<(), DeckError> {
         (self.shown.catalogue, self.shown.stored) = (None, None);
+        let mut stored = stored;
+        self.trip.look(counted, stored.as_deref_mut());
         let Some(stored) = stored.filter(|_| self.shown.page == CATALOGUE) else {
             return Ok(());
         };

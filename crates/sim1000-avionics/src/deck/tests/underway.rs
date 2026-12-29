@@ -26,6 +26,7 @@ mod selections;
 mod setup_page;
 mod status_box;
 mod stored_plans;
+mod trip_page;
 mod turned_round;
 mod turns;
 mod waypoint_pages;

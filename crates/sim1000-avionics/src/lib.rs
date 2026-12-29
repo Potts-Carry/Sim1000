@@ -71,6 +71,7 @@ pub mod temperatures;
 pub mod totalizer;
 mod transition_alert;
 pub mod transponder;
+pub mod trip_page;
 pub mod tuning;
 pub mod turn_ahead;
 pub mod unit;

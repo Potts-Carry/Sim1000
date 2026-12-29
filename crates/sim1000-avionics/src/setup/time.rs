@@ -57,29 +57,40 @@ impl TimeSetting {
 
     /// The time since midnight that is told at this one in universal time.
     pub(crate) fn time_of_day(self, utc: Duration) -> Option<Duration> {
-        let told = utc.as_secs_f64() + self.ahead_s();
-        let of_day = if told < 0.0 {
-            told + DAY_S
-        } else if told >= DAY_S {
-            told - DAY_S
-        } else {
-            told
-        };
-        Duration::try_from_secs_f64(of_day).ok()
+        of_day(utc.as_secs_f64() + self.ahead_s())
+    }
+
+    /// The time since midnight in universal time at which this one is told.
+    pub(crate) fn universal(self, told: Duration) -> Option<Duration> {
+        of_day(told.as_secs_f64() - self.ahead_s())
     }
 
     /// The date that is told at this time since midnight, by the last message of a receiver, whose day may
     /// have ended since.
     pub(crate) fn date(self, message: &Utc, utc: Duration) -> Option<Date> {
-        let begins = message.date.known()?.date().begins_s()?;
-        let utc = utc.as_secs_f64();
-        let ended = if utc < message.time.valid()?.0 {
-            DAY_S
-        } else {
-            0.0
-        };
-        Some(Date::of(begins + ended + utc + self.ahead_s()))
+        let told = utc.as_secs_f64() + self.ahead_s();
+        Some(Date::of(begins_s(message, utc)? + told))
     }
+}
+
+/// When the day in universal time began to which this time since midnight belongs, in seconds since 1970, by the last
+/// message of a receiver, whose day may have ended since.
+pub(crate) fn begins_s(message: &Utc, utc: Duration) -> Option<f64> {
+    let begins = message.date.known()?.date().begins_s()?;
+    let has_ended = utc.as_secs_f64() < message.time.valid()?.0;
+    Some(begins + if has_ended { DAY_S } else { 0.0 })
+}
+
+/// The time since midnight of one that is less than a day before or behind this day.
+fn of_day(seconds: f64) -> Option<Duration> {
+    let of_day = if seconds < 0.0 {
+        seconds + DAY_S
+    } else if seconds >= DAY_S {
+        seconds - DAY_S
+    } else {
+        seconds
+    };
+    Duration::try_from_secs_f64(of_day).ok()
 }
 
 #[cfg(test)]

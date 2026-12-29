@@ -28,7 +28,7 @@ use crate::unit::{told, true_airspeed};
 pub const FIELDS: usize = 4;
 
 /// The field has two figures for the hours.
-const MOST: Duration = Duration::from_secs(100 * 3_600);
+pub(crate) const MOST: Duration = Duration::from_secs(100 * 3_600);
 const DAY_S: f64 = 24.0 * 3_600.0;
 const HOUR_S: f64 = 3_600.0;
 
@@ -353,12 +353,12 @@ impl Sources<'_> {
     }
 
     /// The gallons that remain by the totalizer.
-    fn fuel(&self) -> Option<f64> {
+    pub(crate) fn fuel(&self) -> Option<f64> {
         self.engine.totalizer.map(|[_, remains]| f64::from(remains))
     }
 
     /// Gallons an hour.
-    fn flow(&self) -> Option<f64> {
+    pub(crate) fn flow(&self) -> Option<f64> {
         self.engine.fuel_flow.at.map(f64::from)
     }
 

@@ -65,6 +65,7 @@ impl MultiFunctionUnit {
         if self.shown.title != to.title {
             self.setup.leave();
             self.system.turn_to(to.title);
+            self.trip.turn_to(to.title);
             self.plan.leave();
             self.catalogue.drop_unconfirmed();
         }
