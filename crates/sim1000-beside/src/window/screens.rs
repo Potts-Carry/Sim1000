@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 //! Which screen each display fills.
 
+use std::num::NonZeroUsize;
+
 use sim1000_avionics::softkeys::Display;
 use sim1000_cockpit::OWN_SIZE;
 use winit::monitor::MonitorHandle;
@@ -42,16 +44,58 @@ impl Screen {
     }
 }
 
+/// What the user wants of the screens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Wish {
+    /// The numbers of the screens for the displays, from the left, from 1 on. None: the program finds one.
+    pub named: [Option<NonZeroUsize>; 2],
+    /// The display of a hardware unit that is the only one. None: that goes by where it stands.
+    pub lone: Option<Display>,
+}
+
+impl Wish {
+    /// Where in `all` the screen is that is named for this display, if it is there.
+    fn screen_for(&self, all: &[Screen], which: Display) -> Option<usize> {
+        let [left, right] = self.named;
+        let named = match which {
+            Display::Flight => left,
+            Display::MultiFunction => right,
+        };
+        named
+            .map(|number| number.get().wrapping_sub(1))
+            .filter(|place| *place < all.len())
+    }
+
+    /// The places in `all` of the screens for these displays; none when there are not enough of them. A display for
+    /// which none is named, or one that is not there, has what [`places`] gives it of the others.
+    pub(super) fn places(&self, all: &[Screen], displays: &[Display]) -> Option<Vec<usize>> {
+        let named = displays.iter().map(|which| self.screen_for(all, *which));
+        let named: Vec<_> = named.collect();
+        let free = (0..all.len()).filter(|place| !named.contains(&Some(*place)));
+        let (free, screens): (Vec<_>, Vec<_>) = free
+            .filter_map(|place| Some((place, *all.get(place)?)))
+            .unzip();
+        let others = displays.iter().zip(&named);
+        let others = others.filter_map(|(which, named)| named.is_none().then_some(*which));
+        let others: Vec<_> = others.collect();
+        let mut found = if others.is_empty() {
+            Vec::new()
+        } else {
+            places(&screens, &others, self.lone)?
+        }
+        .into_iter();
+        let all = named.into_iter();
+        all.map(|named| named.or_else(|| free.get(found.next()?).copied()))
+            .collect()
+    }
+}
+
 /// The numbers of the screens in `all` for these displays; none when there are not enough of them.
 ///
 /// The display on the left gets the screen that is further to the left. The screens of hardware units come before all
 /// others, and the one with which the user works comes last. If there is only one hardware unit and two displays, it
 /// has the one that is `lone`, if any is, wherever it stands: its keys work that one.
-pub(super) fn places(
-    all: &[Screen],
-    displays: &[Display],
-    lone: Option<Display>,
-) -> Option<Vec<usize>> {
+fn places(all: &[Screen], displays: &[Display], lone: Option<Display>) -> Option<Vec<usize>> {
     let mut order: Vec<_> = all.iter().enumerate().collect();
     order.sort_by_key(|(_, screen)| (!screen.is_of_a_unit(), screen.is_main, screen.at));
     let units = order

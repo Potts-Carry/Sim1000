@@ -2724,6 +2724,8 @@ dependencies = [
  "avionics-xplane",
  "cockpit-link",
  "cockpit-screen",
+ "objc2-app-kit",
+ "objc2-foundation 0.2.2",
  "panel-link",
  "panel-serial",
  "pollster",

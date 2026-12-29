@@ -86,3 +86,32 @@ fn there_have_to_be_enough_screens() {
     };
     assert_eq!(filled(&[none, unit(0)], &[Display::Flight]), Some(vec![1]));
 }
+
+/// A screen that the user names counts, whatever else is there. The other display has what is left.
+#[test]
+fn a_named_screen_is_filled_with_its_display() {
+    let all = [LAPTOP, unit(-1024), unit(3024), wide(4048)];
+    let both = &Display::ALL[..];
+    let filled = |named: [usize; 2], displays: &[Display]| {
+        let named = named.map(NonZeroUsize::new);
+        Wish { named, lone: None }.places(&all, displays)
+    };
+    for (named, displays, want) in [
+        ([0, 0], both, vec![1, 2]),
+        ([3, 2], both, vec![2, 1]),
+        ([4, 0], both, vec![3, 2]),
+        ([0, 1], both, vec![1, 0]),
+        ([0, 2], both, vec![2, 1]),
+        ([3, 0], &both[..1], vec![2]),
+        // Nobody is left in the dark by a number that no screen has.
+        ([5, 0], both, vec![1, 2]),
+        ([5, 2], both, vec![2, 1]),
+    ] {
+        assert_eq!(filled(named, displays), Some(want), "{named:?}");
+    }
+    let lone = Wish {
+        named: [NonZeroUsize::new(1), None],
+        lone: None,
+    };
+    assert_eq!(lone.places(&all[..1], both), None);
+}
