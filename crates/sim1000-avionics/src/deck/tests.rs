@@ -143,10 +143,10 @@ fn each_display_has_its_own_supply_and_its_own_hands() {
     };
     let hand = Hand {
         on: Display::MultiFunction,
-        act: Act::Softkey(3),
+        act: Act::Softkey(4),
     };
     let events = Events::new();
-    for (step, supplied) in [[0.0, 28.0], [28.0, 28.0], [28.0, 0.0]]
+    for (step, supplied) in [[0.0, 28.0], [0.0, 28.0], [28.0, 28.0], [28.0, 0.0]]
         .into_iter()
         .enumerate()
     {
@@ -156,8 +156,8 @@ fn each_display_has_its_own_supply_and_its_own_hands() {
             ..Readings::NONE
         };
         let later = now.after(STEP * u32::try_from(step).unwrap());
-        // The key is pressed in the first step alone.
-        let hands: &[Hand] = if step == 0 { &[hand] } else { &[] };
+        // The key is pressed in the second step alone, for in the first one nobody has seen it yet.
+        let hands: &[Hand] = if step == 1 { &[hand] } else { &[] };
         deck.step(
             later,
             HandedOver::new(events.last(), &readings),
@@ -167,16 +167,18 @@ fn each_display_has_its_own_supply_and_its_own_hands() {
         .unwrap();
         let [left, right] = supplied.map(|volts| volts > 0.0);
         assert_eq!(deck.flight_display().is_some(), left);
-        let running = deck.multi_function_display();
-        assert_eq!(running.is_some(), right);
-        if let Some(running) = running {
-            // The third key opens a level there.
+        let screen = deck.screen(Display::MultiFunction);
+        assert_eq!(screen.is_some(), right);
+        assert!(screen.is_none_or(|screen| screen.steps() == step as u64 + 1));
+        if let Some(Screen::Flight(running)) = screen {
+            // The fourth key opens a level there.
             let [first, ..] = running.unit.shown().softkeys;
-            assert_eq!(first.unwrap().label, "Traffic");
-            assert_eq!(running.steps, step as u64 + 1);
+            let opened = ["Engine", "SVS"];
+            assert_eq!(Some(&first.unwrap().label), opened.get(step));
         }
     }
-    assert_eq!(first_label(&deck), "CAS");
+    // Nothing was pressed on the flight display, which is alone in the last step.
+    assert_eq!(first_label(&deck), "Engine");
 }
 
 #[test]

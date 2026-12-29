@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The window of the crew alerts at the right of the flight display, and what the softkeys have to do
-//! with it.
-//!
-//! Not here yet: the window on the multi-function display, which takes over the flight instruments when
-//! the flight display fails. The list belongs to the deck, so that it can stand on either. Until then a
-//! warning that rings while the flight display is dark goes on ringing: no key of the other display
-//! acknowledges it.
+//! The window of the crew alerts at the right of the flight instruments, and what the softkeys have to do
+//! with it. The list belongs to the deck, so that it can stand on either display.
 
 use crate::crew_alerts::{Cause, CrewAlerts, Level, in_places};
 use crate::softkeys::levels::{KeyState, Look, Row};

@@ -2,14 +2,17 @@
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::Reading;
 use sim1000_avionics::dead_reckoning::Placed;
-use sim1000_avionics::flight_display::{FlightDisplay, Outside};
+use sim1000_avionics::flight_display::{FlightDisplay, Outside, OverGround};
 
 use super::*;
 use crate::seen::{Seen, crossed, instrument, is, texts};
 
 fn told(ground_speed: Reading<Knots>, true_airspeed: Reading<Knots>) -> Vec<Seen> {
     let display = FlightDisplay {
-        ground_speed: Placed::Measured(ground_speed),
+        over_ground: OverGround {
+            speed: Placed::Measured(ground_speed),
+            ..OverGround::default()
+        },
         outside: Outside {
             true_airspeed,
             ..Outside::default()

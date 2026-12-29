@@ -53,8 +53,8 @@ impl FlightUnit {
         let nose = nose(readings, now).magnetic;
         shown.heading = north.measured(nose, east);
         shown.selected_heading = north.whole(instruments.heading.degrees(), east.valid());
-        shown.track = ground.map(|ground| ground.track_shown());
-        shown.ground_speed = ground.map(|ground| ground.ground_speed);
+        shown.over_ground.track = ground.map(|ground| ground.track_shown());
+        shown.over_ground.speed = ground.map(|ground| ground.ground_speed);
         let flown = ground.map(|ground| Flown {
             heading: shown.heading,
             true_airspeed: shown.outside.true_airspeed,

@@ -284,7 +284,7 @@ pub(crate) fn radio(readings: &Readings<'_>, which: Which, now: Time) -> Radio {
 /// What this radio hears on the frequency that it is tuned to. What it has heard on the one before says
 /// nothing, and neither does a radio that is not reached.
 pub(crate) fn heard(readings: &Readings<'_>, which: Which, now: Time) -> Option<NavSignal> {
-    if !reach::has_power(readings, number(which), now) {
+    if !reach::works(readings, number(which), now) {
         return None;
     }
     let tuned = radio(readings, which, now).active;

@@ -67,18 +67,11 @@ fn a_unit_that_has_broken_or_is_not_reached_has_the_cross() {
     aircraft.lies = false;
     aircraft.step(&[]);
     assert!(!aircraft.working().contains(&"AHRS1"));
-    // The radios of the first avionics unit are reached through the display of its number.
-    aircraft.volts = [0.0, 28.0];
-    aircraft.radios.push((UnitKind::Nav, 1));
-    aircraft.step(&[]);
-    assert_eq!(aircraft.working(), ["GS2", "IAU2", "MFD1", "NAV2"]);
-    aircraft.volts = [28.0; 2];
     // The two radios of one unit are gone, and with them the unit and what hears the glideslope.
     aircraft.radios.clear();
     aircraft.step(&[]);
     assert_eq!(aircraft.working(), ["MFD1", "PFD1"]);
-    // The other display has no power.
-    aircraft.volts = [0.0, 28.0];
+    aircraft.faults = [(UnitKind::Display, 1, FaultKind::Hardware)].to_vec();
     aircraft.step(&[]);
     assert_eq!(aircraft.working(), ["MFD1"]);
 }

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! What the crew hears of the altitudes that it has set.
 
-use super::altitude_without_pfd::{BOTH, DARK, step};
+use super::altitude_without_pfd::{BOTH, DARK, NEITHER, OTHER_DARK, step};
 use super::*;
 use crate::chimes::Sounds;
 use crate::voices::Saying;
@@ -59,20 +59,29 @@ fn the_tone_and_the_voice_are_heard_in_one_step_each() {
     );
 }
 
-/// While the simulation stands still nobody hears anything, nor from a flight display without power.
+/// While the simulation stands still nobody hears anything, nor while neither display works. One is enough.
 ///
 /// [2: PFD-268 failure]
 #[test]
-fn a_pause_and_a_dark_flight_display_are_silent() {
+fn a_pause_and_two_dark_displays_are_silent() {
     let mut flight = at_the_selected_altitude();
     assert_eq!(flight.hears(3_290.0), (true, false));
     flight.deck.pause();
     assert_eq!(flight.deck.sounds(), Sounds::default());
-    for (power, says) in [(BOTH, Some(Saying::Minimums)), (DARK, None)] {
+    for (power, is_heard) in [
+        (BOTH, true),
+        (DARK, true),
+        (OTHER_DARK, true),
+        (NEITHER, false),
+    ] {
         let mut flight = at_the_selected_altitude();
-        assert_eq!(flight.hears(3_290.0), (true, false));
-        step(&mut flight, Some(1_100.0), power, &[]);
-        assert_eq!(flight.deck.sounds().says, says);
+        step(&mut flight, Some(3_290.0), power, &[]);
+        assert_eq!(flight.deck.sounds().altitude_tone, is_heard, "{power:?}");
+        for feet in [1_201.0, 1_199.0] {
+            step(&mut flight, Some(feet), power, &[]);
+        }
+        let says = is_heard.then_some(Saying::Minimums);
+        assert_eq!(flight.deck.sounds().says, says, "{power:?}");
     }
 }
 

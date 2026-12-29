@@ -11,8 +11,8 @@ use super::*;
 use crate::facility::Facility;
 use crate::nearest::tests::{Around, Field, Mood, around, field};
 
-const TOWER: u32 = 118_300;
-const OTHER: u32 = 121_900;
+pub(super) const TOWER: u32 = 118_300;
+pub(super) const OTHER: u32 = 121_900;
 
 /// An aircraft on the equator that flies to the north, where the airports are.
 struct Trip {
@@ -23,7 +23,7 @@ struct Trip {
 }
 
 /// An airport so far to the north, with these services.
-fn with(ident: &str, north_nm: f64, services: &[(&'static str, u32)]) -> Field {
+pub(super) fn with(ident: &str, north_nm: f64, services: &[(&'static str, u32)]) -> Field {
     let mut field = field(ident, north_nm, 5_000.0);
     field.services = services
         .iter()

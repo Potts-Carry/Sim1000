@@ -3,13 +3,14 @@
 extern crate std;
 
 use avionics_base::navdata::EmptyNavDb;
-use avionics_base::readings::{Display as Supply, Message, Range, Reading, Volts};
+use avionics_base::readings::{Display as Supply, Message, Picture, Range, Reading, Volts};
 use avionics_base::step::{Events, HandedOver, Happening, Of};
 use avionics_base::time::STEP;
+use std::boxed::Box;
 use std::vec::Vec;
 
 use super::*;
-use crate::deck::{self, Deck};
+use crate::deck::{self, Deck, Screen};
 use crate::unit::Act;
 
 mod dark;
@@ -35,6 +36,8 @@ struct Flight {
     radios: [Set; 4],
     /// What the displays have for a supply, from the left.
     volts: [f64; 2],
+    /// What they say of their screens.
+    pictures: [Picture; 2],
     /// Whether the radios say anything.
     speak: bool,
 }
@@ -52,6 +55,7 @@ impl Flight {
                 (UnitKind::Nav, 2, [109_000, 113_900]),
             ],
             volts: [28.0; 2],
+            pictures: [Picture::Shown; 2],
             speak: true,
         };
         assert_eq!(flight.work(LEFT, &[]), []);
@@ -60,6 +64,12 @@ impl Flight {
 
     /// Takes a step with these hands on a bezel, and says what is asked for.
     fn work(&mut self, on: Display, hands: &[Hand]) -> Vec<Asked> {
+        let acts = hands.iter().map(|hand| Act::Radios(*hand));
+        let hands: Vec<_> = acts.map(|act| deck::Hand { on, act }).collect();
+        self.step(&hands)
+    }
+
+    fn step(&mut self, hands: &[deck::Hand]) -> Vec<Asked> {
         self.now = self.now.after(STEP);
         let now = self.now;
         let is = |khz: u32| {
@@ -79,11 +89,11 @@ impl Flight {
                 },
             )
         });
-        let supplies = [(1, self.volts[0]), (2, self.volts[1])].map(|(number, volts)| {
-            let supply = Reading::<Volts>::measured(volts, Range::new(0.0, 40.0).unwrap());
+        let supplies = [(1, 0), (2, 1)].map(|(number, at)| {
+            let range = Range::new(0.0, 40.0).unwrap();
             let supply = Supply {
-                supply,
-                ..Supply::default()
+                supply: Reading::<Volts>::measured(self.volts[at], range),
+                picture: Reading::told(self.pictures[at]),
             };
             Message::measured(now, UnitKind::Display, number, supply)
         });
@@ -92,15 +102,8 @@ impl Flight {
             displays: &supplies,
             ..Readings::NONE
         };
-        let hands: Vec<_> = hands
-            .iter()
-            .map(|hand| {
-                let act = Act::Radios(*hand);
-                deck::Hand { on, act }
-            })
-            .collect();
         let handed = HandedOver::new(self.events.last(), &readings);
-        self.deck.step(now, handed, &hands, &EmptyNavDb).unwrap();
+        self.deck.step(now, handed, hands, &EmptyNavDb).unwrap();
         let khz = |khz: Option<Kilohertz>| khz.map(|khz| khz.0 as u32);
         let asks = self.deck.asks();
         let asks = asks.map(|tune| {

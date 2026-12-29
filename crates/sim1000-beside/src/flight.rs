@@ -241,7 +241,7 @@ fn go_on_blocking<S: Simulator, C: Camera>(
         }
         cabin.speaker.hear(serving.beside().sounds());
         let beside = serving.beside();
-        journal.note(beside.left(), beside.right());
+        journal.note(Display::ALL.map(|which| beside.screen(which)));
         if pace.is_due(Instant::now(), serving.beside().has_acted()) {
             let now = begun.elapsed();
             let is_paused = serving.beside().is_paused();

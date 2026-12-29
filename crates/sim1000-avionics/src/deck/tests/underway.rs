@@ -20,6 +20,7 @@ mod phases;
 mod plan_views;
 mod qfe;
 mod reckoned;
+mod reversion;
 mod scale;
 mod selections;
 mod setup_page;

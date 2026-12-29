@@ -6,12 +6,9 @@
 //! Not here yet: the audio panel and the servos, of which nothing is told; the serial number and the version of a
 //! unit, for which dashes stand; and the day from which on a database is not used any more.
 
-use avionics_base::navdata::NavDb;
-
 use crate::deck::Given;
 use crate::engine_strip::is_dark;
 use crate::faults::Faults;
-use crate::reach;
 
 mod databases;
 mod units;
@@ -77,14 +74,6 @@ impl Owner {
         match self {
             Self::MultiFunction => Self::Flight,
             Self::Flight => Self::MultiFunction,
-        }
-    }
-
-    /// The number of the display.
-    const fn number(self) -> u8 {
-        match self {
-            Self::Flight => 1,
-            Self::MultiFunction => 2,
         }
     }
 
@@ -252,9 +241,8 @@ impl Work {
 
 impl Open {
     fn databases(&self, given: Given<'_>) -> Databases {
-        let reached = reach::has_power(given.readings, self.owner.number(), given.now);
-        let database: Option<&dyn NavDb> = reached.then_some(given.database);
-        Databases::of(database, given.readings, given.now)
+        // Both displays have the same, and both work while this page is shown: requirement SYS-405.
+        Databases::of(given.database, given.readings, given.now)
     }
 
     /// Goes so many lines on, and keeps the line of the cursor in sight.

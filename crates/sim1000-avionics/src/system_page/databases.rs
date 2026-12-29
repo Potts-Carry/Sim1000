@@ -50,24 +50,22 @@ struct Told {
 pub struct Databases([Option<Told>; MOST]);
 
 impl Databases {
-    /// Those of this `database`. Without one, and with one that tells nothing of itself, that for the navigation is
+    /// Those of this `database`. With one that tells nothing of itself that for the navigation is
     /// not available.
-    pub(super) fn of(database: Option<&dyn NavDb>, readings: &Readings<'_>, now: Time) -> Self {
+    pub(super) fn of(database: &dyn NavDb, readings: &Readings<'_>, now: Time) -> Self {
         let mut all = [None; MOST];
         let utc = told(readings.utc, UnitKind::SatelliteReceiver, 1, now).unix_s();
         let mut places = all.iter_mut();
-        if let Some(database) = database {
-            let mut take = |edition: &Edition<'_>| match places.next() {
-                Some(place) => {
-                    *place = Some(Told::of(edition, utc));
-                    ControlFlow::Continue(())
-                }
-                None => ControlFlow::Break(()),
-            };
-            // One that fails on the way says nothing, as one that is not there: what it has said may be wrong too.
-            if database.editions(&mut take).is_err() {
-                all = [None; MOST];
+        let mut take = |edition: &Edition<'_>| match places.next() {
+            Some(place) => {
+                *place = Some(Told::of(edition, utc));
+                ControlFlow::Continue(())
             }
+            None => ControlFlow::Break(()),
+        };
+        // One that fails on the way says nothing, as one that is not there: what it has said may be wrong too.
+        if database.editions(&mut take).is_err() {
+            all = [None; MOST];
         }
         if let [first @ None, ..] = &mut all {
             *first = Some(Told::NOT_AVAILABLE);

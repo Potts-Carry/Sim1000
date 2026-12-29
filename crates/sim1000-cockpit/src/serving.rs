@@ -11,7 +11,7 @@ use avionics_base::step::{Events, Pacer};
 use cockpit_link::{DeckGreeting, FromCockpit, Label, Place, Player, Power, Reason};
 use cockpit_screen::{Cockpit, CockpitError, Heard, Server, Stamp};
 use sim_glass_screen::{Camera, Shown};
-use sim1000::{FaceError, FlightFace, MultiFunctionFace};
+use sim1000::FaceError;
 use sim1000_avionics::deck::DeckError;
 use sim1000_avionics::softkeys::Display;
 use tracing::{info, warn};
@@ -40,8 +40,8 @@ pub enum ServingError {
 #[derive(Debug)]
 pub struct Serving<O, C: Camera> {
     beside: Beside<O>,
-    left: Pictures<FlightFace, C::Error>,
-    right: Pictures<MultiFunctionFace, C::Error>,
+    left: Pictures<C::Error>,
+    right: Pictures<C::Error>,
     /// One for each display, from the left: a camera keeps what it drew of a frame for the next one.
     cameras: [C; 2],
     server: Server,
@@ -62,8 +62,8 @@ impl<O: Observation, C: Camera> Serving<O, C> {
         let greeting = greeting().ok_or(ServingError::Greeting)?;
         Ok(Self {
             beside: Beside::new(),
-            left: Pictures::new()?,
-            right: Pictures::new()?,
+            left: Pictures::new(Display::Flight)?,
+            right: Pictures::new(Display::MultiFunction)?,
             cameras,
             server: Server::listen(address, greeting, bell)?,
             instants: Instants::default(),
@@ -145,10 +145,7 @@ impl<O: Observation, C: Camera> Serving<O, C> {
 
     /// How many steps each display has taken, from the left.
     fn steps(&self) -> [Option<u64>; 2] {
-        [
-            self.beside.left().map(|running| running.steps),
-            self.beside.right().map(|running| running.steps),
-        ]
+        Display::ALL.map(|which| self.beside.screen(which).map(|screen| screen.steps()))
     }
 
     /// Begins to note when a key is heard, the step after it is taken, and its picture is begun, read back
@@ -180,13 +177,15 @@ impl<O: Observation, C: Camera> Serving<O, C> {
         let is_paused = self.beside.is_paused();
         let [for_left, for_right] = &mut self.cameras;
         let (before, began) = (instants::number(&self.left.picture()), Stamp::now());
-        self.left.draw(self.beside.left(), left, now, for_left);
+        let screen = self.beside.screen(Display::Flight);
+        self.left.draw(screen, left, now, for_left);
         let shown = self.left.picture();
         self.instants
             .picture(Display::Flight, [began, Stamp::now()], before, &shown);
         self.server.show(Place::LEFT, self.left.shows(is_paused));
         let (before, began) = (instants::number(&self.right.picture()), Stamp::now());
-        self.right.draw(self.beside.right(), right, now, for_right);
+        let screen = self.beside.screen(Display::MultiFunction);
+        self.right.draw(screen, right, now, for_right);
         let shown = self.right.picture();
         self.instants.picture(
             Display::MultiFunction,

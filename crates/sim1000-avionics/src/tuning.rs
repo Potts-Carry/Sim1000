@@ -5,7 +5,7 @@
 //! The deck asks a radio for a frequency, and the radio says later what it has. Until then the deck shows
 //! what it has asked for and goes on from there, or fast clicks would all begin at the same old frequency.
 //!
-//! Both displays tune the same radios. With a display that has no power the radios of its number are lost.
+//! Both displays tune the same radios. With a display that does not work the radios of its number are lost.
 //!
 //! Not here yet: the channels of 8.33 kHz between those of 25.
 
@@ -224,8 +224,8 @@ pub(crate) struct Tuning {
 }
 
 impl Tuning {
-    /// Goes on to what the radios say at `now`. A key is let go where a display has no `power`.
-    pub(crate) fn hear(&mut self, now: Time, readings: &Readings<'_>, power: [bool; 2]) {
+    /// Goes on to what the radios say at `now`. A key is let go on a display that does not work.
+    pub(crate) fn hear(&mut self, now: Time, readings: &Readings<'_>, works: [bool; 2]) {
         for (pair, kind) in [
             (&mut self.com, UnitKind::Com),
             (&mut self.nav, UnitKind::Nav),
@@ -253,17 +253,17 @@ impl Tuning {
             let station = navigation_source::station(readings, which, now);
             radio.station = station.map(|(khz, letters)| (whole(khz), letters));
         }
-        for (held, power) in self.held.iter_mut().zip(power) {
-            if !power {
+        for (held, works) in self.held.iter_mut().zip(works) {
+            if !works {
                 *held = None;
             }
         }
     }
 
     /// Checks held transfer keys after all hands of this step have been processed.
-    pub(crate) fn finish(&mut self, now: Time, power: [bool; 2]) {
-        for (held, power) in self.held.iter_mut().zip(power) {
-            if !power {
+    pub(crate) fn finish(&mut self, now: Time, works: [bool; 2]) {
+        for (held, works) in self.held.iter_mut().zip(works) {
+            if !works {
                 *held = None;
             }
             let long = held.is_some_and(|at| now.since(at).is_some_and(|since| since >= HELD));

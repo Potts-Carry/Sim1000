@@ -313,7 +313,7 @@ fn the_keys_of_a_running_assistance_are_found_again_after_time_has_closed_them()
 #[test]
 fn no_cylinder_can_be_selected_while_a_value_is_a_caution_or_a_warning() {
     let now = Time::START.after(STEP);
-    let mut unit = MultiFunctionUnit::new(now);
+    let (mut unit, mut counted) = (MultiFunctionUnit::new(now), Counted::default());
     let engine = Engine {
         speed: is(2_800.0),
         ..Engine::of(NonZeroU8::MIN)
@@ -325,8 +325,7 @@ fn no_cylinder_can_be_selected_while_a_value_is_a_caution_or_a_warning() {
     };
     for acts in [&[1, 2][..], &[7]] {
         let acts = acts.iter().map(|slot| Act::Softkey(*slot));
-        unit.step(now, &readings, &mut Counted::default(), acts)
-            .unwrap();
+        unit.step(now, &readings, &mut counted, acts).unwrap();
     }
     assert_eq!(unit.shown().engine.selected, None);
     let key = unit.shown().softkeys[6].unwrap();

@@ -11,7 +11,7 @@ use avionics_base::time::STEP;
 use std::vec::Vec;
 
 use super::*;
-use crate::deck::{Deck, Hand};
+use crate::deck::{Deck, Hand, Screen};
 
 mod at_stop;
 mod failure;

@@ -45,7 +45,7 @@ fn from(flight: &mut Flight, north: North) {
 /// Heading, selected heading, track and course of the compass, and the bearing of the next waypoint.
 fn compass(flight: &Flight) -> [Option<f64>; 5] {
     let shown = left(flight);
-    let track = shown.track.measured().unwrap();
+    let track = shown.over_ground.track.measured().unwrap();
     let course = shown.course.measured().unwrap().degrees;
     let bearing = shown.navigation.ahead.measured().unwrap().bearing;
     let all = [

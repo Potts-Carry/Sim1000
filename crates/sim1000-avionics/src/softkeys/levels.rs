@@ -92,6 +92,11 @@ impl Levels {
         }
     }
 
+    /// Shows the keys of another page and keeps the level that is open, which both pages have.
+    pub const fn show_on(&mut self, page: &'static str) {
+        self.page = page;
+    }
+
     /// Goes back to the first level, as after a key that does so by itself.
     pub const fn close(&mut self, now: Time) {
         self.open = TOP;

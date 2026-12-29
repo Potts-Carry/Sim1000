@@ -6,65 +6,12 @@ use std::error::Error;
 use std::time::Duration;
 
 use cockpit_screen::Shows;
-use sim_glass::UnitFrame;
 use sim_glass_screen::{Camera, Offer, Shown, WaitingScreen, Went};
 use sim1000::{FaceError, FlightFace, MultiFunctionFace};
-use sim1000_avionics::deck::Running;
+use sim1000_avionics::deck::{Running, Screen};
 use sim1000_avionics::flight_display::FlightDisplay;
-use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
-use sim1000_avionics::unit::FlightUnit;
+use sim1000_avionics::softkeys::Display;
 use tracing::error;
-
-/// What draws the screen of a unit.
-pub trait Face: Sized {
-    /// The unit.
-    type Unit;
-    /// The display in the log.
-    const NAME: &'static str;
-
-    /// It, ready to draw.
-    fn ready() -> Result<Self, FaceError>;
-
-    /// The frame of what the unit shows.
-    fn frame_of(&mut self, unit: &Self::Unit) -> Result<UnitFrame, FaceError>;
-
-    /// Whether the unit shows all that one flies by. A host can hide its own instruments then.
-    fn is_flown_by(unit: &Self::Unit) -> bool;
-}
-
-impl Face for FlightFace {
-    type Unit = FlightUnit;
-    const NAME: &'static str = "the display on the left";
-
-    fn ready() -> Result<Self, FaceError> {
-        Self::new()
-    }
-
-    fn frame_of(&mut self, unit: &FlightUnit) -> Result<UnitFrame, FaceError> {
-        self.frame(unit.shown())
-    }
-
-    fn is_flown_by(unit: &FlightUnit) -> bool {
-        has_what_one_flies_by(unit.shown())
-    }
-}
-
-impl Face for MultiFunctionFace {
-    type Unit = MultiFunctionUnit;
-    const NAME: &'static str = "the display on the right";
-
-    fn ready() -> Result<Self, FaceError> {
-        Self::new()
-    }
-
-    fn frame_of(&mut self, unit: &MultiFunctionUnit) -> Result<UnitFrame, FaceError> {
-        self.frame(unit.shown())
-    }
-
-    fn is_flown_by(_: &MultiFunctionUnit) -> bool {
-        false
-    }
-}
 
 /// Whether a flight display shows the attitude, the speed and the height to fly by.
 fn has_what_one_flies_by(shown: &FlightDisplay) -> bool {
@@ -74,32 +21,49 @@ fn has_what_one_flies_by(shown: &FlightDisplay) -> bool {
         && shown.altitude.valid().is_some()
 }
 
-/// Makes what the display that `F` draws has to show, for whatever screen.
+/// Makes what one of the displays has to show, for whatever screen.
 #[derive(Debug)]
-pub struct Frames<F> {
-    face: F,
+pub struct Frames {
+    /// The display in the log.
+    name: &'static str,
+    flight: FlightFace,
+    /// Only the display on the right has pages, and none of them in reversion.
+    pages: MultiFunctionFace,
     /// The log has been told that there is no frame.
     told: bool,
 }
 
-impl<F: Face> Frames<F> {
-    /// Ready to draw.
-    pub fn new() -> Result<Self, FaceError> {
+impl Frames {
+    /// Ready to draw `which`.
+    pub fn new(which: Display) -> Result<Self, FaceError> {
         Ok(Self {
-            face: F::ready()?,
+            name: match which {
+                Display::Flight => "the display on the left",
+                Display::MultiFunction => "the display on the right",
+            },
+            flight: FlightFace::new()?,
+            pages: MultiFunctionFace::new()?,
             told: false,
         })
     }
 
     /// What the display has to show; none without power, and none without a frame, of which the log is told
     /// once.
-    pub fn offer(&mut self, running: Option<Running<'_, F::Unit>>) -> Option<Offer> {
-        let running = running?;
-        let frame = match self.face.frame_of(running.unit) {
+    pub fn offer(&mut self, screen: Option<Screen<'_>>) -> Option<Offer> {
+        let screen = screen?;
+        // A host can hide its own instruments where there is all that one flies by.
+        let (frame, is_flown_by) = match screen {
+            Screen::Flight(Running { unit, .. }) => {
+                let shown = unit.shown();
+                (self.flight.frame(shown), has_what_one_flies_by(shown))
+            }
+            Screen::Pages(Running { unit, .. }) => (self.pages.frame(unit.shown()), false),
+        };
+        let frame = match frame {
             Ok(frame) => frame,
             Err(error) => {
                 if !std::mem::replace(&mut self.told, true) {
-                    error!(%error, "{} has no frame", F::NAME);
+                    error!(%error, "{} has no frame", self.name);
                 }
                 return None;
             }
@@ -107,24 +71,24 @@ impl<F: Face> Frames<F> {
         self.told = false;
         Some(Offer {
             frame,
-            steps: running.steps,
-            is_flown_by: F::is_flown_by(running.unit),
+            steps: screen.steps(),
+            is_flown_by,
         })
     }
 }
 
-/// The display that `F` draws, and its screen.
+/// One of the displays, and its screen.
 #[derive(Debug)]
-pub struct Pictures<F, E: Error + 'static> {
-    frames: Frames<F>,
+pub struct Pictures<E: Error + 'static> {
+    frames: Frames,
     screen: WaitingScreen<E>,
 }
 
-impl<F: Face, E: Error + 'static> Pictures<F, E> {
+impl<E: Error + 'static> Pictures<E> {
     /// A dark screen.
-    pub fn new() -> Result<Self, FaceError> {
+    pub fn new(which: Display) -> Result<Self, FaceError> {
         Ok(Self {
-            frames: Frames::new()?,
+            frames: Frames::new(which)?,
             screen: WaitingScreen::new(),
         })
     }
@@ -135,16 +99,16 @@ impl<F: Face, E: Error + 'static> Pictures<F, E> {
     /// `now` is any clock that goes on while the flight stands still.
     pub fn draw<C: Camera<Error = E>>(
         &mut self,
-        running: Option<Running<'_, F::Unit>>,
+        screen: Option<Screen<'_>>,
         size: [u32; 2],
         now: Duration,
         camera: &mut C,
     ) {
-        let offer = self.frames.offer(running);
+        let offer = self.frames.offer(screen);
         self.screen.look(offer, size, now);
         let went = self.screen.draw(camera);
         if let (Some(Went::Failed { news: true }), Some(why)) = (went, self.screen.failure()) {
-            error!(error = why as &dyn Error, "{} is dark", F::NAME);
+            error!(error = why as &dyn Error, "{} is dark", self.frames.name);
         }
     }
 

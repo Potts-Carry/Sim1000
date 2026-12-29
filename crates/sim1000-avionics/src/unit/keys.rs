@@ -38,6 +38,8 @@ impl FlightUnit {
         else {
             return Ok(());
         };
+        let level = before.levels.open();
+        counted.strip.press(&key, level, &mut counted.fuel);
         let transponder = &mut counted.transponder;
         let open = self.levels.open();
         if self.transponder.press(&key, open, now, transponder) {
@@ -112,9 +114,14 @@ impl FlightUnit {
         if let Some(state) = self.crew.state(key.label, &counted.crew.alerts) {
             return state;
         }
+        // Nothing that is an option is installed yet.
+        if key.needs.is_some() {
+            return KeyState::Missing;
+        }
+        if let Some(state) = counted.strip.state(key) {
+            return state;
+        }
         match (key.label, key.kind) {
-            // Nothing that is an option is installed yet.
-            _ if key.needs.is_some() => KeyState::Missing,
             (INCHES_KEY, _) => chosen(PressureUnit::Inches),
             (HECTOPASCALS_KEY, _) => chosen(PressureUnit::Hectopascals),
             (METERS_KEY, _) if instruments.has_other_unit => KeyState::On,

@@ -30,9 +30,10 @@ use crate::nearest_window::NearestAirports;
 use crate::plan_list::PlanList;
 use crate::plan_work::PlanWork;
 use crate::softkeys::levels::Levels;
-use crate::softkeys::{Display, NORMAL, SoftkeysError};
+use crate::softkeys::{Display, NORMAL, REVERSION, SoftkeysError};
 use crate::speed_references::References;
 use crate::stored_plans::StoredPlans;
+use crate::strip;
 use crate::transponder::Panel;
 use crate::tuning::{self, Tuning};
 
@@ -97,10 +98,14 @@ pub enum Act {
     DirectTo,
     /// Works the knobs and the transfer keys of the radios.
     Radios(tuning::Hand),
+    /// Presses the button for the displays on the audio panel, which is on neither bezel. It begins the reversion
+    /// of both and ends it.
+    DisplayBackup,
 }
 
 /// Progress of one step on the flight display, kept while the deck dispatches hands in order.
 pub(crate) struct FlightStep {
+    is_in_reversion: bool,
     keys: Result<(), SoftkeysError>,
     menus: Result<(), MenusError>,
 }
@@ -162,7 +167,7 @@ impl FlightUnit {
         counted: &mut Counted,
         acts: impl IntoIterator<Item = Act>,
     ) -> Result<(), DeckError> {
-        let mut step = self.begin_step(now, counted);
+        let mut step = self.begin_step(now, counted, false);
         let given = Given {
             now,
             readings,
@@ -177,12 +182,26 @@ impl FlightUnit {
         self.finish_step(now, readings, counted, step)
     }
 
-    pub(crate) fn begin_step(&mut self, now: Time, counted: &mut Counted) -> FlightStep {
+    /// In reversion it has the engine strip beside the instruments, and the softkeys of that. What is open stays
+    /// open when that begins or ends, and a code that is being entered goes on, but for the levels of the strip,
+    /// which go with it. Basis of that: assumed, requirement SYS-451.
+    pub(crate) fn begin_step(
+        &mut self,
+        now: Time,
+        counted: &mut Counted,
+        is_in_reversion: bool,
+    ) -> FlightStep {
         let keys = self.levels.advance(now);
+        if !is_in_reversion && strip::LEVELS.contains(&self.levels.open()) {
+            self.levels.close(now);
+        }
+        self.levels
+            .show_on(if is_in_reversion { REVERSION } else { NORMAL });
         let open = self.levels.open();
         self.transponder
             .advance(now, open, &mut counted.transponder);
         FlightStep {
+            is_in_reversion,
             keys,
             menus: Ok(()),
         }
@@ -212,7 +231,8 @@ impl FlightUnit {
             // There is no window yet in which this would do anything.
             Act::ClearReleased => {}
             // The deck does these for both displays.
-            Act::Radios(_) | Act::AltimeterSetting(_) | Act::SelectAltimeter(_) => {}
+            Act::Radios(_) | Act::DisplayBackup => {}
+            Act::AltimeterSetting(_) | Act::SelectAltimeter(_) => {}
             Act::SelectedHeading(_) | Act::PushHeading | Act::SelectHeading(_) => {}
             Act::SelectedCourse(_) | Act::PushCourse | Act::SelectCourse { .. } => {}
             Act::LargeAltitude(_) | Act::SmallAltitude(_) | Act::SelectAltitude(_) => {}
@@ -252,6 +272,7 @@ impl FlightUnit {
         let references = self.references.window(&counted.instruments);
         let references = references.map(Window::References);
         self.shown.window = references.or(messages.map(Window::Alerts));
+        self.shown.engine = step.is_in_reversion.then(|| *counted.strip.shown());
         self.shown.units = counted.setup.units;
         self.shown.clocks.timer = counted.utility.timer();
         let (utc, time) = (counted.utility.time_of_day(), counted.setup.time);

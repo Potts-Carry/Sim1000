@@ -2,33 +2,34 @@
 // Copyright (C) 2026 Fang Luo
 //! What the hands of the crew do on the two displays: which of them each one reaches.
 
-use super::{DeckError, Given, Hand};
+use super::screens::InStep;
+use super::{Given, Hand};
 use crate::engine_strip::Counted;
 use crate::instruments::is_dial;
-use crate::multi_function_unit::MultiFunctionUnit;
 use crate::navigation_source::Source;
 use crate::softkeys::Display;
 use crate::stored_plans::StoredPlans;
 use crate::tuning::Tuning;
-use crate::unit::{self, Act, FlightUnit};
+use crate::unit::Act;
 
-/// Runs `hands` in slice order against whichever displays have power.
+/// Runs `hands` in slice order against whichever `displays` work, the one at the left first.
 pub(super) fn dispatch(
     tuning: &mut Tuning,
     counted: &mut Counted,
     hands: &[Hand],
     given: Given<'_>,
     mut stored: Option<&mut StoredPlans>,
-    left: &mut Option<(&mut FlightUnit, unit::FlightStep)>,
-    right: &mut Option<(&mut MultiFunctionUnit, Result<(), DeckError>)>,
+    displays: &mut [Option<InStep<'_>>; 2],
 ) {
     for hand in hands {
-        let works = match hand.on {
-            _ if is_dial(hand.act) => left.is_some() || right.is_some(),
-            Display::Flight => left.is_some(),
-            Display::MultiFunction => right.is_some(),
+        let [left, right] = &mut *displays;
+        // A dial of the simulator is on neither.
+        let is_dial = is_dial(hand.act) && (left.is_some() || right.is_some());
+        let its = match hand.on {
+            Display::Flight => left.as_mut(),
+            Display::MultiFunction => right.as_mut(),
         };
-        if !works {
+        if its.is_none() && !is_dial {
             continue;
         }
         if let Act::Radios(does) = hand.act {
@@ -41,29 +42,10 @@ pub(super) fn dispatch(
         if hand.act == Act::PushCourse && goes_away(counted.instruments.source()) {
             continue;
         }
-        if counted.select(hand.act, given) {
-            continue;
-        }
-        match hand.on {
-            Display::Flight => {
-                if let Some((unit, step)) = left {
-                    unit.work_one(hand.act, given, counted, step);
-                    unit.store_plan(counted, stored.as_deref_mut());
-                    tuning.go_by(counted.instruments.source());
-                    if let Some(khz) = unit.take_frequency() {
-                        tuning.load_standby(khz, given.now);
-                    }
-                }
-            }
-            Display::MultiFunction => {
-                if let Some((unit, went)) = right {
-                    let lent = stored.as_deref_mut();
-                    *went = went.and(unit.work_one(hand.act, given, counted, lent));
-                    if let Some((window, place)) = unit.take_loaded() {
-                        tuning.load(window, place, given.now);
-                    }
-                }
-            }
+        if !counted.select(hand.act, given)
+            && let Some(its) = its
+        {
+            its.work(hand, given, counted, tuning, stored.as_deref_mut());
         }
     }
 }

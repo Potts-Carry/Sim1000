@@ -37,9 +37,9 @@ fn press(flight: &mut Flight, labels: &[&str]) {
 }
 
 /// All that a crew can select for the instruments, as a display shows it.
-fn selected(shown: &FlightDisplay) -> impl PartialEq + core::fmt::Debug + use<> {
+pub(super) fn selected(shown: &FlightDisplay) -> String {
     let settings = shown.settings;
-    (
+    let all = (
         (shown.altimeter, shown.settings.has_other_unit),
         (shown.selected_heading, shown.selected_altitude.feet),
         shown
@@ -52,11 +52,12 @@ fn selected(shown: &FlightDisplay) -> impl PartialEq + core::fmt::Debug + use<> 
         (settings.speeds, settings.flight_id),
         (settings.minimum.map(|minimum| minimum.feet), settings.qfe),
         shown.outside.wind.map(|wind| wind.form),
-    )
+    );
+    std::format!("{all:?}")
 }
 
 /// A deck in which nothing is as at first.
-fn with_everything_selected() -> Flight {
+pub(super) fn with_everything_selected() -> Flight {
     let mut flight = Flight::new(&[&two_points]);
     step(&mut flight, Some(2_000.0), BOTH, &[]);
     press(

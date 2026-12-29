@@ -58,8 +58,10 @@ fn both_displays_say_that_it_is_reckoned() {
     trip.lose(Receiver::Empty);
     trip.go_for(60);
     let left = trip.deck.flight_display().unwrap().unit.shown();
-    let (Placed::Reckoned(track), Placed::Reckoned(speed)) = (left.track, left.ground_speed) else {
-        panic!("{:?} {:?}", left.track, left.ground_speed);
+    let (Placed::Reckoned(track), Placed::Reckoned(speed)) =
+        (left.over_ground.track, left.over_ground.speed)
+    else {
+        panic!("{:?} {:?}", left.over_ground.track, left.over_ground.speed);
     };
     let (Bearing(track), Knots(speed)) = (track.valid().unwrap(), speed.valid().unwrap());
     // The wind is what the track had more than a nose to true north, which shows elsewhere by the magnetic

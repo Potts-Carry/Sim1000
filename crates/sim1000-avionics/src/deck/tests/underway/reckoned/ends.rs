@@ -28,8 +28,24 @@ fn a_receiver_that_is_back_is_believed_at_once() {
         assert!(course.deviation.is_some());
         assert_eq!(trip.integrity(), Integrity::Restored);
         let shown = trip.deck.flight_display().unwrap().unit.shown();
-        assert!(shown.track.measured().unwrap().valid().is_some());
-        assert!(shown.ground_speed.measured().unwrap().valid().is_some());
+        assert!(
+            shown
+                .over_ground
+                .track
+                .measured()
+                .unwrap()
+                .valid()
+                .is_some()
+        );
+        assert!(
+            shown
+                .over_ground
+                .speed
+                .measured()
+                .unwrap()
+                .valid()
+                .is_some()
+        );
         // Lost again it goes on from there.
         let began = trip.now;
         trip.lose(receiver);

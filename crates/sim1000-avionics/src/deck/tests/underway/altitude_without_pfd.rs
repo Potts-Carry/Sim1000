@@ -10,7 +10,7 @@ use super::*;
 /// What the flight display and the other one get, volts.
 pub(super) const BOTH: [f64; 2] = [28.0, 28.0];
 pub(super) const DARK: [f64; 2] = [0.0, 28.0];
-const OTHER_DARK: [f64; 2] = [28.0, 0.0];
+pub(super) const OTHER_DARK: [f64; 2] = [28.0, 0.0];
 pub(super) const NEITHER: [f64; 2] = [0.0, 0.0];
 
 const HIGH: AltimeterSetting = inches(3_042);

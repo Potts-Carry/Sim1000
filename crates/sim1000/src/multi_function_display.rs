@@ -6,7 +6,7 @@
 
 pub(crate) mod catalogue_page;
 mod direct_to;
-mod engine_strip;
+pub(crate) mod engine_strip;
 mod flight_plan;
 pub(crate) mod load_window;
 pub(crate) mod menu;

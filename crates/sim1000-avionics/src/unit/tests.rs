@@ -242,7 +242,7 @@ fn track(from_true: f64, east: Reading<Degrees>) -> Reading<Bearing> {
     let mut unit = FlightUnit::new(at(980));
     unit.step(at(1_000), &readings, &mut Counted::default(), [])
         .unwrap();
-    unit.shown().track.measured().unwrap()
+    unit.shown().over_ground.track.measured().unwrap()
 }
 
 #[test]
@@ -340,7 +340,7 @@ fn the_ground_speed_is_that_of_the_receiver() {
     let mut unit = FlightUnit::new(at(980));
     unit.step(at(1_000), &readings, &mut Counted::default(), [])
         .unwrap();
-    assert_eq!(unit.shown().ground_speed, Placed::Measured(is(121.0)));
+    assert_eq!(unit.shown().over_ground.speed, Placed::Measured(is(121.0)));
 }
 
 /// [2: PFD-016, SYS-411]

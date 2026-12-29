@@ -27,6 +27,7 @@ use crate::minimum_altitude::Minimum;
 use crate::navigation_source::{Courses, Source};
 use crate::selected_altitude::{Alerter, LARGE, SMALL};
 use crate::speed_references::{Reference, SPEEDS, first_speeds};
+use crate::strip::Strip;
 use crate::transition_alert::{self, By, Height};
 use crate::tuning::Tuning;
 use crate::unit::{self, Act, attitude, nose, told};
@@ -254,6 +255,7 @@ impl Counted {
         self.plan.clear();
         self.points.lose_power();
         self.instruments = Instruments::default();
+        self.strip = Strip::default();
         self.setup.qfe = crate::setup::Qfe::NONE;
     }
 }

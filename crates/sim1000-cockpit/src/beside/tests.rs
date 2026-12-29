@@ -279,12 +279,12 @@ fn each_display_goes_by_its_own_supply() {
         beside.supply(which, power);
         micros += 20_000;
         hear(&mut beside, micros, 20_000);
-        (beside.left().is_some(), beside.right().is_some())
+        Display::ALL.map(|which| beside.screen(which).is_some())
     };
     let (off, on) = (Power::Switched(false), Power::Switched(true));
-    assert_eq!(told(Display::MultiFunction, off), (true, false));
-    assert_eq!(told(Display::Flight, off), (false, false));
-    assert_eq!(told(Display::MultiFunction, on), (false, true));
+    assert_eq!(told(Display::MultiFunction, off), [true, false]);
+    assert_eq!(told(Display::Flight, off), [false, false]);
+    assert_eq!(told(Display::MultiFunction, on), [false, true]);
 }
 
 /// Sensors that take the left display to have no power.

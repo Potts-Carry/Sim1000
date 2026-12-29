@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::{Attitude, Failure};
-use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::flight_display::{FlightDisplay, OverGround};
 use sim1000_avionics::navigation_source::Source;
 use sim1000_avionics::radios::Which;
 
@@ -23,7 +23,10 @@ fn by_radio() -> FlightDisplay {
 fn told(heading: Reading<Bearing>, track: Reading<Bearing>, turn: f64) -> Vec<Seen> {
     let display = FlightDisplay {
         heading,
-        track: Placed::Measured(track),
+        over_ground: OverGround {
+            track: Placed::Measured(track),
+            ..OverGround::default()
+        },
         attitude: Attitude {
             turn: is(turn),
             ..Attitude::default()

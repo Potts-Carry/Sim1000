@@ -59,7 +59,7 @@ pub(crate) struct Around {
     points: Vec<NavPoint>,
     pub(crate) mood: Cell<Mood>,
     /// How often it was asked for the nearest.
-    asked: Cell<usize>,
+    pub(crate) asked: Cell<usize>,
 }
 
 fn place(north_nm: f64) -> LatLon {

@@ -9,8 +9,9 @@ use sim_avionics_bay::InstalledAvionics;
 use sim_avionics_panel::{AvionicsPanel, CockpitScreen, Finger, PanelFrame, ScreenPlace, Unit};
 use sim_glass_screen::Offer;
 use sim_render::OverlayQuad;
-use sim1000::{FaceError, FlightFace, MultiFunctionFace};
-use sim1000_cockpit::{Face, Frames};
+use sim1000::FaceError;
+use sim1000_avionics::softkeys::Display;
+use sim1000_cockpit::Frames;
 
 use crate::Set;
 
@@ -21,25 +22,25 @@ pub(crate) const MULTI_FUNCTION: &str = "multi_function_display";
 
 /// Draws a [`Set`] on the screens of the cockpit. It keeps nothing of the flight.
 pub struct Panel {
-    flight: Screen<FlightFace>,
-    multi_function: Screen<MultiFunctionFace>,
+    flight: Screen,
+    multi_function: Screen,
     /// The aircraft flown has a set. Without one the screens are dark.
     is_aboard: bool,
 }
 
-/// The display that `F` draws, on its screen.
-struct Screen<F> {
-    frames: Frames<F>,
+/// One of the displays, on its screen.
+struct Screen {
+    frames: Frames,
     display: CockpitDisplay,
 }
 
 /// What the simulator draws with.
 type Gpu<'a> = (&'a wgpu::Device, &'a wgpu::Queue);
 
-impl<F: Face> Screen<F> {
-    fn new(name: &'static str) -> Result<Self, FaceError> {
+impl Screen {
+    fn new(which: Display, name: &'static str) -> Result<Self, FaceError> {
         Ok(Self {
-            frames: Frames::new()?,
+            frames: Frames::new(which)?,
             display: CockpitDisplay::new(name),
         })
     }
@@ -49,8 +50,8 @@ impl Panel {
     /// A panel whose screens are dark. There is none when the displays cannot be drawn at all.
     pub fn new() -> Result<Self, FaceError> {
         Ok(Self {
-            flight: Screen::new(FLIGHT)?,
-            multi_function: Screen::new(MULTI_FUNCTION)?,
+            flight: Screen::new(Display::Flight, FLIGHT)?,
+            multi_function: Screen::new(Display::MultiFunction, MULTI_FUNCTION)?,
             is_aboard: false,
         })
     }
@@ -58,8 +59,8 @@ impl Panel {
     /// Each display with what `set` has for it, the flight display first. Without a set there is nothing.
     fn offers(&mut self, set: Option<&Set>) -> [(&mut CockpitDisplay, Option<Offer>); 2] {
         let deck = set.map(Set::deck);
-        let flight = deck.and_then(|deck| deck.flight_display());
-        let multi_function = deck.and_then(|deck| deck.multi_function_display());
+        let [flight, multi_function] =
+            Display::ALL.map(|which| deck.and_then(|deck| deck.screen(which)));
         let (left, right) = (&mut self.flight, &mut self.multi_function);
         [
             (&mut left.display, left.frames.offer(flight)),

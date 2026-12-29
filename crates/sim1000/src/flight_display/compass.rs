@@ -129,7 +129,7 @@ impl Shown {
             heading: display.heading,
             selected: display.selected_heading,
             north: display.units.north,
-            track: display.track,
+            track: display.over_ground.track,
             course: display.course,
             bearings: display.bearings,
             turn: display.attitude.turn,

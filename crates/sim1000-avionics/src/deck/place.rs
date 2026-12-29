@@ -7,7 +7,7 @@ use crate::unit::FlightUnit;
 /// Where a display is built in.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Place<U> {
-    /// None without power.
+    /// None while it does not work.
     pub(super) unit: Option<U>,
     steps: u64,
 }
@@ -19,7 +19,7 @@ impl<U> Default for Place<U> {
     }
 }
 
-/// A display that has power.
+/// A display that works.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Running<'a, U = FlightUnit> {
     /// What it knows and shows.
@@ -31,10 +31,10 @@ pub struct Running<'a, U = FlightUnit> {
 }
 
 impl<U> Place<U> {
-    /// The unit that takes the next step: the one that is there, or a `new` one. There is none without
-    /// `power`.
-    pub(super) fn next(&mut self, power: bool, new: impl FnOnce() -> U) -> Option<&mut U> {
-        if !power {
+    /// The unit that takes the next step: the one that is there, or a `new` one. There is none in a display
+    /// that does not work.
+    pub(super) fn next(&mut self, works: bool, new: impl FnOnce() -> U) -> Option<&mut U> {
+        if !works {
             self.unit = None;
             return None;
         }

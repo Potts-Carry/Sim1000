@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The flight display.
+//! The flight display. In reversion the engine strip stands at its left, and what is there otherwise beside it.
 
 mod airspeed;
 mod alerts;
@@ -36,6 +36,7 @@ pub(crate) use self::compass::across;
 pub(crate) use self::navigation_status::distance;
 pub(crate) use self::temperatures::above_standard;
 use crate::FaceError;
+use crate::multi_function_display::engine_strip;
 use crate::screen::{edges, frame, ground, instrument};
 
 /// Where the nose points: the horizon passes here in level flight. The pointers of the tapes stand as
@@ -76,7 +77,7 @@ impl FlightFace {
         let airspeed = instrument(&mut self.buffers, airspeed::FIELD, |canvas| {
             airspeed::draw(canvas, scales, shown)
         })?;
-        let speeds = instrument(&mut self.buffers, speeds::FIELD, |canvas| {
+        let speeds = instrument(&mut self.buffers, speeds::field(shown), |canvas| {
             speeds::draw(canvas, shown);
             Ok(())
         })?;
@@ -121,11 +122,16 @@ impl FlightFace {
             speeds,
             transponder,
         ];
-        for (field, draw) in SMALL {
+        for (field, draw) in small(shown) {
             scenes.push(instrument(&mut self.buffers, field, |canvas| {
                 draw(canvas, shown);
                 Ok(())
             })?);
+        }
+        if let Some(strip) = &shown.engine {
+            let field = engine_strip::FIELD;
+            let draw = |canvas: &mut Canvas<'_>| engine_strip::draw(canvas, strip);
+            scenes.push(instrument(&mut self.buffers, field, draw)?);
         }
         Ok(frame(scenes))
     }
@@ -135,15 +141,17 @@ impl FlightFace {
 type Draw = fn(&mut Canvas<'_>, &FlightDisplay);
 
 /// What stands beside the instruments: its field, and what draws it there.
-const SMALL: [(Rect, Draw); 7] = [
-    (corner::FIELD, lower_right),
-    (temperatures::FIELD, temperatures::draw),
-    (time_of_day::FIELD, time_of_day::draw),
-    (wind_box::FIELD, wind_box::draw),
-    (flight_id::FIELD, flight_id::draw),
-    (crew_alerts::FIELD, crew_alerts::draw),
-    (facility::FIELD, facility::draw),
-];
+const fn small(shown: &FlightDisplay) -> [(Rect, Draw); 7] {
+    [
+        (corner::FIELD, lower_right),
+        (temperatures::field(shown), temperatures::draw),
+        (time_of_day::FIELD, time_of_day::draw),
+        (wind_box::FIELD, wind_box::draw),
+        (flight_id::FIELD, flight_id::draw),
+        (crew_alerts::FIELD, crew_alerts::draw),
+        (facility::FIELD, facility::draw),
+    ]
+}
 
 /// The window of the lower right corner, or what stands there while none is open.
 fn lower_right(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
