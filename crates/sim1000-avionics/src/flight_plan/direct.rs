@@ -78,7 +78,7 @@ impl FlightPlan {
         }
         let direct = Direct {
             course_deg,
-            altitude: None,
+            ..Direct::STRAIGHT
         };
         // The other display may have taken the leg out.
         let leg = to.leg.filter(|leg| self.end_of(*leg).is_some());

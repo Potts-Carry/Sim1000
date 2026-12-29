@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 use avionics_base::legs::{Length, Side};
 use avionics_base::navdata::AltitudeLimit;
-use avionics_plan::Direct;
+use avionics_plan::{CrewAltitude, Direct};
 
 use super::*;
 use crate::flight_plan::{Held, Variation};
@@ -305,7 +305,8 @@ fn a_selected_course_keeps_the_altitude_of_the_waypoint() {
     let mut flight = to_one(&corner);
     let plan = &mut flight.deck.counted.plan;
     let direct = Direct {
-        altitude: Some(AltitudeLimit::AtOrAbove(3_000.0)),
+        altitude: CrewAltitude::Own(AltitudeLimit::AtOrAbove(3_000.0)),
+        before_nm: 2.0,
         ..Direct::default()
     };
     let leg = plan.navigation().plan().legs()[1].id();
@@ -314,7 +315,7 @@ fn a_selected_course_keeps_the_altitude_of_the_waypoint() {
     flight.step();
     hold(&mut flight);
     let flown = flight.deck.navigation().active().unwrap().direct().unwrap();
-    assert_eq!(flown.altitude, direct.altitude);
+    assert_eq!((flown.altitude, flown.before_nm), (direct.altitude, 2.0));
     assert!(flown.course_deg.is_some());
 }
 
