@@ -9,6 +9,7 @@
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::menu::Menu;
 
+use crate::box_edge;
 use crate::colours::{LABEL, WHITE};
 use crate::flight_display::corner;
 use crate::menu_options::{self, Places};
@@ -37,7 +38,6 @@ const CHOSEN: [f32; 3] = [FIELD.x + 21.0, 239.0, 20.0];
 const GROUND: Rgba8 = Rgba8::rgb(64, 64, 64);
 const EDGE: Rgba8 = Rgba8::rgb(192, 192, 192);
 const LIST_GROUND: Rgba8 = Rgba8::rgb(0, 0, 0);
-const LIST_EDGE: Rgba8 = Rgba8::rgb(120, 144, 156);
 const WORDS: Text = Text::new(FaceId::Regular, 12.0, WHITE);
 const PLACES: Places = Places {
     left: OPTION,
@@ -69,7 +69,8 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, menu: &Menu) {
         WORDS.coloured(LABEL),
         "Page Menu",
     );
-    canvas.rounded(LIST, 6.0, Some(LIST_GROUND), Some((1.0, LIST_EDGE)));
+    canvas.rounded(LIST, 6.0, Some(LIST_GROUND), None);
+    box_edge::draw(canvas, LIST, 6.0, 1.0);
     let name = canvas.width(WORDS, "Options");
     canvas.fill(
         Rect::new(NAME - 3.0, LIST.y - 8.0, name + 6.0, 16.0),

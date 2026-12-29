@@ -14,6 +14,7 @@ use sim1000_avionics::utility::{Entry, GenericTimer, direction, figures};
 
 use super::corner::{self, WORDS};
 use super::references::under;
+use crate::box_edge;
 use crate::colours::{BLACK, CYAN, LABEL, WHITE};
 
 /// Where the name begins and the time ends there, and the middle of their letters.
@@ -34,7 +35,6 @@ const BUTTON: Rect = Rect::new(corner::FIELD.x + 198.0, corner::FIELD.y + 28.0, 
 const FIGURE: f32 = 9.2;
 const COLON: f32 = 6.8;
 const VALUE: Text = Text::new(FaceId::Regular, 14.0, CYAN);
-const EDGE: Rgba8 = Rgba8::rgb(114, 138, 150);
 const GROUND: Rgba8 = Rgba8::rgb(0, 0, 0);
 
 /// Draws the time that the timer shows at the foot.
@@ -66,7 +66,8 @@ pub(super) fn in_window(canvas: &mut Canvas<'_>, timer: &GenericTimer, window: &
     let is_here = window.field == Field::Counts;
     word(canvas, [COUNTS, LINE], VALUE, direction(counts), is_here);
 
-    canvas.rounded(BUTTON, 10.0, Some(GROUND), Some((1.0, EDGE)));
+    canvas.rounded(BUTTON, 10.0, Some(GROUND), None);
+    box_edge::draw(canvas, BUTTON, 10.0, 1.0);
     let style = VALUE.coloured(WHITE);
     let is_here = window.field == Field::Button;
     let middle = [BUTTON.centre().x, LINE];

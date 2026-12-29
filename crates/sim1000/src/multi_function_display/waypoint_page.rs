@@ -16,8 +16,9 @@ use sim1000_avionics::setup::{North, Units};
 use sim1000_avionics::waypoint::Waypoint;
 use sim1000_avionics::waypoint_page::{Beside, Cursor, Facts, Sort, WaypointPage};
 
-use super::named_box::{self, EDGE, GROUND, Look};
+use super::named_box::{self, GROUND, Look};
 use super::user_page;
+use crate::box_edge;
 use crate::colours::{BLACK, CYAN, LABEL, WHITE};
 use crate::plan_window::{self, Places};
 use crate::{direction, place, placed, waypoint_sign};
@@ -49,7 +50,7 @@ const WORD: Text = VALUE.coloured(LABEL);
 pub(super) const LOOK: Look = Look {
     name: Text::new(FaceId::Regular, 12.0, WHITE).left(),
     around: GROUND,
-    edge: (1.0, EDGE),
+    edge: 1.0,
 };
 /// The lines of the first box.
 pub(super) const WAYPOINT: Places = Places {
@@ -177,7 +178,8 @@ fn named_way(
 
 /// A frequency in its frame, or whatever stands in place of one.
 pub(super) fn framed(canvas: &mut Canvas<'_>, frame: Rect, word: &str, is_lit: bool) {
-    canvas.rounded(frame, 9.5, is_lit.then_some(CYAN), Some((1.0, EDGE)));
+    canvas.rounded(frame, 9.5, is_lit.then_some(CYAN), None);
+    box_edge::draw(canvas, frame, 9.5, 1.0);
     let colour = if is_lit { BLACK } else { WHITE };
     canvas.text(frame.centre(), FREQUENCY.coloured(colour), word);
 }

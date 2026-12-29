@@ -5,7 +5,7 @@
 use avionics_base::readings::{Attitude, Quantity, Range, Reading};
 use avionics_base::transponder::Mode;
 use indicate_instrument_scene::{Cmd, FaceSlot, HAlign, PaintMode, SceneCmds};
-use sim_glass::{Rgba8, UnitFrame};
+use sim_glass::{Canvas, CanvasBuffers, Faces, LayerId, Rgba8, UnitFrame};
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::radios::{ComRadio, Frequencies, NavRadio, Radios};
@@ -173,6 +173,16 @@ fn of(frame: &UnitFrame) -> Vec<Seen> {
         read(&slot.scene, [slot.rect.x, slot.rect.y], &mut out);
     }
     out
+}
+
+/// Everything that `work` draws on a scene of its own.
+pub(crate) fn drawn(work: impl FnOnce(&mut Canvas<'_>)) -> Vec<Seen> {
+    let mut buffers = CanvasBuffers::new(Faces::load().unwrap());
+    let drawn = buffers.scene(|canvas| {
+        canvas.layer(LayerId::Background);
+        work(canvas);
+    });
+    scene(&drawn.unwrap())
 }
 
 /// Everything in one scene.

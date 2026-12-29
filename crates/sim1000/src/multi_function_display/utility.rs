@@ -8,8 +8,9 @@
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::utility::{Cursor, Entry, Field, UtilityPage, direction, figures};
 
-use super::named_box::{self, EDGE, GROUND};
+use super::named_box::{self, GROUND};
 use super::{engine_strip, title};
+use crate::box_edge;
 use crate::colours::{BLACK, CYAN, LABEL, WHITE};
 use crate::screen::SCREEN;
 use crate::softkeys;
@@ -96,7 +97,7 @@ fn timers(canvas: &mut Canvas<'_>, shown: &UtilityPage) {
         direction(counts),
         at(Field::Counts),
     );
-    canvas.rounded(BUTTON, 8.0, None, Some((1.0, EDGE)));
+    box_edge::draw(canvas, BUTTON, 8.0, 1.0);
     let middle = BUTTON.centre().x;
     let button = shown.generic.button.name();
     match at(Field::Button) {

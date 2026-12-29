@@ -11,7 +11,7 @@ use sim_glass::{Canvas, FaceId, Point, Rect, Text, pt};
 use sim1000_avionics::glideslope::Glideslope;
 
 use super::FIELD;
-use crate::colours::{BOX, FIGURES, GREEN, RIM, STRIP, WHITE};
+use crate::colours::{BOX, FIGURES, GREEN, RIM, SCALE, WHITE};
 
 /// The ground of the scale, and the box with its letter above it.
 const GROUND: Rect = Rect::new(FIELD.x - 24.5, 175.5, 24.5, 215.5);
@@ -30,8 +30,8 @@ const APART: f32 = 6.5;
 
 /// Draws the scale and what is on it.
 pub(super) fn draw(canvas: &mut Canvas<'_>, shown: Glideslope) {
-    canvas.fill(GROUND, STRIP);
-    canvas.fill(LETTER, STRIP);
+    canvas.fill(GROUND, SCALE);
+    canvas.fill(LETTER, SCALE);
     canvas.frame(LETTER, 1.0, RIM);
     let letter = Text::new(FaceId::Regular, 15.0, GREEN);
     canvas.text(pt(MIDDLE.x, LETTER.centre().y), letter, "G");

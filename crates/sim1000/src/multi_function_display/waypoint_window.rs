@@ -17,7 +17,7 @@ use sim1000_avionics::plan_work::PlanWindow;
 use sim1000_avionics::setup::Units;
 use sim1000_avionics::waypoint::Duplicates;
 
-use super::menu::{EDGE, EDGE_WIDTH, GROUND, LIST_EDGE};
+use super::menu::{EDGE, EDGE_WIDTH, GROUND};
 use super::named_box::{self, Look};
 use crate::colours::{CYAN, LABEL, WHITE};
 use crate::entry;
@@ -64,7 +64,7 @@ const NAMED: Text = VALUE.sized(9.5);
 pub(super) const BOX: Look = Look {
     name: NAMED.left(),
     around: GROUND,
-    edge: (1.0, LIST_EDGE),
+    edge: 1.0,
 };
 
 /// The window with the waypoints of one name, its boxes and its foot of two lines.

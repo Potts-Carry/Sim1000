@@ -15,9 +15,10 @@ use sim_glass::{Canvas, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::setup::Units;
 use sim1000_avionics::user_page::{Cursor, Field, Question, UserFault, UserPage};
 
-use super::named_box::{self, EDGE, GROUND};
+use super::named_box::{self, GROUND};
 use super::utility;
 use super::waypoint_page::{BOX_WIDTH, BOX_X, LOOK, NAME_X, PLACE_X, RIGHT_END, TEXT_X, VALUE};
+use crate::box_edge;
 use crate::colours::{BLACK, CYAN, LABEL, ORANGE, WHITE};
 use crate::entry;
 use crate::place;
@@ -135,7 +136,8 @@ fn choice(canvas: &mut Canvas<'_>, y: f32, ident: &Option<Ident>, is_lit: bool) 
 /// The field that says whether the waypoint goes with the power.
 fn temporary(canvas: &mut Canvas<'_>, shown: &UserPage, is_lit: bool) {
     let ground = is_lit.then_some(CYAN);
-    canvas.rounded(TEMPORARY, 8.5, ground, Some((1.0, EDGE)));
+    canvas.rounded(TEMPORARY, 8.5, ground, None);
+    box_edge::draw(canvas, TEMPORARY, 8.5, 1.0);
     let colour = if is_lit { BLACK } else { WHITE };
     let middle = pt(TEMPORARY.centre().x, TEMPORARY_Y);
     let style = WORD.coloured(colour);
