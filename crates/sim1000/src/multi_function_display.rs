@@ -223,8 +223,9 @@ fn windows(
             load_window::draw(canvas, window);
         })?;
     }
-    let entered = shown.plan.as_ref().and_then(|plan| plan.window.as_ref());
-    if let Some(window) = entered {
+    let of_plan = shown.plan.as_ref().and_then(|plan| plan.window.as_ref());
+    let of_user = || shown.user.as_ref()?.window.as_ref();
+    if let Some(window) = of_plan.or_else(of_user) {
         add(
             &mut scenes,
             buffers,
@@ -295,6 +296,10 @@ fn user_notice(shown: &MultiFunctionDisplay) -> Option<([String; 2], Option<ques
             user_page::words(&question),
             Some(question::two(&["Yes", "No"], is_yes)),
         ));
+    }
+    if let Some((storage, is_dark)) = page.setup {
+        let answers = user_page::storage(storage, is_dark);
+        return Some((user_page::SETUP.map(String::from), Some(answers)));
     }
     page.fault
         .map(|fault| (user_page::fault_words(fault).map(String::from), None))

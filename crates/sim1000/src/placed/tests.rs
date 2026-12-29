@@ -19,7 +19,7 @@ use sim1000_avionics::flight_plan::Variation;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
-use sim1000_avionics::user_points::{Comment, UserPoint, UserPoints};
+use sim1000_avionics::user_points::{Comment, Reference, UserPoint, UserPoints};
 
 use crate::colours::{AMBER, GREEN, MAGENTA, WHITE};
 use crate::seen::{At, Seen, areas, instrument, is, lines, near, right, texts};
@@ -55,6 +55,7 @@ impl Flight {
             assert!(points.add(UserPoint {
                 ident: Ident::new(name).unwrap(),
                 at: LatLon::new(north, 0.0),
+                reference: Reference::Place,
                 comment: Comment::new("").unwrap(),
                 is_temporary: false,
             }));

@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::setup::{Setup, TemperatureUnit};
-use crate::user_points::{Comment, UserPoint};
+use crate::user_points::{Comment, Reference, UserPoint};
 
 /// [2: EIS-071]
 #[test]
@@ -91,6 +91,7 @@ fn a_new_deck_gets_the_waypoints_that_are_not_temporary() {
         assert!(points.add(UserPoint {
             ident: Ident::new(name).unwrap(),
             at: LatLon::new(1.0, 2.0),
+            reference: Reference::Place,
             comment: Comment::new("HOME").unwrap(),
             is_temporary,
         }));

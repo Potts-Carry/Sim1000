@@ -8,7 +8,7 @@ use avionics_base::transponder::{Code, Mode, Squawk};
 use avionics_simulate::NoTransponder;
 use sim_avionics_bay::{AirData, InstalledAvionics, PanelKey};
 use sim1000_avionics::setup::TemperatureUnit;
-use sim1000_avionics::user_points::{Comment, UserPoint};
+use sim1000_avionics::user_points::{Comment, Reference, UserPoint};
 use sim1000_cockpit::Folders;
 
 use super::*;
@@ -227,6 +227,7 @@ fn the_waypoints_of_the_crew_outlast_the_set() {
         assert!(points.add(UserPoint {
             ident: Ident::new(name).unwrap(),
             at: LatLon::new(1.0, 2.0),
+            reference: Reference::Place,
             comment: Comment::EMPTY,
             is_temporary,
         }));

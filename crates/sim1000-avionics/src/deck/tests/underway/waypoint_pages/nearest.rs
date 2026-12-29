@@ -111,21 +111,6 @@ impl Crew {
             other => panic!("{other:?}"),
         }
     }
-
-    /// Presses this option of the page menu, counted from the first.
-    fn choose_option(&mut self, option: &str) {
-        self.work(&[Act::Menu]);
-        for _ in 0..12 {
-            let menu = self.display().menu.unwrap();
-            if menu.chosen() == Some(option) {
-                break;
-            }
-            self.work(&[Act::SmallFms(1)]);
-        }
-        let menu = self.display().menu.unwrap();
-        assert_eq!(menu.chosen(), Some(option));
-        self.work(&[Act::Enter]);
-    }
 }
 
 fn on(ident: &str, cursor: Option<Place>) -> (String, Option<Place>) {

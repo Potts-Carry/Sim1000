@@ -5,6 +5,7 @@ extern crate std;
 mod displays;
 mod failing;
 mod found;
+mod making;
 mod menu;
 
 use std::boxed::Box;
@@ -23,7 +24,7 @@ use crate::flight_plan::tests::two_points;
 use crate::minimum_altitude::{Minimum, MinimumOf};
 use crate::navigation_status::Ahead;
 use crate::plan_list::PlanList;
-use crate::setup::{NearAirports, North};
+use crate::setup::{NearAirports, North, Storage};
 use crate::submenu::Recent;
 use crate::user_points::UserPoints;
 
@@ -81,6 +82,7 @@ impl Tried {
             north: North::Magnetic,
             minimum: &mut Minimum::default(),
             minimum_of: &mut MinimumOf::default(),
+            storage: &mut Storage::default(),
             airports: NearAirports::default().criteria(),
         };
         act(&mut self.work, &mut around);
@@ -333,17 +335,6 @@ fn a_name_that_nobody_knows_becomes_a_waypoint_where_the_aircraft_is() {
     assert_eq!(Some(made), tried.here.at);
     let point = tried.plan.navigation().plan().legs()[1].point().unwrap();
     assert_eq!((point.at, point.kind), (made, PointKind::User));
-}
-
-/// [2: WPT-094 failure]
-#[test]
-fn without_a_place_for_it_none_is_made() {
-    let mut tried = Tried::new();
-    tried.here = Here::default();
-    tried.letter(3);
-    tried.enter();
-    assert_eq!((tried.window(), tried.names().len()), (None, 4));
-    assert!(tried.points.get(name("C")).is_none());
 }
 
 /// B lies a degree north of the aircraft, and magnetic north ten degrees west of true north.

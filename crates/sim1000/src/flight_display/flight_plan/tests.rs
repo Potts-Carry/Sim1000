@@ -330,17 +330,13 @@ fn the_cursor_lights_a_name_and_a_triangle_says_what_comes_above_it() {
 #[test]
 fn the_name_is_lit_under_the_cursor_and_a_comment_letter_by_letter() {
     let look = |comment: &str, place: Option<usize>, is_dark| {
-        let mut entry = CommentEntry {
-            letters: [b' '; _],
-            place: place.unwrap_or_default(),
-        };
-        for (letter, from) in entry.letters.iter_mut().zip(comment.bytes()) {
-            *letter = from;
-        }
+        let comment = PlanComment::new(comment).unwrap();
+        let mut entry = CommentEntry::of(&comment);
+        entry.place = place.unwrap_or_default();
         let plan = like_the_figure();
         told(PlanList {
             name: PlanName {
-                comment: PlanComment::new(comment).unwrap(),
+                comment,
                 ..plan.name
             },
             on_name: Some(NameCursor {

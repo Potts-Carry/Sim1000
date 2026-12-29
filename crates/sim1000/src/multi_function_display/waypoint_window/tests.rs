@@ -19,7 +19,7 @@ use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::stored_plans::PlanName;
 use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_page::Entry;
-use sim1000_avionics::user_points::{Comment, UserPoint};
+use sim1000_avionics::user_points::{Comment, Reference, UserPoint};
 use sim1000_avionics::waypoint::{Found, Search, Waypoint};
 
 use super::*;
@@ -76,6 +76,7 @@ fn farm() -> Waypoint {
     Waypoint::of_the_crew(&UserPoint {
         ident: Ident::new("BAN").unwrap(),
         at: LatLon::new(38.25, -94.1),
+        reference: Reference::Place,
         comment: Comment::new("OLD FARM").unwrap(),
         is_temporary: false,
     })

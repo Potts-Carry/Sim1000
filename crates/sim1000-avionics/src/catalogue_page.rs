@@ -5,12 +5,13 @@
 //! Not here yet: the enroute safe altitude, the map with the chosen plan, and what comes from a card or from another
 //! device.
 
-use avionics_base::navdata::{NavDb, ProcedureKind};
+use avionics_base::navdata::ProcedureKind;
 use avionics_base::time::Time;
 use avionics_plan::Here;
 
 use crate::flight_plan::FlightPlan;
 use crate::stored_plans::{PLANS, PlanInfo, PlanName, StoredFault, StoredPlans, is_fresh};
+use crate::waypoint::Index;
 
 /// How many lines of the list the page shows, as in 02177-03b#fig-5-43.
 pub const LINES: usize = 12;
@@ -205,12 +206,7 @@ impl Work {
     ///
     /// While a plan is open the cursor is on that, wherever it was stored last. Of a blank one there is nothing to
     /// tell, whatever lies at its place.
-    pub(crate) fn look(
-        &mut self,
-        stored: &mut StoredPlans,
-        database: &dyn NavDb,
-        now: Time,
-    ) -> bool {
+    pub(crate) fn look(&mut self, stored: &mut StoredPlans, index: Index<'_>, now: Time) -> bool {
         let opened = self.opened.and_then(|number| stored.opened_at(number));
         let is_blank = opened.is_some_and(|(_, name)| name.is_none());
         self.place = opened.map_or(self.place, |(place, _)| place);
@@ -230,7 +226,7 @@ impl Work {
             opened,
             changes,
             at: now,
-            info: stored.info(place, database).filter(|_| !is_blank),
+            info: stored.info(place, index).filter(|_| !is_blank),
         });
         is_lost
     }
@@ -326,7 +322,7 @@ impl Work {
         stored: &mut StoredPlans,
         active: &mut FlightPlan,
         (here, is_on_ground): (Here, bool),
-        database: &dyn NavDb,
+        index: Index<'_>,
     ) {
         if self.fault.take().is_some() {
             return;
@@ -349,11 +345,9 @@ impl Work {
         }
         let done = match question {
             CatalogueQuestion::Activate | CatalogueQuestion::ActivateOrEdit => {
-                active.fly_stored(stored, (self.place, false), here, database)
+                active.fly_stored(stored, (self.place, false), here, index)
             }
-            CatalogueQuestion::Invert => {
-                active.fly_stored(stored, (self.place, true), here, database)
-            }
+            CatalogueQuestion::Invert => active.fly_stored(stored, (self.place, true), here, index),
             CatalogueQuestion::Copy(_) => stored.copy(self.place).map(|_| ()),
             CatalogueQuestion::Delete(_) => stored.delete(self.place),
             CatalogueQuestion::DeleteAll => {

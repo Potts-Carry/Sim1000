@@ -3,18 +3,20 @@
 //! What the hands of the crew work with where it chooses a waypoint: in the flight plan and in the window of the
 //! direct course, on both displays.
 
+use avionics_base::earth::LatLon;
+use avionics_base::memory::Ident;
 use avionics_base::navdata::{AirportCriteria, NavDb};
 use avionics_base::time::Time;
 use avionics_plan::Here;
 
 use crate::deck::Given;
 use crate::engine_strip::{Counted, is_dark};
-use crate::flight_plan::FlightPlan;
+use crate::flight_plan::{FlightPlan, Variation};
 use crate::minimum_altitude::{Minimum, MinimumOf};
 use crate::procedure_loading::{Loading, LoadingPage};
-use crate::setup::North;
+use crate::setup::{North, Storage};
 use crate::submenu::Recent;
-use crate::user_points::UserPoints;
+use crate::user_points::{MakeError, Reference, UserPoint, UserPoints, nearest};
 use crate::waypoint::Index;
 
 /// What a deck has for the hands of a step.
@@ -34,6 +36,8 @@ pub(crate) struct Around<'a> {
     /// The minimum altitude, and for which approach it is.
     pub(crate) minimum: &'a mut Minimum,
     pub(crate) minimum_of: &'a mut MinimumOf,
+    /// How long the waypoints are kept that the crew makes.
+    pub(crate) storage: &'a mut Storage,
     /// The airports that the crew wants among the nearest.
     pub(crate) airports: AirportCriteria,
 }
@@ -65,6 +69,7 @@ impl<'a> Around<'a> {
             north: counted.setup.units.north,
             minimum: &mut counted.instruments.minimum,
             minimum_of: &mut counted.instruments.minimum_of,
+            storage: &mut counted.setup.storage,
             airports: counted.setup.near_airports.criteria(),
         }
     }
@@ -82,5 +87,28 @@ impl<'a> Around<'a> {
     /// Where the crew finds a waypoint by its name.
     pub(crate) fn index(&self) -> Index<'_> {
         Index::new(self.points, self.database, self.here.at)
+    }
+
+    /// Where magnetic north lies, for the radials of a reference.
+    pub(crate) fn variation(&self) -> Variation {
+        self.active().variation
+    }
+
+    /// Makes a waypoint of the crew there, with the nearest VOR as its reference if one is known. A name in the active
+    /// flight plan is not given again: that has it from a waypoint which the crew has deleted, at another place. Basis
+    /// of both: assumed.
+    pub(crate) fn make(&mut self, ident: Ident, at: LatLon) -> Result<(), MakeError> {
+        if self.active().has_own(ident) && self.points.get(ident).is_none() {
+            return Err(MakeError::Flown);
+        }
+        let from = nearest(at, self.database, self.variation());
+        let reference = Reference::Distance(from);
+        self.points.try_add(UserPoint {
+            ident,
+            at,
+            reference,
+            comment: reference.comment(),
+            is_temporary: *self.storage == Storage::Temporary,
+        })
     }
 }

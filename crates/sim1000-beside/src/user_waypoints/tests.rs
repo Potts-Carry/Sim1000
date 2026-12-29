@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_base::navdata::PointKind;
+use sim1000_avionics::user_points::{FARTHEST, Radial, Reference};
+
 use super::*;
 use crate::folder::Folder;
 
@@ -12,6 +15,7 @@ fn points(names: &[(&str, bool)]) -> UserPoints {
         assert!(points.add(UserPoint {
             ident: Ident::new(name).unwrap(),
             at: LatLon::new(38.1, -94.3),
+            reference: Reference::Place,
             comment: Comment::EMPTY,
             is_temporary: *is_temporary,
         }));
@@ -108,4 +112,109 @@ fn a_file_with_something_else_is_refused_and_left_alone() {
     }
     let a_folder = UserWaypoints::read_blocking(Some(&folder.0));
     assert!(matches!(a_folder, Err(UserWaypointsError::Read(..))));
+}
+
+/// A waypoint of this name, told from others.
+fn told(name: &str, reference: Reference, comment: &str) -> UserPoint {
+    UserPoint {
+        ident: Ident::new(name).unwrap(),
+        at: LatLon::new(38.1, -94.3),
+        reference,
+        comment: Comment::new(comment).unwrap(),
+        is_temporary: false,
+    }
+}
+
+fn radial(name: &str, kind: PointKind, tenths: u16) -> Radial {
+    Radial {
+        ident: Ident::new(name).unwrap(),
+        kind,
+        at: LatLon::new(39.137_25, -95.549),
+        tenths,
+    }
+}
+
+#[test]
+fn a_reference_is_kept_with_its_waypoint() {
+    let top = radial("TOP", PointKind::Vor, 2_203);
+    let kinds = [
+        PointKind::Airport,
+        PointKind::Ndb,
+        PointKind::Fix,
+        PointKind::VisualPoint,
+        PointKind::User,
+    ];
+    let mut all = vec![
+        told("A", Reference::Distance(Some((top, 1_148))), "TOP220 / 115"),
+        told("B", Reference::Distance(None), "OF NOWHERE"),
+        told("C", Reference::Place, "[RAD/DIS OF"),
+        told("D", Reference::Distance(Some((top, FARTHEST))), ""),
+    ];
+    for (name, kind) in ["E", "F", "G", "H", "I"].into_iter().zip(kinds) {
+        let both = [radial("KC-7", kind, 0), radial("MCI", kind, 3_599)];
+        all.push(told(name, Reference::Radials(both), ""));
+    }
+    let mut points = UserPoints::default();
+    assert!(all.iter().all(|point| points.add(*point)));
+    let text = written(&points);
+    let first = "A 38.1 -94.3 [RAD/DIS TOP VOR 39.13725 -95.549 220.3 114.8] TOP220 / 115\n\
+        B 38.1 -94.3 [RAD/DIS] OF NOWHERE\nC 38.1 -94.3 [RAD/DIS OF\n";
+    assert!(text.starts_with(first), "{text}");
+
+    let folder = Folder::new("references");
+    let file = folder.file("points");
+    std::fs::write(&file, &text).unwrap();
+    let kept = UserWaypoints::read_blocking(Some(&file)).unwrap();
+    assert_eq!(kept.kept().all(), all);
+}
+
+/// What the file could not take back would make the crew lose all of them.
+#[test]
+fn a_reference_that_no_line_can_have_is_left_out() {
+    for (name, kind) in [
+        ("A B", PointKind::Vor),
+        ("A]B", PointKind::Vor),
+        ("", PointKind::Vor),
+        ("TOP", PointKind::City),
+    ] {
+        let from = radial(name, kind, 10);
+        for reference in [
+            Reference::Distance(Some((from, 10))),
+            Reference::Radials([radial("MCI", PointKind::Vor, 20), from]),
+        ] {
+            let mut points = UserPoints::default();
+            assert!(points.add(told("A", reference, "HOME")));
+            assert_eq!(written(&points), "A 38.1 -94.3 HOME\n", "{name}");
+        }
+    }
+}
+
+/// Brackets with something else in them are what a person has written about the waypoint, if they have room there.
+#[test]
+fn only_a_whole_reference_is_one() {
+    for wrong in [
+        "[RAD/DIS TOP]",
+        "[RAD/DIS] ",
+        "[LAT/LON]",
+        "[]",
+        "[RAD/DIS",
+        "[RAD/DIS T VOR 1 2 3.0]",
+        "[RAD/RAD T VOR 1 2 3.0]",
+    ] {
+        let point = read(&format!("A 1 2 {wrong}")).unwrap();
+        let is_one = wrong == "[RAD/DIS] ";
+        assert_eq!(point.reference == Reference::Distance(None), is_one);
+        assert_eq!(point.comment.is_empty(), is_one, "{wrong}");
+    }
+    for beyond in [
+        "RAD/DIS TOP VOR 39.1 -95.5 360.0 114.8",
+        "RAD/DIS TOP VOR 39.1 -95.5 220.3 1000.0",
+        "RAD/DIS TOP VOR 91.1 -95.5 220.3 114.8",
+        "RAD/DIS TOP VOR 39.1 -95.5 220.35 114.8",
+        "RAD/DIS TOP VOR 39.1 -95.5 +20.3 114.8",
+        "RAD/DIS TOP ILS 39.1 -95.5 220.3 114.8",
+        "RAD/DIS TOP VOR 39.1 -95.5 220.3 114.8 9",
+    ] {
+        assert_eq!(read(&format!("A 1 2 [{beyond}]")), None, "{beyond}");
+    }
 }

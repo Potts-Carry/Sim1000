@@ -6,6 +6,10 @@
 00907-00b#s8-2
 00907-00b#s8-4
 02046-02a#tab-6-19
+02177-00b#fig-5-40
+02177-00b#s5-3-changing-the-location-of-an-existing-waypoint-to-the-aircraft-present-position
+02177-00b#s5-3-renaming-user-waypoints
+02177-00b#s5-3-resetting-the-comment-field-to-the-system-generated-comment
 02177-02a#fig-8-10
 02177-02a#s4-5-music-input-1
 02177-02a#s5-9-fuel-statistics

@@ -16,12 +16,14 @@ use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::stored_plans::PlanName;
 use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_page::Entry;
-use sim1000_avionics::user_points::{Comment, UserPoint, UserPoints};
+use sim1000_avionics::user_points::{Comment, Reference, UserPoint, UserPoints};
 use sim1000_avionics::waypoint::Found;
 
 use super::*;
 use crate::colours::{BLACK, WHITE};
 use crate::seen::{Seen, instrument, right, texts};
+
+mod faults;
 
 /// The number of the window among the scenes of the flight display.
 const SCENE: usize = 12;
@@ -32,6 +34,7 @@ fn activate() -> PlanOption {
     assert!(points.add(UserPoint {
         ident: name("A"),
         at: LatLon::new(1.6, 0.1),
+        reference: Reference::Place,
         comment: Comment::new("").unwrap(),
         is_temporary: false,
     }));
@@ -115,6 +118,7 @@ fn a_facility_is_entered_where_it_stands() {
     let farm = UserPoint {
         ident: name("BAN"),
         at: LatLon::new(38.25, -94.1),
+        reference: Reference::Place,
         comment: Comment::new("OLD FARM").unwrap(),
         is_temporary: false,
     };
@@ -187,6 +191,7 @@ fn a_name_is_entered_letter_by_letter_and_its_waypoint_comes() {
     let farm = UserPoint {
         ident: name("BAN"),
         at: LatLon::new(38.25, -94.1),
+        reference: Reference::Place,
         comment: Comment::new("OLD FARM").unwrap(),
         is_temporary: false,
     };
@@ -418,43 +423,6 @@ fn what_is_asked_before_a_procedure_goes_names_it() {
                 assert!(asked.iter().all(|line| white.contains(line)), "{white:?}");
                 assert_eq!(all(&seen, BLACK), [lit]);
             }
-        }
-    }
-}
-
-/// [2: WPT-104]
-#[test]
-fn faults_stand_without_answers() {
-    for (fault, words) in [
-        (
-            PlanFault::UserPointsFull,
-            &[
-                "User waypoint list is full.",
-                "Delete unnecessary waypoints.",
-            ][..],
-        ),
-        (
-            PlanFault::UserPointExists,
-            &["User waypoint already exists."][..],
-        ),
-        (
-            PlanFault::NoProcedure,
-            &["Procedure is no longer available.", "It has been removed."][..],
-        ),
-        (
-            PlanFault::DatabaseUnreadable,
-            &[
-                "Navigation database cannot be read.",
-                "No waypoint is created.",
-            ][..],
-        ),
-    ] {
-        for seen in both(PlanWindow::Fault(fault)) {
-            let white = all(&seen, WHITE);
-            for word in words {
-                assert!(white.iter().any(|one| one == word), "{word} in {white:?}");
-            }
-            assert!(all(&seen, BLACK).is_empty());
         }
     }
 }

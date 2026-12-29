@@ -14,8 +14,8 @@ use super::*;
 use crate::flight_plan::{FlightPlan, LEGS};
 use crate::minimum_altitude::{Minimum, MinimumOf};
 use crate::nearest::tests::{Mood, around, field};
-use crate::setup::{NearAirports, North};
-use crate::user_points::{Comment, UserPoint, UserPoints};
+use crate::setup::{NearAirports, North, Storage};
+use crate::user_points::{Comment, Reference, UserPoint, UserPoints};
 
 /// A crew without a plan, on the equator, to the north of which there are airports every two miles.
 struct Crew {
@@ -68,6 +68,7 @@ impl Crew {
             north: North::Magnetic,
             minimum: &mut Minimum::default(),
             minimum_of: &mut MinimumOf::default(),
+            storage: &mut Storage::default(),
             airports: NearAirports::default().criteria(),
         })
     }
@@ -405,6 +406,7 @@ fn a_waypoint_of_the_crew_is_listed_as_it_is_now() {
     assert!(crew.points.add(UserPoint {
         ident: name("OWN01"),
         at: LatLon::new(5.0, 5.0),
+        reference: Reference::Place,
         comment: Comment::new("moved").unwrap(),
         is_temporary: false,
     }));
@@ -433,6 +435,7 @@ fn the_list_of_the_plan_tells_the_leg_and_the_comment() {
         assert!(crew.points.add(UserPoint {
             ident: name("POND"),
             at,
+            reference: Reference::Place,
             comment: Comment::new(comment).unwrap(),
             is_temporary: false,
         }));

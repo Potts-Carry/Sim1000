@@ -308,9 +308,10 @@ fn user_point(canvas: &mut Canvas<'_>, selected: Option<&Selected>, format: Posi
     if selected.is_some_and(|selected| selected.is_unreadable) {
         told(canvas, first[0], UNREADABLE);
     } else {
-        let one = selected.and_then(|selected| selected.reference.as_ref());
-        reference(canvas, first, one);
-        reference(canvas, second, None);
+        let from = selected.map_or([None; 2], |selected| selected.references);
+        for (at, from) in [first, second].into_iter().zip(&from) {
+            reference(canvas, at, from.as_ref());
+        }
     }
 }
 
@@ -331,7 +332,7 @@ fn reference(canvas: &mut Canvas<'_>, [name, below]: [f32; 2], from: Option<&Bes
 }
 
 /// A direction in tenths of a degree. North is 360.
-fn tenths(degrees: f64) -> String {
+pub(super) fn tenths(degrees: f64) -> String {
     let degrees = (degrees * 10.0).round().rem_euclid(3_600.0) / 10.0;
     let degrees = if degrees < 0.1 { 360.0 } else { degrees };
     format!("{degrees:05.1}\u{b0}")

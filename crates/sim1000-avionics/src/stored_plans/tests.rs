@@ -12,6 +12,7 @@ use avionics_plan::{CrewAltitude, PlanRefusal};
 use super::*;
 use crate::flight_plan::FlightPlan;
 use crate::flight_plan::tests::{Change, fix, two_points};
+use crate::user_points::UserPoints;
 
 /// An empty memory. It is made on a stack of its own, as a host makes it: that of a test has hardly the room.
 pub(crate) fn memory() -> Box<StoredPlans> {
@@ -83,7 +84,9 @@ fn ninety_nine_plans_of_a_hundred_points_have_room() {
     assert_eq!(stored.used(), 99);
     assert_eq!(stored.on_the_shelf(98).legs.len(), 100);
     assert_eq!(stored.keep(&long), Err(StoredFault::Full));
-    let info = stored.info(98, &EmptyNavDb).unwrap();
+    let info = stored
+        .info(98, Index::new(&UserPoints::NONE, &EmptyNavDb, None))
+        .unwrap();
     let [from, to] = info.ends.map(|end| end.unwrap());
     assert_eq!((from.as_str(), to.as_str()), ("P0", "P99"));
 }

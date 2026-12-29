@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::multi_function_display::MultiFunctionDisplay;
-use crate::setup::{PositionFormat, Setup, TemperatureUnit};
+use crate::setup::{PositionFormat, Setup, Storage, TemperatureUnit};
 use crate::setup_page::{Field, Part, SetupPage};
 use crate::softkeys::levels::Look;
 
@@ -178,6 +178,23 @@ fn the_page_goes_back_to_what_was_set_at_first_when_the_crew_says_so() {
         flight.set_up(&[Act::Softkey(FIRST_PAGE)]);
         assert_eq!(flight.setup_page().restores, None);
     }
+}
+
+/// [2: SYS-310] [2: WPT-136]
+#[test]
+fn the_defaults_of_the_page_leave_what_is_set_on_another_one() {
+    let mut flight = opened();
+    let storage = Storage::Temporary;
+    flight.deck.take_setup(Setup {
+        storage,
+        ..fahrenheit()
+    });
+    flight.set_up(&[Act::Softkey(DEFAULTS), Act::Enter]);
+    let expected = Setup {
+        storage,
+        ..Setup::default()
+    };
+    assert_eq!(*flight.deck.setup(), expected);
 }
 
 #[test]

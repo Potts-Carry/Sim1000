@@ -3,9 +3,10 @@
 //! A waypoint is flown to direct, whether it is in the plan or not.
 
 use avionics_base::earth::{LatLon, wrap_360};
-use avionics_base::navdata::NavPoint;
+use avionics_base::memory::Ident;
+use avionics_base::navdata::{NavPoint, PointKind};
 use avionics_base::readings::Bearing;
-use avionics_plan::{Direct, Here, LegId, PlanCommand};
+use avionics_plan::{ActiveLeg, Direct, Here, LegId, PlanCommand};
 use avionics_systems::selected::SelectedHeading;
 
 use super::FlightPlan;
@@ -40,6 +41,16 @@ impl FlightPlan {
         Some(Destination {
             leg: self.navigation.active_place().map(|_| leg.id()),
             point: leg.ends_at()?.clone(),
+        })
+    }
+
+    /// Whether a waypoint of the crew with this name is in the plan, or is flown to outside of it.
+    pub(crate) fn has_own(&self, ident: Ident) -> bool {
+        let flown = self.navigation.active().map(ActiveLeg::leg);
+        let mut legs = self.navigation.plan().legs().iter().chain(flown);
+        legs.any(|leg| {
+            let end = leg.ends_at();
+            end.is_some_and(|point| point.kind == PointKind::User && point.ident == ident)
         })
     }
 

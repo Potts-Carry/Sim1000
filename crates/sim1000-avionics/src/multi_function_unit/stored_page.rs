@@ -13,6 +13,7 @@ use avionics_base::navdata::ProcedureKind;
 use avionics_base::time::Time;
 
 use super::MultiFunctionUnit;
+use super::catalogue::index;
 use crate::around::Around;
 use crate::catalogue_page::{CATALOGUE, STORED};
 use crate::deck::{DeckError, Given};
@@ -67,7 +68,7 @@ impl MultiFunctionUnit {
         let Some((place, stored)) = self.catalogue.take_opens().zip(stored) else {
             return Ok(());
         };
-        match stored.open(place, counted.plan.variation, given.database) {
+        match stored.open(place, counted.plan.variation, index(given, counted)) {
             Ok((number, lacks)) => {
                 self.turned = None;
                 self.catalogue.open(place, number);

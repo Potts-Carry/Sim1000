@@ -179,6 +179,10 @@ fn a_question_stands_over_the_page_with_its_answers() {
             "Procedure is no longer available. Edit stored flight plan.",
         ),
         (
+            StoredFault::NoWaypoint,
+            "User waypoint was moved or deleted. Remove it from flight plan.",
+        ),
+        (
             StoredFault::NoRoom,
             "Procedures no longer fit in flight plan. Create a new flight plan.",
         ),

@@ -28,6 +28,19 @@ impl Whole {
             .collect()
     }
 
+    /// Opens the menu and turns to this option.
+    fn turn_to(&mut self, label: &str, on_ground: Reading<bool>) {
+        self.step_told(24.0, Some(Act::Menu), on_ground);
+        for _ in 0..9 {
+            let display = self.0.multi_function_display().unwrap();
+            if display.unit.shown().menu.unwrap().chosen() == Some(label) {
+                return;
+            }
+            self.step_told(24.0, Some(Act::SmallFms(1)), on_ground);
+        }
+        panic!("{label}");
+    }
+
     fn names(&self) -> Vec<Ident> {
         let lines = self.page().unwrap().lines.into_iter().flatten();
         lines.map(|point| point.ident).collect()
@@ -39,7 +52,15 @@ fn the_menu_of_the_page_has_what_the_guide_names() {
     let mut whole = Whole(Deck::default(), Time::START);
     whole.open();
     whole.step(24.0, Some(Act::Menu));
-    let others = [(SETUP, false), (DELETE, false), (DELETE_ALL, false)];
+    let others = [
+        "Rename User Waypoint",
+        "Use Present Position",
+        "Auto Comment",
+        SETUP,
+        DELETE,
+        DELETE_ALL,
+    ]
+    .map(|label| (label, label == SETUP));
     assert_eq!(whole.menu(), [&[(CREATE, true)], &others[..]].concat());
     whole.step(24.0, Some(Act::Enter));
     assert!(whole.menu().is_empty());
@@ -82,12 +103,18 @@ fn a_name_that_is_there_already_makes_no_new_waypoint() {
 #[test]
 fn an_entry_that_is_given_up_is_no_new_waypoint() {
     let begins = [Act::Menu, Act::Enter, Act::SmallFms(3)];
-    let asks = [Act::Menu, Act::SmallFms(1), Act::Enter];
-    let says_no = [Act::SmallFms(1), Act::Enter];
-    for ends in [&[Act::Clear][..], &[asks.as_slice(), &says_no].concat()] {
+    for asks in [false, true] {
         let mut whole = Whole::with_two();
-        for act in begins.iter().chain(ends) {
-            whole.step(24.0, Some(*act));
+        for act in begins {
+            whole.step(24.0, Some(act));
+        }
+        if asks {
+            whole.turn_to(DELETE, Reading::no_data());
+            for act in [Act::Enter, Act::SmallFms(1), Act::Enter] {
+                whole.step(24.0, Some(act));
+            }
+        } else {
+            whole.step(24.0, Some(Act::Clear));
         }
         let cursor = whole.page().unwrap().cursor.unwrap();
         assert_eq!(cursor.entry, None);
@@ -103,9 +130,8 @@ fn an_entry_that_is_given_up_is_no_new_waypoint() {
 #[test]
 fn the_menu_deletes_the_waypoint_that_is_shown_once_it_is_confirmed() {
     let mut whole = Whole::with_two();
-    for act in [Act::Menu, Act::SmallFms(1), Act::Enter] {
-        whole.step(24.0, Some(act));
-    }
+    whole.turn_to(DELETE, Reading::no_data());
+    whole.step(24.0, Some(Act::Enter));
     let page = whole.page().unwrap();
     assert_eq!(page.question, Some((Question::Delete(ident("B")), true)));
     assert_eq!(whole.names(), [ident("A"), ident("B")]);
@@ -120,7 +146,6 @@ fn the_menu_deletes_the_waypoint_that_is_shown_once_it_is_confirmed() {
 #[test]
 fn all_of_them_are_deleted_while_the_aircraft_stands_on_the_ground() {
     let (stands, flies) = (Reading::told(true), Reading::told(false));
-    let to_all = [Act::Menu, Act::SmallFms(2)];
     let mut whole = Whole::with_two();
     let work = |whole: &mut Whole, acts: &[Act], on_ground| {
         for act in acts {
@@ -134,7 +159,7 @@ fn all_of_them_are_deleted_while_the_aircraft_stands_on_the_ground() {
         work(&mut whole, &[Act::PushFms], on_ground);
     }
     // It lifts off while the menu is open, or while the question is.
-    work(&mut whole, &to_all, stands);
+    whole.turn_to(DELETE_ALL, stands);
     assert!(whole.menu().contains(&(DELETE_ALL, true)));
     work(&mut whole, &[Act::Enter], flies);
     assert_eq!(whole.page().unwrap().question, None);
@@ -145,7 +170,7 @@ fn all_of_them_are_deleted_while_the_aircraft_stands_on_the_ground() {
     assert_eq!(whole.page().unwrap().question, None);
     assert_eq!(whole.names(), [ident("A"), ident("B")]);
 
-    work(&mut whole, &to_all, stands);
+    whole.turn_to(DELETE_ALL, stands);
     work(&mut whole, &[Act::Enter, Act::Enter], stands);
     assert!(whole.names().is_empty());
 }
@@ -154,15 +179,17 @@ fn all_of_them_are_deleted_while_the_aircraft_stands_on_the_ground() {
 fn all_of_them_go_once_it_is_confirmed() {
     let mut tried = Tried::with(&["A", "B", "C"]);
     tried.large(3);
-    let offer = tried.work.offers(DELETE_ALL, &tried.points, true).unwrap();
+    let stands = (None, true);
+    let offer = tried.work.offers(DELETE_ALL, &tried.points, stands);
+    let offer = offer.unwrap();
     for (clicks, left) in [(1, 3), (0, 0)] {
-        tried.work.take(offer);
+        tried.act(|work, around| work.take(offer, around));
         assert_eq!(tried.page().question, Some((Question::DeleteAll, true)));
-        tried.work.small(clicks);
+        tried.small(clicks);
         tried.enter();
         assert_eq!(tried.page().all, left);
     }
     let page = tried.page();
     assert_eq!((page.point, page.question), (None, None));
-    assert_eq!(tried.work.offers(DELETE_ALL, &tried.points, true), None);
+    assert_eq!(tried.work.offers(DELETE_ALL, &tried.points, stands), None);
 }

@@ -3,8 +3,9 @@
 use avionics_base::earth::LatLon;
 use sim_glass::Faces;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
-use sim1000_avionics::user_page::{Entry, LINES};
-use sim1000_avionics::user_points::{Comment, UserPoint};
+use sim1000_avionics::plan_comment::CommentEntry;
+use sim1000_avionics::user_page::{Entry, Form, LINES};
+use sim1000_avionics::user_points::{Comment, Reference, UserPoint};
 
 use super::*;
 use crate::multi_function_display::named_box::tests::boxes;
@@ -18,13 +19,14 @@ fn point(name: &str, is_temporary: bool) -> UserPoint {
     UserPoint {
         ident: ident(name),
         at: LatLon::new(37.822, -97.413_333),
+        reference: Reference::Place,
         comment: Comment::new("HOME").unwrap(),
         is_temporary,
     }
 }
 
 /// The scenes that the page adds to those of every page.
-fn told(page: UserPage) -> Vec<Vec<Seen>> {
+pub(super) fn told(page: UserPage) -> Vec<Vec<Seen>> {
     let shown = MultiFunctionDisplay {
         user: Some(page),
         ..MultiFunctionDisplay::default()
@@ -33,7 +35,7 @@ fn told(page: UserPage) -> Vec<Vec<Seen>> {
     right(&shown).split_off(without)
 }
 
-fn all(seen: &[Seen], colour: Rgba8) -> Vec<String> {
+pub(super) fn all(seen: &[Seen], colour: Rgba8) -> Vec<String> {
     let texts = texts(seen, colour).into_iter();
     texts.map(|(word, _)| word).collect()
 }
@@ -44,11 +46,15 @@ fn with_two(cursor: Option<Cursor>) -> UserPage {
     lines[1] = Some(point("CARA", true));
     UserPage {
         point: lines[1],
+        form: lines[1].as_ref().map(Form::of),
         lines,
         above: 0,
         all: 2,
+        is_list_hidden: false,
         cursor,
         question: None,
+        setup: None,
+        window: None,
         fault: None,
     }
 }
@@ -105,7 +111,7 @@ fn the_page_is_as_large_as_in_the_figures() {
         [79.3, 185.2],
         [211.8, 256.0],
         [281.4, 388.1],
-        [408.9, 671.0],
+        [408.9, 697.1],
     ];
     for (is, to) in foots.zip(measured) {
         near(is[0], to[0]);
@@ -146,11 +152,10 @@ fn the_fields_stand_where_they_do_in_the_figure() {
     }
     let listed = texts(seen, CYAN).into_iter().rfind(|(it, _)| it == "CARA");
     let (_, [_, second]) = listed.unwrap();
-    assert!((second - height("BELA", CYAN) - 30.0).abs() < 0.5);
+    assert!((second - height("BELA", CYAN) - 24.1).abs() < 0.5);
     let on_the_field = Cursor {
         field: Field::Temporary,
-        is_dark: false,
-        entry: None,
+        ..Cursor::default()
     };
     let lit = areas(&told(with_two(Some(on_the_field)))[0], CYAN);
     let ends = |axis: usize| {
@@ -227,7 +232,7 @@ fn what_the_cursor_stands_on_is_dark_on_cyan() {
         let cursor = Cursor {
             field,
             entry,
-            is_dark: false,
+            ..Cursor::default()
         };
         let seen = told(with_two(Some(cursor))).remove(0);
         all(&seen, BLACK).join(" ")
@@ -256,6 +261,44 @@ fn what_the_cursor_stands_on_is_dark_on_cyan() {
     assert!(all(&told(with_two(Some(dark)))[0], BLACK).is_empty());
 }
 
+/// The cursor on what is written, and the letter that is chosen. One without a letter can be found too.
+///
+/// [2: WPT-127]
+#[test]
+fn a_comment_is_dark_under_the_cursor_and_is_written_by_letters() {
+    let on = |words: &str, entry: Option<CommentEntry>, is_dark| {
+        let cursor = Cursor {
+            field: Field::Comment,
+            comment: entry,
+            is_dark,
+            ..Cursor::default()
+        };
+        let mut page = with_two(Some(cursor));
+        let comment = Comment::new(words).unwrap();
+        page.point = page.point.map(|point| UserPoint { comment, ..point });
+        told(page).remove(0)
+    };
+    assert_eq!(all(&on("HOME", None, false), BLACK), ["HOME"]);
+    assert!(all(&on("HOME", None, true), BLACK).is_empty());
+    let lit = areas(&on("", None, false), CYAN);
+    assert!(
+        lit.len() == 1 && lit[0][1][0] - lit[0][0][0] > 10.0,
+        "{lit:?}"
+    );
+    let mut entry = CommentEntry::of_waypoint(&Comment::new("A/BC").unwrap());
+    entry.place = 2;
+    let seen = on("HOME", Some(entry), false);
+    assert_eq!(all(&seen, BLACK), ["B"]);
+    assert!(all(&seen, CYAN).iter().any(|word| word == "A/"));
+    let dark = on("HOME", Some(entry), true);
+    assert!(all(&dark, BLACK).is_empty());
+    assert!(
+        all(&dark, CYAN)
+            .iter()
+            .any(|word| word.trim_end() == "A/BC")
+    );
+}
+
 /// [2: WPT-093]
 #[test]
 fn a_question_stands_over_the_page_with_its_answer() {
@@ -263,6 +306,15 @@ fn a_question_stands_over_the_page_with_its_answer() {
         (Question::Make(ident("HOME")), "HOME?", true, "Yes"),
         (Question::Delete(ident("HOME")), "HOME?", false, "No"),
         (Question::DeleteAll, "all user waypoints?", true, "Yes"),
+        (
+            Question::Rename {
+                from: ident("HOME"),
+                to: ident("FARM"),
+            },
+            "waypoint HOME to FARM?",
+            true,
+            "Yes",
+        ),
     ] {
         let page = UserPage {
             question: Some((question, is_yes)),
@@ -278,6 +330,27 @@ fn a_question_stands_over_the_page_with_its_answer() {
     }
 }
 
+/// [2: WPT-100]
+#[test]
+fn the_window_for_new_waypoints_has_one_field() {
+    for (storage, word) in [
+        (Storage::Normal, "Normal"),
+        (Storage::Temporary, "Temporary"),
+    ] {
+        for is_dark in [false, true] {
+            let page = UserPage {
+                setup: Some((storage, is_dark)),
+                ..with_two(None)
+            };
+            let scenes = told(page);
+            assert_eq!(scenes.len(), 2);
+            assert_eq!(all(&scenes[1], WHITE)[0], "Waypoint Setup");
+            let colour = if is_dark { CYAN } else { BLACK };
+            assert_eq!(all(&scenes[1], colour), [word]);
+        }
+    }
+}
+
 /// [2: WPT-059]
 #[test]
 fn a_longer_list_has_a_bar() {
@@ -286,7 +359,7 @@ fn a_longer_list_has_a_bar() {
         page.lines = [Some(point("BELA", false)); LINES];
         (page.above, page.all) = (above, count);
         let seen = told(page).remove(0);
-        assert_eq!(all(&seen, WHITE).len(), 5 + LINES);
+        assert_eq!(all(&seen, WHITE).len(), 8 + LINES);
         let tops = areas(&seen, BAR_COLOUR);
         tops.last().map(|corners| corners[0][1])
     };
@@ -296,9 +369,62 @@ fn a_longer_list_has_a_bar() {
     assert!(bar(1, LINES + 1) > Some(top));
 }
 
-/// [2: WPT-104]
+/// Where they stand in 02177-00b#fig-5-40, which has one waypoint.
+///
+/// [2: WPT-133]
 #[test]
-fn a_creation_fault_stands_over_the_page_without_answers() {
+fn under_the_list_stands_how_many_there_are() {
+    let page = UserPage {
+        all: 1,
+        ..with_two(None)
+    };
+    let seen = &told(page)[0];
+    let place = |word: &str, colour| {
+        let texts = texts(seen, colour);
+        texts.into_iter().rfind(|(it, _)| it == word).unwrap().1
+    };
+    let faces = Faces::load().unwrap();
+    let wide = |style: Text, word| faces.width(style.face, style.size, word).unwrap();
+    let near = |is: f32, to: f32| assert!((is - to).abs() < 2.0, "{is} {to}");
+    let [name, y] = place("Used Waypoints", LABEL);
+    near(name, 752.4);
+    near(y, 678.2);
+    near(place("1000", WHITE)[0], 1007.7);
+    // As every word of this size here it is a little wider than in the figure.
+    let [measured, ours] = [118.0, wide(WORD, "Used Waypoints")];
+    assert!((ours / measured - 1.0).abs() < 0.05, "{ours}");
+    // The last line of the list ends above the rule.
+    assert!(FIRST + PITCH * (LINES as f32 - 0.5) < RULE.y, "{LINES}");
+    assert!(place("1", WHITE)[0] < place("/", WHITE)[0]);
+    let full = UserPage {
+        all: MOST,
+        ..with_two(None)
+    };
+    let both = all(&told(full)[0], WHITE);
+    assert_eq!(both.iter().filter(|word| *word == "1000").count(), 2);
+}
+
+/// [2: WPT-132]
+#[test]
+fn a_list_that_is_put_away_is_not_drawn() {
+    let page = UserPage {
+        is_list_hidden: true,
+        ..with_two(None)
+    };
+    let seen = &told(page)[0];
+    assert_eq!(boxes(seen).count(), 3);
+    assert!(!all(seen, CYAN).contains(&"BELA".to_owned()));
+    let words = [all(seen, WHITE), all(seen, LABEL)].concat();
+    assert!(
+        !words
+            .iter()
+            .any(|word| word.contains("Used") || word.contains("List"))
+    );
+}
+
+/// [2: WPT-104] [2: WPT-121] [2: WPT-124] [2: WPT-135] [2: WPT-137]
+#[test]
+fn a_fault_stands_over_the_page_without_answers() {
     for (fault, first, second) in [
         (
             UserFault::Full,
@@ -306,6 +432,41 @@ fn a_creation_fault_stands_over_the_page_without_answers() {
             "Delete unnecessary waypoints.",
         ),
         (UserFault::Exists, "User waypoint already exists.", ""),
+        (
+            UserFault::Unreadable,
+            "Navigation database cannot be read.",
+            "The waypoint is not changed.",
+        ),
+        (
+            UserFault::Itself,
+            "A waypoint cannot be",
+            "its own reference.",
+        ),
+        (
+            UserFault::NoCrossing,
+            "The radials do not cross.",
+            "The waypoint is not moved.",
+        ),
+        (
+            UserFault::Flown,
+            "Waypoint is in use for navigation",
+            "and cannot be moved or renamed.",
+        ),
+        (
+            UserFault::NameFlown,
+            "Name is in use for navigation.",
+            "Choose another name.",
+        ),
+        (
+            UserFault::NoPosition,
+            "NO GPS POSITION",
+            "No waypoint is created.",
+        ),
+        (
+            UserFault::NoVariation,
+            "Magnetic variation is not known.",
+            "The waypoint is not changed.",
+        ),
     ] {
         let page = UserPage {
             fault: Some(fault),

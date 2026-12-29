@@ -34,6 +34,10 @@ pub enum PlanFault {
     NoFreePlace,
     /// It was stored with a procedure that the database does not have any more, and is without it now.
     NoProcedure,
+    /// It was stored with a waypoint of the crew that is not there any more.
+    NoWaypoint,
+    /// The active flight plan has a waypoint of this name at another place, or it is flown to.
+    NameFlown,
     /// All 1,000 user waypoint places are already taken.
     UserPointsFull,
     /// A user waypoint with that identifier already exists.
@@ -55,6 +59,7 @@ impl From<StoredFault> for PlanFault {
             StoredFault::Invalid | StoredFault::Unreadable => Self::Invalid,
             StoredFault::NoProcedure => Self::NoProcedure,
             StoredFault::NoRoom => Self::Full,
+            StoredFault::NoWaypoint => Self::NoWaypoint,
         }
     }
 }

@@ -22,18 +22,20 @@ const TRIP: &str = "Aux - Trip Planning";
 const AIRPORT: &str = "WPT - Airport Information";
 const NEAREST_AIRPORTS: &str = "NRST - Nearest Airports";
 const NEAREST_VOR: &str = "NRST - Nearest VOR";
+const USER_POINTS: &str = "WPT - User WPT Information";
 const FLIGHT_PLAN: &str = "FPL - Active Flight Plan";
 const CATALOGUE: &str = "FPL - Flight Plan Catalog";
 const STORED: &str = "FPL - Stored Flight Plan";
 
 /// Where a strip of softkeys can be seen.
-const PLACES: [(Display, &str); 12] = [
+const PLACES: [(Display, &str); 13] = [
     (Display::Flight, NORMAL),
     (Display::Flight, REVERSION),
     (Display::MultiFunction, NAVIGATION_MAP),
     (Display::MultiFunction, AIRPORT),
     (Display::MultiFunction, NEAREST_AIRPORTS),
     (Display::MultiFunction, NEAREST_VOR),
+    (Display::MultiFunction, USER_POINTS),
     (Display::MultiFunction, TRIP),
     (Display::MultiFunction, SETUP),
     (Display::MultiFunction, STATUS),

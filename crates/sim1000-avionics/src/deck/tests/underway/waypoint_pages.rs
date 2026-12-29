@@ -19,6 +19,7 @@ mod choosing;
 mod loading;
 mod navaids;
 mod nearest;
+mod own;
 mod unread;
 mod world;
 
@@ -111,6 +112,11 @@ impl Crew {
     fn work(&mut self, acts: &[Act]) {
         let on = Display::MultiFunction;
         let hands: Vec<_> = acts.iter().map(|act| Hand { on, act: *act }).collect();
+        self.give(&hands);
+    }
+
+    /// One step with these hands on both displays.
+    fn give(&mut self, hands: &[Hand]) {
         let flight = &mut self.flight;
         flight.now = flight.now.after(STEP);
         let (now, deck, last) = (flight.now, &mut flight.deck, flight.events.last());
@@ -148,8 +154,23 @@ impl Crew {
                 ..*readings
             };
             let handed = HandedOver::new(last, &readings);
-            deck.step(now, handed, &hands, database).unwrap();
+            deck.step(now, handed, hands, database).unwrap();
         });
+    }
+
+    /// Presses this option of the page menu, counted from the first.
+    fn choose_option(&mut self, option: &str) {
+        self.work(&[Act::Menu]);
+        for _ in 0..12 {
+            let menu = self.display().menu.unwrap();
+            if menu.chosen() == Some(option) {
+                break;
+            }
+            self.work(&[Act::SmallFms(1)]);
+        }
+        let menu = self.display().menu.unwrap();
+        assert_eq!(menu.chosen(), Some(option));
+        self.work(&[Act::Enter]);
     }
 
     fn display(&self) -> MultiFunctionDisplay {

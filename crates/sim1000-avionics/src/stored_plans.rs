@@ -15,16 +15,17 @@
 use core::time::Duration;
 
 use avionics_base::memory::{Ident, Name};
-use avionics_base::navdata::{NavDb, ProcedureKind};
+use avionics_base::navdata::{PointKind, ProcedureKind};
 use avionics_base::time::Time;
 use avionics_plan::{
-    Catalogue, CatalogueRefusal, MemoryShelf, NoSuchPlace, Numbers, Plan, PlanRefusal, Shelf,
-    StoredAltitude, StoredPlan, UnitNumber,
+    Catalogue, CatalogueRefusal, LegSource, MemoryShelf, NoSuchPlace, Numbers, Plan, PlanRefusal,
+    Shelf, StoredAltitude, StoredPlan, UnitNumber,
 };
 
 use crate::flight_plan::{FlightPlan, LEGS, RULES, STORED_NUMBERS, Variation};
 pub use crate::plan_comment::PlanComment;
 use crate::procedure_loading::{Trouble, again};
+use crate::waypoint::Index;
 
 /// How many of them there can be.
 pub const PLANS: usize = 99;
@@ -85,6 +86,8 @@ pub enum StoredFault {
     NoProcedure,
     /// The database has more legs for its procedures now than there is room for in the plan.
     NoRoom,
+    /// The crew has deleted a waypoint of its own that is in it, or gave that another name.
+    NoWaypoint,
 }
 
 impl From<Trouble> for StoredFault {
@@ -181,32 +184,34 @@ impl StoredPlans {
     }
 
     /// What there is to tell of the plan at `place`. None: there is none.
-    pub(crate) fn info(&mut self, place: usize, database: &dyn NavDb) -> Option<PlanInfo> {
+    pub(crate) fn info(&mut self, place: usize, index: Index<'_>) -> Option<PlanInfo> {
         let ends = self.name(place)?.ends;
-        let plan = self.look(place, database);
+        let plan = self.look(place, index);
         let way = plan.map(|plan| plan.distance(plan.to_landing()));
         let nm = way.filter(|way| way.is_whole).map(|way| way.nm);
         Some(PlanInfo { ends, nm })
     }
 
     /// The plan at `place`, for whoever only looks at it.
-    pub(crate) fn look(&mut self, place: usize, database: &dyn NavDb) -> Option<&Plan<LEGS>> {
+    pub(crate) fn look(&mut self, place: usize, index: Index<'_>) -> Option<&Plan<LEGS>> {
         self.name(place)?;
         // Nobody keeps the numbers of its legs.
         let mut numbers = Numbers::of(UnitNumber::ONLY);
-        self.take_out((place, false), &mut numbers, database).ok()
+        self.take_out((place, false), &mut numbers, index).ok()
     }
 
-    /// Makes `plan` the one at `place`, with its procedures as the `database` has them. One that is not there any
-    /// more is left out, and then the reason comes back beside the plan.
+    /// Makes `plan` the one at `place`, with its procedures as the database has them and the waypoints of the crew
+    /// where they are now. A procedure that is not there any more is left out, and a waypoint stays where it was. Then
+    /// the reason comes back beside the plan: that of the procedure first, as nothing else tells the crew of it.
     fn read(
         &mut self,
         place: usize,
         numbers: &mut Numbers,
-        database: &dyn NavDb,
+        index: Index<'_>,
     ) -> Result<Option<StoredFault>, StoredFault> {
         let mut catalogue = Catalogue::on(&mut self.shelf, &mut self.lent);
         catalogue.open(place, &mut self.plan, numbers)?;
+        let has_all = take_up_own(&mut self.plan, index);
         let mut lacks = None;
         for kind in [
             ProcedureKind::Departure,
@@ -216,7 +221,7 @@ impl StoredPlans {
             let Some(procedure) = self.lent.procedure(kind) else {
                 continue;
             };
-            match again(procedure, database).map_err(StoredFault::from) {
+            match again(procedure, index.database()).map_err(StoredFault::from) {
                 Ok((published, legs)) => {
                     let done = self.plan.load(published, legs.items(), numbers);
                     done.map_err(|refusal| match refusal {
@@ -232,7 +237,7 @@ impl StoredPlans {
                 Err(fault) => return Err(fault),
             }
         }
-        Ok(lacks)
+        Ok(lacks.or((!has_all).then_some(StoredFault::NoWaypoint)))
     }
 
     /// The first place without a plan.
@@ -241,14 +246,15 @@ impl StoredPlans {
     }
 
     /// The plan at `place`, or what it is when it is turned round, to be flown. Its legs get these `numbers`. The
-    /// one that is stored stays as it is. One that lacks a procedure is not flown before the crew has looked at it.
+    /// one that is stored stays as it is. One that lacks a procedure or a waypoint is not flown before the crew has
+    /// looked at it.
     pub(crate) fn take_out(
         &mut self,
         (place, is_turned): (usize, bool),
         numbers: &mut Numbers,
-        database: &dyn NavDb,
+        index: Index<'_>,
     ) -> Result<&Plan<LEGS>, StoredFault> {
-        if let Some(lacks) = self.read(place, numbers, database)? {
+        if let Some(lacks) = self.read(place, numbers, index)? {
             return Err(lacks);
         }
         if is_turned {
@@ -295,18 +301,18 @@ impl StoredPlans {
     }
 
     /// Opens the plan at `place`, or a blank one where there is none, whose courses are told by this `variation`.
-    /// The number by which it is known until another one is opened, and why it lacks a procedure, if it does. It is
-    /// stored without that when it is [written](Self::write_opened) next.
+    /// The number by which it is known until another one is opened, and why it lacks a procedure or a waypoint, if it
+    /// does. It is stored without that procedure when it is [written](Self::write_opened) next.
     pub(crate) fn open(
         &mut self,
         place: usize,
         variation: Variation,
-        database: &dyn NavDb,
+        index: Index<'_>,
     ) -> Result<(u32, Option<StoredFault>), StoredFault> {
         let is_there = self.name(place).is_some();
         let mut lacks = None;
         if is_there {
-            lacks = self.read(place, &mut STORED_NUMBERS.clone(), database)?;
+            lacks = self.read(place, &mut STORED_NUMBERS.clone(), index)?;
         }
         let comment = self.name(place).map(|name| name.comment);
         let opened = &mut self.opened;
@@ -395,6 +401,34 @@ impl StoredPlans {
         }
         self.changes = self.changes.wrapping_add(1);
     }
+}
+
+/// Puts the waypoints of the crew in a `plan` where they are now. False: one is not there any more, or it was moved and
+/// a point lies on the way at a distance from it, which does not move with it.
+fn take_up_own(plan: &mut Plan<LEGS>, index: Index<'_>) -> bool {
+    let mut has_all = true;
+    for place in 0..plan.legs().len() {
+        let leg = plan.legs().get(place);
+        let leg = leg.filter(|leg| *leg.source() == LegSource::Own);
+        let had = leg.and_then(|leg| Some((leg.id(), leg.point()?)));
+        let Some((id, had)) = had.filter(|(_, had)| had.kind == PointKind::User) else {
+            continue;
+        };
+        let now = index.own_point(had.ident);
+        let is_there = match now {
+            Some(now) if now.at == had.at => true,
+            Some(now) if !has_offset(plan, had.ident) => plan.look_up(id, Some(now)).is_ok(),
+            Some(_) | None => false,
+        };
+        has_all &= is_there;
+    }
+    has_all
+}
+
+/// Whether a point in the plan lies at a distance from the one with this name.
+fn has_offset(plan: &Plan<LEGS>, from: Ident) -> bool {
+    let mut legs = plan.legs().iter();
+    legs.any(|leg| matches!(leg.source(), LegSource::Along(way) if way.of == from))
 }
 
 #[cfg(test)]

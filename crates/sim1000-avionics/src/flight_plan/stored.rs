@@ -2,11 +2,11 @@
 // Copyright (C) 2026 Fang Luo
 //! A stored flight plan in the place of the active one.
 
-use avionics_base::navdata::NavDb;
 use avionics_plan::{Here, Plan, PlanCommand, PlanLeg, PlanRefusal};
 
 use super::{EnteredTemperature, FlightPlan, LEGS, carry_out};
 use crate::stored_plans::{PlanComment, StoredFault, StoredPlans};
+use crate::waypoint::Index;
 
 impl FlightPlan {
     /// Flies the plan at `place` in the place of the one that was there, turned round if it is to be, with the
@@ -19,10 +19,10 @@ impl FlightPlan {
         stored: &mut StoredPlans,
         (place, is_turned): (usize, bool),
         here: Here,
-        database: &dyn NavDb,
+        index: Index<'_>,
     ) -> Result<(), StoredFault> {
         let comment = stored.name(place).map(|name| name.comment);
-        let plan = stored.take_out((place, is_turned), &mut self.numbers, database)?;
+        let plan = stored.take_out((place, is_turned), &mut self.numbers, index)?;
         let replaced = self.navigation.replace(plan);
         replaced.map_err(|_| StoredFault::Invalid)?;
         self.changes = self.changes.wrapping_add(1);

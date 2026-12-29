@@ -8,7 +8,7 @@ use std::vec::Vec;
 use avionics_base::navdata::{Airport, Count, Found as Went, NavDbError, Site, Usage};
 
 use super::*;
-use crate::user_points::Comment;
+use crate::user_points::{Comment, Reference};
 
 /// A database with these points, each with its city.
 pub(crate) struct Few(pub(crate) Vec<(NavPoint, &'static str)>);
@@ -367,6 +367,7 @@ fn those_of_the_crew_are_found_with_the_others() {
     assert!(points.add(UserPoint {
         ident: ident("KAAA"),
         at: LatLon::new(4.0, 0.0),
+        reference: Reference::Place,
         comment: Comment::new("OLD FARM").unwrap(),
         is_temporary: false,
     }));

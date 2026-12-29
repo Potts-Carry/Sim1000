@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 extern crate std;
 
+use std::boxed::Box;
 use std::string::String;
 use std::vec::Vec;
 
@@ -14,7 +15,11 @@ use avionics_base::time::STEP;
 
 use super::*;
 use crate::deck::{Deck, Hand};
+use crate::flight_plan::FlightPlan;
+use crate::minimum_altitude::{Minimum, MinimumOf};
+use crate::setup::{NearAirports, North};
 use crate::softkeys::Display;
+use crate::submenu::Recent;
 use crate::unit::Act;
 
 mod cursor_ident;
@@ -22,11 +27,16 @@ mod make_failure;
 mod offers;
 
 const HERE: LatLon = LatLon::new(39.1, -94.6);
+/// Neither the place of the aircraft nor the variation is known.
+const NOWHERE: (Here, Option<Degrees>) = (Here { at: None }, None);
+const FORMAT: PositionFormat = PositionFormat::Minutes;
 
 /// The page with its waypoints, which the crew works with the aircraft at a place or at none.
 struct Tried {
     work: Work,
     points: UserPoints,
+    plan: Box<FlightPlan>,
+    recent: Recent,
     here: Option<LatLon>,
     is_on_ground: bool,
 }
@@ -47,18 +57,41 @@ impl Tried {
         Self {
             work,
             points,
+            plan: Box::default(),
+            recent: Recent::default(),
             here: Some(HERE),
             is_on_ground: true,
         }
     }
 
+    fn act(&mut self, act: impl FnOnce(&mut Work, &mut Around<'_>)) {
+        let mut around = Around {
+            points: &mut self.points,
+            plan: &mut self.plan,
+            active: None,
+            recent: &mut self.recent,
+            database: &EmptyNavDb,
+            here: Here { at: self.here },
+            north: North::Magnetic,
+            minimum: &mut Minimum::default(),
+            minimum_of: &mut MinimumOf::default(),
+            storage: &mut Storage::default(),
+            airports: NearAirports::default().criteria(),
+        };
+        act(&mut self.work, &mut around);
+    }
+
     fn enter(&mut self) {
-        self.work
-            .enter(&mut self.points, self.here, self.is_on_ground);
+        let (here, is_on_ground) = (self.here, self.is_on_ground);
+        self.act(|work, around| work.enter(around, here, is_on_ground, FORMAT));
     }
 
     fn large(&mut self, clicks: i8) {
-        self.work.large(clicks, &self.points);
+        self.act(|work, around| work.large(clicks, around));
+    }
+
+    fn small(&mut self, clicks: i8) {
+        self.act(|work, around| work.small(clicks, around, FORMAT));
     }
 
     fn clear(&mut self) {
@@ -71,12 +104,13 @@ impl Tried {
             if place > 0 {
                 self.large(1);
             }
-            self.work.small(*clicks);
+            self.small(*clicks);
         }
     }
 
     fn page(&self) -> UserPage {
-        self.work.page(&self.points, false)
+        self.work
+            .page(&self.points, Placed::Measured(NOWHERE), false)
     }
 
     fn chosen(&self) -> Option<String> {
@@ -114,7 +148,7 @@ fn no_and_the_key_that_takes_back_make_none() {
     let mut tried = Tried::with(&[]);
     tried.write(&[1]);
     tried.enter();
-    tried.work.small(1);
+    tried.small(1);
     assert!(matches!(tried.page().question, Some((_, false))));
     tried.large(-1);
     assert!(matches!(tried.page().question, Some((_, true))));
@@ -149,7 +183,7 @@ fn a_known_name_chooses_and_blanks_are_no_name() {
     assert_eq!(tried.chosen().as_deref(), Some("B"));
     assert_eq!(tried.page().question, None);
     // Turned back to the blank nothing is asked, and the chosen one stays.
-    tried.work.small(-2);
+    tried.small(-2);
     tried.enter();
     assert_eq!(tried.page().question, None);
     assert_eq!(tried.chosen().as_deref(), Some("B"));
@@ -235,12 +269,10 @@ fn the_line_of_the_cursor_is_always_shown() {
         page.above
     };
     assert_eq!((above(&tried), tried.page().all), (0, 10));
-    tried.large(9);
+    tried.large(10);
     assert_eq!(above(&tried), 0);
     tried.large(1);
     assert_eq!(above(&tried), 1);
-    tried.large(1);
-    assert_eq!(above(&tried), 2);
     assert_eq!(tried.page().lines[LINES - 1].unwrap().ident, ident("J"));
 }
 
