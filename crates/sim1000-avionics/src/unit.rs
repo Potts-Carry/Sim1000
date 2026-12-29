@@ -9,7 +9,7 @@
 //! the softkeys do. Such a key is there and subdued, as one that does nothing now.
 
 use avionics_base::navdata::EmptyNavDb;
-use avionics_base::readings::{AltimeterSetting, Bearing, PressureUnit, Readings, UnitKind};
+use avionics_base::readings::{AltimeterSetting, PressureUnit, Readings, UnitKind};
 use avionics_base::step::Tick;
 use avionics_base::time::Time;
 use avionics_systems::selected::SelectedHeading;
@@ -30,6 +30,7 @@ use crate::integrity::Watch;
 use crate::menu::MenusError;
 use crate::navigation_source::{Course, Courses, Source};
 use crate::navigation_status::NavigationStatus;
+use crate::nearest_window::NearestAirports;
 use crate::plan_list::PlanList;
 use crate::plan_work::PlanWork;
 use crate::selected_altitude::{Alerter, LARGE, SMALL};
@@ -124,6 +125,9 @@ pub struct FlightUnit {
     /// What the crew does with the flight plan. Its cursor is on for as long as its window is open.
     plan: PlanWork,
     direct: DirectTo,
+    nearest: NearestAirports,
+    /// The frequency that the crew takes over from a window.
+    taken: Option<u32>,
     selected: Alerter,
     heading: SelectedHeading,
     courses: Courses,
@@ -153,6 +157,8 @@ impl FlightUnit {
             alerts: Alerts::default(),
             plan: PlanWork::default(),
             direct: DirectTo::default(),
+            nearest: NearestAirports::default(),
+            taken: None,
             selected: Alerter::default(),
             heading: SelectedHeading::NORTH,
             courses: Courses::default(),
@@ -219,6 +225,8 @@ impl FlightUnit {
         match act {
             Act::Softkey(slot) => {
                 step.keys = step.keys.and(self.press(slot, now, counted));
+                // The next hand may come before the next picture, and works on the airports all the same.
+                self.nearest.follow(given, counted);
             }
             Act::AltimeterSetting(_) | Act::SelectAltimeter(_) => {
                 self.altimeter.work(act, self.pressure);
@@ -348,6 +356,9 @@ impl FlightUnit {
         let ground = counted.plan.whereabouts(now, readings);
         let direct = self.direct.window(&counted.plan, &ground, is_dark(now));
         self.shown.window = direct.map(Window::Direct).or(self.shown.window);
+        if let Some(nearest) = self.nearest.follow(given, counted) {
+            self.shown.window = Some(nearest);
+        }
         // By what the satellites say themselves: they are lost also while the place is reckoned.
         let integrity = self.satellites.step(now, readings);
         self.shown.navigation = NavigationStatus {
@@ -466,31 +477,9 @@ impl FlightUnit {
     fn show_setting(&mut self) {
         self.shown.altimeter = self.altimeter.setting().in_unit(self.pressure);
     }
-
-    /// Makes the present heading the selected one. Without a heading that stays as it is.
-    fn take_heading(&mut self, now: Time, readings: &Readings<'_>) {
-        let heading = first(readings.heading, UnitKind::Attitude, now).magnetic;
-        let present = heading.valid().and_then(SelectedHeading::next_to);
-        self.heading = present.unwrap_or(self.heading);
-    }
-
-    fn select_heading(&mut self, degrees: u16) {
-        // A whole turn is no direction of its own.
-        let into = (degrees <= 360).then_some(degrees % 360);
-        let heading = into.and_then(|degrees| SelectedHeading::next_to(Bearing(degrees.into())));
-        self.heading = heading.unwrap_or(self.heading);
-    }
-
-    /// Turns the selected altitude. The first click is counted from the altitude that is shown.
-    fn turn_altitude(&mut self, clicks: i8, step: i32) {
-        let altitude = self.shown.altitude.valid();
-        let minimum = self.references.minimum.shown();
-        let minimum = minimum.and_then(|minimum| minimum.told_at()).map(i32::from);
-        let unit = self.shown.height_unit;
-        self.selected.turn(clicks, step, unit, altitude, minimum);
-    }
 }
 
+mod bugs;
 mod keys;
 mod readout;
 #[cfg(test)]

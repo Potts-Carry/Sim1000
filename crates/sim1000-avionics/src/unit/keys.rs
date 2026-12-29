@@ -12,6 +12,7 @@ use crate::crew_window;
 use crate::engine_strip::Counted;
 use crate::flight_plan::held;
 use crate::navigation_source::Source;
+use crate::nearest_window;
 use crate::softkeys::levels::KeyState;
 use crate::softkeys::{Key, Kind, SoftkeysError};
 use crate::speed_references;
@@ -56,16 +57,25 @@ impl FlightUnit {
             held::KEY => counted.plan.press(),
             label if bearings::KEYS.contains(&label) => self.bearings.press(label),
             alerts_window::KEY if crew_window::acknowledge(&mut counted.crew.alerts) => {}
+            nearest_window::KEY => {
+                let opens = !self.nearest.is_open();
+                self.close_windows();
+                if opens {
+                    self.nearest.open();
+                }
+            }
             alerts_window::KEY => {
                 self.references.close();
                 self.plan.leave();
                 self.direct.close();
+                self.nearest.close();
                 self.alerts.press(counted.utility.messages_mut());
             }
             speed_references::KEY => {
                 self.alerts.close();
                 self.plan.leave();
                 self.direct.close();
+                self.nearest.close();
                 self.references.press();
             }
             _ => {}
@@ -100,7 +110,8 @@ impl FlightUnit {
             (INCHES_KEY, _) => chosen(PressureUnit::Inches),
             (HECTOPASCALS_KEY, _) => chosen(PressureUnit::Hectopascals),
             (METERS_KEY, _) if self.shown.has_other_unit => KeyState::On,
-            (STANDARD_KEY | SOURCE_KEY | METERS_KEY | speed_references::KEY, _) => KeyState::Ready,
+            (STANDARD_KEY | SOURCE_KEY | METERS_KEY | speed_references::KEY, _)
+            | (nearest_window::KEY, _) => KeyState::Ready,
             (label, _) if bearings::KEYS.contains(&label) => KeyState::Ready,
             (alerts_window::KEY, _) => Alerts::state(counted),
             (held::KEY, _) => counted.plan.key(self.source() == Source::Satellites),

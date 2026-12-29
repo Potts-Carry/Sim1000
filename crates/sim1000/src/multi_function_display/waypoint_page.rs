@@ -123,7 +123,7 @@ fn intersection(canvas: &mut Canvas<'_>, shown: Option<&Waypoint>, facts: Option
     named_way(canvas, "RAD", [328.7, 359.4], Placed::Measured(way));
     if let Some(Beside { waypoint, .. }) = nearest {
         canvas.text(pt(TEXT_X, 298.8), VALUE.left(), waypoint.ident.as_str());
-        waypoint_sign::draw(canvas, pt(831.0, 298.8), waypoint);
+        waypoint_sign::draw(canvas, pt(831.0, 298.8), &waypoint.sign());
     }
 }
 

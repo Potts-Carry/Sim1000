@@ -2,14 +2,15 @@
 // Copyright (C) 2026 Fang Luo
 //! What stands on the page of an airport below its name.
 
-use avionics_base::navdata::{FuelKind, RunwayLights};
+use avionics_base::navdata::RunwayLights;
 use sim_glass::{Align, Canvas, Rect, Rgba8, Text, pt};
 use sim1000_avionics::waypoint::Waypoint;
 use sim1000_avionics::waypoint_page::{
-    Cursor, Facts, Kind, LINES, ShownFrequency, ShownRunway, WaypointPage,
+    Cursor, Facts, LINES, ShownFrequency, ShownRunway, WaypointPage,
 };
 
 use super::{BEHIND_X, FREQUENCY, RIGHT_END, TEXT_X, UNIT, VALUE, boxed, framed, lies};
+use crate::airport_words::{self, megahertz};
 use crate::colours::{BLACK, CYAN, WHITE};
 use crate::scroll_bar::{self, Bar};
 
@@ -67,14 +68,11 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage) {
         canvas.runs(pt(RIGHT_END, 192.1), Align::Right, &runs);
     }
     if let Some(facts) = facts {
-        let kind = facts.kind.map_or("_______", |kind| match kind {
-            Kind::Public => "Public",
-            Kind::Military => "Military",
-            Kind::Private => "Private",
-            Kind::Heliport => "Heliport",
-        });
+        let kind = airport_words::kind(facts);
         canvas.text(pt(BEHIND_X, 102.3), VALUE.left(), kind);
-        fuel(canvas, facts.fuels, facts.has_fuel);
+        for (y, word) in FUEL_Y.into_iter().zip(airport_words::fuels(facts)) {
+            canvas.text(pt(FUEL_X, y), VALUE, word);
+        }
         let zone = page.offset.as_ref();
         let zone = zone.map_or("UTC___", |offset| offset.as_str());
         canvas.text(pt(TEXT_X, ZONE_Y), VALUE.left(), zone);
@@ -94,28 +92,6 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage) {
         y += PITCH;
     }
     scroll_bar::draw(canvas, &BAR, [facts.above, LINES, facts.all]);
-}
-
-/// The kinds of fuel. Of one that is sold without saying which there is the word alone, which is assumed, as is
-/// what stands where there is none.
-fn fuel(canvas: &mut Canvas<'_>, fuels: [Option<FuelKind>; 3], has_fuel: Option<bool>) {
-    let [first, ..] = FUEL_Y;
-    if fuels.iter().all(Option::is_none) {
-        let word = match has_fuel {
-            Some(true) => "FUEL",
-            Some(false) => "NO FUEL",
-            None => "_____",
-        };
-        canvas.text(pt(FUEL_X, first), VALUE, word);
-    }
-    for (y, kind) in FUEL_Y.into_iter().zip(fuels.iter().flatten()) {
-        let word = match kind {
-            FuelKind::Avgas => "AVGAS",
-            FuelKind::Jet => "JET",
-            FuelKind::Mogas => "MOGAS",
-        };
-        canvas.text(pt(FUEL_X, y), VALUE, word);
-    }
 }
 
 fn draw_runway(canvas: &mut Canvas<'_>, runway: &ShownRunway, lit: Option<Cursor>) {
@@ -182,11 +158,6 @@ fn draw_runway(canvas: &mut Canvas<'_>, runway: &ShownRunway, lit: Option<Cursor
 const fn frame(y: f32) -> Rect {
     let [wide, high] = FRAME;
     Rect::new(FRAME_X, y - high / 2.0, wide, high)
-}
-
-/// A frequency in megahertz with all its figures.
-pub(super) fn megahertz(khz: u32) -> String {
-    format!("{}.{:03}", khz / 1_000, khz % 1_000)
 }
 
 fn draw_frequency(canvas: &mut Canvas<'_>, y: f32, frequency: &ShownFrequency, is_lit: bool) {

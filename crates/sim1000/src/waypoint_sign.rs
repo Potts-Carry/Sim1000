@@ -8,7 +8,7 @@ use core::f32::consts::TAU;
 
 use avionics_base::navdata::{NavaidKind, PointKind};
 use sim_glass::{Canvas, Point, Rect, Rgba8, pt};
-use sim1000_avionics::waypoint::Waypoint;
+use sim1000_avionics::waypoint::Sign;
 
 use crate::colours::{BLACK, CYAN, WHITE};
 use crate::multi_function_display::user_page::ORANGE;
@@ -47,11 +47,11 @@ const IN_RING: [f32; 2] = [5.0, 4.5];
 /// The width of a waypoint of the crew, as in 02177-03b#fig-5-33.
 const OWN: f32 = 7.0;
 
-/// Draws the sign of `waypoint` with its middle `at`.
-pub(crate) fn draw(canvas: &mut Canvas<'_>, at: Point, waypoint: &Waypoint) {
-    match waypoint.kind {
-        PointKind::Airport => airport(canvas, at, waypoint),
-        PointKind::Vor => range(canvas, at, waypoint.sends),
+/// Draws `sign` with its middle `at`.
+pub(crate) fn draw(canvas: &mut Canvas<'_>, at: Point, sign: &Sign) {
+    match sign.kind {
+        PointKind::Airport => airport(canvas, at, sign),
+        PointKind::Vor => range(canvas, at, sign.sends),
         PointKind::Ndb => beacon(canvas, at),
         PointKind::User => {
             let square = Rect::new(at.x - OWN / 2.0, at.y - OWN / 2.0, OWN, OWN);
@@ -64,9 +64,9 @@ pub(crate) fn draw(canvas: &mut Canvas<'_>, at: Point, waypoint: &Waypoint) {
     }
 }
 
-fn airport(canvas: &mut Canvas<'_>, at: Point, waypoint: &Waypoint) {
-    let colour = if waypoint.is_towered { BLUE } else { PURPLE };
-    if waypoint.has_services {
+fn airport(canvas: &mut Canvas<'_>, at: Point, sign: &Sign) {
+    let colour = if sign.is_towered { BLUE } else { PURPLE };
+    if sign.has_services {
         let ([wide, far], from) = (BAR, AIRPORT - 1.0);
         let long = far - from;
         for bar in [
@@ -78,7 +78,7 @@ fn airport(canvas: &mut Canvas<'_>, at: Point, waypoint: &Waypoint) {
             canvas.fill(bar, colour);
         }
     }
-    if waypoint.is_small_airport() {
+    if sign.is_small {
         canvas.ring(at, AIRPORT - RING / 2.0, RING, colour);
         return;
     }

@@ -64,6 +64,9 @@ pub(super) fn dispatch(
         {
             unit.work_one(hand.act, given, counted, step);
             tuning.go_by(unit.source());
+            if let Some(khz) = unit.take_frequency() {
+                tuning.load_standby(khz, given.now);
+            }
         }
         if hand.on == Display::MultiFunction
             && let Some((unit, went)) = right.as_mut()

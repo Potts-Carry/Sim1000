@@ -12,6 +12,7 @@ use sim1000_avionics::waypoint::{Found, Search};
 
 use super::*;
 use crate::seen::{Seen, Shape, right};
+use sim1000_avionics::waypoint::Waypoint;
 
 fn of(kind: PointKind) -> Waypoint {
     let point = NavPoint::new(Ident::new("ABC").unwrap(), kind, LatLon::new(1.0, 1.0));

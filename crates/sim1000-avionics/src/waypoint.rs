@@ -22,16 +22,16 @@ use crate::user_points::{LETTERS, UserPoint, UserPoints};
 mod confirmed;
 mod navaid;
 mod search;
+mod sign;
 
 pub(crate) use confirmed::Confirmed;
+pub(crate) use navaid::sent_by;
 pub use search::{Field, Search};
+pub use sign::Sign;
 
 /// So many of the waypoints with one identifier the window shows at a time. Basis: assumed, by the room in
 /// 02177-03b#fig-5-24, where there are three and below them the height of one more.
 pub const LINES: usize = 4;
-
-/// An airport without a tower whose longest runway is shorter than this is a small one: 02177-03b#tab-5-3.
-const SMALL_FT: f64 = 5_000.0;
 
 /// A waypoint as a window shows it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -110,7 +110,7 @@ impl Waypoint {
             is_towered: point.towered,
             has_services,
             sends: if matches!(point.kind, PointKind::Vor | PointKind::Ndb) {
-                navaid::sent_by(point, database)
+                sent_by(point, database)
             } else {
                 None
             },
@@ -120,16 +120,6 @@ impl Waypoint {
                 longest_runway_ft: point.longest_runway_ft.filter(|ft| ft.is_finite()),
             },
         }
-    }
-
-    /// Whether it is a small airport. One whose runways are not known is none.
-    #[must_use]
-    pub fn is_small_airport(&self) -> bool {
-        let is_short = self
-            .figures
-            .longest_runway_ft
-            .is_some_and(|ft| ft < SMALL_FT);
-        self.kind == PointKind::Airport && !self.is_towered && is_short
     }
 
     /// How high it lies, in feet, where the database says so.

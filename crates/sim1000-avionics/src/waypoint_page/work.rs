@@ -3,9 +3,7 @@
 //! What the display remembers of the pages, and what they show at every step.
 
 use avionics_base::earth::LatLon;
-use avionics_base::navdata::{NavDb, RunwayLights, WrittenOffset};
-use avionics_base::readings::{Readings, UnitKind};
-use avionics_base::time::Time;
+use avionics_base::navdata::{NavDb, RunwayLights};
 
 use super::facts::{Part, facts, nearest_airport};
 use super::{
@@ -16,7 +14,6 @@ use crate::engine_strip::{is_dark, is_turning};
 use crate::flight_plan::FlightPlan;
 use crate::flight_plan::reckoned::Whereabouts;
 use crate::navigation_status::Ahead;
-use crate::unit::told;
 use crate::waypoint::{Confirmed, Duplicates, Field, Found, Index, Search, Waypoint};
 
 mod knobs;
@@ -81,15 +78,6 @@ impl Open {
             Some(Facts::Airport(airport)) => Some(airport),
             _ => None,
         }
-    }
-
-    /// Without the date nobody knows whether clocks that are put forward in summer are so now.
-    fn offset(&self, readings: &Readings<'_>, now: Time) -> Option<WrittenOffset> {
-        let zone = self.airport()?.time_zone?;
-        let utc = told(readings.utc, UnitKind::SatelliteReceiver, 1, now);
-        let is_the_same = !zone.daylight;
-        let at = utc.unix_s().or(is_the_same.then_some(0.0))?;
-        Some(zone.written(at))
     }
 
     fn runway(&self) -> Option<&ShownRunway> {
@@ -400,7 +388,9 @@ impl Work {
             waypoint,
             search: entered.map_or_else(whole, |entered| entered.search),
             facts: open.facts,
-            offset: open.offset(readings, now),
+            offset: open
+                .airport()
+                .and_then(|airport| airport.offset(readings, now)),
             way: way.transpose().unwrap_or_default(),
             cursor: self.cursor.map(|cursor| cursor.at),
             is_dark: is_dark(now),

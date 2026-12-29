@@ -68,7 +68,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &WaypointPage) {
     if let Some(Beside { waypoint, .. }) = nearest {
         let line = pt(TEXT_X, AIRPORT_Y);
         canvas.text(line, VALUE.left(), waypoint.ident.as_str());
-        waypoint_sign::draw(canvas, pt(SIGN_X, AIRPORT_Y), waypoint);
+        waypoint_sign::draw(canvas, pt(SIGN_X, AIRPORT_Y), &waypoint.sign());
     }
 }
 

@@ -6,6 +6,7 @@
 //! gives the same picture, whoever draws it: a face remembers nothing, so that the cockpit, a window and
 //! a tablet show one page. Nothing here knows a simulator, a window, a file or a clock.
 
+mod airport_words;
 mod bar;
 mod colours;
 mod direct_to;

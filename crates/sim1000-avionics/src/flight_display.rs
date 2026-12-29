@@ -22,6 +22,7 @@ use crate::glideslope::Glideslope;
 use crate::minimum_altitude::MinimumAltitude;
 use crate::navigation_source::Course;
 use crate::navigation_status::NavigationStatus;
+use crate::nearest_window::{AirportWindow, NearestWindow};
 use crate::plan_list::PlanList;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::selected_altitude::SelectedAltitude;
@@ -96,6 +97,10 @@ pub enum Window {
     Plan(PlanList<PLAN_LINES>),
     /// The waypoint that the crew chooses to fly to direct.
     Direct(DirectWindow),
+    /// The nearest airports.
+    Nearest(NearestWindow),
+    /// What there is to know of one of them.
+    Airport(AirportWindow),
 }
 
 /// The state of the flight display. The default is a display that has been told nothing yet.

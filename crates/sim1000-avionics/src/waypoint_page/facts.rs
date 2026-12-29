@@ -11,12 +11,14 @@ use avionics_base::memory::{Ident, Name};
 use avionics_base::navdata::{
     Airport, AirportCriteria, AirportFrequency, Found, FrequencyUse, FuelKind, NEAREST_NM, NavDb,
     NavDbError, NavPoint, PointKind, Runway, RunwayLights, RunwaySurface, Site, StationClass,
-    TimeZone, Usage, WantedSurface,
+    TimeZone, Usage, WantedSurface, WrittenOffset,
 };
-use avionics_base::readings::Bearing;
+use avionics_base::readings::{Bearing, Readings, UnitKind};
+use avionics_base::time::Time;
 
 use crate::flight_plan::Variation;
 use crate::navigation_status::Ahead;
+use crate::unit::told;
 use crate::waypoint::{Waypoint, may_hide};
 
 /// How many frequencies the page shows at a time. Basis: derived, as many as have room in
@@ -95,6 +97,18 @@ pub struct AirportFacts {
     pub all: usize,
 }
 
+impl AirportFacts {
+    /// How far the clocks there are from coordinated universal time today. Without the date nobody knows whether
+    /// clocks that are put forward in summer are so now.
+    pub(crate) fn offset(&self, readings: &Readings<'_>, now: Time) -> Option<WrittenOffset> {
+        let zone = self.time_zone?;
+        let utc = told(readings.utc, UnitKind::SatelliteReceiver, 1, now);
+        let is_the_same = !zone.daylight;
+        let at = utc.unix_s().or(is_the_same.then_some(0.0))?;
+        Some(zone.written(at))
+    }
+}
+
 /// A waypoint beside the one of the page, and the way between them.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Beside {
@@ -126,7 +140,7 @@ pub enum Facts {
 
 /// Which parts of what is on an airport the page shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(super) struct Part {
+pub(crate) struct Part {
     pub(super) runway: usize,
     /// The first line of the frequencies.
     pub(super) above: usize,
@@ -134,7 +148,7 @@ pub(super) struct Part {
 
 /// The database cannot be read there, and may have what was looked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Unread;
+pub(crate) struct Unread;
 
 /// What the `database` has on `waypoint`, of an airport this `part`. None: it is of a kind that has no page
 /// here, or it is an airport that is not in the database.
@@ -147,14 +161,8 @@ pub(super) fn facts(
     let point = waypoint.point();
     Ok(Some(match waypoint.kind {
         PointKind::Airport => {
-            let mut facts = None;
-            let searched = database.airport(&waypoint.ident, &mut |airport| {
-                facts = Some(Facts::Airport(of_airport(airport, part)));
-            });
-            if searched.is_err_and(may_hide) {
-                return Err(Unread);
-            }
-            return Ok(facts);
+            let facts = airport_facts(&waypoint.ident, part, database)?;
+            return Ok(facts.map(Facts::Airport));
         }
         PointKind::Fix => {
             Facts::Intersection(nearest_range(waypoint.at, database)?.map(|vor| Beside {
@@ -181,6 +189,22 @@ pub(super) fn facts(
         | PointKind::Centre
         | PointKind::FlightService => return Ok(None),
     }))
+}
+
+/// What it has on the airport `ident`. None: that is not in it.
+pub(crate) fn airport_facts(
+    ident: &str,
+    part: Part,
+    database: &dyn NavDb,
+) -> Result<Option<AirportFacts>, Unread> {
+    let mut facts = None;
+    let searched = database.airport(ident, &mut |airport| {
+        facts = Some(of_airport(airport, part));
+    });
+    if searched.is_err_and(may_hide) {
+        return Err(Unread);
+    }
+    Ok(facts)
 }
 
 /// The way from one place to another, from the magnetic north of the first.
@@ -273,7 +297,7 @@ fn of_airport(airport: &Airport<'_>, part: Part) -> AirportFacts {
 fn shown_frequency(frequency: &AirportFrequency<'_>) -> ShownFrequency {
     ShownFrequency {
         // A name without room loses its end, and the frequency stays.
-        service: beginning(frequency.service),
+        service: service_name(frequency.service),
         khz: frequency.khz,
         usable: frequency.usable,
         is_part_time: frequency.part_time,
@@ -282,7 +306,7 @@ fn shown_frequency(frequency: &AirportFrequency<'_>) -> ShownFrequency {
 }
 
 /// As much of `words` as there is room for.
-fn beginning(words: &str) -> Service {
+pub(crate) fn service_name(words: &str) -> Service {
     let mut ends = words
         .char_indices()
         .rev()

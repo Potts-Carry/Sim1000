@@ -75,7 +75,7 @@ pub(crate) fn duplicates(
             letters,
             waypoint_sign::word(waypoint.kind),
         );
-        waypoint_sign::draw(canvas, pt(places.sign, y), waypoint);
+        waypoint_sign::draw(canvas, pt(places.sign, y), &waypoint.sign());
         let is_lit = all.above + line == all.selected;
         let [wide, high] = places.lit;
         if is_lit {
@@ -126,7 +126,7 @@ pub(crate) fn written_way(way: &Ahead) -> [String; 2] {
 }
 
 /// The city with the state in which it lies, as in 02177-03b#fig-5-23. Nothing where there is no city.
-fn written_city(waypoint: &Waypoint) -> String {
+pub(crate) fn written_city(waypoint: &Waypoint) -> String {
     if waypoint.city.is_empty() {
         String::new()
     } else {
@@ -163,7 +163,7 @@ pub(crate) fn waypoint(
         entry::draw(canvas, [left, ident], letters, search.ident, is_elsewhere);
     }
     if let Some(found) = found {
-        waypoint_sign::draw(canvas, sign, found);
+        waypoint_sign::draw(canvas, sign, &found.sign());
     }
     let facility = found.map(|found| found.name.as_str().to_owned());
     for (field, place, shown) in [
