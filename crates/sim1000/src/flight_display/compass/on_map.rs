@@ -127,3 +127,6 @@ pub(super) fn pointer(canvas: &mut Canvas<'_>, course: &Placed<Course>, form: &F
         }
     });
 }
+
+#[cfg(test)]
+mod tests;

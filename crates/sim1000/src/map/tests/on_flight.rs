@@ -6,6 +6,7 @@ use indicate_instrument_scene::HAlign;
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::map::{Airway, ShortName};
 
+use super::marks::TEAL;
 use super::subject::{mark, plain};
 use super::*;
 use crate::FlightFace;
@@ -62,6 +63,16 @@ fn far(from: [f32; 2], [x, y]: [f32; 2]) -> f32 {
     (x - from[0]).hypot(y - from[1])
 }
 
+/// How many edges are drawn round this window.
+fn edges(seen: &[Seen], window: Rect) -> usize {
+    let corners = [[window.x, window.y], [window.right(), window.bottom()]];
+    let its = seen.iter().filter(|one| match &one.shape {
+        Shape::Line(points, 1.0) => corners.iter().all(|corner| points.contains(corner)),
+        _ => false,
+    });
+    its.count()
+}
+
 /// Its boxes stand at its upper left, that with the range below that with the direction.
 ///
 /// [2: MAP-019]
@@ -75,6 +86,7 @@ fn the_inset_has_its_ring_and_its_boxes() {
         assert!(seen.iter().any(|one| {
             one.colour == WHITE && one.shape == Shape::Arc(ring, 91.0, [0.0, 360.0])
         }));
+        assert_eq!(edges(&seen, Field::of(room).window), 1);
         let words = texts(&seen, CYAN);
         let its = |word: &str| words.iter().find(|(text, _)| text == word).unwrap().1;
         for (word, below) in [("HDG UP", 9.5), ("25", 34.5), ("NM", 34.5)] {
@@ -160,6 +172,40 @@ fn the_map_fills_the_card_of_the_compass() {
     );
     let way = &chains(&seen, MAGENTA, 5.0)[0];
     assert!((652.5 - way[way.len() - 1][1] - RIM).abs() < 4.0);
+}
+
+/// The marks along a leg and the rose of a station end there too, and the card has no edge but its rim.
+///
+/// [2: MAP-282 limit]
+#[test]
+fn what_lies_along_a_line_ends_at_the_rim() {
+    let map = Map {
+        range: MapRange::FIRST.turned(-3),
+        ..on(Room::Compass)
+    };
+    for course in [0.0, 70.0, 135.0, 250.0] {
+        let line = Line::Straight([Spot::of(HERE), off(course, 400.0)]);
+        let pieces = [
+            piece(line, Along::Heading, Stands::Active),
+            piece(line, Along::Joining, Stands::Ahead),
+        ];
+        let mut marks = Marks::of([mark("NEAR", PointKind::Vor, off(course, 6.5))], []);
+        marks.has_roses = true;
+        let seen = told(&map, Route::of(pieces, []), marks);
+        for colour in [MAGENTA, WHITE] {
+            let areas = areas(&seen, colour);
+            assert!(areas.len() > 3, "{course}: {areas:?}");
+            let mut corners = areas.iter().flatten();
+            assert!(corners.all(|at| far(MIDDLE, *at) < RIM), "{course}");
+        }
+        let rose: Vec<_> = seen.iter().filter(|one| one.colour == TEAL).collect();
+        assert!(rose.len() > 5, "{course}: {rose:?}");
+        assert!(rose.iter().all(|one| match &one.shape {
+            Shape::Line(points, _) => points.iter().all(|at| far(MIDDLE, *at) < RIM + 0.1),
+            _ => false,
+        }));
+        assert_eq!(edges(&seen, Field::of(Room::Compass).window), 0);
+    }
 }
 
 /// The card cannot be turned to a map that has the north up, so there is none. The aircraft has no nose then.
@@ -254,6 +300,14 @@ fn what_is_missing_is_told_within_the_edges() {
         }
         assert_eq!(told, 1);
     }
+    // A page has room for it in the size of the other words.
+    let layers = Layers {
+        route,
+        ..Layers::NONE
+    };
+    let page = shows(&map(), &layers);
+    let mut notes = page.iter().filter(|one| one.colour == AMBER);
+    assert!(notes.all(|one| matches!(one.shape, Shape::Text(_, _, 11.0, _))));
 }
 
 /// The time that runs in the corner in reversion is written below the words for what is missing, and not across them.

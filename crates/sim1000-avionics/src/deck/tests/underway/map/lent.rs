@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! What lies on the maps is not in the deck, but lent to it by its host.
 
-use super::marks::{airport_and_plan, settle};
+use super::marks::{airport_and_plan, settle, step_on};
 use super::route::named;
 use super::*;
 use crate::flight_plan::tests::fix;
@@ -61,7 +61,12 @@ fn a_flight_that_is_taken_back_has_its_own_plan_on_the_map() {
 #[test]
 fn nothing_is_left_on_the_maps_without_power() {
     let (mut flight, region) = airport_and_plan();
+    step_on(&mut flight, &region, Display::Flight, &TO_INSET);
     settle(&mut flight, &region, &[]);
+    let Layers {
+        marks, on_flight, ..
+    } = &*flight.layers;
+    assert!(marks.iter().count() > 0 && on_flight.iter().count() > 0);
     step(&mut flight, None, [0.0, 0.0], &[]);
     assert_eq!(*flight.layers, Layers::NONE);
 }

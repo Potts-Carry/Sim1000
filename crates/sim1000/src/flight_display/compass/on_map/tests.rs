@@ -7,6 +7,7 @@ use sim1000_avionics::bearings::{Name, Pointer};
 use sim1000_avionics::flight_display::{FlightDisplay, OverGround};
 use sim1000_avionics::flight_plan::{Held, Phase};
 use sim1000_avionics::map::{Layers, Map, Room};
+use sim1000_avionics::navigation_status::Ahead;
 
 use super::*;
 use crate::FlightFace;
@@ -96,8 +97,16 @@ fn the_card_with_a_map_is_the_larger_part_of_a_circle() {
         assert!((angle - wanted).abs() < 8.0, "{word} {angle}");
         assert!((far - 151.4).abs() < 8.0, "{word} {far}");
     }
+    // The figures begin where they do above the other card, which has the same middle.
     let [x, y] = at("030\u{b0}");
-    assert!((x - 460.0).abs() < 1.0 && (425.5..458.8).contains(&y));
+    let whole = FlightDisplay {
+        heading: is(30.0),
+        ..FlightDisplay::default()
+    };
+    let whole = texts(&instrument(&whole, MAP_AT), WHITE);
+    let (_, [begins, _]) = whole.iter().find(|(text, _)| text == "030\u{b0}").unwrap();
+    assert_eq!(x, *begins);
+    assert!((425.5..458.8).contains(&y), "{y}");
     let diamond = areas(&seen, MAGENTA).into_iter();
     let mut diamond = diamond.filter(|corners| corners.len() == 4 && corners[0][1] > 430.0);
     let its = diamond.find(|corners| (angles(corners) + 10.0).abs() < 0.5);
@@ -269,7 +278,7 @@ fn the_pointers_to_stations_have_no_ring() {
 /// [2: MAP-283]
 #[test]
 fn what_the_plan_does_stands_round_the_aircraft() {
-    let below = |seen: &[Seen], word: &str| {
+    let from_it = |seen: &[Seen], word: &str| {
         let words = texts(seen, MAGENTA);
         let (_, [x, y]) = *words.iter().find(|(text, _)| text == word)?;
         Some([x - AIRCRAFT[0], y - AIRCRAFT[1]])
@@ -281,17 +290,17 @@ fn what_the_plan_does_stands_round_the_aircraft() {
             ..Course::default()
         };
         let seen = told(Source::Satellites, course);
-        let [right, down] = below(&seen, word).unwrap();
+        let [right, down] = from_it(&seen, word).unwrap();
         assert!(
             right > 15.0 && right.hypot(down) < 60.0,
             "{word} {right} {down}"
         );
-        let [right, down] = below(&seen, "HDG LEG").unwrap();
+        let [right, down] = from_it(&seen, "HDG LEG").unwrap();
         assert!(right.abs() < 10.0 && (25.0..60.0).contains(&down));
         assert_eq!(texts(&seen, AMBER), []);
     }
     let mut reckoned = display(is(30.0), Course::default());
-    reckoned.navigation.ahead = Placed::Reckoned(None);
+    reckoned.navigation.ahead = Placed::Reckoned(Ahead::default());
     let signs = texts(&compass(&reckoned), AMBER);
     let [(word, [x, y])] = &signs[..] else {
         panic!("{signs:?}")
@@ -305,12 +314,16 @@ fn what_the_plan_does_stands_round_the_aircraft() {
         deviation: Some(Deviation::Right(2.0)),
         ..Course::default()
     };
-    let words = texts(&told(Source::Satellites, course), MAGENTA);
-    for word in ["SUSP", "XTK ", "3.20", "NM"] {
-        let (_, [x, y]) = words.iter().find(|(text, _)| text == word).unwrap();
-        let far = (x - AIRCRAFT[0]).hypot(y - AIRCRAFT[1]);
-        assert!(far < 60.0 && *y > AIRCRAFT[1], "{word} {x} {y}");
+    let seen = told(Source::Satellites, course);
+    for word in ["XTK ", "3.20", "NM"] {
+        let [right, down] = from_it(&seen, word).unwrap();
+        assert!(
+            right.abs() < 60.0 && (25.0..60.0).contains(&down),
+            "{word} {right} {down}"
+        );
     }
+    // Both are there at once, one beside the aircraft and one below it.
+    assert!(from_it(&seen, "SUSP").unwrap()[0] > 15.0);
 }
 
 /// [2: PFD-237 failure]

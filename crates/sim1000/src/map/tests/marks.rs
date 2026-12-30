@@ -21,7 +21,7 @@ const NAME: Rgba8 = Rgba8::rgb(205, 210, 212);
 const LOW: Rgba8 = Rgba8::rgb(150, 154, 156);
 const HIGH: Rgba8 = Rgba8::rgb(56, 100, 50);
 const PLATE: Rgba8 = Rgba8::rgb(184, 188, 190);
-const TEAL: Rgba8 = Rgba8::rgb(20, 130, 130);
+pub(super) const TEAL: Rgba8 = Rgba8::rgb(20, 130, 130);
 
 pub(super) fn mark(name: &str, kind: PointKind, [course_deg, nm]: [f64; 2]) -> Mark {
     let sends = (kind == PointKind::Vor).then_some(NavaidKind::Vor);

@@ -146,5 +146,6 @@ fn the_map_in_the_compass_lies_below_it() {
         let its = if number < CARD { number } else { number + map };
         assert_eq!(lower.scenes[its] == *slot, number != CARD, "{number}");
     }
-    assert!(!read(&lower.scenes[CARD]).is_empty());
+    let ground = &read(&lower.scenes[CARD])[0].shape;
+    assert_eq!(*ground, Shape::Disc([460.0, 640.5], 174.5));
 }
