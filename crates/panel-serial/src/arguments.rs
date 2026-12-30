@@ -63,7 +63,9 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Asked, UsageErro
                 .ports
                 .push(behind().ok_or(UsageError::Missing(option))?),
             "--speed" => {
-                let speed = behind().and_then(|word| word.parse().ok());
+                let speed = behind()
+                    .and_then(|word| word.parse().ok())
+                    .filter(|bits| *bits > 0);
                 wanted.speed = speed.ok_or(UsageError::Missing(option))?;
             }
             "--file" => file = Some(behind().ok_or(UsageError::Missing(option))?.into()),
