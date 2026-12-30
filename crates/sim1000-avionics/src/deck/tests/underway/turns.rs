@@ -17,8 +17,9 @@ mod ways;
 
 /// At 120 knots a second is so many nautical miles.
 const SECOND_NM: f64 = 120.0 / 3_600.0;
-/// So far before its waypoint a turn to the right angle begins: the radius at 120 knots with 15 degrees of bank.
-const LEAD_NM: f64 = 0.783;
+/// So far before its waypoint a turn to the right angle begins: the radius with 15 degrees of bank at 125 knots,
+/// as it is planned with room for five more.
+const LEAD_NM: f64 = 0.850;
 const TO_ONE_NM: f64 = 6.004;
 const RIGHT: Follows = Follows::Turn(Side::Right);
 

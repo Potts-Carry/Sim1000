@@ -211,8 +211,9 @@ fn the_next_leg_follows_by_itself() {
     assert_eq!(flight.goal(), "BBBB");
 }
 
-/// A circle flown at 120 knots with 15 degrees of bank has 0.78 nautical miles, and a right angle begins as
-/// far before its point. The leg is over on the line that halves the turn.
+/// A turn is planned with room for five knots more. A circle flown at 125 knots with 15 degrees of bank has 0.85
+/// nautical miles, and a right angle begins as far before its point. The leg is over on the line that halves the
+/// turn.
 ///
 /// [2: ADD-295]
 #[test]
@@ -227,17 +228,17 @@ fn a_turn_begins_before_its_point_for_fifteen_degrees_of_bank() {
         6.0 - flight.fly_to_the_turn()
     };
     let near = |nm: f64, want: f64| assert!((nm - want).abs() < 0.05, "{nm} is not {want}");
-    near(turn(None, 120.0), 0.78);
-    near(turn(None, 90.0), 0.48);
+    near(turn(None, 120.0), 0.85);
+    near(turn(None, 90.0), 0.49);
     // An aircraft that may not bank so far needs more room.
     let ten = Turns {
         limit_deg: 10.0,
         ..Turns::USUAL
     };
-    near(turn(Some(ten), 120.0), 1.19);
+    near(turn(Some(ten), 120.0), 1.29);
 }
 
-/// On a leg of 0.6 nautical miles a turn of 0.78 has no room. With 30 degrees its radius is 0.36.
+/// On a leg of 0.6 nautical miles a turn of 0.85 has no room. With 30 degrees its radius is 0.36.
 ///
 /// [2: ADD-295 limit]
 #[test]

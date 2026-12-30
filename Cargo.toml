@@ -12,41 +12,41 @@ publish = false
 
 # One revision for all of the core. It is also that of scripts/tool.sh.
 [workspace.dependencies]
-avionics-afcs = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
-avionics-base = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
-avionics-memory = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
-avionics-navfiles = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
-avionics-plan = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
-avionics-scales = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
-avionics-screens = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
-avionics-systems = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
-avionics-simulate = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
-avionics-variation = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
-avionics-xplane = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
-cockpit-link = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
-cockpit-screen = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
-glass-instruments = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
-rows = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
-sim-glass = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
-sim-glass-screen = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
-sim-glass-view = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
-source-rules = { git = "https://github.com/luofang34/avionics-core", rev = "8812c6ae40bc43833baf679a69497cf58dae69fa" }
+avionics-afcs = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
+avionics-base = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
+avionics-memory = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
+avionics-navfiles = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
+avionics-plan = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
+avionics-scales = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
+avionics-screens = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
+avionics-systems = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
+avionics-simulate = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
+avionics-variation = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
+avionics-xplane = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
+cockpit-link = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
+cockpit-screen = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
+glass-instruments = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
+rows = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
+sim-glass = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
+sim-glass-screen = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
+sim-glass-view = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
+source-rules = { git = "https://github.com/luofang34/avionics-core", rev = "0904b5b101585faa2896ce1745392de8b2e9c06b" }
 # The revisions that the core has as well.
 indicate-instrument-scene = { git = "https://github.com/SokolySystems/Indicate", rev = "2d16c8e8f56be723b4d5df51b1c5c14d245de57b" }
-sim-aircraft-systems = { git = "https://github.com/SokolySystems/Simulate", rev = "ba73a90fe26ebee897858b78d419ee78d4af9989" }
-sim-atmosphere = { git = "https://github.com/SokolySystems/Simulate", rev = "ba73a90fe26ebee897858b78d419ee78d4af9989" }
-sim-avionics-bay = { git = "https://github.com/SokolySystems/Simulate", rev = "ba73a90fe26ebee897858b78d419ee78d4af9989" }
-sim-avionics-panel = { git = "https://github.com/SokolySystems/Simulate", rev = "ba73a90fe26ebee897858b78d419ee78d4af9989" }
-sim-cockpit-3d = { git = "https://github.com/SokolySystems/Simulate", rev = "ba73a90fe26ebee897858b78d419ee78d4af9989" }
+sim-aircraft-systems = { git = "https://github.com/SokolySystems/Simulate", rev = "5e6a63acd3b75168c3bb0c5a12f19224204250b9" }
+sim-atmosphere = { git = "https://github.com/SokolySystems/Simulate", rev = "5e6a63acd3b75168c3bb0c5a12f19224204250b9" }
+sim-avionics-bay = { git = "https://github.com/SokolySystems/Simulate", rev = "5e6a63acd3b75168c3bb0c5a12f19224204250b9" }
+sim-avionics-panel = { git = "https://github.com/SokolySystems/Simulate", rev = "5e6a63acd3b75168c3bb0c5a12f19224204250b9" }
+sim-cockpit-3d = { git = "https://github.com/SokolySystems/Simulate", rev = "5e6a63acd3b75168c3bb0c5a12f19224204250b9" }
 # Without the flight model.
-sim-core = { git = "https://github.com/SokolySystems/Simulate", rev = "ba73a90fe26ebee897858b78d419ee78d4af9989", default-features = false }
-sim-geo = { git = "https://github.com/SokolySystems/Simulate", rev = "ba73a90fe26ebee897858b78d419ee78d4af9989" }
-sim-gnss = { git = "https://github.com/SokolySystems/Simulate", rev = "ba73a90fe26ebee897858b78d419ee78d4af9989" }
-sim-navaids = { git = "https://github.com/SokolySystems/Simulate", rev = "ba73a90fe26ebee897858b78d419ee78d4af9989" }
+sim-core = { git = "https://github.com/SokolySystems/Simulate", rev = "5e6a63acd3b75168c3bb0c5a12f19224204250b9", default-features = false }
+sim-geo = { git = "https://github.com/SokolySystems/Simulate", rev = "5e6a63acd3b75168c3bb0c5a12f19224204250b9" }
+sim-gnss = { git = "https://github.com/SokolySystems/Simulate", rev = "5e6a63acd3b75168c3bb0c5a12f19224204250b9" }
+sim-navaids = { git = "https://github.com/SokolySystems/Simulate", rev = "5e6a63acd3b75168c3bb0c5a12f19224204250b9" }
 # Without the flight model: only what an aircraft package is made of.
-sim-pack = { git = "https://github.com/SokolySystems/Simulate", rev = "ba73a90fe26ebee897858b78d419ee78d4af9989", default-features = false }
-sim-render = { git = "https://github.com/SokolySystems/Simulate", rev = "ba73a90fe26ebee897858b78d419ee78d4af9989" }
-sim-rf = { git = "https://github.com/SokolySystems/Simulate", rev = "ba73a90fe26ebee897858b78d419ee78d4af9989" }
+sim-pack = { git = "https://github.com/SokolySystems/Simulate", rev = "5e6a63acd3b75168c3bb0c5a12f19224204250b9", default-features = false }
+sim-render = { git = "https://github.com/SokolySystems/Simulate", rev = "5e6a63acd3b75168c3bb0c5a12f19224204250b9" }
+sim-rf = { git = "https://github.com/SokolySystems/Simulate", rev = "5e6a63acd3b75168c3bb0c5a12f19224204250b9" }
 
 # The tests fly for hours of the clock, step by step, and spend their time in these crates. The others are only built.
 # Overflow checks and debug assertions stay on, since they do not hang on the level.

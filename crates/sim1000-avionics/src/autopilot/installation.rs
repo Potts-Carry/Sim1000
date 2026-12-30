@@ -260,6 +260,10 @@ fn rules<'a>(
     Ok(Rules {
         // AFC-333
         course_capture: CourseCapture::Near,
+        // AFC-368
+        radial_ends_with_signal: true,
+        // AFC-367
+        approach_ends_with_vectors: true,
         // AFC-192 and AFC-193
         arc: ArcRules {
             is_flown_out: true,
@@ -275,7 +279,15 @@ fn rules<'a>(
             lost_when_fast_ft: Some(table.next("path lost by an overspeed", "ft")?),
             // AFC-317
             ends_with_display: true,
+            // AFC-173
+            arms_next: true,
+            // AFC-312
+            ends_when_changed: true,
+            // AFC-158
+            is_armed_while_barred: true,
         },
+        // AFC-116
+        airspeed_never_leads_away: true,
         go_around: GoAround {
             pitch_deg: table.next("pitch to go around", "deg")?,
             // AFC-009, and AFC-397: this aircraft has the enhanced autopilot.
