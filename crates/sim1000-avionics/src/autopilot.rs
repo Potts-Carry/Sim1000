@@ -16,8 +16,10 @@ use avionics_base::time::Time;
 use crate::engine_strip::is_dark;
 
 pub mod installation;
+mod keys;
 mod status_alert;
 
+pub use keys::AutopilotKey;
 pub use status_alert::StatusAlert;
 
 /// What the flight display shows of the autopilot. The default is one that is off: nothing.

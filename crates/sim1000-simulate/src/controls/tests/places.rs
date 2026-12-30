@@ -129,7 +129,7 @@ fn touched(list: &serde_json::Value, name: &str) -> Option<DVec3> {
 fn every_control_of_the_deck_has_a_place_and_no_place_is_without_one() {
     let bench = Bench::new();
     let names: Vec<String> = named().iter().map(PanelControl::id).collect();
-    assert_eq!(names.len(), 84);
+    assert_eq!(names.len(), 108);
     for name in &names {
         assert!(bench.scene.reaches(bench.id(name)), "{name} has no place");
         assert!(bench.scene.contains_control(bench.id(name)), "{name}");
@@ -192,7 +192,7 @@ fn a_hand_finds_each_control_where_it_is() {
         );
         found += 1;
     }
-    assert_eq!(found, 2 * (12 + 8 + 14));
+    assert_eq!(found, 2 * (12 + 20 + 14));
 }
 
 #[test]

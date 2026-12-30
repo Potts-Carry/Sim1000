@@ -75,7 +75,7 @@ fn the_cockpit_has_what_does_something_and_what_is_idle_on_the_bezel() {
 
 /// The keyboard of the simulator finds the softkeys of both displays, and each knob once.
 #[test]
-fn the_keyboard_finds_the_softkeys_and_three_controls_of_the_flight_display() {
+fn the_keyboard_finds_the_softkeys_and_what_else_it_works_on_the_flight_display() {
     let named = named();
     let used: Vec<_> = named
         .iter()
@@ -91,6 +91,29 @@ fn the_keyboard_finds_the_softkeys_and_three_controls_of_the_flight_display() {
             for (name, used_as, kind) in [
                 ("heading", PanelUse::Heading, PanelControlKind::Knob),
                 ("heading_push", PanelUse::HeadingSync, PanelControlKind::Key),
+                ("autopilot", PanelUse::Autopilot, PanelControlKind::Key),
+                ("heading_mode", PanelUse::HeadingMode, PanelControlKind::Key),
+                (
+                    "altitude_mode",
+                    PanelUse::AltitudeMode,
+                    PanelControlKind::Key,
+                ),
+                ("nav_mode", PanelUse::NavigationMode, PanelControlKind::Key),
+                (
+                    "approach_mode",
+                    PanelUse::ApproachMode,
+                    PanelControlKind::Key,
+                ),
+                (
+                    "vertical_speed_mode",
+                    PanelUse::VerticalSpeedMode,
+                    PanelControlKind::Key,
+                ),
+                (
+                    "airspeed_mode",
+                    PanelUse::AirspeedMode,
+                    PanelControlKind::Key,
+                ),
                 (
                     "setting_and_course_large",
                     PanelUse::Baro,

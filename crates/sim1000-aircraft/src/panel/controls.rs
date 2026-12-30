@@ -56,6 +56,33 @@ const SOFTKEY_HEIGHT: f64 = -0.0876;
 /// The height of what is written on a key.
 const WORD: f64 = 0.0019;
 
+/// The height of what is written on a key for the autopilot, and of the word above it on those that have two.
+const MODE_WORD: f64 = 0.0022;
+const ABOVE_WORD: f64 = 0.0013;
+/// The word below stands so far under the middle of its key, and that above so far over it.
+const BELOW: f64 = -0.0012;
+const ABOVE: f64 = 0.0015;
+
+/// The keys for the autopilot: their columns, their lines, and what is written on them, from the left.
+const COLUMNS: [f64; 2] = [-0.1343, -0.1202];
+const LINES: [(f64, [(&str, &str); 2]); 6] = [
+    (-0.0096, [("autopilot", "AP"), ("director", "FD")]),
+    (-0.0206, [("heading_mode", "HDG"), ("altitude_mode", "ALT")]),
+    (-0.0313, [("nav_mode", "NAV"), ("vertical_nav_mode", "VNV")]),
+    (
+        -0.0422,
+        [("approach_mode", "APR"), ("back_course_mode", "BC")],
+    ),
+    (
+        -0.0531,
+        [("vertical_speed_mode", "VS"), ("nose_up", "NOSE UP")],
+    ),
+    (
+        -0.0641,
+        [("airspeed_mode", "FLC"), ("nose_down", "NOSE DN")],
+    ),
+];
+
 /// The keys beside the screen, each with what is written on it and with its place against the middle of that, x and z.
 const KEYS: [(&str, &str, [f64; 2]); 8] = [
     ("nav_transfer", words::EXCHANGE, [-0.1191, 0.0648]),
@@ -152,6 +179,8 @@ const KNOBS: [Knob; 9] = [
 enum Motion {
     /// In and out again, with what is written on it.
     Key(&'static str),
+    /// The same of a key for the autopilot, with its own letters.
+    ModeKey(&'static str),
     /// Around, and in with the button of this name.
     Knob { push: Option<&'static str> },
 }
@@ -179,19 +208,30 @@ fn displays() -> impl Iterator<Item = &'static Place> {
 fn parts(display: &Place) -> Vec<Part> {
     let [x, z] = display.middle;
     let on_panel = |[aside, up]: [f64; 2]| [x + aside, z + up];
-    let key = |name: String, word, at, half| Part {
+    let key = |name: String, motion, at, half| Part {
         name,
         middle: on_panel(at),
         half,
         depth: [KEY_FRONT, FRAME_FRONT],
-        motion: Motion::Key(word),
+        motion,
     };
     let softkeys = (1..=SOFTKEYS).map(|number| {
         let from_middle = f64::from(number) - (f64::from(SOFTKEYS) + 1.0) / 2.0;
         let at = [from_middle * SOFTKEY_APART, SOFTKEY_HEIGHT];
-        key(format!("softkey_{number}"), words::UP, at, SOFTKEY)
+        key(
+            format!("softkey_{number}"),
+            Motion::Key(words::UP),
+            at,
+            SOFTKEY,
+        )
     });
-    let keys = KEYS.map(|(name, word, at)| key(name.to_owned(), word, at, KEY));
+    let keys = KEYS.map(|(name, word, at)| key(name.to_owned(), Motion::Key(word), at, KEY));
+    let modes = LINES.iter().flat_map(|(up, line)| {
+        let line = COLUMNS.into_iter().zip(line);
+        line.map(|(aside, (name, word))| {
+            key((*name).to_owned(), Motion::ModeKey(word), [aside, *up], KEY)
+        })
+    });
     let knobs = KNOBS.iter().flat_map(|knob| {
         let ring = |name: &str, radius, depth, push| Part {
             name: name.to_owned(),
@@ -210,7 +250,7 @@ fn parts(display: &Place) -> Vec<Part> {
         let small = ring(knob.small, radius, [KNOB_FRONT, back], knob.push);
         large.into_iter().chain([small])
     });
-    softkeys.chain(keys).chain(knobs).collect()
+    softkeys.chain(keys).chain(modes).chain(knobs).collect()
 }
 
 impl Part {
@@ -218,7 +258,7 @@ impl Part {
         let mut mesh = Mesh::default();
         let ([x, z], [aside, up]) = (self.middle, self.half);
         match self.motion {
-            Motion::Key(_) => {
+            Motion::Key(_) | Motion::ModeKey(_) => {
                 let edge = |x| Edge {
                     x,
                     bottom: z - up,
@@ -233,12 +273,22 @@ impl Part {
 
     /// What is written on it, as a part of its own for its colour, which moves with it.
     fn written(&self) -> Option<(String, Mesh)> {
-        let Motion::Key(word) = self.motion else {
-            return None;
-        };
         let mut mesh = Mesh::default();
-        let [front, _] = self.depth;
-        words::write(&mut mesh, word, self.middle, WORD, front);
+        let ([front, _], [x, z]) = (self.depth, self.middle);
+        let mut write = |word, up, height| {
+            words::write(&mut mesh, word, [x, z + up], height, front);
+        };
+        match self.motion {
+            Motion::Key(word) => write(word, 0.0, WORD),
+            Motion::ModeKey(words) => match words.split_once(' ') {
+                Some((above, below)) => {
+                    write(above, ABOVE, ABOVE_WORD);
+                    write(below, BELOW, MODE_WORD);
+                }
+                None => write(words, 0.0, MODE_WORD),
+            },
+            Motion::Knob { .. } => return None,
+        }
         Some((format!("{}_word", self.name), mesh))
     }
 
@@ -264,7 +314,7 @@ impl Part {
             }],
         });
         let (motion, push) = match self.motion {
-            Motion::Key(_) => (pushed(), None),
+            Motion::Key(_) | Motion::ModeKey(_) => (pushed(), None),
             // Clockwise, as the crew sees it.
             Motion::Knob { push } => (
                 into_the_panel("turn", json!({ "step": TAU / CLICKS })),

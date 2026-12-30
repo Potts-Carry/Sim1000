@@ -5,6 +5,7 @@ mod altitude_without_pfd;
 mod approaches;
 mod arrival;
 mod at_once;
+mod autopilot_keys;
 mod checklists;
 mod compass;
 mod compensated;

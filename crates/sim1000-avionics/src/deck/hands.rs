@@ -35,6 +35,10 @@ pub(super) fn dispatch(
             tuning.work(hand.on, does, given.now);
             continue;
         }
+        // Those are of the autopilot alone: a window that is open stays as it is.
+        if matches!(hand.act, Act::Autopilot(_)) {
+            continue;
+        }
         // The radio that is the source hears the station before while it goes to another one.
         let goes_away =
             |source| matches!(source, Source::Radio(which) if tuning.goes_to(which).is_some());

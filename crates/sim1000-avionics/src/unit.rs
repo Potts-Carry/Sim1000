@@ -14,6 +14,7 @@ use avionics_base::time::Time;
 
 use crate::alerts_window::{self, Alerts};
 use crate::attitude_notice;
+use crate::autopilot::AutopilotKey;
 use crate::bearings;
 use crate::crew_window::{self, Scroll};
 use crate::dead_reckoning::Placed;
@@ -100,6 +101,8 @@ pub enum Act {
     Procedures,
     /// Works the knobs and the transfer keys of the radios.
     Radios(tuning::Hand),
+    /// Presses a key for the autopilot. A deck to which none is bound does nothing.
+    Autopilot(AutopilotKey),
     /// Presses the button for the displays on the audio panel, which is on neither bezel. It begins the reversion
     /// of both and ends it.
     DisplayBackup,
@@ -234,7 +237,7 @@ impl FlightUnit {
             // There is no window yet in which this would do anything.
             Act::ClearReleased => {}
             // The deck does these for both displays.
-            Act::Radios(_) | Act::DisplayBackup => {}
+            Act::Radios(_) | Act::Autopilot(_) | Act::DisplayBackup => {}
             Act::AltimeterSetting(_) | Act::SelectAltimeter(_) => {}
             Act::SelectedHeading(_) | Act::PushHeading | Act::SelectHeading(_) => {}
             Act::SelectedCourse(_) | Act::PushCourse | Act::SelectCourse { .. } => {}

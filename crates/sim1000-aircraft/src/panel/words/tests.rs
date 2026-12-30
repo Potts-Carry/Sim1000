@@ -13,7 +13,15 @@ fn written(text: &str) -> Mesh {
 #[test]
 fn every_letter_of_the_words_has_strokes() {
     let words = WORDS.iter().map(|word| word.text);
-    for text in words.chain(["MENU", "CLR", "ENT", EXCHANGE, UP]) {
+    for text in words.chain([
+        "MENU",
+        "CLR",
+        "ENT",
+        "AP HDG NAV VS",
+        "FD BC FLC DN",
+        EXCHANGE,
+        UP,
+    ]) {
         for letter in text.chars().filter(|letter| *letter != ' ') {
             assert!(!strokes(letter).is_empty(), "{letter} of {text}");
         }

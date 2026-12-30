@@ -3,6 +3,7 @@
 //! From a control of the cockpit to what it does on this deck.
 
 use cockpit_link::{Control, Key, Movement, Place, Ring, TwoRings};
+use sim1000_avionics::autopilot::AutopilotKey;
 use sim1000_avionics::deck::Hand;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::tuning::{self, Kind};
@@ -54,9 +55,31 @@ pub fn hand(moved: &cockpit_link::Hand) -> Option<Hand> {
         (Control::Key(Key::Procedures), Movement::Press) => Act::Procedures,
         (Control::Key(Key::Clear), Movement::Press) => Act::Clear,
         (Control::Key(Key::Clear), Movement::Release) => Act::ClearReleased,
+        (Control::Key(key), Movement::Press) if let Some(key) = autopilot(key) => {
+            Act::Autopilot(key)
+        }
         (control, movement) => Act::Radios(radios(control, movement)?),
     };
     Some(Hand { on, act })
+}
+
+/// Which key for the autopilot this is.
+const fn autopilot(key: Key) -> Option<AutopilotKey> {
+    Some(match key {
+        Key::Autopilot => AutopilotKey::Autopilot,
+        Key::Director => AutopilotKey::Director,
+        Key::HeadingMode => AutopilotKey::Heading,
+        Key::AltitudeMode => AutopilotKey::Altitude,
+        Key::NavMode => AutopilotKey::Navigation,
+        Key::VerticalNavMode => AutopilotKey::VerticalNavigation,
+        Key::ApproachMode => AutopilotKey::Approach,
+        Key::BackCourseMode => AutopilotKey::BackCourse,
+        Key::VerticalSpeedMode => AutopilotKey::VerticalSpeed,
+        Key::NoseUp => AutopilotKey::NoseUp,
+        Key::AirspeedMode => AutopilotKey::LevelChange,
+        Key::NoseDown => AutopilotKey::NoseDown,
+        _ => return None,
+    })
 }
 
 /// What it does to the radios. How long the transfer key is held the deck finds out by its own clock, so
