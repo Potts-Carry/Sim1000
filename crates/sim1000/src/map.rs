@@ -7,14 +7,16 @@
 //!
 //! Places and sizes of the pages are derived: measured in 02177-03b#fig-5-83, in which a pixel is a unit.
 //!
-//! Not here yet: the colours of the heights of the ground, any ground in the card of the compass, airspaces, and the
-//! taxiways of an airport.
+//! Not here yet: the colours of the heights of the ground, any ground in the card of the compass, and the taxiways of an
+//! airport.
 
 mod aircraft;
+mod airspaces;
 mod extensions;
 mod frame;
 mod line;
 mod marks;
+pub(crate) mod mini;
 mod pointer;
 mod route;
 mod subject;
@@ -253,6 +255,13 @@ impl Field {
             Ok(())
         })?];
         let mut lacks = frame::Lacks::of(marks, route);
+        let air = match map.room {
+            Room::Whole | Room::BesideColumn | Room::BesidePlan => &layers.airspaces,
+            Room::Inset | Room::InsetAtRight | Room::Compass => &layers.airspaces_on_flight,
+        };
+        if sim1000_avionics::map::shows_airspaces(map.detail) {
+            lacks.has_failed |= air.has_failed();
+        }
         if map.has_extensions {
             lacks.is_cut |= layers.extensions.is_cut();
             lacks.has_failed |= layers.extensions.has_failed();
@@ -322,6 +331,13 @@ impl Field {
         }
         if let Some(wx) = weather {
             scenes.push(self.weather_scene(buffers, |c| weather::draw_under(c, view, map, wx))?);
+        }
+        let air = match map.room {
+            Room::Whole | Room::BesideColumn | Room::BesidePlan => &layers.airspaces,
+            Room::Inset | Room::InsetAtRight | Room::Compass => &layers.airspaces_on_flight,
+        };
+        if sim1000_avionics::map::shows_airspaces(map.detail) && !air.is_empty() {
+            scenes.push(self.weather_scene(buffers, |c| airspaces::draw(c, view, map, air))?);
         }
         let (mut things, mut callouts, mut kept) = (Vec::new(), Vec::new(), Vec::new());
         // Nothing is drawn yet: only a canvas knows how wide words are.

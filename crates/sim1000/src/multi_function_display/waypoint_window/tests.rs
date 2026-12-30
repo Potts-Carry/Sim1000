@@ -95,7 +95,7 @@ fn the_window_has_its_boxes_the_way_and_what_accepts_it() {
         bearing: Some(Bearing(7.4)),
     };
     let seen = window(Some(farm()), way);
-    let names = [TITLE, "Ident, Facility, City", "Map", "Location"];
+    let names = [TITLE, "Ident, Facility, City", "Map", "Location", "BAN"];
     let far = ["007\u{b0}", "25.6", "NM"];
     let at = ["N", "38\u{b0}15.00'", "W", "094\u{b0}06.00'", FOOT];
     assert_eq!(white(&seen), [&names[..], &far, &at].concat());
@@ -297,7 +297,7 @@ fn the_window_of_duplicates_is_as_large_as_in_the_figure() {
 fn what_is_not_known_is_a_line() {
     let unknown = ["___\u{b0}", "__._", "NM"];
     let seen = white(&window(Some(farm()), Ahead::default()));
-    assert_eq!(seen[4..7], unknown);
+    assert_eq!(seen[5..8], unknown);
     // Letters that are the name of nothing.
     let seen = white(&window(None, Ahead::default()));
     assert_eq!(seen[4..7], unknown);
@@ -341,13 +341,18 @@ fn the_window_is_as_large_as_in_the_figure() {
     near(WINDOW.x, 731.0);
     near(WINDOW.y, 58.0);
     let measured = [[36.5, 123.5], [143.5, 447.5], [467.5, 546.5]];
-    for ([left, top, right, foot], [from, to]) in boxes(&seen).zip(measured) {
+    let mut outer: Vec<_> = boxes(&seen)
+        .filter(|[left, _, right, _]| right - left > 100.0)
+        .collect();
+    // Skip the inner dark mini-map fill rect that sits inside the Map box.
+    outer.retain(|[_, top, _, foot]| !(top - WINDOW.y > 144.0 && foot - WINDOW.y < 447.0));
+    for ([left, top, right, foot], [from, to]) in outer.iter().zip(measured) {
         near(left - WINDOW.x, 15.5);
         near(right - WINDOW.x, 271.5);
         near(top - WINDOW.y, from);
         near(foot - WINDOW.y, to);
     }
-    assert_eq!(boxes(&seen).count(), measured.len());
+    assert_eq!(outer.len(), measured.len());
     let sizes = [VALUE, NAME, UNIT, NAMED].map(|style| style.size);
     assert_eq!(sizes, [12.0, 8.5, 8.5, 9.5]);
 }

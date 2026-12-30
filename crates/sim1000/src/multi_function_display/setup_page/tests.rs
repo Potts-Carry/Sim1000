@@ -70,7 +70,7 @@ fn line(seen: &[Seen], whole: &Box, number: u8) -> (String, String) {
     (of(&[LABEL, WHITE, CYAN, BLACK]), of(&[CYAN]))
 }
 
-/// [2: SYS-340, SYS-345, SYS-348]
+/// [2: SYS-340, SYS-345, SYS-348] [2: SYS-309]
 #[test]
 fn each_line_has_its_label_and_its_value_and_only_what_can_be_changed_is_cyan() {
     let seen = told(page()).remove(0);

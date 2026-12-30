@@ -36,6 +36,7 @@ fn pointed() -> Pointed {
         under: None,
         measures: false,
         from: None,
+        elev_ft: None,
         is_dark: false,
     }
 }
@@ -223,7 +224,16 @@ fn a_box_tells_of_the_place() {
         for wanted in ["__._", "___°", "T"] {
             assert!(has(&lost, wanted), "{room:?} {wanted} {lost:?}");
         }
-        assert!(!has(&lost, "22.4") && !has(&lost, "026°"));
+        assert!(
+            !has(&lost, "22.4") && !has(&lost, "026°"),
+            "{room:?} {lost:?}"
+        );
+        let with_elev = words(Pointed {
+            elev_ft: Some(1254.6),
+            ..pointed()
+        });
+        assert!(has(&with_elev, "1255"), "{room:?} {with_elev:?}");
+        assert!(!has(&with_elev, "_____"), "{room:?} {with_elev:?}");
     }
 }
 

@@ -353,6 +353,9 @@ impl FlightUnit {
     pub(crate) fn show_map(&mut self, given: Given<'_>, counted: &mut Counted, lent: Lent<'_>) {
         let room = self.room(counted);
         counted.maps.flight.follow_pointer(given.now, room);
+        if room.is_some() {
+            counted.maps.flight.follow_elev(given.database);
+        }
         self.shown.over_ground.map = room.map(|room| {
             let of = (counted.maps.flight, room, Subject::Aircraft);
             let is_reviewed = self.plan.leg(counted.plan.navigation()).is_some();

@@ -289,3 +289,44 @@ fn a_broken_adf_clears_its_active_frequency() {
     assert_eq!(rig.window().unwrap().adf.unwrap().active_khz, None);
     assert!(rig.adf_asks().is_empty());
 }
+
+/// CLR while the cursor flashes on standby sets the field to `0000.0`; ENT does not tune `0`.
+///
+/// [2: CNS-105]
+#[test]
+fn clear_while_cursor_flashes_sets_standby_to_zero() {
+    let mut rig = Rig::new();
+    rig.adf = Some(Rig::adf_reading(350, true, true, Some(45.0)));
+    rig.step(&[]);
+    rig.step(&[Act::Softkey(7)]);
+    assert_eq!(rig.window().unwrap().adf.unwrap().standby_khz, 190);
+
+    // CLR with cursor flashing on standby clears it to 0000.0 and keeps the window open.
+    rig.step(&[Act::Clear]);
+    let win = rig.window().unwrap();
+    assert!(win.cursor_on);
+    assert_eq!(win.adf.unwrap().standby_khz, 0);
+
+    // ENT on 0000.0 does not request an invalid tune or alter standby.
+    rig.step(&[Act::Enter]);
+    assert_eq!(rig.window().unwrap().adf.unwrap().standby_khz, 0);
+    assert!(rig.adf_asks().is_empty());
+
+    // Entering a valid frequency from 0000.0 works normally.
+    rig.step(&[Act::SmallFms(1), Act::Enter]);
+    assert_eq!(rig.window().unwrap().adf.unwrap().standby_khz, 1_000);
+
+    // CLR while the cursor is off closes the window without clearing standby.
+    rig.step(&[Act::PushFms]);
+    assert!(!rig.window().unwrap().cursor_on);
+    rig.step(&[Act::Clear]);
+    assert!(rig.window().is_none());
+
+    // Reopening confirms standby stayed 1000; clearing twice sets 0000.0 then closes.
+    rig.step(&[Act::Softkey(7)]);
+    assert_eq!(rig.window().unwrap().adf.unwrap().standby_khz, 1_000);
+    rig.step(&[Act::Clear]);
+    assert_eq!(rig.window().unwrap().adf.unwrap().standby_khz, 0);
+    rig.step(&[Act::Clear]);
+    assert!(rig.window().is_none());
+}

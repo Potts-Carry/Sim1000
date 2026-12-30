@@ -327,3 +327,41 @@ fn two_waypoints_at_one_place_have_both_their_names() {
     assert_eq!(names, ["AAAA", "ONE", "TWO", "OTHER", "ONE", "BBBB"]);
     assert_eq!(active, ["OTHER"]);
 }
+
+/// Activating OBS places an extended course line through the active waypoint, turning with the CRS knob and clearing
+/// when OBS ends.
+///
+/// [2: PFD-159]
+#[test]
+fn obs_mode_adds_an_extended_course_line_through_the_waypoint() {
+    let mut flight = Flight::new(&[&corner]);
+    flight
+        .deck
+        .set_variation(crate::flight_plan::Variation(|_| Some(-10.0)));
+    flight.says.east_deg = Some(-10.0);
+    flight.activate(1);
+    flight.step();
+    assert_eq!(route(&flight).obs, None);
+    let obs_slot = flight
+        .deck
+        .flight_display()
+        .unwrap()
+        .unit
+        .shown()
+        .softkeys
+        .iter()
+        .position(|key| key.is_some_and(|key| key.label == "OBS"))
+        .map(|index| u8::try_from(index).unwrap().wrapping_add(1))
+        .expect("OBS softkey missing");
+    flight.work_on(Display::Flight, &[Act::Softkey(obs_slot)]);
+    let initial = route(&flight).obs.expect("OBS line missing");
+    let Line::Straight([back, ahead]) = initial else {
+        panic!("expected straight OBS line");
+    };
+    assert!(back.place().distance_nm(ahead.place()) > 390.0);
+    flight.work_on(Display::Flight, &[Act::SelectedCourse(15)]);
+    let turned = route(&flight).obs.expect("turned OBS line missing");
+    assert_ne!(turned, initial);
+    flight.work_on(Display::Flight, &[Act::Softkey(obs_slot)]);
+    assert_eq!(route(&flight).obs, None);
+}

@@ -323,7 +323,7 @@ fn the_key_for_the_detail_takes_from_both_maps() {
 
 /// The softkey goes from none to both, to the low ones, to the high ones and back, and says so.
 ///
-/// [2: MAP-193] [2: MAP-269]
+/// [2: MAP-193] [2: MAP-269] [2: SYS-232]
 #[test]
 fn the_softkey_goes_through_the_airways() {
     let (mut flight, region) = (flight(), region());

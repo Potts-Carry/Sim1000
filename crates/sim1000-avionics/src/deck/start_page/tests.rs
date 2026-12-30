@@ -162,7 +162,7 @@ fn says(words: &str) -> (String, bool) {
     (words.into(), false)
 }
 
-/// [2: DBM-053]
+/// [2: DBM-053] [2: SYS-071]
 #[test]
 fn it_stays_until_the_crew_has_read_it() {
     for key in [Act::Enter, Act::Softkey(12)] {

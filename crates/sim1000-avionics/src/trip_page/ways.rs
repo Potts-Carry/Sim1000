@@ -11,10 +11,11 @@ use crate::flight_plan::{FlightPlan, Variation};
 use crate::plan_list;
 use crate::stored_plans::{PLANS, StoredPlans};
 
-/// A way with the names of its ends.
+/// A way with the names and coordinates of its ends.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct Named {
     pub(super) ends: [End; 2],
+    pub(super) ends_at: [Option<LatLon>; 2],
     pub(super) way: Way,
 }
 
@@ -48,6 +49,7 @@ pub(super) fn of_stored<const LEGS: usize>(
     if begins.is_none() || ends.is_none() || first == last {
         return Named {
             ends: [end(begins), End::Unknown],
+            ends_at: [begins.and_then(PlanLeg::known_end), None],
             way: Way::default(),
         };
     }
@@ -58,6 +60,10 @@ pub(super) fn of_stored<const LEGS: usize>(
     };
     Named {
         ends: [end(begins), end(ends)],
+        ends_at: [
+            begins.and_then(PlanLeg::known_end),
+            ends.and_then(PlanLeg::known_end),
+        ],
         way: Way {
             nm: along(first, last),
             before_nm: along(0, first),
@@ -80,6 +86,7 @@ pub(super) fn of_active(
     let here = Here { at: here };
     let named = |to: End, way: Way| Named {
         ends: [End::Here, to],
+        ends_at: [here.at, way.to],
         way,
     };
     let (place, nm) = match legs {

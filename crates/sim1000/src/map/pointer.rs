@@ -3,8 +3,6 @@
 //! The pointer of the crew on a map, the waypoint at which it points, and the box that tells of the place.
 //!
 //! Sizes and colours are derived: measured in 02177-03b#fig-5-10, 02177-03b#fig-5-11 and 02177-03b#fig-5-12.
-//!
-//! Not here yet: how high the ground is there. Lines stand in its place.
 
 use sim_glass::{Align, Canvas, FaceId, Point, Rect, Rgba8, Text, pt};
 use sim1000_avionics::map::{Line, Map, Mark, Pointed, Spot};
@@ -145,7 +143,14 @@ fn tell(canvas: &mut Canvas<'_>, field: &Field, pointed: &Pointed) {
         (unit, direction::letter(pointed.north)),
     ];
     canvas.runs(at(ENDS[1], LINES[0]), Align::Right, &bearing);
-    let height = [(sized(FIGURE), NO_HEIGHT), (sized(UNIT), "FT")];
+    let elev = pointed
+        .elev_ft
+        .filter(|ft| ft.is_finite())
+        .map(|ft| format!("{}", ft.round() as i64));
+    let height = [
+        (sized(FIGURE), elev.as_deref().unwrap_or(NO_HEIGHT)),
+        (sized(UNIT), "FT"),
+    ];
     canvas.runs(at(ENDS[0], LINES[1]), Align::Right, &height);
     let room = (ENDS[2] - ENDS[1] - 5.0) * size;
     let smaller = (room / place::width(canvas, sized(FIGURE), pointed.format)).min(1.0);

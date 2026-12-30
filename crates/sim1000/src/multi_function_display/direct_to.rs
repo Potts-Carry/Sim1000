@@ -4,11 +4,11 @@
 //!
 //! Its places and sizes are derived: measured in 02177-03b#fig-5-38, made larger until the window has the width
 //! of the one in which a waypoint is entered.
-//!
-//! Not here yet: the map around the waypoint, whose box is empty.
 
+use avionics_base::earth::LatLon;
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::direct_to::{DirectWindow, Over};
+use sim1000_avionics::map::Layers;
 use sim1000_avionics::plan_work::PlanWindow;
 use sim1000_avionics::setup::Units;
 
@@ -18,7 +18,7 @@ use super::waypoint_window::{self, ASKED, BOX, WINDOW};
 use crate::colours::{CYAN, WHITE};
 use crate::direct_to::{self, Places, TITLE};
 use crate::entry::LARGE_ROOM;
-use crate::{plan_window, submenu};
+use crate::{map, plan_window, submenu};
 
 const LEFT: f32 = WINDOW.x + 23.5;
 const SMALL: Text = Text::new(FaceId::Regular, 12.0, WHITE);
@@ -84,7 +84,13 @@ pub(super) fn field(window: &DirectWindow) -> Rect {
 }
 
 /// Draws the window over the page, or what stands over it.
-pub(super) fn draw(canvas: &mut Canvas<'_>, window: &DirectWindow, units: Units) {
+pub(super) fn draw(
+    canvas: &mut Canvas<'_>,
+    window: &DirectWindow,
+    units: Units,
+    layers: &Layers,
+    ownship: Option<LatLon>,
+) {
     if let Some(open) = &window.menu {
         menu::draw(canvas, open);
         return;
@@ -103,6 +109,9 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &DirectWindow, units: Units)
     for (name, whole) in BOXES {
         named_box::draw_in(canvas, &look, name, NAME, whole);
     }
+    let map_box = BOXES[2].1;
+    let waypoint = window.found.as_ref().map(|found| &found.waypoint);
+    map::mini::draw_waypoint(canvas, map_box, waypoint, ownship, layers);
     direct_to::draw(canvas, &PLACES, window, units.north);
     if let Some(found) = &window.found {
         let [left, wide] = REGION;

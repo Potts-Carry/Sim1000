@@ -6,9 +6,8 @@
 //! the map of the flight display, whichever screen shows that: 02177-03b#s5-2-decluttering-the-pfd-map. The
 //! direction at the top the crew sets once for both. Whoever draws a map works out from this where a place of the
 //! earth lies on it, for the symbols and for the ground beneath them alike.
-//!
-//! Not here yet: airspaces.
 
+mod airspaces;
 mod auto_zoom;
 mod extensions;
 mod few;
@@ -37,6 +36,7 @@ use crate::traffic::{TrafficBadge, TrafficView};
 use crate::unit::nose;
 use crate::weather::WeatherBadge;
 
+pub use airspaces::{AirspaceRing, Airspaces, class_is_shown, shows_airspaces};
 pub use auto_zoom::{AutoZoomSetup, ZoomedDisplays};
 use auto_zoom::{Flown, Zoom};
 pub use extensions::Extensions;
@@ -173,6 +173,10 @@ pub struct Layers {
     pub marks: Marks,
     /// What there is in the region of the map of the flight display.
     pub on_flight: Marks,
+    /// Airspace boundaries in the region of the pages map.
+    pub airspaces: Airspaces,
+    /// Airspace boundaries in the region of the flight display inset map.
+    pub airspaces_on_flight: Airspaces,
     /// Assessed traffic tracks for the traffic page and overlays.
     pub traffic: TrafficView,
     /// Resident local terrain elevation grid for SVT relief and `Terrain-SVS`.
@@ -190,6 +194,8 @@ impl Layers {
         preview: Preview::NONE,
         marks: Marks::NONE,
         on_flight: Marks::NONE,
+        airspaces: Airspaces::NONE,
+        airspaces_on_flight: Airspaces::NONE,
         traffic: TrafficView::EMPTY,
         terrain: TerrainGrid::EMPTY,
         extensions: Extensions::NONE,
@@ -202,6 +208,8 @@ impl Layers {
         self.preview.clear();
         self.marks.clear();
         self.on_flight.clear();
+        self.airspaces.clear();
+        self.airspaces_on_flight.clear();
         self.traffic.clear();
         self.terrain.clear();
         self.extensions.clear();
@@ -244,6 +252,8 @@ impl Layers {
         );
         let may_ask = !self.has_asked;
         self.has_asked |= self.marks.follow(view, symbols, within, may_ask);
+        let may_ask = !self.has_asked;
+        self.has_asked |= self.airspaces.follow(view, given.database, may_ask);
     }
 
     /// Samples the local terrain grid around `at` when the dedicated `Terrain-SVS` page is open.
@@ -269,6 +279,11 @@ impl Layers {
         let within = (given.database, &counted.points);
         let may_ask = !self.has_asked;
         self.has_asked |= self.on_flight.follow(view, &symbols, within, may_ask);
+        let may_ask = !self.has_asked;
+        let air_view = view.filter(|_| map.is_some_and(|map| map.room != Room::Compass));
+        self.has_asked |= self
+            .airspaces_on_flight
+            .follow(air_view, given.database, may_ask);
     }
 }
 

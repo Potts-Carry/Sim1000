@@ -25,6 +25,9 @@ pub struct Spot {
 }
 
 impl Spot {
+    /// Zeroed coordinate for fixed-size buffer initialization.
+    pub(super) const EMPTY: Self = Self { north: 0, east: 0 };
+
     /// That of a place on the earth. A longitude beyond the date line is that on its other side.
     #[must_use]
     pub fn of(at: LatLon) -> Self {

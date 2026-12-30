@@ -12,9 +12,11 @@ use super::way_down::overlap;
 use crate::colours::{BLACK, MAGENTA, WHITE};
 use crate::procedure_loading;
 
-/// The width of the leg that is flown and of those ahead, of the others, and of a corner that is cut.
+/// The width of the leg that is flown and of those ahead, of the others, of the extended OBS course, and of a corner
+/// that is cut.
 const THICK: f32 = 5.0;
 const THIN: f32 = 3.0;
+const OBS_LINE: f32 = 2.0;
 const CORNER: f32 = 1.5;
 /// Of a leg that is flown already or lies in another phase.
 const GREYER: Rgba8 = Rgba8::rgb(200, 200, 200);
@@ -52,6 +54,10 @@ const FRAME: f32 = 1.5;
 /// of its own.
 pub(super) fn things<'a>(view: &View, route: &'a Route, map: &Map) -> Vec<Thing<'a>> {
     let mut things = Vec::new();
+    if let Some(obs) = &route.obs {
+        let chains = view.chains(obs).into_iter();
+        things.extend(chains.map(|chain| Thing::Leg(chain, OBS_LINE, MAGENTA)));
+    }
     for stands in [Stands::Apart, Stands::Ahead, Stands::Active] {
         let its = route.pieces.iter().filter(|piece| piece.stands == stands);
         its.for_each(|piece| way(&mut things, view, piece));

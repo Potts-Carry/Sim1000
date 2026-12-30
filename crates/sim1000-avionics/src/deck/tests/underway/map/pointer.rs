@@ -47,7 +47,7 @@ fn assert_off(at: LatLon, [east, north]: [f64; 2]) {
 /// The pointer comes on the display whose joystick is pushed, in the middle of the map, and flashes. It is not there on
 /// the other display.
 ///
-/// [2: MAP-099]
+/// [2: MAP-099] [2: SYS-026]
 #[test]
 fn a_push_brings_a_pointer_that_flashes() {
     for on in Display::ALL {
@@ -292,4 +292,51 @@ fn the_map_chooses_no_range_while_the_pointer_is_out() {
         flight.step();
         assert_eq!(ranges(&flight), (10.0, 10.0));
     }
+}
+
+/// The pointer reports resident terrain elevation in feet when available, and refreshes when moved.
+///
+/// [2: MAP-101]
+#[test]
+fn the_pointer_reads_terrain_elevation_under_it() {
+    use avionics_base::navdata::{NavDb, NavDbError};
+    struct Hills;
+    impl NavDb for Hills {
+        fn terrain_ft(&self, at: LatLon) -> Result<Option<f64>, NavDbError> {
+            let feet = if at.lon_deg > 0.01 { 2_400.0 } else { 1_254.6 };
+            Ok(Some(feet))
+        }
+    }
+    let step = |flight: &mut Flight, db: &dyn NavDb, acts: &[Act]| {
+        flight.now = flight.now.after(STEP);
+        let hands: Vec<_> = acts
+            .iter()
+            .map(|act| Hand {
+                on: Display::MultiFunction,
+                act: *act,
+            })
+            .collect();
+        let (now, deck, last) = (flight.now, &mut flight.deck, flight.events.last());
+        let lent = lent(&mut flight.stored, &mut flight.layers);
+        flight.says.hand(flight.at, now, |readings| {
+            let handed = HandedOver::new(last, readings);
+            deck.step_with(now, handed, &hands, db, lent).unwrap();
+        });
+    };
+    let mut flight = with_both(&[]);
+    step(&mut flight, &Hills, &[Act::PushStick]);
+    assert_eq!(
+        pointed(&flight, Display::MultiFunction).unwrap().elev_ft,
+        Some(1_254.6)
+    );
+    step(&mut flight, &Hills, &taps(RIGHT, 20));
+    assert_eq!(
+        pointed(&flight, Display::MultiFunction).unwrap().elev_ft,
+        Some(2_400.0)
+    );
+    step(&mut flight, &EmptyNavDb, &taps(RIGHT, 10));
+    assert_eq!(
+        pointed(&flight, Display::MultiFunction).unwrap().elev_ft,
+        None
+    );
 }
