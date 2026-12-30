@@ -26,6 +26,7 @@ avionics-terrain = { git = "https://github.com/luofang34/avionics-core", rev = "
 avionics-traffic = { git = "https://github.com/luofang34/avionics-core", rev = "8cf13c1add4cc64f25504d820b88f478e86e905a" }
 avionics-simulate = { git = "https://github.com/luofang34/avionics-core", rev = "8cf13c1add4cc64f25504d820b88f478e86e905a" }
 avionics-variation = { git = "https://github.com/luofang34/avionics-core", rev = "8cf13c1add4cc64f25504d820b88f478e86e905a" }
+avionics-weather = { git = "https://github.com/luofang34/avionics-core", rev = "8cf13c1add4cc64f25504d820b88f478e86e905a" }
 avionics-xplane = { git = "https://github.com/luofang34/avionics-core", rev = "8cf13c1add4cc64f25504d820b88f478e86e905a" }
 cockpit-link = { git = "https://github.com/luofang34/avionics-core", rev = "8cf13c1add4cc64f25504d820b88f478e86e905a" }
 cockpit-screen = { git = "https://github.com/luofang34/avionics-core", rev = "8cf13c1add4cc64f25504d820b88f478e86e905a" }
@@ -75,6 +76,8 @@ opt-level = 2
 [profile.test.package.avionics-traffic]
 opt-level = 2
 [profile.test.package.avionics-variation]
+opt-level = 2
+[profile.test.package.avionics-weather]
 opt-level = 2
 [profile.test.package.avionics-xplane]
 opt-level = 2

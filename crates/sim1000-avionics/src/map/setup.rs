@@ -8,6 +8,7 @@ use super::{MapRange, Symbols};
 use crate::terrain::TerrainPrefs;
 use crate::traffic::TrafficPrefs;
 use crate::vertical_navigation::{Constraint, ConstraintKind};
+use crate::weather::WeatherPrefs;
 
 /// Which way is up on a map.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -139,6 +140,8 @@ pub struct MapSetup {
     pub traffic: TrafficPrefs,
     /// Terrain overlay and alerting preferences.
     pub terrain: TerrainPrefs,
+    /// The data-link weather overlays selected by the crew.
+    pub weather: WeatherPrefs,
 }
 
 impl Default for MapSetup {
@@ -151,6 +154,7 @@ impl Default for MapSetup {
             callouts: CalloutSetup::default(),
             traffic: TrafficPrefs::default(),
             terrain: TerrainPrefs::default(),
+            weather: WeatherPrefs::default(),
         }
     }
 }
