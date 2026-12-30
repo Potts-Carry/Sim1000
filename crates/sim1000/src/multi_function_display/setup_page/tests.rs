@@ -22,6 +22,7 @@ use crate::seen::{Seen, areas, right, texts};
 mod list;
 mod profiles;
 mod second;
+mod transfer;
 
 fn page() -> SetupPage {
     SetupPage {

@@ -373,6 +373,7 @@ impl Set {
                 layers: Some(&mut self.layers),
                 almanac: Some(almanac::foresee),
                 traffic: None,
+                profile_card: None,
             };
             let database = self.shared.kept.database.get();
             let step = self.deck.step_with(now, handed, &hands, database, lent);

@@ -9,7 +9,7 @@ use sim1000_avionics::deck::Almanac;
 use sim1000_avionics::faults::Faults;
 use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::setup::Setup;
-use sim1000_avionics::setup::profiles::CrewProfiles;
+use sim1000_avionics::setup::profiles::{CrewProfiles, ProfileCard};
 use sim1000_avionics::stored_plans::StoredPlans;
 use sim1000_avionics::user_points::UserPoints;
 
@@ -57,6 +57,13 @@ impl<O: Observation> Beside<O> {
     #[must_use]
     pub fn with_crew_profiles(mut self, profiles: &CrewProfiles) -> Self {
         self.deck.take_crew_profiles(profiles);
+        self
+    }
+
+    /// The same with this card for importing and exporting crew profiles.
+    #[must_use]
+    pub fn with_profile_card(mut self, card: Option<Box<dyn ProfileCard + Send>>) -> Self {
+        self.profile_card = card;
         self
     }
 

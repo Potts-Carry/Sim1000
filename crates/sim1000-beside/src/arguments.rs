@@ -62,7 +62,8 @@ sim1000 [--xplane 127.0.0.1:49000 | --demo] [--cockpit 127.0.0.1:48100]
                   `what | response`. Without it there is an example, which is not for flight
   --flight-log    this folder, which has to be there already, is the card that the data of the flight is written
                   to: a new file each time the display on the right gets power, with a line for each second, for
-                  a program for tables. Without it there is no card
+                  a program for tables, and its `profiles` subfolder holds imported and exported crew profiles.
+                  Without it there is no card
   --fault         for training: a unit reports the fault whose message has this head, such as \"COM1 SERVICE\".
                   Several faults can have the same head, and the option can be given several times
 

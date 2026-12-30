@@ -26,6 +26,7 @@ panel-link = { path = "../panel-link" }
 panel-serial = { path = "../panel-serial" }
 pollster = "0.4"
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 sim-glass = { workspace = true }
 sim-glass-screen = { workspace = true }
 sim-glass-view = { workspace = true }

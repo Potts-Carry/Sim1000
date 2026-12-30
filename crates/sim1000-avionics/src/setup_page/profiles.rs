@@ -6,10 +6,11 @@
 //! The guide has the lines of the windows and their order. How the cursor goes through them is assumed to be as on
 //! the page: a ring that chooses or enters something does it until the crew confirms it, and only then is it taken.
 
+use super::transfer::TransferWindow;
 use super::{Field, Settings};
 use crate::plan_comment::CommentEntry;
 use crate::setup::profiles::{
-    Basis, CrewProfiles, FACTORY_NAME, LETTERS, MOST, Profile, ProfileName,
+    Basis, CrewProfiles, FACTORY_NAME, LETTERS, MOST, Profile, ProfileCard, ProfileName,
 };
 
 /// How many names a list has at a time. Basis: assumed.
@@ -359,6 +360,8 @@ pub struct ProfileBox {
     pub list: Option<ProfileList>,
     /// The window over the page.
     pub window: Option<ProfileWindow>,
+    /// The importing or exporting window over the page.
+    pub transfer: Option<TransferWindow>,
 }
 
 impl ProfileBox {
@@ -366,16 +369,22 @@ impl ProfileBox {
         profiles: &CrewProfiles,
         chosen: Option<usize>,
         window: Option<&Window>,
+        transfer: Option<&super::transfer::Transfer>,
+        card: Option<&dyn ProfileCard>,
     ) -> Self {
         let its = chosen.map_or(profiles.active(), listed);
         let name = |place| profiles.name(listed(place));
         let count = profiles.len().saturating_add(1);
         let on_page = chosen.map(|chosen| ProfileList::of(chosen, count, name));
+        let list = on_page
+            .or_else(|| window.and_then(|window| window.list(profiles)))
+            .or_else(|| transfer.and_then(|transfer| transfer.list(profiles, card)));
         Self {
             name: ProfileName::new(profiles.name(its)).unwrap_or_default(),
             made: profiles.len(),
-            list: on_page.or_else(|| window.and_then(|window| window.list(profiles))),
+            list,
             window: window.map(|window| window.shown(profiles)),
+            transfer: transfer.map(|transfer| transfer.shown(profiles, card)),
         }
     }
 }

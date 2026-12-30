@@ -13,6 +13,7 @@ mod north;
 mod profiles;
 mod second;
 mod time;
+mod transfer;
 mod transition;
 
 /// The softkeys of the pages, by their slots.
