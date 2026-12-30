@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{MapRange, Symbols};
+use crate::traffic::TrafficPrefs;
 use crate::vertical_navigation::{Constraint, ConstraintKind};
 
 /// Which way is up on a map.
@@ -133,6 +134,8 @@ pub struct MapSetup {
     pub symbols: Symbols,
     /// The altitudes beside the points of the flight plan.
     pub callouts: CalloutSetup,
+    /// Traffic overlay and display preferences.
+    pub traffic: TrafficPrefs,
 }
 
 impl Default for MapSetup {
@@ -143,6 +146,7 @@ impl Default for MapSetup {
             missed_approach: true,
             symbols: Symbols::default(),
             callouts: CalloutSetup::default(),
+            traffic: TrafficPrefs::default(),
         }
     }
 }

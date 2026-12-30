@@ -27,6 +27,7 @@ use crate::dead_reckoning::Placed;
 use crate::deck::Given;
 use crate::engine_strip::Counted;
 use crate::softkeys::levels::Row;
+use crate::traffic::{TrafficBadge, TrafficView};
 use crate::unit::nose;
 
 pub use few::{Few, ShortName, Spot, is_on_maps};
@@ -142,7 +143,7 @@ impl MapChoice {
 }
 
 /// What lies on the maps, once for all displays of a deck, whose host [lends](crate::deck::Lent) it.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Layers {
     /// The flight plan.
     pub route: Route,
@@ -152,6 +153,8 @@ pub struct Layers {
     pub marks: Marks,
     /// What there is in the region of the map of the flight display.
     pub on_flight: Marks,
+    /// Assessed traffic tracks for the traffic page and overlays.
+    pub traffic: TrafficView,
     /// The database was asked in this step, which is once at most for all maps together.
     pub has_asked: bool,
 }
@@ -163,6 +166,7 @@ impl Layers {
         preview: Preview::NONE,
         marks: Marks::NONE,
         on_flight: Marks::NONE,
+        traffic: TrafficView::EMPTY,
         has_asked: false,
     };
 
@@ -172,6 +176,7 @@ impl Layers {
         self.preview.clear();
         self.marks.clear();
         self.on_flight.clear();
+        self.traffic.clear();
         self.has_asked = false;
     }
 
@@ -179,6 +184,7 @@ impl Layers {
     pub(crate) fn follow(&mut self, now: Time, counted: &Counted) {
         let shows_missed = counted.setup.map.missed_approach;
         self.route.follow(now, counted, shows_missed);
+        self.traffic = counted.traffic.snapshot(counted.setup.map.traffic, true);
         self.has_asked = false;
     }
 
@@ -252,6 +258,10 @@ pub struct Map {
     pub east_deg: Option<f64>,
     /// The crew looks at the legs of the flight plan.
     pub is_reviewed: bool,
+    /// Whether this map is the dedicated traffic display (heading up, no nav symbols).
+    pub is_traffic: bool,
+    /// Traffic status badge when traffic is shown on this map (dedicated page or overlay).
+    pub traffic: Option<TrafficBadge>,
 }
 
 impl Map {
@@ -290,7 +300,27 @@ impl Map {
             nose_deg,
             east_deg: ground.east.valid().map(|east| east.0),
             is_reviewed: false,
+            is_traffic: false,
+            traffic: None,
         }
+    }
+
+    /// Marks this map as the dedicated heading-up traffic display.
+    pub(crate) const fn as_traffic(mut self, badge: TrafficBadge) -> Self {
+        self.is_traffic = true;
+        self.orientation = Orientation::Heading;
+        self.up_deg = match self.nose_deg {
+            Some(deg) => deg,
+            None => self.up_deg,
+        };
+        self.traffic = Some(badge);
+        self
+    }
+
+    /// Attaches traffic overlay status to this navigation map when enabled.
+    pub(crate) const fn with_traffic(mut self, badge: Option<TrafficBadge>) -> Self {
+        self.traffic = badge;
+        self
     }
 
     /// The same while the crew looks at the legs of the flight plan, if `is_so`.

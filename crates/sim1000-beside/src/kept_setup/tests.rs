@@ -40,6 +40,18 @@ const ALL_AIRSPACES: AirspaceAlerts = AirspaceAlerts {
     other: true,
 };
 
+const OTHER_AUDIO: Audio = Audio {
+    voice: Voice::Male,
+    pilot: Headset {
+        is_spatial: true,
+        is_swapped: false,
+    },
+    copilot: Headset {
+        is_spatial: false,
+        is_swapped: true,
+    },
+};
+
 /// Each part otherwise than on a new display, and each number as far as the page lets it go.
 fn all_else() -> Setup {
     Setup {
@@ -78,17 +90,7 @@ fn all_else() -> Setup {
             changes_at_once: true,
             seconds: 10,
         },
-        audio: Audio {
-            voice: Voice::Male,
-            pilot: Headset {
-                is_spatial: true,
-                is_swapped: false,
-            },
-            copilot: Headset {
-                is_spatial: false,
-                is_swapped: true,
-            },
-        },
+        audio: OTHER_AUDIO,
         near_airports: NearAirports {
             surface: WantedSurface::WaterOnly,
             runway_ft: 25_000,
@@ -104,6 +106,7 @@ fn all_else() -> Setup {
                 ..Symbols::default()
             },
             orientation: Orientation::Heading,
+            traffic: Default::default(),
             north_up_above: NorthUpAbove {
                 is_on: true,
                 range: MapRange::SMALLEST,

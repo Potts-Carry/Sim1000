@@ -36,6 +36,7 @@ use crate::submenu::Recent;
 use crate::system_messages::SystemMessages;
 use crate::system_messages::causes::Flown;
 use crate::totalizer::Totalizer;
+use crate::traffic::TrafficSystem;
 use crate::transponder;
 use crate::turn_ahead;
 use crate::unit::{has_broken, told};
@@ -144,6 +145,8 @@ pub struct Counted {
     pub(crate) maps: Maps,
     /// How what the autopilot keeps the aircraft away from its limits with stands.
     pub(crate) protections: Protections,
+    /// Traffic advisory tracker and display controls.
+    pub(crate) traffic: TrafficSystem,
 }
 
 impl Counted {
@@ -185,6 +188,8 @@ impl Counted {
 }
 
 impl Default for Counted {
+    // Inline so `Deck::default` writes the large fields straight into the caller's slot instead of a stack temp.
+    #[inline]
     fn default() -> Self {
         Self {
             in_service: Duration::ZERO,
@@ -196,7 +201,7 @@ impl Default for Counted {
             augmentation: Augmentation::default(),
             profiles: CrewProfiles::default(),
             plan: FlightPlan::NONE,
-            airspaces: Airspaces::default(),
+            airspaces: Airspaces::NONE,
             vertical: VerticalNavigation::default(),
             can_store: false,
             crew: Watched::default(),
@@ -207,6 +212,7 @@ impl Default for Counted {
             height_unit: HeightUnit::default(),
             maps: Maps::default(),
             protections: Protections::default(),
+            traffic: TrafficSystem::NONE,
         }
     }
 }

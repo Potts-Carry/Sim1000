@@ -22,6 +22,8 @@ use crate::{nearest_page, waypoint_page};
 pub(super) const SETTINGS: &str = "Map Settings";
 /// The page that is all map.
 const NAVIGATION_MAP: &str = "Navigation Map";
+/// The page that shows surrounding traffic heading up.
+const TRAFFIC_MAP: &str = "Traffic Map";
 
 impl MultiFunctionUnit {
     /// How much of the page is a map. None: nothing.
@@ -38,7 +40,7 @@ impl MultiFunctionUnit {
         } else if page == CATALOGUE || page == ACTIVE_PLAN && !self.view.is_wide {
             Some(Room::BesidePlan)
         } else {
-            (page == NAVIGATION_MAP).then_some(Room::Whole)
+            (page == NAVIGATION_MAP || page == TRAFFIC_MAP).then_some(Room::Whole)
         }
     }
 
@@ -92,7 +94,14 @@ impl MultiFunctionUnit {
             let subject = self.subject(given, counted, &mut lent);
             let of = (counted.maps.pages, room, subject);
             let is_reviewed = self.plan.leg(counted.plan.navigation()).is_some();
+            let prefs = counted.setup.map.traffic;
+            let badge = counted.traffic.badge(prefs);
             let map = Map::of(of, given.now, given.readings, counted).reviewed(is_reviewed);
+            let map = if self.shown.page == TRAFFIC_MAP {
+                map.as_traffic(badge)
+            } else {
+                map.with_traffic(prefs.overlay_on.then_some(badge))
+            };
             if let Some(layers) = lent.layers {
                 layers.look(given, map.middle(), counted);
             }

@@ -3,8 +3,7 @@
 //! What this flight deck adds to the shared avionics core: installation values, words, softkeys,
 //! page groups and the state of its displays.
 //!
-//! Pure logic. It knows no simulator, screen, file, network or clock, allocates nothing, and every
-//! loop in it has a limit. Time comes in from the caller, so equal inputs give equal outputs.
+//! Pure logic. No simulator, screen, file, network or clock; no allocator; bounded loops.
 #![no_std]
 
 pub mod airspeed_ranges;
@@ -83,6 +82,7 @@ pub mod system_page;
 pub mod temperature_compensation;
 pub mod temperatures;
 pub mod totalizer;
+pub mod traffic;
 mod transition_alert;
 pub mod transponder;
 pub mod trip_page;

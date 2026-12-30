@@ -125,7 +125,7 @@ impl<O: Observation> Beside<O> {
     /// The same in an aircraft whose engine has been in service for so long.
     #[must_use]
     pub fn with_engine(in_service: Duration) -> Self {
-        let mut deck = Box::<Deck>::default();
+        let mut deck = Box::new(Deck::default());
         deck.set_engine_in_service(in_service);
         deck.set_variation(variation());
         Self {
@@ -137,7 +137,7 @@ impl<O: Observation> Beside<O> {
             has_card: false,
             almanac: None,
             logged: Waiting::default(),
-            layers: Box::default(),
+            layers: Box::new(Layers::NONE),
             events: Events::new(),
             pacer: Pacer::new(0),
             is_aboard: false,
@@ -383,6 +383,7 @@ impl<O: Observation> Beside<O> {
                 dimmer: None,
                 layers: Some(&mut self.layers),
                 almanac: self.almanac,
+                traffic: None,
             };
             let database = self.database.get();
             let step = self.deck.step_with(now, handed, &all, database, lent);

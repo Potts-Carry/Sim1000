@@ -131,12 +131,18 @@ pub(crate) struct Heights {
 }
 
 /// The airspaces that the deck remembers for both displays.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Airspaces {
     all: [Option<NearAirspace>; MOST],
     asked: Option<Asked>,
     comes: [bool; 4],
     is_reckoned: bool,
+}
+
+impl Default for Airspaces {
+    fn default() -> Self {
+        Self::NONE
+    }
 }
 
 /// What was asked last, and what came of it.
@@ -151,6 +157,14 @@ struct Asked {
 }
 
 impl Airspaces {
+    /// Without any airspace. As a constant it is written where it is to lie.
+    pub(crate) const NONE: Self = Self {
+        all: [None; MOST],
+        asked: None,
+        comes: [false; 4],
+        is_reckoned: false,
+    };
+
     /// Goes on with the aircraft there and as high as that. Without a place there is no airspace.
     pub(crate) fn follow(
         &mut self,

@@ -171,7 +171,7 @@ impl Lasting {
 
     /// A new deck that goes on with it.
     fn deck(&self) -> Box<Deck> {
-        let mut deck = Box::<Deck>::default();
+        let mut deck = Box::new(Deck::default());
         deck.set_engine_in_service(self.in_service.get());
         deck.set_variation(variation());
         let setup = self.setup.get();
@@ -211,7 +211,7 @@ impl Lasting {
 
 impl Clone for Set {
     fn clone(&self) -> Self {
-        let mut deck = Box::<Deck>::default();
+        let mut deck = Box::new(Deck::default());
         deck.copy_from(&self.deck);
         Self {
             deck,
@@ -240,7 +240,7 @@ impl Set {
         let greatest_push = sim1000_cockpit::install_autopilot(&mut deck);
         Self {
             deck,
-            layers: Box::default(),
+            layers: Box::new(Layers::NONE),
             sensors,
             controls: Hands::new(&[], &[]),
             electrics: ElectricSignals::new(&[]),
@@ -372,6 +372,7 @@ impl Set {
                 dimmer: self.dimmer,
                 layers: Some(&mut self.layers),
                 almanac: Some(almanac::foresee),
+                traffic: None,
             };
             let database = self.shared.kept.database.get();
             let step = self.deck.step_with(now, handed, &hands, database, lent);

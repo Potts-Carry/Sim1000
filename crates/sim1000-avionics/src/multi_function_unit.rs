@@ -317,6 +317,13 @@ impl MultiFunctionUnit {
         self.label_option(counted);
         let setup = &counted.setup.map;
         counted.maps.pages.name_key(&mut self.shown.softkeys, setup);
+        for key in self.shown.softkeys.iter_mut().flatten() {
+            if key.label == crate::traffic::ALT_MODE_KEY {
+                key.choice = Some(crate::traffic::altitude_short(setup.traffic.altitude));
+            } else if key.label == crate::traffic::MOTION_KEY {
+                key.choice = Some(setup.traffic.vectors.label());
+            }
+        }
         went.and(names.map(|_| ()).map_err(DeckError::from))
             .and(row.map(|_| ()).map_err(DeckError::from))
     }

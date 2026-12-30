@@ -283,5 +283,6 @@ impl Counted {
         self.maps = Maps::default();
         self.setup.qfe = crate::setup::Qfe::NONE;
         self.augmentation = Augmentation::default();
+        self.traffic.new_flight();
     }
 }

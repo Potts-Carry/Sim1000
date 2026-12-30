@@ -27,10 +27,12 @@ use crate::reach;
 use crate::reversion::{Health, Reversion};
 use crate::softkeys::{Display, SoftkeysError};
 use crate::system_messages::SystemMessages;
+use crate::traffic::Call;
 use crate::tuning::Tuning;
 use crate::unit::{Act, FlightUnit};
 use crate::user_points::UserPoints;
 use crate::vertical_navigation::VerticalNumbersError;
+use crate::voices::Saying;
 use crate::waypoint::Index;
 use place::Place;
 
@@ -105,11 +107,12 @@ pub enum DeckError {
 }
 
 /// The units. A copy goes on as the original does, so a host that takes a flight back keeps copies. The
-/// flight plan and the waypoints of the crew make it large, some 330 kilobytes: keep it behind a pointer.
+/// flight plan and the waypoints of the crew make it large, some 370 kilobytes: keep it behind a pointer.
 /// Handed on by value it goes over the stack, so it is made there once, and all else is written where it
 /// lies: see [`copy_from`](Self::copy_from).
-#[derive(Debug, PartialEq, Default)]
+#[derive(Debug, PartialEq)]
 pub struct Deck {
+    counted: Counted,
     clock: Clock,
     gate: Gate,
     flight: Place<FlightUnit>,
@@ -121,9 +124,27 @@ pub struct Deck {
     paused: bool,
     /// What sounds once has not been told since the last step, and nothing has come between.
     is_fresh: bool,
-    counted: Counted,
     /// The last step on this clock.
     last: Option<Time>,
+}
+
+impl Default for Deck {
+    fn default() -> Self {
+        Self {
+            counted: Counted::default(),
+            clock: Clock::default(),
+            gate: Gate::default(),
+            flight: Place::default(),
+            multi_function: Place::default(),
+            reversion: Reversion::default(),
+            tuning: Tuning::default(),
+            audio: AudioPanel::default(),
+            coupled: Coupled::default(),
+            paused: false,
+            is_fresh: false,
+            last: None,
+        }
+    }
 }
 
 impl Place<Second> {
@@ -277,6 +298,7 @@ fn advance_systems(
     let mut went = Ok(());
     if has_power {
         went = went.and(counted.follow(tick, given, (tuning, is_in_reversion)));
+        counted.follow_traffic(given.now, given.readings, lent.traffic);
         lent.draw_maps(given, counted);
     }
     went = went.and(coupled.fly(tick, given, (counted, tuning), seen));
@@ -330,12 +352,18 @@ impl Deck {
         let chime = Chime::of(&self.counted.crew.alerts)
             .or_else(|| tests?.unit.tests_tone().then_some(Chime::Once));
         let instruments = instruments.unwrap_or_default();
+        let traffic_say = match self.counted.traffic.pending_call() {
+            Some(Call::Traffic) => Some(Saying::Traffic),
+            Some(Call::TrafficLost) => Some(Saying::TrafficNotAvailable),
+            None => None,
+        };
         Sounds {
             chime: chime.filter(is_heard),
             autopilot_tone: autopilot.autopilot_tone.filter(is_heard),
             says: autopilot
                 .says
                 .filter(|_| self.is_fresh)
+                .or(traffic_say.filter(|_| self.is_fresh))
                 .or(instruments.says),
             ..instruments
         }
@@ -370,6 +398,7 @@ impl Deck {
         self.coupled.new_flight(self.counted.instruments.source());
         self.counted.protections = self.coupled.protections();
         self.counted.transponder.new_flight();
+        self.counted.traffic.new_flight();
         self.counted.crew = Watched::default();
         self.counted.instruments.new_flight();
         let instruments = self.counted.instruments;
@@ -410,6 +439,7 @@ impl Deck {
             self.last = None;
             self.counted.plan.hear_clock_set();
             self.counted.instruments.hear_clock_set();
+            self.counted.traffic.hear_clock_set();
         }
         Ok(())
     }
