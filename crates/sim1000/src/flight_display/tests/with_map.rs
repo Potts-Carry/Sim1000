@@ -82,28 +82,39 @@ fn an_inset_lies_over_the_instruments() {
     }
 }
 
-/// The window that is open in the corner lies over the map there, and at the other side beside it. So does the time
-/// that runs in the corner while no window is open.
+/// The window that is open in the corner stands there in the place of the map, and at the other side beside it. The
+/// time that runs in the corner while no window is open lies over the map.
 ///
 /// [2: MAP-284]
 #[test]
-fn a_window_lies_over_the_map_in_its_corner() {
+fn a_window_stands_in_the_place_of_the_map_in_its_corner() {
     let window = Some(Window::References(ReferencesWindow {
         field: Field::Time,
         entry: None,
         menu: None,
     }));
-    for (room, window, title) in [
-        (Room::Inset, window, "References"),
-        (Room::InsetAtRight, window, "References"),
-        (Room::Inset, None, "TMR"),
-        (Room::InsetAtRight, None, "TMR"),
+    for (room, is_there, window, title) in [
+        (Room::Inset, true, window, "References"),
+        (Room::InsetAtRight, false, window, "References"),
+        (Room::Inset, true, None, "TMR"),
+        (Room::InsetAtRight, true, None, "TMR"),
     ] {
         let shown = FlightDisplay {
             window,
             ..with(Some(room), HERE)
         };
         let [lower, upper] = sheets(&shown);
+        let is_title = |one: &Seen| matches!(&one.shape, Shape::Text(word, ..) if word == title);
+        if !is_there {
+            // It is as without a map, which asks for no ground then.
+            let mut without = shown;
+            without.over_ground.map = None;
+            assert_eq!(upper, Sheet::default());
+            assert_eq!(lower, sheets(&without)[0]);
+            let mut words = lower.scenes.iter().flat_map(read);
+            assert!(words.any(|one| is_title(&one)));
+            continue;
+        }
         let ring = read(&upper.scenes[0])
             .into_iter()
             .find_map(|one| match one.shape {
@@ -119,7 +130,6 @@ fn a_window_lies_over_the_map_in_its_corner() {
                 [120.0, 596.75]
             })
         );
-        let is_title = |one: &Seen| matches!(&one.shape, Shape::Text(word, ..) if word == title);
         let over = upper.scenes.last().unwrap();
         assert_eq!(lower.scenes.contains(over), is_right);
         assert_eq!(read(over).iter().any(is_title), is_right);

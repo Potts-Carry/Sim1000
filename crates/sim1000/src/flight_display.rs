@@ -102,6 +102,8 @@ impl FlightFace {
                 let its = map::Field::of(map.room).scenes(&mut self.buffers, map, layers)?;
                 scenes.splice(CARD..CARD, its);
             }
+            // The window that is open fills this corner, and words of a map could be read through it.
+            Some(map) if map.room == Room::InsetAtRight && shown.window.is_some() => {}
             Some(map) => {
                 let window = map::Field::of(map.room).window;
                 // It is dark where nobody draws the ground, and not the sky.
@@ -119,8 +121,8 @@ impl FlightFace {
         Ok(frame)
     }
 
-    /// The `map` in its corner, over the instruments, as its ground covers what is beneath. At the right the window
-    /// that is open lies over it, and the time that runs there.
+    /// The `map` in its corner, over the instruments, as its ground covers what is beneath. At the right the time
+    /// that runs there lies over it.
     fn inset(
         &mut self,
         shown: &FlightDisplay,
