@@ -26,6 +26,7 @@ use crate::pages::{Group, Title};
 use crate::plan_list::PlanList;
 use crate::plan_view::{AroundPlan, PlanView};
 use crate::plan_work::{ACTIVE_PLAN, PlanWork};
+use crate::setup::profiles::ProfileCard;
 use crate::setup::{Intensity, PageNavigation};
 use crate::setup_page::{self, Moment, Part, Settings, SetupPage};
 use crate::softkeys::Display;
@@ -155,7 +156,7 @@ impl MultiFunctionUnit {
             went = went.and(self.work_one(act, given, counted, Lent::default()));
         }
         went = went.and(counted.read_strip(now, readings).map_err(DeckError::from));
-        self.finish_step(now, readings, counted, went)
+        self.finish_step(now, readings, counted, None, went)
     }
 
     /// Begins a step, with what the crew has `set` for the way from page to page.
@@ -195,6 +196,7 @@ impl MultiFunctionUnit {
         let now = given.now;
         let checklists = lent.checklists;
         let north = counted.setup.units.north;
+        self.setup.note_card(lent.profile_card.is_some());
         // The act before may have opened the page.
         self.waypoints
             .follow(self.shown.title, given, &counted.plan, north);
@@ -238,9 +240,11 @@ impl MultiFunctionUnit {
     ) -> Result<(), DeckError> {
         let Given { now, readings, .. } = given;
         match act {
-            Act::Softkey(slot) => self.press(slot, given, counted, lent.checklists),
+            Act::Softkey(slot) => self.press(slot, given, counted, lent),
             Act::LargeFms(clicks) => self.turn_large(clicks, given, counted),
-            Act::SmallFms(clicks) => self.turn_small(clicks, given, counted),
+            Act::SmallFms(clicks) => {
+                self.turn_small(clicks, given, counted, lent.profile_card.as_deref())
+            }
             Act::Menu => self.open_menu(now, readings, counted),
             Act::Clear => {
                 self.clear(now, counted);
@@ -255,7 +259,11 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             Act::Enter => {
-                self.enter(given, counted);
+                self.enter(
+                    given,
+                    counted,
+                    lent.profile_card.map(|card| card as &mut dyn ProfileCard),
+                );
                 self.store_plan(counted, lent.stored);
                 Ok(())
             }
@@ -286,8 +294,10 @@ impl MultiFunctionUnit {
         now: Time,
         readings: &Readings<'_>,
         counted: &mut Counted,
+        card: Option<&dyn ProfileCard>,
         mut went: Result<(), DeckError>,
     ) -> Result<(), DeckError> {
+        self.setup.note_card(card.is_some());
         went = went.and(self.go_to_map(now));
         self.shown.engine = *counted.strip.shown();
         let sources = Sources {
@@ -306,7 +316,7 @@ impl MultiFunctionUnit {
             self.user.page(&counted.points, ground, is_dark(now))
         });
         self.shown.units = counted.setup.units;
-        self.shown.setup = self.setup_page(now, readings, counted);
+        self.shown.setup = self.setup_page(now, readings, counted, card);
         let names = self.turned.map(|_| self.names()).transpose();
         self.shown.window = names.unwrap_or_default();
         let row = self.levels.row(|key| self.state(key, counted));
@@ -334,11 +344,12 @@ impl MultiFunctionUnit {
         now: Time,
         readings: &Readings<'_>,
         counted: &mut Counted,
+        card: Option<&dyn ProfileCard>,
     ) -> Option<SetupPage> {
         Part::titled(self.shown.title)?;
         let moment = Moment::of(now, readings, counted);
         let set = Settings::on(self.shown.title, counted)?;
-        Some(self.setup.page(&set, moment, is_dark(now)))
+        Some(self.setup.page(&set, moment, is_dark(now), card))
     }
 
     /// Goes to the first page of all when there is none yet.

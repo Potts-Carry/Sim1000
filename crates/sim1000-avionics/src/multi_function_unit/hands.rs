@@ -16,7 +16,8 @@ use crate::map::Detail;
 use crate::menu::Menu;
 use crate::plan_work::{ACTIVE_PLAN, PlanOption, Stops};
 use crate::setup::PageNavigation;
-use crate::setup_page::{Part, RESTORE, Settings};
+use crate::setup::profiles::ProfileCard;
+use crate::setup_page::{Part, RESTORE, Settings, TransferKind};
 use crate::stored_plans::StoredPlans;
 use crate::unit::Act;
 use crate::user_page::{here, is_on_ground};
@@ -135,6 +136,10 @@ impl MultiFunctionUnit {
         self.system.push();
         if Part::titled(self.shown.title).is_some() {
             self.setup.push();
+            if self.setup.has_transfer() {
+                self.turned = None;
+                return;
+            }
         }
         self.cursor = match self.cursor {
             None if self.shown.page == UTILITY => Some(Cursor::default()),
@@ -144,64 +149,24 @@ impl MultiFunctionUnit {
     }
 
     /// Confirms: the option that is highlighted, whose menu closes, or what is entered at the cursor.
-    pub(super) fn enter(&mut self, given: Given<'_>, counted: &mut Counted) {
-        let Given { now, readings, .. } = given;
-        let (at, on_ground) = (here(readings, now), is_on_ground(readings, now));
-        if let Some(menu) = &self.shown.menu {
-            let chosen = menu.chosen();
-            if self.shown.page == USER_POINTS {
-                let ground = (at, on_ground);
-                let offer = |label| self.user.offers(label, &counted.points, ground);
-                if let Some(offer) = chosen.and_then(offer) {
-                    self.user.take(offer, &mut Around::of(given, counted));
-                    self.user.stand(&counted.points);
-                    self.shown.menu = None;
-                }
-                return;
-            }
-            if let Some(reset) = chosen.and_then(Reset::of) {
-                counted.utility.reset(reset, now);
-                self.shown.menu = None;
-            }
-            if chosen.is_some_and(|label| {
-                self.press_vertical(label, counted)
-                    || self.press_along(label, counted.plan.navigation())
-            }) {
-                return;
-            }
-            if chosen == Some(VIEW_DESTINATION) {
-                self.waypoints
-                    .view_destination(&counted.plan, given.database);
-                self.shown.menu = None;
-            }
-            if chosen.is_some_and(|label| {
-                self.nearest.go_to(label)
-                    || self.system.work(label)
-                    || self.gps.work(label)
-                    || self.trip.work(label, &counted.plan)
-            }) {
-                self.shown.menu = None;
-            }
-            if chosen.is_some_and(|label| self.choose_of_map(label, counted)) {
-                return;
-            }
-            if chosen == Some(RESTORE) {
-                self.setup.ask();
-                self.shown.menu = None;
-            }
-            let navigation = counted.plan.navigation();
-            let spot = self.plan.spot(navigation);
-            let option = |label| PlanOption::of(label, navigation, spot);
-            if let Some(option) = chosen.and_then(option) {
-                self.plan.ask(option);
-                self.shown.menu = None;
-            }
+    pub(super) fn enter(
+        &mut self,
+        given: Given<'_>,
+        counted: &mut Counted,
+        card: Option<&mut dyn ProfileCard>,
+    ) {
+        let (at, on_ground) = (
+            here(given.readings, given.now),
+            is_on_ground(given.readings, given.now),
+        );
+        if let Some(chosen) = self.shown.menu.as_ref().map(Menu::chosen) {
+            self.enter_menu(chosen, given, counted, (at, on_ground), card.as_deref());
         } else if let Some(cursor) = &mut self.cursor {
             cursor.enter(&mut counted.utility);
         } else if self.setup.has_cursor() {
             let ends = counted.plan.field_elevations();
             if let Some(mut set) = Settings::on(self.shown.title, counted) {
-                self.setup.enter(&mut set, ends);
+                self.setup.enter(&mut set, ends, card);
             }
         } else if self.plan.is_working() {
             self.plan.enter(&mut Around::of(given, counted), at);
@@ -216,6 +181,83 @@ impl MultiFunctionUnit {
         } else if self.system.has_cursor() {
             self.system.confirm();
         }
+    }
+
+    fn enter_menu(
+        &mut self,
+        chosen: Option<&str>,
+        given: Given<'_>,
+        counted: &mut Counted,
+        ground: (Option<avionics_base::earth::LatLon>, bool),
+        card: Option<&dyn ProfileCard>,
+    ) {
+        if self.shown.page == USER_POINTS {
+            let offer = |label| self.user.offers(label, &counted.points, ground);
+            if let Some(offer) = chosen.and_then(offer) {
+                self.user.take(offer, &mut Around::of(given, counted));
+                self.user.stand(&counted.points);
+                self.shown.menu = None;
+            }
+            return;
+        }
+        if let Some(reset) = chosen.and_then(Reset::of) {
+            counted.utility.reset(reset, given.now);
+            self.shown.menu = None;
+        }
+        if chosen.is_some_and(|label| {
+            self.press_vertical(label, counted)
+                || self.press_along(label, counted.plan.navigation())
+        }) {
+            return;
+        }
+        if chosen == Some(VIEW_DESTINATION) {
+            self.waypoints
+                .view_destination(&counted.plan, given.database);
+            self.shown.menu = None;
+        }
+        if chosen.is_some_and(|label| {
+            self.nearest.go_to(label)
+                || self.system.work(label)
+                || self.gps.work(label)
+                || self.trip.work(label, &counted.plan)
+        }) {
+            self.shown.menu = None;
+        }
+        if chosen.is_some_and(|label| self.choose_of_map(label, counted)) {
+            return;
+        }
+        if chosen == Some(RESTORE) {
+            self.setup.ask();
+            self.shown.menu = None;
+        } else if chosen.is_some_and(|label| self.open_transfer(label, counted, card)) {
+            return;
+        }
+        let navigation = counted.plan.navigation();
+        let spot = self.plan.spot(navigation);
+        let option = |label| PlanOption::of(label, navigation, spot);
+        if let Some(option) = chosen.and_then(option) {
+            self.plan.ask(option);
+            self.shown.menu = None;
+        }
+    }
+
+    /// Opens a crew profile import/export window when `label` names one on a setup page.
+    pub(super) fn open_transfer(
+        &mut self,
+        label: &str,
+        counted: &mut Counted,
+        card: Option<&dyn ProfileCard>,
+    ) -> bool {
+        let Some(kind) = TransferKind::of(label) else {
+            return false;
+        };
+        if let Some(set) = Settings::on(self.shown.title, counted) {
+            self.setup.open_transfer(kind, &set, card);
+            self.shown.menu = None;
+            self.turned = None;
+            return true;
+        }
+        false
     }
 
     /// The frequency at the cursor of a page, kilohertz.
@@ -268,6 +310,7 @@ impl MultiFunctionUnit {
         clicks: i8,
         given: Given<'_>,
         counted: &mut Counted,
+        card: Option<&dyn ProfileCard>,
     ) -> Result<(), DeckError> {
         match &mut self.cursor {
             Some(cursor) if self.shown.menu.is_none() => {
@@ -276,7 +319,7 @@ impl MultiFunctionUnit {
             }
             _ if self.setup.has_cursor() && self.shown.menu.is_none() => {
                 if let Some(mut set) = Settings::on(self.shown.title, counted) {
-                    self.setup.small(clicks, &mut set);
+                    self.setup.small(clicks, &mut set, card);
                 }
                 Ok(())
             }
@@ -335,6 +378,7 @@ impl MultiFunctionUnit {
                 let option = PlanOption::of(label, navigation, spot);
                 Reset::of(label).is_some()
                     || label == RESTORE
+                    || (self.setup.has_card() && TransferKind::of(label).is_some())
                     || self.offers_vertical(label, counted)
                     || self.offers_along(label, navigation)
                     || label == SETTINGS

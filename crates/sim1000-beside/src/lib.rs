@@ -26,6 +26,7 @@ mod kept_setup;
 mod pace;
 pub mod pane;
 mod panels;
+mod profile_card;
 mod simulator;
 mod sounds;
 mod user_waypoints;

@@ -4,8 +4,6 @@
 //!
 //! What the pages set counts for the profile that is active, as the guide has it of the one that is always there. So
 //! the settings that count now are those of the active one, and what is kept here of that is as old as its activation.
-//!
-//! Not here yet: the way to a card and back from one.
 
 use avionics_base::memory::{List, Name};
 use serde::{Deserialize, Serialize};
@@ -18,8 +16,46 @@ pub const MOST: usize = 25;
 pub const LETTERS: usize = 16;
 /// The name of the one that is always there.
 pub const DEFAULT_NAME: &str = "DEFAULT PROFILE";
+/// The file name under which [`DEFAULT_NAME`] is exported: 02177-03b#s1-4-importing-a-profile-from-an-sd-card.
+pub const EXPORT_DEFAULT_NAME: &str = "DEFAULT COPY";
 /// The words for the settings of a new display, on which a profile can be based. Basis of the words: assumed.
 pub const FACTORY_NAME: &str = "FACTORY DEFAULTS";
+
+/// Why a crew profile file on the card could not be read or written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum ProfileIoError {
+    /// There is no file with that name on the card.
+    #[error("no crew profile file with this name")]
+    NotFound,
+    /// A file with that name already exists and overwriting was not confirmed.
+    #[error("a crew profile file with this name already exists")]
+    Exists,
+    /// The name cannot be used as a crew profile file name.
+    #[error("crew profile file name is invalid")]
+    InvalidName,
+    /// Reading or writing failed for another reason.
+    #[error("crew profile card operation failed")]
+    Failed,
+}
+
+/// The crew profile files on the card in the top slot of the multi-function display, lent by a host for a step.
+pub trait ProfileCard: core::fmt::Debug {
+    /// How many valid crew profile files are on the card.
+    fn count(&self) -> usize;
+    /// The name of the file at `place`, in order.
+    fn name(&self, place: usize) -> Option<ProfileName>;
+    /// Whether a file with this `name` already exists on the card.
+    fn has(&self, name: &ProfileName) -> bool;
+    /// Reads the settings stored in the file with this `name`.
+    fn read(&self, name: &ProfileName) -> Result<Setup, ProfileIoError>;
+    /// Writes `setup` to the file with this `name`, replacing an existing file only when `overwrite` is true.
+    fn write(
+        &mut self,
+        name: &ProfileName,
+        setup: &Setup,
+        overwrite: bool,
+    ) -> Result<(), ProfileIoError>;
+}
 
 /// The name of a profile.
 pub type ProfileName = Name<LETTERS>;
@@ -252,6 +288,71 @@ impl CrewProfiles {
             *active = active.saturating_sub(1);
         }
         Ok(())
+    }
+
+    /// Whether a crew-made profile with this `name` already exists.
+    #[must_use]
+    pub fn has_own(&self, name: &str) -> bool {
+        self.own.items().iter().any(|own| *own.name == *name)
+    }
+
+    /// The default exported file name for `profile`.
+    #[must_use]
+    pub fn export_name(&self, profile: Profile) -> ProfileName {
+        let raw = match profile {
+            Profile::Default => EXPORT_DEFAULT_NAME,
+            Profile::Own(_) => self.name(profile),
+        };
+        ProfileName::new(raw).unwrap_or_default()
+    }
+
+    /// The default exported name and current settings for `profile`.
+    #[must_use]
+    pub fn exported(&self, profile: Profile, set: &Setup) -> Option<(ProfileName, Setup)> {
+        let setup = if profile == self.active() {
+            *set
+        } else {
+            *self.kept(profile)?
+        };
+        Some((self.export_name(profile), setup))
+    }
+
+    /// Stores imported settings under `name` and makes that profile active.
+    pub fn import(
+        &mut self,
+        name: ProfileName,
+        setup: Setup,
+        set: &mut Setup,
+        overwrite: bool,
+    ) -> Result<Profile, ProfileRefusal> {
+        if name.is_empty() || name.starts_with(' ') {
+            return Err(ProfileRefusal::NoName);
+        }
+        if *name == *DEFAULT_NAME || *name == *FACTORY_NAME {
+            return Err(ProfileRefusal::Taken);
+        }
+        let existing = self.own.items().iter().position(|own| *own.name == *name);
+        let profile = match existing {
+            Some(_) if !overwrite => return Err(ProfileRefusal::Taken),
+            Some(place) => {
+                if let Some(own) = self.own.get_mut(place) {
+                    own.setup = setup;
+                }
+                if self.active == Some(place) {
+                    *set = set.with_pages_of(&setup);
+                }
+                Profile::Own(place)
+            }
+            None => {
+                let place = self.own.len();
+                self.own
+                    .push(Own { name, setup })
+                    .map_err(|_| ProfileRefusal::Full)?;
+                Profile::Own(place)
+            }
+        };
+        self.activate(profile, set)?;
+        Ok(profile)
     }
 }
 

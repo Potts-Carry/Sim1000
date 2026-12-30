@@ -27,10 +27,15 @@ use crate::{clock, question};
 mod list;
 mod pen;
 mod profiles;
+mod transfer;
 
 pub(super) use list::{draw as draw_list, field as list_field};
 use pen::{Box, Pen, Value};
 pub(super) use profiles::{draw_window, window_field};
+pub(super) use transfer::{
+    draw as draw_transfer, draw_notice as draw_transfer_notice, field as transfer_field,
+    notice_field as transfer_notice_field,
+};
 
 /// The page.
 pub(super) const FIELD: Rect = utility::FIELD;
@@ -109,7 +114,9 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
     canvas.layer(LayerId::Annunciation);
     canvas.fill(FIELD, GROUND);
     // While there is a window the cursor is in that.
-    let cursor = shown.cursor.filter(|_| shown.profiles.window.is_none());
+    let cursor = shown
+        .cursor
+        .filter(|_| shown.profiles.window.is_none() && shown.profiles.transfer.is_none());
     let mut pen = Pen::new(canvas, cursor);
     profiles::draw(&mut pen, &shown.profiles);
     if shown.part == Part::Second {

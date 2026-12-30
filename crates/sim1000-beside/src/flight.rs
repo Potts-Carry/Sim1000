@@ -24,6 +24,7 @@ use crate::kept_setup::KeptSetup;
 use crate::pace::Pace;
 use crate::pane::Pane;
 use crate::panels::{Did, Panels};
+use crate::profile_card::FolderProfileCard;
 use crate::simulator::Simulator;
 use crate::sounds::Speaker;
 use crate::user_waypoints::{UserWaypoints, UserWaypointsError};
@@ -210,10 +211,13 @@ fn deck_blocking<O: Observation>(
     } else {
         HeightUnit::Feet
     };
+    let profile_card = FolderProfileCard::in_blocking(arguments.flight_log.as_deref())
+        .map(|card| Box::new(card) as Box<_>);
     let mut deck = Beside::with_engine(kept.hours.kept())
         .with_user_points(kept.waypoints.kept())
         .with_setup(kept.setup.begins())
         .with_crew_profiles(kept.setup.profiles())
+        .with_profile_card(profile_card)
         .with_height_unit(height_unit)
         .with_almanac(almanac::foresee)
         .with_database(database);

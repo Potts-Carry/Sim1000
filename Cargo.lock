@@ -2887,6 +2887,7 @@ dependencies = [
  "panel-serial",
  "pollster",
  "serde",
+ "serde_json",
  "serialport",
  "sim-glass",
  "sim-glass-screen",

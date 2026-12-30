@@ -5,13 +5,12 @@
 use super::MultiFunctionUnit;
 use super::stored_page::{NEW_POINT, loaded_by};
 use crate::catalogue_page::CATALOGUE;
-use crate::checklists::Checklists;
-use crate::deck::{DeckError, Given};
+use crate::deck::{DeckError, Given, Lent};
 use crate::engine_strip::Counted;
 use crate::flight_plan::Navigation;
 use crate::map::{AIRWAYS_KEY, DETAIL_KEY};
 use crate::plan_work::{ACTIVATE, ACTIVE_PLAN, PlanOption};
-use crate::setup_page::Part;
+use crate::setup_page::{Part, TransferKind};
 use crate::softkeys::levels::KeyState;
 use crate::softkeys::{Key, Kind};
 use crate::traffic::{
@@ -34,7 +33,7 @@ impl MultiFunctionUnit {
         slot: u8,
         given: Given<'_>,
         counted: &mut Counted,
-        checklists: Option<&Checklists>,
+        lent: Lent<'_>,
     ) -> Result<(), DeckError> {
         if self.setup.is_at_the_channels() {
             return Ok(());
@@ -48,7 +47,7 @@ impl MultiFunctionUnit {
         let Some(key) = pressed? else {
             return Ok(());
         };
-        if self.press_checklists(&key, now, checklists)? {
+        if self.press_checklists(&key, now, lent.checklists)? {
             return Ok(());
         }
         self.nearest.go_to(key.label);
@@ -81,6 +80,7 @@ impl MultiFunctionUnit {
         }
         match key.label {
             DEFAULTS_KEY => self.setup.ask(),
+            label if self.open_transfer(label, counted, lent.profile_card.as_deref()) => {}
             DETAIL_KEY => self.declutter(counted),
             AIRWAYS_KEY => counted.setup.map.symbols.turn_airways(),
             NEW_POINT if self.is_stored() && self.is_catalogue() => {
@@ -163,6 +163,13 @@ impl MultiFunctionUnit {
             (MUTE_KEY, _) if counted.traffic.is_telling_alert() => KeyState::Ready,
             (MUTE_KEY, _) => KeyState::Unavailable,
             (_, Kind::Level(_)) | (DEFAULTS_KEY | DETAIL_KEY | AIRWAYS_KEY, _) => KeyState::Ready,
+            (label, _)
+                if Part::titled(self.shown.title).is_some()
+                    && self.setup.has_card()
+                    && TransferKind::of(label).is_some() =>
+            {
+                KeyState::Ready
+            }
             (label, _) if self.nearest.offers(label) => KeyState::Ready,
             (label, _) if self.system.hides(label) => KeyState::Missing,
             (label, _) if self.system.has(label) == Some(true) => KeyState::On,

@@ -8,6 +8,7 @@ use super::Given;
 use crate::checklists::Checklists;
 use crate::engine_strip::Counted;
 use crate::map::Layers;
+use crate::setup::profiles::ProfileCard;
 use crate::stored_plans::StoredPlans;
 use crate::traffic::TrafficFeed;
 
@@ -32,6 +33,8 @@ pub struct Lent<'a> {
     pub almanac: Option<Almanac>,
     /// Traffic receiver health, service level, and targets for this step.
     pub traffic: Option<&'a TrafficFeed<'a>>,
+    /// The crew profile files on the card in the top slot of the multi-function display.
+    pub profile_card: Option<&'a mut (dyn ProfileCard + 'static)>,
 }
 
 /// Works out what a satellite receiver will have there and then. None: it cannot.
@@ -49,6 +52,10 @@ impl Lent<'_> {
             layers: self.layers.as_deref_mut(),
             almanac: self.almanac,
             traffic: self.traffic,
+            profile_card: self
+                .profile_card
+                .as_mut()
+                .map(|card| &mut **card as &mut (dyn ProfileCard + 'static)),
         }
     }
 
