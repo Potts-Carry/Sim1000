@@ -7,6 +7,7 @@ use avionics_base::time::Time;
 
 use super::FlightUnit;
 use super::readout::{attitude, first, marker, nose, true_airspeed};
+use crate::bearings::Stations;
 use crate::dead_reckoning::Placed;
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_display::Heard;
@@ -66,7 +67,10 @@ impl FlightUnit {
         });
         let wind = instruments.wind;
         shown.outside.wind = wind.shown(plan.tells_wind().then_some(flown));
-        shown.bearings = instruments.bearings.shown(now, readings, plan, north);
+        shown.stations = Stations {
+            pointers: instruments.bearings.shown(now, readings, plan, north),
+            dme: instruments.dme.shown(counted.setup.dme),
+        };
         let mut course = instruments.courses.shown(now, readings);
         let signal = instruments.courses.signal(now, readings);
         shown.glideslope = glideslope::beside(&course, signal, nose);

@@ -275,7 +275,7 @@ fn gps_bearing_window_tracks_active_waypoint() {
         distance_nm,
     } = shown.navigation.ahead.measured().unwrap();
     assert_eq!(
-        shown.bearings[0],
+        shown.stations.pointers[0],
         Some(Pointer {
             source: Source::Satellites,
             name: one,
@@ -283,7 +283,7 @@ fn gps_bearing_window_tracks_active_waypoint() {
             distance_nm: distance_nm.map(Placed::Measured),
         })
     );
-    assert!(shown.bearings[0].unwrap().to.is_some());
+    assert!(shown.stations.pointers[0].unwrap().to.is_some());
     assert!(distance_nm.is_some());
 
     // Without position or magnetic variation, the waypoint name remains and bearing drops out. The distance
@@ -292,7 +292,15 @@ fn gps_bearing_window_tracks_active_waypoint() {
         flight.at = at;
         flight.says.east_deg = east;
         flight.step();
-        let shown = flight.deck.flight_display().unwrap().unit.shown().bearings[0].unwrap();
+        let shown = flight
+            .deck
+            .flight_display()
+            .unwrap()
+            .unit
+            .shown()
+            .stations
+            .pointers[0]
+            .unwrap();
         assert_eq!((shown.name, shown.to), (one, None));
         assert_eq!(shown.distance_nm.is_some(), at.is_some());
     }
@@ -316,7 +324,13 @@ fn gps_bearing_window_blanks_without_active_waypoint() {
     idle.step();
     select_gps_bearing_one(&mut idle);
     assert_eq!(
-        idle.deck.flight_display().unwrap().unit.shown().bearings[0],
+        idle.deck
+            .flight_display()
+            .unwrap()
+            .unit
+            .shown()
+            .stations
+            .pointers[0],
         blank
     );
 
@@ -342,7 +356,8 @@ fn gps_bearing_window_blanks_without_active_waypoint() {
             .unwrap()
             .unit
             .shown()
-            .bearings[0],
+            .stations
+            .pointers[0],
         blank
     );
 }

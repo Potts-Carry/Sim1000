@@ -13,6 +13,7 @@ mod audio;
 mod backlight;
 mod channels;
 mod data_bar;
+mod dme;
 pub(crate) mod limits;
 mod near_airports;
 mod north;
@@ -28,6 +29,7 @@ pub use audio::{Audio, Headset, Voice};
 pub use backlight::{Backlight, Backlights, Intensity, Lit};
 pub use channels::ChannelSpacing;
 pub use data_bar::DataBar;
+pub use dme::{Follows, Pairing};
 pub use near_airports::NearAirports;
 pub use north::North;
 pub use page_navigation::PageNavigation;
@@ -131,6 +133,9 @@ pub struct Setup {
     pub map: MapSetup,
     /// How long a new waypoint of the crew is kept. No page goes back to its default.
     pub storage: Storage,
+    /// Which navigation radio the distance measuring equipment follows, and its last frequency. No page goes back to
+    /// its default, and it is kept over a loss of power.
+    pub dme: Pairing,
     /// The altimeter for heights above a field. This alone goes with the altimeter setting and not with the rest,
     /// so it is not written down.
     #[serde(skip)]
@@ -164,20 +169,23 @@ impl Setup {
         }
     }
 
-    /// The same with everything that the pages for it set as in `other`. Three things are not theirs and stay: the
+    /// The same with everything that the pages for it set as in `other`. Four things are not theirs and stay: the
     /// altimeter for heights above a field, since its altimeter setting stays and would show them for altitudes
-    /// without it, how long a waypoint is kept, and the light of the displays.
+    /// without it, how long a waypoint is kept, the pairing of the distance measuring equipment, and the light of the
+    /// displays.
     #[must_use]
     pub(crate) const fn with_pages_of(self, other: &Self) -> Self {
         let Self {
             qfe,
             storage,
+            dme,
             backlights,
             ..
         } = self;
         Self {
             qfe,
             storage,
+            dme,
             backlights,
             ..*other
         }

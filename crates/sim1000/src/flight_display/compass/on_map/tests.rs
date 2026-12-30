@@ -3,7 +3,7 @@
 //! The compass with a map in its card.
 
 use avionics_base::readings::{Attitude, Bearing, Reading};
-use sim1000_avionics::bearings::{Name, Pointer};
+use sim1000_avionics::bearings::{Name, Pointer, Stations};
 use sim1000_avionics::flight_display::{FlightDisplay, OverGround};
 use sim1000_avionics::flight_plan::{Held, Phase};
 use sim1000_avionics::map::{Layers, Map, Room};
@@ -247,7 +247,10 @@ fn the_pointers_to_stations_have_no_ring() {
         distance_nm: None,
     };
     let shown = FlightDisplay {
-        bearings: [Some(to), Some(to)],
+        stations: Stations {
+            pointers: [Some(to), Some(to)],
+            dme: None,
+        },
         ..display(is(30.0), Course::default())
     };
     let seen = compass(&shown);

@@ -13,6 +13,7 @@ mod compass;
 mod corner;
 mod crew_alerts;
 mod direct_to;
+mod dme_tuning;
 mod facility;
 mod flight_id;
 pub(crate) mod flight_plan;
@@ -250,6 +251,7 @@ fn lower_right(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
         Some(Window::Airport(window)) => {
             nearest_airports::airport(canvas, window, shown.units.position)
         }
+        Some(Window::Dme(window)) => dme_tuning::draw(canvas, window),
         None if shown.is_unusual => {}
         None => timer::at_foot(canvas, shown.clocks.timer.time),
     }

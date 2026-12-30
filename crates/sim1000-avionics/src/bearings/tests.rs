@@ -89,7 +89,10 @@ fn each_key_goes_from_source_to_source_for_its_own_pointer() {
         });
         let act = slot.map(Act::Softkey);
         unit.step(now, &Readings::NONE, &mut counted, act).unwrap();
-        unit.shown().bearings.map(|one| one.map(|one| one.source))
+        unit.shown()
+            .stations
+            .pointers
+            .map(|one| one.map(|one| one.source))
     };
     assert_eq!(press(""), [None; 2]);
     assert_eq!(press("PFD Opt"), [None; 2]);
