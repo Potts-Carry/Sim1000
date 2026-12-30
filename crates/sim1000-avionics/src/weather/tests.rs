@@ -99,6 +99,7 @@ fn prefs_toggle_and_subdue_legend_when_no_product_is_on() {
     assert!(prefs.badge(true).shows_advisories());
 }
 
+/// [2: SYS-234] [2: SYS-236] [2: SYS-237]
 #[test]
 fn mfd_map_opt_weather_softkeys_and_weather_page_badge() {
     let mut h = Harness::new();
@@ -143,6 +144,7 @@ fn mfd_map_opt_weather_softkeys_and_weather_page_badge() {
     assert!(badge.shows_cloud_tops());
 }
 
+/// [2: SYS-172] [2: SYS-173]
 #[test]
 fn pfd_map_hsi_weather_softkeys_follow_and_persist_in_setup() {
     let mut h = Harness::new();

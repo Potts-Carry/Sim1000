@@ -76,7 +76,7 @@ pub(super) fn opened() -> Flight {
     flight
 }
 
-/// [2: SYS-311] [2: SYS-471]
+/// [2: SYS-311] [2: SYS-471] [2: SYS-283]
 #[test]
 fn two_softkeys_choose_the_page() {
     let mut flight = opened();

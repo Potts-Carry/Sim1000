@@ -150,6 +150,7 @@ fn airport_cue_visibility_and_ident_bands() {
     assert!(!cue(15.1).is_visible());
 }
 
+/// [2: SYS-180] [2: SYS-181] [2: SYS-182] [2: SYS-183]
 #[test]
 fn pfd_opt_svs_softkeys_wire_through_flight_unit_and_setup() {
     let mut now = Time::START.after(STEP);
