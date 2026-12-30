@@ -449,3 +449,9 @@ VNV-112	table 2-2 lists why the marks go, and the source of the course is not am
 ESP-037	the guide says that the force grows up to a largest one and then stays, ESP-008, and prints where that is for the pitch alone; the bank is as far beyond 45° as that is beyond the 30° where the force ends, and the airspeeds are 5 kt beyond their limits
 ESP-038	the guide says that the pilot can override the force, ESP-016, and prints no figure for it; less than half leaves the hand the greater part
 ESP-039	the guide has the box in the figure of an aircraft with the protection and does not say what the page is without; the protection is on with each start, which is what the page has at first
+TFC-225	compact top-level control for the traffic page without optional Mode S or active-unit submenus (02177-03b#s6-6-map-traffic-map-page)
+TFC-226	compact top-level standby control for the traffic page without optional Mode S or active-unit submenus (02177-03b#s6-6-map-traffic-map-page)
+TFC-227	compact top-level self-test trigger on the traffic page (02177-03b#s6-6-system-test)
+TFC-228	short cycling softkey for altitude display mode fitting one softkey cell (02177-03b#s6-6-changing-the-altitude-range)
+TFC-229	short cycling softkey for motion vectors fitting one softkey cell (02177-03b#s6-6-displaying-motion-vectors)
+TFC-230	direct softkey to mute the current traffic advisory voice (02177-03b#s6-6-ads-b-traffic-advisory-system-atas)

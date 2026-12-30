@@ -27,6 +27,7 @@ impl Counted {
             height_unit,
             maps,
             protections,
+            traffic,
         } = source;
         self.in_service = *in_service;
         self.fuel = *fuel;
@@ -47,5 +48,6 @@ impl Counted {
         self.height_unit = *height_unit;
         self.maps = *maps;
         self.protections = *protections;
+        self.traffic.clone_from(traffic);
     }
 }

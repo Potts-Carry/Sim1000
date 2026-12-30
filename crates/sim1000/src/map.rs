@@ -16,6 +16,7 @@ mod line;
 mod marks;
 mod route;
 mod subject;
+mod traffic;
 mod view;
 mod way_down;
 
@@ -176,7 +177,7 @@ impl Field {
     /// What is asked of the ground beneath this `map`. The card of the compass has none: a ground is a rectangle, and
     /// there is a sky round the card.
     pub(crate) fn ground(&self, map: &Map) -> Option<MapView> {
-        if self.disc.is_some() {
+        if self.disc.is_some() || map.is_traffic {
             return None;
         }
         let from_ring = self.projection(map)?;
@@ -225,11 +226,13 @@ impl Field {
             Room::Inset | Room::InsetAtRight | Room::Compass => &layers.on_flight,
         };
         let mut scenes = vec![instrument(buffers, self.window, |canvas| {
-            self.under(canvas, lies.is_some());
+            self.under(canvas, map, lies.is_some());
             Ok(())
         })?];
         let mut lacks = frame::Lacks::of(marks, route);
-        if let Some(view) = lies {
+        if let Some(view) = lies
+            && !map.is_traffic
+        {
             let (mut things, mut callouts, mut kept) = (Vec::new(), Vec::new(), Vec::new());
             // Nothing is drawn yet: only a canvas knows how wide words are.
             buffers.scene(|canvas| {
@@ -249,15 +252,20 @@ impl Field {
             canvas.layer(LayerId::Guidance);
             match &view {
                 Some(view) => canvas.clipped(self.window, |canvas| {
-                    if is_turned {
+                    if is_turned && !map.is_traffic {
                         self.lay(canvas, view, map, (route, lacks));
                     }
                     frame::range(canvas, self, map.range);
                     aircraft::draw(canvas, self.ring.0, view, map);
+                    if is_turned {
+                        traffic::draw_tracks(canvas, self, view, map, &layers.traffic);
+                    }
+                    traffic::draw_status(canvas, self, map);
                 }),
                 None => {
                     let words = if map.is_off_maps() { OFF_MAPS } else { LOST };
                     canvas.text(self.ring.0, NOWHERE, words);
+                    traffic::draw_status(canvas, self, map);
                 }
             }
             let tells_up = disc.is_none() && map.tells_directions();
@@ -273,13 +281,16 @@ impl Field {
     }
 
     /// Draws what lies beneath everything: the card, and on another map the ring if it `has_ring`.
-    fn under(&self, canvas: &mut Canvas<'_>, has_ring: bool) {
+    fn under(&self, canvas: &mut Canvas<'_>, map: &Map, has_ring: bool) {
         canvas.layer(LayerId::Guidance);
         if let Some(Disc { middle, radius }) = self.disc {
             canvas.disc(middle, radius, CARD);
         } else if has_ring {
             let (middle, radius) = self.ring;
             frame::ring(canvas, middle, radius);
+            if map.is_traffic {
+                traffic::draw_rings(canvas, self);
+            }
         }
     }
 

@@ -26,10 +26,12 @@ use crate::reach;
 use crate::reversion::{Health, Reversion};
 use crate::softkeys::{Display, SoftkeysError};
 use crate::system_messages::SystemMessages;
+use crate::traffic::Call;
 use crate::tuning::Tuning;
 use crate::unit::{Act, FlightUnit};
 use crate::user_points::UserPoints;
 use crate::vertical_navigation::VerticalNumbersError;
+use crate::voices::Saying;
 use crate::waypoint::Index;
 use place::Place;
 
@@ -275,6 +277,7 @@ fn advance_systems(
     let mut went = Ok(());
     if has_power {
         went = went.and(counted.follow(tick, given, (tuning, is_in_reversion)));
+        counted.follow_traffic(given.now, given.readings, lent.traffic);
         lent.draw_maps(given, counted);
     }
     went = went.and(coupled.fly(tick, given, (counted, tuning), seen));
@@ -328,12 +331,18 @@ impl Deck {
         let chime = Chime::of(&self.counted.crew.alerts)
             .or_else(|| tests?.unit.tests_tone().then_some(Chime::Once));
         let instruments = instruments.unwrap_or_default();
+        let traffic_say = match self.counted.traffic.pending_call() {
+            Some(Call::Traffic) => Some(Saying::Traffic),
+            Some(Call::TrafficLost) => Some(Saying::TrafficNotAvailable),
+            None => None,
+        };
         Sounds {
             chime: chime.filter(is_heard),
             autopilot_tone: autopilot.autopilot_tone.filter(is_heard),
             says: autopilot
                 .says
                 .filter(|_| self.is_fresh)
+                .or(traffic_say.filter(|_| self.is_fresh))
                 .or(instruments.says),
             ..instruments
         }
@@ -367,6 +376,7 @@ impl Deck {
         self.coupled.new_flight(self.counted.instruments.source());
         self.counted.protections = self.coupled.protections();
         self.counted.transponder.new_flight();
+        self.counted.traffic.new_flight();
         self.counted.crew = Watched::default();
         self.counted.instruments.new_flight();
         let instruments = self.counted.instruments;
@@ -407,6 +417,7 @@ impl Deck {
             self.last = None;
             self.counted.plan.hear_clock_set();
             self.counted.instruments.hear_clock_set();
+            self.counted.traffic.hear_clock_set();
         }
         Ok(())
     }

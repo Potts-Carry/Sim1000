@@ -371,6 +371,7 @@ impl Set {
                 dimmer: self.dimmer,
                 layers: Some(&mut self.layers),
                 almanac: Some(almanac::foresee),
+                traffic: None,
             };
             let database = self.shared.kept.database.get();
             let step = self.deck.step_with(now, handed, &hands, database, lent);
