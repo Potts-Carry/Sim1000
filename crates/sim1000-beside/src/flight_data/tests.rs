@@ -84,7 +84,7 @@ fn what_still_waits_at_the_end_is_written() {
 /// Whoever hands over a line does not wait for the card. What there is no room for is counted, and a file that was to
 /// begin with such a line begins with the next.
 ///
-/// [2: ADD-231 limit]
+/// [2: ADD-231 limit] [2: ADD-323]
 #[test]
 fn a_card_that_hangs_loses_lines_and_stops_nobody() {
     let mut hanging = Hanging::new(LONG);
@@ -126,6 +126,8 @@ fn the_end_of_the_program_waits_until_the_last_line_is_written() {
 }
 
 /// The displays are dark by then, and nobody would know why the program is still there.
+///
+/// [2: ADD-323 limit]
 #[test]
 fn the_end_of_the_program_waits_for_a_card_that_hangs_only_so_long() {
     let mut hanging = Hanging::new(Duration::ZERO);
@@ -157,4 +159,22 @@ fn a_folder_that_is_gone_is_no_card() {
     card.write([line("2")].into_iter());
     assert_eq!(card.lost, 0);
     assert!(!inside.exists());
+}
+
+/// [2: ADD-323 failure]
+#[test]
+fn what_waits_for_a_card_that_breaks_is_counted() {
+    let (to, from) = sync_channel(WAITING);
+    for number in ["1", "2", "3", "4"] {
+        to.send(line(number)).unwrap();
+    }
+    drop(to);
+    let breaks_at_the_second = |its: &LoggedLine| {
+        let is_right = its.line == "1";
+        is_right
+            .then_some(())
+            .ok_or_else(|| io::Error::other("full"))
+    };
+    assert_eq!(go_on_blocking(&from, breaks_at_the_second), 3);
+    assert_eq!(go_on_blocking(&from, |_| Ok(())), 0);
 }

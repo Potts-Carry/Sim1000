@@ -2980,6 +2980,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | ADD-319 | 02177-03b#s8-8 | While the receiver does not tell the day, the date and the time in the name of the file are both those of the clock of the computer, with the same offset, and the cell of the date is empty. | std | assumed | low |
 | ADD-320 | 02177-03b#s8-8 | A deflection is told as a part of the full scale, above zero to the right and upwards. At the stop of its scale it is the full one. | std | assumed | low |
 | ADD-321 | 02177-03b#s8-8 | A file whose name is on the card already has a number behind its name, from 2 on, and nothing on the card is written over. When the card cannot be written to, it counts as none until the program begins anew. | std | assumed | low |
+| ADD-323 | 02177-03b#s8-8 | Up to 120 lines wait for a card that is slow. One that finds no room is lost, and the file goes on with the next. At its end the program waits up to 5 seconds for what still has to be written. The log says how many lines are lost. | std | assumed | low |
 | ESP-001 | 02177-03b#s8-11 | Stability protection discourages flying past set attitude and airspeed limits by a servo force the pilot feels as resistance; it is no full envelope protection and does no recoveries. | std | sourced | high |
 | ESP-002 | 02177-03b#s8-11 | As long as the autopilot is engaged it does nothing. | std | sourced | high |
 | ESP-003 | 02177-03b#s8-11 | It works only above 200 feet AGL (from the GPS altitude) and is enabled by itself there. | std | sourced | high |
@@ -4094,6 +4095,7 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | ADD-314 | 02177-03b#s8-9 | ENT on an item that is done leaves it done and goes on to the next one. The marks and the place in the checklist stay while other pages are in view | opt: electronic checklists | assumed | low |
 | ADD-315 | 02177-03b#s8-9 | When a new flight begins no item is done, and the first checklist is open. A checklist that was finished begins anew when it is opened again, and one that is half done stays as it is | opt: electronic checklists | assumed | low |
 | ADD-316 | 02177-03b#s8-9 | A checklist file of the user takes the place of the one that belongs to the program. If it cannot be used there are no checklists, and the log says why | opt: electronic checklists | assumed | medium |
+| ADD-322 | 02177-03b#s8-9-accessing-and-navigating-checklists | The FPL key leads from the checklists to the flight plan and back again, and 'Exit' then still leads to the group of pages that was in view before the checklists | opt: electronic checklists | assumed | low |
 
 ### Video
 
