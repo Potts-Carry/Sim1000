@@ -12,6 +12,7 @@ publish.workspace = true
 avionics-afcs = { workspace = true }
 avionics-base = { workspace = true }
 avionics-scales = { workspace = true }
+avionics-weather = { workspace = true }
 glass-instruments = { workspace = true }
 sim-glass = { workspace = true }
 sim1000-avionics = { path = "../sim1000-avionics" }

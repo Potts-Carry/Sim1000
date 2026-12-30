@@ -280,6 +280,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "avionics-weather"
+version = "0.1.0"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
+dependencies = [
+ "avionics-base",
+ "serde",
+]
+
+[[package]]
 name = "avionics-xplane"
 version = "0.1.0"
 source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
@@ -683,7 +692,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2369,7 +2378,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.4.15",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2842,6 +2851,7 @@ dependencies = [
  "avionics-afcs",
  "avionics-base",
  "avionics-scales",
+ "avionics-weather",
  "glass-instruments",
  "indicate-instrument-scene",
  "sim-glass",
@@ -3716,7 +3726,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! Flight deck installation values, words, softkeys, page groups, and display state.
-//!
-//! Pure logic. No simulator, screen, file, network or clock; no allocator; bounded loops.
+//! Flight deck values, softkeys, page groups, and display state (no std, no alloc, bounded).
 #![no_std]
 
 pub mod airspeed_ranges;
@@ -97,4 +95,5 @@ pub mod vertical_navigation;
 pub mod voices;
 pub mod waypoint;
 pub mod waypoint_page;
+pub mod weather;
 pub mod wind_box;

@@ -28,6 +28,7 @@ mod waypoint_page;
 mod waypoint_window;
 mod window;
 
+use avionics_weather::Weather;
 use sim_glass::{Canvas, CanvasBuffers, Faces, LayerId, Rect, UnitFrame};
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::deck::start_page::StartPage;
@@ -79,6 +80,16 @@ impl MultiFunctionFace {
         shown: &MultiFunctionDisplay,
         layers: &Layers,
     ) -> Result<UnitFrame, FaceError> {
+        self.frame_with_weather(shown, layers, None)
+    }
+
+    /// The picture of `shown` with optional FIS-B data-link `weather` overlays.
+    pub fn frame_with_weather(
+        &mut self,
+        shown: &MultiFunctionDisplay,
+        layers: &Layers,
+        weather: Option<&Weather>,
+    ) -> Result<UnitFrame, FaceError> {
         let buffers = &mut self.buffers;
         let map = shown
             .map
@@ -113,7 +124,7 @@ impl MultiFunctionFace {
         };
         let over = over.into_iter().flatten();
         let on_map = match map {
-            Some((field, map)) => field.scenes(buffers, map, layers)?,
+            Some((field, map)) => field.scenes_with_weather(buffers, map, layers, weather)?,
             None => Vec::new(),
         };
         let scenes = edges.into_iter().chain(on_map).chain(over);

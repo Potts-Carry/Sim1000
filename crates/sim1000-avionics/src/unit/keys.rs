@@ -43,20 +43,21 @@ impl FlightUnit {
         };
         let level = before.levels.open();
         counted.strip.press(&key, level, &mut counted.fuel);
-        let transponder = &mut counted.transponder;
         let open = self.levels.open();
-        if self.transponder.press(&key, open, now, transponder) {
+        if self
+            .transponder
+            .press(&key, open, now, &mut counted.transponder)
+        {
             self.levels.close(now);
+        }
+        counted.maps.on_flight.press(key.label);
+        if press_overlays(key.label, counted) {
+            return Ok(());
         }
         let instruments = &mut counted.instruments;
         instruments.wind.press(self.levels.open(), key.label);
         self.crew.press(key.label, &counted.crew.alerts);
-        counted.maps.on_flight.press(key.label);
         match key.label {
-            OVERLAY_KEY => {
-                counted.setup.map.traffic.overlay_on = !counted.setup.map.traffic.overlay_on;
-            }
-            TER_KEY => counted.setup.map.terrain.overlay = counted.setup.map.terrain.overlay.next(),
             INCHES_KEY => instruments.pressure = PressureUnit::Inches,
             HECTOPASCALS_KEY => instruments.pressure = PressureUnit::Hectopascals,
             STANDARD_KEY => {
@@ -88,25 +89,26 @@ impl FlightUnit {
                     self.transponder.release_knob();
                 }
                 self.references.close();
-                self.plan.leave();
-                self.key.close();
-                self.nearest.close();
-                self.backlight.close();
-                self.dme.close();
+                self.close_other_windows();
                 self.alerts.press(counted.utility.messages_mut());
             }
             speed_references::KEY => {
                 self.alerts.close();
-                self.plan.leave();
-                self.key.close();
-                self.nearest.close();
-                self.backlight.close();
-                self.dme.close();
+                self.close_other_windows();
                 self.references.press();
             }
             _ => {}
         }
         Ok(())
+    }
+
+    /// Closes transient corner windows other than alerts and speed references.
+    fn close_other_windows(&mut self) {
+        self.plan.leave();
+        self.key.close();
+        self.nearest.close();
+        self.backlight.close();
+        self.dme.close();
     }
 
     /// Opens or closes the tuning window of the distance measuring equipment.
@@ -144,6 +146,9 @@ impl FlightUnit {
         if let Some(state) = counted.maps.on_flight.state(key.label) {
             return state;
         }
+        if let Some(state) = counted.setup.map.weather.state(key.label) {
+            return state;
+        }
         if let Some(state) = instruments.dme.state(self.levels.open(), key.label) {
             return state;
         }
@@ -170,4 +175,18 @@ impl FlightUnit {
             _ => KeyState::Unavailable,
         }
     }
+}
+
+/// Handles weather, traffic, and terrain overlay softkeys shared on PFD map levels.
+fn press_overlays(label: &str, counted: &mut Counted) -> bool {
+    let map = &mut counted.setup.map;
+    if map.weather.press(label) {
+        return true;
+    }
+    match label {
+        OVERLAY_KEY => map.traffic.overlay_on = !map.traffic.overlay_on,
+        TER_KEY => map.terrain.overlay = map.terrain.overlay.next(),
+        _ => return false,
+    }
+    true
 }

@@ -35,6 +35,7 @@ mod transponder;
 mod vertical_speed;
 mod wind_box;
 
+use avionics_weather::Weather;
 use sim_glass::{Canvas, CanvasBuffers, Faces, LayerId, Point, Rect, Sheet, UnitFrame, pt};
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::map::{Layers, Map, Room};
@@ -85,6 +86,16 @@ impl FlightFace {
         shown: &FlightDisplay,
         layers: &Layers,
     ) -> Result<UnitFrame, FaceError> {
+        self.frame_with_weather(shown, layers, None)
+    }
+
+    /// The picture of `shown` with optional FIS-B data-link `weather` overlays on its map.
+    pub fn frame_with_weather(
+        &mut self,
+        shown: &FlightDisplay,
+        layers: &Layers,
+        weather: Option<&Weather>,
+    ) -> Result<UnitFrame, FaceError> {
         let mut scenes = self.instruments(shown)?;
         for (field, draw) in small(shown) {
             scenes.push(instrument(&mut self.buffers, field, |canvas| {
@@ -100,7 +111,12 @@ impl FlightFace {
         let mut over = Sheet::default();
         match &shown.over_ground.map {
             Some(map) if map.room == Room::Compass => {
-                let its = map::Field::of(map.room).scenes(&mut self.buffers, map, layers)?;
+                let its = map::Field::of(map.room).scenes_with_weather(
+                    &mut self.buffers,
+                    map,
+                    layers,
+                    weather,
+                )?;
                 scenes.splice(CARD..CARD, its);
             }
             // The window that is open fills this corner, and words of a map could be read through it.
@@ -112,7 +128,7 @@ impl FlightFace {
                     canvas.layer(LayerId::Background);
                     canvas.fill(window, BLACK);
                 })?);
-                over = self.inset(shown, map, layers)?;
+                over = self.inset(shown, map, layers, weather)?;
             }
             None => {}
         }
@@ -129,9 +145,10 @@ impl FlightFace {
         shown: &FlightDisplay,
         map: &Map,
         layers: &Layers,
+        weather: Option<&Weather>,
     ) -> Result<Sheet, FaceError> {
         let field = map::Field::of(map.room);
-        let mut scenes = field.scenes(&mut self.buffers, map, layers)?;
+        let mut scenes = field.scenes_with_weather(&mut self.buffers, map, layers, weather)?;
         if map.room == Room::InsetAtRight {
             scenes.push(instrument(&mut self.buffers, corner::FIELD, |canvas| {
                 lower_right(canvas, shown);
