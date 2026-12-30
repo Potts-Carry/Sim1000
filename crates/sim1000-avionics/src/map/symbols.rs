@@ -26,6 +26,8 @@ pub enum SymbolKind {
     VisualPoint,
     /// A waypoint of the crew.
     UserWaypoint,
+    /// The line that prolongs a runway of an airport in the flight plan.
+    RunwayExtension,
     /// An airway below 18 000 feet.
     LowAirway,
     /// An airway above that.
@@ -38,7 +40,7 @@ impl SymbolKind {
         match self {
             Self::LargeAirport | Self::UserWaypoint => MapRange::LARGEST,
             Self::MediumAirport => MapRange::NM_400,
-            Self::SmallAirport => MapRange::NM_150,
+            Self::SmallAirport | Self::RunwayExtension => MapRange::NM_150,
             Self::Intersection | Self::VisualPoint => MapRange::NM_40,
             Self::Beacon => MapRange::NM_50,
             Self::Station => MapRange::NM_250,
@@ -46,13 +48,13 @@ impl SymbolKind {
         }
     }
 
-    /// Whether it is still there at this level of detail: 02177-03b#tab-5-6.
+    /// Whether it is still there at this level of detail: 02177-03b#tab-5-6. What that does not name stays.
     const fn is_in(self, detail: Detail) -> bool {
         match self {
             Self::LargeAirport | Self::MediumAirport | Self::SmallAirport => {
                 !matches!(detail, Detail::One)
             }
-            Self::LowAirway | Self::HighAirway => true,
+            Self::LowAirway | Self::HighAirway | Self::RunwayExtension => true,
             _ => matches!(detail, Detail::All | Detail::Three),
         }
     }
@@ -104,6 +106,8 @@ pub struct Symbols {
     pub visual_point: Symbol,
     /// Waypoints of the crew.
     pub user_waypoint: Symbol,
+    /// The lines that prolong the runways of the airports in the flight plan.
+    pub runway_extension: Symbol,
     /// Low airways.
     pub low_airway: Symbol,
     /// High airways.
@@ -122,6 +126,7 @@ impl Default for Symbols {
             compass_rose: true,
             visual_point: upto(MapRange::FIRST),
             user_waypoint: upto(MapRange::FIRST),
+            runway_extension: off(MapRange::NM_7_5),
             low_airway: off(MapRange::NM_50),
             high_airway: off(MapRange::NM_50),
         }
@@ -139,6 +144,7 @@ impl Symbols {
             SymbolKind::Station => self.station,
             SymbolKind::VisualPoint => self.visual_point,
             SymbolKind::UserWaypoint => self.user_waypoint,
+            SymbolKind::RunwayExtension => self.runway_extension,
             SymbolKind::LowAirway => self.low_airway,
             SymbolKind::HighAirway => self.high_airway,
         }
@@ -154,6 +160,7 @@ impl Symbols {
             SymbolKind::Station => &mut self.station,
             SymbolKind::VisualPoint => &mut self.visual_point,
             SymbolKind::UserWaypoint => &mut self.user_waypoint,
+            SymbolKind::RunwayExtension => &mut self.runway_extension,
             SymbolKind::LowAirway => &mut self.low_airway,
             SymbolKind::HighAirway => &mut self.high_airway,
         }

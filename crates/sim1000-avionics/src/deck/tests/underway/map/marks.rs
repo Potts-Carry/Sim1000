@@ -6,7 +6,7 @@ mod asked;
 pub(super) mod region;
 
 use avionics_base::navdata::{
-    AirportMark, NavDbError, NavPoint, NavaidMark, PointKind, Site, Surface, Usage,
+    AirportMark, NavDb, NavDbError, NavPoint, NavaidMark, PointKind, Site, Surface, Usage,
 };
 
 pub(super) use region::Region;
@@ -42,12 +42,12 @@ pub(super) fn airport_and_plan() -> (Flight, Region) {
 }
 
 /// Takes a step with this in the database, in which these hands work on the display with the map.
-fn step_in(flight: &mut Flight, region: &Region, acts: &[Act]) {
+fn step_in(flight: &mut Flight, region: &dyn NavDb, acts: &[Act]) {
     step_on(flight, region, ON, acts);
 }
 
 /// The same with hands on this display.
-pub(super) fn step_on(flight: &mut Flight, region: &Region, on: Display, acts: &[Act]) {
+pub(super) fn step_on(flight: &mut Flight, region: &dyn NavDb, on: Display, acts: &[Act]) {
     let hands: Vec<_> = acts.iter().map(|act| Hand { on, act: *act }).collect();
     flight.now = flight.now.after(STEP);
     let (now, deck, last) = (flight.now, &mut flight.deck, flight.events.last());
@@ -59,7 +59,7 @@ pub(super) fn step_on(flight: &mut Flight, region: &Region, on: Display, acts: &
 }
 
 /// Until every kind had its turn.
-pub(super) fn settle(flight: &mut Flight, region: &Region, acts: &[Act]) {
+pub(super) fn settle(flight: &mut Flight, region: &dyn NavDb, acts: &[Act]) {
     step_in(flight, region, acts);
     (0..12).for_each(|_| step_in(flight, region, &[]));
 }
@@ -187,7 +187,7 @@ fn the_crew_switches_the_intersections_on() {
     // The group for aviation, and in it past the switches and the ranges of the airports.
     let to_group = [Act::Menu, Act::Enter, Act::SmallFms(2), Act::Enter];
     settle(&mut flight, &region, &to_group);
-    settle(&mut flight, &region, &[Act::Enter; 7]);
+    settle(&mut flight, &region, &[Act::Enter; 9]);
     let switch = [Act::SmallFms(1), Act::Enter, Act::PushFms];
     settle(&mut flight, &region, &switch);
     assert!(names(&flight).contains(&"INT".to_owned()));
@@ -288,6 +288,39 @@ fn the_detail_takes_symbols_away() {
     }
 }
 
+/// The key takes from the map of its own display, and after the last level all is back.
+///
+/// [2: MAP-008, MAP-200]
+#[test]
+fn the_key_for_the_detail_takes_from_both_maps() {
+    for on in Display::ALL {
+        let (mut flight, region) = (flight(), region());
+        step_on(&mut flight, &region, Display::Flight, &TO_INSET);
+        let key = match on {
+            Display::Flight => {
+                step_on(&mut flight, &region, on, &TO_DETAIL[..1]);
+                TO_DETAIL[1]
+            }
+            Display::MultiFunction => Act::Softkey(10),
+        };
+        let count = |flight: &Flight| {
+            let (pages, its) = (&flight.layers.marks, &flight.layers.on_flight);
+            [its, pages].map(|marks| marks.iter().count())
+        };
+        settle(&mut flight, &region, &[]);
+        assert_eq!(count(&flight), [9; 2]);
+        for left in [9, 4, 0, 9] {
+            step_on(&mut flight, &region, on, &[key]);
+            settle(&mut flight, &region, &[]);
+            let wanted = match on {
+                Display::Flight => [left, 9],
+                Display::MultiFunction => [9, left],
+            };
+            assert_eq!(count(&flight), wanted, "{on:?}");
+        }
+    }
+}
+
 /// The softkey goes from none to both, to the low ones, to the high ones and back, and says so.
 ///
 /// [2: MAP-193] [2: MAP-269]
@@ -383,6 +416,7 @@ fn no_kind_can_be_seen_from_farther_than_its_largest_range() {
         ("Large Airport", 100.0),
         ("Medium Airport", 50.0),
         ("Small Airport", 25.0),
+        ("Runway Extension", 7.5),
         ("INT", 25.0),
         ("NDB", 25.0),
         ("VOR", 50.0),
@@ -395,7 +429,9 @@ fn no_kind_can_be_seen_from_farther_than_its_largest_range() {
         // On a switch that is on already this changes nothing.
         flight.work_on(ON, &[Act::SmallFms(127), Act::Enter]);
     }
-    let most = [1_000.0, 400.0, 150.0, 40.0, 50.0, 250.0, 40.0, 1_000.0];
+    let most = [
+        1_000.0, 400.0, 150.0, 150.0, 40.0, 50.0, 250.0, 40.0, 1_000.0,
+    ];
     assert_eq!(
         longest(&flight)
             .iter()

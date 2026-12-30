@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The range, the direction at the top and the level of detail of the maps.
 
+mod extensions;
 mod lent;
 mod marks;
 mod on_flight;
@@ -114,6 +115,35 @@ fn the_knob_does_nothing_on_a_page_without_a_map() {
     flight.work_on(on, &[Act::Range(3)]);
     flight.work_on(on, &[Act::LargeFms(-3)]);
     assert_eq!(range(&flight, on), MapRange::FIRST);
+}
+
+/// The page has these keys, and no other one.
+///
+/// [2: MAP-081]
+#[test]
+fn the_page_with_the_map_has_these_softkeys() {
+    let mut flight = eastward();
+    let keys = |flight: &Flight| {
+        let row = flight.right().softkeys;
+        let keys = (1..)
+            .zip(row)
+            .filter_map(|(place, key)| Some((place, key?)));
+        let keys = keys.filter(|(_, key)| !key.label.is_empty());
+        keys.map(|(place, key)| (place, key.label, key.choice))
+            .collect::<Vec<_>>()
+    };
+    let wanted = |detail| {
+        [
+            (1, "Engine", None),
+            (3, "Map Opt", None),
+            (10, "Detail", Some(detail)),
+            (11, "Charts", None),
+            (12, "Checklist", None),
+        ]
+    };
+    assert_eq!(keys(&flight), wanted("All"));
+    flight.work_on(Display::MultiFunction, &[Act::Softkey(10)]);
+    assert_eq!(keys(&flight), wanted("3"));
 }
 
 /// Each press takes away one more level, and after the last one everything is there again. The level stands

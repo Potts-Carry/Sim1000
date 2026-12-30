@@ -8,9 +8,10 @@
 //! Places and sizes of the pages are derived: measured in 02177-03b#fig-5-83, in which a pixel is a unit.
 //!
 //! Not here yet: the colours of the heights of the ground, any ground in the card of the compass, airspaces, and the
-//! taxiways and prolonged runways of an airport.
+//! taxiways of an airport.
 
 mod aircraft;
+mod extensions;
 mod frame;
 mod line;
 mod marks;
@@ -245,6 +246,10 @@ impl Field {
             Ok(())
         })?];
         let mut lacks = frame::Lacks::of(marks, route);
+        if map.has_extensions {
+            lacks.is_cut |= layers.extensions.is_cut();
+            lacks.has_failed |= layers.extensions.has_failed();
+        }
         if let Some(view) = lies
             && !map.is_traffic
         {
@@ -262,6 +267,9 @@ impl Field {
                 words.extend(over.iter().map(|its| its.field));
                 callouts = over.into_iter().map(Thing::Callout).collect();
                 things = marks::things(canvas, (view, map), marks, (route, words));
+                if map.has_extensions {
+                    things.splice(0..0, extensions::things(view, &layers.extensions));
+                }
             })?;
             lacks.is_cut |= !self.pack(buffers, (view, map), &things, &kept, &mut scenes);
             let plan = route::things(view, route, map.subject.mark());

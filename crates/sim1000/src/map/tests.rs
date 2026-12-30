@@ -15,6 +15,7 @@ use sim1000_avionics::map::{
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::waypoint::Sign;
 
+mod extensions;
 mod far_north;
 mod full;
 mod marks;

@@ -69,7 +69,7 @@ impl Lent<'_> {
     /// Goes on with what lies on the maps.
     pub(super) fn draw_maps(&mut self, given: Given<'_>, counted: &Counted) {
         if let Some(layers) = self.layers.as_deref_mut() {
-            layers.follow(given.now, counted);
+            layers.follow(given, counted);
         }
     }
 }

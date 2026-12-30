@@ -102,7 +102,8 @@ impl View {
         }
     }
 
-    fn cut(&self, chains: Vec<Chain>) -> Vec<Chain> {
+    /// These, as far as they lie on it.
+    pub(super) fn cut(&self, chains: Vec<Chain>) -> Vec<Chain> {
         match self.disc {
             None => chains,
             Some(disc) => chains.iter().flat_map(|chain| disc.cut(chain)).collect(),

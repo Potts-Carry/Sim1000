@@ -43,7 +43,7 @@ const AVIATION: [Said; 14] = [
     ("Medium Airport", "On", "50NM", true),
     ("Small Airport", "On", "25NM", true),
     ("Taxi Diagram", "Off", "1.5NM", false),
-    ("Runway Extension", "Off", "7.5NM", false),
+    ("Runway Extension", "Off", "7.5NM", true),
     ("Missed APPR", "On", "", true),
     ("INT", "Off", "25NM", true),
     ("NDB", "On", "25NM", true),

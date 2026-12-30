@@ -147,6 +147,6 @@ impl Asking<'_> {
 }
 
 /// Whether the database is there and fails. One that has nothing here is none that fails.
-const fn is_fault(error: NavDbError) -> bool {
+pub(in crate::map) const fn is_fault(error: NavDbError) -> bool {
     !matches!(error, NavDbError::Missing | NavDbError::NotCovered)
 }

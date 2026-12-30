@@ -87,6 +87,8 @@ pub(super) enum Thing<'a> {
     Arrows(Vec<(Point, f32)>, Rgba8),
     /// Squares along one.
     Squares(Vec<(Point, f32)>, Rgba8),
+    /// Dashes along a line, how long and how wide each is.
+    Dashes(Vec<(Point, f32)>, [f32; 2], Rgba8),
     /// What ends one, with its label.
     End(&'a RoutePoint),
     /// The name of an airway on its plate.
@@ -109,10 +111,12 @@ impl Thing<'_> {
         const CORNER: usize = 8;
         const ARROW: usize = 60;
         const SQUARE: usize = 40;
+        const DASH: usize = 40;
         match self {
             Self::Leg(chain, ..) => ALONE + CORNER * chain.len(),
             Self::Arrows(beads, _) => ALONE + ARROW * beads.len(),
             Self::Squares(beads, _) => ALONE + SQUARE * beads.len(),
+            Self::Dashes(beads, ..) => ALONE + DASH * beads.len(),
             Self::End(_) => 1_000,
             Self::Plate(..) => 130,
             Self::Rose(_) => 1_900,
@@ -127,6 +131,12 @@ impl Thing<'_> {
             Self::Leg(chain, wide, colour) => canvas.path(chain, *wide, *colour),
             Self::Arrows(beads, colour) => route::arrows(canvas, beads, *colour),
             Self::Squares(beads, colour) => route::squares(canvas, beads, *colour),
+            Self::Dashes(beads, [long, wide], colour) => {
+                for (at, angle) in beads {
+                    let ends = [-0.5, 0.5].map(|part| polar(*at, long * part, *angle));
+                    canvas.line(ends[0], ends[1], *wide, *colour);
+                }
+            }
             Self::End(point) => route::point(canvas, view, point, kept),
             Self::Plate(plate, name) => {
                 canvas.fill(*plate, PLATE);

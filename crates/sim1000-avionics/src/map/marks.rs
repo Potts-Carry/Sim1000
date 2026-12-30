@@ -5,7 +5,7 @@
 //! To ask the database is dear, so each kind is asked for anew only when the map has another range or has moved by a
 //! part of it, and in one step no more than one is.
 //!
-//! Not here yet: the taxiways of an airport, and the lines that prolong its runways.
+//! Not here yet: the taxiways of an airport.
 
 mod questions;
 mod ranked;
@@ -21,6 +21,7 @@ use super::{Few, ShortName, Spot, SymbolKind, Symbols};
 use crate::user_points::{UserPoint, UserPoints};
 use crate::waypoint::{Sign, Waypoint};
 
+pub(super) use self::questions::is_fault;
 pub(crate) use self::region::View;
 
 /// How many of a kind a map has room for: airports, stations and beacons, intersections and visual points, waypoints of
@@ -32,7 +33,7 @@ const OWN: usize = 60;
 const LEGS: usize = 150;
 /// A database that could not be read is asked again after this time, and the crew's own waypoints, which cost little,
 /// are looked through again.
-const AGAIN: Duration = Duration::from_secs(10);
+pub(super) const AGAIN: Duration = Duration::from_secs(10);
 const OWN_AGAIN: Duration = Duration::from_secs(1);
 
 /// A symbol with its name.

@@ -85,14 +85,14 @@ impl MapRange {
     pub(super) const NM_1_5: Self = Self(10);
     pub(super) const NM_2_5: Self = Self(11);
     pub(super) const NM_4: Self = Self(12);
-    pub(super) const NM_7_5: Self = Self(14);
+    pub(crate) const NM_7_5: Self = Self(14);
     pub(super) const NM_10: Self = Self(15);
     pub(super) const NM_15: Self = Self(16);
     pub(super) const NM_40: Self = Self(18);
     pub(super) const NM_50: Self = Self(19);
     pub(super) const NM_75: Self = Self(20);
     pub(super) const NM_100: Self = Self(21);
-    pub(super) const NM_150: Self = Self(22);
+    pub(crate) const NM_150: Self = Self(22);
     pub(super) const NM_250: Self = Self(23);
     pub(super) const NM_400: Self = Self(24);
 

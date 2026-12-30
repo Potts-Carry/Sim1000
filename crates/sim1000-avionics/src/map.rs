@@ -9,6 +9,7 @@
 //!
 //! Not here yet: the map pointer, the range that goes by the next waypoint, and airspaces.
 
+mod extensions;
 mod few;
 mod marks;
 pub(crate) mod on_flight;
@@ -32,6 +33,7 @@ use crate::traffic::{TrafficBadge, TrafficView};
 use crate::unit::nose;
 use crate::weather::WeatherBadge;
 
+pub use extensions::Extensions;
 pub use few::{Few, ShortName, Spot, is_on_maps};
 pub(crate) use marks::View;
 pub use marks::{Airway, Mark, Marks};
@@ -157,6 +159,8 @@ pub struct Layers {
     pub on_flight: Marks,
     /// Assessed traffic tracks for the traffic page and overlays.
     pub traffic: TrafficView,
+    /// The lines that prolong the runways of the airports in the flight plan.
+    pub extensions: Extensions,
     /// The database was asked in this step, which is once at most for all maps together.
     pub has_asked: bool,
 }
@@ -169,6 +173,7 @@ impl Layers {
         marks: Marks::NONE,
         on_flight: Marks::NONE,
         traffic: TrafficView::EMPTY,
+        extensions: Extensions::NONE,
         has_asked: false,
     };
 
@@ -179,15 +184,22 @@ impl Layers {
         self.marks.clear();
         self.on_flight.clear();
         self.traffic.clear();
+        self.extensions.clear();
         self.has_asked = false;
     }
 
     /// Draws the plan anew, after the hands, which may have changed it.
-    pub(crate) fn follow(&mut self, now: Time, counted: &Counted) {
-        let shows_missed = counted.setup.map.missed_approach;
-        self.route.follow(now, counted, shows_missed);
-        self.traffic = counted.traffic.snapshot(counted.setup.map.traffic, true);
-        self.has_asked = false;
+    pub(crate) fn follow(&mut self, given: Given<'_>, counted: &Counted) {
+        let MapSetup {
+            missed_approach,
+            symbols,
+            traffic,
+            ..
+        } = counted.setup.map;
+        self.route.follow(given.now, counted, missed_approach);
+        self.traffic = counted.traffic.snapshot(traffic, true);
+        let turn = (given.now, symbols.runway_extension.is_on);
+        self.has_asked = self.extensions.follow(turn, &counted.plan, given.database);
     }
 
     /// Goes on with what there is in the region of the map of the pages, whose middle is `at`.
@@ -258,6 +270,8 @@ pub struct Map {
     pub nose_deg: Option<f64>,
     /// How far magnetic north lies to the east of true north there, degrees.
     pub east_deg: Option<f64>,
+    /// The runways of the airports in the flight plan are prolonged.
+    pub has_extensions: bool,
     /// The crew looks at the legs of the flight plan.
     pub is_reviewed: bool,
     /// Whether this map is the dedicated traffic display (heading up, no nav symbols).
@@ -307,6 +321,12 @@ impl Map {
             at: found.map(|ground| ground.at),
             nose_deg,
             east_deg: ground.east.valid().map(|east| east.0),
+            has_extensions: !matches!(subject, Subject::Preview(_))
+                && counted.setup.map.symbols.has(
+                    SymbolKind::RunwayExtension,
+                    choice.range,
+                    choice.detail,
+                ),
             is_reviewed: false,
             is_traffic: false,
             traffic: None,

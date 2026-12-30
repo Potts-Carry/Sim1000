@@ -386,3 +386,17 @@ fn the_settings_of_the_maps_belong_to_the_profile() {
         assert_eq!(map(&flight, ON).unwrap().orientation, way);
     }
 }
+
+/// Turning a range setting in `Map Settings` down past 1 nm stops at 1 nm.
+#[test]
+fn a_range_setting_stops_at_one_nm() {
+    let mut flight = opened();
+    go_to(&mut flight, "North Up Above");
+    flight.work_on(ON, &[Act::SmallFms(1), Act::Enter, Act::SmallFms(-127)]);
+    assert_eq!(list(&flight).unwrap().1, "1NM");
+    flight.work_on(ON, &[Act::Enter]);
+    assert_eq!(
+        written(window(&flight).unwrap().lines[1].unwrap().value),
+        "1NM"
+    );
+}
