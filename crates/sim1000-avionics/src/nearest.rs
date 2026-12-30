@@ -22,6 +22,7 @@ use crate::navigation_status::Ahead;
 use crate::user_points::{UserPoint, UserPoints};
 use crate::waypoint::{Sign, sent_by};
 
+pub mod airspaces;
 mod landing;
 
 pub use landing::{Approach, Landing, Talk};

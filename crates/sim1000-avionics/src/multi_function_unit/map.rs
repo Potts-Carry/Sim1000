@@ -29,7 +29,9 @@ impl MultiFunctionUnit {
         let (page, title) = (self.shown.page, self.shown.title);
         let has_column = || {
             let is_of_waypoint = waypoint_page::Sort::of(title).is_some();
-            is_of_waypoint || nearest_page::Sort::of(title).is_some() || page == USER_POINTS
+            let is_near =
+                nearest_page::Sort::of(title).is_some() || title == nearest_page::AIRSPACES;
+            is_of_waypoint || is_near || page == USER_POINTS
         };
         if self.key.loading().is_some() || has_column() {
             Some(Room::BesideColumn)
@@ -123,7 +125,7 @@ impl MultiFunctionUnit {
             return Subject::Waypoint(mark);
         }
         let nearest = shown.nearest.as_ref();
-        let nearest = nearest.and_then(|page| page.selected.as_ref());
+        let nearest = nearest.and_then(|page| page.waypoints()?.selected.as_ref());
         nearest.map_or(Subject::Aircraft, |one| {
             Subject::Nearest((&one.waypoint).into())
         })

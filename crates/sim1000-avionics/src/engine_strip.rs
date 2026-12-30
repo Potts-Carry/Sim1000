@@ -28,6 +28,7 @@ use crate::gauges::{Gauge, GaugesError, band};
 use crate::instruments::Instruments;
 use crate::integrity::augmentation::Augmentation;
 use crate::map::Maps;
+use crate::nearest::airspaces::{Airspaces, Heights};
 use crate::setup::Setup;
 use crate::setup::profiles::CrewProfiles;
 use crate::strip::Strip;
@@ -121,6 +122,8 @@ pub struct Counted {
     pub(crate) profiles: CrewProfiles,
     /// The active flight plan.
     pub(crate) plan: FlightPlan,
+    /// The airspaces around the aircraft.
+    pub(crate) airspaces: Airspaces,
     /// The way down to the altitudes of the plan.
     pub(crate) vertical: VerticalNavigation,
     /// Whether there is a memory in which that can be stored.
@@ -160,6 +163,7 @@ impl Counted {
                 courses: self.instruments.courses.selected(),
                 is_reckoning: self.plan.is_reckoning(),
                 arrival: arrival::nearness(&self.plan, here, self.setup.arrival),
+                airspaces: self.airspaces.news(),
                 turns_steeply: turn_ahead::is_steep(&self.plan, &ground.either()),
                 is_out_of_reach: self.vertical.is_out_of_reach(),
                 bar: self.vertical.bar(),
@@ -192,6 +196,7 @@ impl Default for Counted {
             augmentation: Augmentation::default(),
             profiles: CrewProfiles::default(),
             plan: FlightPlan::NONE,
+            airspaces: Airspaces::default(),
             vertical: VerticalNavigation::default(),
             can_store: false,
             crew: Watched::default(),
@@ -214,6 +219,14 @@ impl Counted {
         self.augmentation.step(now, readings);
         let by = (database, self.setup.scale);
         self.plan.follow(now, readings, altitude, by);
+        let air = told(readings.air, UnitKind::AirData, 1, now);
+        let heights = Heights {
+            above_sea: altitude.map(|altitude| altitude.0),
+            pressure: air.pressure_altitude.valid().map(|altitude| altitude.0),
+        };
+        let ground = self.plan.whereabouts(now, readings);
+        self.airspaces
+            .follow(ground, heights, self.setup.airspaces, (database, now));
         let has_read = self.utility.messages().system.has_read(self.plan.loss());
         self.plan
             .follow_service(now, readings, &self.augmentation, has_read);

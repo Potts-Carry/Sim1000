@@ -17,6 +17,7 @@ use crate::engine_strip::is_silent as interface_is_silent;
 use crate::integrity;
 use crate::messages::Notice;
 use crate::navigation_source::{heard, radio};
+use crate::nearest::airspaces::AirspaceNews;
 use crate::radios::Which;
 use crate::reach;
 use crate::setup::North;
@@ -88,6 +89,8 @@ pub(crate) struct Flown {
     pub(crate) arrival: Nearness,
     /// Whether a steep turn is seconds ahead.
     pub(crate) turns_steeply: bool,
+    /// How the airspaces lie of which the crew wants to hear.
+    pub(crate) airspaces: AirspaceNews,
     /// Whether the next altitude of the plan cannot be reached any more.
     pub(crate) is_out_of_reach: bool,
     /// What keeps the crew from being led down to it.
@@ -267,6 +270,7 @@ impl<'a> Heard<'a> {
             About::PathFailed => self.has_silent_unit(),
             About::NotMagnetic => !self.was_magnetic,
             About::SteepTurn => self.flown.turns_steeply,
+            About::Airspace(proximity) => self.flown.airspaces.holds(proximity),
             About::AltitudeOutOfReach => self.flown.is_out_of_reach,
             About::NoWayDown(bar) => self.flown.bar == Some(bar),
             About::Approach(lacks) => self.flown.lacks == Some(lacks),
@@ -319,7 +323,12 @@ impl SystemMessages {
             let is_open = about == About::Arrival && flown.arrival == Nearness::Unknown;
             let holds = heard.holds(about) || (is_open && held.is_some());
             let has_held = |held: Option<Duration>| held.is_some_and(|held| held >= after);
-            *held = held.filter(|_| about != About::Arrival || !is_another);
+            let is_anew = match about {
+                About::Arrival => is_another,
+                About::Airspace(proximity) => flown.airspaces.comes(proximity),
+                _ => false,
+            };
+            *held = held.filter(|_| !is_anew);
             let had_come = has_held(*held);
             *held = holds.then(|| held.map_or(Duration::ZERO, |held| held.saturating_add(passed)));
             let has_come = !had_come && has_held(*held);

@@ -10,7 +10,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use avionics_base::navdata::{Edition, EmptyNavDb, NavDb};
 pub use avionics_navfiles::Folders;
 use avionics_navfiles::open_blocking;
+use avionics_navpacks::Airspaces;
 use tracing::{error, info, warn};
+
+/// The compiled airspace archive published beside the other navigation packs.
+const AIRSPACES: &str = "airspace.pmtiles";
+/// Optional auxiliary airspace areas (radar service areas, veils, identification zones).
+const AIRSPACE_AREAS: &str = "airspace_areas.json";
 
 /// A navigation database. The default has nothing in it.
 pub struct Database(Box<dyn NavDb + Send + Sync>);
@@ -40,8 +46,10 @@ impl Database {
     /// Those in other `folders`, in force at `utc_s`, in seconds from 1970.
     #[must_use]
     pub fn in_folders_blocking(folders: &Folders, utc_s: i64) -> Self {
-        match open_blocking(&folders.places_blocking(utc_s), utc_s) {
+        let places = folders.places_blocking(utc_s);
+        match open_blocking(&places, utc_s) {
             Ok(packs) => {
+                let packs = packs.with_airspaces(airspaces_blocking(&places));
                 tell(&packs, utc_s);
                 Self::new(packs)
             }
@@ -69,6 +77,54 @@ impl fmt::Debug for Database {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Database").finish_non_exhaustive()
     }
+}
+
+/// Opens the first readable airspace archive in `places`, with optional auxiliary areas beside it.
+fn airspaces_blocking(places: &[PathBuf]) -> Option<Airspaces> {
+    for folder in places {
+        let path = folder.join(AIRSPACES);
+        if !path.is_file() {
+            continue;
+        }
+        let bytes = match std::fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                warn!(path = %path.display(), %error, "the airspace archive cannot be read");
+                continue;
+            }
+        };
+        let mut airspaces = match Airspaces::read(&bytes) {
+            Ok(airspaces) => airspaces,
+            Err(error) => {
+                warn!(path = %path.display(), %error, "the airspace archive is not used");
+                continue;
+            }
+        };
+        let areas_path = folder.join(AIRSPACE_AREAS);
+        if areas_path.is_file() {
+            match std::fs::read(&areas_path)
+                .map_err(|error| error.to_string())
+                .and_then(|json| {
+                    airspaces
+                        .add_areas(&json)
+                        .map_err(|error| error.to_string())
+                }) {
+                Ok(effective) => info!(path = %areas_path.display(), effective, "airspace areas"),
+                Err(error) => {
+                    warn!(path = %areas_path.display(), error, "the airspace areas are not used");
+                }
+            }
+        }
+        info!(
+            folder = %folder.display(),
+            volumes = airspaces.len(),
+            cycle = airspaces.cycle(),
+            "airspaces"
+        );
+        return Some(airspaces);
+    }
+    warn!(?places, "there are no airspaces");
+    None
 }
 
 /// A folder that this program was told goes before one that every program on the computer is told.

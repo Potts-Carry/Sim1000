@@ -14,15 +14,25 @@ use sim1000_avionics::map::{
 };
 use sim1000_avionics::setup::profiles::MOST;
 use sim1000_avionics::setup::{
-    ArrivalAlert, Audio, Backlights, ChannelSpacing, DataBar, Headset, Lit, NearAirports, North,
-    PageNavigation, PositionFormat, Qfe, QfeMode, QfeReference, ScaleChoice, Storage,
-    TemperatureUnit, TimeFormat, TimeSetting, Transition, TransitionAlert, Units, Voice,
+    AirspaceAlerts, ArrivalAlert, Audio, Backlights, ChannelSpacing, DataBar, Headset, Lit,
+    NearAirports, North, PageNavigation, PositionFormat, Qfe, QfeMode, QfeReference, ScaleChoice,
+    Storage, TemperatureUnit, TimeFormat, TimeSetting, Transition, TransitionAlert, Units, Voice,
 };
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
 
 use super::*;
 use crate::folder::Folder;
+
+const ALL_AIRSPACES: AirspaceAlerts = AirspaceAlerts {
+    buffer_ft: 500,
+    class_b: true,
+    class_c: true,
+    class_d: true,
+    restricted: true,
+    military: true,
+    other: true,
+};
 
 /// Each part otherwise than on a new display, and each number as far as the page lets it go.
 fn all_else() -> Setup {
@@ -99,6 +109,7 @@ fn all_else() -> Setup {
             },
         },
         storage: Storage::Temporary,
+        airspaces: ALL_AIRSPACES,
         qfe: Qfe::default(),
         backlights: Backlights::default(),
     }

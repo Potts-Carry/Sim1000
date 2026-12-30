@@ -166,6 +166,13 @@ ANN-354	the guide has the first radios of both kinds in the first unit and no me
 ANN-355	the guide says when a chime sounds, that it goes on or comes once, and that there is a tone; it does not say how they sound (looked at 02177-03b#audio-alerting-system-test, #annunciations-and-alerts, #s2-4-altitude-alerting and 02177-03a)
 ANN-356	the guide says that a tone is played and not which; those of the alerts are the only ones that it describes, and a warning would repeat until it is acknowledged
 ANN-357	the guide says what each message asks for and not when it comes; the distance is that of the change to the localizer, 02177-03b#s2-1-changing-navigation-sources
+ASP-025	the guide has the words of the six switches and does not say to which one a radar service area, a traffic zone, a prohibited, a warning or an alert area belongs; the map symbols group them so. Class E above the ground is nearly everywhere, and a message that always stands is read by nobody
+ASP-026	the guide has the buffer and not from where a limit is counted; the ground beneath the aircraft is that from which its height is, and the setting of flight levels is by definition. A message too many costs a glance, and one that is held back without a word costs more
+ASP-027	measured in the figure, which has the softkeys without their numbers; the words of the menu are those of the steps and of the other nearest pages
+ASP-028	the figure has one inside, one ahead and one within 2 nm in this order, and the text gives no rule; what is nearer in time comes first in the list of a crew that has to act
+ASP-029	the guide says that the list can be scrolled, and neither how long it is nor what stands in place of it; twenty-four at a place meet nowhere on a chart
+ASP-030	the guide prints the messages and their causes and not how long a cause has to last; three seconds are those of the other messages of the system, and without a new message the crew that has read of one airspace would not hear of the next
+ASP-031	the guide has the cursor and not what becomes of it when the list changes; so do the pages with the nearest waypoints
 DBM-003	the table shows the text in a picture only; the meaning is our reading
 DBM-005	the guide says that data can be viewed until the disables date; that this text stands for that time is our reading
 WXR-111	the table says "Icing" where it describes these softkeys of the turbulence; read as turbulence

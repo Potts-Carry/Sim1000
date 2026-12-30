@@ -1,10 +1,10 @@
 # The softkeys, one on a line: every level of the flight display, and of the multi-function display those of the
 # navigation map page, of that with an airport, of that with the active flight plan and of the two with the stored
-# ones, of two with the nearest waypoints, of that with the waypoints of the crew, those of the pages for a trip, for
+# ones, of two with the nearest waypoints, of that with the airspaces, of that with the waypoints of the crew, those of the pages for a trip, for
 # the setup, for the satellite receivers, for the state of the system and for the checklists, and the two of every page. Of the two in slot 6 of
 # that for the state of the system one is there: the page says which. The sign of the direct-to that belongs to `VNV`
 # is drawn. Those of the pages with the stored plans and with the waypoints of the crew that are for the map or for a
-# card are there and do nothing yet. A slot without a line is blank.
+# card, and that for the map on the page with the airspaces, are there and do nothing yet. A slot without a line is blank.
 # rows: the requirements that name the key, its own first. display, page, level: where the key is; `-`
 # stands for any. The pages of the flight display are Normal and Reversion, in which either display
 # shows it with the engine strip; those of the multi-function display have the group and the name of
@@ -198,6 +198,9 @@ WPT-046 WPT-111	MFD	NRST - Nearest Airports	Top	8	APR	do	-	-	-	-
 WPT-046 WPT-111	MFD	NRST - Nearest Airports	Top	10	LD APR	do	-	-	-	-
 WPT-083 WPT-112 CNS-086	MFD	NRST - Nearest VOR	Top	5	VOR	do	-	-	-	-
 WPT-073 WPT-112 CNS-084 CNS-086	MFD	NRST - Nearest VOR	Top	6	FREQ	do	-	-	-	-
+ASP-027	MFD	NRST - Nearest Airspaces	Top	3	Map Opt	do	-	-	-	-
+ASP-027 ASP-014 ASP-021	MFD	NRST - Nearest Airspaces	Top	7	Alerts	do	-	-	-	-
+ASP-027 ASP-014	MFD	NRST - Nearest Airspaces	Top	8	FREQ	do	-	-	-	-
 WPT-128	MFD	WPT - User WPT Information	Top	3	Map Opt	do	-	-	-	-
 WPT-128 WPT-092	MFD	WPT - User WPT Information	Top	5	New	do	-	-	-	-
 WPT-128 WPT-101	MFD	WPT - User WPT Information	Top	8	Delete	do	-	-	-	-

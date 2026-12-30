@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The pages of the multi-function display with the waypoints around the aircraft: 02177-03b#s5-3-nearest-airport
-//! and #s5-3-nearest-waypoints.
+//! The pages of the multi-function display with the waypoints and the airspaces around the aircraft: 02177-03b#s5-3-nearest-airport
+//! and #s5-3-nearest-waypoints, #s5-4-nearest-airspace.
 //!
-//! Not here yet: the loading of an approach, and the pages with the frequencies and the airspaces.
+//! Not here yet: the loading of an approach, and the page with the frequencies.
 
 use avionics_base::memory::Name;
 use avionics_base::navdata::{ApproachGuidance, PointKind};
@@ -12,10 +12,49 @@ use crate::nearest::NearestList;
 use crate::waypoint::Waypoint;
 use crate::waypoint_page::{Beside, Facts};
 
+pub mod airspaces;
 mod facts;
 mod work;
 
 pub(crate) use work::Work;
+
+use airspaces::AirspacesPage;
+
+/// The title of the page with the airspaces.
+pub(crate) const AIRSPACES: &str = "Nearest Airspaces";
+
+/// What stands on one of these pages.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "nothing here allocates, and there is one of these for each display"
+)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Nearby {
+    /// On one with waypoints.
+    Waypoints(NearestPage),
+    /// On that with the airspaces.
+    Airspaces(AirspacesPage),
+}
+
+impl Nearby {
+    /// The one with waypoints.
+    #[must_use]
+    pub const fn waypoints(&self) -> Option<&NearestPage> {
+        match self {
+            Self::Waypoints(page) => Some(page),
+            Self::Airspaces(_) => None,
+        }
+    }
+
+    /// That with the airspaces.
+    #[must_use]
+    pub const fn airspaces(&self) -> Option<&AirspacesPage> {
+        match self {
+            Self::Airspaces(page) => Some(page),
+            Self::Waypoints(_) => None,
+        }
+    }
+}
 
 /// So many waypoints are in sight at a time: 02177-03b#fig-5-32.
 pub const LINES: usize = 12;

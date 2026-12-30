@@ -12,7 +12,7 @@ fn white(page: NearestPage) -> Vec<(String, At)> {
         ..Units::default()
     };
     let display = MultiFunctionDisplay {
-        nearest: Some(page),
+        nearest: Some(Nearby::Waypoints(page)),
         units,
         ..MultiFunctionDisplay::default()
     };

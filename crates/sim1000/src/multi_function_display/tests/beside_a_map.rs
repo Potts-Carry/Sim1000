@@ -9,7 +9,7 @@ use sim1000_avionics::key_window::KeyWindow;
 use sim1000_avionics::map::{
     Along, Line, Map, Mark, Piece, Preview, Room, Route, Spot, Stands, Subject,
 };
-use sim1000_avionics::nearest_page::Sort as Nearest;
+use sim1000_avionics::nearest_page::{Nearby, Sort as Nearest};
 use sim1000_avionics::waypoint_page::Sort;
 
 use super::*;
@@ -63,7 +63,7 @@ fn the_nearest_airport_has_an_arrow_and_a_dashed_line() {
     let page = nearest_page::tests::page(Nearest::Airports, its, &ways);
     let shown = MultiFunctionDisplay {
         map: about(Subject::Nearest((&its).into())),
-        nearest: Some(page),
+        nearest: Some(Nearby::Waypoints(page)),
         ..MultiFunctionDisplay::default()
     };
     let seen = all(&shown, &Layers::NONE);

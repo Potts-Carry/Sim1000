@@ -8,6 +8,7 @@
 //!
 //! Not here yet: the grids among the formats of a position, the protection of the autopilot, and the charts.
 
+mod airspaces;
 mod arrival;
 mod audio;
 mod backlight;
@@ -23,6 +24,7 @@ mod scale;
 mod time;
 mod transition;
 
+pub use airspaces::{AirspaceAlerts, AirspaceKind};
 pub use arrival::ArrivalAlert;
 pub use audio::{Audio, Headset, Voice};
 pub use backlight::{Backlight, Backlights, Intensity, Lit};
@@ -113,6 +115,8 @@ pub struct Setup {
     pub time: TimeSetting,
     /// Where the altimeter setting flashes.
     pub transition: Transition,
+    /// The alerts of the airspaces.
+    pub airspaces: AirspaceAlerts,
     /// The alert of the arrival.
     pub arrival: ArrivalAlert,
     /// What the fields of the data bar tell, from the left.

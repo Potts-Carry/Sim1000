@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The pages with the nearest waypoints.
+//! The pages with the nearest waypoints, and that with the airspaces.
 //!
 //! Places and sizes are derived. The boxes and the lines were measured in 02177-03b#fig-5-33 and in the last
 //! picture of #fig-4-12, which have as many pixels as the screen has units; the box with the reference of an
@@ -8,7 +8,7 @@
 
 use sim_glass::{Align, Canvas, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::nearest::Near;
-use sim1000_avionics::nearest_page::{Cursor, NearestPage, Selected, Sort};
+use sim1000_avionics::nearest_page::{Cursor, Nearby, NearestPage, Selected, Sort};
 use sim1000_avionics::setup::{North, PositionFormat, Units};
 use sim1000_avionics::waypoint::Waypoint;
 use sim1000_avionics::waypoint_page::{Beside, Facts};
@@ -22,6 +22,7 @@ use crate::scroll_bar::{self, Bar};
 use crate::{direction, place, plan_window, waypoint_sign};
 
 mod airport;
+mod airspaces;
 
 /// The right part of the page, beside the map.
 pub(super) const FIELD: Rect = super::waypoint_page::FIELD;
@@ -82,9 +83,16 @@ const REFERENCES_Y: [[f32; 2]; 2] = [[618.3, 647.8], [677.3, 706.8]];
 const NOTHING: &str = "_______";
 
 /// Draws the page.
-pub(super) fn draw(canvas: &mut Canvas<'_>, page: &NearestPage, units: Units) {
+pub(super) fn draw(canvas: &mut Canvas<'_>, page: &Nearby, units: Units) {
     canvas.layer(LayerId::Annunciation);
     canvas.fill(FIELD, GROUND);
+    match page {
+        Nearby::Waypoints(page) => waypoints(canvas, page, units),
+        Nearby::Airspaces(page) => airspaces::draw(canvas, page),
+    }
+}
+
+fn waypoints(canvas: &mut Canvas<'_>, page: &NearestPage, units: Units) {
     if page.sort == Sort::Airports {
         airport::draw(canvas, page, units.north);
         return;
@@ -134,12 +142,7 @@ fn list(
         }
     };
     if list.may_lack {
-        // Basis: assumed. It breaks the edge of the box as the name does.
-        let small = UNIT.sized(9.0).coloured(AMBER);
-        let wide = canvas.width(small, INCOMPLETE);
-        let ground = Rect::new(DISTANCE_END - wide - 3.0, TOP - 5.0, wide + 6.0, 10.0);
-        canvas.fill(ground, GROUND);
-        canvas.text(pt(DISTANCE_END, TOP), small.right(), INCOMPLETE);
+        incomplete(canvas);
     }
     let has_cursor = page.cursor == Some(Cursor::Waypoint) && !page.is_dark;
     for (line, near) in lines.iter().flatten().enumerate() {
@@ -154,6 +157,16 @@ fn list(
         way_to(canvas, y, near, (list.is_reckoned, north));
     }
     scroll_bar::draw(canvas, bar, [list.above, page.sort.lines(), list.all]);
+}
+
+/// Says at the box with the list that something may be missing in it. Basis: assumed. It breaks the edge of the box as
+/// the name does.
+fn incomplete(canvas: &mut Canvas<'_>) {
+    let small = UNIT.sized(9.0).coloured(AMBER);
+    let wide = canvas.width(small, INCOMPLETE);
+    let ground = Rect::new(DISTANCE_END - wide - 3.0, TOP - 5.0, wide + 6.0, 10.0);
+    canvas.fill(ground, GROUND);
+    canvas.text(pt(DISTANCE_END, TOP), small.right(), INCOMPLETE);
 }
 
 /// The letters of the figures of a way, and those of its units.
