@@ -6,6 +6,8 @@
 //! cursor belongs here. Whoever draws the screen has this alone, so that every place that shows the
 //! display shows the same.
 
+pub mod svt;
+
 use core::time::Duration;
 
 pub mod standby;
@@ -109,6 +111,8 @@ pub struct OverGround {
     pub speed: Placed<Reading<Knots>>,
     /// The map of it, if the crew wants one on this display.
     pub map: Option<Map>,
+    /// Synthetic vision state for rendering perspective terrain and pathways behind the instruments.
+    pub svt: svt::SvtView,
 }
 
 /// The two clocks at the foot of the display.

@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{AutoZoomSetup, MapRange, Symbols, VectorSetup};
+use crate::flight_display::svt::SvtPrefs;
 use crate::terrain::TerrainPrefs;
 use crate::traffic::TrafficPrefs;
 use crate::vertical_navigation::{Constraint, ConstraintKind};
@@ -146,6 +147,8 @@ pub struct MapSetup {
     pub weather: WeatherPrefs,
     /// What looks ahead of the aircraft.
     pub vectors: VectorSetup,
+    /// Synthetic vision feature preferences kept across power cycles (`SVT-014`).
+    pub svt: SvtPrefs,
 }
 
 impl Default for MapSetup {
@@ -161,6 +164,7 @@ impl Default for MapSetup {
             terrain: TerrainPrefs::default(),
             weather: WeatherPrefs::default(),
             vectors: VectorSetup::default(),
+            svt: SvtPrefs::default(),
         }
     }
 }

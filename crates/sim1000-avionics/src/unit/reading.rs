@@ -11,7 +11,9 @@ use crate::bearings::Stations;
 use crate::dead_reckoning::Placed;
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_display::Heard;
+use crate::flight_display::svt::{SvtInputs, SvtView};
 use crate::glideslope;
+use crate::navigation_source::Source;
 use crate::temperatures::Temperatures;
 use crate::wind_box::Flown;
 
@@ -78,5 +80,23 @@ impl FlightUnit {
         let degrees = course.degrees;
         course.degrees = degrees.and_then(|degrees| north.whole(degrees, east.valid()));
         shown.course = Placed::Measured(course);
+        let selected_alt = shown.selected_altitude.feet.map(f64::from);
+        shown.over_ground.svt = SvtView::from_inputs(SvtInputs {
+            prefs: counted.setup.map.svt,
+            has_pitch: shown.attitude.pitch.valid().is_some(),
+            has_bank: shown.attitude.bank.valid().is_some(),
+            heading_deg: shown.heading.valid().map(|h| h.0),
+            lat_deg: ground.either().at.map(|at| at.lat_deg),
+            track_deg: shown.over_ground.track.either().valid().map(|t| t.0),
+            ground_speed_kt: shown.over_ground.speed.either().valid().map(|s| s.0),
+            vertical_speed_fpm: shown.vertical_speed.valid().map(|v| v.0),
+            alt_ft: shown.altitude.valid().map(|a| a.0),
+            is_reversion: shown.engine.is_some(),
+            active_leg_magenta: course.source == Source::Satellites,
+            has_active_course: course.deviation.is_some(),
+            pathway_target_alt_ft: selected_alt,
+            cross_track_nm: None,
+            airport_cue: None,
+        });
     }
 }
