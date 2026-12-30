@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 use avionics_base::memory::Name;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
-use sim1000_avionics::system_page::{DATABASE_LINES, Owner};
+use sim1000_avionics::system_page::{DATABASE_LINES, Owner, Page};
 
 use super::*;
 use crate::seen::{Seen, lines, right, texts};
@@ -45,7 +45,7 @@ fn told(page: SystemPage) -> Vec<Seen> {
 
 fn told_with(has_checklists: bool, page: SystemPage) -> Vec<Seen> {
     let scenes = right(&MultiFunctionDisplay {
-        system: Some(page),
+        system: Some(Page::System(page)),
         has_checklists,
         ..MultiFunctionDisplay::default()
     });

@@ -67,6 +67,8 @@ pub struct Item {
 /// All of them. Every group has a list, every list has an item, and at most one group is for an emergency.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Checklists {
+    /// The name of the file that they are from.
+    file: Title,
     groups: List<Group, GROUPS>,
     lists: List<Checklist, LISTS>,
     items: List<Item, ITEMS>,
@@ -149,6 +151,21 @@ impl Checklists {
     /// The first line that cannot be used, and why.
     pub fn read(text: &str) -> Result<Self, ChecklistsError> {
         read::read(text)
+    }
+
+    /// The same with the name of the `file` that they are from, or as much of it as there is room for.
+    #[must_use]
+    pub fn from_file(mut self, file: &str) -> Self {
+        let ends = file.char_indices().map(|(at, _)| at).nth(TITLE);
+        let file = ends.and_then(|end| file.get(..end)).unwrap_or(file);
+        self.file = Title::new(file).unwrap_or_default();
+        self
+    }
+
+    /// The name of the file that they are from. Empty: nobody has told it.
+    #[must_use]
+    pub fn file(&self) -> &str {
+        &self.file
     }
 
     /// The groups in their order.

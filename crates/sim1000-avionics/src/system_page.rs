@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 //! The page of the multi-function display with the state of the units, the airframe and the databases:
-//! 02177-03b#s1-3-system-status.
+//! 02177-03b#s1-3-system-status. The page with the versions of the databases is in [`versions`].
 //!
 //! Not here yet: the audio panel and the servos, of which nothing is told; the serial number and the version of a
 //! unit, for which dashes stand; and the day from which on a database is not used any more.
@@ -9,10 +9,15 @@
 use crate::deck::Given;
 use crate::engine_strip::is_dark;
 use crate::faults::Faults;
+use versions::VersionsPage;
 
+mod about;
 mod databases;
 mod units;
+pub mod versions;
 
+pub use about::About;
+pub(crate) use databases::Told;
 pub use databases::{DatabaseLine, Databases, Shown};
 pub use units::ShownUnit;
 
@@ -23,9 +28,11 @@ pub const DATABASE_LINES: usize = 13;
 
 /// The label of the line for the checklists.
 const CHECKLIST: &str = "Checklist";
+/// The aircraft.
+pub(crate) const TYPE: &str = "172S";
 /// What the box of the airframe says without them.
 const AIRFRAME: [(&str, Option<&str>); 6] = [
-    ("Airframe", Some("172S")),
+    ("Airframe", Some(TYPE)),
     ("SYS Software Version", Some(env!("CARGO_PKG_VERSION"))),
     ("Configuration ID", None),
     ("CRG Part Number", None),
@@ -125,9 +132,28 @@ pub struct SystemPage {
     pub is_dark: bool,
 }
 
+/// Which of the two pages is shown, and how.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "nothing here allocates, and a display has one page at a time"
+)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Page {
+    /// That with the state of the units.
+    System(SystemPage),
+    /// That with the versions of the databases.
+    Versions(VersionsPage),
+}
+
 /// What the display remembers of the page while it is open. Basis: assumed that it begins anew each time.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub(crate) struct Work(Option<Open>);
+pub(crate) struct Work(Option<Kept>);
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Kept {
+    System(Open),
+    Versions(versions::Open),
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct Open {
@@ -144,63 +170,84 @@ struct Open {
 impl Work {
     /// The page with this title is opened.
     pub(crate) fn turn_to(&mut self, title: &str) {
-        self.0 = (title == "System Status").then(Open::default);
+        self.0 = match title {
+            "System Status" => Some(Kept::System(Open::default())),
+            "Databases" => Some(Kept::Versions(versions::Open::default())),
+            _ => None,
+        };
+    }
+
+    const fn open(&self) -> Option<&Open> {
+        match &self.0 {
+            Some(Kept::System(open)) => Some(open),
+            _ => None,
+        }
+    }
+
+    const fn open_mut(&mut self) -> Option<&mut Open> {
+        match &mut self.0 {
+            Some(Kept::System(open)) => Some(open),
+            _ => None,
+        }
     }
 
     /// Goes on with what there is aboard now.
     pub(crate) fn follow(&mut self, given: Given<'_>) {
-        let Some(open) = &mut self.0 else {
-            return;
-        };
-        open.lines = open.databases(given).lines();
-        open.turn(0);
+        if let Some(open) = self.open_mut() {
+            open.lines = open.databases(given).lines();
+            open.turn(0);
+        }
     }
 
     /// Forgets what was asked in the step before.
-    pub(crate) fn begin_step(&mut self) {
-        if let Some(open) = &mut self.0 {
+    pub(crate) const fn begin_step(&mut self) {
+        if let Some(open) = self.open_mut() {
             open.sounds = false;
         }
     }
 
     /// Whether the crew has asked for the tone in this step.
     pub(crate) fn sounds(&self) -> bool {
-        self.0.is_some_and(|open| open.sounds)
+        self.open().is_some_and(|open| open.sounds)
     }
 
-    pub(crate) fn page(&self, given: Given<'_>, faults: Faults) -> Option<SystemPage> {
-        let open = self.0?;
-        let [units, databases] = open.above;
-        Some(SystemPage {
-            units: units::in_sight(given, faults, units),
-            units_of: [units, units::COUNT],
-            owner: open.owner,
-            databases: open.databases(given).in_sight(databases),
-            databases_of: [databases, open.lines],
-            cursor: open.cursor,
-            is_dark: is_dark(given.now),
+    pub(crate) fn page(&self, given: Given<'_>, faults: Faults) -> Option<Page> {
+        Some(match self.0? {
+            Kept::System(open) => Page::System(open.page(given, faults)),
+            Kept::Versions(open) => Page::Versions(open.page(given)),
         })
     }
 
     /// Whether the knob belongs to the page.
-    pub(crate) fn has_cursor(&self) -> bool {
-        self.0.is_some_and(|open| open.cursor.is_some())
+    pub(crate) const fn has_cursor(&self) -> bool {
+        match self.0 {
+            Some(Kept::System(open)) => open.cursor.is_some(),
+            Some(Kept::Versions(open)) => open.has_cursor(),
+            None => false,
+        }
     }
 
     /// Pushes the knob: the cursor comes to the units, or goes. Basis of the second: assumed.
     pub(crate) fn push(&mut self) {
-        if let Some(open) = &mut self.0 {
-            open.cursor = match open.cursor {
-                None => Some(Cursor::Unit(0)),
-                Some(_) => None,
-            };
-            open.turn(0);
+        match &mut self.0 {
+            Some(Kept::System(open)) => {
+                open.cursor = match open.cursor {
+                    None => Some(Cursor::Unit(0)),
+                    Some(_) => None,
+                };
+                open.turn(0);
+            }
+            Some(Kept::Versions(open)) => open.push(),
+            None => {}
         }
     }
 
     /// Whether a softkey is on. None: it is no key of this page, or not there now.
     pub(crate) fn has(&self, label: &str) -> Option<bool> {
-        let open = self.0?;
+        let open = match self.0? {
+            Kept::System(open) => open,
+            Kept::Versions(open) => return open.has(label),
+        };
         Some(match label {
             UNITS_KEY => matches!(open.cursor, Some(Cursor::Unit(_))),
             AIRFRAME_KEY => matches!(open.cursor, Some(Cursor::Airframe(_))),
@@ -213,18 +260,25 @@ impl Work {
     /// Whether it is the key for the databases of the other display, which is not there.
     pub(crate) fn hides(&self, label: &str) -> bool {
         let of = Owner::of(label);
-        self.0.is_some_and(|open| of == Some(open.owner.other()))
+        self.open()
+            .is_some_and(|open| of == Some(open.owner.other()))
     }
 
     /// Whether an option of the menu is one of this page.
     pub(crate) fn offers(&self, option: &str) -> bool {
-        self.0.is_some() && matches!(option, UNITS_OPTION | TEST_OPTION)
+        match self.0 {
+            Some(Kept::System(_)) => matches!(option, UNITS_OPTION | TEST_OPTION),
+            Some(Kept::Versions(open)) => open.offers(option),
+            None => false,
+        }
     }
 
     /// Does what this softkey or this option of the menu says. False: that is not of this page.
     pub(crate) fn work(&mut self, label: &str) -> bool {
-        let Some(open) = &mut self.0 else {
-            return false;
+        let open = match &mut self.0 {
+            Some(Kept::System(open)) => open,
+            Some(Kept::Versions(open)) => return open.work(label),
+            None => return false,
         };
         match label {
             UNITS_KEY | UNITS_OPTION => open.cursor = Some(Cursor::Unit(0)),
@@ -242,10 +296,28 @@ impl Work {
         true
     }
 
-    /// Turns either ring of the knob, or confirms, which is a click: on to another line of the box.
+    /// Turns either ring of the knob: on to another line of the box.
     pub(crate) fn turn(&mut self, clicks: i8) {
-        if let Some(open) = &mut self.0 {
-            open.turn(clicks);
+        match &mut self.0 {
+            Some(Kept::System(open)) => open.turn(clicks),
+            Some(Kept::Versions(open)) => open.turn(clicks),
+            None => {}
+        }
+    }
+
+    /// Takes back, which closes the window.
+    pub(crate) const fn clear(&mut self) {
+        if let Some(Kept::Versions(open)) = &mut self.0 {
+            open.close();
+        }
+    }
+
+    /// Confirms: on to the next line, or the window closes.
+    pub(crate) fn confirm(&mut self) {
+        match &mut self.0 {
+            Some(Kept::System(open)) => open.turn(1),
+            Some(Kept::Versions(open)) => open.close(),
+            None => {}
         }
     }
 }
@@ -254,6 +326,19 @@ impl Open {
     fn databases(&self, given: Given<'_>) -> Databases {
         // Both displays have the same, and both work while this page is shown: requirement SYS-405.
         Databases::of(given.database, given.readings, given.now)
+    }
+
+    fn page(&self, given: Given<'_>, faults: Faults) -> SystemPage {
+        let [units, databases] = self.above;
+        SystemPage {
+            units: units::in_sight(given, faults, units),
+            units_of: [units, units::COUNT],
+            owner: self.owner,
+            databases: self.databases(given).in_sight(databases),
+            databases_of: [databases, self.lines],
+            cursor: self.cursor,
+            is_dark: is_dark(given.now),
+        }
     }
 
     /// Goes so many lines on, and keeps the line of the cursor in sight.

@@ -37,12 +37,12 @@ pub struct Shown {
 
 /// What is said of one database.
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Told {
+pub(crate) struct Told {
     holds: Holds,
-    region: Shown,
-    number: Shown,
-    effective: Shown,
-    expires: Shown,
+    pub(crate) region: Shown,
+    pub(crate) number: Shown,
+    pub(crate) effective: Shown,
+    pub(crate) expires: Shown,
 }
 
 /// The databases of a display.
@@ -52,7 +52,7 @@ pub struct Databases([Option<Told>; MOST]);
 impl Databases {
     /// Those of this `database`. With one that tells nothing of itself that for the navigation is
     /// not available.
-    pub(super) fn of(database: &dyn NavDb, readings: &Readings<'_>, now: Time) -> Self {
+    pub(crate) fn of(database: &dyn NavDb, readings: &Readings<'_>, now: Time) -> Self {
         let mut all = [None; MOST];
         let utc = told(readings.utc, UnitKind::SatelliteReceiver, 1, now).unix_s();
         let mut places = all.iter_mut();
@@ -73,6 +73,11 @@ impl Databases {
         Self(all)
     }
 
+    /// What is said of the one that holds this.
+    pub(crate) fn of_kind(&self, holds: Holds) -> Option<&Told> {
+        self.0.iter().flatten().find(|told| told.holds == holds)
+    }
+
     /// How many lines there are.
     pub(super) fn lines(&self) -> usize {
         let there = self.0.iter().flatten().count();
@@ -91,7 +96,7 @@ impl Databases {
 }
 
 impl Told {
-    const NOT_AVAILABLE: Self = Self {
+    pub(crate) const NOT_AVAILABLE: Self = Self {
         holds: Holds::Navigation,
         region: Shown {
             words: None,

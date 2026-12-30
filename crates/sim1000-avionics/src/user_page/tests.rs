@@ -389,6 +389,10 @@ fn the_crew_makes_waypoints_which_outlast_the_page_and_some_the_power() {
     assert!(page.all == 2 && page.point.unwrap().is_temporary);
 
     deck.step(0.0, None);
+    deck.step(24.0, None);
+    // The page that comes with the power, and the step in which it goes.
+    deck.step(24.0, Some(Act::Enter));
+    deck.step(24.0, None);
     let page = deck.open();
     assert_eq!((page.all, page.lines[0].unwrap().ident), (1, ident("A")));
 }

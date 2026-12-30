@@ -11,6 +11,8 @@ use tracing::{error, info};
 const EXAMPLE: &str = include_str!("../data/checklists.txt");
 /// What the log calls it.
 const OF_THE_PROGRAM: &str = "the example of the program";
+/// What the crew sees as its name.
+const NAME: &str = "example";
 
 /// Why there are no checklists.
 #[derive(Debug, thiserror::Error)]
@@ -57,7 +59,10 @@ fn read_blocking(own: Option<&Path>) -> Result<Box<Checklists>, NoChecklists> {
     };
     let lists = Checklists::read(&text);
     let lists = lists.map_err(|source| NoChecklists::Text { file, source })?;
-    Ok(Box::new(lists))
+    let name = own
+        .and_then(Path::file_stem)
+        .map(|name| name.to_string_lossy());
+    Ok(Box::new(lists.from_file(name.as_deref().unwrap_or(NAME))))
 }
 
 #[cfg(test)]

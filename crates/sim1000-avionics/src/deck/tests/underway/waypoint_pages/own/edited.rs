@@ -290,7 +290,7 @@ fn the_list_is_put_away_and_comes_back() {
     crew.press("Hide LST");
     crew.volts = 0.0;
     crew.work(&[]);
-    crew.volts = 28.0;
+    crew.has_power_again();
     crew.open_own();
     assert!(!crew.own().is_list_hidden);
 }

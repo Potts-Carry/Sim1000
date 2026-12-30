@@ -33,7 +33,9 @@ mod screen;
 mod scroll_bar;
 #[cfg(test)]
 mod seen;
+mod signs;
 mod softkeys;
+mod start_page;
 mod submenu;
 mod waypoint_sign;
 

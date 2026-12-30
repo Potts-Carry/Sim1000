@@ -91,7 +91,7 @@ fn the_choice_outlives_the_power() {
     crew.work(&[Act::SmallFms(1), Act::Enter]);
     crew.volts = 0.0;
     crew.work(&[]);
-    crew.volts = 28.0;
+    crew.has_power_again();
     crew.open_own();
     assert_eq!((crew.window(), crew.storage()), (None, Storage::Temporary));
 }

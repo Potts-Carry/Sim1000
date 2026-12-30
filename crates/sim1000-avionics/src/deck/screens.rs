@@ -4,10 +4,12 @@
 //!
 //! The flight unit shows the flight instruments, and any display can have one. In the second display it takes the
 //! place of the pages in reversion. They rest behind it and are there as they were when it ends. Basis of that:
-//! assumed, requirement SYS-452.
+//! assumed, requirement SYS-452. When the second display gets its power it begins with a page of its own, behind which
+//! the others rest until the crew has read it.
 
 use avionics_base::time::Time;
 
+use super::start_page::StartPage;
 use super::{DeckError, Given, Hand, Lent, Running};
 use crate::engine_strip::Counted;
 use crate::multi_function_unit::MultiFunctionUnit;
@@ -22,6 +24,8 @@ use crate::unit::{FlightStep, FlightUnit};
 pub enum Screen<'a> {
     /// The flight instruments, and in reversion the engine strip beside them.
     Flight(Running<'a, FlightUnit>),
+    /// What the multi-function display says when it gets its power.
+    Start(Running<'a, StartPage>),
     /// The pages of the multi-function display.
     Pages(Running<'a, MultiFunctionUnit>),
 }
@@ -32,6 +36,7 @@ impl Screen<'_> {
     pub const fn steps(&self) -> u64 {
         match self {
             Self::Flight(running) => running.steps,
+            Self::Start(running) => running.steps,
             Self::Pages(running) => running.steps,
         }
     }
@@ -40,22 +45,33 @@ impl Screen<'_> {
 /// The units of the second display.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Second {
+    /// It is there until the crew has read it.
+    start: Option<StartPage>,
     pages: MultiFunctionUnit,
     /// It is there in reversion alone, and begins it with its first level and without a window.
     flight: Option<FlightUnit>,
 }
 
 impl Second {
-    pub(super) fn new(now: Time) -> Self {
+    /// Of a display that `was_dark` before.
+    pub(super) fn new(now: Time, was_dark: bool) -> Self {
         Self {
+            start: was_dark.then(StartPage::default),
             pages: MultiFunctionUnit::new(now),
             flight: None,
         }
     }
 
-    /// The flight unit in reversion.
-    pub(super) const fn flight(&self) -> Option<&FlightUnit> {
-        self.flight.as_ref()
+    /// What is shown, after so many `steps`.
+    pub(super) const fn screen(&self, steps: u64) -> Screen<'_> {
+        if let Some(unit) = &self.flight {
+            return Screen::Flight(Running { unit, steps });
+        }
+        if let Some(unit) = &self.start {
+            return Screen::Start(Running { unit, steps });
+        }
+        let unit = &self.pages;
+        Screen::Pages(Running { unit, steps })
     }
 
     pub(super) const fn flight_mut(&mut self) -> Option<&mut FlightUnit> {
@@ -63,10 +79,6 @@ impl Second {
     }
 
     /// The unit with the pages, whether they are shown or not.
-    pub(super) const fn pages(&self) -> &MultiFunctionUnit {
-        &self.pages
-    }
-
     pub(super) const fn pages_mut(&mut self) -> &mut MultiFunctionUnit {
         &mut self.pages
     }
@@ -77,15 +89,24 @@ impl Second {
             // The key that is held is let go behind the instruments, where nobody hears of it.
             self.pages.let_go();
             let unit = self.flight.get_or_insert_with(|| FlightUnit::new(now));
-            InStep::flight(unit, now, counted, (Display::MultiFunction, mode))
-        } else {
-            self.flight = None;
-            let went = self.pages.begin_step(now, counted.setup.pages);
-            InStep {
-                unit: Unit::Pages(&mut self.pages, went),
-                which: Display::MultiFunction,
-                has_turned: mode.has_turned,
+            return InStep::flight(unit, now, counted, (Display::MultiFunction, mode));
+        }
+        self.flight = None;
+        let is_read = self.start.as_ref().is_some_and(StartPage::is_read);
+        if is_read {
+            self.start = None;
+        }
+        let unit = match &mut self.start {
+            Some(page) => Unit::Start(page),
+            None => {
+                let went = self.pages.begin_step(now, counted.setup.pages);
+                Unit::Pages(&mut self.pages, went)
             }
+        };
+        InStep {
+            unit,
+            which: Display::MultiFunction,
+            has_turned: mode.has_turned || is_read,
         }
     }
 }
@@ -102,6 +123,7 @@ pub(super) struct InStep<'a> {
 /// The unit whose turn it is.
 enum Unit<'a> {
     Flight(&'a mut FlightUnit, FlightStep),
+    Start(&'a mut StartPage),
     Pages(&'a mut MultiFunctionUnit, Result<(), DeckError>),
 }
 
@@ -141,6 +163,7 @@ impl<'a> InStep<'a> {
                     tuning.load_standby(khz, given.now);
                 }
             }
+            Unit::Start(page) => page.work(hand.act),
             Unit::Pages(unit, went) => {
                 *went = went.and(unit.work_one(hand.act, given, counted, lent));
                 if let Some((window, place)) = unit.take_loaded() {
@@ -170,6 +193,10 @@ impl<'a> InStep<'a> {
                 unit.tune(tuning);
                 unit.light(intensity);
                 went
+            }
+            Unit::Start(page) => {
+                page.show(given, counted, &lent, intensity);
+                Ok(())
             }
             Unit::Pages(unit, went) => {
                 let went = went.and(unit.show_checklists(lent.checklists, now));

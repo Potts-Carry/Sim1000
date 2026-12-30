@@ -1,9 +1,9 @@
 # The softkeys, one on a line: every level of the flight display, and of the multi-function display those of the
 # navigation map page, of that with an airport, of that with the active flight plan and of the two with the stored
 # ones, of two with the nearest waypoints, of that with the waypoints of the crew, those of the pages for a trip, for
-# the setup, for the satellite receivers, for the state of the system and for the checklists, and the two of every page. Of the two in slot 6 of
-# that for the state of the system one is there: the page says which. The sign of the direct-to that belongs to `VNV`
-# is drawn. Those of the pages with the stored plans and with the waypoints of the crew that are for the map or for a
+# the setup, for the satellite receivers, for the state of the system, for the versions of the databases and for the
+# checklists, and the two of every page. Of the two in slot 6 of that for the state of the system one is there: the
+# page says which. The sign of the direct-to that belongs to `VNV` is drawn. Those of the pages with the stored plans and with the waypoints of the crew that are for the map or for a
 # card are there and do nothing yet. A slot without a line is blank.
 # rows: the requirements that name the key, its own first. display, page, level: where the key is; `-`
 # stands for any. The pages of the flight display are Normal and Reversion, in which either display
@@ -122,6 +122,7 @@ SYS-098	MFD	Aux - System Status	Top	5	ARFRM	switch	-	-	bar	-
 SYS-099 DBM-012	MFD	Aux - System Status	Top	6	MFD1 DB	switch	-	-	bar	-
 SYS-099 DBM-012	MFD	Aux - System Status	Top	6	PFD1 DB	switch	-	-	bar	-
 SYS-100 ANN-060	MFD	Aux - System Status	Top	9	ANN Test	switch	-	-	bar	-
+DBM-086 DBM-057 DBM-064	MFD	Aux - Databases	Top	7	Details	do	-	-	-	-
 SYS-214 SYS-417 EIS-026 EIS-027	-	-	Engine	1	Engine	level	Engine	-	-	-
 SYS-215 SYS-417 EIS-026 EIS-028	-	-	Engine	2	Lean	level	Lean	-	-	-
 SYS-218 SYS-417 EIS-026 EIS-031	-	-	Engine	3	System	level	System	-	-	-

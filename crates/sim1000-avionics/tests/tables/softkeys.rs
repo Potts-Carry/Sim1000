@@ -18,6 +18,7 @@ const TRAFFIC_MAP: &str = "Map - Traffic Map";
 const SETUP: &str = "Aux - System Setup 1/2";
 const RECEIVERS: &str = "Aux - GPS Status";
 const STATUS: &str = "Aux - System Status";
+const VERSIONS: &str = "Aux - Databases";
 const TRIP: &str = "Aux - Trip Planning";
 
 /// Pages of the multi-function display with keys of their own beside those of the navigation map.
@@ -44,6 +45,7 @@ const PLACES: [(Display, &str); 16] = [
     (Display::MultiFunction, SETUP),
     (Display::MultiFunction, RECEIVERS),
     (Display::MultiFunction, STATUS),
+    (Display::MultiFunction, VERSIONS),
     (Display::MultiFunction, FLIGHT_PLAN),
     (Display::MultiFunction, CATALOGUE),
     (Display::MultiFunction, STORED),

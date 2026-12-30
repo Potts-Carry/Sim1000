@@ -61,6 +61,7 @@ impl Frames {
                     has_what_one_flies_by(shown),
                 )
             }
+            Screen::Start(Running { unit, .. }) => (self.pages.start(unit), false),
             Screen::Pages(Running { unit, .. }) => (self.pages.frame(unit.shown(), layers), false),
         };
         let frame = match frame {
