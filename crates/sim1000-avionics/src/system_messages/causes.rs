@@ -25,8 +25,6 @@ use crate::unit::{attitude, nose, once_round, told, true_airspeed};
 /// A cause that lasts no longer makes no message: a unit that falls silent has no value first and has failed
 /// two seconds later. Basis: assumed, requirement ANN-343.
 const SETTLED: Duration = Duration::from_secs(3);
-/// A key for talking that is held for so long is stuck: 02177-03b#s4-7-stuck-microphone.
-const TALKS: Duration = Duration::from_secs(35);
 /// A selected course may differ by so many degrees from that of the localizer: requirement ANN-083.
 const OFF_DEG: f64 = 10.0;
 /// A localizer that is named with whole degrees has another course once that is so many of them away. One that
@@ -100,8 +98,9 @@ pub(crate) struct Flown {
     pub(crate) loss: Option<Loss>,
     /// From which north the directions count.
     pub(crate) north: North,
-    /// Whether a key for talking is held on the first and on the second radio.
-    pub(crate) holds_to_talk: [bool; 2],
+    /// Whether the key for talking on the first and on the second radio is stuck. The audio panel counts how long it is
+    /// held, since it is that count which stops the radio: CNS-222.
+    pub(crate) keys_stuck: [bool; 2],
 }
 
 /// What the units say at one moment.
@@ -195,18 +194,6 @@ impl<'a> Heard<'a> {
         })
     }
 
-    /// Whether somebody holds a key for talking on this radio. The deck knows of the keys that a host tells, and of any
-    /// other one by the radio.
-    fn talks(&self, which: Which) -> bool {
-        let [first, second] = self.flown.holds_to_talk;
-        let (number, is_held) = match which {
-            Which::First => (1, first),
-            Which::Second => (2, second),
-        };
-        let com = reach::radio(self.readings, UnitKind::Com, number, self.now);
-        is_held || com.transmitting.known() == Some(true)
-    }
-
     fn radio_is_silent(&self, kind: UnitKind) -> [bool; 2] {
         [1, 2].map(|number| {
             let radio = reach::radio(self.readings, kind, number, self.now);
@@ -263,7 +250,13 @@ impl<'a> Heard<'a> {
             About::RadioSilent(which) => {
                 is_silent(radio(self.readings, which, self.now).active.state())
             }
-            About::KeyStuck(which) => self.talks(which),
+            About::KeyStuck(which) => {
+                let [first, second] = self.flown.keys_stuck;
+                match which {
+                    Which::First => first,
+                    Which::Second => second,
+                }
+            }
             About::Transponder => matches!(self.transponder.is_on.state(), State::Failed(_)),
             About::NoAltitudeSent => {
                 let state = self.air.pressure_altitude.state();
@@ -316,9 +309,10 @@ impl SystemMessages {
         let entries = self.held.iter_mut().zip(&mut self.notices);
         for (about, (held, notice)) in About::ALL.into_iter().zip(entries) {
             let after = match about {
-                About::KeyStuck(_) => TALKS,
                 // What was lost has been so for a while already.
-                About::SteepTurn | About::Arrival | About::Lost(_) => Duration::ZERO,
+                About::KeyStuck(_) | About::SteepTurn | About::Arrival | About::Lost(_) => {
+                    Duration::ZERO
+                }
                 _ => SETTLED,
             };
             // A position that is lost for a while is no reason to say again that the end is reached.

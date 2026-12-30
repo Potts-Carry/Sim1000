@@ -137,7 +137,7 @@ impl Counted {
         &mut self,
         [last, now]: [Time; 2],
         readings: &Readings<'_>,
-        (has_power, holds_to_talk): (bool, [bool; 2]),
+        (has_power, keys_stuck): (bool, [bool; 2]),
     ) -> Result<(), GaugesError> {
         let system = &mut self.utility.messages_mut().system;
         if has_power {
@@ -156,7 +156,7 @@ impl Counted {
                     .lacks(now, readings, (self.instruments.source(), is_told)),
                 loss: self.plan.loss(),
                 north: self.setup.units.north,
-                holds_to_talk,
+                keys_stuck,
             };
             system.follow([last, now], readings, flown);
             system.hear(&self.faults.and(faults::reported(readings, now)));

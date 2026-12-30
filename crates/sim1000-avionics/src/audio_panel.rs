@@ -130,6 +130,8 @@ pub enum Hand {
     Hush(Seat),
     /// Is gone without a word, as with a cockpit that has ended.
     Gone,
+    /// Is gone from this key alone, while other hands may be on others. What a release would do does not come.
+    GoneFrom(Key),
 }
 
 /// Clicks for the volume of a radio, which is the radio's and not the panel's.
@@ -280,6 +282,7 @@ impl AudioPanel {
             }
             Hand::Hush(seat) => self.talking.hush(seat),
             Hand::Gone => self.let_go(),
+            Hand::GoneFrom(key) => self.let_go_of(key),
             _ if !self.works => {}
             Hand::Press(key) => self.press(key),
             Hand::Release(key) => self.release(key),
@@ -356,12 +359,22 @@ impl AudioPanel {
         }
         self.knob.finish(volumes, self.now);
         self.recorder.finish(self.now);
+        self.count_radios();
     }
 
     /// Forgets what a hand holds.
     fn let_go(&mut self) {
         self.held = Held::default();
         self.talking.let_go();
+    }
+
+    const fn let_go_of(&mut self, key: Key) {
+        match key {
+            Key::Talk(which) => self.talking.release(which),
+            Key::Speaker => self.held.speaker = None,
+            Key::Intercom(Position::Pilot) => self.held.pilot = None,
+            _ => {}
+        }
     }
 
     /// Hears of an event. What was begun before it does not go on, and what the simulator says of its own panel is
@@ -416,7 +429,7 @@ impl AudioPanel {
         }
     }
 
-    /// Whether a key for talking on this radio is held. It is stuck when that lasts.
+    /// Whether a key for talking on this radio is held, also when it is [stuck](Self::is_stuck).
     #[must_use]
     pub fn is_held_to_talk(&self, which: Which) -> bool {
         let mut seats = [Seat::Pilot, Seat::Copilot].into_iter();

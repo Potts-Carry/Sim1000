@@ -107,7 +107,7 @@ impl Panels {
         let Self { units, seats } = self;
         seats.show_alone(lone);
         let news = units.iter().flat_map(Units::news);
-        news.filter_map(|news| seats.hear(&news)).collect()
+        news.flat_map(|news| seats.hear(&news)).collect()
     }
 }
 
@@ -154,7 +154,7 @@ impl Seats {
     }
 
     /// What the news mean for the deck.
-    fn hear(&mut self, News { port, what, .. }: &News) -> Option<Did> {
+    fn hear(&mut self, News { port, what, .. }: &News) -> Vec<Did> {
         match what {
             What::Came if self.is_named || self.taken.iter().any(Option::is_some) => {
                 info!(%port, "a hardware display unit is there");
@@ -168,7 +168,8 @@ impl Seats {
             }
             What::Refused(why) => warn!(%port, why, "a hardware display unit cannot be opened yet"),
             What::Moved(control, movement) => {
-                return self.moved(port, *control, *movement).map(Did::Moved);
+                let hand = self.moved(port, *control, *movement);
+                return hand.map(Did::Moved).into_iter().collect();
             }
             What::Unknown(line) => warn!(%port, line, "nobody knows what this key or knob is"),
             What::Garbled if self.is_too_much(port) => warn!(
@@ -179,21 +180,28 @@ impl Seats {
             What::Gone(why) => {
                 let why = why.as_deref().unwrap_or("it was closed");
                 warn!(%port, why, "a hardware display unit is gone");
-                self.garbled.retain(|(its, _)| its != port);
-                if self.audio.as_ref() == Some(port) {
-                    self.audio = None;
-                    return Some(Did::LeftAudio);
-                }
-                let mut seats = self.taken.iter_mut().zip(Display::ALL);
-                let (seat, display) = seats.find(|(taken, _)| taken.as_ref() == Some(port))?;
-                if !self.is_named {
-                    *seat = None;
-                }
-                return Some(Did::Left(display));
+                return self.leave(port);
             }
             What::Bytes(_) | What::Line(_) => {}
         }
-        None
+        Vec::new()
+    }
+
+    /// Forgets what was at this port. One cable may bring the keys of a display and those of the audio panel, and then
+    /// both are gone.
+    fn leave(&mut self, port: &Arc<str>) -> Vec<Did> {
+        self.garbled.retain(|(its, _)| its != port);
+        let audio = self.audio.take_if(|its| its == port);
+        let mut seats = self.taken.iter_mut().zip(Display::ALL);
+        let seat = seats.find(|(taken, _)| taken.as_ref() == Some(port));
+        let display = seat.map(|(seat, display)| {
+            if !self.is_named {
+                *seat = None;
+            }
+            Did::Left(display)
+        });
+        let audio = audio.map(|_| Did::LeftAudio);
+        display.into_iter().chain(audio).collect()
     }
 
     /// Counts one more line from this port that cannot be read, and says once that these are too many. The first can be

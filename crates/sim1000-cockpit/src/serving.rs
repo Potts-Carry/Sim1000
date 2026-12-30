@@ -12,8 +12,10 @@ use cockpit_link::{DeckGreeting, FromCockpit, Label, Place, Player, Power, Reaso
 use cockpit_screen::{Cockpit, CockpitError, Heard, Server, Stamp};
 use sim_glass_screen::{Camera, Shown};
 use sim1000::FaceError;
-use sim1000_avionics::deck::DeckError;
+use sim1000_avionics::audio_panel;
+use sim1000_avionics::deck::{DeckError, Hand};
 use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::unit::Act;
 use tracing::{info, warn};
 
 use crate::instants::{self, Instants};
@@ -46,6 +48,9 @@ pub struct Serving<O, C: Camera> {
     cameras: [C; 2],
     server: Server,
     instants: Instants,
+    /// The keys of the audio panel that are held, each with the place of the cockpit in which it is. The panel is of
+    /// neither place, so that a hand in each may hold the same key.
+    audio_keys: Vec<(Place, audio_panel::Key)>,
     /// The last refusal that the log was told of. Who is refused calls again every second.
     refused: Option<(Place, Reason)>,
 }
@@ -67,6 +72,7 @@ impl<O: Observation, C: Camera> Serving<O, C> {
             cameras,
             server: Server::listen(address, greeting, bell)?,
             instants: Instants::default(),
+            audio_keys: Vec::new(),
             refused: None,
         })
     }
@@ -87,8 +93,9 @@ impl<O: Observation, C: Camera> Serving<O, C> {
     pub fn attend(&mut self) {
         for heard in self.server.heard() {
             match heard {
-                Heard::Said(_, FromCockpit::Hand(moved)) => {
+                Heard::Said(place, FromCockpit::Hand(moved)) => {
                     if let Some(hand) = hand(&moved) {
+                        self.note_audio(place, hand.act);
                         self.instants.hand(hand.on, &moved, Stamp::now());
                         self.beside.take(hand);
                     }
@@ -102,10 +109,7 @@ impl<O: Observation, C: Camera> Serving<O, C> {
                 }
                 Heard::Left(place) => {
                     info!(place = place.0, "a cockpit has gone");
-                    if let Some((_, which)) = PLACES.into_iter().find(|(known, _)| *known == place)
-                    {
-                        self.beside.leave(which);
-                    }
+                    self.leave(place);
                 }
                 Heard::Refused { greeting, reason } => {
                     let place = greeting.place;
@@ -126,6 +130,40 @@ impl<O: Observation, C: Camera> Serving<O, C> {
                 self.beside.pause();
             }
         }
+    }
+
+    /// Notes which keys of the audio panel are held in the cockpit at `place`.
+    fn note_audio(&mut self, place: Place, act: Act) {
+        match act {
+            Act::Audio(audio_panel::Hand::Press(key)) => {
+                if !self.audio_keys.contains(&(place, key)) {
+                    self.audio_keys.push((place, key));
+                }
+            }
+            Act::Audio(audio_panel::Hand::Release(key)) => {
+                self.audio_keys.retain(|held| *held != (place, key));
+            }
+            _ => {}
+        }
+    }
+
+    /// Lets go of what was held in the cockpit at `place`, but for a key of the audio panel that is held in the other
+    /// one as well.
+    fn leave(&mut self, place: Place) {
+        if let Some((_, which)) = PLACES.into_iter().find(|(known, _)| *known == place) {
+            self.beside.leave(which);
+        }
+        let held = std::mem::take(&mut self.audio_keys).into_iter();
+        let (gone, stay): (Vec<_>, Vec<_>) = held.partition(|(its, _)| *its == place);
+        for (_, key) in gone {
+            if stay.iter().all(|(_, held)| *held != key) {
+                self.beside.take(Hand {
+                    on: Display::Flight,
+                    act: Act::Audio(audio_panel::Hand::GoneFrom(key)),
+                });
+            }
+        }
+        self.audio_keys = stay;
     }
 
     /// Goes on by one turn, as [`Beside::go_on`] does.

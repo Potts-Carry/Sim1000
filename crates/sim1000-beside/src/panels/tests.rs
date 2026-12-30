@@ -23,21 +23,28 @@ fn news(port: &str, what: What) -> News {
 impl Panels {
     /// What is written to a port before it is open may be lost.
     pub(crate) fn until_one_is_there_blocking(&self) {
-        let news = self
-            .units
-            .as_ref()
-            .unwrap()
-            .wait_blocking(Duration::from_secs(30));
-        assert_eq!(news.unwrap().what, What::Came);
+        let units = self.units.as_ref().unwrap();
+        loop {
+            let news = units.wait_blocking(Duration::from_secs(30)).unwrap();
+            match news.what {
+                What::Came => return,
+                // A new pseudo terminal may have the name of one that another test has not quite let go of. The port is
+                // tried again.
+                What::Refused(_) => {}
+                what => panic!("{what:?}"),
+            }
+        }
     }
 }
 
 impl Seats {
     /// What a press of ENT on the unit at this port does.
     fn press(&mut self, port: &str) -> Option<Display> {
-        let did = self.hear(&news(port, What::Moved(ENTER, Movement::Press)))?;
-        let Did::Moved(hand) = did else {
-            panic!("{did:?}");
+        let did = self.hear(&news(port, What::Moved(ENTER, Movement::Press)));
+        let hand = match did[..] {
+            [] => return None,
+            [Did::Moved(hand)] => hand,
+            _ => panic!("{did:?}"),
         };
         assert_eq!(hand.act, Act::Enter);
         Some(hand.on)
@@ -48,7 +55,7 @@ impl Seats {
 fn the_first_unit_that_is_touched_is_the_one_on_the_left() {
     let mut seats = Seats::new([None, None], [true; 2]);
     for port in ["a", "b"] {
-        assert_eq!(seats.hear(&news(port, What::Came)), None);
+        assert_eq!(seats.hear(&news(port, What::Came)), []);
     }
     // This only gives it its place.
     assert_eq!(seats.press("b"), None);
@@ -133,7 +140,7 @@ fn a_unit_that_comes_back_takes_the_place_that_is_free() {
     seats.press("a");
     seats.press("b");
     let left = seats.hear(&news("a", What::Gone(None)));
-    assert_eq!(left, Some(Did::Left(Display::Flight)));
+    assert_eq!(left, [Did::Left(Display::Flight)]);
     assert_eq!(seats.press("b"), Some(Display::MultiFunction));
     // Its port has another name now.
     assert_eq!(seats.press("c"), Some(Display::Flight));
@@ -144,11 +151,11 @@ fn a_unit_that_was_named_has_its_place_from_the_beginning() {
     let mut seats = Seats::new([None, Some("a".to_string())], [true; 2]);
     assert_eq!(seats.press("a"), Some(Display::MultiFunction));
     let left = seats.hear(&news("a", What::Gone(None)));
-    assert_eq!(left, Some(Did::Left(Display::MultiFunction)));
+    assert_eq!(left, [Did::Left(Display::MultiFunction)]);
     assert_eq!(seats.press("a"), Some(Display::MultiFunction));
     assert_eq!(seats.press("b"), None);
     // One without a place leaves nothing behind.
-    assert_eq!(seats.hear(&news("b", What::Gone(None))), None);
+    assert_eq!(seats.hear(&news("b", What::Gone(None))), []);
 }
 
 #[test]
@@ -164,15 +171,36 @@ fn the_audio_panel_takes_no_place_of_a_display() {
             on: Display::Flight,
             act: Act::Audio(does),
         });
-        assert_eq!(seats.hear(&news("audio", spoken)), Some(did));
+        assert_eq!(seats.hear(&news("audio", spoken)), [did]);
     }
     assert_eq!(seats.taken, [None, None]);
     assert!(seats.idle.is_empty());
     // Its plug is pulled, once.
-    assert_eq!(seats.hear(&news("other", What::Gone(None))), None);
+    assert_eq!(seats.hear(&news("other", What::Gone(None))), []);
     let gone = || news("audio", What::Gone(None));
-    assert_eq!(seats.hear(&gone()), Some(Did::LeftAudio));
-    assert_eq!(seats.hear(&gone()), None);
+    assert_eq!(seats.hear(&gone()), [Did::LeftAudio]);
+    assert_eq!(seats.hear(&gone()), []);
+}
+
+/// One cable may bring the keys of a display and those of the audio panel. With its plug pulled both are gone, and the
+/// place of the display is free.
+#[test]
+fn a_port_with_a_display_and_the_audio_panel_leaves_both() {
+    let marker = Control::Key(Key::Marker);
+    for (named, is_free) in [(None, true), (Some("a".to_string()), false)] {
+        let mut seats = Seats::new([named, None], [true; 2]);
+        let works = seats.press("a").or_else(|| seats.press("a"));
+        assert_eq!(works, Some(Display::Flight));
+        let did = seats.hear(&news("a", What::Moved(marker, Movement::Press)));
+        assert!(matches!(did[..], [Did::Moved(_)]), "{did:?}");
+        let gone = || news("a", What::Gone(None));
+        assert_eq!(
+            seats.hear(&gone()),
+            [Did::Left(Display::Flight), Did::LeftAudio]
+        );
+        assert_eq!(seats.taken[0].is_none(), is_free);
+        assert_eq!(seats.audio, None);
+    }
 }
 
 /// Of the keys of an audio panel that a unit can send all work but those that this aircraft has no use for.
@@ -182,7 +210,7 @@ fn the_keys_of_the_audio_panel_work_but_for_two() {
     for named in NAMES.iter().filter(|named| is_audio(named.control)) {
         let mut seats = Seats::new([None, None], [true; 2]);
         let pressed = What::Moved(named.control, Movement::Press);
-        if seats.hear(&news("audio", pressed)).is_none() {
+        if seats.hear(&news("audio", pressed)).is_empty() {
             idle.push(named.name);
         }
     }
@@ -195,7 +223,7 @@ fn a_control_that_does_nothing_yet_is_told_of_once() {
     let stick = Control::Key(Key::Stick);
     for clicks in [1, 2] {
         let turned = What::Moved(stick, Movement::Turn(clicks));
-        assert_eq!(seats.hear(&news("a", turned)), None);
+        assert_eq!(seats.hear(&news("a", turned)), []);
     }
     // To let a key go is not to do nothing with it.
     seats.press("a");

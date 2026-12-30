@@ -6,12 +6,15 @@
 use avionics_base::time::Time;
 
 use super::{Kind, Pair, Tuning};
-use crate::audio_panel::{RadioVolume, RadioVolumes};
+use crate::audio_panel::{AudioPanel, RadioVolume, RadioVolumes};
+use crate::radios::Which;
 
 impl Tuning {
-    /// Hears on which radios the crew talks.
-    pub(crate) const fn talk_on(&mut self, radios: [bool; 2]) {
-        self.talks_on = radios;
+    /// Hears from the `panel` on which radios the crew talks, and whether somebody does now.
+    pub(crate) fn talk_on(&mut self, panel: &AudioPanel) {
+        self.talks_on = panel.talks_on();
+        self.com.first.is_talked_on = panel.transmits(Which::First);
+        self.com.second.is_talked_on = panel.transmits(Which::Second);
     }
 
     /// The frequency on which the crew talks. When each pilot has a radio it is that of the pilot on the left.

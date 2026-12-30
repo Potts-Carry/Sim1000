@@ -6,7 +6,7 @@ use avionics_base::readings::{Message, Reading};
 use sim_avionics_bay::{LampLight, PanelLamp};
 use sim_geo::Geodetic;
 use sim1000_avionics::audio_panel::lamps::Lamp;
-use sim1000_avionics::radios::Which;
+use sim1000_avionics::radios::{ComSign, Which};
 
 use super::*;
 use crate::controls::audio::LAMPS;
@@ -85,6 +85,75 @@ fn the_keys_in_the_cockpit_light_their_lamps() {
     // The knob brings the cursor to the copilot. Its lamp is dark in the second half of each second.
     step(&mut set, 1_600, &[("audio_panel.audio_large", 2.0)]);
     assert!(!names(&set).contains(&AT_FIRST[3].to_owned()));
+}
+
+/// When a key is pressed and let go the lamp with its name changes and no other one. A key for the microphones takes
+/// them away from the other radio, with its receiver.
+#[test]
+fn each_key_changes_the_lamp_with_its_name() {
+    let own = [
+        "hear_com1",
+        "hear_com2",
+        "hear_nav1",
+        "hear_nav2",
+        "intercom_pilot",
+        "intercom_copilot",
+        "intercom_passengers",
+        "telephone",
+        "music1",
+        "music2",
+        "speaker",
+        "marker",
+        "marker_sensitivity",
+        "squelch",
+    ];
+    let microphones = vec!["hear_com1", "hear_com2", "mic_com1", "mic_com2"];
+    let keys = own.map(|name| (name, vec![name])).into_iter();
+    for (key, changed) in keys.chain([("mic_com2", microphones)]) {
+        let mut set = Set::switched_on(Rc::default()).with_controls(&told());
+        step(&mut set, 20, &[]);
+        let before = names(&set);
+        let key = format!("audio_panel.{key}");
+        step(&mut set, 40, &[(&key, 1.0)]);
+        step(&mut set, 60, &[(&key, 0.0)]);
+        let after = names(&set);
+        let either = before.iter().chain(&after);
+        let mut differ: Vec<_> = either
+            .filter(|name| before.contains(name) != after.contains(name))
+            .filter_map(|name| name.strip_prefix("audio_panel."))
+            .collect();
+        differ.sort_unstable();
+        assert_eq!(differ, changed, "{key}");
+    }
+}
+
+/// A copy is asked for its lamps before it takes a step of its own.
+#[test]
+fn a_copy_of_the_set_has_its_lamps() {
+    let mut set = Set::switched_on(Rc::default()).with_controls(&told());
+    step(&mut set, 20, &[("audio_panel.marker", 1.0)]);
+    let copy = set.copy();
+    assert_eq!(names(copy.as_ref()).len(), AT_FIRST.len() + 1);
+    assert_eq!(lit(copy.as_ref()), lit(&set));
+}
+
+/// The yoke that the simulator tells of is that of the pilot. With a radio for each of the two that is the first one. No
+/// radio of the simulator says that it transmits, and yet the box of that one has the sign for it.
+#[test]
+fn the_key_for_talking_is_that_of_the_pilot() {
+    let mut set = Set::switched_on(Rc::default()).with_controls(&told());
+    let both = ["audio_panel.mic_com1", "audio_panel.mic_com2"].map(|name| (name, 1.0));
+    step(&mut set, 20, &[]);
+    step(&mut set, 40, &both);
+    set.hold_talk_key(true);
+    step(&mut set, 60, &both);
+    let panel = set.deck().audio_panel();
+    assert_eq!(panel.talks_on(), [true, true]);
+    let transmits = [Which::First, Which::Second].map(|which| panel.transmits(which));
+    assert_eq!(transmits, [true, false]);
+    let coms = shown(&set).com_radios;
+    let signs = [coms.first, coms.second].map(|com| com.sign);
+    assert_eq!(signs, [Some(ComSign::Transmitting), None]);
 }
 
 /// The simulator tells of the key for talking whenever it likes, and the deck hears of it once in a step.

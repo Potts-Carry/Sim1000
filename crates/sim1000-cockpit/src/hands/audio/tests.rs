@@ -24,6 +24,32 @@ const ABSENT: [Named; 5] = [
     Named::ComSwap,
 ];
 
+/// What each name of the cockpit is on the panel.
+const KEYS: [(Named, Key); 19] = [
+    (Named::MicCom1, Key::Talk(Which::First)),
+    (Named::MicCom2, Key::Talk(Which::Second)),
+    (Named::MicCom3, Key::TalkAuxiliary),
+    (Named::HearCom1, Key::HearCom(Which::First)),
+    (Named::HearCom2, Key::HearCom(Which::Second)),
+    (Named::HearAuxiliary, Key::HearAuxiliary),
+    (Named::HearNav1, Key::HearNav(Which::First)),
+    (Named::HearNav2, Key::HearNav(Which::Second)),
+    (Named::IntercomPilot, Key::Intercom(Position::Pilot)),
+    (Named::IntercomCopilot, Key::Intercom(Position::Copilot)),
+    (
+        Named::IntercomPassengers,
+        Key::Intercom(Position::Passengers),
+    ),
+    (Named::Telephone, Key::Extra(Extra::Telephone)),
+    (Named::Music1, Key::Extra(Extra::Music1)),
+    (Named::Music2, Key::Extra(Extra::Music2)),
+    (Named::Speaker, Key::Speaker),
+    (Named::Marker, Key::Marker),
+    (Named::MarkerSensitivity, Key::Sensitivity),
+    (Named::Play, Key::Play),
+    (Named::Squelch, Key::ManualSquelch),
+];
+
 /// Each key of the panel does one thing when it is pressed and says when it is let go; how long it was held by the
 /// simulator's word does not matter.
 #[test]
@@ -35,7 +61,7 @@ fn each_key_of_the_panel_is_heard_pressed_and_let_go() {
             Control::Key(key) => Some(key),
             _ => None,
         });
-    let mut heard = Vec::new();
+    let mut heard = 0;
     for key in keys {
         let control = Control::Key(key);
         assert_eq!(moved(control, Movement::Held), None, "{key:?}");
@@ -47,9 +73,10 @@ fn each_key_of_the_panel_is_heard_pressed_and_let_go() {
                 Some(Act::Audio(Hand::Press(one))),
                 Some(Act::Audio(Hand::Release(other))),
             ] => {
+                let its = KEYS.iter().find(|(named, _)| *named == key);
+                assert_eq!(its.map(|(_, its)| *its), Some(one), "{key:?}");
                 assert_eq!(one, other, "{key:?}");
-                assert!(!heard.contains(&one), "{key:?}");
-                heard.push(one);
+                heard += 1;
             }
             other => {
                 assert_eq!(other, [None, None], "{key:?}");
@@ -57,13 +84,7 @@ fn each_key_of_the_panel_is_heard_pressed_and_let_go() {
             }
         }
     }
-    // Two for the microphones and two for the receivers, the auxiliary pair, two to navigate by, three places, three
-    // sources, and the speaker, both of the markers, the recorder and the squelch.
-    assert_eq!(heard.len(), 2 + 2 + 2 + 2 + 3 + 3 + 5);
-    assert_eq!(moved(Control::Key(Named::MicCom2), Movement::Press), {
-        let talk = Key::Talk(Which::Second);
-        Some(Act::Audio(Hand::Press(talk)))
-    });
+    assert_eq!(heard, KEYS.len());
 }
 
 #[test]

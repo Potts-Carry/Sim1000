@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The radios to talk with: on which of them the crew talks, which it hears, and who holds a key for talking.
+//! The radios to talk with: on which of them the crew talks, which it hears, and who holds a key for talking, and for
+//! how long.
 
 use core::time::Duration;
 
 use avionics_base::time::Time;
 
-use super::{Seat, is_on, one_of};
+use super::{AudioPanel, Seat, is_on, one_of};
 use crate::radios::Which;
 
-/// A radio stops transmitting when the key for talking has been held for so long: CNS-190.
+/// A radio stops transmitting when the key for talking has been held for so long, which is stuck then: CNS-190.
 const TRANSMITS: Duration = Duration::from_secs(35);
+
+fn is_too_long(since: Time, now: Time) -> bool {
+    now.since(since).is_some_and(|held| held >= TRANSMITS)
+}
 
 /// What a radio says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,6 +42,8 @@ pub(super) struct Talking {
     /// What the simulator said last of its own panel.
     said: [Option<bool>; 2],
     transmits: [bool; 2],
+    /// Since when each says that it transmits while nobody tells of a key that is held on it.
+    alone: [Option<Time>; 2],
     receives: [bool; 2],
 }
 
@@ -50,6 +57,7 @@ impl Default for Talking {
             talks: [None; 2],
             said: [None; 2],
             transmits: [false; 2],
+            alone: [None; 2],
             receives: [false; 2],
         }
     }
@@ -144,6 +152,7 @@ impl Talking {
 
     pub(super) const fn forget(&mut self) {
         self.said = [None; 2];
+        self.alone = [None; 2];
     }
 
     /// The keys of the panel are dead, and those on the yokes are not.
@@ -182,6 +191,11 @@ impl Talking {
         held.is_some_and(|held| held < TRANSMITS)
     }
 
+    /// Whether the key at this seat has been held for too long.
+    fn is_stuck(&self, seat: Seat, now: Time) -> bool {
+        self.since(seat).is_some_and(|at| is_too_long(at, now))
+    }
+
     /// Whether this radio says that it transmits.
     pub(super) const fn says_it_transmits(&self, which: Which) -> bool {
         is_on(self.transmits, which)
@@ -202,5 +216,33 @@ impl Talking {
     pub(super) const fn is_recorded(&self) -> bool {
         let ([first, second], [on_first, on_second]) = (self.receives, self.microphones);
         (first && on_first) || (second && on_second)
+    }
+}
+
+impl AudioPanel {
+    /// Counts for how long each radio transmits of which nobody tells who holds the key. While a key is told, that alone
+    /// counts: a radio that two pilots use one after the other says without a break that it transmits.
+    pub(super) fn count_radios(&mut self) {
+        for which in [Which::First, Which::Second] {
+            let is_alone = self.talking.says_it_transmits(which) && !self.is_held_to_talk(which);
+            let since = one_of(&mut self.talking.alone, which);
+            *since = is_alone.then(|| since.unwrap_or(self.now));
+        }
+    }
+
+    /// Whether the key for talking on this radio is stuck: it has been held for so long that the radio has stopped, on
+    /// whatever radio that began.
+    #[must_use]
+    pub fn is_stuck(&self, which: Which) -> bool {
+        let [first, second] = self.talking.alone;
+        let alone = match which {
+            Which::First => first,
+            Which::Second => second,
+        };
+        let mut seats = [Seat::Pilot, Seat::Copilot].into_iter();
+        alone.is_some_and(|at| is_too_long(at, self.now))
+            || seats.any(|seat| {
+                self.talking.is_stuck(seat, self.now) && is_on(self.talks_from(seat), which)
+            })
     }
 }

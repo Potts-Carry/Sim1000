@@ -271,6 +271,21 @@ fn the_speaker_is_quiet_while_somebody_transmits_but_for_three_kinds_of_alerts()
     }
 }
 
+/// The key is for the speaker alone, also for the alerts that it silences there.
+#[test]
+fn the_key_of_the_speaker_leaves_the_alerts_in_the_headsets() {
+    for mut cockpit in Cockpit::each() {
+        for speaker in [WHITE, None] {
+            assert_eq!(cockpit.light(Lamp::Speaker), speaker);
+            for alert in ALERTS {
+                let heard = cockpit.places(Sound::Alert(alert));
+                assert_eq!(heard, [1.0; 3], "{alert:?} {speaker:?}");
+            }
+            cockpit.press(Key::Speaker);
+        }
+    }
+}
+
 /// [2: CNS-216]
 #[test]
 fn a_pilot_who_talks_on_a_radio_or_to_the_passengers_hears_the_own_voice() {

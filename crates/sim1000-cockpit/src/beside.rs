@@ -213,6 +213,7 @@ impl<O: Observation> Beside<O> {
                     audio_panel::Hand::Release(_)
                         | audio_panel::Hand::Hush(_)
                         | audio_panel::Hand::Gone
+                        | audio_panel::Hand::GoneFrom(_)
                 )
                 | Act::ClearReleased
         );

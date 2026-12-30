@@ -138,6 +138,26 @@ fn a_loss_of_power_ends_what_was_going_on_and_clears_the_recorder() {
     }
 }
 
+/// A key whose release the dark panel does not hear would give each pilot a radio with the next one.
+#[test]
+fn a_microphone_key_that_was_held_when_the_power_went_is_not_held_afterwards() {
+    for broken in BREAKS {
+        for mut cockpit in Cockpit::each() {
+            for (is_lost, talks_on) in [(false, [true, true]), (true, [false, true])] {
+                cockpit.go(&[Hand::Press(Key::Talk(FIRST))]);
+                if is_lost {
+                    cockpit.stand(broken);
+                    cockpit.go(&[Hand::Release(Key::Talk(FIRST))]);
+                    cockpit.stand((None, None));
+                }
+                cockpit.press(Key::Talk(SECOND));
+                assert_eq!(cockpit.panel().talks_on(), talks_on, "{broken:?}");
+                cockpit.go(&[Hand::Release(Key::Talk(FIRST))]);
+            }
+        }
+    }
+}
+
 /// While the panel is dark the simulator may choose another radio on its own. The crew sees it when the panel is back.
 #[test]
 fn what_the_simulator_chose_while_it_was_dark_is_heard_afterwards() {

@@ -226,12 +226,12 @@ impl Deck {
             .tune_for(self.counted.plan.take_event(database), now);
         self.tuning.finish(now, works);
         self.audio.finish(self.tuning.volumes());
-        self.tuning.talk_on(self.audio.talks_on());
+        self.tuning.talk_on(&self.audio);
         // After the hands: what the crew acknowledges is what it has seen.
-        let holds = [Which::First, Which::Second].map(|which| self.audio.is_held_to_talk(which));
+        let stuck = [Which::First, Which::Second].map(|which| self.audio.is_stuck(which));
         let watched = self
             .counted
-            .watch([last, now], readings, (has_power, holds));
+            .watch([last, now], readings, (has_power, stuck));
         let mut went = watched.map_err(DeckError::from);
         if has_power {
             self.counted.follow_instruments(now, readings);

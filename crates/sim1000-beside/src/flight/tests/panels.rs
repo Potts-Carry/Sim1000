@@ -11,6 +11,8 @@ use avionics_base::time::STEP;
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::{Listen, Tune};
 use serialport::{SerialPort as _, TTYPort};
+use sim1000_avionics::audio_panel::{self, Key};
+use sim1000_avionics::radios::Which;
 use sim1000_cockpit::Turn;
 
 use super::*;
@@ -104,9 +106,8 @@ impl Simulator for Watched<'_> {
     }
 }
 
-/// What a radio is asked for when the left unit `says` this: from the line on the cable, through the deck, to the radio.
-/// Its plug may be `pulled` after so many turns, and after `last` turns it is enough.
-fn asked_by(says: &'static [u8], pulled: Option<u32>, last: u32) -> Option<Asked> {
+/// The cable of a unit on the left, and who hears it.
+fn plugged_in() -> (TTYPort, Panels) {
     let (unit, mut port) = TTYPort::pair().unwrap();
     port.set_exclusive(false).unwrap();
     let name = port.name().unwrap();
@@ -120,8 +121,17 @@ fn asked_by(says: &'static [u8], pulled: Option<u32>, last: u32) -> Option<Asked
         }),
         ..Arguments::default()
     };
+    let panels = Panels::listen(&wanted).unwrap();
+    panels.until_one_is_there_blocking();
+    (unit, panels)
+}
+
+/// What a radio is asked for when the left unit `says` this: from the line on the cable, through the deck, to the radio.
+/// Its plug may be `pulled` after so many turns, and after `last` turns it is enough.
+fn asked_by(says: &'static [u8], pulled: Option<u32>, last: u32) -> Option<Asked> {
     let pane = Pane::new(&[]);
     let nobody = ([127, 0, 0, 1], 0).into();
+    let (unit, panels) = plugged_in();
     let mut kept = Kept::read_blocking(&arguments(nobody)).unwrap();
     let mut serving = Serving::new(nobody, [Black, Black], || {}).unwrap();
     let (sent, asked) = channel();
@@ -135,8 +145,6 @@ fn asked_by(says: &'static [u8], pulled: Option<u32>, last: u32) -> Option<Asked
         last,
         asked: sent,
     };
-    let panels = Panels::listen(&wanted).unwrap();
-    panels.until_one_is_there_blocking();
     let cabin = Cabin {
         panels,
         ..cabin(&pane, Speaker::default())
@@ -198,4 +206,51 @@ fn the_knob_of_a_unit_makes_a_radio_lower() {
         ident_audio: None,
     });
     assert_eq!(asked_by(b"ENC_NAV_VOL_DN\n", None, LONG), Some(lower));
+}
+
+/// A key for the microphones that is held gives each pilot a radio with the next one, and with its plug pulled the unit
+/// holds none.
+#[test]
+fn a_unit_that_is_gone_holds_no_key_of_the_audio_panel() {
+    let pane = Pane::new(&[]);
+    let (mut unit, panels) = plugged_in();
+    let mut cabin = Cabin {
+        panels,
+        ..cabin(&pane, Speaker::default())
+    };
+    let mut aircraft = Aircraft::new();
+    let mut beside = Beside::new();
+    let mut go_on = || {
+        aircraft.turn_blocking(Instant::now()).unwrap();
+        cabin.work(&mut beside);
+        let turn = |pacer: &mut Pacer, events: &mut Events| aircraft.turn(&STEP, pacer, events);
+        beside.go_on(turn).unwrap();
+        let talks_on = beside.audio_panel().talks_on();
+        beside.has_acted().then_some(talks_on)
+    };
+    // What is done before there is an aircraft is lost.
+    for _ in 0..FIRST {
+        assert_eq!(go_on(), None);
+    }
+    let mut then_talks_on = || {
+        let end = Instant::now() + Duration::from_secs(30);
+        std::iter::repeat_with(&mut go_on)
+            .take_while(|_| Instant::now() < end)
+            .find_map(|heard| heard)
+    };
+    let press_the_other = || {
+        let key = Key::Talk(Which::Second);
+        pane.work(Hand {
+            on: Display::Flight,
+            act: Act::Audio(audio_panel::Hand::Press(key)),
+        });
+    };
+    unit.write_all(b"BTN_MIC1=1\n").unwrap();
+    assert_eq!(then_talks_on(), Some([true, false]));
+    press_the_other();
+    assert_eq!(then_talks_on(), Some([true, true]));
+    drop(unit);
+    assert_eq!(then_talks_on(), Some([true, true]), "the plug is pulled");
+    press_the_other();
+    assert_eq!(then_talks_on(), Some([false, true]));
 }

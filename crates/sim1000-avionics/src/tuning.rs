@@ -95,8 +95,11 @@ struct Tuned {
     asks: Fields,
     /// The letters of the station that it hears, and on which frequency.
     station: Option<(u32, Ident)>,
-    /// Whether one to talk with sends or hears something.
-    sign: Option<ComSign>,
+    /// Whether one to talk with says that it transmits, or that it does not.
+    transmits: Option<bool>,
+    receives: bool,
+    /// The audio panel lets somebody talk on it now.
+    is_talked_on: bool,
     /// How the crew listens to it.
     listening: Listening,
 }
@@ -140,13 +143,23 @@ impl Tuned {
             }
         });
         self.listening.hear(radio, now);
-        self.sign = com_sign(radio);
+        self.transmits = radio.transmitting.known();
+        self.receives = radio.receiving.known() == Some(true);
     }
 
     /// What the box shows in the place of the arrow when it is one to talk with. Precedence: TX, RX, SQ (CNS-198).
+    /// Whether it transmits it knows best itself. Some simulators tell only of the key for talking, and then that counts
+    /// for a radio that the display still reaches.
     fn sign(&self) -> Option<ComSign> {
-        let squelch = self.listening.is_squelch_off();
-        self.sign.or(squelch.then_some(ComSign::SquelchOff))
+        let is_there = self.says != Fields::default();
+        if self.transmits.unwrap_or(is_there && self.is_talked_on) {
+            Some(ComSign::Transmitting)
+        } else if self.receives {
+            Some(ComSign::Receiving)
+        } else {
+            let is_open = self.listening.is_squelch_off();
+            is_open.then_some(ComSign::SquelchOff)
+        }
     }
 
     /// Asks it at `now` for what `change` makes of what it has. Nobody knows that of one that has said
@@ -381,7 +394,9 @@ impl Tuning {
         for radio in self.com.each().into_iter().chain(self.nav.each()) {
             radio.asked = None;
             radio.asks = Fields::default();
-            radio.sign = None;
+            radio.transmits = None;
+            radio.receives = false;
+            radio.is_talked_on = false;
             radio.listening = Listening::default();
         }
     }
@@ -449,16 +464,6 @@ fn shown_volume(pair: &Pair) -> Option<u8> {
 fn lasts(at: Time, now: Time, is_there: bool) -> bool {
     let since = now.since(at).unwrap_or(PATIENCE);
     since < if is_there { ON_ITS_WAY } else { PATIENCE }
-}
-
-fn com_sign(radio: &Radio) -> Option<ComSign> {
-    if radio.transmitting.known() == Some(true) {
-        Some(ComSign::Transmitting)
-    } else if radio.receiving.known() == Some(true) {
-        Some(ComSign::Receiving)
-    } else {
-        None
-    }
 }
 
 /// What a radio is tuned to in each field, independently.

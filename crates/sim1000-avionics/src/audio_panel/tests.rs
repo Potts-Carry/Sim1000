@@ -404,3 +404,27 @@ fn hands_in_one_step_are_taken_in_their_order() {
         assert_eq!(cockpit.light(Lamp::Speaker), WHITE);
     }
 }
+
+/// Of two cockpits that work the panel one may end: its hands are gone, and those of the other one are not.
+#[test]
+fn a_hand_that_is_gone_from_one_key_leaves_the_others_alone() {
+    let microphones = Key::Talk(FIRST);
+    let hold = [Key::Speaker, Key::Intercom(PILOT), microphones];
+    for gone in hold {
+        for mut cockpit in Cockpit::each() {
+            cockpit.go(&hold.map(Hand::Press));
+            cockpit.go(&[Hand::GoneFrom(gone), Hand::Press(Key::Talk(SECOND))]);
+            let both = [gone != microphones, true];
+            assert_eq!(cockpit.panel().talks_on(), both, "{gone:?}");
+            cockpit.wait(HELD);
+            let addresses = cockpit.light(Lamp::Address).is_some();
+            let records = cockpit.panel().records_to_device();
+            let held_long = [gone != Key::Speaker, gone != Key::Intercom(PILOT)];
+            assert_eq!([addresses, records], held_long, "{gone:?}");
+            // Nor has it done what a short press does.
+            for lamp in [Lamp::Speaker, Lamp::Intercom(PILOT)] {
+                assert_eq!(cockpit.light(lamp), WHITE, "{gone:?}");
+            }
+        }
+    }
+}
