@@ -292,7 +292,11 @@ impl FlightUnit {
         crew_window::call(&mut self.shown.softkeys, key, alerts, is_dark(now));
         Alerts::call(&mut self.shown.softkeys, messages, is_dark(now));
         counted.plan.name_key(&mut self.shown.softkeys);
-        counted.instruments.dme.name_key(&mut self.shown.softkeys);
+        let has_adf = counted.instruments.adf.is_installed();
+        counted
+            .instruments
+            .dme
+            .name_key(has_adf, &mut self.shown.softkeys);
         let setup = &counted.setup.map;
         counted
             .maps
@@ -310,7 +314,14 @@ impl FlightUnit {
         let references = references.map(Window::References);
         let menu = self.backlight.window(&counted.setup.backlights);
         let menu = menu.map(Window::Backlight);
-        let dme = self.dme.window(counted.setup.dme).map(Window::Dme);
+        let dme = self
+            .dme
+            .window(
+                counted.setup.dme,
+                &counted.instruments.adf,
+                counted.instruments.dme.is_installed(),
+            )
+            .map(Window::Dme);
         self.shown.window = references.or(messages.map(Window::Alerts)).or(menu).or(dme);
         self.shown.engine = step.is_in_reversion.then(|| *counted.strip.shown());
         self.shown.units = counted.setup.units;
