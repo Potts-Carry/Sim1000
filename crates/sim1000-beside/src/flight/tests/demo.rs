@@ -71,13 +71,13 @@ fn only_the_crew_of_the_demonstration_finds_its_airports() {
             navigation_data,
             ..arguments(([127, 0, 0, 1], 0).into())
         };
-        let kept = Kept::read_blocking(&arguments).unwrap();
+        let mut kept = Kept::read_blocking(&arguments).unwrap();
         // What the computer has of its own must not count here.
         let database = chosen(&arguments, |named| {
             assert_eq!(named, wanted);
             Database::default()
         });
-        let mut beside = deck(&arguments, &kept, database);
+        let mut beside = deck_blocking(&arguments, &mut kept, database);
         let mut aircraft = crate::demo::Aircraft::new();
         for turn in 0..150 {
             if turn == 50 {

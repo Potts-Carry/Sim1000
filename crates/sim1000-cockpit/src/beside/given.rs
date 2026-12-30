@@ -10,6 +10,7 @@ use sim1000_avionics::faults::Faults;
 use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::setup::Setup;
 use sim1000_avionics::setup::profiles::CrewProfiles;
+use sim1000_avionics::stored_plans::StoredPlans;
 use sim1000_avionics::user_points::UserPoints;
 
 use super::{Beside, Observation};
@@ -76,6 +77,11 @@ impl<O: Observation> Beside<O> {
     #[must_use]
     pub const fn user_points(&self) -> &UserPoints {
         self.deck.user_points()
+    }
+
+    /// The flight plans that the crew has stored. None: this system has no room for them.
+    pub fn stored_plans(&mut self) -> Option<&mut StoredPlans> {
+        self.stored.as_deref_mut()
     }
 
     /// What the crew has set on the pages for that.

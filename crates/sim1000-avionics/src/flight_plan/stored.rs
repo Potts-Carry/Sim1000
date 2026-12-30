@@ -25,10 +25,20 @@ impl FlightPlan {
     ) -> Result<(), StoredFault> {
         let comment = stored.name(place).map(|name| name.comment);
         let plan = stored.take_out((place, is_turned), &mut self.numbers, index)?;
+        self.fly(plan, comment.unwrap_or_default(), here)
+    }
+
+    /// Flies `plan` in the place of the one that was there, with what the crew has written about it.
+    pub(super) fn fly(
+        &mut self,
+        plan: &Plan<LEGS>,
+        comment: PlanComment,
+        here: Here,
+    ) -> Result<(), StoredFault> {
         let replaced = self.navigation.replace(plan);
         replaced.map_err(|_| StoredFault::Invalid)?;
         self.changes = self.changes.wrapping_add(1);
-        self.comment = comment.unwrap_or_default();
+        self.comment = comment;
         // That was for the end of the other plan.
         self.entered = EnteredTemperature::NONE;
         if let [first, second, ..] = self.navigation.plan().legs() {

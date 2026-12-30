@@ -19,6 +19,7 @@ use crate::arguments::Arguments;
 use crate::engine_hours::{EngineHours, EngineHoursError};
 use crate::flight_data::FlightData;
 use crate::journal::Journal;
+use crate::kept_plans::KeptPlans;
 use crate::kept_setup::KeptSetup;
 use crate::pace::Pace;
 use crate::pane::Pane;
@@ -62,6 +63,7 @@ struct Kept {
     hours: EngineHours,
     setup: KeptSetup,
     waypoints: UserWaypoints,
+    plans: KeptPlans,
 }
 
 impl Kept {
@@ -76,6 +78,8 @@ impl Kept {
             },
             setup: KeptSetup::read_blocking(arguments.memory.as_deref()),
             waypoints: UserWaypoints::read_blocking(arguments.user_waypoints.as_deref())?,
+            // They are read once there is a deck to put them into.
+            plans: KeptPlans::default(),
         })
     }
 }
@@ -160,7 +164,7 @@ fn fly_in_blocking<S: Simulator, C: Camera>(
     // The loop comes round with every record, so that nobody has to ring for it.
     let mut serving = Serving::new(arguments.cockpit, cameras, || {})?;
     let checklists = checklists_blocking(arguments.checklists.as_deref());
-    *serving.beside() = deck(&arguments, &kept, database).with_checklists(checklists);
+    *serving.beside() = deck_blocking(&arguments, &mut kept, database).with_checklists(checklists);
     let panels = Panels::listen(&arguments)?;
     info!(cockpit = %serving.address(), "waits for {}", S::NAME);
     if arguments.instants {
@@ -184,33 +188,38 @@ fn fly_in_blocking<S: Simulator, C: Camera>(
     kept.setup
         .keep_blocking(beside.setup(), beside.crew_profiles());
     kept.waypoints.keep_blocking();
+    kept.plans.keep_blocking(serving.beside().stored_plans());
     // Last, since a card that hangs is waited for.
     drop(card);
     ended
 }
 
 /// The deck as it is at the start.
-fn deck<O: Observation>(arguments: &Arguments, kept: &Kept, database: Database) -> Beside<O> {
+fn deck_blocking<O: Observation>(
+    arguments: &Arguments,
+    kept: &mut Kept,
+    database: Database,
+) -> Beside<O> {
     let height_unit = if arguments.metric {
         HeightUnit::Meters
     } else {
         HeightUnit::Feet
     };
-    Beside::with_engine(kept.hours.kept())
+    let mut deck = Beside::with_engine(kept.hours.kept())
         .with_user_points(kept.waypoints.kept())
         .with_setup(kept.setup.begins())
         .with_crew_profiles(kept.setup.profiles())
         .with_height_unit(height_unit)
-        .with_faults(faults(arguments.faults, &kept.setup))
         .with_almanac(almanac::foresee)
-        .with_database(database)
+        .with_database(database);
+    kept.plans = KeptPlans::read_blocking(arguments.memory.as_deref(), deck.stored_plans());
+    let is_lost = kept.setup.is_lost() || kept.plans.is_lost();
+    deck.with_faults(faults(arguments.faults, is_lost))
 }
 
 /// The faults that were `asked` for, and that of the display when its memory is damaged.
-fn faults(asked: Faults, setup: &KeptSetup) -> Faults {
-    asked.and(Faults::of(|fault| {
-        fault.head == DATA_LOST && setup.is_lost()
-    }))
+fn faults(asked: Faults, is_lost: bool) -> Faults {
+    asked.and(Faults::of(|fault| fault.head == DATA_LOST && is_lost))
 }
 
 /// The loop itself, until `pane` is closed or something cannot go on.
@@ -247,6 +256,8 @@ fn go_on_blocking<S: Simulator, C: Camera>(
         kept.setup
             .go_on_blocking(Instant::now(), beside.setup(), profiles);
         kept.waypoints.go_on_blocking(beside.user_points());
+        kept.plans
+            .go_on_blocking(Instant::now(), beside.stored_plans());
         for tune in serving.beside().asks() {
             if let Err(refused) = simulator.tune(tune, Instant::now()) {
                 warn!(?tune, %refused, "a radio is not tuned");

@@ -3,8 +3,7 @@
 //! The page of the multi-function display with the state of the satellite receivers:
 //! 02177-03b#s1-3-gps-receiver-operation.
 //!
-//! Not here yet: how sure the height is, and that the deck goes over to the receiver with the better place, requirement
-//! SYS-119.
+//! Not here yet: that the deck goes over to the receiver with the better place, requirement SYS-119.
 
 use core::time::Duration;
 

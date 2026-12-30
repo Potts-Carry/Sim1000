@@ -109,3 +109,36 @@ fn no_softkey_has_a_label_while_the_cursor_is_at_the_channels() {
     // Without the cursor they are there again.
     assert!(flight.on_the_page(&[Act::PushFms]) > 0);
 }
+
+/// Opening procedures while the cursor is at the channels shows the procedure page's own softkeys.
+///
+/// [2: CNS-072]
+#[test]
+fn procedures_opened_from_the_channels_show_their_softkeys() {
+    let mut flight = Flight::new();
+    flight.on_the_page(&[Act::LargeFms(3), Act::SmallFms(3), Act::PushFms]);
+    let field = |flight: &Flight| {
+        let unit = flight.deck.multi_function_display().unwrap().unit;
+        unit.shown().setup.unwrap().cursor.map(|at| at.field)
+    };
+    let mut clicks = 0;
+    while field(&flight) != Some(Field::Channels) {
+        flight.on_the_page(&[Act::LargeFms(1)]);
+        clicks += 1;
+        assert!(clicks < 60, "no such field");
+    }
+    assert_eq!(flight.on_the_page(&[]), 0);
+    flight.on_the_page(&[Act::Procedures, Act::Enter]);
+    let unit = flight.deck.multi_function_display().unwrap().unit;
+    let labels: Vec<_> = unit
+        .shown()
+        .softkeys
+        .iter()
+        .flatten()
+        .map(|key| key.label)
+        .collect();
+    assert!(labels.contains(&"DP"), "{labels:?}");
+    assert!(labels.contains(&"STAR"), "{labels:?}");
+    assert!(labels.contains(&"APR"), "{labels:?}");
+    assert!(labels.contains(&"Go Back"), "{labels:?}");
+}

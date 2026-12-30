@@ -9,6 +9,7 @@ use core::time::Duration;
 
 use avionics_base::calendar::Date;
 use avionics_base::earth::{FEET_PER_NM, LatLon};
+use avionics_base::navdata::PointKind;
 use avionics_base::outlook::{Asked, Outlook};
 
 use crate::dead_reckoning::Placed;
@@ -30,6 +31,8 @@ const APART_S: f64 = 5.0 * 60.0;
 const TIMES: u8 = 7;
 /// No further off than that a place may be on an approach, which begins at the waypoint.
 const LIMIT_NM: f64 = 0.3;
+/// How far the aircraft may move before a prediction for `P.POS` is cleared. Basis: assumed.
+const MOVED_NM: f64 = 1.0;
 /// The highest hour and the highest minute.
 const HIGHEST: [u8; 2] = [23, 59];
 
@@ -136,6 +139,10 @@ enum State {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Work {
     waypoint: Chosen,
+    /// Whether the chosen waypoint is a user waypoint, whose place can move or go away.
+    is_own: bool,
+    /// Where the aircraft was when the current `P.POS` prediction was started.
+    asked_at: Option<LatLon>,
     time: Option<Duration>,
     date: Option<Date>,
     /// The form in which these two are told.
@@ -149,6 +156,8 @@ impl Default for Work {
     fn default() -> Self {
         Self {
             waypoint: Chosen::Here,
+            is_own: false,
+            asked_at: None,
             time: None,
             date: None,
             setting: TimeSetting::default(),
@@ -198,6 +207,8 @@ impl Work {
     pub(super) fn choose_here(&mut self) {
         self.drop_unconfirmed();
         self.waypoint = Chosen::Here;
+        self.is_own = false;
+        self.asked_at = None;
         // What was found at another place of the aircraft says nothing of this one.
         self.state = State::Rests(Verdict::Unknown);
     }
@@ -321,6 +332,7 @@ impl Work {
         }
         if was != (self.time, self.date) {
             self.state = State::Rests(Verdict::Unknown);
+            self.asked_at = None;
         }
     }
 
@@ -330,10 +342,13 @@ impl Work {
         }
         if let Some(waypoint) = settled.waypoint {
             let to = Chosen::of(&waypoint);
-            if self.waypoint != to {
+            let is_own = waypoint.kind == PointKind::User;
+            if (self.waypoint, self.is_own) != (to, is_own) {
                 self.state = State::Rests(Verdict::Unknown);
+                self.asked_at = None;
             }
             self.waypoint = to;
+            self.is_own = is_own;
             self.go_to(Field::Time);
         }
     }
@@ -352,6 +367,7 @@ impl Work {
             (_, None, _) if self.time.is_none() => self.go_to(Field::Time),
             (_, None, _) => self.go_to(Field::Date),
             (Some(at), Some(arrival_s), State::Rests(_)) => {
+                self.asked_at = (self.waypoint == Chosen::Here).then_some(at);
                 self.state = State::Runs {
                     at,
                     arrival_s,
@@ -389,6 +405,33 @@ impl Work {
         };
     }
 
+    /// Follows movement away from a `P.POS` prediction and edits or deletion of a chosen user waypoint.
+    pub(super) fn follow(&mut self, here: Option<LatLon>, index: Index<'_>) {
+        if self.waypoint == Chosen::Here
+            && let (Some(asked_at), Some(at)) = (self.asked_at, here)
+            && at.distance_nm(asked_at) > MOVED_NM
+        {
+            self.asked_at = None;
+            self.state = State::Rests(Verdict::Unknown);
+        }
+        if self.is_own
+            && let Chosen::Waypoint(ident, at) = self.waypoint
+        {
+            match index.own_point(ident) {
+                Some(point) if point.at == at => {}
+                Some(point) => {
+                    self.waypoint = Chosen::Waypoint(ident, point.at);
+                    self.state = State::Rests(Verdict::Unknown);
+                }
+                None => {
+                    self.waypoint = Chosen::Nothing;
+                    self.is_own = false;
+                    self.state = State::Rests(Verdict::Unknown);
+                }
+            }
+        }
+    }
+
     /// Goes by this form of the time, in which it is `now` this time and this date. The arrival begins with them.
     pub(super) fn tell(
         &mut self,
@@ -397,9 +440,16 @@ impl Work {
     ) {
         if self.setting != setting {
             // It is the same moment, told in another way.
-            let told = self.arrival_s().map(|arrival| setting.told(arrival));
-            self.date = told.map(|(date, _)| date);
-            self.time = told.and_then(|(_, time)| time);
+            if let Some(arrival) = self.arrival_s() {
+                let (day, of_day) = setting.told(arrival);
+                self.date = Some(day);
+                self.time = of_day;
+            } else if let Some(entered) = self.time {
+                self.time = self
+                    .setting
+                    .universal(entered)
+                    .and_then(|utc| setting.time_of_day(utc));
+            }
             self.setting = setting;
             self.drop_unconfirmed();
         }

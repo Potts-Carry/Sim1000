@@ -97,19 +97,26 @@ fn what_the_crew_sets_is_kept_in_the_flight() {
 
 /// The crew reads of the damaged memory, and of the faults that were asked for.
 ///
-/// [2: SYS-446 failure]
+/// [2: SYS-446 failure] [2: FPL-249]
 #[test]
 fn the_deck_tells_the_crew_of_a_damaged_memory() {
+    for damaged in ["setup.json", "flight_plans.json"] {
+        assert_eq!(told_with(damaged), ["COM1 TEMP", "DATA LOST"], "{damaged}");
+    }
+}
+
+/// What the alerts say when this file is none, and one fault was asked for.
+fn told_with(damaged: &str) -> Vec<&'static str> {
     const ALERTS: Act = Act::Softkey(12);
     let folder = Folder::new("flight-setup-told");
-    std::fs::write(folder.file("setup.json"), "no setup").unwrap();
+    std::fs::write(folder.file(damaged), "nothing").unwrap();
     let arguments = Arguments {
         memory: Some(folder.0.clone()),
         faults: Faults::of(|fault| fault.head == "COM1 TEMP"),
         ..arguments(([127, 0, 0, 1], 0).into())
     };
-    let kept = Kept::read_blocking(&arguments).unwrap();
-    let mut beside = deck(&arguments, &kept, Database::default());
+    let mut kept = Kept::read_blocking(&arguments).unwrap();
+    let mut beside = deck_blocking(&arguments, &mut kept, Database::default());
     let mut aircraft = crate::demo::Aircraft::new();
     for turn in 0..100 {
         if turn == 90 {
@@ -120,16 +127,12 @@ fn the_deck_tells_the_crew_of_a_damaged_memory() {
         beside.go_on(turn).unwrap();
     }
     let shown = beside.left().unwrap().unit.shown();
-    let heads: Vec<_> = shown
-        .alerts()
-        .unwrap()
-        .all()
-        .filter_map(|came| match came {
-            Came::Fault(fault) => Some(fault.head),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(heads, ["COM1 TEMP", "DATA LOST"]);
+    let all = shown.alerts().unwrap().all();
+    let heads = all.filter_map(|came| match came {
+        Came::Fault(fault) => Some(fault.head),
+        _ => None,
+    });
+    heads.collect()
 }
 
 /// The message comes beside those of the faults that were asked for.
@@ -140,7 +143,7 @@ fn a_damaged_memory_is_a_fault_of_the_display() {
     let folder = Folder::new("flight-setup-damaged");
     let heads = |asked: Faults| {
         let kept = KeptSetup::read_blocking(Some(&folder.0));
-        let all: Vec<_> = faults(asked, &kept)
+        let all: Vec<_> = faults(asked, kept.is_lost())
             .iter()
             .map(|fault| fault.head)
             .collect();
