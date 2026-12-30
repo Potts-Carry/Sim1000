@@ -110,7 +110,7 @@ pub enum DeckError {
 /// flight plan and the waypoints of the crew make it large, some 370 kilobytes: keep it behind a pointer.
 /// Handed on by value it goes over the stack, so it is made there once, and all else is written where it
 /// lies: see [`copy_from`](Self::copy_from).
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Default)]
 pub struct Deck {
     counted: Counted,
     clock: Clock,
@@ -126,25 +126,6 @@ pub struct Deck {
     is_fresh: bool,
     /// The last step on this clock.
     last: Option<Time>,
-}
-
-impl Default for Deck {
-    fn default() -> Self {
-        Self {
-            counted: Counted::default(),
-            clock: Clock::default(),
-            gate: Gate::default(),
-            flight: Place::default(),
-            multi_function: Place::default(),
-            reversion: Reversion::default(),
-            tuning: Tuning::default(),
-            audio: AudioPanel::default(),
-            coupled: Coupled::default(),
-            paused: false,
-            is_fresh: false,
-            last: None,
-        }
-    }
 }
 
 impl Place<Second> {
