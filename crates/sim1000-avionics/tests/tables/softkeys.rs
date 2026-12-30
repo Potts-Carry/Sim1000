@@ -32,7 +32,7 @@ const STORED: &str = "FPL - Stored Flight Plan";
 const CHECKLISTS: &str = "CHKLST - Checklist";
 
 /// Where a strip of softkeys can be seen.
-const PLACES: [(Display, &str); 16] = [
+const PLACES: [(Display, &str); 17] = [
     (Display::Flight, NORMAL),
     (Display::Flight, REVERSION),
     (Display::MultiFunction, NAVIGATION_MAP),
