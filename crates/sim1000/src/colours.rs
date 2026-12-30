@@ -57,6 +57,11 @@ pub const CARD: Rgba8 = Rgba8::rgba(26, 26, 26, 124);
 pub const MAGENTA: Rgba8 = Rgba8::rgb(255, 0, 255);
 /// What the crew sets, and the names of units.
 pub const CYAN: Rgba8 = Rgba8::rgb(0, 255, 255);
+/// The pencil beside an altitude that the crew has given. Uncertain: worked out from 02177-03b#fig-5-55 as printed,
+/// and no picture of the screen itself shows it.
+pub const PENCIL: Rgba8 = Rgba8::rgb(162, 224, 255);
+/// The dark side of it. Uncertain for the same reason: it could also be (127, 160, 193) or (87, 119, 132).
+pub const PENCIL_RING: Rgba8 = Rgba8::rgb(40, 90, 120);
 /// The radio in use.
 pub const GREEN: Rgba8 = Rgba8::rgb(0, 255, 0);
 /// The bands of the engine gauges: normal.

@@ -5,7 +5,7 @@
 use super::*;
 
 /// A procedure to FIRST, thirty miles away, and on to LAST, with these altitudes, whose first leg is flown.
-fn procedure(
+pub(super) fn procedure(
     kind: ProcedureKind,
     [first, last]: [Option<AltitudeLimit>; 2],
     [role, last_role]: [FixRole; 2],
@@ -44,7 +44,7 @@ fn procedure(
 
 impl Flight {
     /// Where the leg to this point stands in the plan.
-    fn place(&self, ident: &str) -> usize {
+    pub(super) fn place(&self, ident: &str) -> usize {
         let legs = self.deck.navigation().plan().legs();
         let ends = |leg: &avionics_plan::PlanLeg| {
             leg.ends_at()
@@ -56,12 +56,15 @@ impl Flight {
     /// The altitude that is led down to, from so near that a descent has begun.
     fn target(&mut self) -> Option<f64> {
         self.at = Some(LatLon::new(0.3, 0.0));
-        self.told().path.map(|path| path.target_ft)
+        self.told().path.map(|path| match path.target {
+            Feet(ft) => ft,
+            CrossingAltitude::Level(level) => panic!("flight level {level}"),
+        })
     }
 }
 
-const NO_ROLE: [FixRole; 2] = [FixRole::Enroute; 2];
-const AT: Option<AltitudeLimit> = Some(AltitudeLimit::At(5_000.0));
+pub(super) const NO_ROLE: [FixRole; 2] = [FixRole::Enroute; 2];
+pub(super) const AT: Option<AltitudeLimit> = Some(AltitudeLimit::At(5_000.0));
 
 /// They count from the moment that the procedure is loaded, and whatever kind they are they are crossed at.
 ///

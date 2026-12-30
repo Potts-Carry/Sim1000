@@ -5,14 +5,18 @@
 //! At 120 knots the aircraft flies two miles in a minute, and the usual path goes down 265.3 feet in each. From
 //! 5,000 feet it comes down to 3,000 over 7.54 miles, so that the descent begins so far before ONE.
 
+mod by_hand;
 mod counts;
+mod entered;
 mod goes;
 mod messages;
+mod page;
 
 use avionics_base::navdata::AltitudeLimit;
 use avionics_plan::{CrewAltitude, Direct};
 
 use super::*;
+use crate::altitude_entry::CrossingAltitude::{self, Feet};
 use crate::vertical_navigation::VerticalPath;
 use crate::voices::Saying;
 
@@ -83,12 +87,8 @@ fn on_the_way_down() -> Flight {
     let mut flight = down();
     let _soon = flight.told_at(TOP_NM + 1.0, 5_000.0);
     assert_eq!(
-        flight
-            .told_at(TOP_NM - 1.0, 4_735.0)
-            .path
-            .unwrap()
-            .target_ft,
-        3_000.0
+        flight.told_at(TOP_NM - 1.0, 4_735.0).path.unwrap().target,
+        Feet(3_000.0)
     );
     flight
 }
@@ -105,7 +105,7 @@ fn a_minute_before_the_descent_the_crew_is_told_of_it() {
     assert!(told.is_soon);
     assert_eq!(told.says, Some(Saying::VerticalTrack));
     let path = told.path.unwrap();
-    assert_eq!(path.target_ft, 3_000.0);
+    assert_eq!(path.target, Feet(3_000.0));
     // The path is drawn on upward: two miles and a little before its top it is 522 feet above the aircraft.
     let line = path.line.unwrap();
     assert!((line.above - 0.522).abs() < 0.001, "{line:?}");
@@ -197,13 +197,13 @@ fn each_altitude_is_told_for_itself() {
         Some(Saying::VerticalTrack)
     );
     let path = flight.told_at(0.05, 3_000.0).path.unwrap();
-    assert_eq!(path.target_ft, 3_000.0);
+    assert_eq!(path.target, Feet(3_000.0));
     // The leg to TWO becomes the active one there.
     let _over = flight.told_at(-0.05, 3_000.0);
     assert_eq!(flight.goal(), "TWO");
     assert_eq!(flight.told_at(-1.0, 3_000.0), Told::NOTHING);
     let told = flight.told_at(TOP_NM + 1.0 - 60.0, 3_000.0);
-    assert_eq!(told.path.unwrap().target_ft, 1_000.0);
+    assert_eq!(told.path.unwrap().target, Feet(1_000.0));
     assert_eq!(
         (told.is_soon, told.says),
         (true, Some(Saying::VerticalTrack))

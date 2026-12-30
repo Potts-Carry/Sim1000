@@ -19,6 +19,9 @@ struct Flown {
 /// Opens an entry and enters the B.
 const ENTER_B: [Act; 2] = [Act::SmallFms(3), Act::Enter];
 
+/// Without a cursor the menu of the page begins with `Cancel VNV`. From there this goes to `Delete Flight Plan`.
+const TO_DELETE: Act = Act::LargeFms(1);
+
 impl Flown {
     fn new() -> Self {
         Self::knowing(&["B"])
@@ -199,24 +202,26 @@ fn on_the_page_the_menu_works_without_a_cursor() {
     let on = Display::MultiFunction;
     flown.work(on, &[Act::FlightPlan, Act::PushFms]);
     flown.work(on, &ENTER_B);
-    flown.work(on, &[Act::PushFms, Act::Menu, Act::Enter]);
+    flown.work(on, &[Act::PushFms, Act::Menu, TO_DELETE, Act::Enter]);
     assert_eq!((flown.right(), flown.points()), ([true, false, true], 1));
     // A push of the knob takes it away and brings no cursor.
     flown.work(on, &[Act::PushFms]);
     assert_eq!(flown.right(), [true, false, false]);
     // Either ring goes to the other answer, and not to another page.
     for ring in [Act::LargeFms(1), Act::SmallFms(1)] {
-        flown.work(on, &[Act::Menu, Act::Enter, ring]);
+        flown.work(on, &[Act::Menu, TO_DELETE, Act::Enter, ring]);
         assert_eq!(flown.right(), [true, false, true]);
         flown.work(on, &[Act::Enter]);
         assert_eq!((flown.right(), flown.points()), ([true, false, false], 1));
     }
-    flown.work(on, &[Act::Menu, Act::Enter, Act::Enter]);
+    flown.work(on, &[Act::Menu, TO_DELETE, Act::Enter, Act::Enter]);
     assert_eq!((flown.right(), flown.points()), ([true, false, false], 0));
-    // Nothing is left to do: the menu stays.
-    flown.work(on, &[Act::Menu, Act::Enter]);
+    // Of the plan nothing is left to be done.
+    flown.work(on, &[Act::Menu]);
     let shown = flown.deck.multi_function_display().unwrap().unit.shown();
-    assert!(shown.menu.is_some_and(|menu| menu.chosen().is_none()));
+    let menu = shown.menu.unwrap();
+    let available = menu.options().filter(|option| option.is_available);
+    assert!(available.map(|option| option.label).eq(["Cancel VNV"]));
 }
 
 /// [2: FPL-203] [2: FPL-153]
@@ -321,7 +326,7 @@ fn the_page_says_when_the_flight_display_has_changed_the_plan() {
         (&[Act::SmallFms(3)][..], &ENTER_B[..], 1),
         (&[Act::Menu], &clear, 0),
         (&[], &ENTER_B, 1),
-        (&[Act::PushFms, Act::Menu, Act::Enter], &clear, 0),
+        (&[Act::PushFms, Act::Menu, TO_DELETE, Act::Enter], &clear, 0),
     ] {
         flown.work(right, at_work);
         flown.work(left, change);
@@ -381,8 +386,8 @@ fn a_leg_is_activated_on_either_display() {
     flown.work(left, &[Act::FlightPlan]);
     flown.work(right, &[Act::FlightPlan]);
     flown.work(left, &ENTER_B);
-    // Without a cursor the first that can be chosen is another one.
-    flown.work(right, &[Act::Menu, Act::Enter]);
+    // Without a cursor the menu does not offer it.
+    flown.work(right, &[Act::Menu, TO_DELETE, Act::Enter]);
     let shown = flown.deck.multi_function_display().unwrap().unit.shown();
     let asked = shown.plan.and_then(|plan| plan.window);
     let what = PlanQuestion::Chosen(PlanOption::Delete);
@@ -420,8 +425,8 @@ fn a_plan_that_is_turned_round_becomes_active() {
     flown.work(on, &[Act::FlightPlan, Act::PushFms]);
     flown.work(on, &ENTER_B);
     assert_eq!(flown.deck.navigation().active(), None);
-    // Without a cursor the menu begins with `Delete Flight Plan`, and the next one turns the plan round.
-    flown.work(on, &[Act::PushFms, Act::Menu, Act::LargeFms(1)]);
+    // The one behind `Delete Flight Plan` turns the plan round.
+    flown.work(on, &[Act::PushFms, Act::Menu, TO_DELETE, Act::LargeFms(1)]);
     flown.work(on, &[Act::Enter, Act::Enter]);
     assert_eq!(flown.deck.navigation().active_place(), Some(0));
 }

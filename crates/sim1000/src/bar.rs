@@ -5,7 +5,7 @@
 //! Its edges are derived: measured in 02177-03b#fig-4-1 and #fig-5-83, which have the original
 //! size, to about half a unit.
 
-use sim_glass::{Canvas, Point, Rect, Rgba8};
+use sim_glass::{Canvas, Point, Rect, Rgba8, Text};
 
 use crate::colours::{BAR_EDGE, BAR_LOW, BAR_TOP};
 
@@ -34,6 +34,17 @@ pub(super) fn ground(canvas: &mut Canvas<'_>, [left, right]: [f32; 2], screen: R
         canvas.shade(Rect::new(left, 0.0, right - left, SHADED), BAR_TOP, BAR_LOW);
         canvas.rounded(whole, ROUND, None, Some((1.0, BAR_EDGE)));
     });
+}
+
+/// Draws the sign of the direct-to behind a word, from `foot`: an arrow of this length with the letter so far within it.
+pub(super) fn direct_sign(
+    canvas: &mut Canvas<'_>,
+    foot: Point,
+    [length, inside]: [f32; 2],
+    letters: Text,
+) {
+    canvas.text(sim_glass::pt(foot.x + inside, foot.y), letters.left(), "D");
+    arrow(canvas, foot, length, letters.colour);
 }
 
 /// Draws an arrow of this length to the right, which begins at `foot`.

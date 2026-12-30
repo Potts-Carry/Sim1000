@@ -31,6 +31,9 @@ impl PlanWork {
             }
             return;
         }
+        if self.has_lost_altitude(around.plan.navigation()) {
+            return;
+        }
         // The other display may have been first in this step, and the crew has not seen yet what it would confirm.
         if self.step != Step::Nothing && self.notice(around.plan) {
             return;
@@ -74,8 +77,10 @@ impl PlanWork {
                 }
             }
             Step::Remove(id, _, true) => self.remove(id, around),
+            Step::Altitude(id, step) => self.enter_altitude(id, step, around),
             Step::Chosen(option, true) => self.go_by(option, around),
-            Step::Make(..) | Step::Remove(..) | Step::Chosen(..) => {}
+            Step::Down(id, _, true) => self.goes_down = Some(id),
+            Step::Make(..) | Step::Remove(..) | Step::Chosen(..) | Step::Down(..) => {}
             Step::Fault(_) | Step::Modified | Step::Nothing => {}
         }
     }
@@ -119,7 +124,7 @@ impl PlanWork {
         // It stays also where the crew has not turned it yet, or it would be on the new point in an empty plan.
         self.spot = spot;
         let before = match spot {
-            Some(Spot::Leg(id)) => Some(id),
+            Some(Spot::Leg(id) | Spot::Altitude(id)) => Some(id),
             Some(Spot::Procedure(kind)) => {
                 let its = around.plan.navigation().plan().part(kind.into());
                 its.first().map(PlanLeg::id)
@@ -180,7 +185,7 @@ impl PlanWork {
         }
     }
 
-    fn carry_out(&mut self, command: &PlanCommand, around: &mut Around<'_>) {
+    pub(super) fn carry_out(&mut self, command: &PlanCommand, around: &mut Around<'_>) {
         match around.plan.carry_out(command, around.here) {
             // One more, and not as many as there are: the other display may have changed it in this step too.
             Ok(true) => self.known = self.known.wrapping_add(1),

@@ -5,7 +5,8 @@
 # passes. too high: so far above the steepest path the crossing cannot be reached. two dots: how far the path
 # lies away at the second dot of the scale. beside the course, off the track, below the target: farther there is
 # no path to follow. before the top: so long before the descent begins the crew is told of it. again: with so
-# much more it is taken back. least descent: a shorter one is not told.
+# much more it is taken back. least descent: a shorter one is not told. step of the angle, step of the rate: by so
+# much a click of the knob changes them.
 rows	name	value	unit
 VNV-048	usual angle	2.5	deg
 VNV-096	steepest angle	6	deg
@@ -18,3 +19,5 @@ PFD-082	below the target	250	ft
 PFD-078 AFC-163	before the top	60	s
 PFD-298	again	10	s
 PFD-298	least descent	100	ft
+VNV-104	step of the angle	0.1	deg
+VNV-104	step of the rate	100	ft/min

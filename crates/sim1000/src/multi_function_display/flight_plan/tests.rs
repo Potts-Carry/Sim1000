@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+mod way_down;
+
 use avionics_base::navdata::{FixRole, ProcedureKind};
 use sim_glass::Rgba8;
 use sim1000_avionics::catalogue_page::StoredPage;
 use sim1000_avionics::leg_name::{LegEnd, LegName};
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
-use sim1000_avionics::plan_list::{ActiveLines, Line, ListCursor, Point, Stands};
+use sim1000_avionics::plan_list::{ActiveLines, CursorOn, Line, ListCursor, Point, Stands};
 use sim1000_avionics::stored_plans::PlanName;
 
 use super::*;
@@ -168,7 +170,11 @@ fn the_line_of_a_procedure_is_lit_from_side_to_side() {
     lines[0] = point("ANY", Stands::Ahead, None, None);
     lines[1] = Some(Line::Procedure(ProcedureKind::Departure));
     for is_dark in [false, true] {
-        let cursor = Some(ListCursor { line: 1, is_dark });
+        let cursor = Some(ListCursor {
+            line: 1,
+            on: CursorOn::Name,
+            is_dark,
+        });
         let plan = PlanList {
             cursor,
             procedures: window().loaded,

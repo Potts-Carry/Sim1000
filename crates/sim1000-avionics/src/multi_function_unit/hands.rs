@@ -12,7 +12,7 @@ use crate::deck::{DeckError, Given};
 use crate::engine_strip::Counted;
 use crate::load_frequency::{LoadWindow, Place};
 use crate::menu::Menu;
-use crate::plan_work::{ACTIVE_PLAN, PlanOption};
+use crate::plan_work::{ACTIVE_PLAN, PlanOption, Stops};
 use crate::setup_page::{Part, RESTORE};
 use crate::stored_plans::StoredPlans;
 use crate::unit::Act;
@@ -159,6 +159,9 @@ impl MultiFunctionUnit {
                 counted.utility.reset(reset, now);
                 self.shown.menu = None;
             }
+            if chosen.is_some_and(|label| self.press_vertical(label, counted)) {
+                return;
+            }
             if chosen == Some(VIEW_DESTINATION) {
                 self.waypoints
                     .view_destination(&counted.plan, given.database);
@@ -191,6 +194,7 @@ impl MultiFunctionUnit {
             self.setup.enter(part, &mut counted.setup, ends);
         } else if self.plan.is_working() {
             self.plan.enter(&mut Around::of(given, counted), at);
+            self.go_down(counted);
         } else if let Some(khz) = self.frequency() {
             self.shown.load = LoadWindow::of(khz);
         } else if self.nearest.has_cursor() {
@@ -238,7 +242,8 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             _ if self.plan.is_working() && self.shown.menu.is_none() => {
-                self.plan.large(clicks, &Around::of(given, counted));
+                self.plan
+                    .large(clicks, &Around::of(given, counted), Stops::Altitudes);
                 Ok(())
             }
             _ => self.turn(clicks, given.now, Self::go_to_group),
@@ -314,6 +319,7 @@ impl MultiFunctionUnit {
                 let option = PlanOption::of(label, navigation, spot);
                 Reset::of(label).is_some()
                     || label == RESTORE
+                    || self.offers_vertical(label, counted)
                     || option
                         .is_some_and(|option| option.is_available(navigation, counted.can_store))
             };

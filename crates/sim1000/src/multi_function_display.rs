@@ -123,7 +123,7 @@ fn page(
             flight_plan::field(columns),
             |canvas| match &shown.stored {
                 Some(stored) => flight_plan::draw_stored(canvas, stored, plan, units),
-                None => flight_plan::draw(canvas, plan, columns, units),
+                None => flight_plan::draw(canvas, plan, columns, shown.way_down.as_ref(), units),
             },
         )?;
     }

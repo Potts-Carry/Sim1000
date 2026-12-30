@@ -6,6 +6,7 @@ use super::{Act, FlightUnit};
 use crate::around::Around;
 use crate::deck::Given;
 use crate::engine_strip::Counted;
+use crate::plan_work::Stops;
 use crate::transponder;
 use crate::user_page::here;
 
@@ -48,7 +49,8 @@ impl FlightUnit {
         self.plan.keep_up(&counted.plan);
         match act {
             Act::LargeFms(clicks) => {
-                self.plan.large(clicks, &Around::of(given, counted));
+                self.plan
+                    .large(clicks, &Around::of(given, counted), Stops::Names);
                 self.references.go(clicks, counted);
                 self.alerts.turn(clicks, counted.utility.messages());
             }

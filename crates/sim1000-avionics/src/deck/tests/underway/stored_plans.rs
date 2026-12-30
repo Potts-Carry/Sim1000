@@ -79,7 +79,7 @@ impl Flight {
     }
 
     /// What the window over the plan on this display says.
-    fn window(&self, on: Display) -> Option<PlanWindow> {
+    pub(super) fn window(&self, on: Display) -> Option<PlanWindow> {
         match on {
             Display::Flight => self.left().window,
             Display::MultiFunction => self.right().plan.unwrap().window,

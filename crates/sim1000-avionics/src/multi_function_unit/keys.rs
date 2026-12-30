@@ -50,6 +50,7 @@ impl MultiFunctionUnit {
         }
         self.view.press(key.label);
         self.press_user(key.label, given, counted);
+        self.press_vertical(key.label, counted);
         if self.is_catalogue() && self.catalogue.choose(key.label, false) {
             self.shown.menu = None;
             self.plan.drop_unconfirmed();
@@ -126,6 +127,7 @@ impl MultiFunctionUnit {
             }
             (label, _) if self.offer(label, counted).is_some() => KeyState::Ready,
             (ACTIVATE_KEY, _) if self.activation(navigation).is_some() => KeyState::Ready,
+            (label, _) if self.offers_vertical(label, counted) => KeyState::Ready,
             (label, _) if self.leads(label) => KeyState::Ready,
             (label, _) if Part::title_of(label) == Some(self.shown.title) => KeyState::On,
             (label, _) if Part::title_of(label).is_some() => KeyState::Ready,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::{FeetPerMinute, Reading};
+use sim1000_avionics::altitude_entry::CrossingAltitude;
 use sim1000_avionics::flight_display::{FlightDisplay, HeightUnit};
 use sim1000_avionics::navigation_status::NavigationStatus;
 use sim1000_avionics::vertical_navigation::{Line, VerticalPath};
@@ -16,7 +17,7 @@ fn told(unit: HeightUnit, required_fpm: Option<f64>, is_unusual: bool) -> Vec<Se
         is_unusual,
         navigation: NavigationStatus {
             way_down: Some(VerticalPath {
-                target_ft: 3_000.0,
+                target: CrossingAltitude::Feet(3_000.0),
                 line: Some(Line {
                     above: 0.0,
                     required_fpm,

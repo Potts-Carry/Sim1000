@@ -44,10 +44,10 @@ fn a_table_with_other_numbers_is_refused() {
     };
     let usual = line_of("\tusual angle\t");
     assert_eq!(
-        refused(&without("\tleast descent\t")),
+        refused(&without("\tstep of the rate\t")),
         VerticalNumbersError::OtherCount
     );
-    let twice = TABLE.to_string() + "PFD-298\tleast descent\t100\tft\n";
+    let twice = TABLE.to_string() + "VNV-104\tstep of the rate\t100\tft/min\n";
     assert_eq!(refused(&twice), VerticalNumbersError::OtherCount);
     let line = usual;
     assert_eq!(

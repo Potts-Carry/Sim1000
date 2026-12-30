@@ -447,7 +447,7 @@ fn hours(time: Option<Duration>) -> String {
 }
 
 /// The same, and minutes and seconds of what is less than an hour.
-fn enroute(time: Option<Duration>) -> String {
+pub(super) fn enroute(time: Option<Duration>) -> String {
     match time.map(|time| time.as_secs()) {
         Some(seconds) if seconds < 3_600 => format!("{:02}:{:02}", seconds / 60, seconds % 60),
         _ => hours(time),

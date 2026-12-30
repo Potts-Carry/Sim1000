@@ -23,6 +23,7 @@ use super::*;
 use crate::colours::{BLACK, WHITE};
 use crate::seen::{Seen, instrument, right, texts};
 
+mod down;
 mod faults;
 
 /// The number of the window among the scenes of the flight display.
@@ -308,6 +309,32 @@ fn the_highlight_is_where_the_list_has_been_moved_to() {
     let way = Placed::default();
     for seen in both(PlanWindow::Duplicates { all: moved, way }) {
         assert_eq!(all(&seen, BLACK), ["NY"]);
+    }
+}
+
+/// [2: VNV-027 normal]
+/// [2: VNV-028 normal]
+#[test]
+fn the_crew_is_asked_before_an_altitude_goes() {
+    let revert = ["Remove or Revert to published", "VNV altitude of 5000FT?"];
+    for (published_ft, words, answers) in [
+        (None, &["Remove VNV altitude?"][..], ["OK", "Cancel"]),
+        (Some(5_000.0), &revert[..], ["OK", "Revert"]),
+    ] {
+        for is_yes in [true, false] {
+            let what = PlanQuestion::RemoveAltitude { published_ft };
+            let [lit, other] = if is_yes {
+                answers
+            } else {
+                [answers[1], answers[0]]
+            };
+            for seen in both(PlanWindow::Question { what, is_yes }) {
+                let white = all(&seen, WHITE);
+                assert!(words.iter().all(|word| white.contains(&(*word).to_owned())));
+                assert_eq!(all(&seen, BLACK), [lit]);
+                assert!(all(&seen, CYAN).contains(&other.to_owned()));
+            }
+        }
     }
 }
 
