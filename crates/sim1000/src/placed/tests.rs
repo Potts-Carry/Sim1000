@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+//! Everything that goes by the place of the aircraft, while the deck flies.
+
+mod maps;
+
 use core::time::Duration;
 
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
-use avionics_base::navdata::EmptyNavDb;
+use avionics_base::navdata::{EmptyNavDb, NavDb};
 use avionics_base::readings::{
     AirData, Attitude, Heading, Message, Position, Readings, Track, UnitKind,
     Variation as FieldThere,
@@ -46,10 +50,16 @@ struct Flight {
     east: f64,
     bank: f64,
     has_receiver: bool,
+    database: &'static dyn NavDb,
 }
 
 impl Flight {
     fn new() -> Self {
+        Self::through("ABC", &EmptyNavDb)
+    }
+
+    /// Through the waypoints with these letters. Those that the crew has not made are in the database.
+    fn through(names: &str, database: &'static dyn NavDb) -> Self {
         let mut points = UserPoints::default();
         for (name, north) in [("A", 1.0), ("B", 1.7), ("C", 5.0)] {
             assert!(points.add(UserPoint {
@@ -69,10 +79,13 @@ impl Flight {
             east: -0.01,
             bank: 0.0,
             has_receiver: true,
+            database,
         };
-        flight.act(&[Act::FlightPlan, Act::SmallFms(2), Act::Enter]);
-        flight.act(&[Act::SmallFms(3), Act::Enter]);
-        flight.act(&[Act::SmallFms(4), Act::Enter]);
+        flight.act(&[Act::FlightPlan]);
+        for name in names.bytes() {
+            let clicks = i8::try_from(name - b'A').unwrap() + 2;
+            flight.act(&[Act::SmallFms(clicks), Act::Enter]);
+        }
         assert_eq!(flight.deck.navigation().active_place(), Some(1));
         flight.act(&[Act::FlightPlan]);
         flight
@@ -138,7 +151,7 @@ impl Flight {
         };
         let hands: Vec<_> = acts.iter().map(|act| Hand { on, act: *act }).collect();
         let handed = HandedOver::new(Events::new().last(), &readings);
-        self.deck.step(now, handed, &hands, &EmptyNavDb).unwrap();
+        self.deck.step(now, handed, &hands, self.database).unwrap();
     }
 
     fn go_on(&mut self) {
