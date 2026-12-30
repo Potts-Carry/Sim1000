@@ -17,6 +17,7 @@ use crate::around::Around;
 use crate::flight_plan::FlightPlan;
 use crate::setup::elevation;
 use crate::setup_page::{NumberEntry, Shape};
+use crate::vertical_navigation::designated;
 
 /// Three figures for so many nautical miles.
 const MILES: Shape = Shape {
@@ -113,7 +114,8 @@ impl DirectTo {
         let flown = self.leg_flown(plan)?;
         plan.navigation().active()?.direct()?;
         let is_in_plan = self.leg(plan) == Some(flown.id());
-        CrossingAltitude::of(flown.crew_altitude(), None)
+        // One that the arrival has published counts too, also once the arrival is out of the plan.
+        designated(plan.navigation().plan(), flown)
             .filter(|_| !is_in_plan || self.altitude_of_the_plan(plan).is_none())
     }
 

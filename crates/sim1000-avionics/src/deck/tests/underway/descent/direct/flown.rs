@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 //! The window of a waypoint to which a direct course is flown already, in the plan or outside of it.
 
+use avionics_plan::Part;
+
 use super::*;
 use crate::flight_plan::tests::fix;
 
@@ -129,6 +131,36 @@ fn a_leg_that_is_taken_out_of_the_plan_keeps_its_altitude_while_it_is_flown() {
     }
 }
 
+/// The altitude is one that the arrival has published. The aircraft is still led down to it once the arrival is out of
+/// the plan.
+///
+/// [2: VNV-107] [2: VNV-108]
+#[test]
+fn a_published_altitude_stays_with_the_course_when_its_arrival_goes() {
+    for on in BOTH {
+        let limits = [None, Some(AltitudeLimit::At(4_000.0))];
+        let mut flight = procedure(ProcedureKind::Arrival, limits, NO_ROLE);
+        let last = flight.place("LAST");
+        flight.activate(last);
+        let mut crew = Crew::high(on, flight);
+        crew.work(&[DirectTo, Enter, Enter]);
+        assert_eq!(crew.flight.goal(), "LAST");
+        crew.command(&PlanCommand::RemovePart(Part::Arrival));
+        assert_eq!(crew.flight.deck.navigation().active_place(), None);
+        assert_eq!(crew.direct().0, CrewAltitude::Published);
+        crew.work(&[DirectTo]);
+        assert_eq!(crew.told(), (Some(Feet(4_000.0)), 0), "{on:?}");
+        crew.work(&[Enter, Enter]);
+        assert_eq!(crew.window(), None);
+        assert_eq!(crew.target(), Some(Feet(4_000.0)));
+        crew.work(&[DirectTo, Menu]);
+        assert_eq!(crew.option(), CLEAR);
+        crew.work(&[Enter]);
+        assert_eq!(crew.told(), (None, 0));
+        assert_eq!(crew.target(), None);
+    }
+}
+
 /// The plan has no altitude there, and does not let go of that of the course. So long as it leads down the window
 /// shows it, and the menu does not offer to take it away.
 ///
@@ -172,6 +204,26 @@ fn another_waypoint_at_the_same_place_has_nothing_of_the_course() {
         crew.work(&[Menu]);
         assert_eq!(crew.option(), CANCEL);
         assert_eq!(crew.direct(), (at(3_000.0), 5.0));
+    }
+}
+
+/// The list of the plan has another waypoint at the place of ONE.
+///
+/// [2: VNV-107]
+#[test]
+fn what_was_entered_does_not_go_on_to_another_waypoint_at_the_same_place() {
+    let beside: Change<'_> = &|plan, numbers| plan.add(fix("OTHER", 1.0), numbers);
+    for on in BOTH {
+        let mut flight = Flight::new(&[&two_points, beside]);
+        flight.activate(1);
+        let mut crew = Crew::high(on, flight);
+        crew.work(&[DirectTo, TO_ALTITUDE]);
+        crew.work(&THREE_THOUSAND);
+        crew.work(&[Enter, LargeFms(-9)]);
+        assert_eq!(crew.told(), (Some(Feet(3_000.0)), 0));
+        crew.work(&[SmallFms(-1), LargeFms(4), Enter]);
+        assert_eq!(crew.stands().0, "OTHER");
+        assert_eq!(crew.told(), (None, 0));
     }
 }
 
