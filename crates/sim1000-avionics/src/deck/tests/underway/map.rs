@@ -75,7 +75,7 @@ fn detail_key(flight: &Flight, on: Display) -> Option<Softkey> {
 
 /// Clockwise goes farther out, one range with each click, and the knob stops at both ends.
 ///
-/// [2: MAP-260] [2: SYS-025]
+/// [2: MAP-260] [2: SYS-025] [2: MAP-014]
 #[test]
 fn the_knob_goes_through_the_ranges_of_its_own_display() {
     use RangeUnit::{Feet, NauticalMiles};
