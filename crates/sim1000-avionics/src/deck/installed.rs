@@ -9,6 +9,7 @@ use crate::faults::Faults;
 use crate::flight_display::HeightUnit;
 use crate::flight_plan::{Turns, Variation};
 use crate::setup::Setup;
+use crate::setup::profiles::CrewProfiles;
 use crate::unit::FlightUnit;
 use crate::user_points::UserPoints;
 
@@ -86,6 +87,18 @@ impl Deck {
     #[must_use]
     pub const fn setup(&self) -> &Setup {
         &self.counted.setup
+    }
+
+    /// Gives it these profiles of the crew in place of its own. What is [set](Self::take_setup) is what the active one
+    /// of them has.
+    pub fn take_crew_profiles(&mut self, profiles: &CrewProfiles) {
+        self.counted.profiles.clone_from(profiles);
+    }
+
+    /// The profiles of the crew. A host keeps them together with what is [set](Self::setup).
+    #[must_use]
+    pub const fn crew_profiles(&self) -> &CrewProfiles {
+        &self.counted.profiles
     }
 
     /// Takes what the units report of themselves from now on: whoever hands over the readings knows it. It stays

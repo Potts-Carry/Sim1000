@@ -26,6 +26,7 @@ use crate::flight_plan::FlightPlan;
 use crate::gauges::{Gauge, GaugesError, OF_172S, Part, read};
 use crate::instruments::Instruments;
 use crate::setup::Setup;
+use crate::setup::profiles::CrewProfiles;
 use crate::strip::Strip;
 use crate::submenu::Recent;
 use crate::system_messages::SystemMessages;
@@ -111,6 +112,8 @@ pub struct Counted {
     pub(crate) recent: Recent,
     /// What the crew has set on the pages for that.
     pub setup: Setup,
+    /// The profiles of the crew, of which that of the active one is what is set.
+    pub(crate) profiles: CrewProfiles,
     /// The active flight plan.
     pub(crate) plan: FlightPlan,
     /// The way down to the altitudes of the plan.
@@ -176,6 +179,7 @@ impl Default for Counted {
             points: UserPoints::NONE,
             recent: Recent::default(),
             setup: Setup::default(),
+            profiles: CrewProfiles::default(),
             plan: FlightPlan::NONE,
             vertical: VerticalNavigation::default(),
             can_store: false,

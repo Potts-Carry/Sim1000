@@ -297,6 +297,12 @@ fn over_setup(
     buffers: &mut CanvasBuffers,
     setup: Option<&SetupPage>,
 ) -> Result<(), FaceError> {
+    let window = setup.and_then(|page| Some((page, setup_page::window_field(page)?)));
+    if let Some((page, field)) = window {
+        add(scenes, buffers, field, |canvas| {
+            setup_page::draw_window(canvas, page);
+        })?;
+    }
     if let Some((page, field)) = setup.and_then(|page| Some((page, setup_page::list_field(page)?)))
     {
         add(scenes, buffers, field, |canvas| {

@@ -15,20 +15,18 @@ use sim1000_avionics::audio_panel::{self, AudioPanel};
 use sim1000_avionics::checklists::Checklists;
 use sim1000_avionics::chimes::{Chime, Sounds};
 use sim1000_avionics::deck::{Deck, DeckError, Hand, Lent, Running, Screen};
-use sim1000_avionics::faults::Faults;
-use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
-use sim1000_avionics::setup::Setup;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::stored_plans::StoredPlans;
 use sim1000_avionics::tuning;
 use sim1000_avionics::unit::Act;
-use sim1000_avionics::user_points::UserPoints;
 
 use crate::database::Database;
 use crate::logged::{self, LoggedLine, clock_s};
 use crate::stored_plans::stored_plans;
 use crate::variation::variation;
+
+mod given;
 
 /// What the bus of this aircraft should have, for a cockpit that tells only a share of it. Basis: assumed.
 pub const NOMINAL_V: f64 = 28.0;
@@ -140,66 +138,6 @@ impl<O: Observation> Beside<O> {
             squawks: Vec::new(),
             power: [Power::Unknown; 2],
         }
-    }
-
-    /// The same with this navigation database.
-    #[must_use]
-    pub fn with_database(mut self, database: Database) -> Self {
-        self.database = database;
-        self
-    }
-
-    /// The same with these checklists, or with none.
-    #[must_use]
-    pub fn with_checklists(mut self, checklists: Option<Box<Checklists>>) -> Self {
-        self.checklists = checklists;
-        self
-    }
-
-    /// The same with these waypoints of the crew.
-    #[must_use]
-    pub fn with_user_points(mut self, points: &UserPoints) -> Self {
-        self.deck.take_user_points(points);
-        self
-    }
-
-    /// The same with what the crew has set on the pages for that.
-    #[must_use]
-    pub const fn with_setup(mut self, setup: Setup) -> Self {
-        self.deck.take_setup(setup);
-        self
-    }
-
-    /// The same with this installation unit for altitude and vertical speed.
-    #[must_use]
-    pub fn with_height_unit(mut self, unit: HeightUnit) -> Self {
-        self.deck.set_height_unit(unit);
-        self
-    }
-
-    /// The same with units that report these faults of themselves.
-    #[must_use]
-    pub const fn with_faults(mut self, faults: Faults) -> Self {
-        self.deck.take_faults(faults);
-        self
-    }
-
-    /// The waypoints of the crew.
-    #[must_use]
-    pub const fn user_points(&self) -> &UserPoints {
-        self.deck.user_points()
-    }
-
-    /// What the crew has set on the pages for that.
-    #[must_use]
-    pub const fn setup(&self) -> &Setup {
-        self.deck.setup()
-    }
-
-    /// How long the engine has been in service.
-    #[must_use]
-    pub const fn engine_in_service(&self) -> Duration {
-        self.deck.engine_in_service()
     }
 
     /// Takes what the crew has done, for the next step. Before there is an aircraft to be in it is lost, as

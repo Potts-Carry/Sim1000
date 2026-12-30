@@ -14,6 +14,7 @@ mod data_bar;
 pub(crate) mod limits;
 mod near_airports;
 mod north;
+pub mod profiles;
 mod qfe;
 mod scale;
 mod time;
@@ -122,4 +123,25 @@ pub struct Setup {
     /// day like that, so it is not written down either.
     #[serde(skip)]
     pub backlights: Backlights,
+}
+
+impl Setup {
+    /// The same with everything that the pages for it set as in `other`. Three things are not theirs and stay: the
+    /// altimeter for heights above a field, since its altimeter setting stays and would show them for altitudes
+    /// without it, how long a waypoint is kept, and the light of the displays.
+    #[must_use]
+    pub(crate) const fn with_pages_of(self, other: &Self) -> Self {
+        let Self {
+            qfe,
+            storage,
+            backlights,
+            ..
+        } = self;
+        Self {
+            qfe,
+            storage,
+            backlights,
+            ..*other
+        }
+    }
 }

@@ -29,7 +29,9 @@ const DARK: Rgba8 = Rgba8::rgb(78, 78, 78);
 const FIRST: f32 = 23.4;
 const PITCH: f32 = 29.9;
 /// How high the ground of the cursor is.
-const LIT: f32 = 20.0;
+pub(super) const LIT: f32 = 20.0;
+/// From the left edge of the box with the profiles to where a label begins and to where a value ends.
+const BESIDE_BUTTONS: [f32; 2] = [8.3, 410.8];
 
 const WORD: Text = Text::new(FaceId::Regular, 11.5, LABEL).left();
 const VALUE: Text = Text::new(FaceId::Regular, 13.5, WHITE);
@@ -85,6 +87,23 @@ pub(super) struct Line {
     pub(super) y: f32,
 }
 
+impl Line {
+    /// Where its value ends.
+    pub(super) const fn end(&self) -> f32 {
+        let [_, end] = self.ends;
+        end
+    }
+}
+
+/// The line of this number in a box that has buttons at its right.
+pub(super) fn beside_buttons(whole: Rect, number: u8) -> Line {
+    Line {
+        left: whole.x,
+        ends: BESIDE_BUTTONS.map(|x| whole.x + x),
+        y: whole.y + FIRST + PITCH * f32::from(number),
+    }
+}
+
 /// What stands in a field: its words, and after each of them smaller letters.
 pub(super) type Value<'a> = &'a [(&'a str, &'a str)];
 
@@ -103,8 +122,23 @@ impl<'a, 'b> Pen<'a, 'b> {
     pub(super) fn open(&mut self, whole: &Box) {
         let left = whole.left();
         let [top, foot] = whole.ends;
-        let edge = Rect::new(left, top, WIDE, foot - top);
-        named_box::draw(self.canvas, whole.name, left + NAME_IN, edge);
+        self.open_in(whole.name, Rect::new(left, top, WIDE, foot - top));
+    }
+
+    /// The same for one of another width.
+    pub(super) fn open_in(&mut self, name: &str, edge: Rect) {
+        named_box::draw(self.canvas, name, edge.x + NAME_IN, edge);
+    }
+
+    /// Where something else is drawn on the page.
+    pub(super) const fn canvas(&mut self) -> &mut Canvas<'b> {
+        self.canvas
+    }
+
+    /// Whether the cursor is seen in this field.
+    pub(super) fn is_at(&self, field: Field) -> bool {
+        let seen = self.cursor.filter(|cursor| !cursor.is_dark);
+        seen.is_some_and(|cursor| cursor.field == field)
     }
 
     /// Draws a line whose value is no field.

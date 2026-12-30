@@ -2812,6 +2812,7 @@ dependencies = [
  "panel-link",
  "panel-serial",
  "pollster",
+ "serde",
  "serialport",
  "sim-glass",
  "sim-glass-screen",

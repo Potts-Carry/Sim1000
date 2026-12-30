@@ -3,6 +3,7 @@
 //! The fields in which the crew sets something, and what the knob does in each.
 
 use super::entry::{Entry, Shape};
+use super::{Part, Settings, Task};
 use avionics_base::navdata::WantedSurface;
 
 use crate::data_bar::Item;
@@ -12,12 +13,20 @@ use crate::setup::{
     TimeSetting, Transition, Units, elevation,
 };
 
-/// Where the cursor can stand, in the order of the large ring: down each column of boxes, from the left.
-/// Basis of the order: assumed.
+/// Where the cursor can stand, in the order of the large ring: through the box with the profiles, and then down each
+/// column of boxes, from the left. Basis of the order: assumed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Default)]
 pub enum Field {
-    /// The form of the time.
+    /// The profile of the crew whose settings count. It and the buttons beside it are on both pages.
     #[default]
+    Profile,
+    /// The button that makes one.
+    CreateProfile,
+    /// The button that deletes one.
+    DeleteProfile,
+    /// The button that gives one another name.
+    RenameProfile,
+    /// The form of the time.
     TimeFormat,
     /// How far local time is from universal time.
     TimeOffset,
@@ -61,7 +70,11 @@ pub enum Field {
     RunwayLength,
 }
 
-const FIELDS: [Field; 21] = [
+const FIELDS: [Field; 25] = [
+    Field::Profile,
+    Field::CreateProfile,
+    Field::DeleteProfile,
+    Field::RenameProfile,
     Field::TimeFormat,
     Field::TimeOffset,
     Field::Angle,
@@ -175,8 +188,14 @@ impl Field {
     }
 
     /// Whether the cursor can go there while this is set.
-    fn is_open(self, setup: &Setup) -> bool {
+    fn is_open(self, set: &Settings<'_>) -> bool {
+        let setup = &set.setup;
+        if let Some(task) = Task::of(self) {
+            return task.is_possible(set.profiles.len());
+        }
         match self {
+            Self::Profile => true,
+            _ if set.part == Part::Second => false,
             Self::TimeOffset => setup.time.format != TimeFormat::Utc,
             Self::QfeElevation => setup.qfe.reference == QfeReference::Manual,
             // Without an elevation it cannot be switched: 02177-03b#fig-1-14 has both of its arrows dark.
@@ -186,10 +205,10 @@ impl Field {
     }
 
     /// The field so many clicks of the large ring further, and not beyond the first and the last.
-    pub(super) fn after(self, clicks: i8, setup: &Setup) -> Self {
+    pub(super) fn after(self, clicks: i8, set: &Settings<'_>) -> Self {
         let mut at = self;
         for _ in 0..clicks.unsigned_abs() {
-            let mut open = FIELDS.into_iter().filter(|field| field.is_open(setup));
+            let mut open = FIELDS.into_iter().filter(|field| field.is_open(set));
             let next = if clicks > 0 {
                 open.find(|field| *field > at)
             } else {
@@ -201,22 +220,22 @@ impl Field {
     }
 
     /// This field, or the one before when the cursor cannot stay here.
-    pub(super) fn or_before(self, setup: &Setup) -> Self {
-        if self.is_open(setup) {
+    pub(super) fn or_before(self, set: &Settings<'_>) -> Self {
+        if self.is_open(set) {
             self
         } else {
-            self.after(-1, setup)
+            self.after(-1, set)
         }
     }
 
     /// Where the cursor goes when this field is confirmed. By itself it goes on from the form of the time to what
     /// that needs, and through the box for heights above a field to its switch:
     /// 02177-03b#s1-4-configuring-the-system-time, 02177-03b#s2-1-setting-baro-qfe-while-on-the-ground. And from the surface to the length of a runway.
-    pub(super) fn next(self, setup: &Setup) -> Self {
+    pub(super) fn next(self, set: &Settings<'_>) -> Self {
         match self {
-            Self::TimeFormat if Self::TimeOffset.is_open(setup) => Self::TimeOffset,
-            Self::QfeReference if Self::QfeElevation.is_open(setup) => Self::QfeElevation,
-            Self::QfeReference | Self::QfeElevation if Self::Qfe.is_open(setup) => Self::Qfe,
+            Self::TimeFormat if Self::TimeOffset.is_open(set) => Self::TimeOffset,
+            Self::QfeReference if Self::QfeElevation.is_open(set) => Self::QfeElevation,
+            Self::QfeReference | Self::QfeElevation if Self::Qfe.is_open(set) => Self::Qfe,
             Self::Surface => Self::RunwayLength,
             _ => self,
         }
@@ -267,6 +286,8 @@ impl Field {
             }
             Self::QfeReference => qfe.reference = moved(&REFERENCES, qfe.reference, clicks),
             Self::Qfe => qfe.is_on = clicks > 0 && qfe.elevation_ft.is_some(),
+            // The profiles are not set here.
+            Self::Profile | Self::CreateProfile | Self::DeleteProfile | Self::RenameProfile => {}
             Self::TimeOffset
             | Self::TransitionAltitude
             | Self::TransitionLevel
@@ -298,6 +319,7 @@ impl Field {
             qfe,
         } = *chosen;
         match self {
+            Self::Profile | Self::CreateProfile | Self::DeleteProfile | Self::RenameProfile => {}
             Self::TimeFormat => to.time.format = format,
             Self::TimeOffset => to.time.offset_min = offset_min,
             Self::Angle => to.units.north = north,

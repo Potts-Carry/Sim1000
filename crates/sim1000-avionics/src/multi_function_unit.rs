@@ -25,7 +25,7 @@ use crate::plan_list::PlanList;
 use crate::plan_view::PlanView;
 use crate::plan_work::{ACTIVE_PLAN, PlanWork};
 use crate::setup::Intensity;
-use crate::setup_page::{self, Moment, Part};
+use crate::setup_page::{self, Moment, Part, Settings, SetupPage};
 use crate::softkeys::Display;
 use crate::softkeys::levels::Levels;
 use crate::system_page;
@@ -295,10 +295,7 @@ impl MultiFunctionUnit {
             self.user.page(&counted.points, ground, is_dark(now))
         });
         self.shown.units = counted.setup.units;
-        self.shown.setup = Part::titled(self.shown.title).map(|part| {
-            let moment = Moment::of(now, readings, counted);
-            self.setup.page(part, &counted.setup, moment, is_dark(now))
-        });
+        self.shown.setup = self.setup_page(now, readings, counted);
         let names = self.turned.map(|_| self.names()).transpose();
         self.shown.window = names.unwrap_or_default();
         let row = self.levels.row(|key| self.state(key, counted));
@@ -309,6 +306,19 @@ impl MultiFunctionUnit {
         self.label_option(counted);
         went.and(names.map(|_| ()).map_err(DeckError::from))
             .and(row.map(|_| ()).map_err(DeckError::from))
+    }
+
+    /// What the page on which the system is set up shows, while it is open.
+    fn setup_page(
+        &self,
+        now: Time,
+        readings: &Readings<'_>,
+        counted: &mut Counted,
+    ) -> Option<SetupPage> {
+        Part::titled(self.shown.title)?;
+        let moment = Moment::of(now, readings, counted);
+        let set = Settings::on(self.shown.title, counted)?;
+        Some(self.setup.page(&set, moment, is_dark(now)))
     }
 
     /// Goes to the first page of all when there is none yet.

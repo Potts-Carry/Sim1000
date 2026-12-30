@@ -39,7 +39,13 @@ fn done(deck: &mut Deck, now: &mut Time, tells: bool, acts: &[Act]) {
     }
 }
 
-const OPEN: [Act; 3] = [Act::LargeFms(3), Act::SmallFms(3), Act::PushFms];
+/// Opens the page with the cursor on the form of the time.
+const OPEN: [Act; 4] = [
+    Act::LargeFms(3),
+    Act::SmallFms(3),
+    Act::PushFms,
+    Act::LargeFms(2),
+];
 
 fn page(deck: &Deck) -> SetupPage {
     let right = deck.multi_function_display().unwrap().unit.shown();

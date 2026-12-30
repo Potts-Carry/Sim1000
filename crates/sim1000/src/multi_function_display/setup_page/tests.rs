@@ -9,7 +9,8 @@ use avionics_base::time::{STEP, Time};
 use sim1000_avionics::deck::{Deck, Hand};
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::setup::Setup;
-use sim1000_avionics::setup_page::{Cursor, Moment};
+use sim1000_avionics::setup::profiles::ProfileName;
+use sim1000_avionics::setup_page::{Cursor, Moment, ProfileBox, ProfileWindow, Task};
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
 
@@ -19,6 +20,7 @@ use crate::colours::{BLACK, CYAN, GREEN, LABEL, WHITE};
 use crate::seen::{Seen, areas, right, texts};
 
 mod list;
+mod profiles;
 
 fn page() -> SetupPage {
     SetupPage {
@@ -37,6 +39,7 @@ fn page() -> SetupPage {
         },
         cursor: None,
         restores: None,
+        profiles: ProfileBox::default(),
     }
 }
 
@@ -310,9 +313,15 @@ fn a_switch_has_a_green_arrow_to_its_other_side() {
     assert!((below - off.y).abs() < 0.1);
 }
 
-/// The first page after these acts on a deck that has just been switched on, with the cursor bright.
+/// The first page after these acts on a deck that has just been switched on, with the cursor bright. It begins at the
+/// form of the time.
 fn worked(acts: &[Act]) -> Vec<Seen> {
-    let open = [Act::LargeFms(3), Act::SmallFms(3), Act::PushFms];
+    let open = [
+        Act::LargeFms(3),
+        Act::SmallFms(3),
+        Act::PushFms,
+        Act::LargeFms(2),
+    ];
     let acts = open.iter().chain(acts).map(|act| Hand {
         on: Display::MultiFunction,
         act: *act,
@@ -391,7 +400,7 @@ fn the_alert_of_the_arrival_has_a_switch_and_a_distance() {
 
 /// [2: SYS-310]
 #[test]
-fn it_asks_before_it_goes_back_and_the_second_page_is_empty() {
+fn it_asks_before_it_goes_back_and_the_second_page_has_the_profiles_alone() {
     for (part, first) in [
         (Part::First, "Restore Setup 1"),
         (Part::Second, "Restore Setup 2"),
@@ -403,7 +412,8 @@ fn it_asks_before_it_goes_back_and_the_second_page_is_empty() {
                 ..page()
             });
             let [page, question] = scenes.try_into().expect("a page and a question");
-            assert_eq!(texts(&page, WHITE).is_empty(), part == Part::Second);
+            let has_more = texts(&page, WHITE).len() > 5;
+            assert_eq!(has_more, part == Part::First);
             let words = texts(&question, WHITE).into_iter().map(|(word, _)| word);
             assert_eq!(words.collect::<Vec<_>>(), [first, "Page Defaults?"]);
             let highlighted = texts(&question, BLACK);

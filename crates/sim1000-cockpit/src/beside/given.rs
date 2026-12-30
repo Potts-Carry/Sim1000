@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What a host gives the deck before its first step, and what of that it keeps for the next start.
+
+use std::time::Duration;
+
+use sim1000_avionics::checklists::Checklists;
+use sim1000_avionics::faults::Faults;
+use sim1000_avionics::flight_display::HeightUnit;
+use sim1000_avionics::setup::Setup;
+use sim1000_avionics::setup::profiles::CrewProfiles;
+use sim1000_avionics::user_points::UserPoints;
+
+use super::{Beside, Observation};
+use crate::database::Database;
+
+impl<O: Observation> Beside<O> {
+    /// The same with this navigation database.
+    #[must_use]
+    pub fn with_database(mut self, database: Database) -> Self {
+        self.database = database;
+        self
+    }
+
+    /// The same with these checklists, or with none.
+    #[must_use]
+    pub fn with_checklists(mut self, checklists: Option<Box<Checklists>>) -> Self {
+        self.checklists = checklists;
+        self
+    }
+
+    /// The same with these waypoints of the crew.
+    #[must_use]
+    pub fn with_user_points(mut self, points: &UserPoints) -> Self {
+        self.deck.take_user_points(points);
+        self
+    }
+
+    /// The same with what the crew has set on the pages for that.
+    #[must_use]
+    pub const fn with_setup(mut self, setup: Setup) -> Self {
+        self.deck.take_setup(setup);
+        self
+    }
+
+    /// The same with these profiles of the crew.
+    #[must_use]
+    pub fn with_crew_profiles(mut self, profiles: &CrewProfiles) -> Self {
+        self.deck.take_crew_profiles(profiles);
+        self
+    }
+
+    /// The same with this installation unit for altitude and vertical speed.
+    #[must_use]
+    pub fn with_height_unit(mut self, unit: HeightUnit) -> Self {
+        self.deck.set_height_unit(unit);
+        self
+    }
+
+    /// The same with units that report these faults of themselves.
+    #[must_use]
+    pub const fn with_faults(mut self, faults: Faults) -> Self {
+        self.deck.take_faults(faults);
+        self
+    }
+
+    /// The waypoints of the crew.
+    #[must_use]
+    pub const fn user_points(&self) -> &UserPoints {
+        self.deck.user_points()
+    }
+
+    /// What the crew has set on the pages for that.
+    #[must_use]
+    pub const fn setup(&self) -> &Setup {
+        self.deck.setup()
+    }
+
+    /// The profiles of the crew.
+    #[must_use]
+    pub const fn crew_profiles(&self) -> &CrewProfiles {
+        self.deck.crew_profiles()
+    }
+
+    /// How long the engine has been in service.
+    #[must_use]
+    pub const fn engine_in_service(&self) -> Duration {
+        self.deck.engine_in_service()
+    }
+}

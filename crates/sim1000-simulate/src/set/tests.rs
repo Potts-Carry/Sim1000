@@ -264,6 +264,40 @@ fn what_the_crew_has_set_up_outlasts_the_set() {
     assert_eq!(next(), first);
 }
 
+/// The profile that the crew has made is there in the next set, and that of a flight that is taken back is not.
+#[test]
+fn the_profiles_of_the_crew_outlast_the_set() {
+    let kept = Rc::new(Lasting::default());
+    let mut set = Set::switched_on(Rc::clone(&kept));
+    let next = || {
+        Set::switched_on(Rc::clone(&kept))
+            .deck
+            .crew_profiles()
+            .len()
+    };
+    run_engine(&mut set, 20, 2_300.0);
+    let mut before = set.clone();
+    let makes = [
+        Act::LargeFms(3),
+        Act::SmallFms(3),
+        Act::PushFms,
+        Act::LargeFms(1),
+        Act::Enter,
+        Act::SmallFms(1),
+        Act::Enter,
+        Act::Enter,
+        Act::Enter,
+    ];
+    for (act, now) in makes.into_iter().zip((40..).step_by(20)) {
+        let on = Display::MultiFunction;
+        set.hands.push(Hand { on, act });
+        run_engine(&mut set, now, 2_300.0);
+    }
+    assert_eq!((set.deck.crew_profiles().len(), next()), (1, 1));
+    run_engine(&mut before, 40, 2_300.0);
+    assert_eq!(next(), 0);
+}
+
 #[test]
 fn a_set_has_one_transponder() {
     let mut set = Set::switched_on(Rc::default());

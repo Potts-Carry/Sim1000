@@ -80,6 +80,7 @@ fn what_was_set_up_outlives_the_power_of_the_displays_and_the_deck() {
     }
     let mut next = Deck::default();
     next.take_setup(*deck.setup());
+    next.take_crew_profiles(deck.crew_profiles());
     assert_eq!(*next.setup(), set);
 }
 

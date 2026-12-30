@@ -6,6 +6,7 @@ use std::num::NonZeroU8;
 use std::time::Duration;
 
 use avionics_base::readings::{AltimeterSetting, Heading, State};
+use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::unit::Act;
 
 use super::*;
