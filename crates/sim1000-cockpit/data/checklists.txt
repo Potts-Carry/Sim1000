@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+#
+# An example for the simulator, and NOT FOR FLIGHT: neither complete nor approved, and written for this program.
+# The order and the speeds go by sections 3 and 4 of the handbook that requirements.md names as 172sphus-05.
+#
+# [Name] begins a group and [!Name] the one for an emergency, = Name begins a checklist, and any other line is an item
+# with what is to be done behind the stroke.
+
+[Example - Not for Flight]
+
+= Before Start
+Walk around | Done
+Seats, belts, doors | Secure
+Brakes | Set
+Circuit breakers | In
+Avionics switches | Off
+Fuel selector | Both
+Fuel shutoff | In
+
+= Engine Start
+Throttle | A little open
+Mixture | Cut off
+Propeller area | Clear
+Master switch | On
+Beacon | On
+Fuel pump, cold engine | On
+Mixture, cold engine | Rich 3 seconds, off
+Fuel pump | Off
+Starter | Engage
+Mixture, engine runs | Rich
+Oil pressure | Rises
+Avionics switches | On
+Navigation lights | As needed
+
+= Before Takeoff
+Parking brake | Set
+Doors and belts | Secure
+Controls | Free and correct
+Altimeter and instruments | Set
+Fuel in both tanks | Enough
+Fuel selector | Both
+Mixture | Rich
+Run up | 1800 RPM
+Magnetos | Checked
+Engine readings | Green
+Alerts | None
+Throttle | Idle, then 1000 RPM
+Flight plan and radios | Set
+Autopilot | Off
+Trim | Takeoff
+Flaps | Up to 10
+Strobes | On
+Parking brake | Off
+
+= Climb
+Airspeed | 70 to 85 KIAS
+Throttle | Full
+Mixture above 3000 feet | Lean for power
+Flaps | Up
+
+= Cruise
+Power | 2100 to 2700 RPM
+Trim | Adjust
+Mixture | Lean
+Fuel and engine | Watch
+
+= Descent
+Weather and runway | Known
+Altimeter | Set
+Mixture | Richer
+Fuel selector | Both
+Source of the course | Checked
+
+= Before Landing
+Seats and belts | Secure
+Fuel selector | Both
+Mixture | Rich
+Landing light | On
+Autopilot | Off
+Flaps below 110 KIAS | 10
+Flaps below 85 KIAS | As needed
+Airspeed with flaps | 60 to 70 KIAS
+
+= After Landing
+Flaps | Up
+Landing light and strobes | As needed
+
+= Shutdown
+Parking brake | Set
+Avionics switches | Off
+Mixture | Cut off
+Ignition | Off
+Master switch | Off
+Control lock | In
+
+[!Emergency Example]
+
+= Engine Stops in Flight
+Airspeed | 68 KIAS
+Place to land | Choose
+Fuel shutoff | In
+Fuel selector | Both
+Fuel pump | On
+Mixture | Rich
+Ignition | Both, or start
+Engine runs: fuel pump | Off
+
+= Landing without Power
+Seats and belts | Secure
+Airspeed, flaps up | 70 KIAS
+Airspeed, flaps down | 65 KIAS
+Mixture | Cut off
+Fuel shutoff | Pull
+Ignition | Off
+Flaps | As needed
+Master switch, when sure | Off
+Doors before touchdown | Unlatch

@@ -20,6 +20,8 @@ pub mod attitude_notice;
 pub mod autopilot;
 pub mod bearings;
 pub mod catalogue_page;
+pub mod checklist_page;
+pub mod checklists;
 pub mod chimes;
 pub mod controls;
 pub mod crew_alerts;

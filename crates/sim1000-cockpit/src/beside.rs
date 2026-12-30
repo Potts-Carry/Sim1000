@@ -10,8 +10,9 @@ use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::{Listen, Tune};
 use cockpit_link::Power;
+use sim1000_avionics::checklists::Checklists;
 use sim1000_avionics::chimes::{Chime, Sounds};
-use sim1000_avionics::deck::{Deck, DeckError, Hand, Running, Screen};
+use sim1000_avionics::deck::{Deck, DeckError, Hand, Lent, Running, Screen};
 use sim1000_avionics::faults::Faults;
 use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
@@ -64,6 +65,8 @@ pub struct Beside<O> {
     database: Database,
     /// The flight plans that the crew has stored, for as long as this runs.
     stored: Option<Box<StoredPlans>>,
+    /// The checklists of the aircraft.
+    checklists: Option<Box<Checklists>>,
     events: Events,
     pacer: Pacer,
     /// The sensors have been heard, so there is an aircraft to be in.
@@ -113,6 +116,7 @@ impl<O: Observation> Beside<O> {
             deck,
             database: Database::default(),
             stored: stored_plans(),
+            checklists: None,
             events: Events::new(),
             pacer: Pacer::new(0),
             is_aboard: false,
@@ -133,6 +137,13 @@ impl<O: Observation> Beside<O> {
     #[must_use]
     pub fn with_database(mut self, database: Database) -> Self {
         self.database = database;
+        self
+    }
+
+    /// The same with these checklists, or with none.
+    #[must_use]
+    pub fn with_checklists(mut self, checklists: Option<Box<Checklists>>) -> Self {
+        self.checklists = checklists;
         self
     }
 
@@ -364,9 +375,12 @@ impl<O: Observation> Beside<O> {
                 })
                 .chain(hands)
                 .collect();
-            let stored = self.stored.as_deref_mut();
+            let lent = Lent {
+                stored: self.stored.as_deref_mut(),
+                checklists: self.checklists.as_deref(),
+            };
             let database = self.database.get();
-            let step = self.deck.step_with(now, handed, &all, database, stored);
+            let step = self.deck.step_with(now, handed, &all, database, lent);
             // A step that was not taken asks for nothing.
             if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {
                 self.asks.extend(self.deck.asks());

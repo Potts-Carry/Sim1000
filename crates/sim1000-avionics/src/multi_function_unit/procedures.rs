@@ -6,7 +6,8 @@ use avionics_base::navdata::ProcedureKind;
 
 use super::MultiFunctionUnit;
 use crate::around::Around;
-use crate::deck::{DeckError, Given};
+use crate::checklist_page::CHECKLIST;
+use crate::deck::{DeckError, Given, Lent};
 use crate::engine_strip::Counted;
 use crate::pages::Group;
 use crate::procedure_loading::Loading;
@@ -23,8 +24,11 @@ const KINDS: [(u8, &str, ProcedureKind); 3] = [
 /// The one that leaves the page.
 const GO_BACK: u8 = 11;
 
-/// The softkeys of the page for this `kind`. There is no checklist yet.
-fn keys(kind: ProcedureKind) -> Row {
+/// The one that leads to the checklists.
+const CHECKLISTS: u8 = 12;
+
+/// The softkeys of the page for this `kind`, and whether there are checklists.
+fn keys(kind: ProcedureKind, has_checklists: bool) -> Row {
     let key = |label, look, bar| Some(Softkey { label, look, bar });
     let mut row = Row::default();
     for (place, slot) in (1..=12_u8).zip(&mut row) {
@@ -32,7 +36,8 @@ fn keys(kind: ProcedureKind) -> Row {
         *slot = match (leads, place) {
             (Some((_, label, its)), _) => key(label, Look::Plain, Some(*its == kind)),
             (None, GO_BACK) => key("Go Back", Look::Plain, None),
-            (None, 12) => key("Checklist", Look::Subdued, None),
+            (None, CHECKLISTS) if has_checklists => key(CHECKLIST, Look::Plain, None),
+            (None, CHECKLISTS) => key(CHECKLIST, Look::Subdued, None),
             _ => None,
         };
     }
@@ -47,7 +52,7 @@ impl MultiFunctionUnit {
         act: Act,
         given: Given<'_>,
         counted: &mut Counted,
-        stored: Option<&mut StoredPlans>,
+        lent: Lent<'_>,
     ) -> Result<bool, DeckError> {
         match act {
             Act::Procedures => self.turn_procedures(counted),
@@ -62,14 +67,17 @@ impl MultiFunctionUnit {
                     self.clear_held = Some(given.now);
                 }
                 if let Some(number) = self.key.page().and_then(Loading::stored) {
-                    self.work_loading_stored((act, number), given, counted, stored);
+                    self.work_loading_stored((act, number), given, counted, lent.stored);
                 } else if let Some(kind) = self.key.work(act, &mut Around::of(given, counted)) {
                     // The plan with what is new in it: 02177-03b#fig-5-69.
                     self.go_to_first(Group::FlightPlan, given.now)?;
                     self.plan.open_loaded(kind, counted.plan.navigation());
                 }
             }
-            Act::Softkey(slot) => self.press_loading(slot, given, counted, stored),
+            Act::Softkey(CHECKLISTS) if self.shown.has_checklists && self.has_keys() => {
+                self.open_checklists(given.now, lent.checklists)?;
+            }
+            Act::Softkey(slot) => self.press_loading(slot, given, counted, lent.stored),
             _ => return Ok(false),
         }
         Ok(true)
@@ -96,13 +104,19 @@ impl MultiFunctionUnit {
         self.setup.drop_unconfirmed();
         self.catalogue.drop_unconfirmed();
         self.trip.drop_unconfirmed();
+        self.checklists.drop_unconfirmed();
+    }
+
+    /// Whether the page on which a procedure is chosen has its softkeys now.
+    fn has_keys(&self) -> bool {
+        self.key.page().is_some_and(|page| !page.has_list())
     }
 
     /// The labels of the softkeys. There are none while the window is open, or a list on the page on which a procedure
     /// is chosen: 02177-03b#fig-5-68.
     pub(super) fn labels(&self, row: Row) -> Row {
         match self.key.page() {
-            Some(loading) if !loading.has_list() => keys(loading.kind()),
+            Some(loading) if !loading.has_list() => keys(loading.kind(), self.shown.has_checklists),
             None if !self.key.has_procedures() => row,
             _ => Row::default(),
         }

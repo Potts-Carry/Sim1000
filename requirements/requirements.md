@@ -2928,21 +2928,6 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | ADD-251 | 02177-03b#s8-8 | Logged: GPS fix. | std | sourced | low |
 | ADD-252 | 02177-03b#s8-8 | Logged: GPS horizontal and vertical alert limits; SBAS GPS horizontal and vertical protection levels. | std | sourced | low |
 | ADD-253 | 02177-03b#s8-8 | Logged: fuel in the right and in the left tank (gals); fuel flow (gph); pressure (psi) and temperature (deg. F) of the oil. | std | sourced | low |
-| ADD-254 | 02177-03b#s8-9 | The checklists are the aircraft maker's; the pilot cannot edit them. | std | sourced | low |
-| ADD-255 | 02177-03b#s8-9 | New checklist files are installed from an SD card in the top slot at system start; the card may then be removed. | std | sourced | low |
-| ADD-256 | 02177-03b#s8-9 | With an invalid or missing file the power-up page says 'Checklist File: Invalid' or 'Checklist File: N/A', and the Checklist softkey is not available. | std | sourced | low |
-| ADD-257 | 02177-03b#s8-9-accessing-and-navigating-checklists | Checklists are reached with the 'Checklist' softkey from any page of the multi-function display, or as page group 'CHKLST' with the large FMS knob; the group exists only when a checklist file is loaded. | std | sourced | low |
-| ADD-258 | 02177-03b#s8-9-accessing-and-navigating-checklists | Softkey 'Group' puts the cursor on the 'Group' field; the FMS knob and ENT choose the group, then the checklist. | std | sourced | low |
-| ADD-259 | 02177-03b#s8-9-accessing-and-navigating-checklists | When a checklist is opened its first item is selected: white text within a cyan box. | std | sourced | low |
-| ADD-260 | 02177-03b#s8-9 | ENT or the 'Check' softkey checks the selected item: the line turns green, a check mark is placed in its box, and the next item is selected. | std | sourced | low |
-| ADD-261 | 02177-03b#s8-9 | CLR or the 'Uncheck' softkey removes the check mark. | std | sourced | low |
-| ADD-262 | 02177-03b#s8-9-accessing-emergency-procedures | Either FMS knob scrolls to any item. | std | sourced | low |
-| ADD-263 | 02177-03b#fig-8-66 | With every item checked '*Checklist Finished*' stands in green at the bottom left of the window (figure 8-66 prints '* Checklist Finished *'). | std | sourced | low |
-| ADD-264 | 02177-03b#s8-9-accessing-and-navigating-checklists, 02177-03b#s8-9-accessing-emergency-procedures | With an item left '*Checklist Not Finished*' stands there in amber. | std | sourced | low |
-| ADD-265 | 02177-03b#s8-9-accessing-and-navigating-checklists, 02177-03b#s8-9-accessing-emergency-procedures | At the end 'Go To Next Checklist?' is highlighted; ENT opens the next checklist. | std | sourced | low |
-| ADD-266 | 02177-03b#s8-9-accessing-emergency-procedures | Softkey 'EMER' (from any page but the 'EIS' group: 'Checklist', then 'EMER') shows the emergency checklists, which work the same way. | std | sourced | low |
-| ADD-267 | 02177-03b#s8-9-accessing-and-navigating-checklists | Checklist softkeys: 'Group', 'Checklist', 'Check' (or 'Uncheck'; 'Open' when finished), 'Return', 'Exit', 'EMER'. | std | sourced | low |
-| ADD-268 | 02177-03b#fig-8-64 | Figure 8-64 look: head box with 'Group' and 'Checklist' names in cyan; items white, the response joined by a dotted leader, an empty box at the left of each; the selected line framed in cyan. | std | sourced | low |
 | ADD-281 | 02177-03b#what-is-raim-and-how-does-it-affect-approach-operations | The satellite receiver needs at least five satellites to watch its integrity, and six to leave out a faulty one. | std | sourced | low |
 | ADD-282 | 02177-03b#what-is-raim-and-how-does-it-affect-approach-operations | Protection limits of the integrity watch: 2.0 nm oceanic and enroute, 1.0 nm terminal, 0.3 nm non-precision approach. | std | sourced | low |
 | ADD-283 | 02177-03b#what-is-raim-and-how-does-it-affect-approach-operations | If integrity is not predicted for the final course the approach does not become active: message 'RAIM not available from FAF to MAP' and 'LOI' at the HSI. | std | sourced | low |
@@ -4057,6 +4042,34 @@ One row is one behaviour that can be tested. `tools/rows` reads this file, `step
 | ADD-122 | 02177-03b#s8-4-chartview-optional-day-night-view-selecting-day-night-or-automatic-view, 02177-03b#s8-4-chartview-optional | Day/Auto/Night and the percentage work as for the government charts. | opt: commercial charts | sourced | low |
 | DBM-024 | 02177-03b#tab-8-8 | Table 8-8: commercial charts, YYII, 14 days. | opt: commercial charts | sourced | low |
 | DBM-048 | 02177-03b#loading-updated-databases | Commercial charts (14-day cycle) stop working 70 days after the expiration date if not updated. | opt: commercial charts | sourced | low |
+
+### Electronic checklists
+
+| id | source | requirement | gear | basis | level |
+|---|---|---|---|---|---|
+| ADD-254 | 02177-03b#s8-9 | The checklists are the aircraft maker's; the pilot cannot edit them. | opt: electronic checklists | sourced | low |
+| ADD-255 | 02177-03b#s8-9 | New checklist files are installed from an SD card in the top slot at system start; the card may then be removed. | opt: electronic checklists | sourced | low |
+| ADD-256 | 02177-03b#s8-9 | With an invalid or missing file the power-up page says 'Checklist File: Invalid' or 'Checklist File: N/A', and the Checklist softkey is not available. | opt: electronic checklists | sourced | low |
+| ADD-257 | 02177-03b#s8-9-accessing-and-navigating-checklists | Checklists are reached with the 'Checklist' softkey from any page of the multi-function display, or with the large FMS knob as the last page group, whose only page is 'CHKLST - Checklist'; the group and its tab are there only when a checklist file is loaded. | opt: electronic checklists | sourced | low |
+| ADD-258 | 02177-03b#s8-9-accessing-and-navigating-checklists | Softkey 'Group' puts the cursor on the group, a turn of the FMS knob and ENT choose it, and then the same choose one of its checklists; softkey 'Checklist' goes to the second step at once. | opt: electronic checklists | sourced | low |
+| ADD-259 | 02177-03b#s8-9-accessing-and-navigating-checklists | When a checklist is opened its first item is selected: white text within a cyan box. | opt: electronic checklists | sourced | low |
+| ADD-260 | 02177-03b#s8-9 | ENT or the 'Check' softkey checks the selected item: the line turns green, a check mark is placed in its box, and the next item is selected. | opt: electronic checklists | sourced | low |
+| ADD-261 | 02177-03b#s8-9 | CLR or the 'Uncheck' softkey removes the check mark. | opt: electronic checklists | sourced | low |
+| ADD-262 | 02177-03b#s8-9-accessing-emergency-procedures | Either FMS knob scrolls to any item. | opt: electronic checklists | sourced | low |
+| ADD-263 | 02177-03b#fig-8-66 | With every item checked '*Checklist Finished*' stands in green at the bottom left of the window (figure 8-66 prints '* Checklist Finished *'). | opt: electronic checklists | sourced | low |
+| ADD-264 | 02177-03b#s8-9-accessing-and-navigating-checklists, 02177-03b#s8-9-accessing-emergency-procedures | At the end of a checklist with an item left '* Checklist Not Finished *' stands there in amber. | opt: electronic checklists | sourced | low |
+| ADD-265 | 02177-03b#s8-9-accessing-and-navigating-checklists, 02177-03b#s8-9-accessing-emergency-procedures | Behind the last item 'Go to Next Checklist?' is highlighted; ENT opens the next checklist. | opt: electronic checklists | sourced | low |
+| ADD-266 | 02177-03b#s8-9-accessing-emergency-procedures | Softkey 'EMER' lets the crew choose from the emergency checklists, which work the same way, but that a push of the FMS knob checks the selected item too. | opt: electronic checklists | sourced | low |
+| ADD-267 | 02177-03b#fig-8-64, 02177-03b#s8-9-accessing-and-navigating-checklists | Softkeys on the page 'CHKLST - Checklist': 'Group' in slot 3, 'Checklist' in slot 4, 'Check' in slot 6 ('Uncheck' on an item that is done and 'Open' on the question at the end), 'Return' in slot 7, 'Exit' in slot 11, 'EMER' in slot 12. | opt: electronic checklists | sourced | low |
+| ADD-268 | 02177-03b#fig-8-64 | Figure 8-64 look: head box with 'Group' and 'Checklist' names in cyan; items white, the response joined by a dotted leader, an empty box at the left of each; the selected line framed in cyan. | opt: electronic checklists | sourced | low |
+| ADD-309 | 02177-03b#s8-9 | A checklist file is text: `[Name]` begins a group and `[!Name]` the one group for an emergency, `= Name` a checklist, and any other line is an item with its response behind a vertical bar; `#` begins a remark. There is room for 8 groups, 64 checklists and 512 items, names of 32 letters, items of 40 and responses of 26. A file that is wrong in any line has no checklists, and what is said of it names the line | opt: electronic checklists | assumed | medium |
+| ADD-310 | 02177-03b#s8-9 | The next checklist is that behind the present one in its group, and behind the last of a group the first of the next group. The way never leads into the emergency checklists or out of them, and where it ends the question is subdued | opt: electronic checklists | assumed | low |
+| ADD-311 | 02177-02a#s8-12-accessing-emergency-procedures, 02177-02a#s8-12-accessing-and-navigating-checklists | 'Return' goes back from the emergency checklists to the place in the checklist from which the crew came, and is subdued elsewhere. 'Exit' leaves the page for the group of pages that was in view before | opt: electronic checklists | derived | low |
+| ADD-312 | 02177-03b#s8-9-accessing-and-navigating-checklists | The groups and the checklists to choose from stand in a window under the field, ten at a time, with the present one highlighted. CLR and a push of the FMS knob close it and choose nothing. A checklist with more items than the page has lines moves with the cursor, beside a bar that shows which part is in sight | opt: electronic checklists | assumed | low |
+| ADD-313 | 02177-03b#s8-9-accessing-and-navigating-checklists | The softkey opens the page with the cursor in the checklist. When the large knob has brought the page the cursor is not there until the knob is pushed, so that the knob can leave the group again; a further push takes it away | opt: electronic checklists | assumed | low |
+| ADD-314 | 02177-03b#s8-9 | ENT on an item that is done leaves it done and goes on to the next one. The marks and the place in the checklist stay while other pages are in view | opt: electronic checklists | assumed | low |
+| ADD-315 | 02177-03b#s8-9 | When a new flight begins no item is done, and the first checklist is open | opt: electronic checklists | assumed | low |
+| ADD-316 | 02177-03b#s8-9 | A checklist file of the user takes the place of the one that belongs to the program. If it cannot be used there are no checklists, and the log says why | opt: electronic checklists | assumed | medium |
 
 ### Video
 

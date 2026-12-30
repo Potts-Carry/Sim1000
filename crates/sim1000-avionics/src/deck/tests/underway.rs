@@ -5,6 +5,7 @@ mod altitude_without_pfd;
 mod approaches;
 mod arrival;
 mod at_once;
+mod checklists;
 mod compass;
 mod compensated;
 mod data_bar;
@@ -50,6 +51,7 @@ use avionics_plan::{Here, Numbers, Plan, PlanCommand, PlanEnd, PlanRefusal, Wait
 
 use self::says::{FLIES, Says, is};
 use super::*;
+use crate::checklists::Checklists;
 use crate::flight_plan::reckoned::Whereabouts;
 use crate::flight_plan::tests::{Change, airport, fix, made, two_points};
 use crate::flight_plan::underway::moving;
@@ -71,6 +73,8 @@ struct Flight {
     events: Events,
     /// What the host keeps beside the deck.
     stored: Box<StoredPlans>,
+    /// The checklists that it has, if any.
+    checklists: Option<Box<Checklists>>,
 }
 
 impl Flight {
@@ -87,6 +91,7 @@ impl Flight {
             says: FLIES,
             events: Events::new(),
             stored: memory(),
+            checklists: None,
         }
     }
 
@@ -115,10 +120,13 @@ impl Flight {
     fn give(&mut self, hands: &[Hand]) {
         self.now = self.now.after(STEP);
         let (now, deck, last) = (self.now, &mut self.deck, self.events.last());
-        let stored = Some(&mut *self.stored);
+        let lent = Lent {
+            stored: Some(&mut *self.stored),
+            checklists: self.checklists.as_deref(),
+        };
         self.says.hand(self.at, now, |readings| {
             let handed = HandedOver::new(last, readings);
-            deck.step_with(now, handed, hands, &EmptyNavDb, stored)
+            deck.step_with(now, handed, hands, &EmptyNavDb, lent)
                 .unwrap();
         });
     }

@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use sim_avionics_bay::{AvionicsMaker, InstalledAvionics, PanelControl, PowerOn, Tail};
 
-use sim1000_cockpit::Database;
+use sim1000_cockpit::{Database, checklists_blocking};
 
 use crate::set::Lasting;
 use crate::{Set, controls};
@@ -27,11 +27,12 @@ pub struct Maker {
 }
 
 impl Maker {
-    /// One whose sets find waypoints in `database`. That of [`Maker::default`] has none.
+    /// One whose sets find waypoints in `database` and have the example of the checklists. Those of
+    /// [`Maker::default`] have neither.
     #[must_use]
     pub fn with_database(database: Database) -> Self {
         Self {
-            kept: Rc::new(Lasting::with_database(database)),
+            kept: Rc::new(Lasting::new(database, checklists_blocking(None))),
         }
     }
 }

@@ -12,6 +12,7 @@ fn shown(group: Group, page: &'static str, listed: &[&'static str]) -> MultiFunc
         group,
         page,
         window: Some(names),
+        has_checklists: group == Group::Checklists,
         ..MultiFunctionDisplay::default()
     }
 }
@@ -102,6 +103,22 @@ fn the_open_tab_has_its_sides() {
         };
         assert_eq!(word, group.name());
     }
+}
+
+/// [2: ADD-257]
+#[test]
+fn the_tab_of_the_checklists_is_there_with_them_and_has_room() {
+    let of_group = |group| told(&shown(group, "A", &["A"]));
+    let name = Group::Checklists.name();
+    let without = texts(&of_group(Group::Map), IDLE);
+    assert!(without.iter().all(|(word, _)| word != name));
+
+    let seen = of_group(Group::Checklists);
+    assert!(texts(&seen, CYAN).iter().any(|(word, _)| word == name));
+    assert_eq!(texts(&seen, IDLE).len(), 5);
+    let sides = lines(&seen, EDGE, 1.0);
+    let [foot, end] = sides[sides.len() - 1];
+    assert!(foot[0] < end[0] - AT_LINE[1], "{foot:?} {end:?}");
 }
 
 #[test]

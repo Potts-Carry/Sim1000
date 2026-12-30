@@ -8,6 +8,7 @@
 //! sensors say, and a [camera](sim_glass_screen::Camera).
 
 mod beside;
+mod checklists;
 mod database;
 mod hands;
 mod instants;
@@ -17,6 +18,7 @@ mod stored_plans;
 mod variation;
 
 pub use beside::{Beside, NOMINAL_V, Observation, Turn};
+pub use checklists::checklists_blocking;
 pub use database::{Database, Folders};
 pub use hands::hand;
 pub use pictures::{Frames, Pictures};

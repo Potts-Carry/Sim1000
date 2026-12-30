@@ -40,8 +40,13 @@ fn page() -> SystemPage {
 
 /// What the page shows. It lies over the edges of the display.
 fn told(page: SystemPage) -> Vec<Seen> {
+    told_with(false, page)
+}
+
+fn told_with(has_checklists: bool, page: SystemPage) -> Vec<Seen> {
     let scenes = right(&MultiFunctionDisplay {
         system: Some(page),
+        has_checklists,
         ..MultiFunctionDisplay::default()
     });
     assert_eq!(scenes.len(), 7);
@@ -104,6 +109,16 @@ fn the_airframe_has_a_line_for_each_thing() {
         let y = FIRST_OF_FRAME + PITCH * number as f32;
         assert_eq!(line(&seen, y, RIGHT), said);
     }
+}
+
+/// [2: SYS-095]
+#[test]
+fn with_checklists_nothing_says_that_there_are_none() {
+    let seen = told_with(true, page());
+    let y = FIRST_OF_FRAME + PITCH * 5.0;
+    assert_eq!(line(&seen, y, RIGHT), format!("Checklist {NOTHING}"));
+    let above = line(&seen, y - PITCH, RIGHT);
+    assert_eq!(above, format!("System ID {NOTHING}"));
 }
 
 /// [2: DBM-011]

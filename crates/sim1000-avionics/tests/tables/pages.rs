@@ -25,7 +25,10 @@ fn first_row(title: &Title<'static>) -> &'static str {
 
 #[test]
 fn the_groups_stand_in_the_order_of_the_requirement() {
-    let names: Vec<_> = Group::ALL.iter().map(|group| group.name()).collect();
+    // That of the checklists is there with an option, and comes last: ADD-257.
+    let (option, groups) = Group::ALL.split_last().unwrap();
+    assert_eq!(*option, Group::Checklists);
+    let names: Vec<_> = groups.iter().map(|group| group.name()).collect();
     let names = names.join(", ");
     let table = rows();
     let row = &table[&row_id("2", "SYS-265").unwrap()];
@@ -118,7 +121,7 @@ fn a_page_described_under_an_option_needs_it() {
 }
 
 /// The requirements SYS-268 to SYS-301 are the list of pages, one each, in the printed order. The
-/// three terrain pages share one.
+/// three terrain pages share one, and that of the checklists is not in it.
 #[test]
 fn every_page_of_the_list_is_there_once_and_in_order() {
     let mut pages: Vec<_> = all()
@@ -126,6 +129,7 @@ fn every_page_of_the_list_is_there_once_and_in_order() {
         .map(|title| (first_row(title), title.page))
         .collect();
     pages.dedup();
+    assert_eq!(pages.pop(), Some(("ADD-257", "Checklist")));
     let terrain = pages.iter().filter(|(row, _)| *row == "SYS-273").count();
     assert_eq!(terrain, 3);
     pages.dedup_by_key(|(row, _)| *row);

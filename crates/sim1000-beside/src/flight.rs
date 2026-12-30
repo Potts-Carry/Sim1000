@@ -12,7 +12,7 @@ use sim1000_avionics::deck::DeckError;
 use sim1000_avionics::faults::{DATA_LOST, Faults};
 use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::softkeys::Display;
-use sim1000_cockpit::{Beside, Database, Observation, Serving, ServingError};
+use sim1000_cockpit::{Beside, Database, Observation, Serving, ServingError, checklists_blocking};
 use tracing::{info, warn};
 
 use crate::arguments::Arguments;
@@ -157,7 +157,8 @@ fn fly_in_blocking<S: Simulator, C: Camera>(
     let mut kept = Kept::read_blocking(&arguments)?;
     // The loop comes round with every record, so that nobody has to ring for it.
     let mut serving = Serving::new(arguments.cockpit, cameras, || {})?;
-    *serving.beside() = deck(&arguments, &kept, database);
+    let checklists = checklists_blocking(arguments.checklists.as_deref());
+    *serving.beside() = deck(&arguments, &kept, database).with_checklists(checklists);
     let panels = Panels::listen(&arguments)?;
     info!(cockpit = %serving.address(), "waits for {}", S::NAME);
     if arguments.instants {

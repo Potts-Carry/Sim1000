@@ -51,3 +51,4 @@ SYS-298	NRST	Nearest VRP	Nearest VRP	-	-	-
 SYS-299	NRST	Nearest User WPTS	Nearest User WPTS	-	-	-
 SYS-300	NRST	Nearest Frequencies	Nearest Frequencies	-	-	-
 SYS-301	NRST	Nearest Airspaces	Nearest Airspaces	-	-	-
+ADD-257	CHKLST	Checklist	Checklist	-	-	electronic checklists

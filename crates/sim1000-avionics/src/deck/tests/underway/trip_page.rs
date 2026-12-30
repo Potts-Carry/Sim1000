@@ -74,7 +74,10 @@ impl Planner {
         flight.now = flight.now.after(STEP);
         let (now, deck, last) = (flight.now, &mut flight.deck, flight.events.last());
         let (beside, database): (_, &dyn NavDb) = (self.beside, &self.database);
-        let stored = Some(&mut *flight.stored);
+        let lent = Lent {
+            stored: Some(&mut *flight.stored),
+            ..Lent::default()
+        };
         flight.says.hand(flight.at, now, |readings| {
             let its = readings.air[0].read_at(now);
             let air = AirData {
@@ -97,8 +100,7 @@ impl Planner {
                 ..*readings
             };
             let handed = HandedOver::new(last, &readings);
-            deck.step_with(now, handed, &hands, database, stored)
-                .unwrap();
+            deck.step_with(now, handed, &hands, database, lent).unwrap();
         });
     }
 

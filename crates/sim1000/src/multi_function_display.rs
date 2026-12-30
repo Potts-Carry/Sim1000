@@ -5,6 +5,7 @@
 //! Not here yet: the contents of most pages, where the screen is dark.
 
 pub(crate) mod catalogue_page;
+mod checklist_page;
 mod direct_to;
 pub(crate) mod engine_strip;
 mod flight_plan;
@@ -31,7 +32,7 @@ use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_work::{PlanFault, PlanWindow};
 use sim1000_avionics::procedure_loading::LoadingPage;
-use sim1000_avionics::setup::North;
+use sim1000_avionics::setup::{North, Units};
 use sim1000_avionics::setup_page::SetupPage;
 use sim1000_avionics::waypoint::Duplicates;
 
@@ -132,6 +133,11 @@ fn page(
             catalogue_page::draw(canvas, page);
         })?;
     }
+    if let Some(page) = &shown.checklist {
+        add(&mut scenes, buffers, checklist_page::FIELD, |canvas| {
+            checklist_page::draw(canvas, page);
+        })?;
+    }
     if let Some(page) = &shown.user {
         add(&mut scenes, buffers, user_page::FIELD, |canvas| {
             user_page::draw(canvas, page, units)
@@ -154,7 +160,7 @@ fn page(
     }
     if let Some(page) = &shown.system {
         add(&mut scenes, buffers, system_page::FIELD, |canvas| {
-            system_page::draw(canvas, page);
+            system_page::draw(canvas, page, shown.has_checklists);
         })?;
     }
     if let Some(page) = &shown.trip {
@@ -218,6 +224,13 @@ fn windows(
         })?;
     }
     over_setup(&mut scenes, buffers, shown.setup.as_ref())?;
+    let of_checklist = shown.checklist.as_ref();
+    if let Some(choice) = of_checklist.and_then(|page| page.choice.as_ref()) {
+        let field = checklist_page::choice_field(choice);
+        add(&mut scenes, buffers, field, |canvas| {
+            checklist_page::draw_choice(canvas, choice);
+        })?;
+    }
     if let Some(window) = &shown.load {
         add(&mut scenes, buffers, load_window::FIELD, |canvas| {
             load_window::draw(canvas, window);
@@ -235,18 +248,8 @@ fn windows(
             },
         )?;
     }
-    match &shown.key {
-        Some(KeyWindow::Direct(window)) => {
-            add(&mut scenes, buffers, direct_to::field(window), |canvas| {
-                direct_to::draw(canvas, window, units);
-            })?;
-        }
-        Some(KeyWindow::Procedures(window)) => {
-            add(&mut scenes, buffers, procedures::field(window), |canvas| {
-                procedures::draw(canvas, window);
-            })?;
-        }
-        Some(KeyWindow::Loading(_)) | None => {}
+    if let Some(key) = &shown.key {
+        by_key(&mut scenes, buffers, key, units)?;
     }
     if let Some(names) = &shown.window {
         add(&mut scenes, buffers, window::field(names), |canvas| {
@@ -259,6 +262,26 @@ fn windows(
         })?;
     }
     Ok(scenes)
+}
+
+/// The window that a key of its own opens. The page on which a procedure is chosen is none.
+fn by_key(
+    scenes: &mut Vec<Vec<u8>>,
+    buffers: &mut CanvasBuffers,
+    key: &KeyWindow,
+    units: Units,
+) -> Result<(), FaceError> {
+    match key {
+        KeyWindow::Direct(window) => add(scenes, buffers, direct_to::field(window), |canvas| {
+            direct_to::draw(canvas, window, units);
+        }),
+        KeyWindow::Procedures(window) => {
+            add(scenes, buffers, procedures::field(window), |canvas| {
+                procedures::draw(canvas, window);
+            })
+        }
+        KeyWindow::Loading(_) => Ok(()),
+    }
 }
 
 /// The waypoints among which the crew has to choose, and the way to the highlighted one.

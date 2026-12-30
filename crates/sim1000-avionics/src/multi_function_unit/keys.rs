@@ -2,9 +2,10 @@
 // Copyright (C) 2026 Fang Luo
 //! What the softkeys do on the multi-function display, and how they stand.
 
+use super::MultiFunctionUnit;
 use super::stored_page::{NEW_POINT, loaded_by};
-use super::{MultiFunctionUnit, is_installed};
 use crate::catalogue_page::CATALOGUE;
+use crate::checklists::Checklists;
 use crate::deck::{DeckError, Given};
 use crate::engine_strip::Counted;
 use crate::flight_plan::Navigation;
@@ -28,6 +29,7 @@ impl MultiFunctionUnit {
         slot: u8,
         given: Given<'_>,
         counted: &mut Counted,
+        checklists: Option<&Checklists>,
     ) -> Result<(), DeckError> {
         let now = given.now;
         self.levels.advance(now)?;
@@ -38,6 +40,9 @@ impl MultiFunctionUnit {
         let Some(key) = pressed? else {
             return Ok(());
         };
+        if self.press_checklists(&key, now, checklists)? {
+            return Ok(());
+        }
         self.nearest.go_to(key.label);
         counted.strip.press(&key, before, &mut counted.fuel);
         self.system.work(key.label);
@@ -115,10 +120,13 @@ impl MultiFunctionUnit {
 
     /// How a key stands, with what is counted.
     pub(super) fn state(&self, key: &Key<'_>, counted: &Counted) -> KeyState {
-        if key.needs.is_some_and(|option| !is_installed(option)) {
+        if key.needs.is_some_and(|option| !self.installed()(option)) {
             return KeyState::Missing;
         }
         if let Some(state) = counted.strip.state(key) {
+            return state;
+        }
+        if let Some(state) = self.checklists_key(key) {
             return state;
         }
         let navigation = counted.plan.navigation();

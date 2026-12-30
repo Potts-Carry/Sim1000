@@ -13,6 +13,8 @@
 02177-02a#fig-8-10
 02177-02a#s4-5-music-input-1
 02177-02a#s5-9-fuel-statistics
+02177-02a#s8-12-accessing-and-navigating-checklists
+02177-02a#s8-12-accessing-emergency-procedures
 02177-03a#fig-2-56
 02177-03a#fig-2-57
 02177-03a#fig-2-58

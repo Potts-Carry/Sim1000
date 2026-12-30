@@ -3,12 +3,11 @@
 //! What the hands of the crew do on the two displays: which of them each one reaches.
 
 use super::screens::InStep;
-use super::{Given, Hand};
+use super::{Given, Hand, Lent};
 use crate::engine_strip::Counted;
 use crate::instruments::is_dial;
 use crate::navigation_source::Source;
 use crate::softkeys::Display;
-use crate::stored_plans::StoredPlans;
 use crate::tuning::Tuning;
 use crate::unit::Act;
 
@@ -18,7 +17,7 @@ pub(super) fn dispatch(
     counted: &mut Counted,
     hands: &[Hand],
     given: Given<'_>,
-    mut stored: Option<&mut StoredPlans>,
+    mut lent: Lent<'_>,
     displays: &mut [Option<InStep<'_>>; 2],
 ) {
     for hand in hands {
@@ -45,7 +44,7 @@ pub(super) fn dispatch(
         if !counted.select(hand.act, given)
             && let Some(its) = its
         {
-            its.work(hand, given, counted, tuning, stored.as_deref_mut());
+            its.work(hand, given, counted, tuning, lent.again());
         }
     }
 }

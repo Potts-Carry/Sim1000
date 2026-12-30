@@ -1,10 +1,10 @@
 # The softkeys, one on a line: every level of the flight display, and of the multi-function display those of the
 # navigation map page, of that with an airport, of that with the active flight plan and of the two with the stored
 # ones, of two with the nearest waypoints, of that with the waypoints of the crew, those of the pages for a trip, for
-# the setup and for the state of the system, and the two of every page. Of the two in slot 6 of that one is there: the
-# page says which. The sign of the direct-to that belongs to `VNV` is drawn. Those of the pages with the stored plans
-# and with the waypoints of the crew that are for the map or for a card are there and do nothing yet. A slot without
-# a line is blank.
+# the setup, for the state of the system and for the checklists, and the two of every page. Of the two in slot 6 of
+# that for the state of the system one is there: the page says which. The sign of the direct-to that belongs to `VNV`
+# is drawn. Those of the pages with the stored plans and with the waypoints of the crew that are for the map or for a
+# card are there and do nothing yet. A slot without a line is blank.
 # rows: the requirements that name the key, its own first. display, page, level: where the key is; `-`
 # stands for any. The pages of the flight display are Normal and Reversion, in which either display
 # shows it with the engine strip; those of the multi-function display have the group and the name of
@@ -228,3 +228,9 @@ FPL-214	MFD	FPL - Stored Flight Plan	Top	6	LD DP	do	-	-	-	-
 FPL-214	MFD	FPL - Stored Flight Plan	Top	7	LD STAR	do	-	-	-	-
 FPL-214	MFD	FPL - Stored Flight Plan	Top	8	LD APR	do	-	-	-	-
 FPL-214	MFD	FPL - Stored Flight Plan	Top	10	Activate	do	-	-	-	-
+ADD-267 ADD-258	MFD	CHKLST - Checklist	Top	3	Group	do	-	-	-	electronic checklists
+ADD-267 ADD-258	MFD	CHKLST - Checklist	Top	4	Checklist	do	-	-	-	electronic checklists
+ADD-267 ADD-260 ADD-261	MFD	CHKLST - Checklist	Top	6	Check	do	-	-	-	electronic checklists
+ADD-267 ADD-311	MFD	CHKLST - Checklist	Top	7	Return	do	-	-	-	electronic checklists
+ADD-267 ADD-311	MFD	CHKLST - Checklist	Top	11	Exit	do	-	-	-	electronic checklists
+ADD-267 ADD-266	MFD	CHKLST - Checklist	Top	12	EMER	do	-	-	-	electronic checklists

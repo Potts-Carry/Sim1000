@@ -7,7 +7,7 @@
 
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::system_page::{
-    AIRFRAME, Cursor, DatabaseLine, LINES, Shown, ShownUnit, SystemPage,
+    Cursor, DatabaseLine, LINES, Shown, ShownUnit, SystemPage, airframe,
 };
 
 use super::named_box::{self, GROUND};
@@ -69,15 +69,15 @@ const NO_SERIAL: &str = "----------";
 const NO_VERSION: &str = "-----";
 const NOTHING: &str = "_______";
 
-/// Draws the page.
-pub(super) fn draw(canvas: &mut Canvas<'_>, page: &SystemPage) {
+/// Draws the page, whose box of the airframe says whether that `has_checklists`.
+pub(super) fn draw(canvas: &mut Canvas<'_>, page: &SystemPage, has_checklists: bool) {
     canvas.layer(LayerId::Annunciation);
     canvas.fill(FIELD, GROUND);
     let lit = page.cursor.filter(|_| !page.is_dark);
     named_box::draw(canvas, "LRU Information", UNITS_NAME, UNITS);
     units(canvas, page, lit);
     named_box::draw(canvas, "Airframe", NAME_X, FRAME);
-    for (line, (label, value)) in AIRFRAME.into_iter().enumerate() {
+    for (line, (label, value)) in airframe(has_checklists).into_iter().enumerate() {
         let y = FIRST_OF_FRAME + PITCH * line as f32;
         let is_lit = lit == Some(Cursor::Airframe(line));
         word(canvas, LABEL_X, y, label, is_lit);

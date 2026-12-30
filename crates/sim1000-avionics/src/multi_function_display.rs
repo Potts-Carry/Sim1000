@@ -5,6 +5,7 @@
 //! As with the flight display, its unit works this out, and whoever draws the screen has this alone.
 
 use crate::catalogue_page::{CataloguePage, StoredPage};
+use crate::checklist_page::ChecklistPage;
 use crate::data_bar::{Datum, FIELDS};
 use crate::dead_reckoning::Placed;
 use crate::direct_to::DirectWindow;
@@ -82,6 +83,10 @@ pub struct MultiFunctionDisplay {
     pub system: Option<SystemPage>,
     /// What stands on the page that works out a trip, while that is open.
     pub trip: Option<TripPage>,
+    /// Whether the aircraft has checklists. Without them their group has no tab.
+    pub has_checklists: bool,
+    /// What stands on the page with them, while that is open.
+    pub checklist: Option<ChecklistPage>,
     /// The units in which it shows what it knows.
     pub units: Units,
     /// The window over the page that loads a frequency, for as long as it is open.
@@ -118,6 +123,8 @@ impl Default for MultiFunctionDisplay {
             setup: None,
             system: None,
             trip: None,
+            has_checklists: false,
+            checklist: None,
             units: Units::default(),
             load: None,
             key: None,
