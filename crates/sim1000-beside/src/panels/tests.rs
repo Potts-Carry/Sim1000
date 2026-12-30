@@ -279,3 +279,48 @@ fn a_unit_does_not_answer_for_the_lines_of_another_one() {
     assert!(ports.iter().all(|port| seats.is_too_much(port)));
     assert!(ports.iter().all(|port| !seats.is_too_much(port)));
 }
+
+/// Every `BTN_PAN_*` token from a hardware display unit reaches the deck's map-pointer actions end to end.
+#[test]
+fn the_pan_joystick_tokens_reach_the_deck_end_to_end() {
+    use panel_link::{Heard, Unit};
+    use sim1000_avionics::map::Toward;
+
+    let mut seats = Seats::new([Some("a".to_string()), None], [true; 2]);
+    let mut unit = Unit::new();
+    let expected = [
+        ("BTN_PAN_SYNC", Act::PushStick),
+        ("BTN_PAN_UP", Act::TiltStick(Toward { right: 0, up: 1 })),
+        ("BTN_PAN_DN", Act::TiltStick(Toward { right: 0, up: -1 })),
+        ("BTN_PAN_LEFT", Act::TiltStick(Toward { right: -1, up: 0 })),
+        ("BTN_PAN_RIGHT", Act::TiltStick(Toward { right: 1, up: 0 })),
+    ];
+    for (token, want) in expected {
+        let down = format!("{token}=1");
+        let Heard::Moved(pressed) = unit.hear(&down) else {
+            panic!("{down} was not understood");
+        };
+        let did = seats.hear(&news("a", What::Moved(pressed.control, pressed.movement)));
+        assert_eq!(
+            did,
+            [Did::Moved(Hand {
+                on: Display::Flight,
+                act: want,
+            })],
+            "{down}"
+        );
+        let up = format!("{token}=0");
+        let Heard::Moved(released) = unit.hear(&up) else {
+            panic!("{up} was not understood");
+        };
+        let did = seats.hear(&news("a", What::Moved(released.control, released.movement)));
+        assert_eq!(
+            did,
+            [Did::Moved(Hand {
+                on: Display::Flight,
+                act: Act::ReleaseStick,
+            })],
+            "{up}"
+        );
+    }
+}

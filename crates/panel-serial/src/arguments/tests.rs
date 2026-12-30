@@ -32,6 +32,7 @@ fn a_wrong_line_is_refused() {
         "--port",
         "--port --list",
         "--speed fast",
+        "--speed 0",
         "--speed",
         "--file",
     ] {
