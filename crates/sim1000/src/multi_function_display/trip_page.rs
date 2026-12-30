@@ -6,12 +6,13 @@
 //! they do here, to about a unit. As there, what the crew can change is cyan. That what the sensors say is white is
 //! assumed, as is every number of dashes that the figure does not show.
 //!
-//! Not here yet: the small map, whose place is empty, and the line with the safe altitude.
+//! Not here yet: the line with the safe altitude.
 
 use core::time::Duration;
 
 use avionics_base::readings::{AltimeterSetting, PressureUnit};
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
+use sim1000_avionics::map::Layers;
 use sim1000_avionics::setup::{TemperatureUnit, TimeFormat, Units};
 use sim1000_avionics::trip_page::{Cursor, End, Entry, Field, Legs, Mode, OtherStats, TripPage};
 
@@ -20,7 +21,7 @@ use super::utility;
 use crate::box_edge;
 use crate::colours::{AMBER, BLACK, CYAN, IDLE, LABEL, WHITE};
 use crate::flight_display::distance;
-use crate::{clock, direction, entry};
+use crate::{clock, direction, entry, map};
 
 /// The page.
 pub(super) const FIELD: Rect = utility::FIELD;
@@ -90,7 +91,7 @@ impl Column {
 type Value = (String, &'static str);
 
 /// Draws the page.
-pub(super) fn draw(canvas: &mut Canvas<'_>, page: &TripPage, units: Units) {
+pub(super) fn draw(canvas: &mut Canvas<'_>, page: &TripPage, units: Units, layers: &Layers) {
     canvas.layer(LayerId::Annunciation);
     canvas.fill(FIELD, GROUND);
     for ((edge, x), name) in [
@@ -102,6 +103,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &TripPage, units: Units) {
         named_box::draw(canvas, name, x, edge);
     }
     box_edge::draw(canvas, MAP, 0.0, 1.0);
+    map::mini::draw_trip(canvas, MAP, page, layers);
     let [label, mode] = MODE_X.map(|x| pt(x, MODE_Y));
     canvas.text(label, WORD, "Page Mode  -");
     canvas.text(mode, VALUE.left(), page.mode.name());

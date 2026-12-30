@@ -74,6 +74,18 @@ fn the_active_leg_lies_on_top() {
     assert!(place(MAGENTA) > place(WHITE));
 }
 
+/// Extended OBS course line renders in magenta across the waypoint.
+///
+/// [2: PFD-159]
+#[test]
+fn the_obs_course_line_is_drawn_in_magenta() {
+    let obs = Line::Straight([off(270.0, 40.0), off(90.0, 40.0)]);
+    let mut route = Route::of([], []);
+    route.obs = Some(obs);
+    let seen = of(&map(), route);
+    assert_eq!(chains(&seen, MAGENTA, 2.0).len(), 1);
+}
+
 pub(super) fn point(at: Spot, name: LegName) -> RoutePoint {
     let sign = Sign {
         letter: None,

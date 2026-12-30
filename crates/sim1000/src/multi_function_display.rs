@@ -114,13 +114,16 @@ impl MultiFunctionFace {
         let over = match &shown.key {
             Some(KeyWindow::Loading(page)) => {
                 let over = if page.is_viewed {
-                    windows(buffers, shown)?
+                    windows(buffers, shown, layers)?
                 } else {
                     Vec::new()
                 };
                 [loading(buffers, page, shown.units.north)?, over]
             }
-            _ => [page(buffers, shown)?, windows(buffers, shown)?],
+            _ => [
+                page(buffers, shown, layers)?,
+                windows(buffers, shown, layers)?,
+            ],
         };
         let over = over.into_iter().flatten();
         let on_map = match map {
@@ -151,6 +154,7 @@ fn add(
 fn page(
     buffers: &mut CanvasBuffers,
     shown: &MultiFunctionDisplay,
+    layers: &Layers,
 ) -> Result<Vec<Vec<u8>>, FaceError> {
     let (mut scenes, units) = (Vec::new(), shown.units);
     if let Some(page) = &shown.utility {
@@ -215,7 +219,7 @@ fn page(
     }
     if let Some(page) = &shown.trip {
         add(&mut scenes, buffers, trip_page::FIELD, |canvas| {
-            trip_page::draw(canvas, page, units);
+            trip_page::draw(canvas, page, units, layers);
         })?;
     }
     Ok(scenes)
@@ -243,8 +247,10 @@ fn loading(
 fn windows(
     buffers: &mut CanvasBuffers,
     shown: &MultiFunctionDisplay,
+    layers: &Layers,
 ) -> Result<Vec<Vec<u8>>, FaceError> {
     let (mut scenes, units) = (Vec::new(), shown.units);
+    let ownship = shown.map.as_ref().and_then(|map| map.at.either());
     let of_page = shown.waypoint.as_ref();
     if let Some((all, way)) = duplicates(shown) {
         add(&mut scenes, buffers, waypoint_window::ALIKE, |canvas| {
@@ -258,7 +264,7 @@ fn windows(
             &mut scenes,
             buffers,
             waypoint_window::field(&told),
-            |canvas| waypoint_window::draw(canvas, &told, units),
+            |canvas| waypoint_window::draw(canvas, &told, units, layers, ownship),
         )?;
     }
     let of_user = user_notice(shown).map(|notice| (user_page::ASKED, notice));
@@ -295,12 +301,12 @@ fn windows(
             buffers,
             waypoint_window::field(window),
             |canvas| {
-                waypoint_window::draw(canvas, window, units);
+                waypoint_window::draw(canvas, window, units, layers, ownship);
             },
         )?;
     }
     if let Some(key) = &shown.key {
-        by_key(&mut scenes, buffers, key, units)?;
+        by_key(&mut scenes, buffers, key, units, layers, ownship)?;
     }
     if let Some(names) = &shown.window {
         add(&mut scenes, buffers, window::field(names), |canvas| {
@@ -321,10 +327,12 @@ fn by_key(
     buffers: &mut CanvasBuffers,
     key: &KeyWindow,
     units: Units,
+    layers: &Layers,
+    ownship: Option<avionics_base::earth::LatLon>,
 ) -> Result<(), FaceError> {
     match key {
         KeyWindow::Direct(window) => add(scenes, buffers, direct_to::field(window), |canvas| {
-            direct_to::draw(canvas, window, units);
+            direct_to::draw(canvas, window, units, layers, ownship);
         }),
         KeyWindow::Procedures(window) => {
             add(scenes, buffers, procedures::field(window), |canvas| {

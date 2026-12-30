@@ -15,11 +15,13 @@ use sim1000_avionics::map::{
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::waypoint::Sign;
 
+mod airspaces;
 mod extensions;
 mod far_north;
 mod flown;
 mod full;
 mod marks;
+mod mini;
 mod on_flight;
 mod pointer;
 mod subject;

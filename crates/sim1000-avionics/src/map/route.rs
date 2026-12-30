@@ -9,7 +9,7 @@ mod way;
 
 use core::time::Duration;
 
-use avionics_base::earth::{LatLon, wrap_180};
+use avionics_base::earth::{LatLon, wrap_180, wrap_360};
 use avionics_base::legs::{Begin, Flown, Pace};
 use avionics_base::time::Time;
 use avionics_plan::{ActiveLeg, LegId, PlanLeg, Revision};
@@ -17,7 +17,7 @@ use avionics_plan::{ActiveLeg, LegId, PlanLeg, Revision};
 use self::way::{Before, Way, phase};
 use super::few::{Few, Spot};
 use crate::engine_strip::Counted;
-use crate::flight_plan::FlightPlan;
+use crate::flight_plan::{FlightPlan, Held};
 use crate::leg_name::LegName;
 use crate::vertical_navigation::{Constraint, WayDown};
 use crate::waypoint::Sign;
@@ -29,6 +29,8 @@ const PIECES: usize = 200;
 const POINTS: usize = 100;
 /// The line is drawn anew after so long, since the wind and the speed change its turns. Basis: assumed.
 const ANEW: Duration = Duration::from_secs(1);
+/// How far the extended OBS course line reaches ahead and behind the active waypoint, nautical miles.
+const OBS_EXTEND_NM: f64 = 200.0;
 
 /// How a leg stands to the flight.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -112,6 +114,8 @@ struct Drawn {
     shows_missed: bool,
     /// To the end of which leg the way down led, and whether it was still to begin.
     down: Option<(LegId, bool)>,
+    /// Selected OBS course when held by crew.
+    obs_deg: Option<u16>,
 }
 
 /// The flight plan as it lies on a map.
@@ -121,6 +125,8 @@ pub struct Route {
     pub pieces: Few<Piece, PIECES>,
     /// The points at their ends.
     pub points: Few<RoutePoint, POINTS>,
+    /// Extended course line through the active waypoint when OBS mode is active.
+    pub obs: Option<Line>,
     /// Where the way down begins on it, while that is ahead.
     pub top: Option<Spot>,
     /// Where it ends.
@@ -145,6 +151,7 @@ impl Route {
     pub(super) const NONE: Self = Self {
         pieces: Few::NONE,
         points: Few::NONE,
+        obs: None,
         top: None,
         bottom: None,
         drawn: None,
@@ -160,6 +167,7 @@ impl Route {
             is_flown: navigation.flown().is_some(),
             shows_missed,
             down: ends.map(|ends| (ends.leg, ends.top_nm.is_some())),
+            obs_deg: counted.plan.selected(),
         };
         let is_as_new = self.drawn.is_some_and(|(when, drawn)| {
             now.since(when).is_some_and(|passed| passed < ANEW) && drawn == after
@@ -174,6 +182,7 @@ impl Route {
     fn draw(&mut self, plan: &FlightPlan, down: &WayDown<'_>, shows_missed: bool) {
         self.empty();
         let navigation = plan.navigation();
+        self.obs = obs_line(plan);
         let legs = navigation.plan().legs();
         let active = navigation.active();
         let place = navigation.active_place();
@@ -274,6 +283,7 @@ impl Route {
     fn empty(&mut self) {
         self.pieces.clear();
         self.points.clear();
+        self.obs = None;
         (self.top, self.bottom) = (None, None);
     }
 
@@ -317,4 +327,17 @@ impl Route {
         }
         way.behind(row)
     }
+}
+
+/// Extended course line through the active waypoint while OBS mode is active (`PFD-159`).
+fn obs_line(plan: &FlightPlan) -> Option<Line> {
+    if plan.held() != Some(Held::ByCrew) {
+        return None;
+    }
+    let active = plan.navigation().active()?;
+    let course_deg = active.direct()?.course_deg?;
+    let waypoint = active.leg().ends_at()?.at;
+    let back = waypoint.moved(wrap_360(course_deg + 180.0), OBS_EXTEND_NM);
+    let ahead = waypoint.moved(course_deg, OBS_EXTEND_NM);
+    Some(Line::Straight([Spot::of(back), Spot::of(ahead)]))
 }

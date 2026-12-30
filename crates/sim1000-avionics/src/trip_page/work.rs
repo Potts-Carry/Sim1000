@@ -353,10 +353,12 @@ impl Work {
             Mode::Automatic => automatic(sources),
             Mode::Manual => self.manual,
         };
-        let Named { ends, way } = if self.is_by_waypoints {
+        let Named { ends, ends_at, way } = if self.is_by_waypoints {
+            let ends_at = self.ends.map(|end| end.at(here));
             Named {
                 ends: self.ends.map(Chosen::end),
-                way: ways::between(self.ends.map(|end| end.at(here)), variation),
+                ends_at,
+                way: ways::between(ends_at, variation),
             }
         } else if self.plan == 0 {
             ways::of_active(&counted.plan, self.legs, here, variation)
@@ -380,6 +382,7 @@ impl Work {
             plan: self.plan,
             legs: self.legs,
             ends,
+            ends_at,
             inputs,
             departure: inputs.departure.and_then(|utc| clock.time_of_day(utc)),
             setting: setting.map(|setting| setting.in_unit(counted.instruments.pressure)),

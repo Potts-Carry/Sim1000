@@ -208,7 +208,7 @@ fn a_name_is_entered_letter_by_letter_and_its_waypoint_comes() {
         if let Some(first) = cyan.windows(4).position(|four| four == place) {
             cyan.drain(first..first + 4);
         }
-        cyan.retain(|word| word != TITLE);
+        cyan.retain(|word| word != TITLE && word != "10NM");
         let without_the_lit = [&letters[..1], &letters[2..], &["OLD FARM"]].concat();
         assert_eq!(cyan, without_the_lit);
     }

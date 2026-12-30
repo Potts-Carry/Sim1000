@@ -106,6 +106,9 @@ impl MultiFunctionUnit {
     pub(crate) fn show_map(&mut self, given: Given<'_>, counted: &mut Counted, mut lent: Lent<'_>) {
         let room = self.room();
         self.follow_pointer(given.now, room, counted);
+        if room.is_some() && !self.is_opened() {
+            counted.maps.pages.follow_elev(given.database);
+        }
         self.shown.map = room.map(|room| {
             let subject = self.subject(given, counted, &mut lent);
             let of = (self.map_choice(counted), room, subject);
