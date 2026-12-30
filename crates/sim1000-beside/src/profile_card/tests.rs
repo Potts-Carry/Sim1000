@@ -53,7 +53,16 @@ fn enforces_overwrite_atomic_replace_traversal_and_corrupt_json() {
     card.write(&name("PILOT"), &replacement, true).unwrap();
     assert_eq!(card.read(&name("PILOT")).unwrap(), replacement);
 
-    for bad in ["../escape", "a/b", " leading", ""] {
+    for bad in [
+        "../escape",
+        "a/b",
+        "a:b",
+        "CON",
+        "trail.",
+        "trail ",
+        " leading",
+        "",
+    ] {
         assert!(!is_safe_name(bad), "{bad:?}");
     }
     let bad = name("CORRUPT");

@@ -225,21 +225,47 @@ fn import_handles_overwrite_full_failure_and_invalid_name() {
         flight.transfer().unwrap().notice,
         Some((TransferNotice::InvalidName, true))
     );
-    flight.set_up_with(&[Act::Enter, Act::Clear], &mut reserved);
+}
 
-    // Full deck refuses new profile.
+/// [2: SYS-316] [2: SYS-319] [2: SYS-321]
+#[test]
+fn full_deck_refuses_new_import_before_read_but_allows_overwrite() {
+    let mut flight = opened();
     let mut all = flight.deck.crew_profiles().clone();
     let mut setup = Setup::default();
+    let pilot = ProfileName::new("PILOT").unwrap();
+    all.import(pilot, setup, &mut setup, false).unwrap();
     for number in 1..MOST {
         let name = ProfileName::new(&format!("P{number}")).unwrap();
         all.import(name, setup, &mut setup, false).unwrap();
     }
     flight.deck.take_crew_profiles(&all);
+
+    // Full deck refuses a new profile without reading it from the card.
     let mut extra = FakeCard::default().with_file("EXTRA", Setup::default());
+    extra.fail_read = true;
     flight.set_up_with(&[Act::Softkey(IMPORT), Act::Enter], &mut extra);
     assert_eq!(
         flight.transfer().unwrap().notice,
         Some((TransferNotice::Full, true))
+    );
+    flight.set_up_with(&[Act::Enter, Act::Clear], &mut extra);
+
+    // Overwriting an existing profile succeeds even when all 25 slots are used.
+    let mut existing = FakeCard::default().with_file("PILOT", fahrenheit());
+    flight.set_up_with(&[Act::Softkey(IMPORT), Act::Enter], &mut existing);
+    assert_eq!(
+        flight.transfer().unwrap().notice,
+        Some((TransferNotice::OverwriteProfile, true))
+    );
+    flight.set_up_with(&[Act::Enter], &mut existing);
+    assert_eq!(
+        flight.transfer().unwrap().notice,
+        Some((TransferNotice::ImportSucceeded, true))
+    );
+    assert_eq!(
+        flight.setup_page().setup.units.temperature,
+        TemperatureUnit::Fahrenheit
     );
 }
 

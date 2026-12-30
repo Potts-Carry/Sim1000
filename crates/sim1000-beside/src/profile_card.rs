@@ -173,11 +173,41 @@ fn write_replacing(path: &Path, data: &[u8]) -> Result<(), ProfileIoError> {
 }
 
 fn is_safe_name(name: &str) -> bool {
+    let upper = name.to_ascii_uppercase();
+    let reserved = matches!(
+        upper.as_str(),
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
+    );
     !name.is_empty()
         && !name.starts_with(' ')
+        && !name.ends_with([' ', '.'])
         && name != "."
         && !name.contains("..")
-        && !name.chars().any(|ch| matches!(ch, '/' | '\\' | '\0'))
+        && !reserved
+        && !name
+            .chars()
+            .any(|ch| ch.is_control() || matches!(ch, '/' | '\\' | ':' | '\0'))
 }
 
 #[cfg(test)]

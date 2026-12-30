@@ -367,10 +367,10 @@ impl Transfer {
         if !is_valid_target_name(&target) {
             return TransferNotice::InvalidName;
         }
-        if false && set.profiles.has_own(&target) {
+        if !overwrite && set.profiles.has_own(&target) {
             return TransferNotice::OverwriteProfile;
         }
-        if false && set.profiles.len() >= MOST {
+        if !set.profiles.has_own(&target) && set.profiles.len() >= MOST {
             return TransferNotice::Full;
         }
         let Ok(setup) = card.read(&target) else {
