@@ -39,7 +39,7 @@ fn is<Q: Quantity>(value: f64) -> Reading<Q> {
 
 /// A database that tells which editions are aboard and nothing else, and may fail behind the last of them.
 #[derive(Default)]
-struct Aboard(Vec<Edition<'static>>, Option<NavDbError>);
+pub(super) struct Aboard(pub(super) Vec<Edition<'static>>, Option<NavDbError>);
 
 impl NavDb for Aboard {
     fn editions(
@@ -63,13 +63,13 @@ impl NavDb for Aboard {
 }
 
 /// An aircraft in which the crew has opened the page, with what its units say in each step.
-struct Aircraft {
+pub(super) struct Aircraft {
     deck: Box<Deck>,
     events: Events,
     now: Time,
-    aboard: Aboard,
+    pub(super) aboard: Aboard,
     /// The seconds since 1970 that the receiver tells.
-    utc_s: Option<f64>,
+    pub(super) utc_s: Option<f64>,
     /// The first unit for the attitude is there.
     lies: bool,
     /// The radios that are heard.
@@ -78,7 +78,7 @@ struct Aircraft {
 }
 
 impl Aircraft {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut aircraft = Self {
             deck: Box::default(),
             events: Events::new(),
@@ -95,7 +95,7 @@ impl Aircraft {
         aircraft
     }
 
-    fn step(&mut self, acts: &[Act]) {
+    pub(super) fn step(&mut self, acts: &[Act]) {
         self.now = self.now.after(Duration::from_millis(100));
         let now = self.now;
         let radio = Radio {
@@ -148,19 +148,22 @@ impl Aircraft {
         went.unwrap();
     }
 
-    fn shown(&self) -> &MultiFunctionDisplay {
+    pub(super) fn shown(&self) -> &MultiFunctionDisplay {
         self.deck.multi_function_display().unwrap().unit.shown()
     }
 
     fn page(&self) -> SystemPage {
-        self.shown().system.unwrap()
+        match self.shown().system {
+            Some(Page::System(page)) => page,
+            other => panic!("the page is not open: {other:?}"),
+        }
     }
 
     fn cursor(&self) -> Option<Cursor> {
         self.page().cursor
     }
 
-    fn key(&self, slot: usize) -> Softkey {
+    pub(super) fn key(&self, slot: usize) -> Softkey {
         self.shown().softkeys[slot.checked_sub(1).unwrap()].unwrap()
     }
 

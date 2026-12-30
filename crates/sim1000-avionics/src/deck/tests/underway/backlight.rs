@@ -21,7 +21,7 @@ impl Flight {
                 Window::Backlight(menu) => Some(menu),
                 _ => None,
             },
-            Screen::Pages(_) => None,
+            Screen::Start(_) | Screen::Pages(_) => None,
         }
     }
 
@@ -30,6 +30,7 @@ impl Flight {
         Display::ALL.map(|which| {
             let intensity = match self.deck.screen(which)? {
                 Screen::Flight(running) => running.unit.shown().settings.intensity,
+                Screen::Start(running) => running.unit.intensity,
                 Screen::Pages(running) => running.unit.shown().intensity,
             };
             Some((intensity.light() * 100.0).round())

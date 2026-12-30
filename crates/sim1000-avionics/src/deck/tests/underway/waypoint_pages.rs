@@ -160,6 +160,13 @@ impl Crew {
         });
     }
 
+    /// The second display has its power again, and the crew has read what it says then.
+    fn has_power_again(&mut self) {
+        self.volts = 28.0;
+        self.work(&[]);
+        self.work(&[Act::Enter]);
+    }
+
     /// Presses this option of the page menu, counted from the first.
     fn choose_option(&mut self, option: &str) {
         self.work(&[Act::Menu]);

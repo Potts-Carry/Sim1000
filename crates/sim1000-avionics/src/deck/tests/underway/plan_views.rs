@@ -319,6 +319,7 @@ fn the_view_stays_until_the_power_is_gone() {
     assert!(is_wide(&flight));
     step(&mut flight, None, NEITHER, &[]);
     step(&mut flight, None, BOTH, &[]);
+    flight.goes_on();
     flight.page(&[Act::FlightPlan]);
     assert!(!is_wide(&flight));
 }

@@ -147,7 +147,7 @@ pub(crate) struct Lasting {
     stored: Cell<Option<Box<StoredPlans>>>,
     /// Where the crew finds waypoints.
     database: Database,
-    /// The checklists of the aircraft.
+    /// The checklists of the aircraft. None: their file cannot be used.
     checklists: Option<Box<Checklists>>,
 }
 
@@ -366,6 +366,7 @@ impl Set {
             let lent = Lent {
                 stored: stored.as_deref_mut(),
                 checklists: self.shared.kept.checklists.as_deref(),
+                has_bad_checklists: self.shared.kept.checklists.is_none(),
                 // Nobody here writes the data of the flight down.
                 has_card: false,
                 dimmer: self.dimmer,

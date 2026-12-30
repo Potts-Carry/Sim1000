@@ -139,6 +139,12 @@ impl Flight {
         self.give(&hands);
     }
 
+    /// Has read what the second display says as its power comes, and goes on to the pages.
+    fn goes_on(&mut self) {
+        self.work_on(Display::MultiFunction, &[Act::Enter]);
+        self.step();
+    }
+
     /// Takes a step in which this is done, whichever display it is on.
     fn give(&mut self, hands: &[Hand]) {
         self.now = self.now.after(STEP);

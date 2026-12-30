@@ -49,6 +49,8 @@ SYS-120 SYS-475	Aux	GPS Status	GPS1
 SYS-120 SYS-475	Aux	GPS Status	GPS2
 SYS-101	Aux	System Status	Select LRU
 ANN-060	Aux	System Status	Enable Annunciator Test Mode
+DBM-055	Aux	Databases	Swap Standby and Active
+DBM-057	Aux	Databases	View Details
 FPL-153 FPL-124	FPL	Active Flight Plan	Activate Leg
 FPL-153	FPL	Active Flight Plan	Show Flight Plan Map
 FPL-153 FPL-111	FPL	Active Flight Plan	Load Airway

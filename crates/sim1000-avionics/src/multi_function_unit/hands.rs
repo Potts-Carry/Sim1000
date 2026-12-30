@@ -118,6 +118,7 @@ impl MultiFunctionUnit {
         }
         self.waypoints.clear();
         self.setup.clear();
+        self.system.clear();
         self.plan.clear(counted.plan.navigation());
     }
 
@@ -213,7 +214,7 @@ impl MultiFunctionUnit {
             let index = given.index(&counted.points, &counted.plan);
             self.waypoints.enter(index, &counted.plan);
         } else if self.system.has_cursor() {
-            self.system.turn(1);
+            self.system.confirm();
         }
     }
 

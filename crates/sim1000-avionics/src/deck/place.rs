@@ -10,12 +10,17 @@ pub(super) struct Place<U> {
     /// None while it does not work.
     pub(super) unit: Option<U>,
     steps: u64,
+    /// It has been seen without power, so the unit that is there has begun with its power.
+    was_dark: bool,
 }
 
 impl<U> Default for Place<U> {
     fn default() -> Self {
-        let (unit, steps) = (None, 0);
-        Self { unit, steps }
+        Self {
+            unit: None,
+            steps: 0,
+            was_dark: false,
+        }
     }
 }
 
@@ -31,15 +36,16 @@ pub struct Running<'a, U = FlightUnit> {
 }
 
 impl<U> Place<U> {
-    /// The unit that takes the next step: the one that is there, or a `new` one. There is none in a display
-    /// that does not work.
-    pub(super) fn next(&mut self, works: bool, new: impl FnOnce() -> U) -> Option<&mut U> {
+    /// The unit that takes the next step: the one that is there, or a `new` one, which hears whether the display was
+    /// dark before. There is none in a display that does not work.
+    pub(super) fn next(&mut self, works: bool, new: impl FnOnce(bool) -> U) -> Option<&mut U> {
         if !works {
-            self.unit = None;
+            (self.unit, self.was_dark) = (None, true);
             return None;
         }
         self.steps = self.steps.wrapping_add(1);
-        Some(self.unit.get_or_insert_with(new))
+        let was_dark = self.was_dark;
+        Some(self.unit.get_or_insert_with(|| new(was_dark)))
     }
 
     pub(super) fn running(&self) -> Option<Running<'_, U>> {

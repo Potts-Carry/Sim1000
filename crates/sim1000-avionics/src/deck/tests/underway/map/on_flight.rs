@@ -24,6 +24,7 @@ const BACK: Act = Act::Softkey(11);
 fn shown(flight: &Flight, on: Display) -> FlightDisplay {
     match flight.deck.screen(on).unwrap() {
         Screen::Flight(running) => *running.unit.shown(),
+        Screen::Start(_) => panic!("the page of the start is open"),
         Screen::Pages(_) => panic!("{on:?} has pages"),
     }
 }

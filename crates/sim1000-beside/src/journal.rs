@@ -4,6 +4,7 @@
 
 use avionics_base::readings::{AltimeterSetting, Reading, State};
 use sim1000_avionics::deck::Screen;
+use sim1000_avionics::deck::start_page::Line;
 use sim1000_avionics::engine_strip::EngineStrip;
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::softkeys::levels::Row;
@@ -81,6 +82,8 @@ fn state<Q>(reading: &Reading<Q>) -> State {
 enum Told {
     NoPower,
     Flight(Seen),
+    /// How long the databases are good, line by line.
+    Start(String),
     Page(Page),
 }
 
@@ -89,6 +92,11 @@ impl Told {
         match screen {
             None => Self::NoPower,
             Some(Screen::Flight(running)) => Self::Flight(Seen::of(running.unit.shown())),
+            Some(Screen::Start(running)) => {
+                let says = |line: &Line| format!("{} {}", line.about.title(), &*line.says);
+                let lines = running.unit.lines.iter().map(says);
+                Self::Start(lines.collect::<Vec<_>>().join(" | "))
+            }
             Some(Screen::Pages(running)) => {
                 let shown = running.unit.shown();
                 let (softkeys, lost) = (labels(&shown.softkeys), lost(&shown.engine));
@@ -112,6 +120,7 @@ impl Told {
                 lost = seen.lost,
                 "{name}"
             ),
+            Self::Start(says) => debug!(says, "{name} waits until this is read"),
             Self::Page((group, title, softkeys, lost)) => {
                 debug!(group, title, softkeys, lost, "{name}");
             }
