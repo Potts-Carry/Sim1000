@@ -20,6 +20,7 @@ mod full;
 mod marks;
 mod on_flight;
 mod subject;
+mod turned;
 mod way_down;
 
 use super::*;
@@ -73,7 +74,7 @@ fn called(waypoint: &str) -> LegName {
 
 fn every_word(seen: &[Seen]) -> Vec<String> {
     let words = seen.iter().filter_map(|one| match &one.shape {
-        Shape::Text(word, ..) => Some(word.clone()),
+        Shape::Text(word, ..) if !one.face.is_some_and(sim_glass::is_rim) => Some(word.clone()),
         _ => None,
     });
     words.collect()
@@ -166,7 +167,7 @@ fn the_range_stands_on_the_ring() {
 
 /// The label says which way is up, and the arrow leads to the north.
 ///
-/// [2: MAP-037]
+/// [2: MAP-037] [2: MAP-068]
 #[test]
 fn the_corner_says_which_way_is_up() {
     for (orientation, up_deg, label) in [

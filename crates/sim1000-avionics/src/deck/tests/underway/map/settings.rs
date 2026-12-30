@@ -61,7 +61,7 @@ fn list(flight: &Flight) -> Option<(Vec<String>, String)> {
 }
 
 /// Goes to a line of the group that is chosen.
-fn go_to(flight: &mut Flight, name: &str) {
+pub(super) fn go_to(flight: &mut Flight, name: &str) {
     if window(flight).unwrap().is_on_group {
         flight.work_on(ON, &[Act::Enter]);
     }

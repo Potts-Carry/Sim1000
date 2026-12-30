@@ -8,6 +8,7 @@ use sim1000_avionics::map::{Along, Mark, Piece, Route, RoutePoint, Stands};
 
 use super::marks::{Thing, symbol};
 use super::view::View;
+use super::way_down::overlap;
 use crate::colours::{BLACK, MAGENTA, WHITE};
 use crate::procedure_loading;
 
@@ -151,8 +152,49 @@ pub(super) fn label(canvas: &mut Canvas<'_>, plate: Rect, ident: &str) {
     canvas.text(plate.centre(), LABEL, ident);
 }
 
+/// Shifts a label plate clear of frame chrome when the default position overlaps it.
+fn clear_plate(view: &View, at: Point, plate: Rect, kept: &[Rect]) -> Option<Rect> {
+    let fits = |rect: Rect| {
+        view.has_room(rect)
+            && rect.x >= view.window.x
+            && rect.y >= view.window.y
+            && rect.right() <= view.window.right()
+            && rect.bottom() <= view.window.bottom()
+    };
+    let clear = |rect: Rect| !kept.iter().any(|box_rect| overlap(box_rect, &rect));
+    if view.has_room(plate) && clear(plate) {
+        return Some(plate);
+    }
+    let (w, h) = (plate.w, plate.h);
+    let [x, y] = LABEL_AT;
+    let gap = 2.0;
+    let mut sides = vec![
+        Rect::new(at.x + x, at.y + 8.0, w, h),
+        Rect::new(at.x + 10.0, at.y - h / 2.0, w, h),
+        Rect::new(at.x - x - w, at.y + y - h, w, h),
+        Rect::new(at.x - x - w, at.y + 8.0, w, h),
+        Rect::new(at.x - 10.0 - w, at.y - h / 2.0, w, h),
+    ];
+    for hit in kept.iter().filter(|box_rect| overlap(box_rect, &plate)) {
+        sides.push(Rect::new(hit.x + hit.w + gap, plate.y, w, h));
+        sides.push(Rect::new(
+            hit.x + hit.w + gap,
+            hit.y + (hit.h - h) / 2.0,
+            w,
+            h,
+        ));
+        sides.push(Rect::new(plate.x, hit.y + hit.h + gap, w, h));
+        sides.push(Rect::new(hit.x - gap - w, plate.y, w, h));
+        sides.push(Rect::new(plate.x, hit.y - gap - h, w, h));
+    }
+    sides
+        .into_iter()
+        .find(|&rect| fits(rect) && clear(rect))
+        .or_else(|| view.has_room(plate).then_some(plate))
+}
+
 /// Draws what ends a leg.
-pub(super) fn point(canvas: &mut Canvas<'_>, view: &View, point: &RoutePoint) {
+pub(super) fn point(canvas: &mut Canvas<'_>, view: &View, point: &RoutePoint, kept: &[Rect]) {
     // Its label can reach into the map from outside.
     let Some(at) = view.at(point.at).filter(|at| view.shows(*at, 100.0)) else {
         return;
@@ -176,7 +218,10 @@ pub(super) fn point(canvas: &mut Canvas<'_>, view: &View, point: &RoutePoint) {
     } else if let Some(sign) = &point.sign {
         symbol(canvas, at, sign);
     }
-    let label = plate(canvas, at, point).filter(|(plate, _)| view.has_room(*plate));
+    let label = plate(canvas, at, point).and_then(|(plate, runs)| {
+        let placed = clear_plate(view, at, plate, kept)?;
+        Some((placed, runs))
+    });
     let Some((plate, runs)) = label else {
         return;
     };

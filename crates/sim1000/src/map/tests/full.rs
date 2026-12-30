@@ -187,11 +187,11 @@ fn a_scene_that_is_too_large_is_left_out_alone() {
     ];
     let mut buffers = CanvasBuffers::new(Faces::load().unwrap());
     let mut scenes = Vec::new();
-    assert!(!field.pack(&mut buffers, (&view, &map), &things, &mut scenes));
+    assert!(!field.pack(&mut buffers, (&view, &map), &things, &[], &mut scenes));
     assert_eq!(scenes.len(), 2);
     scenes.clear();
     let small = [symbol(300.0), symbol(400.0)];
-    assert!(field.pack(&mut buffers, (&view, &map), &small, &mut scenes));
+    assert!(field.pack(&mut buffers, (&view, &map), &small, &[], &mut scenes));
     assert_eq!(scenes.len(), 1);
 }
 
@@ -237,7 +237,7 @@ fn no_thing_takes_more_room_than_it_says() {
     let mut buffers = CanvasBuffers::new(Faces::load().unwrap());
     let mut sizes = |things: &[Thing<'_>]| {
         let mut scenes = Vec::new();
-        assert!(field.pack(&mut buffers, (&view, &map), things, &mut scenes));
+        assert!(field.pack(&mut buffers, (&view, &map), things, &[], &mut scenes));
         scenes.iter().map(Vec::len).sum::<usize>()
     };
     let at = field.ring.0;

@@ -230,19 +230,20 @@ impl Field {
         })?];
         let mut lacks = frame::Lacks::of(marks, route);
         if let Some(view) = lies {
-            let (mut things, mut callouts) = (Vec::new(), Vec::new());
+            let (mut things, mut callouts, mut kept) = (Vec::new(), Vec::new(), Vec::new());
             // Nothing is drawn yet: only a canvas knows how wide words are.
             buffers.scene(|canvas| {
+                kept = frame::kept_clear(canvas, self, map);
                 let mut words = way_down::words(canvas, view, route);
                 let over = way_down::callouts(canvas, (view, map), route, &words);
                 words.extend(over.iter().map(|its| its.field));
                 callouts = over.into_iter().map(Thing::Callout).collect();
                 things = marks::things(canvas, (view, map), marks, (route, words));
             })?;
-            lacks.is_cut |= !self.pack(buffers, (view, map), &things, &mut scenes);
+            lacks.is_cut |= !self.pack(buffers, (view, map), &things, &kept, &mut scenes);
             let plan = route::things(view, route, map.subject.mark());
-            lacks.is_plan_cut |= !self.pack(buffers, (view, map), &plan, &mut scenes);
-            lacks.is_cut |= !self.pack(buffers, (view, map), &callouts, &mut scenes);
+            lacks.is_plan_cut |= !self.pack(buffers, (view, map), &plan, &kept, &mut scenes);
+            lacks.is_cut |= !self.pack(buffers, (view, map), &callouts, &kept, &mut scenes);
         }
         scenes.push(instrument(buffers, self.window, |canvas| {
             canvas.layer(LayerId::Guidance);
@@ -259,7 +260,8 @@ impl Field {
                     canvas.text(self.ring.0, NOWHERE, words);
                 }
             }
-            if let Some(view) = view.as_ref().filter(|_| disc.is_none()) {
+            let tells_up = disc.is_none() && map.tells_directions();
+            if let Some(view) = view.as_ref().filter(|_| tells_up) {
                 frame::orientation(canvas, self.north, view, map.orientation);
             }
             if matches!(map.room, Room::Inset | Room::InsetAtRight) {
@@ -287,6 +289,7 @@ impl Field {
         buffers: &mut CanvasBuffers,
         (view, map): (&View, &Map),
         things: &[Thing<'_>],
+        kept: &[Rect],
         scenes: &mut Vec<Vec<u8>>,
     ) -> bool {
         let mut rest = things;
@@ -304,7 +307,8 @@ impl Field {
             let scene = buffers.scene(|canvas| {
                 canvas.layer(LayerId::Guidance);
                 canvas.clipped(self.window, |canvas| {
-                    now.iter().for_each(|thing| thing.draw(canvas, view, map));
+                    now.iter()
+                        .for_each(|thing| thing.draw(canvas, view, map, kept));
                 });
             });
             has_all &= scene.is_ok();

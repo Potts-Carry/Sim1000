@@ -89,7 +89,8 @@ impl MultiFunctionUnit {
         self.shown.map = self.room().map(|room| {
             let subject = self.subject(given, counted, &mut lent);
             let of = (counted.maps.pages, room, subject);
-            let map = Map::of(of, given.now, given.readings, counted);
+            let is_reviewed = self.plan.leg(counted.plan.navigation()).is_some();
+            let map = Map::of(of, given.now, given.readings, counted).reviewed(is_reviewed);
             if let Some(layers) = lent.layers {
                 layers.look(given, map.middle(), counted);
             }
