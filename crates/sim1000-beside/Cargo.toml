@@ -17,6 +17,7 @@ avionics-afcs = { workspace = true }
 avionics-base = { workspace = true }
 avionics-memory = { workspace = true }
 avionics-plan = { workspace = true }
+avionics-servos = { workspace = true }
 avionics-simulate = { workspace = true }
 avionics-xplane = { workspace = true }
 cockpit-link = { workspace = true }

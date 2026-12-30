@@ -24,7 +24,7 @@ fn fly(aircraft: &mut Aircraft, beside: &mut Beside<Said>, seconds: usize) {
         for tune in beside.asks() {
             assert!(aircraft.tune(tune, Instant::now()).is_ok());
         }
-        aircraft.fly(&beside.servo_demand());
+        aircraft.fly(&beside.servo_demand(), Instant::now());
     }
 }
 

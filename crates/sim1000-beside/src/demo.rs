@@ -119,7 +119,7 @@ impl Simulator for Aircraft {
 
     const HAS_SERVOS: bool = true;
 
-    fn fly(&mut self, demand: &ServoDemand) {
+    fn fly(&mut self, demand: &ServoDemand, _: Instant) {
         self.flight.follow(demand.follow);
     }
 

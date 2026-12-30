@@ -123,7 +123,7 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 [[package]]
 name = "avionics-afcs"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
  "avionics-base",
  "libm",
@@ -133,7 +133,7 @@ dependencies = [
 [[package]]
 name = "avionics-base"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
  "libm",
  "serde",
@@ -142,7 +142,7 @@ dependencies = [
 [[package]]
 name = "avionics-memory"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
  "serde",
  "serde_json",
@@ -152,7 +152,7 @@ dependencies = [
 [[package]]
 name = "avionics-navfiles"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
  "avionics-base",
  "avionics-navpacks",
@@ -165,11 +165,16 @@ dependencies = [
 [[package]]
 name = "avionics-navpacks"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
  "avionics-base",
  "flightbag-airports",
  "flightbag-core",
+ "i_overlay",
+ "libm",
+ "miniz_oxide 0.9.1",
+ "serde",
+ "serde_json",
  "sha2 0.11.3",
  "thiserror 2.0.24",
 ]
@@ -177,7 +182,7 @@ dependencies = [
 [[package]]
 name = "avionics-plan"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
  "avionics-base",
  "libm",
@@ -187,12 +192,12 @@ dependencies = [
 [[package]]
 name = "avionics-scales"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 
 [[package]]
 name = "avionics-screens"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
  "pollster",
  "sim-avionics-panel",
@@ -206,9 +211,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "avionics-servos"
+version = "0.1.0"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
+dependencies = [
+ "avionics-afcs",
+ "avionics-base",
+]
+
+[[package]]
 name = "avionics-simulate"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
  "avionics-afcs",
  "avionics-base",
@@ -228,7 +242,7 @@ dependencies = [
 [[package]]
 name = "avionics-systems"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
  "avionics-base",
  "libm",
@@ -238,7 +252,7 @@ dependencies = [
 [[package]]
 name = "avionics-variation"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
  "avionics-base",
  "world-core",
@@ -248,9 +262,11 @@ dependencies = [
 [[package]]
 name = "avionics-xplane"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
+ "avionics-afcs",
  "avionics-base",
+ "avionics-servos",
  "thiserror 2.0.24",
  "tracing",
 ]
@@ -413,7 +429,7 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 [[package]]
 name = "cockpit-link"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
  "avionics-base",
 ]
@@ -421,7 +437,7 @@ dependencies = [
 [[package]]
 name = "cockpit-screen"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
  "cockpit-link",
  "thiserror 2.0.24",
@@ -824,7 +840,7 @@ dependencies = [
 [[package]]
 name = "glass-instruments"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
  "avionics-scales",
  "sim-glass",
@@ -920,6 +936,48 @@ checksum = "bddab54b28b8a2c2c8b5c976a5a325b3f166910cf5b0f64f0a415e9317072a89"
 dependencies = [
  "typenum",
 ]
+
+[[package]]
+name = "i_float"
+version = "1.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "813145bb0ad5b60f55cbbf3c74cdceda1c0a9d253b35c4cc36ae0df7887cb78f"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "i_key_sort"
+version = "0.10.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d73d122b937fca067feb0ad74f62388920272b27c356d4df2d0cfdd59e044cf0"
+
+[[package]]
+name = "i_overlay"
+version = "4.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8dd314b4668e2b3a12508f2e125558c82a6c0a8636fa5107a900f79ce414e450"
+dependencies = [
+ "i_float",
+ "i_key_sort",
+ "i_shape",
+ "i_tree",
+]
+
+[[package]]
+name = "i_shape"
+version = "1.18.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bfa9eac533d7509a8ab87672b60ac610c17240f9ea4851d26227689fdfe349c8"
+dependencies = [
+ "i_float",
+]
+
+[[package]]
+name = "i_tree"
+version = "0.18.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4804bdc1dc124eb7e1aa9e144ecc04096bcf787a10a15fa44af682b51f0f6cce"
 
 [[package]]
 name = "image"
@@ -2261,7 +2319,7 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 [[package]]
 name = "rows"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
  "thiserror 2.0.24",
 ]
@@ -2568,7 +2626,7 @@ dependencies = [
 [[package]]
 name = "sim-glass"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
  "indicate-instrument-glyphs",
  "indicate-instrument-scene",
@@ -2580,7 +2638,7 @@ dependencies = [
 [[package]]
 name = "sim-glass-screen"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
  "sim-glass",
  "thiserror 2.0.24",
@@ -2589,7 +2647,7 @@ dependencies = [
 [[package]]
 name = "sim-glass-view"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
  "sim-glass",
  "sim-indicate",
@@ -2807,6 +2865,7 @@ dependencies = [
  "avionics-base",
  "avionics-memory",
  "avionics-plan",
+ "avionics-servos",
  "avionics-simulate",
  "avionics-xplane",
  "cockpit-link",
@@ -2962,7 +3021,7 @@ dependencies = [
 [[package]]
 name = "source-rules"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/avionics-core?rev=ecbee680d4e129a5393347585430749345ff427c#ecbee680d4e129a5393347585430749345ff427c"
+source = "git+https://github.com/luofang34/avionics-core?rev=8cf13c1add4cc64f25504d820b88f478e86e905a#8cf13c1add4cc64f25504d820b88f478e86e905a"
 dependencies = [
  "rows",
  "thiserror 2.0.24",
