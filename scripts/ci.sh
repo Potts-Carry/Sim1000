@@ -24,11 +24,20 @@ gate() {
 
 gate cargo fmt --check
 # A feature can bring code in and can take code out.
+has_features=0
+grep -q '^\[features\]' Cargo.toml crates/*/Cargo.toml 2>/dev/null && has_features=1
 for features in "" --all-features; do
     # shellcheck disable=SC2086
     gate cargo clippy --locked --workspace --all-targets $features -- -D warnings
-    # shellcheck disable=SC2086
-    gate cargo test --locked --workspace --all-targets $features
+    if [ -z "$features" ] || [ "$has_features" -eq 1 ]; then
+        if command -v cargo-nextest > /dev/null 2>&1; then
+            # shellcheck disable=SC2086
+            gate cargo nextest run --locked --workspace --all-targets $features --status-level fail
+        else
+            # shellcheck disable=SC2086
+            gate cargo test --locked --workspace --all-targets $features
+        fi
+    fi
     # shellcheck disable=SC2086
     gate cargo test --locked --workspace $features --doc
     # shellcheck disable=SC2086

@@ -58,6 +58,8 @@ fn what_the_crew_sets_outlives_the_program() {
     expected.near_airports.surface = WantedSurface::Any;
     expected.near_airports.runway_ft = 600;
     expected.time.format = TimeFormat::LocalTwentyFour;
+    // The stand-in flight reports NAV1 on 113.95 MHz, so DME pairing records it too.
+    expected.dme.khz = Some(113_950);
     let now = KeptSetup::read_blocking(Some(&folder.0));
     assert_eq!((now.begins(), now.is_lost()), (expected, false));
 }

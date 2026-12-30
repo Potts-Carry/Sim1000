@@ -60,7 +60,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
         return;
     }
     let (places, end) = if shown.engine.is_some() {
-        let [left, _] = shown.bearings;
+        let [left, _] = shown.stations.pointers;
         let end = if left.is_some() { CLOSER } else { END };
         let places = [pt(BESIDE.x, BESIDE.y - UPPER), pt(BESIDE.x, BESIDE.y)];
         (places, end)

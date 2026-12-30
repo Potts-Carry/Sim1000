@@ -175,7 +175,7 @@ fn the_pointer_and_the_wind_go_on() {
     let shown = |trip: &Trip| {
         let shown = *trip.deck.flight_display().unwrap().unit.shown();
         (
-            shown.bearings[0].unwrap(),
+            shown.stations.pointers[0].unwrap(),
             shown.outside.wind.unwrap().wind.unwrap(),
         )
     };

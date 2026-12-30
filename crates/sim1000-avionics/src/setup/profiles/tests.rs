@@ -3,7 +3,9 @@
 use std::format;
 
 use super::*;
-use crate::setup::{Backlight, Intensity, Lit, PositionFormat, Storage, TemperatureUnit};
+use crate::setup::{
+    Backlight, Follows, Intensity, Lit, Pairing, PositionFormat, Storage, TemperatureUnit,
+};
 use crate::softkeys::Display;
 
 extern crate std;
@@ -57,6 +59,10 @@ fn another_profile_leaves_what_is_set_elsewhere() {
     let mut set = Setup::default();
     let new = all.create(name("NEW"), Basis::Factory, &set).unwrap();
     set.storage = Storage::Temporary;
+    set.dme = Pairing {
+        follows: Follows::Hold,
+        khz: Some(117_800),
+    };
     let dimmed = Backlight::Manual(Intensity::LEAST);
     set.backlights.set(Display::Flight, Lit::Screen, dimmed);
     let before = set;
@@ -64,8 +70,19 @@ fn another_profile_leaves_what_is_set_elsewhere() {
     assert_eq!(set, before);
     // Neither is it brought back by the one that was active before it was set.
     set.storage = Storage::Normal;
+    set.dme = Pairing {
+        follows: Follows::Second,
+        khz: Some(111_400),
+    };
     all.activate(Profile::Default, &mut set).unwrap();
     assert_eq!(set.storage, Storage::Normal);
+    assert_eq!(
+        set.dme,
+        Pairing {
+            follows: Follows::Second,
+            khz: Some(111_400),
+        }
+    );
 }
 
 /// [2: SYS-314 limit]

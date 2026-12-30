@@ -25,4 +25,8 @@ if [ "$#" -eq 0 ]; then
 fi
 # cargo-llvm-cov looks for the test programs in one folder, where this nightly puts them only when told.
 export CARGO_UNSTABLE_BUILD_DIR_NEW_LAYOUT=false
-CARGO_LLVM_COV_SETUP=no cargo "+$toolchain" llvm-cov --locked --branch --summary-only "$@"
+if command -v cargo-nextest > /dev/null 2>&1; then
+    CARGO_LLVM_COV_SETUP=no cargo "+$toolchain" llvm-cov nextest --locked --branch --summary-only "$@"
+else
+    CARGO_LLVM_COV_SETUP=no cargo "+$toolchain" llvm-cov --locked --branch --summary-only "$@"
+fi

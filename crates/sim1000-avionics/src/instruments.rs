@@ -17,6 +17,7 @@ use crate::airspeed_trend::AirspeedTrend;
 use crate::altimeter::Altimeter;
 use crate::autopilot::Autopilot;
 use crate::bearings::Bearings;
+use crate::bearings::dme::Dme;
 use crate::chimes::Sounds;
 use crate::deck::Given;
 use crate::engine_strip::Counted;
@@ -53,6 +54,7 @@ pub(crate) struct Instruments {
     pub(crate) heading: SelectedHeading,
     pub(crate) courses: Courses,
     pub(crate) bearings: Bearings,
+    pub(crate) dme: Dme,
     pub(crate) speeds: [Reference; SPEEDS],
     pub(crate) minimum: Minimum,
     /// For which approach that is.
@@ -87,6 +89,7 @@ impl Default for Instruments {
             heading: SelectedHeading::NORTH,
             courses: Courses::default(),
             bearings: Bearings::default(),
+            dme: Dme::default(),
             speeds: first_speeds(),
             minimum: Minimum::default(),
             minimum_of: MinimumOf::default(),
@@ -254,6 +257,7 @@ impl Counted {
         }
         // By what the satellites say themselves: they are lost also while the place is reckoned.
         its.integrity = its.satellites.step(now, readings);
+        its.dme.hear(now, readings, &mut self.setup.dme);
     }
 
     /// Goes on to who answers on the frequency of the radio that transmits, after the hands and once a step, so that

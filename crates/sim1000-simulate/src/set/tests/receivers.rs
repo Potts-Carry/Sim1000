@@ -127,6 +127,8 @@ fn the_knob_and_the_key_tune_the_first_radio_and_the_distance_goes_with_it() {
     assert_eq!(whole(distance(&standby).khz), Some(108_000), "only standby");
     work(&mut set, &[TRANSFER]);
     fly(&mut set, 1);
+    assert_eq!(whole(distance(&near_the_range(&set)).khz), Some(108_000));
+    fly(&mut set, 1);
     let sensed = near_the_range(&set);
     let first = [Some(RANGE_KHZ), Some(108_000)];
     assert_eq!(tuned(&sensed), [first, untouched]);

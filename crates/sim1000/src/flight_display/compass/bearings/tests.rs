@@ -7,10 +7,13 @@ use sim1000_avionics::flight_display::FlightDisplay;
 use super::*;
 use crate::seen::{At, Seen, Shape, instrument, is, texts};
 
-fn told(heading: Reading<Bearing>, bearings: [Option<Pointer>; 2]) -> Vec<Seen> {
+fn told(heading: Reading<Bearing>, pointers: [Option<Pointer>; 2]) -> Vec<Seen> {
     let display = FlightDisplay {
         heading,
-        bearings,
+        stations: sim1000_avionics::bearings::Stations {
+            pointers,
+            dme: None,
+        },
         ..FlightDisplay::default()
     };
     instrument(&display, 5)

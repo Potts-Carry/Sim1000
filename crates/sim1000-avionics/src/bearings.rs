@@ -4,11 +4,14 @@
 //!
 //! Not here yet: the distance to a station, and a receiver for beacons, which is an option.
 
+pub mod dme;
+
 use avionics_base::earth::wrap_360;
 use avionics_base::memory::Ident;
 use avionics_base::readings::{Heard, Kilohertz, Readings};
 use avionics_base::time::Time;
 
+use self::dme::DmeInfo;
 use crate::dead_reckoning::Placed;
 use crate::flight_plan::FlightPlan;
 use crate::flight_plan::reckoned::Whereabouts;
@@ -40,6 +43,15 @@ pub struct Pointer {
     pub to: Option<Placed<f64>>,
     /// The way straight to the waypoint, nautical miles.
     pub distance_nm: Option<Placed<f64>>,
+}
+
+/// The two bearing pointers and the distance measuring equipment window.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Stations {
+    /// The two bearing pointers with their windows.
+    pub pointers: [Option<Pointer>; 2],
+    /// The window with the distance measuring equipment, if shown and installed.
+    pub dme: Option<DmeInfo>,
 }
 
 /// What the crew has chosen for each pointer. At first there is none. Basis: assumed.

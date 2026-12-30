@@ -397,6 +397,7 @@ impl Deck {
         self.counted.transponder.forget();
         self.counted.crew.alerts.forget();
         self.counted.utility.messages_mut().system.forget();
+        self.counted.instruments.dme.forget();
         for unit in self.flight_units() {
             unit.forget();
         }

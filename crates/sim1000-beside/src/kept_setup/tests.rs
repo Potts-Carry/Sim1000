@@ -14,15 +14,21 @@ use sim1000_avionics::map::{
 };
 use sim1000_avionics::setup::profiles::MOST;
 use sim1000_avionics::setup::{
-    AirspaceAlerts, ArrivalAlert, Audio, Backlights, ChannelSpacing, DataBar, Headset, Lit,
-    NearAirports, North, PageNavigation, PositionFormat, Qfe, QfeMode, QfeReference, ScaleChoice,
-    Storage, TemperatureUnit, TimeFormat, TimeSetting, Transition, TransitionAlert, Units, Voice,
+    AirspaceAlerts, ArrivalAlert, Audio, Backlights, ChannelSpacing, DataBar, Follows, Headset,
+    Lit, NearAirports, North, PageNavigation, Pairing, PositionFormat, Qfe, QfeMode, QfeReference,
+    ScaleChoice, Storage, TemperatureUnit, TimeFormat, TimeSetting, Transition, TransitionAlert,
+    Units, Voice,
 };
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
 
 use super::*;
 use crate::folder::Folder;
+
+const HELD_DME: Pairing = Pairing {
+    follows: Follows::Hold,
+    khz: Some(115_300),
+};
 
 const ALL_AIRSPACES: AirspaceAlerts = AirspaceAlerts {
     buffer_ft: 500,
@@ -109,6 +115,7 @@ fn all_else() -> Setup {
             },
         },
         storage: Storage::Temporary,
+        dme: HELD_DME,
         airspaces: ALL_AIRSPACES,
         qfe: Qfe::default(),
         backlights: Backlights::default(),

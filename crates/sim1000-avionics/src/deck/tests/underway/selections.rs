@@ -47,7 +47,8 @@ pub(super) fn selected(shown: &FlightDisplay) -> String {
             .measured()
             .map(|course| (course.source, course.degrees)),
         shown
-            .bearings
+            .stations
+            .pointers
             .map(|pointer| pointer.map(|pointer| pointer.source)),
         (settings.speeds, settings.flight_id),
         (settings.minimum.map(|minimum| minimum.feet), settings.qfe),

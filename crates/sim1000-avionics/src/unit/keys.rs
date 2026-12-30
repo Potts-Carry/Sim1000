@@ -7,7 +7,7 @@ use avionics_base::time::Time;
 
 use super::{Act, FlightUnit};
 use crate::alerts_window::{self, Alerts};
-use crate::bearings;
+use crate::bearings::{self, dme};
 use crate::crew_window;
 use crate::engine_strip::Counted;
 use crate::flight_plan::held;
@@ -64,6 +64,10 @@ impl FlightUnit {
             SOURCE_KEY => instruments.courses.choose(),
             held::KEY => counted.plan.press(),
             DETAIL_KEY => counted.maps.flight.declutter(),
+            label if level == dme::INFO_LEVEL && label == dme::INFO_KEY => {
+                instruments.dme.press_info();
+            }
+            label if level == dme::TUNING_LEVEL && label == dme::TUNING_KEY => self.turn_dme(),
             label if bearings::KEYS.contains(&label) => instruments.bearings.press(label),
             alerts_window::KEY if crew_window::acknowledge(&mut counted.crew.alerts) => {}
             nearest_window::KEY => {
@@ -82,6 +86,7 @@ impl FlightUnit {
                 self.key.close();
                 self.nearest.close();
                 self.backlight.close();
+                self.dme.close();
                 self.alerts.press(counted.utility.messages_mut());
             }
             speed_references::KEY => {
@@ -90,11 +95,22 @@ impl FlightUnit {
                 self.key.close();
                 self.nearest.close();
                 self.backlight.close();
+                self.dme.close();
                 self.references.press();
             }
             _ => {}
         }
         Ok(())
+    }
+
+    /// Opens or closes the tuning window of the distance measuring equipment.
+    fn turn_dme(&mut self) {
+        let opens = !self.dme.is_open() && !self.shown.is_unusual;
+        self.close_windows();
+        if opens {
+            self.transponder.release_knob();
+            self.dme.open();
+        }
     }
 
     /// How a key stands.
@@ -120,6 +136,9 @@ impl FlightUnit {
             return state;
         }
         if let Some(state) = counted.maps.on_flight.state(key.label) {
+            return state;
+        }
+        if let Some(state) = instruments.dme.state(self.levels.open(), key.label) {
             return state;
         }
         // Nothing that is an option is installed yet.
