@@ -9,6 +9,7 @@ mod checklist_page;
 mod direct_to;
 pub(crate) mod engine_strip;
 mod flight_plan;
+mod gps_page;
 pub(crate) mod load_window;
 mod loading_page;
 pub(crate) mod menu;
@@ -161,6 +162,11 @@ fn page(
     if let Some(page) = &shown.system {
         add(&mut scenes, buffers, system_page::FIELD, |canvas| {
             system_page::draw(canvas, page, shown.has_checklists);
+        })?;
+    }
+    if let Some(page) = &shown.receivers {
+        add(&mut scenes, buffers, gps_page::FIELD, |canvas| {
+            gps_page::draw(canvas, page);
         })?;
     }
     if let Some(page) = &shown.trip {

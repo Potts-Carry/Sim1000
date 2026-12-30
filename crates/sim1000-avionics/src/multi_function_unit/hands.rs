@@ -173,6 +173,7 @@ impl MultiFunctionUnit {
             if chosen.is_some_and(|label| {
                 self.nearest.go_to(label)
                     || self.system.work(label)
+                    || self.gps.work(label)
                     || self.trip.work(label, &counted.plan)
             }) {
                 self.shown.menu = None;
@@ -319,6 +320,7 @@ impl MultiFunctionUnit {
                 if self.waypoints.offers(label, &counted.plan)
                     || self.nearest.offers(label)
                     || self.system.offers(label)
+                    || self.gps.offers(label)
                     || self.trip.offers(label)
                 {
                     return true;

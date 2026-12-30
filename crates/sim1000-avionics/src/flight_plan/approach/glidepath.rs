@@ -14,6 +14,7 @@ use avionics_plan::{ActiveLeg, Distance, Part, PlanLeg};
 use super::service::Guide;
 use super::{Approach, FinalCourse, FlightPlan, LastPath};
 use crate::flight_plan::low_altitude::least_ft;
+use crate::integrity::augmentation::Augmentation;
 use crate::integrity::is_sure;
 use crate::temperature_compensation::true_altitude_ft;
 use crate::unit::told;
@@ -204,10 +205,9 @@ impl PathDown {
     }
 }
 
-/// Where the aircraft is and how high above the sea, by satellites whose word counts for a height. A receiver that
-/// says nothing of corrections is believed. Basis of that: assumed, PFD-302.
-fn place(position: &Position) -> Option<(LatLon, f64)> {
-    let is_corrected = position.is_corrected.known() != Some(false);
+/// Where the aircraft is and how high above the sea, by satellites whose word counts for a height.
+fn place(position: &Position, augmentation: &Augmentation) -> Option<(LatLon, f64)> {
+    let is_corrected = augmentation.corrects(position);
     let height = position.height_above_sea.valid();
     let place = position.place().zip(height);
     let place = place.filter(|_| is_sure(position) && is_corrected);
@@ -253,6 +253,7 @@ impl FlightPlan {
         now: Time,
         readings: &Readings<'_>,
         altitude: Option<Feet>,
+        augmentation: &Augmentation,
     ) -> Option<Glidepath> {
         // The scale of one that has lost its path says so.
         if !self.published()?.has_glidepath() {
@@ -279,7 +280,7 @@ impl FlightPlan {
         let position = told(readings.position, UnitKind::SatelliteReceiver, 1, now);
         let guide = self.approach.service.guide;
         let placed = path.and_then(|path| match guide {
-            Guide::Satellites => place(&position),
+            Guide::Satellites => place(&position, augmentation),
             Guide::Nothing => None,
             Guide::Air => {
                 let air = told(readings.air, UnitKind::AirData, 1, now);

@@ -14,6 +14,7 @@ impl Counted {
             points,
             recent,
             setup,
+            augmentation,
             profiles,
             plan,
             vertical,
@@ -31,6 +32,7 @@ impl Counted {
         self.points.clone_from(points);
         self.recent = *recent;
         self.setup = *setup;
+        self.augmentation = *augmentation;
         self.profiles.clone_from(profiles);
         self.plan.clone_from(plan);
         self.vertical = *vertical;

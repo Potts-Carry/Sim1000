@@ -14,6 +14,7 @@ use avionics_plan::Part;
 
 use super::Approach;
 use crate::flight_plan::FlightPlan;
+use crate::integrity::augmentation::Augmentation;
 use crate::integrity::is_sure;
 use crate::system_messages::Loss;
 use crate::unit::told;
@@ -44,10 +45,10 @@ struct Gone<T> {
 }
 
 impl Gone<bool> {
-    fn of(position: &Position) -> Self {
+    fn of(position: &Position, augmentation: &Augmentation) -> Self {
         Self {
             place: !is_sure(position),
-            corrections: position.is_corrected.known() == Some(false),
+            corrections: !augmentation.corrects(position),
         }
     }
 }
@@ -249,14 +250,20 @@ impl Service {
 impl FlightPlan {
     /// Goes on with what the satellites still give for the approach. `has_read`: the crew has read
     /// [what was said](Self::loss) of it.
-    pub(crate) fn follow_service(&mut self, now: Time, readings: &Readings<'_>, has_read: bool) {
+    pub(crate) fn follow_service(
+        &mut self,
+        now: Time,
+        readings: &Readings<'_>,
+        augmentation: &Augmentation,
+        has_read: bool,
+    ) {
         let flown = self.published().zip(self.stage(now, readings));
         let Some(flown) = flown else {
             self.approach.service = Service::WHOLE;
             return;
         };
         let position = told(readings.position, UnitKind::SatelliteReceiver, 1, now);
-        let gone = Gone::of(&position);
+        let gone = Gone::of(&position, augmentation);
         self.approach.service.step(now, flown, gone, has_read);
     }
 

@@ -12,6 +12,7 @@ use avionics_base::readings::{AltimeterSetting, PressureUnit, Quantity, Reading,
 
 use super::Plain;
 use super::moment::Moment;
+use crate::gps_page::Solution;
 use crate::navigation_source::Source;
 use crate::radios::Which;
 
@@ -175,14 +176,9 @@ pub(super) const COLUMNS: &[Column] = &[
     column("AFCS Pitch Mode", "", untold),
     column("AFCS Roll Command", "deg", untold),
     column("AFCS Pitch Command", "deg", untold),
-    // The words are those of 02177-03b#s1-3-gps-solution-status. No unit says that it has a fix without a height.
     column("GPS Fix", "", |its| {
-        let place = its.position.place();
-        Cell::Word(match (place, its.position.is_corrected.known()) {
-            (None, _) => "ACQUIRING",
-            (Some(_), Some(true)) => "3D DIFF NAV",
-            (Some(_), _) => "3D NAV",
-        })
+        let solution = Solution::of(&its.position, &its.counted.augmentation);
+        Cell::Word(solution.name())
     }),
     column("GPS Horizontal Alert Limit", "m", untold),
     column("GPS Vertical Alert Limit", "m", untold),

@@ -25,6 +25,7 @@ use crate::flight_display::HeightUnit;
 use crate::flight_plan::FlightPlan;
 use crate::gauges::{Gauge, GaugesError, OF_172S, Part, read};
 use crate::instruments::Instruments;
+use crate::integrity::augmentation::Augmentation;
 use crate::setup::Setup;
 use crate::setup::profiles::CrewProfiles;
 use crate::strip::Strip;
@@ -112,6 +113,8 @@ pub struct Counted {
     pub(crate) recent: Recent,
     /// What the crew has set on the pages for that.
     pub setup: Setup,
+    /// The corrections of the satellites, and from which services they may come.
+    pub(crate) augmentation: Augmentation,
     /// The profiles of the crew, of which that of the active one is what is set.
     pub(crate) profiles: CrewProfiles,
     /// The active flight plan.
@@ -179,6 +182,7 @@ impl Default for Counted {
             points: UserPoints::NONE,
             recent: Recent::default(),
             setup: Setup::default(),
+            augmentation: Augmentation::default(),
             profiles: CrewProfiles::default(),
             plan: FlightPlan::NONE,
             vertical: VerticalNavigation::default(),
@@ -198,10 +202,12 @@ impl Counted {
     pub(crate) fn fly(&mut self, now: Time, readings: &Readings<'_>, database: &dyn NavDb) {
         self.refer_to_the_sea(now);
         let altitude = self.altitude_above_sea(now, readings);
+        self.augmentation.step(now, readings);
         let by = (database, self.setup.scale);
         self.plan.follow(now, readings, altitude, by);
         let has_read = self.utility.messages().system.has_read(self.plan.loss());
-        self.plan.follow_service(now, readings, has_read);
+        self.plan
+            .follow_service(now, readings, &self.augmentation, has_read);
     }
 
     /// Takes the engine strip on to what the units say at `now`, after the hands and once a step, however many
