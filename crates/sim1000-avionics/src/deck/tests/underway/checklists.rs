@@ -235,7 +235,7 @@ fn the_key_that_takes_back_leads_to_the_map_and_takes_no_mark_when_it_is_held() 
 /// The key of the flight plan leads there and back again, so that a look at the plan does not count as a page before
 /// the checklists. From wherever the crew comes, the two keys never lead round in a circle.
 ///
-/// [2: ADD-311 limit]
+/// [2: ADD-311 limit] [2: ADD-322]
 #[test]
 fn exit_leads_to_what_was_there_before_them_also_after_a_look_at_the_plan() {
     const TO: Act = Act::Softkey(CHECKLIST);

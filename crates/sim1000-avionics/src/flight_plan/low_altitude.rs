@@ -10,6 +10,7 @@ use core::time::Duration;
 use avionics_base::navdata::{AltitudeLimit, FixRole, ProcedureKind};
 use avionics_base::readings::{Feet, Readings};
 use avionics_base::time::Time;
+use avionics_plan::PlanLeg;
 
 use super::{Approach, FlightPlan};
 use crate::engine_strip::is_dark;
@@ -18,6 +19,16 @@ use crate::engine_strip::is_dark;
 const LOW_FT: f64 = 164.0;
 /// So long the sign flashes when it comes.
 const FLASHES: Duration = Duration::from_secs(5);
+
+/// The least altitude that is published for the end of this leg, feet. None where there is only a highest one.
+pub(super) fn least_ft(leg: &PlanLeg) -> Option<f64> {
+    match leg.leg().altitude? {
+        AltitudeLimit::At(ft) | AltitudeLimit::AtOrAbove(ft) | AltitudeLimit::Between(ft, _) => {
+            Some(ft)
+        }
+        AltitudeLimit::AtOrBelow(_) => None,
+    }
+}
 
 impl FlightPlan {
     /// Looks how the aircraft lies to the altitude at the final fix, with this `altitude` above the sea. There is
@@ -52,12 +63,7 @@ impl FlightPlan {
         if leg.role() != FixRole::Final || !has_path {
             return None;
         }
-        match leg.leg().altitude? {
-            AltitudeLimit::At(ft)
-            | AltitudeLimit::AtOrAbove(ft)
-            | AltitudeLimit::Between(ft, _) => Some(ft),
-            AltitudeLimit::AtOrBelow(_) => None,
-        }
+        least_ft(leg)
     }
 
     /// Whether the sign for that is there `now`. While it flashes it is not in one half of the time.

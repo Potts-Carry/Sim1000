@@ -90,6 +90,8 @@ pub struct Course {
     pub across_nm: Option<f64>,
     /// The phase of the flight along the plan. None for a radio.
     pub phase: Option<Phase>,
+    /// The approach cannot be relied on at the level that the phase names.
+    pub is_doubtful: bool,
     /// The deviation at the second dot that the crew has chosen, nautical miles, where that of the phase would be
     /// wider. The bar goes by it then.
     pub chosen_nm: Option<f64>,
@@ -126,6 +128,7 @@ impl Default for Course {
             leads: None,
             across_nm: None,
             phase: None,
+            is_doubtful: false,
             chosen_nm: None,
             is_heading: false,
             held: None,

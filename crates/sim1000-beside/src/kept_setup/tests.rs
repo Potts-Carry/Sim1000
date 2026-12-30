@@ -3,14 +3,19 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use avionics_base::navdata::WantedSurface;
-use avionics_base::readings::AltimeterSetting;
+use avionics_base::navdata::{EmptyNavDb, WantedSurface};
+use avionics_base::readings::{AltimeterSetting, Readings};
+use avionics_base::step::{Events, HandedOver};
+use avionics_base::time::{STEP, Time};
 use sim1000_avionics::data_bar::Item;
+use sim1000_avionics::deck::{Deck, Hand};
 use sim1000_avionics::setup::{
-    ArrivalAlert, DataBar, NearAirports, North, PositionFormat, Qfe, QfeMode, QfeReference,
-    ScaleChoice, Storage, TemperatureUnit, TimeFormat, TimeSetting, Transition, TransitionAlert,
-    Units,
+    ArrivalAlert, Backlights, DataBar, Lit, NearAirports, North, PositionFormat, Qfe, QfeMode,
+    QfeReference, ScaleChoice, Storage, TemperatureUnit, TimeFormat, TimeSetting, Transition,
+    TransitionAlert, Units,
 };
+use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::unit::Act;
 
 use super::*;
 use crate::folder::Folder;
@@ -54,6 +59,7 @@ fn all_else() -> Setup {
         },
         storage: Storage::Temporary,
         qfe: Qfe::default(),
+        backlights: Backlights::default(),
     }
 }
 
@@ -99,6 +105,31 @@ fn heights_above_a_field_are_not_kept() {
     KeptSetup::read_blocking(Some(&folder.0)).keep_blocking(&setup);
     let kept = KeptSetup::read_blocking(Some(&folder.0));
     assert_eq!((kept.begins(), kept.is_lost()), (all_else(), false));
+}
+
+/// A screen that was turned down for the night is as light as it can be with the next start.
+///
+/// [2: SYS-465]
+#[test]
+fn the_light_of_the_displays_is_not_kept() {
+    let mut deck = Deck::default();
+    let acts = [Act::Menu, Act::SmallFms(1), Act::Enter, Act::LargeFms(-9)];
+    let hands = acts.map(|act| Hand {
+        on: Display::Flight,
+        act,
+    });
+    let handed = HandedOver::new(Events::new().last(), &Readings::NONE);
+    deck.step(Time::START.after(STEP), handed, &hands, &EmptyNavDb)
+        .unwrap();
+    let light = |setup: &Setup| {
+        let screen = setup.backlights.of(Display::Flight, Lit::Screen);
+        screen.intensity().light()
+    };
+    assert_eq!(light(deck.setup()), 0.1);
+    let folder = Folder::new("setup-light");
+    KeptSetup::read_blocking(Some(&folder.0)).keep_blocking(deck.setup());
+    let kept = KeptSetup::read_blocking(Some(&folder.0));
+    assert_eq!((light(&kept.begins()), kept.is_lost()), (1.0, false));
 }
 
 /// With a number just beyond what the page takes, or an item that there is not, all is lost.

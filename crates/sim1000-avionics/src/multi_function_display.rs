@@ -20,7 +20,7 @@ use crate::plan_view::Columns;
 use crate::procedure_loading::LoadingPage;
 use crate::procedures::ProceduresWindow;
 use crate::radios::{ComRadio, NavRadio, Radios};
-use crate::setup::{DataBar, Units};
+use crate::setup::{DataBar, Intensity, Units};
 use crate::setup_page::SetupPage;
 use crate::softkeys::levels::Row;
 use crate::system_page::SystemPage;
@@ -43,6 +43,8 @@ pub type PageNames = [Option<&'static str>; MOST_PAGES];
 /// and has no page.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MultiFunctionDisplay {
+    /// How light it is.
+    pub intensity: Intensity,
     /// The radios for navigation, as on the flight display.
     pub navigation_radios: Radios<NavRadio>,
     /// The radios for talking, as on the flight display.
@@ -103,6 +105,7 @@ impl Default for MultiFunctionDisplay {
     fn default() -> Self {
         let DataBar(items) = DataBar::default();
         Self {
+            intensity: Intensity::FULL,
             navigation_radios: Radios::default(),
             com_radios: Radios::default(),
             engine: EngineStrip::default(),

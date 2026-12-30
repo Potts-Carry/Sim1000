@@ -3,8 +3,10 @@
 //! The final course of an approach by satellite: where the approach begins, and how its scale narrows to the
 //! runway, as in 02177-03b#fig-2-27 and #fig-2-28.
 //!
-//! Not here yet: a receiver that does not reach the published level, and that the scale differs with vectors
-//! to the final course, of which the guide does not say how.
+//! Not here yet: that the scale differs with vectors to the final course, of which the guide does not say how.
+
+mod glidepath;
+mod service;
 
 use core::time::Duration;
 
@@ -18,6 +20,10 @@ use super::localizer::Handover;
 use super::phases::{REACH, WIDE_NM};
 use super::{FlightPlan, Navigation};
 use crate::approach_radio;
+
+use service::Service;
+
+pub use glidepath::{Glidepath, Lies};
 
 /// The level at which satellites guide on an approach.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -41,7 +47,7 @@ pub enum Approach {
 impl Approach {
     /// The one with this guidance. None where it is not by satellite: such an approach has the phase and the
     /// scale near an airport, PFD-266.
-    pub(super) const fn of(guidance: ApproachGuidance) -> Option<Self> {
+    pub(crate) const fn of(guidance: ApproachGuidance) -> Option<Self> {
         Some(match guidance {
             ApproachGuidance::Lnav => Self::Lnav,
             ApproachGuidance::LnavPlusV => Self::LnavPlusV,
@@ -63,6 +69,12 @@ impl Approach {
             Self::LnavPlusV | Self::LnavVnav | Self::LpPlusV | Self::Lpv => true,
             Self::Lnav | Self::Visual | Self::Lp => false,
         }
+    }
+
+    /// It has a path down on the scale beside the altitude. That to a runway in sight is worked out here, and no
+    /// procedure prescribes it: PFD-301.
+    const fn has_glidepath(self) -> bool {
+        self.has_path_down() || matches!(self, Self::Visual)
     }
 
     /// The database has the width of its course.
@@ -198,6 +210,8 @@ struct LastPath {
     point: Option<PathPoint>,
     /// The threshold of the runway.
     threshold: Option<LatLon>,
+    /// How high above the sea that is, feet, where the database has the runway for it.
+    elevation_ft: Option<f64>,
     /// The frequency of the station by which it is flown, in kilohertz.
     station_khz: Option<u32>,
     /// When it could not tell the one or the other.
@@ -208,6 +222,7 @@ impl LastPath {
     const NONE: Self = Self {
         point: None,
         threshold: None,
+        elevation_ft: None,
         station_khz: None,
         failed: None,
     };
@@ -222,18 +237,20 @@ impl LastPath {
             .flatten()
             .filter(|point| point.half_width_ft > 0.0);
         let mut threshold = point.map(|point| point.threshold);
+        let mut elevation_ft = None;
         if let (None, Some(runway)) = (threshold, &loaded.runway) {
             let told = database.airport(&loaded.airport, &mut |airport| {
                 let mut ends = airport.runways.iter().flat_map(|runway| &runway.ends);
-                threshold = ends
-                    .find(|end| *end.ident == **runway)
-                    .map(|end| end.threshold);
+                let end = ends.find(|end| *end.ident == **runway);
+                threshold = end.map(|end| end.threshold);
+                elevation_ft = end.map(|end| end.elevation_ft);
             });
             is_told = is_told && told.is_ok();
         }
         Self {
             point,
             threshold,
+            elevation_ft,
             station_khz: station.ok().flatten().map(|(_, khz)| khz),
             failed: (!is_told).then_some(now),
         }
@@ -244,6 +261,7 @@ impl LastPath {
         Self {
             point: self.point.or(before.point),
             threshold: self.threshold.or(before.threshold),
+            elevation_ft: self.elevation_ft.or(before.elevation_ft),
             station_khz: self.station_khz.or(before.station_khz),
             ..self
         }
@@ -261,6 +279,8 @@ pub(super) struct OnApproach {
     begun: Option<LegId>,
     /// Whether its localizer has been the source on the leg to the final fix.
     pub(super) handover: Handover,
+    /// What the satellites still give for it.
+    service: Service,
 }
 
 impl OnApproach {
@@ -269,19 +289,25 @@ impl OnApproach {
         path: LastPath::NONE,
         begun: None,
         handover: Handover::Ahead,
+        service: Service::WHOLE,
     };
 
     /// A hand has activated a leg, on which it has to begin first.
     pub(super) fn begin_anew(&mut self) {
         self.begun = None;
         self.handover = Handover::Ahead;
+        self.service = Service::WHOLE;
     }
 
     /// The frequency of the station by which the approach `loaded` is flown, in kilohertz, where the database tells
     /// it. None while it has not been asked for this one.
     pub(super) fn station_khz(&self, loaded: &LoadedProcedure) -> Option<Option<u32>> {
-        let is_its_own = self.of == Some((loaded.airport, loaded.key));
-        is_its_own.then_some(self.path.station_khz)
+        self.path_of(loaded).map(|path| path.station_khz)
+    }
+
+    /// The last path of the approach `loaded`. That of another one stays until the database is asked for this.
+    fn path_of(&self, loaded: &LoadedProcedure) -> Option<&LastPath> {
+        (self.of == Some((loaded.airport, loaded.key))).then_some(&self.path)
     }
 }
 
@@ -300,17 +326,18 @@ impl FlightPlan {
         let path = loaded.map(|loaded| LastPath::ask(loaded, database, now));
         let path = path.map(|path| path.or(before.unwrap_or(LastPath::NONE)));
         self.approach.path = path.unwrap_or(LastPath::NONE);
+        if self.approach.of != of {
+            self.approach.service = Service::WHOLE;
+        }
         self.approach.of = of;
     }
 
-    /// The level of the approach in the plan, and its final course.
+    /// The level at which the approach in the plan is flown, and its final course.
     pub(super) fn final_course(&self) -> Option<(Approach, FinalCourse)> {
         let plan = self.navigation.plan();
         let loaded = plan.procedure(ProcedureKind::Approach)?;
-        let level = Approach::of(loaded.guidance)?;
-        // That of another one stays until the database is asked for this.
-        let is_its_own = self.approach.of == Some((loaded.airport, loaded.key));
-        let kept = is_its_own.then_some(&self.approach.path);
+        let level = self.approach.service.level(self.published()?);
+        let kept = self.approach.path_of(loaded);
         let point = kept.and_then(|kept| kept.point.as_ref());
         let point = point.filter(|_| level.has_course_width());
         let beam = point.map_or(Beam::WITHOUT_WIDTH, Beam::of);
@@ -339,6 +366,12 @@ impl FlightPlan {
     /// Keeps in mind whether the approach has begun.
     pub(super) fn begin_approach(&mut self, is_flown: bool) {
         self.approach.begun = self.leg_to_final_fix().filter(|_| is_flown);
+    }
+
+    /// Whether the name of its level is amber, and whether the bar of the course is there.
+    pub(super) const fn stands(&self) -> (bool, bool) {
+        let service = &self.approach.service;
+        (service.is_doubtful(), service.has_bar)
     }
 
     /// The leg to the final fix, while that is the one that is flown.

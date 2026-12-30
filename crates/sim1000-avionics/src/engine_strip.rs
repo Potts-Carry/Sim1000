@@ -38,6 +38,8 @@ use crate::user_points::UserPoints;
 use crate::utility::Utility;
 use crate::vertical_navigation::VerticalNavigation;
 
+mod copied;
+
 /// What a gallon of the fuel weighs. Basis: assumed; the usual figure for aviation gasoline.
 const POUNDS_IN_A_GALLON: f64 = 6.0;
 /// A value that is to be heeded is there for so long, and away for as long. Basis: assumed; the
@@ -152,6 +154,7 @@ impl Counted {
                 lacks: self
                     .plan
                     .lacks(now, readings, (self.instruments.source(), is_told)),
+                loss: self.plan.loss(),
                 north: self.setup.units.north,
             };
             system.follow([last, now], readings, flown);
@@ -186,48 +189,14 @@ impl Default for Counted {
 }
 
 impl Counted {
-    /// Makes it a copy of `source`, whose large parts are written where they lie.
-    pub(crate) fn copy_from(&mut self, source: &Self) {
-        let Self {
-            in_service,
-            fuel,
-            utility,
-            points,
-            recent,
-            setup,
-            plan,
-            vertical,
-            can_store,
-            crew,
-            faults,
-            instruments,
-            strip,
-            transponder,
-            height_unit,
-        } = source;
-        self.in_service = *in_service;
-        self.fuel = *fuel;
-        self.utility.clone_from(utility);
-        self.points.clone_from(points);
-        self.recent = *recent;
-        self.setup = *setup;
-        self.plan.clone_from(plan);
-        self.vertical = *vertical;
-        self.can_store = *can_store;
-        self.crew = *crew;
-        self.faults = *faults;
-        self.instruments = *instruments;
-        self.strip = *strip;
-        self.transponder = *transponder;
-        self.height_unit = *height_unit;
-    }
-
     /// Goes on along the plan, with the scale that the crew has chosen.
     pub(crate) fn fly(&mut self, now: Time, readings: &Readings<'_>, database: &dyn NavDb) {
         self.refer_to_the_sea(now);
         let altitude = self.altitude_above_sea(now, readings);
         let by = (database, self.setup.scale);
         self.plan.follow(now, readings, altitude, by);
+        let has_read = self.utility.messages().system.has_read(self.plan.loss());
+        self.plan.follow_service(now, readings, has_read);
     }
 
     /// Takes the engine strip on to what the units say at `now`, after the hands and once a step, however many

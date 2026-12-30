@@ -78,6 +78,7 @@ impl FlightUnit {
                 self.plan.leave();
                 self.key.close();
                 self.nearest.close();
+                self.backlight.close();
                 self.alerts.press(counted.utility.messages_mut());
             }
             speed_references::KEY => {
@@ -85,6 +86,7 @@ impl FlightUnit {
                 self.plan.leave();
                 self.key.close();
                 self.nearest.close();
+                self.backlight.close();
                 self.references.press();
             }
             _ => {}

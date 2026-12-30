@@ -78,7 +78,13 @@ impl FlightData {
         let (is_done, done) = channel::<()>();
         let thread = std::thread::Builder::new().name("flight data".to_owned());
         let started = thread.spawn(move || {
-            go_on_blocking(from, write_blocking);
+            let lost = go_on_blocking(&from, write_blocking);
+            if lost > 0 {
+                error!(
+                    lines = lost,
+                    "what waited for the card is lost with the line that it did not take"
+                );
+            }
             drop(is_done);
         });
         let writer = match started {
@@ -148,16 +154,17 @@ impl Drop for FlightData {
     }
 }
 
-/// Until nothing more comes, or a line cannot be written.
+/// Until nothing more comes, or a line cannot be written. So many are lost then: that one, and those that wait.
 fn go_on_blocking(
-    from: Receiver<LoggedLine>,
+    from: &Receiver<LoggedLine>,
     mut write_blocking: impl FnMut(&LoggedLine) -> io::Result<()>,
-) {
+) -> usize {
     for line in from {
         if write_blocking(&line).is_err() {
-            return;
+            return from.try_iter().count().saturating_add(1);
         }
     }
+    0
 }
 
 #[cfg(test)]

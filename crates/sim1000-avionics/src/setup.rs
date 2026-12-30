@@ -9,6 +9,7 @@
 //! Not here yet: the grids among the formats of a position, and everything on the second page.
 
 mod arrival;
+mod backlight;
 mod data_bar;
 pub(crate) mod limits;
 mod near_airports;
@@ -19,6 +20,7 @@ mod time;
 mod transition;
 
 pub use arrival::ArrivalAlert;
+pub use backlight::{Backlight, Backlights, Intensity, Lit};
 pub use data_bar::DataBar;
 pub use near_airports::NearAirports;
 pub use north::North;
@@ -116,4 +118,8 @@ pub struct Setup {
     /// so it is not written down.
     #[serde(skip)]
     pub qfe: Qfe,
+    /// How light the displays and their keys are. A screen that was turned down for the night does not begin the next
+    /// day like that, so it is not written down either.
+    #[serde(skip)]
+    pub backlights: Backlights,
 }

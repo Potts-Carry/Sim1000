@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! What the units of the aircraft that is flown say to the deck.
 
-use avionics_base::readings::Radio;
+use avionics_base::readings::{Fact, Radio};
 
 use super::*;
 
@@ -10,6 +10,10 @@ pub(super) fn is<T: Quantity>(value: Option<f64>, from: f64, to: f64) -> Reading
     value.map_or(Reading::no_data(), |value| {
         Reading::measured(value, Range::new(from, to).unwrap())
     })
+}
+
+fn told<T: Fact>(fact: Option<T>) -> Reading<T> {
+    fact.map_or_else(Reading::no_data, Reading::told)
 }
 
 /// What the units of the aircraft say.
@@ -23,6 +27,12 @@ pub(super) struct Says {
     pub(super) east_deg: Option<f64>,
     pub(super) mach: Option<f64>,
     pub(super) altitude_ft: Option<f64>,
+    /// Of the air outside.
+    pub(super) celsius: Option<f64>,
+    /// Above the sea by satellite, and whether that is corrected. None: the receiver does not tell it.
+    pub(super) height_ft: Option<f64>,
+    pub(super) is_corrected: Option<bool>,
+    pub(super) is_vouched_for: Option<bool>,
     /// Nose up, with the wings level.
     pub(super) pitch_deg: Option<f64>,
     /// Gallons an hour.
@@ -48,6 +58,10 @@ pub(super) const FLIES: Says = Says {
     east_deg: None,
     mach: None,
     altitude_ft: None,
+    celsius: Some(15.0),
+    height_ft: None,
+    is_corrected: None,
+    is_vouched_for: None,
     pitch_deg: None,
     fuel_flow: None,
     utc_s: None,
@@ -67,6 +81,9 @@ impl Says {
         let position = Position {
             latitude: is(at.map(|at| at.lat_deg), -90.0, 90.0),
             longitude: is(at.map(|at| at.lon_deg), -180.0, 180.0),
+            height_above_sea: is(self.height_ft, -2_000.0, 60_000.0),
+            is_corrected: told(self.is_corrected),
+            is_vouched_for: told(self.is_vouched_for),
             ..Position::default()
         };
         let track = Track {
@@ -85,7 +102,7 @@ impl Says {
         let air = AirData {
             mach: is(self.mach, 0.0, 1.0),
             pressure_altitude: is(self.altitude_ft, -1_000.0, 50_000.0),
-            outside_temperature: is(Some(15.0), -80.0, 80.0),
+            outside_temperature: is(self.celsius, -80.0, 80.0),
             ..AirData::default()
         };
         let field = FieldThere {

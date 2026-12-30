@@ -7,6 +7,7 @@ mod alerts;
 mod altitude;
 mod attitude;
 mod autopilot;
+mod backlight_menu;
 mod bug;
 mod compass;
 mod corner;
@@ -151,7 +152,7 @@ impl FlightFace {
             let draw = |canvas: &mut Canvas<'_>| engine_strip::draw(canvas, strip);
             scenes.push(instrument(&mut self.buffers, field, draw)?);
         }
-        Ok(frame(scenes))
+        Ok(frame(scenes, shown.settings.intensity))
     }
 }
 
@@ -187,6 +188,7 @@ fn lower_right(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
         Some(Window::References(window)) => references::draw(canvas, shown, window),
         Some(Window::Plan(plan)) => plan_window::draw(canvas, plan, shown.units),
         Some(Window::Direct(window)) => direct_to::draw(canvas, window, shown.units),
+        Some(Window::Backlight(menu)) => backlight_menu::draw(canvas, menu),
         Some(Window::Procedures(window)) => procedures::draw(canvas, window),
         Some(Window::Loading(page)) => loading_window::draw(canvas, page),
         Some(Window::Nearest(window)) => nearest_airports::draw(canvas, window, shown.units.north),

@@ -45,6 +45,10 @@ impl FlightUnit {
             self.taken = self.nearest.work(act, given.database);
             return;
         }
+        if self.backlight.is_open() && act != Act::FlightPlan {
+            self.backlight.work(act, &mut counted.setup.backlights);
+            return;
+        }
         // What the other display has done before in this step is no news to what is begun only now.
         self.plan.keep_up(&counted.plan);
         match act {
@@ -114,12 +118,13 @@ impl FlightUnit {
     }
 
     /// Whether one of them is open.
-    const fn has_window(&self) -> bool {
+    pub(super) const fn has_window(&self) -> bool {
         self.alerts.is_open()
             || self.references.is_open()
             || self.plan.has_cursor()
             || self.key.is_open()
             || self.nearest.is_open()
+            || self.backlight.is_open()
     }
 
     /// Closes whichever window of the lower right corner is open.
@@ -129,6 +134,7 @@ impl FlightUnit {
         self.plan.leave();
         self.key.close();
         self.nearest.close();
+        self.backlight.close();
     }
 
     /// The frequency that the crew has just taken over from a window, once.

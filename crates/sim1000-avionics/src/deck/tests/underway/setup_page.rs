@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::multi_function_display::MultiFunctionDisplay;
-use crate::setup::{PositionFormat, Setup, Storage, TemperatureUnit};
+use crate::setup::{Backlight, Intensity, Lit, PositionFormat, Setup, Storage, TemperatureUnit};
 use crate::setup_page::{Field, Part, SetupPage};
 use crate::softkeys::levels::Look;
 
@@ -189,9 +189,15 @@ fn the_defaults_of_the_page_leave_what_is_set_on_another_one() {
         storage,
         ..fahrenheit()
     });
+    // The light of the displays is set in the menu of the other one.
+    let dimmed = Backlight::Manual(Intensity::LEAST);
+    let backlights = &mut flight.deck.counted.setup.backlights;
+    backlights.set(Display::Flight, Lit::Screen, dimmed);
+    let backlights = *backlights;
     flight.set_up(&[Act::Softkey(DEFAULTS), Act::Enter]);
     let expected = Setup {
         storage,
+        backlights,
         ..Setup::default()
     };
     assert_eq!(*flight.deck.setup(), expected);

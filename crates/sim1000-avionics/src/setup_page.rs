@@ -235,6 +235,7 @@ impl Work {
                 *setup = Setup {
                     qfe: setup.qfe,
                     storage: setup.storage,
+                    backlights: setup.backlights,
                     ..Setup::default()
                 };
                 if let Some((field, _)) = &mut self.cursor {

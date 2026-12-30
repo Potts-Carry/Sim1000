@@ -24,6 +24,7 @@ use crate::pages::{Group, Title};
 use crate::plan_list::PlanList;
 use crate::plan_view::PlanView;
 use crate::plan_work::{ACTIVE_PLAN, PlanWork};
+use crate::setup::Intensity;
 use crate::setup_page::{self, Moment, Part};
 use crate::softkeys::Display;
 use crate::softkeys::levels::Levels;
@@ -314,6 +315,11 @@ impl MultiFunctionUnit {
             self.open(self.first(Group::Map)?, now)?;
         }
         Ok(())
+    }
+
+    /// Shows it so light.
+    pub(crate) const fn light(&mut self, intensity: Intensity) {
+        self.shown.intensity = intensity;
     }
 
     /// Shows what the radios are tuned to.

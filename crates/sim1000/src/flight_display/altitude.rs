@@ -10,6 +10,7 @@ use avionics_scales::rolling::Counter;
 use glass_instruments::{Outer, plate};
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::flight_display::{FlightDisplay, HeightUnit, Marker};
+use sim1000_avionics::flight_plan::Glidepath;
 use sim1000_avionics::glideslope::Glideslope;
 use sim1000_avionics::minimum_altitude::MinimumAltitude;
 use sim1000_avionics::scales::Scale;
@@ -21,6 +22,7 @@ use super::tape::{self, HEIGHT, Pointer, TOP, Tape, room_for_a_sign};
 use crate::FaceError;
 use crate::colours::{self, BOX, CYAN, FIGURES, NAME, RIM, WHITE};
 
+mod glidepath;
 mod glideslope;
 mod low;
 mod marker;
@@ -76,8 +78,9 @@ pub(super) struct Shown {
     setting: Option<(AltimeterSetting, bool)>,
     selected: Option<SelectedAltitude>,
     glideslope: Option<Glideslope>,
-    /// How far the path of the plan lies above the aircraft. The scale has room for one thing. Basis of who goes
-    /// first: assumed.
+    glidepath: Option<Glidepath>,
+    /// How far the path of the plan lies above the aircraft. The scale has room for one thing that guides, and what
+    /// leads down on an approach goes first. Basis: assumed.
     path_down: Option<f64>,
     minimum: Option<MinimumAltitude>,
 }
@@ -86,7 +89,10 @@ impl Shown {
     pub(super) fn of(display: &FlightDisplay) -> Self {
         let stays = !display.is_unusual;
         let path = display.navigation.way_down.and_then(|path| path.line);
-        let path = path.filter(|_| stays && display.glideslope.is_none());
+        let glidepath = display.navigation.glidepath;
+        let is_free =
+            display.glideslope.is_none() && matches!(glidepath, None | Some(Glidepath::Preview(_)));
+        let path = path.filter(|_| stays && is_free);
         Self {
             altitude: display.altitude,
             unit: display.height_unit,
@@ -98,6 +104,7 @@ impl Shown {
             setting: stays.then_some((display.altimeter, display.settings.is_altimeter_dark)),
             selected: stays.then_some(display.selected_altitude),
             glideslope: display.glideslope.filter(|_| stays),
+            glidepath: glidepath.filter(|_| stays),
             path_down: path.map(|line| line.above),
             minimum: display.settings.minimum.filter(|_| stays),
         }
@@ -215,6 +222,9 @@ fn beside(canvas: &mut Canvas<'_>, shown: &Shown) {
     }
     if let Some(above) = shown.path_down {
         path_down::draw(canvas, above);
+    }
+    if let Some(glidepath) = shown.glidepath {
+        glidepath::draw(canvas, glidepath, shown.path_down.is_some());
     }
     if let Some(minimum) = shown.minimum {
         minimum::boxed(canvas, minimum);

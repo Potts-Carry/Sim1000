@@ -15,6 +15,7 @@ use avionics_base::readings::{
 use crate::alerts_window::AlertsWindow;
 use crate::attitude_notice::AttitudeNotice;
 use crate::autopilot::Autopilot;
+use crate::backlight_menu::BacklightMenu;
 use crate::bearings::Pointer;
 use crate::crew_window::CrewWindow;
 use crate::dead_reckoning::Placed;
@@ -32,7 +33,7 @@ use crate::procedure_loading::LoadingPage;
 use crate::procedures::ProceduresWindow;
 use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::selected_altitude::SelectedAltitude;
-use crate::setup::{QfeMode, TimeFormat, Units};
+use crate::setup::{Intensity, QfeMode, TimeFormat, Units};
 use crate::softkeys::levels::Row;
 use crate::speed_references::{Reference, ReferencesWindow, SPEEDS};
 use crate::temperatures::Temperatures;
@@ -65,7 +66,7 @@ pub enum Marker {
 }
 
 /// What the crew sets in the window of the references, apart from the timer, what the altimeter says of its own
-/// setting, and whether the crew wants the other unit too.
+/// setting, whether the crew wants the other unit too, and how light it has the display.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Settings {
     /// The speeds that it refers to, as `speed_references::OF_THE_172S` lists them.
@@ -80,6 +81,8 @@ pub struct Settings {
     pub qfe: Option<QfeMode>,
     /// Whether the altitude and the selected one are shown in the other unit too.
     pub has_other_unit: bool,
+    /// How light this display is.
+    pub intensity: Intensity,
 }
 
 /// The air outside, and how the aircraft goes through it.
@@ -128,6 +131,8 @@ pub enum Window {
     Plan(PlanList<PLAN_LINES>),
     /// The waypoint that the crew chooses to fly to direct.
     Direct(DirectWindow),
+    /// How light the displays are.
+    Backlight(BacklightMenu),
     /// What can be done with procedures.
     Procedures(ProceduresWindow),
     /// That on which a departure, an arrival or an approach is chosen.

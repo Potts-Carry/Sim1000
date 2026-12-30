@@ -11,7 +11,7 @@ use avionics_base::readings::{
 };
 use avionics_base::time::Time;
 
-use super::{About, Bar, Lacks, Localizer, SystemMessages};
+use super::{About, Bar, Lacks, Localizer, Loss, SystemMessages};
 use crate::arrival::Nearness;
 use crate::engine_strip::is_silent as interface_is_silent;
 use crate::integrity;
@@ -96,6 +96,8 @@ pub(crate) struct Flown {
     pub(crate) bar: Option<Bar>,
     /// What the approach in the plan lacks.
     pub(crate) lacks: Option<Lacks>,
+    /// What the crew has to do as satellites do not give what it needs any more.
+    pub(crate) loss: Option<Loss>,
     /// From which north the directions count.
     pub(crate) north: North,
 }
@@ -270,6 +272,7 @@ impl<'a> Heard<'a> {
             About::AltitudeOutOfReach => self.flown.is_out_of_reach,
             About::NoWayDown(bar) => self.flown.bar == Some(bar),
             About::Approach(lacks) => self.flown.lacks == Some(lacks),
+            About::Lost(loss) => self.flown.loss == Some(loss),
             About::Arrival => matches!(self.flown.arrival, Nearness::Reached(_)),
         }
     }
@@ -309,7 +312,8 @@ impl SystemMessages {
         for (about, (held, notice)) in About::ALL.into_iter().zip(entries) {
             let after = match about {
                 About::KeyStuck(_) => TALKS,
-                About::SteepTurn | About::Arrival => Duration::ZERO,
+                // What was lost has been so for a while already.
+                About::SteepTurn | About::Arrival | About::Lost(_) => Duration::ZERO,
                 _ => SETTLED,
             };
             // A position that is lost for a while is no reason to say again that the end is reached.
@@ -320,6 +324,10 @@ impl SystemMessages {
             let had_come = has_held(*held);
             *held = holds.then(|| held.map_or(Duration::ZERO, |held| held.saturating_add(passed)));
             let has_come = !had_come && has_held(*held);
+            // It says that the altimeter leads down, and nobody is to read that where it does not. Basis: assumed,
+            // PRC-124.
+            let is_void = about == About::Lost(Loss::Advisory) && !holds;
+            *notice = notice.filter(|notice| !is_void || *notice != Notice::Waits);
             *notice = super::after(*notice, [holds, has_come], about.stays());
             let (which, named) = match about {
                 About::CheckCourse(Which::First) => (Which::First, &mut *first),

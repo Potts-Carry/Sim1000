@@ -104,7 +104,7 @@ fn switch(canvas: &mut Canvas<'_>, y: f32, is_on: bool, is_here: bool) {
 }
 
 /// The two arrows with their feet here. That to the side to which the choice can be turned is green.
-fn arrows(
+pub(super) fn arrows(
     canvas: &mut Canvas<'_>,
     y: f32,
     [left, right]: [f32; 2],

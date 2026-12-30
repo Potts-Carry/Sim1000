@@ -4,6 +4,7 @@
 
 use sim_glass::{Canvas, CanvasBuffers, Keep, LayerId, Rect, SceneSlot, Sheet, UnitFrame};
 use sim1000_avionics::radios::{ComRadio, NavRadio, Radios};
+use sim1000_avionics::setup::Intensity;
 use sim1000_avionics::softkeys::levels::Row;
 
 use crate::colours::{BLACK, LOST};
@@ -48,8 +49,8 @@ pub(crate) fn edges(
     ])
 }
 
-/// The picture of these scenes, each of which covers the screen, the lowest first.
-pub(crate) fn frame(scenes: impl IntoIterator<Item = Vec<u8>>) -> UnitFrame {
+/// The picture of these scenes, each of which covers the screen, the lowest first, on a screen with this light.
+pub(crate) fn frame(scenes: impl IntoIterator<Item = Vec<u8>>, intensity: Intensity) -> UnitFrame {
     let slot = |scene| SceneSlot {
         rect: SCREEN,
         scene,
@@ -61,7 +62,7 @@ pub(crate) fn frame(scenes: impl IntoIterator<Item = Vec<u8>>) -> UnitFrame {
     };
     UnitFrame {
         size: SIZE,
-        brightness: 1.0,
+        brightness: intensity.light(),
         sheets: [sheet, Sheet::default()],
     }
 }

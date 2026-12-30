@@ -13,7 +13,7 @@ use avionics_plan::Here;
 use crate::arrival::Arrival;
 use crate::dead_reckoning::Placed;
 use crate::flight_plan::reckoned::Whereabouts;
-use crate::flight_plan::{FlightPlan, Navigation};
+use crate::flight_plan::{FlightPlan, Glidepath, Navigation};
 use crate::integrity::Integrity;
 use crate::setup::North;
 use crate::turn_ahead::Announced;
@@ -67,6 +67,8 @@ pub struct NavigationStatus {
     pub announced: Option<Announced>,
     /// The way down to the altitudes of the plan, from a minute before it begins.
     pub way_down: Option<VerticalPath>,
+    /// The path down of an approach by satellite, where there is a scale for it.
+    pub glidepath: Option<Glidepath>,
     /// It begins within a minute. That stands in the place of the way to the end of the leg.
     pub begins_descent: bool,
     /// The way to its end.

@@ -15,6 +15,7 @@ use avionics_base::time::Time;
 use crate::alerts_window::{self, Alerts};
 use crate::attitude_notice;
 use crate::autopilot::AutopilotKey;
+use crate::backlight_menu;
 use crate::bearings;
 use crate::crew_window::{self, Scroll};
 use crate::dead_reckoning::Placed;
@@ -30,6 +31,7 @@ use crate::navigation_status::NavigationStatus;
 use crate::nearest_window::NearestAirports;
 use crate::plan_list::PlanList;
 use crate::plan_work::PlanWork;
+use crate::setup::Intensity;
 use crate::softkeys::levels::Levels;
 use crate::softkeys::{Display, NORMAL, REVERSION, SoftkeysError};
 use crate::speed_references::References;
@@ -127,6 +129,8 @@ pub struct FlightUnit {
     /// What the keys for a direct course and for procedures have opened.
     key: KeyWork,
     nearest: NearestAirports,
+    /// The menu of the display itself.
+    backlight: backlight_menu::Work,
     /// The frequency that the crew takes over from a window.
     taken: Option<u32>,
     references: References,
@@ -145,6 +149,7 @@ impl FlightUnit {
             plan: PlanWork::default(),
             key: KeyWork::default(),
             nearest: NearestAirports::default(),
+            backlight: backlight_menu::Work::default(),
             taken: None,
             references: References::default(),
             transponder: Panel::default(),
@@ -232,7 +237,9 @@ impl FlightUnit {
             Act::Enter | Act::Clear | Act::FlightPlan | Act::DirectTo | Act::Procedures => {
                 self.work_window(act, given, counted);
             }
-            Act::Menu if self.key.is_open() => self.work_window(act, given, counted),
+            Act::Menu if self.key.is_open() || self.backlight.is_open() => {
+                self.work_window(act, given, counted);
+            }
             Act::Menu => step.menus = step.menus.and(self.open_menu(counted)),
             // There is no window yet in which this would do anything.
             Act::ClearReleased => {}
@@ -277,7 +284,9 @@ impl FlightUnit {
         let messages = self.alerts.window(messages, north, east.valid());
         let references = self.references.window(&counted.instruments);
         let references = references.map(Window::References);
-        self.shown.window = references.or(messages.map(Window::Alerts));
+        let menu = self.backlight.window(&counted.setup.backlights);
+        let menu = menu.map(Window::Backlight);
+        self.shown.window = references.or(messages.map(Window::Alerts)).or(menu);
         self.shown.engine = step.is_in_reversion.then(|| *counted.strip.shown());
         self.shown.units = counted.setup.units;
         self.shown.clocks.timer = counted.utility.timer();
@@ -288,8 +297,13 @@ impl FlightUnit {
         Ok(step.menus?)
     }
 
-    /// Opens the menu of the window that is open.
+    /// Opens the menu of the window that is open, or that of the display if none is. Basis of the first: assumed,
+    /// requirement SYS-464.
     fn open_menu(&mut self, counted: &Counted) -> Result<(), MenusError> {
+        if !self.has_window() && !self.shown.is_unusual {
+            self.transponder.release_knob();
+            self.backlight.open();
+        }
         self.references.open_menu();
         self.plan
             .open_menu(counted.plan.navigation(), counted.can_store)
@@ -327,6 +341,8 @@ impl FlightUnit {
             ..NavigationStatus::of(&counted.plan, &ground, north)
         };
         if counted.instruments.source() == Source::Satellites {
+            let altitude = counted.altitude_above_sea(now, readings);
+            self.shown.navigation.glidepath = counted.plan.glidepath(now, readings, altitude);
             let course = counted.plan.course_from(&ground, north);
             let nothing = || Placed::Measured(Course::without_a_leg());
             self.shown.course = course.unwrap_or_else(nothing);
@@ -336,6 +352,11 @@ impl FlightUnit {
     /// Sets the unit for altitude and vertical speed on this display.
     pub(crate) const fn set_height_unit(&mut self, unit: HeightUnit) {
         self.shown.height_unit = unit;
+    }
+
+    /// Shows it so light.
+    pub(crate) const fn light(&mut self, intensity: Intensity) {
+        self.shown.settings.intensity = intensity;
     }
 
     /// Shows what the radios are tuned to.

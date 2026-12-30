@@ -5,7 +5,7 @@
 use sim1000_avionics::messages::Came;
 use sim1000_avionics::radios::Which;
 use sim1000_avionics::setup::North;
-use sim1000_avionics::system_messages::{About, Bar, Lacks, SystemMessage};
+use sim1000_avionics::system_messages::{About, Bar, Lacks, Loss, SystemMessage};
 
 use crate::direction;
 
@@ -65,6 +65,11 @@ fn system(message: &SystemMessage, north: North) -> [String; 2] {
                 Bar::Leg => "Unsupported leg type in flight plan.",
             };
             ["VNV UNAVAILABLE", why]
+        }
+        About::Lost(Loss::Abort) => ["ABORT APR", "Loss of GPS navigation. Abort approach."],
+        About::Lost(Loss::Downgrade) => ["APR DWNGRADE", "Approach downgraded."],
+        About::Lost(Loss::Advisory) => {
+            ["APR ADVISORY", "SBAS VNAV not available. Using Baro VNAV."]
         }
         About::Approach(Lacks::Activation) => ["APR INACTV", "Approach is not active."],
         About::Approach(Lacks::Frequency) => {

@@ -12,6 +12,8 @@ use super::{DeckError, Given, Hand, Lent, Running};
 use crate::engine_strip::Counted;
 use crate::multi_function_unit::MultiFunctionUnit;
 use crate::reversion::Mode;
+use crate::setup::Lit;
+use crate::softkeys::Display;
 use crate::tuning::Tuning;
 use crate::unit::{FlightStep, FlightUnit};
 
@@ -75,12 +77,13 @@ impl Second {
             // The key that is held is let go behind the instruments, where nobody hears of it.
             self.pages.let_go();
             let unit = self.flight.get_or_insert_with(|| FlightUnit::new(now));
-            InStep::flight(unit, now, counted, mode)
+            InStep::flight(unit, now, counted, (Display::MultiFunction, mode))
         } else {
             self.flight = None;
             let went = self.pages.begin_step(now);
             InStep {
                 unit: Unit::Pages(&mut self.pages, went),
+                which: Display::MultiFunction,
                 has_turned: mode.has_turned,
             }
         }
@@ -90,6 +93,8 @@ impl Second {
 /// The unit of a display between the beginning and the end of a step.
 pub(super) struct InStep<'a> {
     unit: Unit<'a>,
+    /// The display that it is.
+    which: Display,
     /// The display shows something else than in the step before. Nobody has seen that yet, so no hand is meant for it.
     has_turned: bool,
 }
@@ -105,11 +110,12 @@ impl<'a> InStep<'a> {
         unit: &'a mut FlightUnit,
         now: Time,
         counted: &mut Counted,
-        mode: Mode,
+        (which, mode): (Display, Mode),
     ) -> Self {
         let step = unit.begin_step(now, counted, mode.is_on);
         Self {
             unit: Unit::Flight(unit, step),
+            which,
             has_turned: mode.has_turned,
         }
     }
@@ -153,11 +159,15 @@ impl<'a> InStep<'a> {
         lent: Lent<'_>,
     ) -> Result<(), DeckError> {
         let Given { now, readings, .. } = given;
+        // After the hands of both displays.
+        let lights = &counted.setup.backlights;
+        let intensity = lights.of(self.which, Lit::Screen).intensity();
         match self.unit {
             Unit::Flight(unit, step) => {
                 let went = unit.finish_step(now, readings, counted, step);
                 unit.show_plan(given, counted);
                 unit.tune(tuning);
+                unit.light(intensity);
                 went
             }
             Unit::Pages(unit, went) => {
@@ -166,6 +176,7 @@ impl<'a> InStep<'a> {
                 let went = unit.finish_step(now, readings, counted, went);
                 unit.show_plan(given, counted);
                 unit.tune(tuning);
+                unit.light(intensity);
                 went
             }
         }

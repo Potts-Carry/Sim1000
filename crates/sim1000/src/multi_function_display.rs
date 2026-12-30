@@ -86,7 +86,7 @@ impl MultiFunctionFace {
             _ => [page(buffers, shown)?, windows(buffers, shown)?],
         };
         let over = over.into_iter().flatten();
-        Ok(frame(edges.into_iter().chain(over)))
+        Ok(frame(edges.into_iter().chain(over), shown.intensity))
     }
 }
 
