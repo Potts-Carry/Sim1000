@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! Synthetic Vision Technology (SVT) background renderer: perspective terrain, grid, horizon
+//! heading ticks/labels, pathway boxes, flight path marker, airport signs, and extreme-pitch bars.
+
+use avionics_base::earth::wrap_180;
+use sim_glass::{Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
+use sim1000_avionics::flight_display::svt::{AirportCue, SvtView};
+
+use super::attitude::{down, steep_held};
+use super::{NOSE, airspeed, altitude};
+use crate::colours::{BLACK, GREEN, MAGENTA, SKY, SKY_LOW, WHITE};
+use crate::screen::SCREEN;
+
+/// Farther from [`NOSE`] than any corner of the screen.
+const FAR: f32 = 800.0;
+/// Pixels per degree horizontally (`460 px / 29 deg`, placing +35.5 deg at 1023 px per SVT-002).
+const PX_PER_DEG: f32 = 460.0 / 29.0;
+/// Reversionary left field-of-view limit in degrees (`SVT-003`).
+const REV_LEFT_DEG: f32 = 21.5;
+/// Topographic distance-shaded terrain bands below the horizon (`SVT-004`).
+const TERRAIN_BANDS: [(f32, Rgba8); 4] = [
+    (0.0, Rgba8::rgb(122, 104, 72)),
+    (2.5, Rgba8::rgb(104, 92, 52)),
+    (7.0, Rgba8::rgb(74, 86, 42)),
+    (16.0, Rgba8::rgb(46, 68, 32)),
+];
+/// Subtle perspective grid line colour on terrain (`SVT-007`).
+const GRID_LINE: Rgba8 = Rgba8::rgba(22, 30, 18, 96);
+/// Half-width and half-height of enroute pathway boxes, feet (`SVT-024`).
+const PATH_HALF_W_FT: f64 = 350.0;
+const PATH_HALF_H_FT: f64 = 100.0;
+const FT_PER_NM: f64 = 6_076.115;
+/// Extreme pitch sky/ground edge bar height (`SVT-069`, `SVT-070`).
+const EDGE_BAR_H: f32 = 10.0;
+const EDGE_BROWN: Rgba8 = Rgba8::rgb(120, 74, 24);
+const EDGE_BLUE: Rgba8 = Rgba8::rgb(28, 86, 232);
+const HDG_TEXT: Text = Text::new(FaceId::Bold, 11.0, WHITE);
+const APT_TEXT: Text = Text::new(FaceId::Bold, 10.0, WHITE);
+const SIGN_BG: Rgba8 = Rgba8::rgb(12, 16, 20);
+const RIM: (f32, Rgba8) = (1.3, BLACK);
+
+/// Whether a screen x coordinate overlaps the airspeed or altitude tape (`SVT-019`, `SVT-023`).
+pub(super) fn overlaps_tape(x: f32, half_w: f32) -> bool {
+    let air = airspeed::FIELD;
+    let alt = altitude::FIELD;
+    let hits = |r: Rect| x + half_w >= r.x && x - half_w <= r.right();
+    hits(air) || hits(alt)
+}
+
+/// Draws the perspective SVT background inside the rotated horizon frame (`LayerId::Background`).
+pub(super) fn draw_backdrop(canvas: &mut Canvas<'_>, pitch: f32, turned: f32) {
+    let line = down(pitch).clamp(-FAR, FAR);
+    let band = |top: f32, foot: f32| Rect::new(-FAR, top, 2.0 * FAR, (foot - top).max(0.0));
+    let [_, _, _, (_, deepest_col)] = TERRAIN_BANDS;
+    if let Some(edge) = steep_held(line, turned) {
+        let is_pitch_up = edge > 0.0;
+        canvas.fill(band(-FAR, edge), if is_pitch_up { SKY } else { SKY_LOW });
+        canvas.fill(band(edge, FAR), deepest_col);
+        return;
+    }
+    canvas.shade(band(-FAR, line), SKY, SKY_LOW);
+    // Distance-shaded topographic bands from horizon downward.
+    for [(a_deg, a_col), (b_deg, b_col)] in TERRAIN_BANDS.array_windows() {
+        let top = down(pitch + a_deg).clamp(line, FAR);
+        let foot = down(pitch + b_deg).clamp(line, FAR);
+        if foot > top {
+            canvas.shade(band(top, foot), *a_col, *b_col);
+        }
+    }
+    let deepest = down(pitch + 16.0).clamp(line, FAR);
+    canvas.fill(band(deepest, FAR), deepest_col);
+    draw_terrain_grid(canvas, pitch, line);
+    // Crisp white zero-pitch line across the whole display (SVT-015).
+    canvas.line(pt(-FAR, line), pt(FAR, line), 2.0, WHITE);
+}
+
+/// Draws perspective north-south and east-west grid lines receding to the horizon (`SVT-007`).
+fn draw_terrain_grid(canvas: &mut Canvas<'_>, pitch: f32, line: f32) {
+    for k in -10_i32..=10 {
+        let fan_x = k as f32 * 95.0;
+        canvas.line(pt(0.0, line), pt(fan_x, FAR), 1.0, GRID_LINE);
+    }
+    for deg in [1.0_f32, 2.2, 4.0, 6.5, 10.0, 15.0, 22.0, 32.0] {
+        let y = down(pitch + deg);
+        if y > line + 2.0 && y < FAR {
+            canvas.line(pt(-FAR, y), pt(FAR, y), 1.0, GRID_LINE);
+        }
+    }
+}
+
+/// Draws overlays that sit on the synthetic view behind the PFD attitude/tape instruments.
+pub(super) fn draw_overlays(canvas: &mut Canvas<'_>, svt: &SvtView, pitch: f32, bank: f32) {
+    let fov_left = if svt.is_reversion {
+        NOSE.x - REV_LEFT_DEG * PX_PER_DEG
+    } else {
+        0.0
+    };
+    let fov_rect = Rect::new(fov_left, 0.0, SCREEN.w - fov_left, SCREEN.h);
+    let turned = -bank.to_radians();
+    canvas.clipped(fov_rect, |canvas| {
+        canvas.layer(LayerId::Background);
+        draw_extreme_bars(canvas, pitch, turned);
+        // Pathway boxes and horizon heading ticks rotate with the horizon so they tilt with the
+        // Earth and avoid `tan(bank)` divergence near ±90° bank.
+        canvas.placed(NOSE, turned, |canvas| {
+            if svt.shows_pathways() {
+                draw_pathways(canvas, svt, pitch);
+            }
+            if svt.shows_heading_labels()
+                && let Some(hdg) = svt.heading_deg
+            {
+                draw_horizon_heading(canvas, hdg, pitch, turned);
+            }
+        });
+        if svt.shows_airport_sign()
+            && let Some(cue) = svt.airport_cue
+            && let Some(hdg) = svt.heading_deg
+        {
+            draw_airport_sign(canvas, cue, hdg, svt.alt_ft, pitch);
+        }
+        if svt.shows_flight_path_marker() {
+            draw_flight_path_marker(canvas, svt, pitch);
+        }
+    });
+}
+
+/// Brown earth bar or blue sky bar at the display edge during extreme pitch (`SVT-069`/`070`).
+fn draw_extreme_bars(canvas: &mut Canvas<'_>, pitch: f32, turned: f32) {
+    let line = down(pitch).clamp(-FAR, FAR);
+    let Some(edge) = steep_held(line, turned) else {
+        return;
+    };
+    if edge > 0.0 {
+        canvas.fill(
+            Rect::new(0.0, SCREEN.h - EDGE_BAR_H, SCREEN.w, EDGE_BAR_H),
+            EDGE_BROWN,
+        );
+    } else {
+        canvas.fill(Rect::new(0.0, 0.0, SCREEN.w, EDGE_BAR_H), EDGE_BLUE);
+    }
+}
+
+/// Draws horizon heading ticks every 10° and figures every 30° inside the rotated horizon frame,
+/// masking labels and ticks clear of the screen-space airspeed and altitude tapes (`SVT-022`/`023`).
+fn draw_horizon_heading(canvas: &mut Canvas<'_>, heading_deg: f64, pitch: f32, turned: f32) {
+    let line = down(pitch);
+    let (sin, cos) = turned.sin_cos();
+    let horizon_screen_y = NOSE.y + line;
+    if !(20.0..=SCREEN.h - 60.0).contains(&horizon_screen_y) {
+        return;
+    }
+    for step in 0..36_u16 {
+        let tick_deg = f64::from(step) * 10.0;
+        let delta = wrap_180(tick_deg - heading_deg);
+        if delta.abs() > 32.0 {
+            continue;
+        }
+        let rx = delta as f32 * PX_PER_DEG;
+        let is_major = step.is_multiple_of(3);
+        let half_w = if is_major { 16.0 } else { 4.0 };
+        let screen_x = NOSE.x + rx * cos - line * sin;
+        if overlaps_tape(screen_x, half_w) {
+            continue;
+        }
+        let len = if is_major { 9.0 } else { 5.0 };
+        canvas.line(pt(rx, line), pt(rx, line - len), 1.6, WHITE);
+        if is_major {
+            let label = format!("{:03}", if step == 0 { 360 } else { step * 10 });
+            canvas.rimmed_text(pt(rx, line - len - 8.0), HDG_TEXT, RIM, &label);
+        }
+    }
+}
+
+/// Draws wireframe perspective pathway boxes in the rotated horizon frame (`SVT-024..031`).
+fn draw_pathways(canvas: &mut Canvas<'_>, svt: &SvtView, pitch: f32) {
+    let colour = if svt.active_leg_magenta {
+        MAGENTA
+    } else {
+        GREEN
+    };
+    let xtk_ft = svt.cross_track_nm.unwrap_or(0.0) * FT_PER_NM;
+    let alt_off_ft = match (svt.pathway_target_alt_ft, svt.alt_ft) {
+        (Some(target), Some(own)) => target - own,
+        _ => 0.0,
+    };
+    canvas.clipped(Rect::new(-520.0, -230.0, 1040.0, 380.0), |canvas| {
+        for (idx, dist_nm) in [0.45_f64, 0.90, 1.35, 1.80].iter().enumerate() {
+            let dist_ft = dist_nm * FT_PER_NM;
+            let cx_deg = -(xtk_ft / dist_ft).atan().to_degrees() as f32;
+            let cy_deg = (alt_off_ft / dist_ft).atan().to_degrees() as f32;
+            let hw_deg = (PATH_HALF_W_FT / dist_ft).atan().to_degrees() as f32;
+            let hh_deg = (PATH_HALF_H_FT / dist_ft).atan().to_degrees() as f32;
+            let cx = cx_deg * PX_PER_DEG;
+            let cy = down(pitch - cy_deg);
+            let hw = hw_deg * PX_PER_DEG;
+            let hh = (down(pitch - (cy_deg - hh_deg)) - cy).abs().max(6.0);
+            let alpha = (235_u8).saturating_sub(idx as u8 * 40);
+            let stroke = Rgba8::rgba(colour.r, colour.g, colour.b, alpha);
+            let width = (2.0 - idx as f32 * 0.2).max(1.0);
+            canvas.frame(
+                Rect::new(cx - hw, cy - hh, hw * 2.0, hh * 2.0),
+                width,
+                stroke,
+            );
+        }
+    });
+}
+
+/// Draws the green velocity-vector flight path marker (`SVT-020`, `SVT-021`).
+fn draw_flight_path_marker(canvas: &mut Canvas<'_>, svt: &SvtView, pitch: f32) {
+    let x = (NOSE.x + svt.flight_path_drift_deg as f32 * PX_PER_DEG).clamp(40.0, SCREEN.w - 40.0);
+    let dy = down(pitch - svt.flight_path_pitch_deg as f32);
+    let y = (NOSE.y + dy).clamp(50.0, SCREEN.h - 90.0);
+    let r = 9.0;
+    let centre = pt(x, y);
+    canvas.ring(centre, r, 3.2, BLACK);
+    canvas.line(pt(x - r - 11.0, y), pt(x - r, y), 3.2, BLACK);
+    canvas.line(pt(x + r, y), pt(x + r + 11.0, y), 3.2, BLACK);
+    canvas.line(pt(x, y - r), pt(x, y - r - 8.0), 3.2, BLACK);
+    canvas.ring(centre, r, 1.8, GREEN);
+    canvas.line(pt(x - r - 11.0, y), pt(x - r, y), 1.8, GREEN);
+    canvas.line(pt(x + r, y), pt(x + r + 11.0, y), 1.8, GREEN);
+    canvas.line(pt(x, y - r), pt(x, y - r - 8.0), 1.8, GREEN);
+}
+
+/// Draws an airport sign flag projected along the horizon, clear of tapes (`SVT-016..019`).
+fn draw_airport_sign(
+    canvas: &mut Canvas<'_>,
+    cue: AirportCue,
+    heading_deg: f64,
+    own_alt_ft: Option<f64>,
+    pitch: f32,
+) {
+    let delta = wrap_180(cue.bearing_deg - heading_deg);
+    if delta.abs() > 34.0 {
+        return;
+    }
+    let x = NOSE.x + delta as f32 * PX_PER_DEG;
+    if overlaps_tape(x, 26.0) {
+        return;
+    }
+    let elev_deg = match own_alt_ft {
+        Some(alt) if cue.distance_nm > 0.1 => ((cue.elevation_ft - alt)
+            / (cue.distance_nm * FT_PER_NM))
+            .atan()
+            .to_degrees() as f32,
+        _ => 0.0,
+    };
+    let foot_y = (NOSE.y + down(pitch - elev_deg)).clamp(60.0, SCREEN.h - 100.0);
+    let stem_top = foot_y - 26.0;
+    canvas.line(pt(x, foot_y), pt(x, stem_top), 1.8, WHITE);
+    if cue.shows_ident() {
+        let raw = core::str::from_utf8(&cue.ident)
+            .unwrap_or("")
+            .trim_end_matches([' ', '\0']);
+        let w = (canvas.width(APT_TEXT, raw) + 10.0).max(34.0);
+        let plate = Rect::new(x - w * 0.5, stem_top - 16.0, w, 16.0);
+        canvas.rounded(plate, 2.0, Some(SIGN_BG), Some((1.2, WHITE)));
+        canvas.text(plate.centre(), APT_TEXT, raw);
+    } else {
+        let plate = Rect::new(x - 10.0, stem_top - 10.0, 20.0, 10.0);
+        canvas.rounded(plate, 2.0, Some(SIGN_BG), Some((1.2, WHITE)));
+    }
+}
+
+#[cfg(test)]
+mod tests;

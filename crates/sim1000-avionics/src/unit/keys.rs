@@ -57,6 +57,7 @@ impl FlightUnit {
         let instruments = &mut counted.instruments;
         instruments.wind.press(self.levels.open(), key.label);
         self.crew.press(key.label, &counted.crew.alerts);
+
         match key.label {
             INCHES_KEY => instruments.pressure = PressureUnit::Inches,
             HECTOPASCALS_KEY => instruments.pressure = PressureUnit::Hectopascals,
@@ -149,6 +150,9 @@ impl FlightUnit {
         if let Some(state) = counted.setup.map.weather.state(key.label) {
             return state;
         }
+        if let Some(state) = counted.setup.map.svt.state(key.label) {
+            return state;
+        }
         if let Some(state) = instruments.dme.state(self.levels.open(), key.label) {
             return state;
         }
@@ -180,7 +184,7 @@ impl FlightUnit {
 /// Handles weather, traffic, and terrain overlay softkeys shared on PFD map levels.
 fn press_overlays(label: &str, counted: &mut Counted) -> bool {
     let map = &mut counted.setup.map;
-    if map.weather.press(label) {
+    if map.weather.press(label) || map.svt.press(label) {
         return true;
     }
     match label {

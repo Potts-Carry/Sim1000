@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{MapRange, Symbols};
+use crate::flight_display::svt::SvtPrefs;
 use crate::terrain::TerrainPrefs;
 use crate::traffic::TrafficPrefs;
 use crate::vertical_navigation::{Constraint, ConstraintKind};
@@ -142,6 +143,8 @@ pub struct MapSetup {
     pub terrain: TerrainPrefs,
     /// The data-link weather overlays selected by the crew.
     pub weather: WeatherPrefs,
+    /// Synthetic vision feature preferences kept across power cycles (`SVT-014`).
+    pub svt: SvtPrefs,
 }
 
 impl Default for MapSetup {
@@ -155,6 +158,7 @@ impl Default for MapSetup {
             traffic: TrafficPrefs::default(),
             terrain: TerrainPrefs::default(),
             weather: WeatherPrefs::default(),
+            svt: SvtPrefs::default(),
         }
     }
 }
