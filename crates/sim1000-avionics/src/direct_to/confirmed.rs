@@ -101,7 +101,11 @@ impl DirectTo {
     }
 
     fn take(&mut self, waypoint: &Waypoint) {
-        if self.found.map(|found| found.waypoint.at) != Some(waypoint.at) {
+        let is_it = |found: Found| {
+            let shown = found.waypoint;
+            (shown.ident, shown.at) == (waypoint.ident, waypoint.at)
+        };
+        if !self.found.is_some_and(is_it) {
             self.forget();
         }
         self.search = Search::whole(Some(waypoint.ident));

@@ -5,7 +5,7 @@
 use avionics_plan::{DescentPath, LegId, PlanLeg, Progress};
 use libm::{atan, tan};
 
-use super::{Numbers, VerticalNavigation, designated, designated_ft, leg_of};
+use super::{Begun, Numbers, VerticalNavigation, designated, designated_ft, leg_of};
 use crate::altitude_entry::CrossingAltitude;
 use crate::flight_plan::{FlightPlan, Navigation};
 
@@ -82,7 +82,10 @@ impl VerticalNavigation {
             .map(|some| some.saturating_mul(clicks.signum()))
             .any(&mut choose);
         if is_changed {
-            self.begun = None;
+            // It still goes down at once, past the altitudes that lie before.
+            let angle_deg = Some(descent.crossing.angle_deg);
+            let begun = self.begun.filter(|begun| begun.leg == leg);
+            self.begun = begun.map(|begun| Begun { angle_deg, ..begun });
         }
     }
 
@@ -114,7 +117,11 @@ impl VerticalNavigation {
             let navigation = plan.navigation();
             let altitude = leg_of(navigation, leg);
             let altitude = altitude.and_then(|leg| designated(navigation.plan(), leg));
-            self.begun = altitude.map(|altitude| (leg, altitude));
+            self.begun = altitude.map(|altitude| Begun {
+                leg,
+                altitude,
+                angle_deg: None,
+            });
             // It comes after every direct course so far, also after one of this step.
             self.directs = plan.directs();
         }

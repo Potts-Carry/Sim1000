@@ -85,6 +85,17 @@ struct Way {
     descent: Option<Descent>,
 }
 
+/// A descent that the crew has begun at once.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Begun {
+    /// It leads to the end of this leg.
+    leg: LegId,
+    /// How low that was then.
+    altitude: CrossingAltitude,
+    /// The angle that the crew has chosen since.
+    angle_deg: Option<f64>,
+}
+
 /// The way down that the deck keeps. The default is what the crew finds after the power has come: it is led down,
 /// requirement VNV-095.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -100,8 +111,8 @@ pub(crate) struct VerticalNavigation {
     way: Option<Way>,
     /// Whether it can be followed.
     found: Result<Way, Without>,
-    /// To what the crew goes down at once, and how low that was then.
-    begun: Option<(LegId, CrossingAltitude)>,
+    /// The descent that the crew has begun at once.
+    begun: Option<Begun>,
     /// How many direct courses the plan had had in the last step.
     directs: u32,
     /// The leg to the end of which the path leads that the crew sees, or saw before there was none to follow.
@@ -270,9 +281,7 @@ impl VerticalNavigation {
         if self.is_cancelled {
             return Ok(());
         }
-        if !self.goes_on(plan) {
-            path.forget();
-        }
+        self.keep_what_counts(plan, &mut path);
         let way = find(&mut path, plan, aircraft, self.sea);
         let leads_elsewhere = way
             .ok()
@@ -297,17 +306,28 @@ impl VerticalNavigation {
         Ok(())
     }
 
-    /// Whether what the crew has chosen for the path still counts. A direct course has its way down by the usual angle,
-    /// and a descent that has begun at once was one to the altitude of then: requirement VNV-110.
-    fn goes_on(&mut self, plan: &FlightPlan) -> bool {
+    /// Forgets what the crew has chosen for the path once it does not count any more. A direct course has its way down
+    /// by the usual angle, and a descent that has begun at once was one to the altitude of then. An angle that the crew
+    /// has chosen on the way down is one for every altitude: requirement VNV-110.
+    fn keep_what_counts(&mut self, plan: &FlightPlan, path: &mut DescentPath) {
         let navigation = plan.navigation();
-        let is_as_it_was = self.begun.is_none_or(|(leg, altitude)| {
-            let leg = leg_of(navigation, leg);
-            leg.and_then(|leg| designated(navigation.plan(), leg)) == Some(altitude)
-        });
+        let is_as_it_was = |begun: &Begun| {
+            let leg = leg_of(navigation, begun.leg);
+            leg.and_then(|leg| designated(navigation.plan(), leg)) == Some(begun.altitude)
+        };
+        let ended = self.begun.filter(|begun| !is_as_it_was(begun));
         let is_same_course = self.directs == plan.directs();
         self.directs = plan.directs();
-        is_as_it_was && is_same_course
+        if ended.is_none() && is_same_course {
+            return;
+        }
+        path.forget();
+        self.begun = None;
+        let chosen = ended.filter(|_| is_same_course);
+        if let Some((leg, angle_deg)) = chosen.and_then(|begun| Some((begun.leg, begun.angle_deg?)))
+        {
+            path.choose_angle(leg, angle_deg).ok();
+        }
     }
 
     /// Whether the crew sees this path: from a minute before it begins, and until it lies well ahead again.
