@@ -363,7 +363,7 @@ impl Sources<'_> {
     }
 
     /// For how many hours the fuel lasts.
-    fn endurance(&self) -> Option<f64> {
+    pub(crate) fn endurance(&self) -> Option<f64> {
         Some(self.fuel()? / self.flow().filter(|flow| *flow > 0.0)?)
     }
 

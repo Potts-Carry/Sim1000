@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_base::navdata::EmptyNavDb;
+use avionics_base::readings::Readings;
+use avionics_base::step::{EventNumber, HandedOver};
+use avionics_base::time::{STEP, Time};
+use sim1000_avionics::deck::{Deck, Hand};
 use sim1000_avionics::map::{Choice, MapRange, Orientation, SettingGroup, SettingList};
+use sim1000_avionics::softkeys::Display;
+use sim1000_avionics::unit::Act;
 
 use super::*;
 use crate::seen::{Seen, areas, drawn, texts};
@@ -202,4 +209,51 @@ fn a_longer_list_has_a_bar() {
     };
     assert_eq!(bars(8), 0);
     assert!(bars(9) > 0);
+}
+
+/// The window after these acts of a crew that has gone to the time of the longest look forward, with the cursor bright.
+fn worked(acts: &[Act]) -> MapSettings {
+    let open = [Act::Menu, Act::Enter, Act::Enter, Act::LargeFms(5)];
+    let acts = open.iter().chain(acts).map(|act| Hand {
+        on: Display::MultiFunction,
+        act: *act,
+    });
+    let hands: Vec<_> = acts.collect();
+    let (mut deck, mut now) = (Box::<Deck>::default(), Time::START.after(STEP));
+    let mut step = |hands: &[Hand]| {
+        now = now.after(STEP);
+        let handed = HandedOver::new(EventNumber::default(), &Readings::NONE);
+        deck.step(now, handed, hands, &EmptyNavDb).unwrap();
+        let right = deck.multi_function_display().unwrap().unit.shown();
+        right.map_settings.unwrap()
+    };
+    let mut window = step(&hands);
+    while window.is_dark {
+        window = step(&[]);
+    }
+    window
+}
+
+/// The figure at the cursor alone is dark on light, and the unit stays where it is.
+#[test]
+fn a_time_is_entered_figure_by_figure() {
+    let unit = |seen: &[Seen]| {
+        let words = texts(seen, CYAN);
+        let its = words.iter().filter(|(word, _)| word == "min").cloned();
+        its.collect::<Vec<_>>()
+    };
+    for (acts, figure) in [
+        (&[Act::SmallFms(1)][..], "1"),
+        (&[Act::SmallFms(1), Act::LargeFms(1)], "3"),
+        (&[Act::SmallFms(1), Act::LargeFms(1), Act::SmallFms(4)], "7"),
+    ] {
+        let seen = seen(&worked(acts));
+        let lit = texts(&seen, BLACK);
+        assert_eq!(lit.len(), 1);
+        assert_eq!(lit[0].0, figure);
+        assert_eq!(areas(&seen, CYAN).len(), 1);
+        assert_eq!(unit(&seen).len(), 1);
+    }
+    let before = seen(&worked(&[]));
+    assert_eq!(texts(&before, BLACK)[0].0, "30min");
 }

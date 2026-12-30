@@ -60,7 +60,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, middle: Point, view: &View, map: &Ma
             label(canvas, plate, mark.name.as_str());
         }
     }
-    if map.subject.middle().is_some() {
+    if map.subject.middle().is_some() || map.pointer.is_some() {
         let Point { x, y } = middle;
         canvas.line(pt(x - ARM, y), pt(x + ARM, y), THIN, GREY);
         canvas.line(pt(x, y - ARM), pt(x, y + ARM), THIN, GREY);

@@ -31,13 +31,11 @@ fn named() -> Vec<PanelControl> {
     Maker::default().controls(&TAIL)
 }
 
-/// What is on the bezel and does nothing on this deck yet. One that begins to do something leaves here.
-const IDLE: [&str; 1] = ["stick_push"];
-
 /// Every key and knob that does something on a display or on the audio panel is offered to the cockpit, and of the
-/// others only those that the bezel has. Those of the yoke are the last.
+/// others only those that the bezel has. Of the sides of the joystick those are left out that lie between two others.
+/// Those of the yoke are the last.
 #[test]
-fn the_cockpit_has_what_does_something_and_what_is_idle_on_the_bezel() {
+fn the_cockpit_has_what_does_something() {
     let ids: Vec<String> = named().iter().map(PanelControl::id).collect();
     let found: BTreeSet<String> = ids.iter().cloned().collect();
     assert_eq!(found.len(), ids.len(), "a name stands twice");
@@ -47,7 +45,8 @@ fn the_cockpit_has_what_does_something_and_what_is_idle_on_the_bezel() {
         (Place::RIGHT, MULTI_FUNCTION),
         (Place::AUDIO, audio::AUDIO),
     ] {
-        for (number, way) in (0..=255).flat_map(|number| [(number, Press), (number, Turn)]) {
+        let ways = [Press, Turn, Tilt(Up), Tilt(Down), Tilt(Left), Tilt(Right)];
+        for (number, way) in (0..=255).flat_map(|number| ways.map(|way| (number, way))) {
             let control = Control::of(number);
             // A press of the large ring is one of the small, and there are twelve softkeys.
             let is_built = match control {
@@ -55,10 +54,10 @@ fn the_cockpit_has_what_does_something_and_what_is_idle_on_the_bezel() {
                 Control::Softkey(slot) => SLOTS.contains(&slot),
                 _ => true,
             };
-            let movement = if way == Turn {
-                Movement::Turn(1)
-            } else {
-                Movement::Press
+            let movement = match way {
+                Turn => Movement::Turn(1),
+                Press => Movement::Press,
+                Tilt(side) => Movement::Tilt(side),
             };
             let moved = Hand {
                 place,
@@ -69,13 +68,6 @@ fn the_cockpit_has_what_does_something_and_what_is_idle_on_the_bezel() {
                 expected.insert(format!("{unit}.{}", Part { control, way }));
             }
         }
-    }
-    for (unit, idle) in [FLIGHT, MULTI_FUNCTION]
-        .into_iter()
-        .flat_map(|unit| IDLE.map(|idle| (unit, idle)))
-    {
-        let id = format!("{unit}.{idle}");
-        assert!(expected.insert(id), "{idle} does something");
     }
     let yoke = ["disconnect", "trim_up", "trim_down", "go_around"];
     expected.extend(yoke.map(|name| format!("yoke.{name}")));
@@ -323,25 +315,6 @@ fn each_key_for_the_autopilot_does_what_is_written_on_it() {
     }
 }
 
-/// A hand on what is idle moves it, and the deck does nothing.
-#[test]
-fn an_idle_key_asks_nothing_of_the_deck() {
-    for idle in IDLE {
-        let mut set = Set::switched_on(Rc::default()).with_controls(&told());
-        let id = format!("{FLIGHT}.{idle}");
-        let values: Vec<Option<f64>> = [Some(28.0)]
-            .into_iter()
-            .chain(named().iter().map(|it| Some(f64::from(it.id() == id))))
-            .collect();
-        assert_eq!(
-            values.iter().filter(|value| **value == Some(1.0)).count(),
-            1
-        );
-        set.take_hands(&values);
-        assert!(set.waiting().is_empty(), "{idle}");
-    }
-}
-
 /// Moving every control in the cockpit at once keeps every active control's hand.
 #[test]
 fn all_controls_moved_at_once_fit_without_dropping() {
@@ -354,5 +327,5 @@ fn all_controls_moved_at_once_fit_without_dropping() {
         .filter(|it| it.id().starts_with("yoke."))
         .count();
     assert_eq!(yoke, 4);
-    assert_eq!(set.waiting().len(), named().len() - 2 * IDLE.len() - yoke);
+    assert_eq!(set.waiting().len(), named().len() - yoke);
 }

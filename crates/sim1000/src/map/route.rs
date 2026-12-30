@@ -4,7 +4,7 @@
 
 use sim_glass::{Align, Canvas, FaceId, Point, Rect, Rgba8, Text, polar, pt};
 use sim1000_avionics::leg_name::LegEnd;
-use sim1000_avionics::map::{Along, Mark, Piece, Route, RoutePoint, Stands};
+use sim1000_avionics::map::{Along, Map, Piece, Route, RoutePoint, Stands};
 
 use super::marks::{Thing, symbol};
 use super::view::View;
@@ -48,9 +48,9 @@ const UNIT: f32 = 7.0;
 const DARK: Rgba8 = Rgba8::rgb(20, 26, 30);
 const FRAME: f32 = 1.5;
 
-/// What is drawn of the plan, the leg that is flown over the others. The waypoint that the map is about has a sign of
-/// its own.
-pub(super) fn things<'a>(view: &View, route: &'a Route, subject: Option<&Mark>) -> Vec<Thing<'a>> {
+/// What is drawn of the plan, the leg that is flown over the others. A waypoint that stands out on the `map` has a sign
+/// of its own.
+pub(super) fn things<'a>(view: &View, route: &'a Route, map: &Map) -> Vec<Thing<'a>> {
     let mut things = Vec::new();
     for stands in [Stands::Apart, Stands::Ahead, Stands::Active] {
         let its = route.pieces.iter().filter(|piece| piece.stands == stands);
@@ -61,7 +61,7 @@ pub(super) fn things<'a>(view: &View, route: &'a Route, subject: Option<&Mark>) 
             .points
             .iter()
             .filter(|point| point.is_active == is_active)
-            .filter(|point| subject.is_none_or(|subject| !subject.at.is_near(point.at)));
+            .filter(|point| !map.marked().any(|mark| mark.at.is_near(point.at)));
         things.extend(its.map(Thing::End));
     }
     things

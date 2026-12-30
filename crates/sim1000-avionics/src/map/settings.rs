@@ -8,12 +8,14 @@ mod value;
 pub use items::SettingGroup;
 pub use value::{
     Choice, MOST_CHOICES, MapSettings, SettingLine, SettingList, SettingPart, SettingValue,
+    TimeForm,
 };
 
 use items::Field;
 use value::{Choices, MOST_LINES};
 
 use super::MapSetup;
+use crate::setup_page::NumberEntry;
 use crate::unit::Act;
 
 /// The one of `all` that lies so many clicks behind `now`, and not beyond their ends.
@@ -43,6 +45,8 @@ enum Chosen {
     Group(SettingGroup),
     /// Everything that is set, with another value for this field.
     Setup(MapSetup),
+    /// The figures that are being entered in it.
+    Entry(NumberEntry),
 }
 
 impl Work {
@@ -79,14 +83,17 @@ impl Work {
     pub(crate) fn window(&self, setup: MapSetup, is_dark: bool) -> Option<MapSettings> {
         let open = self.0?;
         let (group, setup) = match open.chosen {
-            None => (open.group, setup),
+            None | Some(Chosen::Entry(_)) => (open.group, setup),
             Some(Chosen::Group(group)) => (group, setup),
             Some(Chosen::Setup(setup)) => (open.group, setup),
         };
         let mut lines = [None; MOST_LINES];
         for (line, item) in lines.iter_mut().zip(group.items()) {
             let cursor = open.field.filter(|(at, _)| at == item);
-            *line = Some(item.line(setup, cursor.map(|(_, part)| part)));
+            let its = line.insert(item.line(setup, cursor.map(|(_, part)| part)));
+            if let Some(Chosen::Entry(entry)) = open.chosen.filter(|_| cursor.is_some()) {
+                its.value = Some(SettingValue::Entry(entry, item.form()));
+            }
         }
         Some(MapSettings {
             group,
@@ -115,9 +122,14 @@ impl Open {
         Some(choices.list(Some((line, part)), item.value(part, setup)?))
     }
 
-    /// Turns the large ring: through a list that is open, or else from the group through the fields. What is not
-    /// confirmed there is lost, as on the pages on which the system is set up.
+    /// Turns the large ring: to another figure of a number that is being entered, through a list that is open, or else
+    /// from the group through the fields. What is not confirmed there is lost, as on the pages on which the system is set
+    /// up.
     fn large(&mut self, clicks: i8, setup: &MapSetup) {
+        if let Some(Chosen::Entry(entry)) = &mut self.chosen {
+            entry.go(clicks);
+            return;
+        }
         if self.choices().is_some() {
             self.small(clicks, setup);
             return;
@@ -146,7 +158,16 @@ impl Open {
         self.chosen = Some(match (self.field, self.chosen) {
             (None, Some(Chosen::Group(group))) => Chosen::Group(group.turned(clicks)),
             (None, _) => Chosen::Group(self.group.turned(clicks)),
+            (Some(_), Some(Chosen::Entry(mut entry))) => {
+                entry.turn(clicks);
+                Chosen::Entry(entry)
+            }
             (Some((item, part)), chosen) => {
+                if let Some(mut entry) = item.entry(part, setup) {
+                    entry.turn(clicks);
+                    self.chosen = Some(Chosen::Entry(entry));
+                    return;
+                }
                 let mut whole = match chosen {
                     Some(Chosen::Setup(whole)) => whole,
                     _ => *setup,
@@ -162,6 +183,11 @@ impl Open {
         match self.chosen.take() {
             Some(Chosen::Group(group)) => self.group = group,
             Some(Chosen::Setup(chosen)) => *setup = chosen,
+            Some(Chosen::Entry(entry)) => {
+                if let Some((item, _)) = self.field {
+                    item.accept(entry.number(), setup);
+                }
+            }
             None => {}
         }
         self.go(1);

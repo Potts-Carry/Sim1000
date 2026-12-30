@@ -16,7 +16,7 @@ use super::*;
 #[derive(Default)]
 pub(in crate::deck::tests::underway::map) struct Region {
     pub(super) airports: Vec<AirportMark>,
-    pub(super) navaids: Vec<NavaidMark>,
+    pub(in super::super) navaids: Vec<NavaidMark>,
     pub(super) fixes: Vec<NavPoint>,
     pub(super) airways: Vec<(&'static str, AirwayLevel, [NavPoint; 2])>,
     pub(in super::super) fails: Cell<Option<NavDbError>>,

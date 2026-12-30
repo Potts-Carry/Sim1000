@@ -23,6 +23,7 @@ mod confirmed;
 mod duplicates;
 mod naming;
 mod navaid;
+mod on_map;
 mod search;
 mod sign;
 

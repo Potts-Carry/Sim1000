@@ -108,6 +108,23 @@ impl View {
     }
 }
 
+/// How far one place lies to the east and to the north of another on a map with this `middle`, in nautical miles that are
+/// as long as those there.
+pub(in crate::map) fn apart(middle: LatLon, from: LatLon, to: LatLon) -> [f64; 2] {
+    let mile = 60.0 * cos(middle.lat_deg.to_radians());
+    let north = up(to.lat_deg) - up(from.lat_deg);
+    [wrap_180(to.lon_deg - from.lon_deg), north].map(|degrees| degrees * mile)
+}
+
+/// The place that lies so many of these miles to the east and to the north of the `middle`. It is on the maps, or at their
+/// edge.
+pub(in crate::map) fn beside(middle: LatLon, miles: [f64; 2]) -> LatLon {
+    let mile = 60.0 * cos(middle.lat_deg.to_radians());
+    let [east, north] = miles.map(|miles| miles / mile);
+    let lat_deg = latitude(up(middle.lat_deg) + north);
+    LatLon::new(lat_deg, wrap_180(middle.lon_deg + east))
+}
+
 /// How far north of the equator a latitude lies on a map.
 fn up(lat_deg: f64) -> f64 {
     let lat_deg = lat_deg.clamp(-EDGE_DEG, EDGE_DEG);

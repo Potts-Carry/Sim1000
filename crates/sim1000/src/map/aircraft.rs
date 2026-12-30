@@ -41,10 +41,11 @@ pub(crate) fn corners(at: Point, turned_rad: f32, size: f32) -> [Vec<Point>; 3] 
     })
 }
 
-/// Draws it as far as it is known how it flies: in the `middle` of a map that is about it, and otherwise where it is, if
-/// that is known.
+/// Draws it as far as it is known how it flies: in the `middle` of a map that is about it and has not been moved, and
+/// otherwise where it is, if that is known.
 pub(super) fn draw(canvas: &mut Canvas<'_>, middle: Point, view: &View, map: &Map) {
-    let at = match map.subject.middle() {
+    let elsewhere = map.subject.middle().or(map.pointer.map(|its| its.middle));
+    let at = match elsewhere {
         None => Some(middle),
         Some(_) => map.at.either().and_then(|at| view.of(at)),
     };

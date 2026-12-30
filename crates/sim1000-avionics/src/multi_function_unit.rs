@@ -88,6 +88,8 @@ pub struct MultiFunctionUnit {
     key: KeyWork,
     /// What it does in the window with the settings of the maps.
     map_settings: settings::Work,
+    /// Where it points at something on a map.
+    pointing: Option<pointer::Pointing>,
     /// The frequency that the crew has just loaded, and into which field, until the deck takes it.
     loaded: Option<(LoadWindow, Place)>,
     /// The page from which the crew came to those of the flight plan.
@@ -120,6 +122,7 @@ impl MultiFunctionUnit {
             checklists: checklist_page::Work::default(),
             key: KeyWork::default(),
             map_settings: settings::Work::default(),
+            pointing: None,
             loaded: None,
             before_plan: None,
             before_checklists: None,
@@ -208,6 +211,7 @@ impl MultiFunctionUnit {
         }
         if self.work_load(act, now)
             || self.work_map(act, now, counted)
+            || self.work_pointer(act, given, counted)?
             || self.work_procedures(act, given, counted, lent.again())?
             || self.work_direct(act, given, counted, lent.again().stored)
             || self.work_viewed(act, given, counted)?
@@ -278,6 +282,7 @@ impl MultiFunctionUnit {
             | Act::Autopilot(_)
             | Act::DisplayBackup
             | Act::Audio(_) => Ok(()),
+            Act::PushStick | Act::TiltStick(_) | Act::ReleaseStick => Ok(()),
             Act::DirectTo | Act::Procedures => Ok(()),
             Act::SelectedHeading(_) | Act::PushHeading | Act::SelectHeading(_) => Ok(()),
             Act::SelectedCourse(_) | Act::PushCourse => Ok(()),
@@ -481,6 +486,7 @@ mod hands;
 mod keys;
 mod map;
 mod paging;
+mod pointer;
 mod procedures;
 mod receivers;
 mod stored_page;

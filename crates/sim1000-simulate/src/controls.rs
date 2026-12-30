@@ -2,12 +2,13 @@
 // Copyright (C) 2026 Fang Luo
 //! The keys and knobs of both displays and of the audio panel, as they stand in the cockpit of the simulator.
 //!
-//! All of the bezel are named. A few of them move and do nothing yet: the deck has no use for them so far.
+//! The joystick goes to eight sides, of which a hand in the simulator has the four on the bezel.
 
 pub(crate) mod audio;
 
 use avionics_simulate::Fitted;
-use cockpit_link::Way::{Press, Turn};
+use cockpit_link::Direction::{Down, Left, Right, Up};
+use cockpit_link::Way::{Press, Tilt, Turn};
 use cockpit_link::{Control, Key, Part, Place, Ring, TwoRings, Way};
 use sim_avionics_bay::PanelUse;
 use sim1000_avionics::softkeys::SLOTS;
@@ -25,7 +26,7 @@ const fn small(knob: TwoRings) -> Control {
 
 /// The keys and knobs beside the softkeys, with what a person calls them and what the keyboard of the
 /// simulator uses them as.
-const BESIDE_SOFTKEYS: [(Control, Way, &str, Option<PanelUse>); 42] = [
+const BESIDE_SOFTKEYS: [(Control, Way, &str, Option<PanelUse>); 46] = [
     (Control::Key(Key::NavVolume), Turn, "NAV volume knob", None),
     (
         Control::Key(Key::NavVolume),
@@ -147,6 +148,25 @@ const BESIDE_SOFTKEYS: [(Control, Way, &str, Option<PanelUse>); 42] = [
     ),
     (Control::Key(Key::Stick), Turn, "Range knob", None),
     (Control::Key(Key::Stick), Press, "Range knob, push", None),
+    (Control::Key(Key::Stick), Tilt(Up), "Range knob, up", None),
+    (
+        Control::Key(Key::Stick),
+        Tilt(Down),
+        "Range knob, down",
+        None,
+    ),
+    (
+        Control::Key(Key::Stick),
+        Tilt(Left),
+        "Range knob, left",
+        None,
+    ),
+    (
+        Control::Key(Key::Stick),
+        Tilt(Right),
+        "Range knob, right",
+        None,
+    ),
     (Control::Key(Key::DirectTo), Press, "Direct-to key", None),
     (Control::Key(Key::FlightPlan), Press, "FPL key", None),
     (Control::Key(Key::Procedures), Press, "PROC key", None),

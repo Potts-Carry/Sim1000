@@ -85,14 +85,14 @@ impl MapRange {
     pub(super) const NM_1_5: Self = Self(10);
     pub(super) const NM_2_5: Self = Self(11);
     pub(super) const NM_4: Self = Self(12);
-    pub(super) const NM_7_5: Self = Self(14);
+    pub(crate) const NM_7_5: Self = Self(14);
     pub(super) const NM_10: Self = Self(15);
     pub(super) const NM_15: Self = Self(16);
     pub(super) const NM_40: Self = Self(18);
     pub(super) const NM_50: Self = Self(19);
     pub(super) const NM_75: Self = Self(20);
     pub(super) const NM_100: Self = Self(21);
-    pub(super) const NM_150: Self = Self(22);
+    pub(crate) const NM_150: Self = Self(22);
     pub(super) const NM_250: Self = Self(23);
     pub(super) const NM_400: Self = Self(24);
 
@@ -129,6 +129,20 @@ impl MapRange {
     #[must_use]
     pub fn turned(self, clicks: i8) -> Self {
         Self(self.0.saturating_add_signed(clicks).min(LAST))
+    }
+
+    /// The smallest one that is as far as this or farther. The largest one if none is.
+    pub(super) fn at_least(nm: f64) -> Self {
+        let mut all = (0..=LAST).map(Self);
+        let its = all.find(|range| range.metres() >= nm * METRES_PER_NM);
+        its.unwrap_or(Self::LARGEST)
+    }
+
+    /// The largest one that is not farther than this. The smallest one if none is.
+    pub(super) fn at_most(nm: f64) -> Self {
+        let mut all = (0..=LAST).rev().map(Self);
+        let its = all.find(|range| range.metres() <= nm * METRES_PER_NM);
+        its.unwrap_or(Self::SMALLEST)
     }
 
     /// The ranges up to `most` that can be set for something on the maps, the smallest first: requirement MAP-293.

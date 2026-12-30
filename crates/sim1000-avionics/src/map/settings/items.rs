@@ -6,9 +6,16 @@
 //! What the maps do not show yet stands in its place and is subdued. Not here yet: what the groups for the weather, the
 //! traffic and the profile of the flight hold.
 
+mod tables;
+
 use super::turned;
-use super::value::{Choices, SettingLine, SettingPart, SettingValue};
-use crate::map::{MapRange, MapSetup, Orientation, SymbolKind};
+use super::value::{Choices, SettingLine, SettingPart, SettingValue, TimeForm};
+use crate::map::{LookAhead, MapRange, MapSetup, Orientation, SymbolKind, ZoomedDisplays};
+use crate::setup_page::{NumberEntry, Shape};
+use tables::{AIRSPACE, AIRWAYS, AVIATION, LAND, MAP};
+
+/// The longest reserve of fuel, minutes.
+const MOST_RESERVE_MIN: u16 = 23 * 60 + 59;
 
 /// A group of settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -104,6 +111,15 @@ pub(super) enum Item {
     CompassRose,
     Callouts,
     AllCallouts,
+    AutoZoom,
+    /// The times of that: what a map shows at most and at least, and how long a range that is chosen by hand holds.
+    MostAhead,
+    LeastAhead,
+    TimeOut,
+    TrackVector,
+    AltitudeArc,
+    WindVector,
+    FuelRange,
     Symbol(SymbolKind),
     Absent(Absent),
 }
@@ -117,110 +133,6 @@ pub(super) struct Absent {
     value: Option<SettingValue>,
 }
 
-const OFF: Option<SettingValue> = Some(SettingValue::Switch(false));
-
-/// One with a switch, and with this value beside it.
-const fn absent(name: &'static str, value: Option<SettingValue>) -> Item {
-    Item::Absent(Absent {
-        name,
-        is_indented: false,
-        word: OFF,
-        value,
-    })
-}
-
-/// One with a switch and a range.
-const fn upto(name: &'static str, range: MapRange) -> Item {
-    absent(name, Some(SettingValue::Range(range)))
-}
-
-/// One with a switch and another figure.
-const fn with(name: &'static str, value: &'static str) -> Item {
-    absent(name, Some(SettingValue::Plain(value)))
-}
-
-/// A figure that belongs to the setting above it.
-const fn below(name: &'static str, value: &'static str) -> Item {
-    Item::Absent(Absent {
-        name,
-        is_indented: true,
-        word: None,
-        value: Some(SettingValue::Plain(value)),
-    })
-}
-
-const MAP: [Item; 15] = [
-    Item::Orientation,
-    Item::NorthUpAbove,
-    // It has more than one way to be on, and so no arrows.
-    Item::Absent(Absent {
-        name: "Terrain Display",
-        is_indented: false,
-        word: Some(SettingValue::Plain("Off")),
-        value: Some(SettingValue::Range(MapRange::LARGEST)),
-    }),
-    absent("Topo Scale", None),
-    upto("Point Obstacle", MapRange::NM_10),
-    upto("Wire Obstacle", MapRange::NM_10),
-    with("Auto Zoom", "All"),
-    below("Max Look FWD", "30min"),
-    below("Min Look FWD", "5min"),
-    below("Time Out", "0min"),
-    with("Track Vector", "60 sec"),
-    absent("Select ALT Arc", None),
-    absent("Wind Vector", None),
-    with("Fuel Range (RSV)", "0+45"),
-    absent("Field of View", None),
-];
-
-const LAND: [Item; 12] = [
-    Item::Symbol(SymbolKind::UserWaypoint),
-    upto("Freeway", MapRange::NM_50),
-    upto("National Highway", MapRange::NM_15),
-    upto("Local Highway", MapRange::NM_2_5),
-    upto("Local Road", MapRange::NM_4),
-    upto("Railroad", MapRange::NM_7_5),
-    upto("Large City", MapRange::NM_100),
-    upto("Medium City", MapRange::NM_50),
-    upto("Small City", MapRange::FIRST),
-    upto("State/Province", MapRange::NM_400),
-    upto("River/Lake", MapRange::NM_75),
-    upto("LAT/LON", MapRange::NM_1),
-];
-
-const AVIATION: [Item; 14] = [
-    Item::Symbol(SymbolKind::LargeAirport),
-    Item::Symbol(SymbolKind::MediumAirport),
-    Item::Symbol(SymbolKind::SmallAirport),
-    upto("Taxi Diagram", MapRange::NM_1_5),
-    upto("Runway Extension", MapRange::NM_7_5),
-    Item::MissedApproach,
-    Item::Symbol(SymbolKind::Intersection),
-    Item::Symbol(SymbolKind::Beacon),
-    Item::Symbol(SymbolKind::Station),
-    Item::CompassRose,
-    Item::Symbol(SymbolKind::VisualPoint),
-    upto("TFR", MapRange::NM_250),
-    Item::Callouts,
-    Item::AllCallouts,
-];
-
-const AIRSPACE: [Item; 8] = [
-    absent("Smart Airspace", None),
-    absent("Airspace ALT LBL", None),
-    upto("CL B/TMA/AWY", MapRange::NM_50),
-    upto("CL C/CTA", MapRange::NM_50),
-    upto("CL A/D", MapRange::NM_10),
-    upto("Restricted", MapRange::NM_50),
-    upto("MOA (Military)", MapRange::NM_50),
-    upto("Other", MapRange::NM_50),
-];
-
-const AIRWAYS: [Item; 2] = [
-    Item::Symbol(SymbolKind::LowAirway),
-    Item::Symbol(SymbolKind::HighAirway),
-];
-
 impl Item {
     const fn name(self) -> &'static str {
         match self {
@@ -230,6 +142,14 @@ impl Item {
             Self::CompassRose => "Compass Rose",
             Self::Callouts => "VNAV Constraints",
             Self::AllCallouts => "Show All",
+            Self::AutoZoom => "Auto Zoom",
+            Self::MostAhead => "Max Look FWD",
+            Self::LeastAhead => "Min Look FWD",
+            Self::TimeOut => "Time Out",
+            Self::TrackVector => "Track Vector",
+            Self::AltitudeArc => "Select ALT Arc",
+            Self::WindVector => "Wind Vector",
+            Self::FuelRange => "Fuel Range (RSV)",
             Self::Absent(its) => its.name,
             Self::Symbol(kind) => match kind {
                 SymbolKind::LargeAirport => "Large Airport",
@@ -240,6 +160,7 @@ impl Item {
                 SymbolKind::Station => "VOR",
                 SymbolKind::VisualPoint => "VRP",
                 SymbolKind::UserWaypoint => "User Waypoint",
+                SymbolKind::RunwayExtension => "Runway Extension",
                 SymbolKind::LowAirway => "Low ALT Airways",
                 SymbolKind::HighAirway => "High ALT Airways",
             },
@@ -249,12 +170,19 @@ impl Item {
     /// The fields on which the cursor can stand.
     const fn parts(self) -> &'static [SettingPart] {
         match self {
-            Self::Orientation | Self::MissedApproach | Self::CompassRose | Self::AllCallouts => {
-                &[SettingPart::Word]
-            }
-            Self::NorthUpAbove | Self::Callouts | Self::Symbol(_) => {
-                &[SettingPart::Word, SettingPart::Value]
-            }
+            Self::Orientation
+            | Self::MissedApproach
+            | Self::CompassRose
+            | Self::AllCallouts
+            | Self::AltitudeArc
+            | Self::WindVector => &[SettingPart::Word],
+            Self::NorthUpAbove
+            | Self::Callouts
+            | Self::AutoZoom
+            | Self::TrackVector
+            | Self::FuelRange
+            | Self::Symbol(_) => &[SettingPart::Word, SettingPart::Value],
+            Self::MostAhead | Self::LeastAhead | Self::TimeOut => &[SettingPart::Value],
             Self::Absent(_) => &[],
         }
     }
@@ -262,7 +190,16 @@ impl Item {
     /// Its switch, if it has one that can be set.
     const fn switch(self, setup: &mut MapSetup) -> Option<&mut bool> {
         match self {
-            Self::Orientation | Self::Absent(_) => None,
+            Self::Orientation
+            | Self::MostAhead
+            | Self::LeastAhead
+            | Self::TimeOut
+            | Self::Absent(_) => None,
+            Self::AutoZoom => Some(&mut setup.auto_zoom.is_on),
+            Self::TrackVector => Some(&mut setup.vectors.track),
+            Self::AltitudeArc => Some(&mut setup.vectors.altitude),
+            Self::WindVector => Some(&mut setup.vectors.wind),
+            Self::FuelRange => Some(&mut setup.vectors.fuel),
             Self::NorthUpAbove => Some(&mut setup.north_up_above.is_on),
             Self::MissedApproach => Some(&mut setup.missed_approach),
             Self::CompassRose => Some(&mut setup.symbols.compass_rose),
@@ -290,9 +227,72 @@ impl Item {
         }
     }
 
-    /// What the list of this field offers. None: it has two values and no list.
+    /// How the time is written that is set there.
+    pub(super) const fn form(self) -> TimeForm {
+        match self {
+            Self::FuelRange => TimeForm::HoursAndMinutes,
+            _ => TimeForm::Minutes,
+        }
+    }
+
+    /// The minutes that are set there, and the largest figure at each of their places. None: the crew enters no figures
+    /// there.
+    fn minutes(self, setup: &MapSetup) -> Option<(u16, &'static [u8])> {
+        let zoom = setup.auto_zoom;
+        match self {
+            Self::MostAhead => Some((zoom.most_min, &[9; 3])),
+            Self::LeastAhead => Some((zoom.least_min.into(), &[9; 2])),
+            Self::TimeOut => Some((zoom.time_out_min.into(), &[9; 2])),
+            Self::FuelRange => Some((setup.vectors.reserve_min, &[2, 9, 5, 9])),
+            _ => None,
+        }
+    }
+
+    /// An entry that begins with the time that is set there. None: the crew enters no figures there.
+    pub(super) fn entry(self, part: SettingPart, setup: &MapSetup) -> Option<NumberEntry> {
+        let (minutes, largest) = self.minutes(setup).filter(|_| part == SettingPart::Value)?;
+        let number = match self.form() {
+            TimeForm::Minutes => minutes.into(),
+            TimeForm::HoursAndMinutes => {
+                let hours = i32::from(minutes / 60);
+                hours
+                    .saturating_mul(100)
+                    .saturating_add((minutes % 60).into())
+            }
+        };
+        let shape = Shape {
+            has_sign: false,
+            largest,
+        };
+        Some(NumberEntry::of(Some(number), shape))
+    }
+
+    /// Takes over the `number` that was entered there.
+    pub(super) fn accept(self, number: i32, setup: &mut MapSetup) {
+        let zoom = &mut setup.auto_zoom;
+        // The figures leave no other numbers.
+        let number = u16::try_from(number).unwrap_or_default();
+        let few = u8::try_from(number).unwrap_or(u8::MAX);
+        match self {
+            Self::FuelRange => {
+                let minutes = (number / 100)
+                    .saturating_mul(60)
+                    .saturating_add(number % 100);
+                setup.vectors.reserve_min = minutes.min(MOST_RESERVE_MIN);
+            }
+            Self::MostAhead => zoom.most_min = number,
+            Self::LeastAhead => zoom.least_min = few,
+            Self::TimeOut => zoom.time_out_min = few,
+            _ => {}
+        }
+    }
+
+    /// What the list of this field offers. None: it has two values or figures, and no list.
     pub(super) const fn choices(self, part: SettingPart) -> Option<Choices> {
         match (self, part) {
+            (Self::MostAhead | Self::LeastAhead | Self::TimeOut | Self::FuelRange, _) => None,
+            (Self::AutoZoom, SettingPart::Value) => Some(Choices::Displays),
+            (Self::TrackVector, SettingPart::Value) => Some(Choices::LookAhead),
             (_, SettingPart::Value) => Some(Choices::Ranges(self.most())),
             (Self::Orientation, SettingPart::Word) => Some(Choices::Orientations),
             _ => None,
@@ -302,7 +302,13 @@ impl Item {
     /// Turns a knob there.
     pub(super) fn turn(self, part: SettingPart, clicks: i8, setup: &mut MapSetup) {
         if part == SettingPart::Value {
-            if let Some(range) = self.range(setup) {
+            if self == Self::AutoZoom {
+                let displays = &mut setup.auto_zoom.displays;
+                *displays = turned(&ZoomedDisplays::ALL, *displays, clicks);
+            } else if self == Self::TrackVector {
+                let look = &mut setup.vectors.look;
+                *look = turned(&LookAhead::ALL, *look, clicks);
+            } else if let Some(range) = self.range(setup) {
                 *range = range.turned_within(clicks, self.most());
             }
         } else if let Some(is_on) = self.switch(setup) {
@@ -324,6 +330,19 @@ impl Item {
             (_, SettingPart::Word) => self
                 .switch(&mut setup)
                 .map(|is_on| SettingValue::Switch(*is_on)),
+            (Self::AutoZoom, SettingPart::Value) => {
+                Some(SettingValue::Displays(setup.auto_zoom.displays))
+            }
+            (Self::TrackVector, SettingPart::Value) => {
+                Some(SettingValue::LookAhead(setup.vectors.look))
+            }
+            (
+                Self::MostAhead | Self::LeastAhead | Self::TimeOut | Self::FuelRange,
+                SettingPart::Value,
+            ) => {
+                let (minutes, _) = self.minutes(&setup)?;
+                Some(SettingValue::Time(minutes, self.form()))
+            }
             (_, SettingPart::Value) => self
                 .range(&mut setup)
                 .map(|range| SettingValue::Range(*range)),
@@ -335,7 +354,11 @@ impl Item {
         SettingLine {
             name: self.name(),
             is_indented: match self {
-                Self::CompassRose | Self::AllCallouts => true,
+                Self::CompassRose
+                | Self::AllCallouts
+                | Self::MostAhead
+                | Self::LeastAhead
+                | Self::TimeOut => true,
                 Self::Absent(its) => its.is_indented,
                 _ => false,
             },

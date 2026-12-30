@@ -10,7 +10,8 @@ use avionics_base::time::{STEP, Time};
 use sim1000_avionics::data_bar::Item;
 use sim1000_avionics::deck::{Deck, Hand};
 use sim1000_avionics::map::{
-    CalloutSetup, MapRange, MapSetup, NorthUpAbove, Orientation, Symbol, Symbols,
+    AutoZoomSetup, CalloutSetup, LookAhead, MapRange, MapSetup, NorthUpAbove, Orientation, Symbol,
+    Symbols, VectorSetup, ZoomedDisplays,
 };
 use sim1000_avionics::setup::profiles::MOST;
 use sim1000_avionics::setup::{
@@ -95,33 +96,52 @@ fn all_else() -> Setup {
             surface: WantedSurface::WaterOnly,
             runway_ft: 25_000,
         },
-        map: MapSetup {
-            missed_approach: false,
-            symbols: Symbols {
-                compass_rose: false,
-                low_airway: Symbol {
-                    is_on: true,
-                    longest: MapRange::SMALLEST,
-                },
-                ..Symbols::default()
-            },
-            orientation: Orientation::Heading,
-            north_up_above: NorthUpAbove {
-                is_on: true,
-                range: MapRange::SMALLEST,
-            },
-            callouts: CalloutSetup {
-                is_on: false,
-                longest: MapRange::SMALLEST,
-                has_all: true,
-            },
-            ..MapSetup::default()
-        },
+        map: map_setup(),
         storage: Storage::Temporary,
         dme: HELD_DME,
         airspaces: ALL_AIRSPACES,
         qfe: Qfe::default(),
         backlights: Backlights::default(),
+    }
+}
+
+fn map_setup() -> MapSetup {
+    MapSetup {
+        missed_approach: false,
+        symbols: Symbols {
+            compass_rose: false,
+            low_airway: Symbol {
+                is_on: true,
+                longest: MapRange::SMALLEST,
+            },
+            ..Symbols::default()
+        },
+        orientation: Orientation::Heading,
+        north_up_above: NorthUpAbove {
+            is_on: true,
+            range: MapRange::SMALLEST,
+        },
+        callouts: CalloutSetup {
+            is_on: false,
+            longest: MapRange::SMALLEST,
+            has_all: true,
+        },
+        auto_zoom: AutoZoomSetup {
+            is_on: true,
+            displays: ZoomedDisplays::Flight,
+            most_min: 999,
+            least_min: 99,
+            time_out_min: 98,
+        },
+        vectors: VectorSetup {
+            track: true,
+            look: LookAhead::TwentyMinutes,
+            altitude: true,
+            wind: true,
+            fuel: true,
+            reserve_min: 1_439,
+        },
+        ..MapSetup::default()
     }
 }
 

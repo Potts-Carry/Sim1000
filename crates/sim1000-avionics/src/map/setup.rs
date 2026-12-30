@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{MapRange, Symbols};
+use super::{AutoZoomSetup, MapRange, Symbols, VectorSetup};
 use crate::flight_display::svt::SvtPrefs;
 use crate::terrain::TerrainPrefs;
 use crate::traffic::TrafficPrefs;
@@ -131,6 +131,8 @@ pub struct MapSetup {
     pub orientation: Orientation,
     /// From which range on it is north all the same.
     pub north_up_above: NorthUpAbove,
+    /// The ranges that the maps choose.
+    pub auto_zoom: AutoZoomSetup,
     /// The missed approach lies on the map before it is flown.
     pub missed_approach: bool,
     /// The symbols on it.
@@ -143,6 +145,8 @@ pub struct MapSetup {
     pub terrain: TerrainPrefs,
     /// The data-link weather overlays selected by the crew.
     pub weather: WeatherPrefs,
+    /// What looks ahead of the aircraft.
+    pub vectors: VectorSetup,
     /// Synthetic vision feature preferences kept across power cycles (`SVT-014`).
     pub svt: SvtPrefs,
 }
@@ -152,12 +156,14 @@ impl Default for MapSetup {
         Self {
             orientation: Orientation::North,
             north_up_above: NorthUpAbove::default(),
+            auto_zoom: AutoZoomSetup::default(),
             missed_approach: true,
             symbols: Symbols::default(),
             callouts: CalloutSetup::default(),
             traffic: TrafficPrefs::default(),
             terrain: TerrainPrefs::default(),
             weather: WeatherPrefs::default(),
+            vectors: VectorSetup::default(),
             svt: SvtPrefs::default(),
         }
     }

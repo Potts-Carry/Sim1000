@@ -4,9 +4,10 @@
 
 mod audio;
 
-use cockpit_link::{Control, Key, Movement, Place, Ring, TwoRings};
+use cockpit_link::{Control, Direction, Key, Movement, Place, Ring, TwoRings};
 use sim1000_avionics::autopilot::AutopilotKey;
 use sim1000_avionics::deck::Hand;
+use sim1000_avionics::map::Toward;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::tuning::{self, Kind};
 use sim1000_avionics::unit::Act;
@@ -48,6 +49,9 @@ pub fn hand(moved: &cockpit_link::Hand) -> Option<Hand> {
         },
         (Control::Knob(TwoRings::Pages, _), Movement::Press) => Act::PushFms,
         (Control::Key(Key::Stick), Movement::Turn(clicks)) => Act::Range(near(clicks)),
+        (Control::Key(Key::Stick), Movement::Press) => Act::PushStick,
+        (Control::Key(Key::Stick), Movement::Tilt(side)) => Act::TiltStick(toward(side)),
+        (Control::Key(Key::Stick), Movement::Release) => Act::ReleaseStick,
         (Control::Key(Key::Enter), Movement::Press) => Act::Enter,
         (Control::Key(Key::Menu), Movement::Press) => Act::Menu,
         (Control::Key(Key::FlightPlan), Movement::Press) => Act::FlightPlan,
@@ -61,6 +65,21 @@ pub fn hand(moved: &cockpit_link::Hand) -> Option<Hand> {
         (control, movement) => Act::Radios(radios(control, movement)?),
     };
     Some(Hand { on, act })
+}
+
+/// The same side for the deck.
+const fn toward(side: Direction) -> Toward {
+    let (right, up) = match side {
+        Direction::Up => (0, 1),
+        Direction::UpRight => (1, 1),
+        Direction::Right => (1, 0),
+        Direction::DownRight => (1, -1),
+        Direction::Down => (0, -1),
+        Direction::DownLeft => (-1, -1),
+        Direction::Left => (-1, 0),
+        Direction::UpLeft => (-1, 1),
+    };
+    Toward { right, up }
 }
 
 /// Which key for the autopilot this is.

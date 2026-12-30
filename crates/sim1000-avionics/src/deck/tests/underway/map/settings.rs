@@ -8,6 +8,7 @@ use std::string::String;
 use super::*;
 use crate::map::{
     Callouts, MOST_CHOICES, MapSettings, SettingGroup, SettingLine, SettingPart, SettingValue,
+    TimeForm,
 };
 use crate::setup::Setup;
 
@@ -38,12 +39,25 @@ fn written(value: Option<SettingValue>) -> String {
             assert_eq!(range.unit(), RangeUnit::NauticalMiles);
             format!("{}NM", range.figure())
         }
+        Some(SettingValue::Time(minutes, TimeForm::Minutes)) => format!("{minutes}min"),
+        Some(SettingValue::Time(minutes, TimeForm::HoursAndMinutes)) => {
+            format!("{}+{:02}", minutes / 60, minutes % 60)
+        }
+        Some(SettingValue::Entry(entry, form)) => {
+            let unit = match form {
+                TimeForm::Minutes => "min",
+                TimeForm::HoursAndMinutes => "",
+            };
+            let mut letters: Vec<_> = entry.letters().map(String::from).collect();
+            letters[entry.place] = format!("[{}]", letters[entry.place]);
+            format!("{}{unit}", letters.concat())
+        }
         other => word(other).into(),
     }
 }
 
 /// The list that is open: what is seen of it, those that cannot be chosen in brackets, and the chosen one.
-fn list(flight: &Flight) -> Option<(Vec<String>, String)> {
+pub(super) fn list(flight: &Flight) -> Option<(Vec<String>, String)> {
     let list = window(flight)?.list?;
     let choices = list.choices.iter().flatten();
     let names: Vec<_> = choices
@@ -58,6 +72,18 @@ fn list(flight: &Flight) -> Option<(Vec<String>, String)> {
         .collect();
     let lit = names[list.lit].clone();
     Some((names, lit))
+}
+
+/// The line with the cursor, and what stands in its field. A figure that is being entered stands in brackets.
+pub(super) fn written_at(flight: &Flight) -> Option<(&'static str, String)> {
+    let mut lines = window(flight)?.lines.into_iter().flatten();
+    lines.find_map(|line| {
+        let its = match line.cursor? {
+            SettingPart::Word => line.word,
+            SettingPart::Value => line.value,
+        };
+        Some((line.name, written(its)))
+    })
 }
 
 /// Goes to a line of the group that is chosen.
@@ -120,7 +146,7 @@ fn what_the_page_menu_cannot_do_is_subdued() {
     let wanted = [
         ("Map Settings", true),
         ("Declutter (Current Detail All)", true),
-        ("Measure Bearing/Distance", false),
+        ("Measure Bearing/Distance", true),
         ("Clear Lightning", false),
         ("Chart Mode On", false),
         ("Show VSD", false),
@@ -128,7 +154,7 @@ fn what_the_page_menu_cannot_do_is_subdued() {
     assert_eq!(options.collect::<Vec<_>>(), wanted);
     flight.work_on(ON, &[Act::SmallFms(5)]);
     let menu = flight.right().menu.unwrap();
-    assert_eq!(menu.chosen(), Some("Declutter (Current Detail All)"));
+    assert_eq!(menu.chosen(), Some("Measure Bearing/Distance"));
 }
 
 /// The page menu opens the window. The group comes first, then the orientation; it holds for both displays once it is
@@ -385,4 +411,18 @@ fn the_settings_of_the_maps_belong_to_the_profile() {
         flight.work_on(ON, &back);
         assert_eq!(map(&flight, ON).unwrap().orientation, way);
     }
+}
+
+/// Turning a range setting in `Map Settings` down past 1 nm stops at 1 nm.
+#[test]
+fn a_range_setting_stops_at_one_nm() {
+    let mut flight = opened();
+    go_to(&mut flight, "North Up Above");
+    flight.work_on(ON, &[Act::SmallFms(1), Act::Enter, Act::SmallFms(-127)]);
+    assert_eq!(list(&flight).unwrap().1, "1NM");
+    flight.work_on(ON, &[Act::Enter]);
+    assert_eq!(
+        written(window(&flight).unwrap().lines[1].unwrap().value),
+        "1NM"
+    );
 }

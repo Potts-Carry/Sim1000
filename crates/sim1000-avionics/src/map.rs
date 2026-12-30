@@ -7,17 +7,21 @@
 //! direction at the top the crew sets once for both. Whoever draws a map works out from this where a place of the
 //! earth lies on it, for the symbols and for the ground beneath them alike.
 //!
-//! Not here yet: the map pointer, the range that goes by the next waypoint, and airspaces.
+//! Not here yet: airspaces.
 
+mod auto_zoom;
+mod extensions;
 mod few;
 mod marks;
 pub(crate) mod on_flight;
+mod pointer;
 mod range;
 mod route;
 pub(crate) mod settings;
 mod setup;
 mod subject;
 mod symbols;
+mod vectors;
 
 use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::readings::Readings;
@@ -26,25 +30,32 @@ use avionics_base::time::Time;
 use crate::dead_reckoning::Placed;
 use crate::deck::Given;
 use crate::engine_strip::Counted;
+use crate::softkeys::Display;
 use crate::softkeys::levels::Row;
 use crate::terrain::{TerrainBadge, TerrainOverlayMode};
 use crate::traffic::{TrafficBadge, TrafficView};
 use crate::unit::nose;
 use crate::weather::WeatherBadge;
 
+pub use auto_zoom::{AutoZoomSetup, ZoomedDisplays};
+use auto_zoom::{Flown, Zoom};
+pub use extensions::Extensions;
 pub use few::{Few, ShortName, Spot, is_on_maps};
 pub(crate) use marks::View;
 pub use marks::{Airway, Mark, Marks};
+use pointer::Pointer;
+pub use pointer::{Extent, Pointed, Toward};
 pub use range::{MapRange, RangeUnit};
 pub use route::{Along, Line, Piece, Route, RoutePoint, Stands};
 pub use settings::{
     Choice, MOST_CHOICES, MapSettings, SettingGroup, SettingLine, SettingList, SettingPart,
-    SettingValue,
+    SettingValue, TimeForm,
 };
 pub use setup::{CalloutSetup, Callouts, MapSetup, NorthUpAbove, Orientation};
 pub(crate) use subject::Viewed;
 pub use subject::{Preview, Room, Subject};
 pub use symbols::{Symbol, SymbolKind, Symbols};
+pub use vectors::{AltitudeArc, FuelRange, LookAhead, Reach, VectorSetup, Vectors, WindArrow};
 
 /// The softkey that takes away more of what stands on the map.
 pub(crate) const DETAIL_KEY: &str = "Detail";
@@ -99,16 +110,23 @@ impl Detail {
 }
 
 /// What the crew has chosen for the map of one of the displays.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct MapChoice {
     range: MapRange,
+    /// Whether it is the crew's.
+    zoom: Zoom,
     detail: Detail,
+    /// What the crew points with, while that is out.
+    pointer: Option<Pointer>,
 }
 
 impl MapChoice {
     /// Turns the knob of the range by so many clicks, outwards positive.
     pub(crate) fn turn(&mut self, clicks: i8) {
-        self.range = self.range.turned(clicks);
+        let before = self.range;
+        self.range = before.turned(clicks);
+        self.zoom = Zoom::Turned;
+        self.centre_pointer(before);
     }
 
     /// How much stands on it.
@@ -157,6 +175,8 @@ pub struct Layers {
     pub on_flight: Marks,
     /// Assessed traffic tracks for the traffic page and overlays.
     pub traffic: TrafficView,
+    /// The lines that prolong the runways of the airports in the flight plan.
+    pub extensions: Extensions,
     /// The database was asked in this step, which is once at most for all maps together.
     pub has_asked: bool,
 }
@@ -169,6 +189,7 @@ impl Layers {
         marks: Marks::NONE,
         on_flight: Marks::NONE,
         traffic: TrafficView::EMPTY,
+        extensions: Extensions::NONE,
         has_asked: false,
     };
 
@@ -179,15 +200,22 @@ impl Layers {
         self.marks.clear();
         self.on_flight.clear();
         self.traffic.clear();
+        self.extensions.clear();
         self.has_asked = false;
     }
 
     /// Draws the plan anew, after the hands, which may have changed it.
-    pub(crate) fn follow(&mut self, now: Time, counted: &Counted) {
-        let shows_missed = counted.setup.map.missed_approach;
-        self.route.follow(now, counted, shows_missed);
-        self.traffic = counted.traffic.snapshot(counted.setup.map.traffic, true);
-        self.has_asked = false;
+    pub(crate) fn follow(&mut self, given: Given<'_>, counted: &Counted) {
+        let MapSetup {
+            missed_approach,
+            symbols,
+            traffic,
+            ..
+        } = counted.setup.map;
+        self.route.follow(given.now, counted, missed_approach);
+        self.traffic = counted.traffic.snapshot(traffic, true);
+        let turn = (given.now, symbols.runway_extension.is_on);
+        self.has_asked = self.extensions.follow(turn, &counted.plan, given.database);
     }
 
     /// Goes on with what there is in the region of the map of the pages, whose middle is `at`.
@@ -235,6 +263,19 @@ pub(crate) struct Maps {
     pub(crate) pages: MapChoice,
 }
 
+impl Maps {
+    /// Chooses the ranges of the maps that do so by themselves.
+    pub(crate) fn zoom(given: Given<'_>, counted: &mut Counted) {
+        let flown = Flown::of(given, counted);
+        let setup = &counted.setup.map.auto_zoom;
+        counted.maps.flight.zoom(Display::Flight, setup, &flown);
+        counted
+            .maps
+            .pages
+            .zoom(Display::MultiFunction, setup, &flown);
+    }
+}
+
 /// A map as a display shows it. The default is that of a display that has been told nothing yet.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Map {
@@ -244,6 +285,8 @@ pub struct Map {
     pub subject: Subject,
     /// How far it is from its middle to the ring.
     pub range: MapRange,
+    /// It has chosen that by itself.
+    pub is_auto: bool,
     /// How much stands on it.
     pub detail: Detail,
     /// Which altitudes stand beside the points of the flight plan.
@@ -258,6 +301,8 @@ pub struct Map {
     pub nose_deg: Option<f64>,
     /// How far magnetic north lies to the east of true north there, degrees.
     pub east_deg: Option<f64>,
+    /// The runways of the airports in the flight plan are prolonged.
+    pub has_extensions: bool,
     /// The crew looks at the legs of the flight plan.
     pub is_reviewed: bool,
     /// Whether this map is the dedicated traffic display (heading up, no nav symbols).
@@ -270,11 +315,15 @@ pub struct Map {
     pub terrain: Option<TerrainBadge>,
     /// Data-link weather overlay flags for this map.
     pub weather: WeatherBadge,
+    /// Where the aircraft will be, and the wind.
+    pub vectors: Vectors,
+    /// What the crew points at.
+    pub pointer: Option<Pointed>,
 }
 
 impl Map {
     /// The map with this choice, at `now`. North is up where the aircraft is not in the middle: requirement MAP-275.
-    /// On the card of the compass the nose is.
+    /// On the card of the compass the nose is, and while the pointer is out what was up when it came.
     pub(crate) fn of(
         (choice, room, subject): (MapChoice, Room, Subject),
         now: Time,
@@ -296,23 +345,34 @@ impl Map {
             Orientation::Track => ground.track.valid().map(|track| track.0),
             Orientation::Heading => nose_deg,
         };
+        let up = up_deg.map_or((Orientation::North, 0.0), |up_deg| (wanted, up_deg));
+        let (orientation, up_deg) = choice.pointed_up().unwrap_or(up);
         Self {
             room,
             subject,
             range: choice.range,
+            is_auto: choice.zoom == Zoom::Chosen,
             detail: choice.detail,
             callouts: counted.setup.map.callouts.at(choice.range),
-            orientation: up_deg.map_or(Orientation::North, |_| wanted),
-            up_deg: up_deg.unwrap_or(0.0),
+            orientation,
+            up_deg,
             at: found.map(|ground| ground.at),
             nose_deg,
             east_deg: ground.east.valid().map(|east| east.0),
+            has_extensions: !matches!(subject, Subject::Preview(_))
+                && counted.setup.map.symbols.has(
+                    SymbolKind::RunwayExtension,
+                    choice.range,
+                    choice.detail,
+                ),
             is_reviewed: false,
             is_traffic: false,
             traffic: None,
             is_terrain: false,
             terrain: None,
             weather: counted.setup.map.weather.badge(false),
+            vectors: Vectors::of(room, now, readings, counted),
+            pointer: Pointed::of(&choice, now, &found, counted),
         }
     }
 
@@ -369,7 +429,17 @@ impl Map {
     /// Whether it says which way is up, and where the wind blows: requirement MAP-073.
     #[must_use]
     pub fn tells_directions(&self) -> bool {
-        self.orientation == Orientation::North || !self.is_reviewed
+        let looks_elsewhere = self.is_reviewed || self.pointer.is_some();
+        self.orientation == Orientation::North || !looks_elsewhere
+    }
+
+    /// The waypoints that stand out on it: what it is about, and what the crew points at if that is another one.
+    pub fn marked(&self) -> impl Iterator<Item = &Mark> {
+        let subject = self.subject.mark();
+        let under = self.pointer.as_ref().and_then(|its| its.under.as_ref());
+        subject
+            .into_iter()
+            .chain(under.filter(|_| under != subject))
     }
 
     /// What is in the middle of its ring. None: nobody knows where that is, or it [is off the maps](Self::is_off_maps).
@@ -385,7 +455,8 @@ impl Map {
     }
 
     fn about(&self) -> Option<LatLon> {
-        let about = self.subject.middle().or(self.at.either());
+        let pointed = self.pointer.map(|pointer| pointer.middle);
+        let about = pointed.or(self.subject.middle()).or(self.at.either());
         about.filter(|at| at.is_on_earth())
     }
 }

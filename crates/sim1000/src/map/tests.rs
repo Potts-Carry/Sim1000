@@ -15,12 +15,16 @@ use sim1000_avionics::map::{
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::waypoint::Sign;
 
+mod extensions;
 mod far_north;
+mod flown;
 mod full;
 mod marks;
 mod on_flight;
+mod pointer;
 mod subject;
 mod turned;
+mod vectors;
 mod way_down;
 
 use super::*;
@@ -162,6 +166,41 @@ fn the_range_stands_on_the_ring() {
         assert!(figure.1[0] < unit.1[0]);
         let from = [figure.1[0] - 587.0, figure.1[1] - 393.0];
         assert!((from[0].hypot(from[1]) - 185.0).abs() < 20.0, "{from:?}");
+    }
+}
+
+/// Over a range that the map has chosen there is a word that says so, in the same box, which is higher for that.
+///
+/// [2: MAP-086] [2: MAP-300]
+#[test]
+fn the_box_says_that_the_map_has_chosen_the_range() {
+    for room in [
+        Room::Whole,
+        Room::BesideColumn,
+        Room::Inset,
+        Room::InsetAtRight,
+        Room::Compass,
+    ] {
+        let map = Map {
+            room,
+            orientation: Orientation::Heading,
+            ..map()
+        };
+        let auto = |is_auto| texts(&alone(&Map { is_auto, ..map }), CYAN);
+        let place = |words: &[(String, [f32; 2])], word: &str| {
+            words
+                .iter()
+                .find(|(text, _)| text == word)
+                .map(|(_, at)| *at)
+        };
+        assert_eq!(place(&auto(false), "AUTO"), None);
+        let words = auto(true);
+        let (word, figure) = (place(&words, "AUTO").unwrap(), place(&words, "25").unwrap());
+        let high = Field::of(room).box_high;
+        assert!((figure[1] - word[1] - 0.62 * high).abs() < 0.1, "{room:?}");
+        // What says which way is up stays clear of it.
+        let window = Field::of(room).window;
+        assert!(word[1] - 0.41 * high > window.y + 17.5, "{room:?}");
     }
 }
 

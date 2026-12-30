@@ -7,7 +7,7 @@ use avionics_base::outlook::{Asked, Outlook};
 use super::Given;
 use crate::checklists::Checklists;
 use crate::engine_strip::Counted;
-use crate::map::Layers;
+use crate::map::{Layers, Maps};
 use crate::setup::profiles::ProfileCard;
 use crate::stored_plans::StoredPlans;
 use crate::traffic::TrafficFeed;
@@ -66,10 +66,11 @@ impl Lent<'_> {
         }
     }
 
-    /// Goes on with what lies on the maps.
-    pub(super) fn draw_maps(&mut self, given: Given<'_>, counted: &Counted) {
+    /// Goes on with the ranges of the maps and with what lies on them.
+    pub(super) fn draw_maps(&mut self, given: Given<'_>, counted: &mut Counted) {
+        Maps::zoom(given, counted);
         if let Some(layers) = self.layers.as_deref_mut() {
-            layers.follow(given.now, counted);
+            layers.follow(given, counted);
         }
     }
 }
