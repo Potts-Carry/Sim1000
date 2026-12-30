@@ -8,8 +8,8 @@ use super::Deck;
 use crate::faults::Faults;
 use crate::flight_display::HeightUnit;
 use crate::flight_plan::{Turns, Variation};
-use crate::setup::Setup;
 use crate::setup::profiles::CrewProfiles;
+use crate::setup::{Backlights, Setup};
 use crate::unit::FlightUnit;
 use crate::user_points::UserPoints;
 
@@ -81,6 +81,11 @@ impl Deck {
             backlights,
             ..setup
         };
+    }
+
+    /// Gives it the light of the displays that the crew has set on another deck of the same program.
+    pub const fn take_backlights(&mut self, backlights: Backlights) {
+        self.counted.setup.backlights = backlights;
     }
 
     /// What the crew has set on the pages for that. A host keeps it from one flight to the next.

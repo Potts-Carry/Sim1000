@@ -117,7 +117,7 @@ pub(crate) struct Lasting {
     in_service: Cell<Duration>,
     /// The waypoints of the crew. None before the first step.
     points: Cell<Option<Box<UserPoints>>>,
-    /// What the crew has set on the pages for that.
+    /// What the crew has set on the pages for that, and the light of the displays.
     setup: Cell<Setup>,
     /// Its profiles. None before the first step.
     profiles: Cell<Option<Box<CrewProfiles>>>,
@@ -152,7 +152,9 @@ impl Lasting {
         let mut deck = Box::<Deck>::default();
         deck.set_engine_in_service(self.in_service.get());
         deck.set_variation(variation());
-        deck.take_setup(self.setup.get());
+        let setup = self.setup.get();
+        deck.take_setup(setup);
+        deck.take_backlights(setup.backlights);
         let points = self.points.take();
         if let Some(points) = &points {
             deck.take_user_points(points);

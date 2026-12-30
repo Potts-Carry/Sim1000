@@ -208,6 +208,30 @@ fn the_engine_ages_with_the_flight_that_goes_on() {
     assert_eq!(run(&mut kept, 4..6), Duration::from_millis(80));
 }
 
+/// The simulator makes a new set when the avionics get their power again. The next start of the program has a maker of
+/// its own, with nothing kept.
+///
+/// [2: SYS-465]
+#[test]
+fn the_light_of_the_displays_outlasts_the_set_and_not_the_program() {
+    let kept = Rc::new(Lasting::default());
+    let mut set = Set::switched_on(Rc::clone(&kept));
+    let light = |set: &Set| set.deck.setup().backlights;
+    let at_first = light(&set);
+    for act in [Act::Menu, Act::SmallFms(1), Act::Enter, Act::LargeFms(-3)] {
+        set.work(act);
+    }
+    fly(&mut set, 2);
+    let dimmed = light(&set);
+    assert_ne!(dimmed, at_first);
+    let mut next = Set::switched_on(Rc::clone(&kept));
+    assert_eq!(light(&next), dimmed);
+    fly(&mut next, 1);
+    let shown = next.deck.flight_display().unwrap().unit.shown();
+    assert_eq!((shown.settings.intensity.light() * 100.0).round(), 70.0);
+    assert_eq!(light(&Set::switched_on(Rc::default())), at_first);
+}
+
 /// The names of the waypoints that a new set would have.
 fn next_names(kept: &Rc<Lasting>) -> Vec<String> {
     let set = Set::switched_on(Rc::clone(kept));
