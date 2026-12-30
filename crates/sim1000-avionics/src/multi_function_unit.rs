@@ -322,6 +322,8 @@ impl MultiFunctionUnit {
                 key.choice = Some(crate::traffic::altitude_short(setup.traffic.altitude));
             } else if key.label == crate::traffic::MOTION_KEY {
                 key.choice = Some(setup.traffic.vectors.label());
+            } else if key.label == crate::terrain::TER_KEY {
+                key.choice = Some(setup.terrain.overlay.label());
             }
         }
         went.and(names.map(|_| ()).map_err(DeckError::from))

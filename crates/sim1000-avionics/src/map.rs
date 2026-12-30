@@ -27,6 +27,7 @@ use crate::dead_reckoning::Placed;
 use crate::deck::Given;
 use crate::engine_strip::Counted;
 use crate::softkeys::levels::Row;
+use crate::terrain::{TerrainBadge, TerrainOverlayMode};
 use crate::traffic::{TrafficBadge, TrafficView};
 use crate::unit::nose;
 
@@ -262,6 +263,10 @@ pub struct Map {
     pub is_traffic: bool,
     /// Traffic status badge when traffic is shown on this map (dedicated page or overlay).
     pub traffic: Option<TrafficBadge>,
+    /// Whether this map is the dedicated `Map - Terrain-SVS` page.
+    pub is_terrain: bool,
+    /// Terrain overlay and alert status when terrain display or alerting is active.
+    pub terrain: Option<TerrainBadge>,
 }
 
 impl Map {
@@ -302,6 +307,8 @@ impl Map {
             is_reviewed: false,
             is_traffic: false,
             traffic: None,
+            is_terrain: false,
+            terrain: None,
         }
     }
 
@@ -320,6 +327,26 @@ impl Map {
     /// Attaches traffic overlay status to this navigation map when enabled.
     pub(crate) const fn with_traffic(mut self, badge: Option<TrafficBadge>) -> Self {
         self.traffic = badge;
+        self
+    }
+
+    /// Marks this map as the dedicated `Map - Terrain-SVS` page.
+    pub(crate) const fn as_terrain(mut self, mut badge: TerrainBadge) -> Self {
+        badge.overlay = TerrainOverlayMode::Relative;
+        self.is_terrain = true;
+        self.terrain = Some(badge);
+        self
+    }
+
+    /// Attaches terrain overlay/alert status when enabled or alerting.
+    pub(crate) const fn with_terrain(mut self, badge: TerrainBadge) -> Self {
+        if !matches!(badge.overlay, TerrainOverlayMode::Off)
+            || badge.alert.is_some()
+            || badge.testing
+            || badge.is_inhibited
+        {
+            self.terrain = Some(badge);
+        }
         self
     }
 

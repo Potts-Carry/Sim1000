@@ -298,6 +298,11 @@ impl FlightUnit {
             .maps
             .flight
             .name_key(&mut self.shown.softkeys, setup);
+        for key in self.shown.softkeys.iter_mut().flatten() {
+            if key.label == crate::terrain::TER_KEY {
+                key.choice = Some(setup.terrain.overlay.label());
+            }
+        }
         let north = counted.setup.units.north;
         let east = counted.plan.whereabouts(now, readings).either().east;
         let messages = self.alerts.window(messages, north, east.valid());
@@ -328,13 +333,15 @@ impl FlightUnit {
         self.shown.over_ground.map = self.room(counted).map(|room| {
             let of = (counted.maps.flight, room, Subject::Aircraft);
             let is_reviewed = self.plan.leg(counted.plan.navigation()).is_some();
-            let prefs = counted.setup.map.traffic;
-            let badge = counted.traffic.badge(prefs);
+            let traffic_prefs = counted.setup.map.traffic;
+            let traffic_badge = counted.traffic.badge(traffic_prefs);
+            let terrain_badge = counted.terrain.badge(counted.setup.map.terrain);
             let map = Map::of(of, given.now, given.readings, counted).reviewed(is_reviewed);
             if counted.maps.on_flight.is_traffic() {
-                map.as_traffic(badge)
+                map.as_traffic(traffic_badge).with_terrain(terrain_badge)
             } else {
-                map.with_traffic(prefs.overlay_on.then_some(badge))
+                map.with_traffic(traffic_prefs.overlay_on.then_some(traffic_badge))
+                    .with_terrain(terrain_badge)
             }
         });
         if let Some(layers) = lent.layers {

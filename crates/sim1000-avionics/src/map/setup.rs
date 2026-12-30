@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{MapRange, Symbols};
+use crate::terrain::TerrainPrefs;
 use crate::traffic::TrafficPrefs;
 use crate::vertical_navigation::{Constraint, ConstraintKind};
 
@@ -136,6 +137,8 @@ pub struct MapSetup {
     pub callouts: CalloutSetup,
     /// Traffic overlay and display preferences.
     pub traffic: TrafficPrefs,
+    /// Terrain overlay and alerting preferences.
+    pub terrain: TerrainPrefs,
 }
 
 impl Default for MapSetup {
@@ -147,6 +150,7 @@ impl Default for MapSetup {
             symbols: Symbols::default(),
             callouts: CalloutSetup::default(),
             traffic: TrafficPrefs::default(),
+            terrain: TerrainPrefs::default(),
         }
     }
 }

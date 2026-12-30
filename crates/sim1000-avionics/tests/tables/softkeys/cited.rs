@@ -113,7 +113,7 @@ const NOT_CITED: [&str; 15] = [
     "SYS-274", // Airport Information
     "SYS-433", // the list
     "TFC-023", // optional Mode S traffic service Operate softkey
-    "TFC-101", // optional active traffic unit Test softkey
+    "TFC-101", // optional active traffic unit / Terrain-SVS Test softkey
     "WPT-026", // Airport Information
     "WXR-154", // Weather Data Link
     "WXR-156", // Weather Data Link
