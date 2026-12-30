@@ -10,6 +10,7 @@ use glass_instruments::{Outer, plate};
 use sim_glass::{Align, Canvas, FaceId, Rect, Text, pt};
 use sim1000_avionics::autopilot::AirspeedSign;
 
+use super::super::autopilot::whole;
 use super::super::bug::Bug;
 use super::{FIELD, ROUND};
 use crate::colours::{AMBER, BLACK, BOX, CYAN};
@@ -53,7 +54,7 @@ fn boxed(canvas: &mut Canvas<'_>, knots: f64) {
     canvas.polygon(&plate(PLACE, Outer::Left, ROUND, [true, false]), BOX);
     let [x, y] = FIGURES_AT;
     NAMING.draw(canvas, y, CYAN);
-    let figures = format!("{knots:.0}");
+    let figures = whole(knots);
     let runs = [(FIGURES, figures.as_str()), (UNIT, "KT")];
     canvas.runs(pt(x, y), Align::Centre, &runs);
 }

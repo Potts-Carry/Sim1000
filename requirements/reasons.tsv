@@ -84,7 +84,7 @@ AFC-377	the guide names neither capture in its lists of modes, and ALTV comes fr
 AFC-378	for the modes that are not altitude-critical the guide lets go above the lowest airspeed the autopilot may command, and its table has 60 kias for it; for the others it prints the airspeed at which the stall warning turns off plus two knots, and this aircraft does not use the stall warning for it
 AFC-379	the guide has this protection only while the autopilot is on and the stability protection while it is off; that the one hands over to the other at once is our reading
 AFC-382	follows from the preflight test and from AFC-215; no original describes the loss in flight for this system
-AFC-383	the guide says that they go from active to armed and prints no figure of the box in which they do; in the places of the active ones they do not push out what is armed besides
+AFC-383	the guide says that they go from active to armed and prints no figure of the box in which they do; in the places of the active ones they do not push out what is armed besides; what the vertical one keeps stays, for the aircraft comes back to it, and green would name it as active, AFC-060
 AFC-384	the figure has one half of the flash, and the other is that of an active mode that flashes, AFC-074; the text says that the mode flashes and is then replaced
 AFC-385	the guide lists what goes and has the box and the command bars in the list; the two words are not in it, and the airspeed is what the crew needs then
 AFC-386	measured in the figure of the generation before, 02177-00b#fig-7-31; the newer guide has only the table

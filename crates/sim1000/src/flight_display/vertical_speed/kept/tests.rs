@@ -62,6 +62,19 @@ fn in_meters_the_box_has_the_unit_of_the_pointer() {
     assert!((bug(&seen).unwrap() - 500.0 * 134.6 / 2_000.0).abs() < 0.7);
 }
 
+/// [2: AFC-109 limit]
+#[test]
+fn a_vertical_speed_of_nothing_has_no_sign() {
+    for nothing in [-0.0, -20.0, 20.0] {
+        let feet = told(is(200.0), nothing, HeightUnit::Feet);
+        assert_eq!(figures(&feet), ["0"]);
+    }
+    for nothing in [-0.0, -5.0] {
+        let meters = told(is(200.0), nothing, HeightUnit::Meters);
+        assert_eq!(figures(&meters), ["0.0"]);
+    }
+}
+
 /// What is kept is known without the instrument, but its place on a scale that is not there is not.
 ///
 /// [2: AFC-109]

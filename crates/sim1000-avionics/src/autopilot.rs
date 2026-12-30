@@ -124,21 +124,23 @@ impl Autopilot {
     /// what it needs to get out of it, and so the airspeed alone.
     #[must_use]
     pub fn of(shown: &Shown, now: Time, is_unusual: bool) -> Self {
-        let airspeed = airspeed(shown, now);
+        let director = shown.director.as_ref();
+        let modes = director.map(Modes::of).unwrap_or_default();
+        let airspeed = airspeed(shown, &modes, now);
         if is_unusual {
             return Self {
                 airspeed: airspeed.filter(|sign| !matches!(sign, AirspeedSign::Kept(_))),
                 ..Self::default()
             };
         }
-        let director = shown.director.as_ref();
         Self {
-            modes: director.map(Modes::of).unwrap_or_default(),
+            modes,
             sign: Sign::of(shown),
             alert: StatusAlert::of(&shown.servos),
             bars: director
                 .filter(|_| shown.has_attitude)
-                .and_then(|director| director.commands),
+                .and_then(|director| director.commands)
+                .filter(|to| to.roll_deg.is_finite() && to.pitch_deg.is_finite()),
             airspeed,
         }
     }
@@ -155,10 +157,7 @@ impl Autopilot {
     /// The airspeed in knots that a mode keeps, which has a bug on the tape.
     #[must_use]
     pub fn kept_airspeed(&self) -> Option<f64> {
-        match self.modes.reference {
-            Some(Reference::Airspeed(speed)) => Some(speed),
-            _ => None,
-        }
+        self.modes.kept_airspeed()
     }
 }
 
@@ -187,11 +186,27 @@ impl Modes {
                 lateral_back,
             )),
             vertical: Some(vertical),
-            reference: director
-                .reference
-                .filter(|kept| !is_lost && !matches!(kept, Reference::Pitch(_))),
+            reference: director.reference.filter(|kept| !is_lost && is_told(kept)),
             vertical_armed: waiting(director),
         }
+    }
+
+    fn kept_airspeed(&self) -> Option<f64> {
+        match self.reference {
+            Some(Reference::Airspeed(speed)) => Some(speed),
+            _ => None,
+        }
+    }
+}
+
+/// Whether the crew is told what a mode keeps. A pitch is not told, and what is no finite number has no place on
+/// an instrument.
+fn is_told(kept: &Reference) -> bool {
+    match kept {
+        Reference::Pitch(_) => false,
+        Reference::Altitude(value)
+        | Reference::VerticalSpeed(value)
+        | Reference::Airspeed(value) => value.is_finite(),
     }
 }
 
@@ -261,19 +276,13 @@ impl Sign {
 }
 
 /// What stands above the airspeed. A limit counts more than what is kept, and the one that is too fast flashes.
-fn airspeed(shown: &Shown, now: Time) -> Option<AirspeedSign> {
-    let kept = shown
-        .director
-        .and_then(|director| match director.reference {
-            Some(Reference::Airspeed(speed)) => Some(AirspeedSign::Kept(speed)),
-            _ => None,
-        });
+fn airspeed(shown: &Shown, modes: &Modes, now: Time) -> Option<AirspeedSign> {
     match shown.speed.beyond {
         Some(SpeedLimit::Slowest) => Some(AirspeedSign::TooSlow),
         Some(SpeedLimit::Fastest) if shown.speed.acts && !is_dark(now) => {
             Some(AirspeedSign::TooFast)
         }
-        _ => kept,
+        _ => modes.kept_airspeed().map(AirspeedSign::Kept),
     }
 }
 

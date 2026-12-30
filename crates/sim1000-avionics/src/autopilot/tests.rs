@@ -16,6 +16,8 @@ use avionics_base::time::Time;
 
 use super::{Active, AirspeedSign, Autopilot, Look, Sign, StatusAlert, Waiting};
 
+mod odd_values;
+
 const LIT: Time = Time::from_micros(0);
 const DARK: Time = Time::from_micros(500_000);
 
@@ -168,7 +170,7 @@ fn a_pitch_that_is_kept_is_not_told() {
     }
 }
 
-/// [2: AFC-073, AFC-074]
+/// [2: AFC-074]
 #[test]
 fn a_mode_that_comes_by_itself_flashes() {
     let mode = Vertical::Altitude;
@@ -239,7 +241,6 @@ fn a_lost_mode_has_no_reference_beside_it() {
     assert_eq!(seen(&shown).modes.reference, None);
 }
 
-/// [2: AFC-383]
 #[test]
 fn a_low_airspeed_sets_back_the_modes() {
     let both = |set_back| {
@@ -286,7 +287,6 @@ fn let_go(by_itself: bool, since: Duration, flashes: bool) -> Shown {
     }
 }
 
-/// [2: AFC-199, AFC-202]
 #[test]
 fn the_word_flashes_after_the_crew_has_disconnected_it() {
     let sign = |since, flashes| seen(&let_go(false, since, flashes)).sign;
@@ -308,7 +308,7 @@ fn the_word_has_two_colours_when_it_has_let_go_by_itself() {
     assert_eq!(sign(millis(60_000), false), None);
 }
 
-/// [2: AFC-083, AFC-085, AFC-086]
+/// [2: AFC-085]
 #[test]
 fn the_bars_need_an_attitude_that_is_not_unusual() {
     let commands = Some(Commands {
@@ -457,7 +457,11 @@ fn what_is_kept_stands_beside_its_instrument_too() {
 /// [2: PFD-212, AFC-385]
 #[test]
 fn an_unusual_attitude_leaves_the_airspeed_alone() {
-    let mut shown = beyond(None, false, Some(Reference::Airspeed(128.0)));
+    let mut shown = directed(Director {
+        reference: Some(Reference::Airspeed(128.0)),
+        commands: Some(Commands::default()),
+        ..Director::default()
+    });
     shown.is_engaged = true;
     shown.servos.has_system_failed = true;
     let unusual = |shown: &Shown| Autopilot::of(shown, LIT, true);

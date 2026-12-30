@@ -68,6 +68,16 @@ fn the_bug_of_an_airspeed_beyond_the_view_stays_at_the_edge() {
     assert_eq!((bug(60.0), bug(190.0)), (FIELD.y, FIELD.bottom()));
 }
 
+/// [2: AFC-115 limit]
+#[test]
+fn an_airspeed_of_nothing_has_no_sign() {
+    for nothing in [-0.0, -0.4] {
+        let seen = told(110.0, Some(AirspeedSign::Kept(nothing)), None);
+        let words = texts(&seen, CYAN).into_iter();
+        assert_eq!(words.map(|(word, _)| word).collect::<String>(), "0KT");
+    }
+}
+
 /// The box and the tape are one plate, whose round corner is that of the upper one: 02177-03b#fig-7-9.
 ///
 /// [2: AFC-115]

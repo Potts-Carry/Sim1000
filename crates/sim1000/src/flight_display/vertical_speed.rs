@@ -61,9 +61,9 @@ struct Showing {
 }
 
 impl Showing {
-    /// A rate in this unit, as the pointer says it.
+    /// A rate in this unit, as the pointer says it. Nothing has no sign.
     fn figures(&self, rate: f64) -> String {
-        let shown = (rate / self.step).round() * self.step;
+        let shown = (rate / self.step).round() * self.step + 0.0;
         format!("{shown:.*}", self.places)
     }
 }
