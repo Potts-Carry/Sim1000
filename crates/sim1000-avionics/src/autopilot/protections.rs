@@ -48,3 +48,47 @@ impl Protections {
         self.asked.take()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use avionics_afcs::shown::{FailedServos, ServosShown};
+
+    use super::*;
+    use crate::autopilot::installation::{OF_172S, read};
+
+    /// Either a roll or a pitch servo failure alone marks protection failed.
+    ///
+    /// [2: ANN-042]
+    #[test]
+    fn roll_or_pitch_servo_failure_alone_marks_protection_failed() {
+        let installed = read(OF_172S).unwrap().installation.checked().unwrap();
+        let healthy = Shown {
+            servos: ServosShown {
+                test: ServoTest::Passed,
+                ..ServosShown::default()
+            },
+            ..Shown::default()
+        };
+        assert!(!Protections::of(&healthy, &installed).has_failed);
+        for failed in [
+            FailedServos {
+                roll: true,
+                ..FailedServos::default()
+            },
+            FailedServos {
+                pitch: true,
+                ..FailedServos::default()
+            },
+        ] {
+            let shown = Shown {
+                servos: ServosShown {
+                    test: ServoTest::Passed,
+                    failed,
+                    ..ServosShown::default()
+                },
+                ..Shown::default()
+            };
+            assert!(Protections::of(&shown, &installed).has_failed, "{failed:?}");
+        }
+    }
+}

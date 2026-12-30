@@ -24,7 +24,7 @@ impl Aboard {
     }
 
     /// What it reads now, while a unit that measures distances says this as well.
-    fn reads_with(&mut self, dmes: &[Message<Dme>]) -> Inputs {
+    pub(super) fn reads_with(&mut self, dmes: &[Message<Dme>]) -> Inputs {
         self.says(|crew, readings| {
             let deck = &crew.flight.deck;
             let readings = Readings { dmes, ..*readings };
@@ -161,16 +161,19 @@ fn a_localizer_leads_beside_its_line_by_its_angle() {
         );
         let slope = course.glide_slope.unwrap();
         assert!((slope.up - 0.25).abs() < 1e-9, "{slope:?}");
-        (course.station_nm, slope.runway_nm)
+        (course.station_nm, slope.runway_nm, slope.angle_deg)
     };
     let approaching = Aboard::of(on_the_line("ILS 36"));
     let here = approaching.crew.flight.at.unwrap();
-    let (station_nm, runway_nm) = course(approaching);
+    let (station_nm, runway_nm, angle_deg) = course(approaching);
     near(station_nm, (4.02 - here.lat_deg) / MILE_DEG, 0.2);
-    near(runway_nm, (3.98 - here.lat_deg) / MILE_DEG, 0.3);
+    // Without a published vertical angle on the runway leg, runway_nm measures directly to the threshold.
+    assert_eq!(angle_deg, None);
+    near(runway_nm, (3.98 - here.lat_deg) / MILE_DEG, 0.02);
     let mut aboard = Aboard::new();
     aboard.crew.flight.says.nav = [Some([110_300, 108_000]); 2];
-    assert_eq!(course(aboard), (None, None));
+    let (station_nm, runway_nm, _) = course(aboard);
+    assert_eq!((station_nm, runway_nm), (None, None));
 }
 
 /// How far the station of a radial is away is told by the database, and else by a unit that measures it.
@@ -196,20 +199,21 @@ fn a_radial_leads_beside_its_course_by_the_way_to_its_station() {
     // South of the station and a little to the east, on the way north: to the right of the course.
     near(course.beside_nm, sine * 10.0, 1e-6);
     let now = aboard.crew.flight.now;
-    let dme = |its, nm| {
+    let dme = |its, nm, is_on| {
         let body = Dme {
             khz: khz(its),
-            is_on: Reading::told(true),
+            is_on: Reading::told(is_on),
             is_heard: Reading::told(true),
             distance: is(Some(nm), 0.0, 300.0),
             ..Dme::default()
         };
         Message::measured(now, UnitKind::Dme, 1, body)
     };
-    // That of another station says nothing of this one.
+    // Another station, or a unit that is switched off, says nothing of this one.
     for (told, want) in [
-        (dme(115_000.0, 25.0), None),
-        (dme(113_400.0, 25.0), Some(25.0)),
+        (dme(115_000.0, 25.0, true), None),
+        (dme(113_400.0, 25.0, false), None),
+        (dme(113_400.0, 25.0, true), Some(25.0)),
     ] {
         let course = aboard.reads_with(&[told]).course.unwrap();
         assert_eq!(course.station_nm.is_some(), want.is_some());

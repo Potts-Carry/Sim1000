@@ -79,8 +79,6 @@ fn with_both_displays_dark_it_lets_go_and_still_takes_its_steps() {
 }
 
 /// The button of the audio panel puts both displays into the mode, and none is dark.
-///
-/// [2: AFC-317]
 #[test]
 fn the_button_for_the_reversion_leaves_the_autopilot_alone() {
     let mut aboard = Aboard::flown_along_the_plan();

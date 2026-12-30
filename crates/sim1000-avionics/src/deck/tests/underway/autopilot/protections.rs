@@ -82,13 +82,15 @@ fn the_crew_turns_the_force_off_and_on() {
     aboard.bank_deg = 50.0;
     assert!(aboard.pushes());
     for is_on in [false, true] {
+        let alert = (!is_on).then_some(Level::Advisory);
         for _ in 0..2 {
             aboard.sets(Act::SmallFms(if is_on { 1 } else { -1 }));
             assert_eq!(aboard.is_said_to_push(), Some(is_on));
             assert_eq!(aboard.autopilot().protection.is_on, is_on);
+            // The alert changes on the very same step as the switch.
+            assert_eq!(aboard.alert(ProtectionOff), alert);
         }
         assert_eq!(aboard.pushes(), is_on);
-        let alert = (!is_on).then_some(Level::Advisory);
         assert_eq!(aboard.alert(ProtectionOff), alert);
     }
 }

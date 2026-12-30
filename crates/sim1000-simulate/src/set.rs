@@ -381,12 +381,14 @@ impl Set {
             }
             step
         });
-        self.lights = controls::audio::lights(self.deck.audio_panel());
-        self.sensed = sensed;
-        self.now = now;
-        self.shared.last.set(now);
-        self.shared.kept.note(&self.deck);
         let is_taken = !matches!(went, Err(DeckError::Step(_) | DeckError::HandedOver(_)));
+        self.lights = controls::audio::lights(self.deck.audio_panel());
+        if is_taken {
+            self.sensed = sensed;
+            self.now = now;
+            self.shared.last.set(now);
+            self.shared.kept.note(&self.deck);
+        }
         let had_trouble = self.shared.told.replace(went.is_err());
         if let (Err(why), false) = (went, had_trouble) {
             error!(%why, "the avionics missed a step or a part of it");

@@ -11,6 +11,7 @@ use crate::glideslope::{self, Glideslope};
 use crate::navigation_source::{Course as Shown, Deviation, Source};
 use crate::radios::Which;
 use crate::setup::North;
+use crate::unit::has_broken;
 use crate::unit::nose;
 
 /// The angle of a localizer from its middle to the second dot, degrees. Basis: assumed, AFC-399.
@@ -143,10 +144,15 @@ impl Flying<'_> {
         let tuned = self.counted.instruments.courses.signal(now, readings)?.khz;
         let tuned = self.tuning.goes_to(which).is_none().then_some(tuned)?;
         let khz = tuned.valid()?.0;
-        let mut units = readings.dmes.iter().map(|told| told.read_at(now));
+        let mut units = readings.dmes.iter().filter_map(|told| {
+            let unit = told.from().unit();
+            (!has_broken(readings, unit.kind, unit.number, now)).then(|| told.read_at(now))
+        });
         let its = units.find(|dme| {
             let is_it = |its: f64| (its - khz).abs() < 1.0;
-            dme.is_heard.known() == Some(true) && dme.khz.valid().is_some_and(|its| is_it(its.0))
+            dme.is_on.known() == Some(true)
+                && dme.is_heard.known() == Some(true)
+                && dme.khz.valid().is_some_and(|its| is_it(its.0))
         })?;
         Some(its.distance.valid()?.0)
     }

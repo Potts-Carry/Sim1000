@@ -87,7 +87,8 @@ impl FlightPlan {
     pub(crate) fn slope_to_the_runway(&self, at: Option<LatLon>) -> [Option<f64>; 2] {
         let plan = self.navigation.plan();
         let mut legs = plan.legs().iter();
-        let last = legs.find(|leg| leg.role() == FixRole::MissedApproachPoint);
+        let last = legs
+            .find(|leg| leg.part() == Part::Approach && leg.role() == FixRole::MissedApproachPoint);
         let angle_deg = last.and_then(|leg| leg.leg().angle_deg).map(|deg| -deg);
         let angle_deg = angle_deg.filter(|deg| *deg > 0.0);
         let approach = plan.procedure(ProcedureKind::Approach);

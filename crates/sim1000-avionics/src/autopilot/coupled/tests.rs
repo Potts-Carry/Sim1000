@@ -33,6 +33,6 @@ fn more_than_there_is_room_for_is_told_and_what_had_room_waits() {
     coupled.press(AutopilotKey::Heading);
     assert!(coupled.has_missed.is_some());
     assert_eq!(coupled.asked.items(), [Asked::Key(Key::Wheel(1)); MOST]);
-    coupled.forget();
+    coupled.forget(false);
     assert_eq!((coupled.asked.items().len(), coupled.has_missed), (0, None));
 }

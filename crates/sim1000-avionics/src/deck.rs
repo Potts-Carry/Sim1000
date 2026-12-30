@@ -240,28 +240,50 @@ impl Deck {
         self.tuning.finish(now, works);
         self.audio.finish(self.tuning.volumes());
         self.tuning.talk_on(&self.audio);
-        // After the hands: what the crew acknowledges is what it has seen.
-        let stuck = [Which::First, Which::Second].map(|which| self.audio.is_stuck(which));
-        let watched = self
-            .counted
-            .watch([last, now], readings, (has_power, stuck));
-        let mut went = watched.map_err(DeckError::from);
-        if has_power {
-            let is_in_reversion = mode.iter().any(|mode| mode.is_on);
-            let with = (&self.tuning, is_in_reversion);
-            went = went.and(self.counted.follow(&tick, given, with));
-            lent.draw_maps(given, &self.counted);
-        }
+        let is_in_reversion = mode.iter().any(|mode| mode.is_on);
         let seen = self.reversion.seen_by_the_autopilot(works);
-        let flown = (&mut self.counted, &self.tuning);
-        went = went.and(self.coupled.fly(&tick, given, flown, seen));
+        let parts = (
+            &mut self.counted,
+            &mut self.coupled,
+            &self.tuning,
+            &self.audio,
+        );
+        let mut went = advance_systems(
+            parts,
+            &tick,
+            [last, now],
+            given,
+            lent.again(),
+            (has_power, is_in_reversion, seen),
+        );
         self.tuning.go_by(self.counted.instruments.source());
         for display in displays.into_iter().flatten() {
             went = went.and(display.finish(given, &mut self.counted, &self.tuning, lent.again()));
         }
         went
     }
+}
 
+fn advance_systems(
+    (counted, coupled, tuning, audio): (&mut Counted, &mut Coupled, &Tuning, &AudioPanel),
+    tick: &avionics_base::step::Tick,
+    [last, now]: [Time; 2],
+    given: Given<'_>,
+    mut lent: Lent<'_>,
+    (has_power, is_in_reversion, seen): (bool, bool, avionics_afcs::inputs::Displays),
+) -> Result<(), DeckError> {
+    let mut went = Ok(());
+    if has_power {
+        went = went.and(counted.follow(tick, given, (tuning, is_in_reversion)));
+        lent.draw_maps(given, counted);
+    }
+    went = went.and(coupled.fly(tick, given, (counted, tuning), seen));
+    let stuck = [Which::First, Which::Second].map(|which| audio.is_stuck(which));
+    let watched = counted.watch([last, now], given.readings, (has_power, stuck));
+    went.and(watched.map_err(DeckError::from))
+}
+
+impl Deck {
     /// What is to be written to the card after the last step, once each second while the multi-function display is on.
     /// A host asks after each step that was taken, with the `readings` and the `database` of that step. What the clock
     /// of the computer tells in seconds since 1970, `clock_s`, names the file where the receiver does not tell the day.
@@ -342,7 +364,7 @@ impl Deck {
     pub fn new_flight(&mut self) {
         self.counted.plan.new_flight();
         self.counted.vertical.new_flight();
-        self.coupled.new_flight();
+        self.coupled.new_flight(self.counted.instruments.source());
         self.counted.protections = self.coupled.protections();
         self.counted.transponder.new_flight();
         self.counted.crew = Watched::default();
@@ -365,7 +387,7 @@ impl Deck {
         self.is_fresh = false;
         // What was asked for before it is not to come after it.
         self.tuning.forget();
-        self.coupled.forget();
+        self.coupled.forget(event.what == Happening::ClockSet);
         self.audio.forget(event.what == Happening::ClockSet);
         if let Some(units) = &mut self.multi_function.unit {
             units.pages_mut().let_go();

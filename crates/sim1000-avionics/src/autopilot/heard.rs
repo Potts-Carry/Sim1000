@@ -30,6 +30,13 @@ impl Heard {
         self.sounds
     }
 
+    /// Clears the last alert timestamp after the clock jumps so repeating alerts are not silenced.
+    pub(super) const fn forget(&mut self, is_clock_set: bool) {
+        if is_clock_set {
+            self.said_at = None;
+        }
+    }
+
     /// Goes on by a step after which the autopilot is this.
     pub(super) fn go_on(&mut self, now: Time, shown: &Shown) {
         let before = *self;
@@ -40,10 +47,10 @@ impl Heard {
         let is_over = before.test == ServoTest::Runs && self.test != ServoTest::Runs;
         let is_let_go = shown.disconnected.is_some_and(|it| it.sounds);
         let comes_again = shown.speed.acts && shown.speed.beyond == slowest && is_critical(shown);
-        let is_late = before
-            .said_at
-            .and_then(|at| now.since(at))
-            .is_some_and(|passed| passed >= AGAIN);
+        let is_late = match before.said_at.and_then(|at| now.since(at)) {
+            Some(passed) => passed >= AGAIN,
+            None => true,
+        };
         let tells_slow = self.is_slow && !before.is_slow || comes_again && is_late;
         if tells_slow {
             self.said_at = Some(now);

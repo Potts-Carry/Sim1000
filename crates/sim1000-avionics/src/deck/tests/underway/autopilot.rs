@@ -21,6 +21,7 @@ mod keys;
 mod led;
 mod protections;
 mod reads;
+mod review;
 mod sounds;
 mod yoke;
 

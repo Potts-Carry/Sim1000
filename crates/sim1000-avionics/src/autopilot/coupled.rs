@@ -114,6 +114,9 @@ pub(crate) struct Coupled {
     /// The source at the last step, but for what a hand has chosen since.
     source: Source,
     /// It has become the source by itself, and the crew has not chosen one since.
+    #[cfg(test)]
+    pub(crate) has_gone_over: bool,
+    #[cfg(not(test))]
     has_gone_over: bool,
     /// At the last step the crew was to be led to the final course by the controller, and the plan was still the source.
     was_led: bool,
@@ -142,7 +145,7 @@ impl Coupled {
     }
 
     /// It is off, and the test of its servos has not to be done again: they have had power all the time.
-    pub(crate) fn new_flight(&mut self) {
+    pub(crate) fn new_flight(&mut self, source: Source) {
         let shown = self.shown();
         let has_passed = shown.is_some_and(|shown| shown.servos.test == ServoTest::Passed);
         let begin = if has_passed {
@@ -153,6 +156,7 @@ impl Coupled {
         *self = Self {
             installed: self.installed,
             of: self.installed.map(begin),
+            source,
             ..Self::default()
         };
     }
@@ -179,11 +183,12 @@ impl Coupled {
     }
 
     /// Forgets what was asked for before an event.
-    pub(crate) fn forget(&mut self) {
+    pub(crate) fn forget(&mut self, is_clock_set: bool) {
         self.asked = List::new();
         self.has_missed = None;
         self.held = [None; 3];
         self.held_at = None;
+        self.heard.forget(is_clock_set);
     }
 
     fn ask(&mut self, asked: Asked) {
@@ -253,11 +258,19 @@ impl Coupled {
         if let Some(is_on) = counted.protections.take_asked() {
             self.ask(Asked::Key(Key::Protection(is_on)));
         }
-        self.press_yoke(given);
         let first = core::mem::replace(&mut self.asked, List::new());
+        // Yoke presses follow bezel hands in the same step so disconnect wins over a simultaneous engage.
+        self.press_yoke(given);
+        let last = core::mem::replace(&mut self.asked, List::new());
         let missed = self.has_missed.take();
         let mut inputs = self.look(given, counted, tuning, displays);
-        for asked in first.items().iter().chain(asked.items()).copied() {
+        let queue = first
+            .items()
+            .iter()
+            .chain(asked.items())
+            .chain(last.items())
+            .copied();
+        for asked in queue {
             let answer = self.tell(asked, given, &inputs);
             if answer.is_some_and(|answer| self.take(&answer, given, counted)) {
                 inputs = self.look(given, counted, tuning, displays);
