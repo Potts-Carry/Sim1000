@@ -133,6 +133,9 @@ impl MultiFunctionUnit {
             };
             if let Some(layers) = lent.layers {
                 layers.look(given, map.middle(), counted);
+                if self.shown.page == TERRAIN_SVS {
+                    layers.look_terrain(given, map.middle());
+                }
                 map.point_at(layers, false);
             }
             map

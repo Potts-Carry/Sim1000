@@ -282,8 +282,12 @@ impl Field {
                 None => {
                     let words = if map.is_off_maps() { OFF_MAPS } else { LOST };
                     canvas.text(self.ring.0, NOWHERE, words);
-                    traffic::draw_status(canvas, self, map);
-                    terrain::draw_status(canvas, self, map);
+                    traffic::draw_status(canvas, self, map, layers.traffic.tracks.len());
+                    terrain::draw_status(canvas, self, map, &layers.terrain);
+                    if map.weather.is_weather_page {
+                        weather::draw_legend(canvas, self.window, map, weather);
+                        weather::draw_page_notice(canvas, self, map, weather);
+                    }
                 }
             }
             let tells_up = disc.is_none() && map.tells_directions();
@@ -311,6 +315,11 @@ impl Field {
         weather: Option<&Weather>,
         (lacks, scenes): (&mut frame::Lacks, &mut Vec<Vec<u8>>),
     ) -> Result<(), FaceError> {
+        if map.terrain.is_some() && layers.terrain.has_data {
+            scenes.push(self.weather_scene(buffers, |c| {
+                terrain::draw_grid(c, view, map, &layers.terrain);
+            })?);
+        }
         if let Some(wx) = weather {
             scenes.push(self.weather_scene(buffers, |c| weather::draw_under(c, view, map, wx))?);
         }
@@ -356,10 +365,11 @@ impl Field {
             terrain::draw_impact(canvas, view, map);
             traffic::draw_tracks(canvas, self, view, map, &layers.traffic);
         }
-        traffic::draw_status(canvas, self, map);
-        terrain::draw_status(canvas, self, map);
+        traffic::draw_status(canvas, self, map, layers.traffic.tracks.len());
+        terrain::draw_status(canvas, self, map, &layers.terrain);
         if !map.is_traffic {
             weather::draw_legend(canvas, self.window, map, weather);
+            weather::draw_page_notice(canvas, self, map, weather);
         }
     }
 
@@ -386,6 +396,10 @@ impl Field {
             frame::ring(canvas, middle, radius);
             if map.is_traffic {
                 traffic::draw_rings(canvas, self);
+            } else if map.is_terrain {
+                terrain::draw_rings(canvas, self);
+            } else if map.weather.is_weather_page {
+                weather::draw_rings(canvas, self);
             }
         }
     }

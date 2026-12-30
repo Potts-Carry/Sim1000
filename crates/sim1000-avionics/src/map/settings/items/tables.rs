@@ -94,3 +94,18 @@ pub(super) const AIRWAYS: [Item; 2] = [
     Item::Symbol(SymbolKind::LowAirway),
     Item::Symbol(SymbolKind::HighAirway),
 ];
+
+pub(super) const WEATHER: [Item; 5] = [
+    Item::WxNexrad,
+    Item::WxMetar,
+    Item::WxLightning,
+    Item::WxCloudTops,
+    Item::WxLegend,
+];
+
+pub(super) const TRAFFIC: [Item; 4] = [
+    Item::TrafficOverlay,
+    Item::TrafficMode,
+    Item::TrafficAltMode,
+    Item::TrafficMotion,
+];

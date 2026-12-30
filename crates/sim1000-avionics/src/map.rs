@@ -32,7 +32,7 @@ use crate::deck::Given;
 use crate::engine_strip::Counted;
 use crate::softkeys::Display;
 use crate::softkeys::levels::Row;
-use crate::terrain::{TerrainBadge, TerrainOverlayMode};
+use crate::terrain::{TerrainBadge, TerrainGrid, TerrainOverlayMode};
 use crate::traffic::{TrafficBadge, TrafficView};
 use crate::unit::nose;
 use crate::weather::WeatherBadge;
@@ -175,6 +175,8 @@ pub struct Layers {
     pub on_flight: Marks,
     /// Assessed traffic tracks for the traffic page and overlays.
     pub traffic: TrafficView,
+    /// Resident local terrain elevation grid for SVT relief and `Terrain-SVS`.
+    pub terrain: TerrainGrid,
     /// The lines that prolong the runways of the airports in the flight plan.
     pub extensions: Extensions,
     /// The database was asked in this step, which is once at most for all maps together.
@@ -189,6 +191,7 @@ impl Layers {
         marks: Marks::NONE,
         on_flight: Marks::NONE,
         traffic: TrafficView::EMPTY,
+        terrain: TerrainGrid::EMPTY,
         extensions: Extensions::NONE,
         has_asked: false,
     };
@@ -200,6 +203,7 @@ impl Layers {
         self.marks.clear();
         self.on_flight.clear();
         self.traffic.clear();
+        self.terrain.clear();
         self.extensions.clear();
         self.has_asked = false;
     }
@@ -210,10 +214,23 @@ impl Layers {
             missed_approach,
             symbols,
             traffic,
+            terrain,
+            svt,
             ..
         } = counted.setup.map;
         self.route.follow(given.now, counted, missed_approach);
         self.traffic = counted.traffic.snapshot(traffic, true);
+        let needs_grid = svt.terrain || !matches!(terrain.overlay, TerrainOverlayMode::Off);
+        if needs_grid
+            && let Some(at) = counted
+                .plan
+                .whereabouts(given.now, given.readings)
+                .either()
+                .at
+            && self.terrain.needs_sample(at)
+        {
+            self.terrain.sample_from(at, given.database);
+        }
         let turn = (given.now, symbols.runway_extension.is_on);
         self.has_asked = self.extensions.follow(turn, &counted.plan, given.database);
     }
@@ -227,6 +244,15 @@ impl Layers {
         );
         let may_ask = !self.has_asked;
         self.has_asked |= self.marks.follow(view, symbols, within, may_ask);
+    }
+
+    /// Samples the local terrain grid around `at` when the dedicated `Terrain-SVS` page is open.
+    pub(crate) fn look_terrain(&mut self, given: Given<'_>, at: Option<LatLon>) {
+        if let Some(at) = at
+            && self.terrain.needs_sample(at)
+        {
+            self.terrain.sample_from(at, given.database);
+        }
     }
 
     /// The same for this `map` of the flight display. In the card of the compass there are no intersections:

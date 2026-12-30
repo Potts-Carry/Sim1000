@@ -41,6 +41,7 @@ use sim_glass::{Canvas, CanvasBuffers, Faces, LayerId, Point, Rect, Sheet, UnitF
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::map::{Layers, Map, Room};
 use sim1000_avionics::scales::{Scale, scales};
+use sim1000_avionics::terrain::TerrainGrid;
 
 pub(crate) use self::compass::across;
 pub(crate) use self::navigation_status::distance;
@@ -97,7 +98,7 @@ impl FlightFace {
         layers: &Layers,
         weather: Option<&Weather>,
     ) -> Result<UnitFrame, FaceError> {
-        let mut scenes = self.instruments(shown)?;
+        let mut scenes = self.instruments(shown, &layers.terrain)?;
         for (field, draw) in small(shown) {
             scenes.push(instrument(&mut self.buffers, field, |canvas| {
                 draw(canvas, shown);
@@ -160,7 +161,11 @@ impl FlightFace {
     }
 
     /// The scenes of the instruments and of the edges, the lowest first.
-    fn instruments(&mut self, shown: &FlightDisplay) -> Result<Vec<Vec<u8>>, FaceError> {
+    fn instruments(
+        &mut self,
+        shown: &FlightDisplay,
+        terrain: &TerrainGrid,
+    ) -> Result<Vec<Vec<u8>>, FaceError> {
         let scales = &self.scales;
         let ground = ground(&mut self.buffers, None)?;
         let attitude = instrument(&mut self.buffers, attitude::FIELD, |canvas| {
@@ -172,6 +177,7 @@ impl FlightFace {
                 notice,
                 shown.autopilot.bars,
                 Some(&shown.over_ground.svt),
+                terrain,
             )
         })?;
         let airspeed = instrument(&mut self.buffers, airspeed::FIELD, |canvas| {

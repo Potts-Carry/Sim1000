@@ -108,6 +108,12 @@ pub struct TerrainBadge {
     pub testing: bool,
     /// Whether ownship is on the ground (controls legend bands per `TER-014`/`TER-015`).
     pub on_ground: bool,
+    /// Resident ground elevation directly beneath ownship in feet, when known.
+    pub ground_ft: Option<i32>,
+    /// Clearance above resident ground elevation in feet (`GPS alt - ground`), when known.
+    pub clearance_ft: Option<i32>,
+    /// Whether the terrain database provided elevation data at ownship position.
+    pub has_data: bool,
 }
 
 impl TerrainBadge {

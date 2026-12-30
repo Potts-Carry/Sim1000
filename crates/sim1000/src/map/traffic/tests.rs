@@ -230,3 +230,60 @@ fn renders_traffic_page_nav_overlay_and_pfd_inset() {
     let nav_frame = mfd_face.frame(nav_shown, &layers).unwrap();
     assert!(!nav_frame.sheets.is_empty());
 }
+
+#[test]
+fn dedicated_traffic_page_shows_standby_test_and_empty_notices() {
+    let mut deck = Deck::default();
+    let mut layers = Layers::NONE;
+    let mut face = MultiFunctionFace::new().unwrap();
+    let now = Time::START.after(STEP);
+    let open = [Hand {
+        on: Display::MultiFunction,
+        act: Act::SmallFms(3),
+    }];
+    step_with_traffic(&mut deck, &mut layers, now, &open, &[]);
+    let operating = deck.multi_function_display().unwrap().unit.shown();
+    let f_op = face.frame(operating, &layers).unwrap();
+
+    // Standby softkey (slot 5) switches banner to TRAFFIC STANDBY.
+    let stby = [Hand {
+        on: Display::MultiFunction,
+        act: Act::Softkey(5),
+    }];
+    step_with_traffic(&mut deck, &mut layers, now.after(STEP), &stby, &[]);
+    let standby = deck.multi_function_display().unwrap().unit.shown();
+    let f_stby = face.frame(standby, &layers).unwrap();
+    assert_ne!(f_op, f_stby);
+
+    // Test softkey (slot 6) switches banner to TRAFFIC TEST.
+    let test_h = [Hand {
+        on: Display::MultiFunction,
+        act: Act::Softkey(6),
+    }];
+    step_with_traffic(
+        &mut deck,
+        &mut layers,
+        now.after(STEP).after(STEP),
+        &test_h,
+        &[],
+    );
+    let testing = deck.multi_function_display().unwrap().unit.shown();
+    let f_test = face.frame(testing, &layers).unwrap();
+    let words_of = |frame: &sim_glass::UnitFrame| -> Vec<String> {
+        frame
+            .sheets
+            .iter()
+            .flat_map(|s| s.scenes.iter())
+            .flat_map(|sc| crate::seen::scene(&sc.scene))
+            .filter_map(|item| match item.shape {
+                crate::seen::Shape::Text(text, _, _, _) => Some(text),
+                _ => None,
+            })
+            .collect()
+    };
+    assert!(words_of(&f_op).iter().any(|w| w == "NO TRAFFIC"));
+    assert!(words_of(&f_stby).iter().any(|w| w == "TRAFFIC STANDBY"));
+    assert!(words_of(&f_test).iter().any(|w| w == "TRAFFIC TEST"));
+    assert_ne!(f_op, f_stby);
+    assert_ne!(f_stby, f_test);
+}

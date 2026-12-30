@@ -9,13 +9,42 @@ use avionics_base::earth::LatLon;
 use avionics_weather::{
     Advisory, AdvisoryKind, AirmetKind, Metar, Weather, WeatherGrid, WeatherProduct,
 };
-use sim_glass::{Canvas, FaceId, Point, Rgba8, Text, pt};
+use sim_glass::{Canvas, FaceId, Point, Rgba8, Text, polar, pt};
 use sim1000_avionics::map::{Detail, Map, Room};
 
+use super::Field;
 use super::view::View;
 use crate::colours::{AMBER, BLACK, CYAN, GAUGE_RED, MAGENTA, WHITE};
 
-pub(super) use legend::{draw_legend, legend_rect};
+pub(super) use legend::{draw_legend, draw_page_notice, legend_rect};
+
+const RING_GREY: Rgba8 = Rgba8::rgb(170, 172, 174);
+
+/// Draws the inner half-range ring and cardinal ticks on the dedicated Weather Data Link page.
+pub(super) fn draw_rings(canvas: &mut Canvas<'_>, field: &Field) {
+    let (middle, outer) = field.ring;
+    let inner = outer * 0.5;
+    canvas.ring(middle, inner, 1.0, RING_GREY);
+    for deg in [0.0_f32, 90.0, 180.0, 270.0] {
+        let angle = deg.to_radians();
+        canvas.path(
+            &[
+                polar(middle, inner - 3.5, angle),
+                polar(middle, inner + 3.5, angle),
+            ],
+            1.0,
+            RING_GREY,
+        );
+        canvas.path(
+            &[
+                polar(middle, outer - 5.0, angle),
+                polar(middle, outer, angle),
+            ],
+            1.5,
+            WHITE,
+        );
+    }
+}
 
 /// No radar coverage tint (WXR-240 / WXR-280, about #554E60).
 pub(super) const NO_COVERAGE: Rgba8 = Rgba8::rgba(85, 78, 96, 155);

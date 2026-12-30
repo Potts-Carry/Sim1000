@@ -5,7 +5,8 @@
 use sim_glass::{Canvas, FaceId, Point, Rect, Rgba8, Text, polar, pt};
 use sim1000_avionics::map::{Map, Room};
 use sim1000_avionics::traffic::{
-    ReceiverState, Threat, TrafficBadge, TrafficTrack, TrafficView, VectorMode, altitude_label,
+    ReceiverState, Threat, TrafficBadge, TrafficMode, TrafficTrack, TrafficView, VectorMode,
+    altitude_label,
 };
 
 use super::Field;
@@ -97,7 +98,7 @@ pub(super) fn draw_tracks(
 }
 
 /// Draws status boxes and alert banners for the dedicated traffic page or map overlay badge.
-pub(super) fn draw_status(canvas: &mut Canvas<'_>, field: &Field, map: &Map) {
+pub(super) fn draw_status(canvas: &mut Canvas<'_>, field: &Field, map: &Map, track_count: usize) {
     let Some(badge) = map.traffic else {
         return;
     };
@@ -111,7 +112,7 @@ pub(super) fn draw_status(canvas: &mut Canvas<'_>, field: &Field, map: &Map) {
     }
     let small = matches!(map.room, Room::Inset | Room::InsetAtRight | Room::Compass);
     if !small {
-        let box_rect = Rect::new(win.right() - 136.0, win.y + 8.0, 128.0, 56.0);
+        let box_rect = Rect::new(win.right() - 136.0, win.y + 8.0, 128.0, 72.0);
         canvas.rounded(box_rect, 4.0, Some(DARK), Some((1.0, GREY)));
         let status_style = match badge.receiver {
             ReceiverState::Failed => STATUS_FAIL,
@@ -138,12 +139,41 @@ pub(super) fn draw_status(canvas: &mut Canvas<'_>, field: &Field, map: &Map) {
             BADGE_TEXT,
             &mode_line,
         );
+        let count_line = format!("TRK {track_count:02}  {}", badge.filter.label());
+        canvas.text(
+            pt(box_rect.x + 64.0, box_rect.y + 60.0),
+            BADGE_TEXT.coloured(WHITE),
+            &count_line,
+        );
+        draw_page_notice(canvas, field, badge, track_count);
     } else {
         draw_overlay_badge(canvas, win, badge);
     }
     if badge.shows_alert() {
         draw_alert_banner(canvas, field, if small { 0.78 } else { 1.0 });
     }
+}
+
+fn draw_page_notice(canvas: &mut Canvas<'_>, field: &Field, badge: TrafficBadge, tracks: usize) {
+    let notice = match (badge.mode, badge.receiver) {
+        (TrafficMode::Standby, _) => Some(("TRAFFIC STANDBY", AMBER)),
+        (TrafficMode::Test, _) => Some(("TRAFFIC TEST", CYAN)),
+        (_, ReceiverState::Failed) => Some(("TRAFFIC FAIL", ALERT_RED)),
+        (_, ReceiverState::Standby) => Some(("TRAFFIC STANDBY", AMBER)),
+        (_, ReceiverState::Unavailable) => Some(("NO TRAFFIC DATA", AMBER)),
+        (_, ReceiverState::Operating) if tracks == 0 => Some(("NO TRAFFIC", GREY)),
+        _ => None,
+    };
+    let Some((label, colour)) = notice else {
+        return;
+    };
+    let rect = Rect::centred(
+        pt(field.ring.0.x, field.window.bottom() - 28.0),
+        146.0,
+        22.0,
+    );
+    canvas.rounded(rect, 3.0, Some(DARK), Some((1.0, colour)));
+    canvas.text(rect.centre(), STATUS_OK.coloured(colour), label);
 }
 
 fn draw_overlay_badge(canvas: &mut Canvas<'_>, win: Rect, badge: TrafficBadge) {

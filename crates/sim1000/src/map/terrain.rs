@@ -2,9 +2,12 @@
 // Copyright (C) 2026 Fang Luo
 //! Drawing relative terrain legends, status plates, hazard annunciations, and impact areas.
 
-use sim_glass::{Canvas, FaceId, Rect, Rgba8, Text, pt};
+use avionics_base::earth::LatLon;
+use sim_glass::{Canvas, FaceId, Rect, Rgba8, Text, polar, pt};
 use sim1000_avionics::map::{Map, Room};
-use sim1000_avionics::terrain::{AlertLevel, TerrainBadge, TerrainOverlayMode};
+use sim1000_avionics::terrain::{
+    AlertLevel, TERRAIN_SIDE, TerrainBadge, TerrainGrid, TerrainOverlayMode,
+};
 
 use super::Field;
 use super::view::View;
@@ -21,6 +24,118 @@ const LEGEND_TEXT: Text = Text::new(FaceId::Bold, 8.5, WHITE);
 const PLATE_DARK: Text = Text::new(FaceId::Bold, 11.0, BLACK);
 const PLATE_WHITE: Text = Text::new(FaceId::Bold, 11.0, WHITE);
 const BANNER_TEXT: Text = Text::new(FaceId::Bold, 12.0, YELLOW);
+
+/// Draws the inner half-range ring and cardinal ticks on the dedicated `Terrain-SVS` page.
+pub(super) fn draw_rings(canvas: &mut Canvas<'_>, field: &Field) {
+    let (middle, outer) = field.ring;
+    let inner = outer * 0.5;
+    canvas.ring(middle, inner, 1.0, GREY);
+    for deg in [0.0_f32, 90.0, 180.0, 270.0] {
+        let angle = deg.to_radians();
+        canvas.path(
+            &[
+                polar(middle, inner - 3.5, angle),
+                polar(middle, inner + 3.5, angle),
+            ],
+            1.0,
+            GREY,
+        );
+        canvas.path(
+            &[
+                polar(middle, outer - 5.0, angle),
+                polar(middle, outer, angle),
+            ],
+            1.5,
+            WHITE,
+        );
+    }
+}
+
+/// Draws resident relative (`TER-014`/`TER-015`) or topographic terrain elevation cells.
+pub(super) fn draw_grid(canvas: &mut Canvas<'_>, view: &View, map: &Map, grid: &TerrainGrid) {
+    let Some(badge) = map.terrain else {
+        return;
+    };
+    if !grid.has_data || badge.overlay == TerrainOverlayMode::Off {
+        return;
+    }
+    let own_alt_ft = badge
+        .ground_ft
+        .zip(badge.clearance_ft)
+        .map(|(g, agl)| f64::from(g + agl));
+    let half_lat = grid.step_lat_deg * 0.5;
+    let half_lon = grid.step_lon_deg * 0.5;
+    for row in 0..TERRAIN_SIDE {
+        for col in 0..TERRAIN_SIDE {
+            let (Some(center), Some(elev_ft)) =
+                (grid.cell_center(row, col), grid.cell_ft(row, col))
+            else {
+                continue;
+            };
+            let Some(colour) = cell_colour(badge, elev_ft, own_alt_ft) else {
+                continue;
+            };
+            let corners = [
+                LatLon {
+                    lat_deg: center.lat_deg - half_lat,
+                    lon_deg: center.lon_deg - half_lon,
+                },
+                LatLon {
+                    lat_deg: center.lat_deg - half_lat,
+                    lon_deg: center.lon_deg + half_lon,
+                },
+                LatLon {
+                    lat_deg: center.lat_deg + half_lat,
+                    lon_deg: center.lon_deg + half_lon,
+                },
+                LatLon {
+                    lat_deg: center.lat_deg + half_lat,
+                    lon_deg: center.lon_deg - half_lon,
+                },
+            ];
+            let [c0, c1, c2, c3] = corners;
+            let (Some(p0), Some(p1), Some(p2), Some(p3)) =
+                (view.of(c0), view.of(c1), view.of(c2), view.of(c3))
+            else {
+                continue;
+            };
+            let quad = [p0, p1, p2, p3];
+            if quad.iter().any(|p| view.shows(*p, 40.0)) {
+                canvas.polygon(&quad, colour);
+            }
+        }
+    }
+}
+
+fn cell_colour(badge: TerrainBadge, elev_ft: f64, own_alt_ft: Option<f64>) -> Option<Rgba8> {
+    match badge.overlay {
+        TerrainOverlayMode::Off => None,
+        TerrainOverlayMode::Topo => Some(if elev_ft >= 6_000.0 {
+            Rgba8::rgba(148, 118, 86, 175)
+        } else if elev_ft >= 3_000.0 {
+            Rgba8::rgba(116, 108, 64, 165)
+        } else if elev_ft >= 1_000.0 {
+            Rgba8::rgba(74, 102, 52, 155)
+        } else {
+            Rgba8::rgba(46, 78, 42, 145)
+        }),
+        TerrainOverlayMode::Relative => {
+            let own = own_alt_ft?;
+            let diff = elev_ft - own;
+            if badge.on_ground {
+                (diff >= 400.0).then_some(Rgba8::rgba(220, 32, 32, 195))
+            } else if diff >= -100.0 {
+                Some(Rgba8::rgba(220, 32, 32, 195))
+            } else if diff >= -1_000.0 {
+                Some(Rgba8::rgba(235, 220, 20, 180))
+            } else if diff >= -2_000.0 {
+                Some(Rgba8::rgba(42, 168, 42, 155))
+            } else {
+                None
+            }
+        }
+    }
+}
 
 /// Draws the potential impact area for an active terrain/obstacle warning or caution (`TER-035`/`TER-036`).
 pub(super) fn draw_impact(canvas: &mut Canvas<'_>, view: &View, map: &Map) {
@@ -51,13 +166,14 @@ pub(super) fn draw_impact(canvas: &mut Canvas<'_>, view: &View, map: &Map) {
 }
 
 /// Draws terrain legends, status plates (`TER INH`/`TER TEST`), and hazard annunciations (`TER-158`).
-pub(super) fn draw_status(canvas: &mut Canvas<'_>, field: &Field, map: &Map) {
+pub(super) fn draw_status(canvas: &mut Canvas<'_>, field: &Field, map: &Map, grid: &TerrainGrid) {
     let Some(badge) = map.terrain else {
         return;
     };
     let small = matches!(map.room, Room::Inset | Room::InsetAtRight | Room::Compass);
     if map.is_terrain && !small {
         draw_legend(canvas, field.window, badge);
+        draw_page_status(canvas, field.window, badge, grid);
     } else if badge.overlay != TerrainOverlayMode::Off {
         draw_badge(canvas, field.window, badge);
     }
@@ -75,15 +191,67 @@ pub(super) fn draw_status(canvas: &mut Canvas<'_>, field: &Field, map: &Map) {
         && let Some(word) = badge.alert_label()
     {
         draw_alert_plate(canvas, field, badge, word, small);
-    } else if map.is_terrain && badge.uncharted && !small {
-        let rect = Rect::centred(
-            pt(field.ring.0.x, field.window.bottom() - 26.0),
-            178.0,
-            20.0,
-        );
-        canvas.rounded(rect, 3.0, Some(BLACK), Some((1.0, YELLOW)));
-        canvas.text(rect.centre(), BANNER_TEXT.sized(10.0), "UNCHARTED TERRAIN");
+    } else if map.is_terrain && !small {
+        let notice = if badge.uncharted {
+            Some(("UNCHARTED TERRAIN", YELLOW))
+        } else if !grid.has_data && !badge.has_data {
+            Some(("NO TERRAIN DATA", AMBER))
+        } else {
+            None
+        };
+        if let Some((text, colour)) = notice {
+            let rect = Rect::centred(
+                pt(field.ring.0.x, field.window.bottom() - 26.0),
+                178.0,
+                20.0,
+            );
+            canvas.rounded(rect, 3.0, Some(BLACK), Some((1.0, colour)));
+            canvas.text(
+                rect.centre(),
+                BANNER_TEXT.sized(10.0).coloured(colour),
+                text,
+            );
+        }
     }
+}
+
+fn draw_page_status(canvas: &mut Canvas<'_>, win: Rect, badge: TerrainBadge, grid: &TerrainGrid) {
+    let rect = Rect::new(win.right() - 88.0, win.y + 128.0, 80.0, 62.0);
+    canvas.rounded(rect, 4.0, Some(DARK), Some((1.0, GREY)));
+    let (state, state_col) = if badge.testing {
+        ("TEST", CYAN)
+    } else if badge.is_inhibited {
+        ("INHIB", AMBER)
+    } else if let Some(alert) = badge.alert {
+        if alert.level == AlertLevel::Warning {
+            ("WARN", BAND_RED)
+        } else {
+            ("CAUT", YELLOW)
+        }
+    } else {
+        ("NORM", BAND_GREEN)
+    };
+    let cx = rect.x + 40.0;
+    canvas.text(
+        pt(cx, rect.y + 11.0),
+        LEGEND_TEXT.coloured(state_col),
+        state,
+    );
+    let ter_line = badge
+        .ground_ft
+        .map_or_else(|| "TER ---".to_owned(), |ft| format!("TER {ft}"));
+    let agl_line = badge
+        .clearance_ft
+        .map_or_else(|| "AGL ---".to_owned(), |ft| format!("AGL {ft}"));
+    let has_db = badge.has_data || grid.has_data;
+    let (db_text, db_col) = if has_db {
+        ("DB OK", WHITE)
+    } else {
+        ("NO DB", AMBER)
+    };
+    canvas.text(pt(cx, rect.y + 25.0), LEGEND_TEXT, &ter_line);
+    canvas.text(pt(cx, rect.y + 39.0), LEGEND_TEXT, &agl_line);
+    canvas.text(pt(cx, rect.y + 52.0), LEGEND_TEXT.coloured(db_col), db_text);
 }
 
 fn draw_legend(canvas: &mut Canvas<'_>, win: Rect, badge: TerrainBadge) {

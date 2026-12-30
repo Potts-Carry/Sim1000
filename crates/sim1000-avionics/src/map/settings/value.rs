@@ -5,6 +5,7 @@
 use super::items::SettingGroup;
 use crate::map::{LookAhead, MapRange, Orientation, ZoomedDisplays};
 use crate::setup_page::NumberEntry;
+use crate::traffic::{ALTITUDE_MODES, AltitudeMode, TrafficFilter, VectorMode, altitude_label};
 
 /// The lines that it has room for.
 pub const MOST_LINES: usize = 15;
@@ -27,6 +28,12 @@ pub enum SettingValue {
     Displays(ZoomedDisplays),
     /// How far ahead the track vector looks.
     LookAhead(LookAhead),
+    /// Traffic threat filter (`TFC-134..136`).
+    TrafficFilter(TrafficFilter),
+    /// Traffic altitude display band.
+    AltitudeMode(AltitudeMode),
+    /// Traffic motion vector mode.
+    VectorMode(VectorMode),
     /// So many minutes.
     Time(u16, TimeForm),
     /// A time that is being entered.
@@ -46,6 +53,9 @@ impl SettingValue {
             Self::Orientation(up) => Some(up.word()),
             Self::Displays(displays) => Some(displays.word()),
             Self::LookAhead(look) => Some(look.word()),
+            Self::TrafficFilter(filter) => Some(filter.label()),
+            Self::AltitudeMode(mode) => Some(altitude_label(mode)),
+            Self::VectorMode(mode) => Some(mode.label()),
             Self::Range(_) | Self::Time(..) | Self::Entry(..) => None,
             Self::Plain(word) => Some(word),
         }
@@ -139,6 +149,12 @@ pub(super) enum Choices {
     Displays,
     /// The times of the track vector.
     LookAhead,
+    /// Traffic threat filter options.
+    TrafficFilters,
+    /// Traffic altitude display bands.
+    AltitudeModes,
+    /// Traffic motion vector modes.
+    VectorModes,
 }
 
 impl Choices {
@@ -149,6 +165,9 @@ impl Choices {
             Self::Ranges(most) => SettingValue::Range(MapRange::settable(most).nth(place)?),
             Self::Displays => SettingValue::Displays(*ZoomedDisplays::ALL.get(place)?),
             Self::LookAhead => SettingValue::LookAhead(*LookAhead::ALL.get(place)?),
+            Self::TrafficFilters => SettingValue::TrafficFilter(*TrafficFilter::ALL.get(place)?),
+            Self::AltitudeModes => SettingValue::AltitudeMode(*ALTITUDE_MODES.get(place)?),
+            Self::VectorModes => SettingValue::VectorMode(*VectorMode::ALL.get(place)?),
         };
         Some(Choice {
             value,
