@@ -210,6 +210,21 @@ fn a_key_is_stuck_35_seconds_after_its_press_whatever_the_radio_does() {
     }
 }
 
+/// It goes on transmitting without its display, and the crew has to know.
+///
+/// [2: CNS-222 limit]
+#[test]
+fn a_radio_whose_display_is_dark_can_be_stuck_too() {
+    for mut cockpit in Cockpit::each() {
+        cockpit.com(SECOND).transmitting = Reading::told(true);
+        cockpit.wait(Duration::from_secs(35));
+        assert!(!cockpit.panel().is_stuck(SECOND));
+        cockpit.go(&[]);
+        assert!(cockpit.panel().is_stuck(SECOND));
+        assert!(!cockpit.panel().is_stuck(FIRST));
+    }
+}
+
 /// After an event nobody knows for how long the radio has transmitted, so that counts from there.
 #[test]
 fn an_event_ends_the_count_of_a_radio_that_transmits() {

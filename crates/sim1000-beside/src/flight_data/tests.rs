@@ -30,6 +30,13 @@ pub(super) fn read(folder: &Folder, name: &str) -> String {
     std::fs::read_to_string(folder.file(name)).unwrap()
 }
 
+impl FlightData {
+    /// So many lines are lost if the program ends now and the card hangs.
+    fn waits(&self) -> usize {
+        self.writer.as_ref().unwrap().waits.load(Ordering::Relaxed)
+    }
+}
+
 /// A card that hangs with each line until it is let go.
 struct Hanging {
     card: FlightData,
@@ -95,6 +102,8 @@ fn a_card_that_hangs_loses_lines_and_stops_nobody() {
     assert_eq!(card.lost, 0);
     card.write([first("lost"), line("lost")].into_iter());
     assert_eq!(card.lost, 2);
+    // The one that is being written is among them, and those that found no room are not.
+    assert_eq!(card.waits(), WAITING + 1);
     assert!(card.is_there());
 
     drop(hanging.holds);
@@ -102,6 +111,10 @@ fn a_card_that_hangs_loses_lines_and_stops_nobody() {
     for _ in 0..2 {
         assert_eq!(hanging.taken.recv().unwrap(), line("waits"));
     }
+    assert!(
+        card.waits() < WAITING + 1,
+        "those that are written wait no longer"
+    );
     card.write([line("next"), line("last")].into_iter());
     assert_eq!(card.lost, 2);
     drop(hanging.card);
@@ -133,6 +146,7 @@ fn the_end_of_the_program_waits_for_a_card_that_hangs_only_so_long() {
     let mut hanging = Hanging::new(Duration::ZERO);
     hanging.card.write([line("1"), line("2")].into_iter());
     assert_eq!(hanging.taken.recv().unwrap(), line("1"));
+    assert_eq!(hanging.card.waits(), 2);
     assert_eq!(end(hanging.card).recv_timeout(LONG), Ok(()));
     assert_eq!(hanging.taken.try_recv(), Err(TryRecvError::Empty));
     drop(hanging.holds);

@@ -6,6 +6,7 @@ use std::collections::VecDeque;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sim1000_avionics::flight_log::{Head, Logged};
+use tracing::warn;
 
 /// So many lines wait for a host that does not take them, which are those of a minute.
 pub(crate) const MOST_LINES: usize = 60;
@@ -42,15 +43,38 @@ impl LoggedLine {
     }
 }
 
-/// Puts this `line` behind those that wait. The first one gives way where there is no more room, and the file that was
-/// to begin with it begins with the next.
-pub(crate) fn wait(lines: &mut VecDeque<LoggedLine>, line: LoggedLine) {
-    lines.push_back(line);
-    while lines.len() > MOST_LINES {
-        let begins = lines.pop_front().and_then(|gone| gone.begins);
-        if let Some(first) = lines.front_mut() {
-            first.begins = first.begins.take().or(begins);
+/// The lines that wait for the host.
+#[derive(Debug, Default)]
+pub(crate) struct Waiting {
+    lines: VecDeque<LoggedLine>,
+    /// So many have given way since the host has taken them last.
+    lost: u64,
+}
+
+impl Waiting {
+    /// Puts this `line` behind the others. The first one gives way where there is no more room, and the file that was
+    /// to begin with it begins with the next.
+    pub(crate) fn push(&mut self, line: LoggedLine) {
+        self.lines.push_back(line);
+        while self.lines.len() > MOST_LINES {
+            let begins = self.lines.pop_front().and_then(|gone| gone.begins);
+            self.lost = self.lost.wrapping_add(1);
+            if let Some(first) = self.lines.front_mut() {
+                first.begins = first.begins.take().or(begins);
+            }
         }
+    }
+
+    /// All of them, for the host. The log tells how many have given way before it came.
+    pub(crate) fn take(&mut self) -> impl Iterator<Item = LoggedLine> {
+        let lost = std::mem::take(&mut self.lost);
+        if lost > 0 {
+            warn!(
+                lines = lost,
+                "nobody has fetched the data of the flight in time, and so much of it is lost"
+            );
+        }
+        self.lines.drain(..)
     }
 }
 
@@ -59,3 +83,6 @@ pub(crate) fn clock_s() -> f64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.map_or(0.0, |since| since.as_secs_f64())
 }
+
+#[cfg(test)]
+mod tests;
