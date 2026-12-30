@@ -284,5 +284,6 @@ impl Counted {
         self.setup.qfe = crate::setup::Qfe::NONE;
         self.augmentation = Augmentation::default();
         self.traffic.new_flight();
+        self.terrain.new_flight();
     }
 }

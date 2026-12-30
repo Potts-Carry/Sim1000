@@ -13,7 +13,7 @@ use avionics_base::time::Time;
 
 use crate::autopilot::Protections;
 use crate::engine_strip::Counted;
-use crate::setup::profiles::CrewProfiles;
+use crate::setup::profiles::{CrewProfiles, ProfileCard};
 use crate::setup::{Setup, TimeFormat};
 use crate::unit::{told, variation};
 
@@ -22,6 +22,7 @@ mod entry;
 mod fields;
 mod profiles;
 mod second;
+mod transfer;
 
 pub use airspaces::AirspaceField;
 pub(crate) use entry::Shape;
@@ -30,6 +31,8 @@ pub use fields::Field;
 pub use profiles::{Line, ProfileBox, ProfileList, ProfileNameEntry, ProfileWindow, Task};
 use profiles::{Window, listed, moved, place_of};
 pub use second::{AudioField, PageField};
+use transfer::Transfer;
+pub use transfer::{TransferKind, TransferLine, TransferNotice, TransferWindow};
 
 /// The option of the menu that does what the softkey for the defaults does.
 pub(crate) const RESTORE: &str = "Restore Page Defaults";
@@ -168,14 +171,42 @@ pub(crate) struct Work {
     restores: Option<bool>,
     /// The window for a profile, which has the knob.
     window: Option<Window>,
+    /// The window for importing or exporting a profile.
+    transfer: Option<Transfer>,
+    /// Whether a crew profile card was lent on the current step.
+    has_card: bool,
 }
 
 impl Work {
+    /// Opens the importing or exporting window for `kind`.
+    pub(crate) fn open_transfer(
+        &mut self,
+        kind: TransferKind,
+        set: &Settings<'_>,
+        card: Option<&dyn ProfileCard>,
+    ) {
+        self.drop_unconfirmed();
+        self.transfer = Some(Transfer::open(kind, set.profiles, card));
+    }
+    /// Notes whether the host lent a card for crew profiles on this step.
+    pub(crate) const fn note_card(&mut self, has_card: bool) {
+        self.has_card = has_card;
+    }
+    /// Whether a card for crew profiles is present.
+    pub(crate) const fn has_card(&self) -> bool {
+        self.has_card
+    }
+    /// Whether the importing or exporting window is open.
+    pub(crate) const fn has_transfer(&self) -> bool {
+        self.transfer.is_some()
+    }
+
     /// The page was left: the cursor and the question go with it.
     pub(crate) const fn leave(&mut self) {
         self.cursor = None;
         self.restores = None;
         self.window = None;
+        self.transfer = None;
     }
 
     /// What is chosen or asked and is not confirmed goes, because something else opens over the page. The
@@ -183,6 +214,7 @@ impl Work {
     pub(crate) fn drop_unconfirmed(&mut self) {
         self.restores = None;
         self.window = None;
+        self.transfer = None;
         if let Some((_, chosen)) = &mut self.cursor {
             *chosen = Chosen::Nothing;
         }
@@ -197,11 +229,17 @@ impl Work {
 
     /// Whether the knob belongs to the page.
     pub(crate) const fn has_cursor(&self) -> bool {
-        self.cursor.is_some() || self.restores.is_some()
+        self.cursor.is_some() || self.restores.is_some() || self.transfer.is_some()
     }
 
     /// Pushes the knob on such a page: the cursor comes, at the first field, or goes with what was not confirmed.
     pub(crate) fn push(&mut self) {
+        if let Some(transfer) = &mut self.transfer {
+            if transfer.has_result() && transfer.push() {
+                self.transfer = None;
+            }
+            return;
+        }
         let had = self.has_cursor();
         self.leave();
         self.cursor = (!had).then(Default::default);
@@ -217,6 +255,10 @@ impl Work {
     /// and what was chosen in the one before is lost. Basis of that: assumed.
     pub(crate) fn large(&mut self, clicks: i8, set: &Settings<'_>) {
         if self.answer(clicks) || clicks == 0 {
+            return;
+        }
+        if let Some(transfer) = &mut self.transfer {
+            transfer.large(clicks);
             return;
         }
         if let Some(window) = &mut self.window {
@@ -235,7 +277,12 @@ impl Work {
 
     /// Turns the small ring: it chooses what is to stand in the field, or the figure at the cursor. What is
     /// switched there changes at once.
-    pub(crate) fn small(&mut self, clicks: i8, set: &mut Settings<'_>) {
+    pub(crate) fn small(
+        &mut self,
+        clicks: i8,
+        set: &mut Settings<'_>,
+        card: Option<&dyn ProfileCard>,
+    ) {
         if self.answer(clicks) || clicks == 0 {
             return;
         }
@@ -245,6 +292,10 @@ impl Work {
             protections,
             ..
         } = set;
+        if let Some(transfer) = &mut self.transfer {
+            transfer.small(clicks, profiles, card);
+            return;
+        }
         if let Some(window) = &mut self.window {
             window.small(clicks, profiles);
             return;
@@ -304,7 +355,18 @@ impl Work {
     /// assumed. The `ends` of the plan have these elevations, which are taken over anew each time that their field
     /// is confirmed. The defaults leave the altimeter for heights above a field: without it the setting that belongs
     /// to it would show them for altitudes. They leave what is set on another page too, which is assumed.
-    pub(crate) fn enter(&mut self, set: &mut Settings<'_>, ends: [Option<i16>; 2]) {
+    pub(crate) fn enter(
+        &mut self,
+        set: &mut Settings<'_>,
+        ends: [Option<i16>; 2],
+        card: Option<&mut dyn ProfileCard>,
+    ) {
+        if let Some(transfer) = &mut self.transfer {
+            if transfer.enter(set, card) {
+                self.transfer = None;
+            }
+            return;
+        }
         if let Some(is_yes) = self.restores.take() {
             if is_yes {
                 let first = Setup::default();
@@ -383,6 +445,12 @@ impl Work {
         if self.restores.take().is_some() {
             return;
         }
+        if let Some(transfer) = &mut self.transfer {
+            if transfer.clear() {
+                self.transfer = None;
+            }
+            return;
+        }
         let window = self.window.as_mut();
         if window.is_none_or(|window| window.clear()) {
             self.drop_unconfirmed();
@@ -390,7 +458,13 @@ impl Work {
     }
 
     /// What the page shows.
-    pub(crate) fn page(&self, set: &Settings<'_>, moment: Moment, is_dark: bool) -> SetupPage {
+    pub(crate) fn page(
+        &self,
+        set: &Settings<'_>,
+        moment: Moment,
+        is_dark: bool,
+        card: Option<&dyn ProfileCard>,
+    ) -> SetupPage {
         let mut shown = *set.setup;
         if let Some((field, Chosen::Setup(chosen))) = &self.cursor {
             field.put(chosen, &mut shown);
@@ -404,17 +478,21 @@ impl Work {
             chooses: matches!(chosen, Chosen::Setup(_) | Chosen::Profile(_)),
             is_dark,
         });
-        let chosen = match self.cursor {
-            Some((_, Chosen::Profile(place))) => Some(place),
-            _ => None,
-        };
+        let (chosen, profiles) = (
+            match self.cursor {
+                Some((_, Chosen::Profile(place))) => Some(place),
+                _ => None,
+            },
+            self.window.as_ref(),
+        );
+        let profiles = ProfileBox::of(set.profiles, chosen, profiles, self.transfer.as_ref(), card);
         SetupPage {
             part: set.part,
             setup: shown,
             moment,
             cursor,
             restores: self.restores,
-            profiles: ProfileBox::of(set.profiles, chosen, self.window.as_ref()),
+            profiles,
             protection: set.protections.stability,
         }
     }

@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 //! The knobs for the volume, their pushes, and what the deck asks of the radios for them.
 
+use std::boxed::Box;
+
 use avionics_base::readings::Percent;
 
 use super::*;
@@ -9,7 +11,7 @@ use crate::radios::ComSign;
 
 /// The deck, and four radios that do what they are told or not.
 struct Listened {
-    deck: Deck,
+    deck: Box<Deck>,
     events: Events,
     now: Time,
     /// Those to talk with, then those to navigate by.
@@ -36,7 +38,7 @@ impl Listened {
             ..Radio::default()
         };
         let mut flight = Self {
-            deck: Deck::default(),
+            deck: Box::<Deck>::default(),
             events: Events::new(),
             now: Time::START,
             radios: [

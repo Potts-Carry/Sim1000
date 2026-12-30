@@ -256,6 +256,9 @@ fn value(canvas: &mut Canvas<'_>, at: Point, name: &str, is_lit: bool) {
 /// The list from which a profile is chosen, under the field for which that is done.
 pub(super) fn list(page: &SetupPage) -> Option<Names<'_>> {
     let list = page.profiles.list.as_ref()?;
+    if page.profiles.transfer.is_some() {
+        return super::transfer::list(page, list);
+    }
     let (right, y) = match &page.profiles.window {
         Some(window) => {
             let (places, _) = places(window.task);

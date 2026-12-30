@@ -29,6 +29,7 @@ impl Counted {
             protections,
             airspaces,
             traffic,
+            terrain,
         } = source;
         self.in_service = *in_service;
         self.fuel = *fuel;
@@ -51,5 +52,6 @@ impl Counted {
         self.protections = *protections;
         self.airspaces.clone_from(airspaces);
         self.traffic.clone_from(traffic);
+        self.terrain.clone_from(terrain);
     }
 }

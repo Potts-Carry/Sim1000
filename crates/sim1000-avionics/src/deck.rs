@@ -110,7 +110,7 @@ pub enum DeckError {
 /// flight plan and the waypoints of the crew make it large, some 370 kilobytes: keep it behind a pointer.
 /// Handed on by value it goes over the stack, so it is made there once, and all else is written where it
 /// lies: see [`copy_from`](Self::copy_from).
-#[derive(Debug, PartialEq, Default)]
+#[derive(Debug, PartialEq)]
 pub struct Deck {
     counted: Counted,
     clock: Clock,
@@ -280,6 +280,7 @@ fn advance_systems(
     if has_power {
         went = went.and(counted.follow(tick, given, (tuning, is_in_reversion)));
         counted.follow_traffic(given.now, given.readings, lent.traffic);
+        counted.follow_terrain(given.now, given.readings, given.database);
         lent.draw_maps(given, counted);
     }
     went = went.and(coupled.fly(tick, given, (counted, tuning), seen));
@@ -338,13 +339,14 @@ impl Deck {
             Some(Call::TrafficLost) => Some(Saying::TrafficNotAvailable),
             None => None,
         };
+        let terrain_say = self.counted.terrain.pending_saying();
         Sounds {
             chime: chime.filter(is_heard),
             autopilot_tone: autopilot.autopilot_tone.filter(is_heard),
-            says: autopilot
-                .says
+            says: terrain_say
                 .filter(|_| self.is_fresh)
                 .or(traffic_say.filter(|_| self.is_fresh))
+                .or(autopilot.says.filter(|_| self.is_fresh))
                 .or(instruments.says),
             ..instruments
         }
@@ -380,6 +382,7 @@ impl Deck {
         self.counted.protections = self.coupled.protections();
         self.counted.transponder.new_flight();
         self.counted.traffic.new_flight();
+        self.counted.terrain.new_flight();
         self.counted.crew = Watched::default();
         self.counted.instruments.new_flight();
         let instruments = self.counted.instruments;
@@ -421,6 +424,7 @@ impl Deck {
             self.counted.plan.hear_clock_set();
             self.counted.instruments.hear_clock_set();
             self.counted.traffic.hear_clock_set();
+            self.counted.terrain.hear_clock_set();
         }
         Ok(())
     }

@@ -5,15 +5,15 @@
 use super::MultiFunctionUnit;
 use super::stored_page::{NEW_POINT, loaded_by};
 use crate::catalogue_page::CATALOGUE;
-use crate::checklists::Checklists;
-use crate::deck::{DeckError, Given};
+use crate::deck::{DeckError, Given, Lent};
 use crate::engine_strip::Counted;
 use crate::flight_plan::Navigation;
 use crate::map::{AIRWAYS_KEY, DETAIL_KEY};
 use crate::plan_work::{ACTIVATE, ACTIVE_PLAN, PlanOption};
-use crate::setup_page::Part;
+use crate::setup_page::{Part, TransferKind};
 use crate::softkeys::levels::KeyState;
 use crate::softkeys::{Key, Kind};
+use crate::terrain::{INHIBIT_KEY, TER_KEY};
 use crate::traffic::{
     ALT_MODE_KEY, MOTION_KEY, MUTE_KEY, OPERATE_KEY, OVERLAY_KEY, STANDBY_KEY, TEST_KEY,
     TrafficMode,
@@ -34,7 +34,7 @@ impl MultiFunctionUnit {
         slot: u8,
         given: Given<'_>,
         counted: &mut Counted,
-        checklists: Option<&Checklists>,
+        lent: Lent<'_>,
     ) -> Result<(), DeckError> {
         if self.setup.is_at_the_channels() {
             return Ok(());
@@ -48,17 +48,12 @@ impl MultiFunctionUnit {
         let Some(key) = pressed? else {
             return Ok(());
         };
-        if self.press_checklists(&key, now, checklists)? {
+        if self.press_checklists(&key, now, lent.checklists)? {
             return Ok(());
         }
         self.nearest.go_to(key.label);
         counted.strip.press(&key, before, &mut counted.fuel);
-        let prefs = &mut counted.setup.map.traffic;
-        if counted.traffic.press(key.label, now, prefs) {
-            return Ok(());
-        }
-        if key.label == OVERLAY_KEY {
-            prefs.overlay_on = !prefs.overlay_on;
+        if press_hazards(key.label, now, counted) {
             return Ok(());
         }
         self.system.work(key.label);
@@ -81,6 +76,7 @@ impl MultiFunctionUnit {
         }
         match key.label {
             DEFAULTS_KEY => self.setup.ask(),
+            label if self.open_transfer(label, counted, lent.profile_card.as_deref()) => {}
             DETAIL_KEY => self.declutter(counted),
             AIRWAYS_KEY => counted.setup.map.symbols.turn_airways(),
             NEW_POINT if self.is_stored() && self.is_catalogue() => {
@@ -160,9 +156,23 @@ impl MultiFunctionUnit {
             (OPERATE_KEY | STANDBY_KEY | TEST_KEY | ALT_MODE_KEY | MOTION_KEY, _) => {
                 KeyState::Ready
             }
-            (MUTE_KEY, _) if counted.traffic.is_telling_alert() => KeyState::Ready,
+            (TER_KEY, _) => KeyState::Ready,
+            (INHIBIT_KEY, _) if counted.setup.map.terrain.inhibited => KeyState::On,
+            (INHIBIT_KEY, _) => KeyState::Ready,
+            (MUTE_KEY, _)
+                if counted.traffic.is_telling_alert() || counted.terrain.is_telling_alert() =>
+            {
+                KeyState::Ready
+            }
             (MUTE_KEY, _) => KeyState::Unavailable,
             (_, Kind::Level(_)) | (DEFAULTS_KEY | DETAIL_KEY | AIRWAYS_KEY, _) => KeyState::Ready,
+            (label, _)
+                if Part::titled(self.shown.title).is_some()
+                    && self.setup.has_card()
+                    && TransferKind::of(label).is_some() =>
+            {
+                KeyState::Ready
+            }
             (label, _) if self.nearest.offers(label) => KeyState::Ready,
             (label, _) if self.system.hides(label) => KeyState::Missing,
             (label, _) if self.system.has(label) == Some(true) => KeyState::On,
@@ -193,4 +203,22 @@ impl MultiFunctionUnit {
             _ => KeyState::Unavailable,
         }
     }
+}
+
+/// Handles traffic and terrain softkeys shared across map pages.
+fn press_hazards(label: &str, now: avionics_base::time::Time, counted: &mut Counted) -> bool {
+    if counted
+        .traffic
+        .press(label, now, &mut counted.setup.map.traffic)
+        || counted
+            .terrain
+            .press(label, now, &mut counted.setup.map.terrain)
+    {
+        return true;
+    }
+    if label == OVERLAY_KEY {
+        counted.setup.map.traffic.overlay_on = !counted.setup.map.traffic.overlay_on;
+        return true;
+    }
+    false
 }

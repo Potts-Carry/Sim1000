@@ -348,10 +348,24 @@ fn over_setup(
             setup_page::draw_window(canvas, page);
         })?;
     }
+    if let Some((page, field)) =
+        setup.and_then(|page| Some((page, setup_page::transfer_field(page)?)))
+    {
+        add(scenes, buffers, field, |canvas| {
+            setup_page::draw_transfer(canvas, page);
+        })?;
+    }
     if let Some((page, field)) = setup.and_then(|page| Some((page, setup_page::list_field(page)?)))
     {
         add(scenes, buffers, field, |canvas| {
             setup_page::draw_list(canvas, page);
+        })?;
+    }
+    if let Some((page, field)) =
+        setup.and_then(|page| Some((page, setup_page::transfer_notice_field(page)?)))
+    {
+        add(scenes, buffers, field, |canvas| {
+            setup_page::draw_transfer_notice(canvas, page);
         })?;
     }
     if let Some((page, is_yes)) = setup.and_then(|page| Some((page, page.restores?))) {

@@ -35,6 +35,7 @@ use crate::strip::Strip;
 use crate::submenu::Recent;
 use crate::system_messages::SystemMessages;
 use crate::system_messages::causes::Flown;
+use crate::terrain::TerrainSystem;
 use crate::totalizer::Totalizer;
 use crate::traffic::TrafficSystem;
 use crate::transponder;
@@ -147,6 +148,8 @@ pub struct Counted {
     pub(crate) protections: Protections,
     /// Traffic advisory tracker and display controls.
     pub(crate) traffic: TrafficSystem,
+    /// Terrain, obstacle, and sink-rate alerting state.
+    pub(crate) terrain: TerrainSystem,
 }
 
 impl Counted {
@@ -189,7 +192,7 @@ impl Counted {
 
 impl Default for Counted {
     // Inline so `Deck::default` writes the large fields straight into the caller's slot instead of a stack temp.
-    #[inline]
+    #[inline(always)]
     fn default() -> Self {
         Self {
             in_service: Duration::ZERO,
@@ -213,6 +216,7 @@ impl Default for Counted {
             maps: Maps::default(),
             protections: Protections::default(),
             traffic: TrafficSystem::NONE,
+            terrain: TerrainSystem::NONE,
         }
     }
 }

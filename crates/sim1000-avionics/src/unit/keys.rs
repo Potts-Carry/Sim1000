@@ -17,6 +17,7 @@ use crate::nearest_window;
 use crate::softkeys::levels::KeyState;
 use crate::softkeys::{Key, Kind, SoftkeysError};
 use crate::speed_references;
+use crate::terrain::TER_KEY;
 use crate::traffic::OVERLAY_KEY;
 use crate::unusual_attitude;
 
@@ -51,11 +52,11 @@ impl FlightUnit {
         instruments.wind.press(self.levels.open(), key.label);
         self.crew.press(key.label, &counted.crew.alerts);
         counted.maps.on_flight.press(key.label);
-        if key.label == OVERLAY_KEY {
-            let overlay = &mut counted.setup.map.traffic.overlay_on;
-            *overlay = !*overlay;
-        }
         match key.label {
+            OVERLAY_KEY => {
+                counted.setup.map.traffic.overlay_on = !counted.setup.map.traffic.overlay_on;
+            }
+            TER_KEY => counted.setup.map.terrain.overlay = counted.setup.map.terrain.overlay.next(),
             INCHES_KEY => instruments.pressure = PressureUnit::Inches,
             HECTOPASCALS_KEY => instruments.pressure = PressureUnit::Hectopascals,
             STANDARD_KEY => {
@@ -158,7 +159,7 @@ impl FlightUnit {
             (HECTOPASCALS_KEY, _) => chosen(PressureUnit::Hectopascals),
             (METERS_KEY, _) if instruments.has_other_unit => KeyState::On,
             (STANDARD_KEY | SOURCE_KEY | METERS_KEY | speed_references::KEY, _)
-            | (nearest_window::KEY, _) => KeyState::Ready,
+            | (nearest_window::KEY | TER_KEY, _) => KeyState::Ready,
             (OVERLAY_KEY, _) if counted.setup.map.traffic.overlay_on => KeyState::On,
             (OVERLAY_KEY, _) => KeyState::Ready,
             (DETAIL_KEY, _) if self.room(counted).is_some() => KeyState::Ready,

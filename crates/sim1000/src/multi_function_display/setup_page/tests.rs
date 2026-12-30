@@ -23,6 +23,7 @@ mod airspaces;
 mod list;
 mod profiles;
 mod second;
+mod transfer;
 
 fn page() -> SetupPage {
     SetupPage {

@@ -19,6 +19,7 @@ use sim1000_avionics::chimes::Sounds;
 use sim1000_avionics::deck::{Almanac, Deck, DeckError, Hand, Lent, Running, Screen};
 use sim1000_avionics::map::Layers;
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
+use sim1000_avionics::setup::profiles::ProfileCard;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::stored_plans::StoredPlans;
 use sim1000_avionics::tuning;
@@ -75,6 +76,8 @@ pub struct Beside<O> {
     has_bad_checklists: bool,
     /// There is a card for the data of the flight.
     has_card: bool,
+    /// The crew profile files on the card in the top slot of the multi-function display.
+    profile_card: Option<Box<dyn ProfileCard + Send>>,
     /// What tells what the satellites will give at another place and time.
     almanac: Option<Almanac>,
     /// What is to be written to it since the host has taken it last.
@@ -135,6 +138,7 @@ impl<O: Observation> Beside<O> {
             checklists: None,
             has_bad_checklists: false,
             has_card: false,
+            profile_card: None,
             almanac: None,
             logged: Waiting::default(),
             layers: Box::new(Layers::NONE),
@@ -384,6 +388,10 @@ impl<O: Observation> Beside<O> {
                 layers: Some(&mut self.layers),
                 almanac: self.almanac,
                 traffic: None,
+                profile_card: self
+                    .profile_card
+                    .as_mut()
+                    .map(|card| &mut **card as &mut (dyn ProfileCard + 'static)),
             };
             let database = self.database.get();
             let step = self.deck.step_with(now, handed, &all, database, lent);

@@ -8,6 +8,8 @@
 
 use core::time::Duration;
 
+pub mod standby;
+
 use avionics_base::readings::{
     AltimeterSetting, Attitude, Bearing, Feet, FeetPerMinute, Knots, Reading,
 };
