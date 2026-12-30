@@ -34,10 +34,9 @@ impl MultiFunctionUnit {
     fn room(&self) -> Option<Room> {
         let (page, title) = (self.shown.page, self.shown.title);
         let has_column = || {
-            let is_of_waypoint = waypoint_page::Sort::of(title).is_some();
-            let is_near =
-                nearest_page::Sort::of(title).is_some() || title == nearest_page::AIRSPACES;
-            is_of_waypoint || is_near || page == USER_POINTS
+            self.is_of_waypoint()
+                || nearest_page::Sort::of(title).is_some()
+                || title == nearest_page::AIRSPACES
         };
         if self.key.loading().is_some() || has_column() {
             Some(Room::BesideColumn)
@@ -50,6 +49,11 @@ impl MultiFunctionUnit {
                 || page == WEATHER_DATA_LINK)
                 .then_some(Room::Whole)
         }
+    }
+
+    /// Whether the page tells of a waypoint. Its map has no arrow of the wind: requirement MAP-213.
+    fn is_of_waypoint(&self) -> bool {
+        waypoint_page::Sort::of(self.shown.title).is_some() || self.shown.page == USER_POINTS
     }
 
     /// Whether there is a map on the page.
@@ -110,7 +114,10 @@ impl MultiFunctionUnit {
                 .map
                 .weather
                 .badge(self.shown.page == WEATHER_DATA_LINK);
-            let map = Map::of(of, given.now, given.readings, counted).reviewed(is_reviewed);
+            let mut map = Map::of(of, given.now, given.readings, counted).reviewed(is_reviewed);
+            if self.is_of_waypoint() {
+                map.vectors.wind = None;
+            }
             let map = if self.shown.page == TRAFFIC_MAP {
                 map.as_traffic(traffic_badge)
             } else if self.shown.page == TERRAIN_SVS {

@@ -8,9 +8,10 @@ mod value;
 pub use items::SettingGroup;
 pub use value::{
     Choice, MOST_CHOICES, MapSettings, SettingLine, SettingList, SettingPart, SettingValue,
+    TimeForm,
 };
 
-use items::{Field, MINUTES};
+use items::Field;
 use value::{Choices, MOST_LINES};
 
 use super::MapSetup;
@@ -91,7 +92,7 @@ impl Work {
             let cursor = open.field.filter(|(at, _)| at == item);
             let its = line.insert(item.line(setup, cursor.map(|(_, part)| part)));
             if let Some(Chosen::Entry(entry)) = open.chosen.filter(|_| cursor.is_some()) {
-                its.value = Some(SettingValue::Entry(entry, MINUTES));
+                its.value = Some(SettingValue::Entry(entry, item.form()));
             }
         }
         Some(MapSettings {
@@ -162,7 +163,7 @@ impl Open {
                 Chosen::Entry(entry)
             }
             (Some((item, part)), chosen) => {
-                if let Some(mut entry) = item.entry(setup) {
+                if let Some(mut entry) = item.entry(part, setup) {
                     entry.turn(clicks);
                     self.chosen = Some(Chosen::Entry(entry));
                     return;

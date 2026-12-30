@@ -20,6 +20,7 @@ pub(crate) mod settings;
 mod setup;
 mod subject;
 mod symbols;
+mod vectors;
 
 use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::readings::Readings;
@@ -45,12 +46,13 @@ pub use range::{MapRange, RangeUnit};
 pub use route::{Along, Line, Piece, Route, RoutePoint, Stands};
 pub use settings::{
     Choice, MOST_CHOICES, MapSettings, SettingGroup, SettingLine, SettingList, SettingPart,
-    SettingValue,
+    SettingValue, TimeForm,
 };
 pub use setup::{CalloutSetup, Callouts, MapSetup, NorthUpAbove, Orientation};
 pub(crate) use subject::Viewed;
 pub use subject::{Preview, Room, Subject};
 pub use symbols::{Symbol, SymbolKind, Symbols};
+pub use vectors::{AltitudeArc, FuelRange, LookAhead, Reach, VectorSetup, Vectors, WindArrow};
 
 /// The softkey that takes away more of what stands on the map.
 pub(crate) const DETAIL_KEY: &str = "Detail";
@@ -306,6 +308,8 @@ pub struct Map {
     pub terrain: Option<TerrainBadge>,
     /// Data-link weather overlay flags for this map.
     pub weather: WeatherBadge,
+    /// Where the aircraft will be, and the wind.
+    pub vectors: Vectors,
 }
 
 impl Map {
@@ -356,6 +360,7 @@ impl Map {
             is_terrain: false,
             terrain: None,
             weather: counted.setup.map.weather.badge(false),
+            vectors: Vectors::of(room, now, readings, counted),
         }
     }
 

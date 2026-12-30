@@ -9,13 +9,13 @@
 mod tables;
 
 use super::turned;
-use super::value::{Choices, SettingLine, SettingPart, SettingValue};
-use crate::map::{MapRange, MapSetup, Orientation, SymbolKind, ZoomedDisplays};
+use super::value::{Choices, SettingLine, SettingPart, SettingValue, TimeForm};
+use crate::map::{LookAhead, MapRange, MapSetup, Orientation, SymbolKind, ZoomedDisplays};
 use crate::setup_page::{NumberEntry, Shape};
 use tables::{AIRSPACE, AIRWAYS, AVIATION, LAND, MAP};
 
-/// The unit of the times.
-pub(super) const MINUTES: &str = "min";
+/// The longest reserve of fuel, minutes.
+const MOST_RESERVE_MIN: u16 = 23 * 60 + 59;
 
 /// A group of settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -116,6 +116,10 @@ pub(super) enum Item {
     MostAhead,
     LeastAhead,
     TimeOut,
+    TrackVector,
+    AltitudeArc,
+    WindVector,
+    FuelRange,
     Symbol(SymbolKind),
     Absent(Absent),
 }
@@ -142,6 +146,10 @@ impl Item {
             Self::MostAhead => "Max Look FWD",
             Self::LeastAhead => "Min Look FWD",
             Self::TimeOut => "Time Out",
+            Self::TrackVector => "Track Vector",
+            Self::AltitudeArc => "Select ALT Arc",
+            Self::WindVector => "Wind Vector",
+            Self::FuelRange => "Fuel Range (RSV)",
             Self::Absent(its) => its.name,
             Self::Symbol(kind) => match kind {
                 SymbolKind::LargeAirport => "Large Airport",
@@ -162,12 +170,18 @@ impl Item {
     /// The fields on which the cursor can stand.
     const fn parts(self) -> &'static [SettingPart] {
         match self {
-            Self::Orientation | Self::MissedApproach | Self::CompassRose | Self::AllCallouts => {
-                &[SettingPart::Word]
-            }
-            Self::NorthUpAbove | Self::Callouts | Self::AutoZoom | Self::Symbol(_) => {
-                &[SettingPart::Word, SettingPart::Value]
-            }
+            Self::Orientation
+            | Self::MissedApproach
+            | Self::CompassRose
+            | Self::AllCallouts
+            | Self::AltitudeArc
+            | Self::WindVector => &[SettingPart::Word],
+            Self::NorthUpAbove
+            | Self::Callouts
+            | Self::AutoZoom
+            | Self::TrackVector
+            | Self::FuelRange
+            | Self::Symbol(_) => &[SettingPart::Word, SettingPart::Value],
             Self::MostAhead | Self::LeastAhead | Self::TimeOut => &[SettingPart::Value],
             Self::Absent(_) => &[],
         }
@@ -182,6 +196,10 @@ impl Item {
             | Self::TimeOut
             | Self::Absent(_) => None,
             Self::AutoZoom => Some(&mut setup.auto_zoom.is_on),
+            Self::TrackVector => Some(&mut setup.vectors.track),
+            Self::AltitudeArc => Some(&mut setup.vectors.altitude),
+            Self::WindVector => Some(&mut setup.vectors.wind),
+            Self::FuelRange => Some(&mut setup.vectors.fuel),
             Self::NorthUpAbove => Some(&mut setup.north_up_above.is_on),
             Self::MissedApproach => Some(&mut setup.missed_approach),
             Self::CompassRose => Some(&mut setup.symbols.compass_rose),
@@ -209,34 +227,60 @@ impl Item {
         }
     }
 
-    /// The time that is set there, and the largest figure at each of its places. None: the crew enters no figures there.
+    /// How the time is written that is set there.
+    pub(super) const fn form(self) -> TimeForm {
+        match self {
+            Self::FuelRange => TimeForm::HoursAndMinutes,
+            _ => TimeForm::Minutes,
+        }
+    }
+
+    /// The minutes that are set there, and the largest figure at each of their places. None: the crew enters no figures
+    /// there.
     fn minutes(self, setup: &MapSetup) -> Option<(u16, &'static [u8])> {
         let zoom = setup.auto_zoom;
         match self {
             Self::MostAhead => Some((zoom.most_min, &[9; 3])),
             Self::LeastAhead => Some((zoom.least_min.into(), &[9; 2])),
             Self::TimeOut => Some((zoom.time_out_min.into(), &[9; 2])),
+            Self::FuelRange => Some((setup.vectors.reserve_min, &[2, 9, 5, 9])),
             _ => None,
         }
     }
 
     /// An entry that begins with the time that is set there. None: the crew enters no figures there.
-    pub(super) fn entry(self, setup: &MapSetup) -> Option<NumberEntry> {
-        let (minutes, largest) = self.minutes(setup)?;
+    pub(super) fn entry(self, part: SettingPart, setup: &MapSetup) -> Option<NumberEntry> {
+        let (minutes, largest) = self.minutes(setup).filter(|_| part == SettingPart::Value)?;
+        let number = match self.form() {
+            TimeForm::Minutes => minutes.into(),
+            TimeForm::HoursAndMinutes => {
+                let hours = i32::from(minutes / 60);
+                hours
+                    .saturating_mul(100)
+                    .saturating_add((minutes % 60).into())
+            }
+        };
         let shape = Shape {
             has_sign: false,
             largest,
         };
-        Some(NumberEntry::of(Some(minutes.into()), shape))
+        Some(NumberEntry::of(Some(number), shape))
     }
 
     /// Takes over the `number` that was entered there.
     pub(super) fn accept(self, number: i32, setup: &mut MapSetup) {
         let zoom = &mut setup.auto_zoom;
         // The figures leave no other numbers.
+        let number = u16::try_from(number).unwrap_or_default();
         let few = u8::try_from(number).unwrap_or(u8::MAX);
         match self {
-            Self::MostAhead => zoom.most_min = u16::try_from(number).unwrap_or_default(),
+            Self::FuelRange => {
+                let minutes = (number / 100)
+                    .saturating_mul(60)
+                    .saturating_add(number % 100);
+                setup.vectors.reserve_min = minutes.min(MOST_RESERVE_MIN);
+            }
+            Self::MostAhead => zoom.most_min = number,
             Self::LeastAhead => zoom.least_min = few,
             Self::TimeOut => zoom.time_out_min = few,
             _ => {}
@@ -246,8 +290,9 @@ impl Item {
     /// What the list of this field offers. None: it has two values or figures, and no list.
     pub(super) const fn choices(self, part: SettingPart) -> Option<Choices> {
         match (self, part) {
-            (Self::MostAhead | Self::LeastAhead | Self::TimeOut, _) => None,
+            (Self::MostAhead | Self::LeastAhead | Self::TimeOut | Self::FuelRange, _) => None,
             (Self::AutoZoom, SettingPart::Value) => Some(Choices::Displays),
+            (Self::TrackVector, SettingPart::Value) => Some(Choices::LookAhead),
             (_, SettingPart::Value) => Some(Choices::Ranges(self.most())),
             (Self::Orientation, SettingPart::Word) => Some(Choices::Orientations),
             _ => None,
@@ -260,6 +305,9 @@ impl Item {
             if self == Self::AutoZoom {
                 let displays = &mut setup.auto_zoom.displays;
                 *displays = turned(&ZoomedDisplays::ALL, *displays, clicks);
+            } else if self == Self::TrackVector {
+                let look = &mut setup.vectors.look;
+                *look = turned(&LookAhead::ALL, *look, clicks);
             } else if let Some(range) = self.range(setup) {
                 *range = range.turned_within(clicks, self.most());
             }
@@ -285,9 +333,15 @@ impl Item {
             (Self::AutoZoom, SettingPart::Value) => {
                 Some(SettingValue::Displays(setup.auto_zoom.displays))
             }
-            (Self::MostAhead | Self::LeastAhead | Self::TimeOut, SettingPart::Value) => {
+            (Self::TrackVector, SettingPart::Value) => {
+                Some(SettingValue::LookAhead(setup.vectors.look))
+            }
+            (
+                Self::MostAhead | Self::LeastAhead | Self::TimeOut | Self::FuelRange,
+                SettingPart::Value,
+            ) => {
                 let (minutes, _) = self.minutes(&setup)?;
-                Some(SettingValue::Minutes(minutes))
+                Some(SettingValue::Time(minutes, self.form()))
             }
             (_, SettingPart::Value) => self
                 .range(&mut setup)

@@ -8,6 +8,7 @@ use std::string::String;
 use super::*;
 use crate::map::{
     Callouts, MOST_CHOICES, MapSettings, SettingGroup, SettingLine, SettingPart, SettingValue,
+    TimeForm,
 };
 use crate::setup::Setup;
 
@@ -38,8 +39,15 @@ fn written(value: Option<SettingValue>) -> String {
             assert_eq!(range.unit(), RangeUnit::NauticalMiles);
             format!("{}NM", range.figure())
         }
-        Some(SettingValue::Minutes(minutes)) => format!("{minutes}min"),
-        Some(SettingValue::Entry(entry, unit)) => {
+        Some(SettingValue::Time(minutes, TimeForm::Minutes)) => format!("{minutes}min"),
+        Some(SettingValue::Time(minutes, TimeForm::HoursAndMinutes)) => {
+            format!("{}+{:02}", minutes / 60, minutes % 60)
+        }
+        Some(SettingValue::Entry(entry, form)) => {
+            let unit = match form {
+                TimeForm::Minutes => "min",
+                TimeForm::HoursAndMinutes => "",
+            };
             let mut letters: Vec<_> = entry.letters().map(String::from).collect();
             letters[entry.place] = format!("[{}]", letters[entry.place]);
             format!("{}{unit}", letters.concat())
@@ -49,7 +57,7 @@ fn written(value: Option<SettingValue>) -> String {
 }
 
 /// The list that is open: what is seen of it, those that cannot be chosen in brackets, and the chosen one.
-fn list(flight: &Flight) -> Option<(Vec<String>, String)> {
+pub(super) fn list(flight: &Flight) -> Option<(Vec<String>, String)> {
     let list = window(flight)?.list?;
     let choices = list.choices.iter().flatten();
     let names: Vec<_> = choices

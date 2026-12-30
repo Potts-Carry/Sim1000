@@ -17,11 +17,13 @@ use sim1000_avionics::waypoint::Sign;
 
 mod extensions;
 mod far_north;
+mod flown;
 mod full;
 mod marks;
 mod on_flight;
 mod subject;
 mod turned;
+mod vectors;
 mod way_down;
 
 use super::*;

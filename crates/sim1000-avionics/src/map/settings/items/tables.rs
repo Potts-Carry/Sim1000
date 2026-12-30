@@ -23,11 +23,6 @@ const fn upto(name: &'static str, range: MapRange) -> Item {
     absent(name, Some(SettingValue::Range(range)))
 }
 
-/// One with a switch and another figure.
-const fn with(name: &'static str, value: &'static str) -> Item {
-    absent(name, Some(SettingValue::Plain(value)))
-}
-
 pub(super) const MAP: [Item; 15] = [
     Item::Orientation,
     Item::NorthUpAbove,
@@ -45,10 +40,10 @@ pub(super) const MAP: [Item; 15] = [
     Item::MostAhead,
     Item::LeastAhead,
     Item::TimeOut,
-    with("Track Vector", "60 sec"),
-    absent("Select ALT Arc", None),
-    absent("Wind Vector", None),
-    with("Fuel Range (RSV)", "0+45"),
+    Item::TrackVector,
+    Item::AltitudeArc,
+    Item::WindVector,
+    Item::FuelRange,
     absent("Field of View", None),
 ];
 

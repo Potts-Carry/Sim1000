@@ -7,7 +7,7 @@
 mod list;
 
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
-use sim1000_avionics::map::{MapSettings, SettingLine, SettingPart, SettingValue};
+use sim1000_avionics::map::{MapSettings, SettingLine, SettingPart, SettingValue, TimeForm};
 
 use super::menu::{EDGE, EDGE_WIDTH, GROUND};
 use super::named_box::{self, Look};
@@ -116,10 +116,14 @@ fn draw_line(canvas: &mut Canvas<'_>, y: f32, line: &SettingLine, is_dark: bool)
             }
         }
     }
-    if let Some(SettingValue::Entry(entry, unit)) = &line.value {
+    if let Some(SettingValue::Entry(entry, form)) = &line.value {
+        let (unit, sign) = match form {
+            TimeForm::Minutes => ("min", None),
+            TimeForm::HoursAndMinutes => ("", Some(('+', 2))),
+        };
         let left = RANGE - canvas.width(VALUE, unit);
         canvas.text(pt(left, y), VALUE.left(), unit);
-        draw_number(canvas, [left, y], (VALUE, LIT[1]), (entry, is_dark), None);
+        draw_number(canvas, [left, y], (VALUE, LIT[1]), (entry, is_dark), sign);
     } else if let Some(its) = line.value {
         let look = look(SettingPart::Value);
         value(canvas, [RANGE, y], Align::Right, its, look);
@@ -141,7 +145,10 @@ const fn look(is_lit: bool, is_available: bool) -> ValueLook {
 fn written(value: SettingValue) -> (String, &'static str) {
     match value {
         SettingValue::Range(range) => map::written(range),
-        SettingValue::Minutes(minutes) => (format!("{minutes}min"), ""),
+        SettingValue::Time(minutes, TimeForm::Minutes) => (format!("{minutes}min"), ""),
+        SettingValue::Time(minutes, TimeForm::HoursAndMinutes) => {
+            (format!("{}+{:02}", minutes / 60, minutes % 60), "")
+        }
         _ => (value.word().unwrap_or_default().to_owned(), ""),
     }
 }

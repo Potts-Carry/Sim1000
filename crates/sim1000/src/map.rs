@@ -19,6 +19,7 @@ mod route;
 mod subject;
 mod terrain;
 mod traffic;
+mod vectors;
 mod view;
 mod way_down;
 mod weather;
@@ -280,6 +281,8 @@ impl Field {
                     self.weather_scene(buffers, |c| weather::draw_symbols(c, view, map, wx))?,
                 );
             }
+            let ahead = vectors::things(view, &map.vectors);
+            lacks.is_cut |= !self.pack(buffers, (view, map), &ahead, &kept, &mut scenes);
         }
         scenes.push(instrument(buffers, self.window, |canvas| {
             canvas.layer(LayerId::Guidance);
@@ -287,6 +290,8 @@ impl Field {
                 Some(view) => canvas.clipped(self.window, |canvas| {
                     if is_turned && !map.is_traffic {
                         self.lay(canvas, view, map, (route, lacks));
+                        vectors::time(canvas, view, &map.vectors);
+                        vectors::wind(canvas, view, map);
                     }
                     self.draw_foreground(canvas, view, map, layers, weather, is_turned);
                 }),

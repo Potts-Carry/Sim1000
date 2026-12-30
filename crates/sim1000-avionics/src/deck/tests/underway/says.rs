@@ -27,6 +27,9 @@ pub(super) struct Says {
     pub(super) east_deg: Option<f64>,
     pub(super) mach: Option<f64>,
     pub(super) altitude_ft: Option<f64>,
+    /// Feet a minute, upwards, and degrees a second, to the right.
+    pub(super) climb_fpm: Option<f64>,
+    pub(super) turn_deg_s: Option<f64>,
     /// Of the air outside.
     pub(super) celsius: Option<f64>,
     /// Above the sea by satellite, and whether that is corrected. None: the receiver does not tell it.
@@ -58,6 +61,8 @@ pub(super) const FLIES: Says = Says {
     east_deg: None,
     mach: None,
     altitude_ft: None,
+    climb_fpm: None,
+    turn_deg_s: None,
     celsius: Some(15.0),
     height_ft: None,
     is_corrected: None,
@@ -74,6 +79,7 @@ impl Says {
         AirData {
             mach: is(self.mach, 0.0, 1.0),
             pressure_altitude: is(self.altitude_ft, -1_000.0, 50_000.0),
+            vertical_speed: is(self.climb_fpm, -10_000.0, 10_000.0),
             outside_temperature: is(self.celsius, -80.0, 80.0),
             ..AirData::default()
         }
@@ -106,6 +112,7 @@ impl Says {
         let attitude = Attitude {
             pitch: is(self.pitch_deg, -90.0, 90.0),
             bank: is(self.pitch_deg.map(|_| 0.0), -180.0, 180.0),
+            turn: is(self.turn_deg_s, -20.0, 20.0),
             ..Attitude::default()
         };
         let air = self.air();

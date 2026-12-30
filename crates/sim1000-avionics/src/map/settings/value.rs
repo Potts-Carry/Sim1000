@@ -3,7 +3,7 @@
 //! What the window with the settings of the maps shows: a line for each setting, and the list from which one is chosen.
 
 use super::items::SettingGroup;
-use crate::map::{MapRange, Orientation, ZoomedDisplays};
+use crate::map::{LookAhead, MapRange, Orientation, ZoomedDisplays};
 use crate::setup_page::NumberEntry;
 
 /// The lines that it has room for.
@@ -25,10 +25,12 @@ pub enum SettingValue {
     Range(MapRange),
     /// The displays whose maps choose their ranges.
     Displays(ZoomedDisplays),
+    /// How far ahead the track vector looks.
+    LookAhead(LookAhead),
     /// So many minutes.
-    Minutes(u16),
-    /// A number that is being entered, and its unit.
-    Entry(NumberEntry, &'static str),
+    Time(u16, TimeForm),
+    /// A time that is being entered.
+    Entry(NumberEntry, TimeForm),
     /// What would stand there if the maps had what is set there.
     Plain(&'static str),
 }
@@ -43,10 +45,20 @@ impl SettingValue {
             Self::Switch(false) => Some("Off"),
             Self::Orientation(up) => Some(up.word()),
             Self::Displays(displays) => Some(displays.word()),
-            Self::Range(_) | Self::Minutes(_) | Self::Entry(..) => None,
+            Self::LookAhead(look) => Some(look.word()),
+            Self::Range(_) | Self::Time(..) | Self::Entry(..) => None,
             Self::Plain(word) => Some(word),
         }
     }
+}
+
+/// How a time is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TimeForm {
+    /// In minutes, with their unit.
+    Minutes,
+    /// In hours and minutes with a sign between them.
+    HoursAndMinutes,
 }
 
 /// Which of the two fields of a line it is.
@@ -125,6 +137,8 @@ pub(super) enum Choices {
     Ranges(MapRange),
     /// The displays whose maps choose their ranges.
     Displays,
+    /// The times of the track vector.
+    LookAhead,
 }
 
 impl Choices {
@@ -134,6 +148,7 @@ impl Choices {
             Self::Orientations => SettingValue::Orientation(*Orientation::ALL.get(place)?),
             Self::Ranges(most) => SettingValue::Range(MapRange::settable(most).nth(place)?),
             Self::Displays => SettingValue::Displays(*ZoomedDisplays::ALL.get(place)?),
+            Self::LookAhead => SettingValue::LookAhead(*LookAhead::ALL.get(place)?),
         };
         Some(Choice {
             value,

@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{AutoZoomSetup, MapRange, Symbols};
+use super::{AutoZoomSetup, MapRange, Symbols, VectorSetup};
 use crate::terrain::TerrainPrefs;
 use crate::traffic::TrafficPrefs;
 use crate::vertical_navigation::{Constraint, ConstraintKind};
@@ -144,6 +144,8 @@ pub struct MapSetup {
     pub terrain: TerrainPrefs,
     /// The data-link weather overlays selected by the crew.
     pub weather: WeatherPrefs,
+    /// What looks ahead of the aircraft.
+    pub vectors: VectorSetup,
 }
 
 impl Default for MapSetup {
@@ -158,6 +160,7 @@ impl Default for MapSetup {
             traffic: TrafficPrefs::default(),
             terrain: TerrainPrefs::default(),
             weather: WeatherPrefs::default(),
+            vectors: VectorSetup::default(),
         }
     }
 }

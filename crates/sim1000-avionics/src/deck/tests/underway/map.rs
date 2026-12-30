@@ -10,6 +10,7 @@ mod on_flight;
 mod orientation;
 pub(super) mod route;
 mod settings;
+mod vectors;
 
 use super::altitude_without_pfd::{hand, step};
 use super::*;

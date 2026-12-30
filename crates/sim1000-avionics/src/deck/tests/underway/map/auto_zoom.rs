@@ -95,14 +95,14 @@ fn it_is_set_in_the_window() {
     };
     assert_eq!(now(&flight), but_the_last);
     flight.work_on(ON, &[Act::Enter]);
-    is_at(&flight, "Time Out", "99min");
+    is_at(&flight, "Track Vector", "Off");
     let all = AutoZoomSetup {
         time_out_min: 99,
         ..but_the_last
     };
     assert_eq!(now(&flight), all);
     // What is not confirmed is lost.
-    flight.work_on(ON, &[Act::SmallFms(1)]);
+    flight.work_on(ON, &[Act::LargeFms(-1), Act::SmallFms(1)]);
     is_at(&flight, "Time Out", "[0]9min");
     flight.work_on(ON, &[Act::Clear]);
     is_at(&flight, "Time Out", "99min");

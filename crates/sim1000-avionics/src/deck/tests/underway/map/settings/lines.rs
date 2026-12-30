@@ -18,10 +18,10 @@ const MAP: [Said; 15] = [
     ("> Max Look FWD", "", "30min", true),
     ("> Min Look FWD", "", "5min", true),
     ("> Time Out", "", "0min", true),
-    ("Track Vector", "Off", "60 sec", false),
-    ("Select ALT Arc", "Off", "", false),
-    ("Wind Vector", "Off", "", false),
-    ("Fuel Range (RSV)", "Off", "0+45", false),
+    ("Track Vector", "Off", "60 sec", true),
+    ("Select ALT Arc", "Off", "", true),
+    ("Wind Vector", "Off", "", true),
+    ("Fuel Range (RSV)", "Off", "0+45", true),
     ("Field of View", "Off", "", false),
 ];
 const LAND: [Said; 12] = [
