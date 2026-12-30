@@ -125,7 +125,7 @@ pub(crate) fn cuts_the_corner(row: &Row) -> bool {
 }
 
 /// Whether both are parts of one turn: they go round one centre, which was worked out for each of them.
-fn is_one_turn(one: &Segment, other: &Segment) -> bool {
+pub(crate) fn is_one_turn(one: &Segment, other: &Segment) -> bool {
     match (one, other) {
         (Segment::Arc { centre, .. }, Segment::Arc { centre: about, .. }) => {
             centre.distance_nm(*about) < ONE_CENTRE_NM

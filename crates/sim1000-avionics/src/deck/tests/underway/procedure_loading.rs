@@ -23,6 +23,7 @@ mod failing;
 mod handed_over;
 mod lacks;
 mod minimums;
+mod on_map;
 mod removals;
 mod stored;
 mod tuned;

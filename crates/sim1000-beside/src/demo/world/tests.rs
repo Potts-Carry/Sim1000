@@ -91,3 +91,39 @@ fn the_station_is_on_its_frequency() {
     assert!(found.is_ok());
     assert_eq!(khz.map(f64::from), Some(STATION_KHZ));
 }
+
+/// What the map asks for: what lies between two corners, and the legs of the airways near a place.
+#[test]
+fn the_map_finds_what_lies_in_its_region() {
+    let corners = [LatLon::new(37.3, -122.5), LatLon::new(37.6, -122.0)];
+    let kinds = [PointKind::Airport, PointKind::Fix];
+    let there = found(|each| World.within(corners, &kinds, 9, each));
+    for name in ["DMHB", "DEMOA", "DEMOB"] {
+        assert!(there.iter().any(|one| one == name), "{there:?}");
+    }
+    assert!(
+        !there
+            .iter()
+            .any(|one| one == "DMRG" || one == "DEMOE" || one == LETTERS)
+    );
+    let legs = |level, radius_nm| {
+        let mut legs = Vec::new();
+        let each = &mut |leg: &AirwayLeg<'_>| {
+            let [from, to] = leg.ends.each_ref().map(|end| end.ident.to_string());
+            legs.push(format!("{} {from} {to}", leg.route));
+            ControlFlow::Continue(())
+        };
+        let near = LatLon::new(37.35, -122.4);
+        World.airway_legs(near, radius_nm, level, 9, each).unwrap();
+        legs
+    };
+    assert_eq!(
+        legs(AirwayLevel::Low, 100.0),
+        ["V901 DEMOA DEMOB", "V901 DEMOB DEMOC"]
+    );
+    assert_eq!(legs(AirwayLevel::Low, 1.0), ["V901 DEMOA DEMOB"]);
+    assert_eq!(
+        legs(AirwayLevel::High, 100.0),
+        ["J902 DEMOE DEMOB", "J902 DEMOB DEMOD"]
+    );
+}

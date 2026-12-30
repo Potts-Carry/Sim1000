@@ -13,21 +13,23 @@ use core::ops::ControlFlow;
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{
-    NavDb, NavDbError, NavPoint, NavaidKind, PlaceName, PointKind, Region,
+    AirportMark, NavDb, NavDbError, NavPoint, NavaidKind, PlaceName, PointKind, Region,
 };
 
 use crate::user_page::Entry;
 use crate::user_points::{LETTERS, UserPoint, UserPoints};
 
 mod confirmed;
+mod duplicates;
 mod navaid;
 mod search;
 mod sign;
 
 pub(crate) use confirmed::Confirmed;
+pub use duplicates::Duplicates;
 pub(crate) use navaid::sent_by;
 pub use search::{Field, Search};
-pub use sign::Sign;
+pub use sign::{Letter, Sign};
 
 /// So many of the waypoints with one identifier the window shows at a time. Basis: assumed, by the room in
 /// 02177-03b#fig-5-24, where there are three and below them the height of one more.
@@ -52,6 +54,10 @@ pub struct Waypoint {
     pub is_towered: bool,
     /// An airport with services. Basis: assumed, for one that sells fuel.
     pub has_services: bool,
+    /// An airport of whose runways none is paved.
+    pub is_soft: bool,
+    /// The letter on its sign.
+    pub letter: Option<Letter>,
     /// What a navaid sends, where the database marks it.
     pub sends: Option<NavaidKind>,
     /// What the flight plan takes over beside that.
@@ -80,6 +86,8 @@ impl Waypoint {
             region: Region::EMPTY,
             is_towered: false,
             has_services: false,
+            is_soft: false,
+            letter: None,
             sends: None,
             figures: Figures::default(),
         }
@@ -88,12 +96,12 @@ impl Waypoint {
     /// One of the database, of which that tells the city too, and of an airport the services.
     #[must_use]
     pub fn of_the_database(point: &NavPoint, database: &dyn NavDb) -> Self {
-        let (mut city, mut has_services) = (PlaceName::EMPTY, false);
+        let (mut city, mut sign) = (PlaceName::EMPTY, Sign::of(point, None));
         if point.kind == PointKind::Airport {
             // Without the airport in it there is nothing more to show.
             let _is_there = database.airport(&point.ident, &mut |airport| {
                 city = PlaceName::new(airport.city).unwrap_or_default();
-                has_services = airport.fuel == Some(true);
+                sign = Sign::of_airport(&AirportMark::of(airport, None));
             });
         } else {
             let _is_known = database.station(point, &mut |station| {
@@ -108,7 +116,9 @@ impl Waypoint {
             city,
             region: point.region,
             is_towered: point.towered,
-            has_services,
+            has_services: sign.has_services,
+            is_soft: sign.is_soft,
+            letter: sign.letter,
             sends: if matches!(point.kind, PointKind::Vor | PointKind::Ndb) {
                 sent_by(point, database)
             } else {
@@ -164,33 +174,6 @@ impl Found {
             waypoint,
             has_others: false,
         }
-    }
-}
-
-/// Those that have one identifier, the nearest first.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Duplicates {
-    /// Their identifier.
-    pub ident: Ident,
-    /// Where the aircraft was when the crew asked for them. Those nearest to it come first, and no other
-    /// takes the place of the highlighted one because the aircraft moves on.
-    pub near: LatLon,
-    /// As many of them as the window shows.
-    pub lines: [Option<Waypoint>; LINES],
-    /// How many are above the first line.
-    pub above: usize,
-    /// How many there are.
-    pub all: usize,
-    /// The one that is highlighted, counted from the first of all.
-    pub selected: usize,
-}
-
-impl Duplicates {
-    /// The one that is highlighted.
-    #[must_use]
-    pub fn chosen(&self) -> Option<&Waypoint> {
-        let line = self.selected.checked_sub(self.above)?;
-        self.lines.get(line)?.as_ref()
     }
 }
 

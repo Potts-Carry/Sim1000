@@ -34,6 +34,8 @@ pub use transition::{Transition, TransitionAlert};
 
 use serde::{Deserialize, Serialize};
 
+use crate::map::MapSetup;
+
 /// The unit of the temperatures on the flight display. Those of the engine have their own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum TemperatureUnit {
@@ -113,6 +115,8 @@ pub struct Setup {
     pub scale: ScaleChoice,
     /// Which airports are among the nearest.
     pub near_airports: NearAirports,
+    /// What is set for every map. No page goes back to its default.
+    pub map: MapSetup,
     /// How long a new waypoint of the crew is kept. No page goes back to its default.
     pub storage: Storage,
     /// The altimeter for heights above a field. This alone goes with the altimeter setting and not with the rest,

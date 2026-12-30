@@ -7,6 +7,7 @@ mod commented;
 mod cursor;
 mod flown;
 mod left_and_right;
+mod on_map;
 mod own_points;
 mod taken_back;
 

@@ -19,11 +19,12 @@ use crate::engine_strip::{Counted, is_dark};
 use crate::gps_page;
 use crate::key_window::KeyWork;
 use crate::load_frequency::{LoadWindow, Place};
+use crate::map::settings;
 use crate::multi_function_display::MultiFunctionDisplay;
 use crate::nearest_page;
 use crate::pages::{Group, Title};
 use crate::plan_list::PlanList;
-use crate::plan_view::PlanView;
+use crate::plan_view::{AroundPlan, PlanView};
 use crate::plan_work::{ACTIVE_PLAN, PlanWork};
 use crate::setup::Intensity;
 use crate::setup_page::{self, Moment, Part, Settings, SetupPage};
@@ -88,6 +89,8 @@ pub struct MultiFunctionUnit {
     checklists: checklist_page::Work,
     /// What the keys for a direct course and for procedures have opened, over whichever page is open.
     key: KeyWork,
+    /// What it does in the window with the settings of the maps.
+    map_settings: settings::Work,
     /// The frequency that the crew has just loaded, and into which field, until the deck takes it.
     loaded: Option<(LoadWindow, Place)>,
     /// The page from which the crew came to those of the flight plan.
@@ -119,6 +122,7 @@ impl MultiFunctionUnit {
             catalogue: catalogue_page::Work::default(),
             checklists: checklist_page::Work::default(),
             key: KeyWork::default(),
+            map_settings: settings::Work::default(),
             loaded: None,
             before_plan: None,
             before_checklists: None,
@@ -204,6 +208,7 @@ impl MultiFunctionUnit {
             self.plan.notice(&counted.plan);
         }
         if self.work_load(act, now)
+            || self.work_map(act, now, counted)
             || self.work_procedures(act, given, counted, lent.again())?
             || self.work_direct(act, given, counted, lent.again().stored)
             || self.work_viewed(act, given, counted)?
@@ -258,6 +263,10 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             Act::FlightPlan => self.turn_plan(now),
+            Act::Range(clicks) => {
+                self.turn_range(clicks, counted);
+                Ok(())
+            }
             // The deck does these for both displays.
             Act::AltimeterSetting(_)
             | Act::Radios(_)
@@ -309,6 +318,8 @@ impl MultiFunctionUnit {
         self.user.name_key(&mut self.shown.softkeys);
         self.name_check();
         self.label_option(counted);
+        let setup = &counted.setup.map;
+        counted.maps.pages.name_key(&mut self.shown.softkeys, setup);
         went.and(names.map(|_| ()).map_err(DeckError::from))
             .and(row.map(|_| ()).map_err(DeckError::from))
     }
@@ -433,14 +444,17 @@ impl MultiFunctionUnit {
         if let Some(list) = &mut list {
             counted.tell_altitudes(list, now, readings);
         }
-        self.shown.way_down = list.is_some().then(|| {
+        let way_down = list.is_some().then(|| {
             let navigation = counted.plan.navigation();
             VerticalProfile {
                 lit,
                 ..counted.vertical.figures(navigation)
             }
         });
-        self.shown.plan_columns = list.and_then(|list| self.view.show(list, &sources));
+        self.shown.around_plan = AroundPlan {
+            columns: list.and_then(|list| self.view.show(list, &sources)),
+            way_down,
+        };
         let ground = counted.plan.whereabouts(now, readings);
         self.shown.key = self.key.shown(counted, &ground, now);
     }
@@ -462,6 +476,7 @@ mod catalogue;
 mod checklists;
 mod hands;
 mod keys;
+mod map;
 mod paging;
 mod procedures;
 mod receivers;

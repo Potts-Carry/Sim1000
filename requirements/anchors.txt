@@ -66,6 +66,7 @@
 02177-03b#fig-2-12
 02177-03b#fig-2-15
 02177-03b#fig-2-16
+02177-03b#fig-2-17
 02177-03b#fig-2-18
 02177-03b#fig-2-2
 02177-03b#fig-2-20
@@ -94,7 +95,15 @@
 02177-03b#fig-4-28
 02177-03b#fig-4-38
 02177-03b#fig-4-6
+02177-03b#fig-5-1
+02177-03b#fig-5-15
+02177-03b#fig-5-17
+02177-03b#fig-5-2
+02177-03b#fig-5-25
+02177-03b#fig-5-27
 02177-03b#fig-5-29
+02177-03b#fig-5-30
+02177-03b#fig-5-31
 02177-03b#fig-5-32
 02177-03b#fig-5-34
 02177-03b#fig-5-37
@@ -102,8 +111,10 @@
 02177-03b#fig-5-41
 02177-03b#fig-5-43
 02177-03b#fig-5-57
+02177-03b#fig-5-58
 02177-03b#fig-5-60
 02177-03b#fig-5-66
+02177-03b#fig-5-68
 02177-03b#fig-5-69
 02177-03b#fig-5-7
 02177-03b#fig-5-8
@@ -377,6 +388,7 @@
 02177-03b#s5-2-map-display-symbols
 02177-03b#s5-2-map-orientation
 02177-03b#s5-2-map-panning
+02177-03b#s5-2-map-range
 02177-03b#s5-2-measuring-bearing-and-distance
 02177-03b#s5-2-measuring-bearing-and-distance-between-any-two-points
 02177-03b#s5-2-reviewing-information-for-a-special-use-or-controlled
@@ -922,6 +934,7 @@
 02177-03b#tab-5-2
 02177-03b#tab-5-3
 02177-03b#tab-5-4
+02177-03b#tab-5-5
 02177-03b#tab-5-6
 02177-03b#tab-5-7
 02177-03b#tab-5-8

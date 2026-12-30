@@ -3,15 +3,16 @@
 //! The labels of the softkeys along the lower edge.
 //!
 //! Places and sizes are derived: measured in 02177-03b#fig-5-83, which has the original size, to
-//! about half a unit, and the bar that is on in #fig-4-21.
+//! about half a unit, the bar that is on in #fig-4-21, and the word beside a label that says which choice is taken in
+//! #fig-8-1.
 //!
-//! Not here yet: the word beside a label that says which choice is taken, and its colour within one.
+//! Not here yet: the colour of a word within a label.
 
 use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Rgba8, Text, pt};
 use sim1000_avionics::softkeys::levels::{Look, Row, Softkey};
 
 use crate::bar;
-use crate::colours::{BLACK, IDLE, KEY_ON, WHITE};
+use crate::colours::{BLACK, CYAN, IDLE, KEY_ON, WHITE};
 use crate::menu_options::WITH_SIGN;
 use crate::screen::SCREEN;
 
@@ -35,6 +36,9 @@ const LABEL: Text = Text::new(FaceId::Regular, 12.0, WHITE);
 /// From the letters to the sign of the direct-to, how long that is, and how far into it its letter begins. Derived:
 /// 02177-03b#fig-5-57.
 const SIGN: [f32; 3] = [9.5, 25.0, 7.5];
+
+/// From the left edge of a key to its label where a choice stands beside it, and from that to the right edge.
+const BESIDE: [f32; 2] = [3.5, 5.3];
 
 const EDGE: Rgba8 = Rgba8::rgb(123, 123, 123);
 const KEY: [Rgba8; 2] = [Rgba8::rgb(70, 70, 70), Rgba8::rgb(0, 0, 0)];
@@ -100,7 +104,12 @@ fn label(canvas: &mut Canvas<'_>, place: Rect, key: &Softkey) {
         Look::Warning => Text::new(FaceId::Bold, 12.0, WHITE),
     };
     let x = place.centre().x;
-    if key.label == WITH_SIGN {
+    if let Some(choice) = key.choice {
+        let [before, after] = BESIDE;
+        canvas.text(pt(place.x + before, Y), style.left(), key.label);
+        let taken = LABEL.coloured(CYAN).right();
+        canvas.text(pt(place.right() - after, Y), taken, choice);
+    } else if key.label == WITH_SIGN {
         let [gap, length, inside] = SIGN;
         let word = canvas.width(style, key.label);
         let left = x - (word + gap + length) / 2.0;

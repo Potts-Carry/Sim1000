@@ -20,12 +20,13 @@ use crate::backlight_menu;
 use crate::bearings;
 use crate::crew_window::{self, Scroll};
 use crate::dead_reckoning::Placed;
-use crate::deck::{DeckError, Given};
+use crate::deck::{DeckError, Given, Lent};
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_display::{FlightDisplay, HeightUnit, Window};
 use crate::glideslope;
 use crate::instruments::Instruments;
 use crate::key_window::KeyWork;
+use crate::map::{Map, Room, Subject};
 use crate::menu::MenusError;
 use crate::navigation_source::{Course, Source};
 use crate::navigation_status::NavigationStatus;
@@ -89,6 +90,8 @@ pub enum Act {
     SmallFms(i8),
     /// Pushes this knob.
     PushFms,
+    /// Turns the knob for the range of the map by so many clicks, clockwise positive: that goes farther out.
+    Range(i8),
     /// Presses the key that confirms.
     Enter,
     /// Presses the key that takes back.
@@ -241,6 +244,9 @@ impl FlightUnit {
             Act::Enter | Act::Clear | Act::FlightPlan | Act::DirectTo | Act::Procedures => {
                 self.work_window(act, given, counted);
             }
+            // Without a map nobody would see what was chosen.
+            Act::Range(clicks) if self.room(counted).is_some() => counted.maps.flight.turn(clicks),
+            Act::Range(_) => {}
             Act::Menu if self.key.is_open() || self.backlight.is_open() => {
                 self.work_window(act, given, counted);
             }
@@ -283,6 +289,11 @@ impl FlightUnit {
         crew_window::call(&mut self.shown.softkeys, key, alerts, is_dark(now));
         Alerts::call(&mut self.shown.softkeys, messages, is_dark(now));
         counted.plan.name_key(&mut self.shown.softkeys);
+        let setup = &counted.setup.map;
+        counted
+            .maps
+            .flight
+            .name_key(&mut self.shown.softkeys, setup);
         let north = counted.setup.units.north;
         let east = counted.plan.whereabouts(now, readings).either().east;
         let messages = self.alerts.window(messages, north, east.valid());
@@ -299,6 +310,23 @@ impl FlightUnit {
         self.shown.clocks.format = time.format;
         row.map(|_| ())?;
         Ok(step.menus?)
+    }
+
+    /// How much room the map has here. None: there is none.
+    fn room(&self, counted: &Counted) -> Option<Room> {
+        let (is_in_reversion, is_unusual) = (self.shown.engine.is_some(), self.shown.is_unusual);
+        counted.maps.on_flight.room(is_in_reversion, is_unusual)
+    }
+
+    /// Shows the map if the crew wants one on this display, and goes on with what lies on it.
+    pub(crate) fn show_map(&mut self, given: Given<'_>, counted: &Counted, lent: Lent<'_>) {
+        self.shown.over_ground.map = self.room(counted).map(|room| {
+            let of = (counted.maps.flight, room, Subject::Aircraft);
+            Map::of(of, given.now, given.readings, counted)
+        });
+        if let Some(layers) = lent.layers {
+            layers.look_on_flight(given, self.shown.over_ground.map.as_ref(), counted);
+        }
     }
 
     /// Opens the menu of the window that is open, or that of the display if none is. Basis of the first: assumed,

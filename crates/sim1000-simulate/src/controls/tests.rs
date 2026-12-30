@@ -32,7 +32,7 @@ fn named() -> Vec<PanelControl> {
 }
 
 /// What is on the bezel and does nothing on this deck yet. One that begins to do something leaves here.
-const IDLE: [&str; 2] = ["stick", "stick_push"];
+const IDLE: [&str; 1] = ["stick_push"];
 
 /// Every key and knob that does something on a display or on the audio panel is offered to the cockpit, and of the
 /// others only those that the bezel has.

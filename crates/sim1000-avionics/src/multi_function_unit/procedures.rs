@@ -29,7 +29,14 @@ const CHECKLISTS: u8 = 12;
 
 /// The softkeys of the page for this `kind`, and whether there are checklists.
 fn keys(kind: ProcedureKind, has_checklists: bool) -> Row {
-    let key = |label, look, bar| Some(Softkey { label, look, bar });
+    let key = |label, look, bar| {
+        Some(Softkey {
+            label,
+            look,
+            bar,
+            choice: None,
+        })
+    };
     let mut row = Row::default();
     for (place, slot) in (1..=12_u8).zip(&mut row) {
         let leads = KINDS.iter().find(|(its, ..)| *its == place);

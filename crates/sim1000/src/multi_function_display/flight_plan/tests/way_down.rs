@@ -6,6 +6,7 @@ use core::time::Duration;
 
 use avionics_base::navdata::AltitudeLimit;
 use sim1000_avionics::altitude_entry::{AltitudeEntry, CountedFrom, CrossingAltitude};
+use sim1000_avionics::plan_view::AroundPlan;
 use sim1000_avionics::vertical_navigation::{PointAltitude, ProfileField, Until, VerticalProfile};
 
 use super::*;
@@ -22,7 +23,10 @@ fn with(altitude: PointAltitude, way_down: Option<VerticalProfile>) -> Vec<Seen>
     }
     let shown = MultiFunctionDisplay {
         plan: Some(list(lines, 1, None)),
-        way_down,
+        around_plan: AroundPlan {
+            columns: None,
+            way_down,
+        },
         ..MultiFunctionDisplay::default()
     };
     right(&shown).pop().unwrap()

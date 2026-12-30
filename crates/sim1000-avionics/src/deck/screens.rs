@@ -156,7 +156,7 @@ impl<'a> InStep<'a> {
         given: Given<'_>,
         counted: &mut Counted,
         tuning: &Tuning,
-        lent: Lent<'_>,
+        mut lent: Lent<'_>,
     ) -> Result<(), DeckError> {
         let Given { now, readings, .. } = given;
         // After the hands of both displays.
@@ -166,15 +166,17 @@ impl<'a> InStep<'a> {
             Unit::Flight(unit, step) => {
                 let went = unit.finish_step(now, readings, counted, step);
                 unit.show_plan(given, counted);
+                unit.show_map(given, counted, lent);
                 unit.tune(tuning);
                 unit.light(intensity);
                 went
             }
             Unit::Pages(unit, went) => {
                 let went = went.and(unit.show_checklists(lent.checklists, now));
-                let went = went.and(unit.show_catalogue(given, counted, lent.stored));
+                let went = went.and(unit.show_catalogue(given, counted, lent.again().stored));
                 let went = unit.finish_step(now, readings, counted, went);
                 unit.show_plan(given, counted);
+                unit.show_map(given, counted, lent);
                 unit.tune(tuning);
                 unit.light(intensity);
                 went

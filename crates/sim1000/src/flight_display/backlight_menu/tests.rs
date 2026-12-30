@@ -6,6 +6,7 @@ use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::{STEP, Time};
 use sim_glass::Rgba8;
 use sim1000_avionics::deck::{Deck, Hand, Screen};
+use sim1000_avionics::map::Layers;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
 
@@ -38,9 +39,12 @@ fn after(acts: &[Act]) -> (Vec<Seen>, [f32; 2]) {
     ) else {
         panic!("a display is dark");
     };
-    let left = FlightFace::new().unwrap().frame(left.unit.shown()).unwrap();
+    let left = FlightFace::new()
+        .unwrap()
+        .frame(left.unit.shown(), &Layers::NONE)
+        .unwrap();
     let mut right_face = MultiFunctionFace::new().unwrap();
-    let right = right_face.frame(right.unit.shown()).unwrap();
+    let right = right_face.frame(right.unit.shown(), &Layers::NONE).unwrap();
     (of_scene(&left, SCENE), [left.brightness, right.brightness])
 }
 

@@ -5,6 +5,7 @@ use sim1000_avionics::flight_display::{FlightDisplay, OverGround};
 use sim1000_avionics::navigation_source::Source;
 use sim1000_avionics::radios::Which;
 
+use super::form::RADIUS;
 use super::*;
 use crate::seen::{At, Seen, areas, crossed, instrument, is, lines, texts};
 
@@ -211,11 +212,11 @@ fn without_a_rate_there_is_no_arc() {
 fn without_a_heading_the_box_is_crossed_out_and_the_card_says_no_direction() {
     for heading in [Reading::no_data(), Reading::failed(Failure::Told)] {
         let seen = told(heading, is(90.0), 3.0);
-        let [left, right] = [FIELD.x, FIELD.right()];
+        let field = Form::WHOLE.field();
         assert!(crossed(
-            &within(&seen, FIELD),
-            [left, FIELD.y],
-            [right, FIELD.bottom()]
+            &within(&seen, field),
+            [field.x, field.y],
+            [field.right(), field.bottom()]
         ));
         // Only the boxes of what is selected keep their names.
         let mut white: Vec<_> = texts(&seen, WHITE)

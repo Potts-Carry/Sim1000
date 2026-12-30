@@ -49,7 +49,7 @@ fn small(place: usize) -> world::Field {
 
 impl Crew {
     /// Goes from the first page of all to this one of the nearest waypoints.
-    fn open_nearest(&mut self, page: usize) {
+    pub(super) fn open_nearest(&mut self, page: usize) {
         self.work(&[]);
         for _ in 0..12 {
             if self.display().title == NEAREST[0] {
@@ -72,18 +72,18 @@ impl Crew {
     }
 
     /// With the page of the airports open, of which there are five around the aircraft.
-    fn among_airports() -> Self {
+    pub(super) fn among_airports() -> Self {
         let mut crew = Self::new(&[]);
         crew.world.fields.extend((1..=4).map(small));
         crew.open_nearest(AIRPORTS);
         crew
     }
 
-    fn nearest(&self) -> NearestPage {
+    pub(super) fn nearest(&self) -> NearestPage {
         self.display().nearest.unwrap()
     }
 
-    fn selected(&self) -> Selected {
+    pub(super) fn selected(&self) -> Selected {
         self.nearest().selected.unwrap()
     }
 

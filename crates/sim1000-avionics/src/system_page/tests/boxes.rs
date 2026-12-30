@@ -80,6 +80,7 @@ fn the_key_of_the_databases_goes_from_display_to_display() {
         label,
         look: Default::default(),
         bar: Some(on),
+        choice: None,
     };
     assert_eq!(
         stands(&aircraft),

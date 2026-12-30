@@ -187,16 +187,14 @@ fn until_the_crew(fix: Fix, course_deg: f64) -> Result<Leg, Trouble> {
     Leg::coded(Code::Fm, &given).map_err(|_| Trouble::Unreadable)
 }
 
-/// The legs with their courses and distances, from the north of a display. Those of a departure begin with the runway
-/// or the airport at the `end` of the plan, and those of an arrival lead there: 02177-03b#fig-5-68 and #fig-5-70. The
-/// rules of the plan are asked whether it could take them. So many are `above` those in sight, or fewer where the last
-/// ones would not fill the box.
-pub(super) fn sequence(
+/// A plan with nothing but this `procedure`. The legs of a departure begin with the runway or the airport at the `end`
+/// of the plan, and those of an arrival lead there: 02177-03b#fig-5-68 and #fig-5-70. The rules of the plan are asked
+/// whether it could take them.
+pub(super) fn alone(
     procedure: &LoadedProcedure,
-    (end, legs): (&PlanEnd, &Legs),
-    variation: Variation,
-    above: usize,
-) -> Result<Sequence, Trouble> {
+    end: &PlanEnd,
+    legs: &Legs,
+) -> Result<Plan<LEGS>, Trouble> {
     const ALONE: PlanRules = PlanRules {
         procedure_airport: ProcedureAirport::ItsOwn,
         ..RULES
@@ -209,8 +207,19 @@ pub(super) fn sequence(
         plan.load_at(end.clone(), *procedure, legs, &mut numbers)
     }
     .map_err(Trouble::from)?;
+    Ok(plan)
+}
+
+/// The `legs` of such a `plan` for a procedure of this `kind`, with their courses and distances, from the north of a
+/// display. So many are `above` those in sight, or fewer where the last ones would not fill the box.
+pub(super) fn sequence(
+    plan: &Plan<LEGS>,
+    (kind, legs): (ProcedureKind, &Legs),
+    variation: Variation,
+    above: usize,
+) -> Sequence {
     let all = plan.legs().len();
-    let above = above.min(all.saturating_sub(steps(procedure.kind)));
+    let above = above.min(all.saturating_sub(steps(kind)));
     let mut sequence = Sequence {
         lines: [None; STEPS],
         begins: plan.legs().first().map(PlanLeg::role),
@@ -240,5 +249,5 @@ pub(super) fn sequence(
         // From an altitude the aircraft goes on from somewhere near.
         from = end.or(from);
     }
-    Ok(sequence)
+    sequence
 }

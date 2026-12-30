@@ -2,7 +2,10 @@
 // Copyright (C) 2026 Fang Luo
 //! What a host keeps and lends to a step.
 
+use super::Given;
 use crate::checklists::Checklists;
+use crate::engine_strip::Counted;
+use crate::map::Layers;
 use crate::stored_plans::StoredPlans;
 
 /// What the crew works with besides what the deck has in it, and what is too large for a copy of that.
@@ -14,6 +17,9 @@ pub struct Lent<'a> {
     pub checklists: Option<&'a Checklists>,
     /// There is a card, and what [`Deck::log`](super::Deck::log) gives is written to it.
     pub has_card: bool,
+    /// What lies on the maps. It follows from the deck and the database and is drawn anew when they are others, but
+    /// not all of it in one step: a deck that goes on gets the same again. None: the maps are empty.
+    pub layers: Option<&'a mut Layers>,
 }
 
 impl Lent<'_> {
@@ -23,6 +29,21 @@ impl Lent<'_> {
             stored: self.stored.as_deref_mut(),
             checklists: self.checklists,
             has_card: self.has_card,
+            layers: self.layers.as_deref_mut(),
+        }
+    }
+
+    /// Nothing lies on the maps any more.
+    pub(super) fn clear_maps(&mut self) {
+        if let Some(layers) = self.layers.as_deref_mut() {
+            layers.clear();
+        }
+    }
+
+    /// Goes on with what lies on the maps.
+    pub(super) fn draw_maps(&mut self, given: Given<'_>, counted: &Counted) {
+        if let Some(layers) = self.layers.as_deref_mut() {
+            layers.follow(given.now, counted);
         }
     }
 }

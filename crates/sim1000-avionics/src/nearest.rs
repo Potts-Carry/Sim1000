@@ -11,7 +11,8 @@ use core::time::Duration;
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{
-    Airport, AirportCriteria, Ended, Found, NEAREST_NM, NavDb, NavDbError, NavPoint, PointKind,
+    Airport, AirportCriteria, AirportMark, Ended, Found, NEAREST_NM, NavDb, NavDbError, NavPoint,
+    PointKind,
 };
 use avionics_base::time::Time;
 
@@ -79,14 +80,14 @@ impl Near {
     }
 
     fn airport(airport: &Airport<'_>, database: &dyn NavDb) -> Self {
-        let sign = Sign::of(&airport.point, airport.fuel == Some(true), None);
+        let sign = Sign::of_airport(&AirportMark::of(airport, None));
         let landing = Landing::at(airport, database);
         Self::of(&airport.point, sign, Some(landing))
     }
 
     fn of_the_crew(own: &UserPoint) -> Self {
         let point = NavPoint::new(own.ident, PointKind::User, own.at);
-        Self::of(&point, Sign::of(&point, false, None), None)
+        Self::of(&point, Sign::of(&point, None), None)
     }
 
     /// Whether the two are the same waypoint.
@@ -279,7 +280,7 @@ impl Nearest {
                 PointKind::Vor | PointKind::Ndb => sent_by(point, database),
                 _ => None,
             };
-            put(Near::of(point, Sign::of(point, false, sends), None))
+            put(Near::of(point, Sign::of(point, sends), None))
         })
     }
 

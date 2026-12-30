@@ -1,0 +1,309 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The moving map: how far it reaches, which way is up, and how much stands on it.
+//!
+//! The deck has one range and one level of detail for the pages of the multi-function display, and one of each for
+//! the map of the flight display, whichever screen shows that: 02177-03b#s5-2-decluttering-the-pfd-map. The
+//! direction at the top the crew sets once for both. Whoever draws a map works out from this where a place of the
+//! earth lies on it, for the symbols and for the ground beneath them alike.
+//!
+//! Not here yet: the map pointer, the range that goes by the next waypoint, and airspaces.
+
+mod few;
+mod marks;
+pub(crate) mod on_flight;
+mod range;
+mod route;
+pub(crate) mod settings;
+mod setup;
+mod subject;
+mod symbols;
+
+use avionics_base::earth::{LatLon, wrap_360};
+use avionics_base::readings::Readings;
+use avionics_base::time::Time;
+
+use crate::dead_reckoning::Placed;
+use crate::deck::Given;
+use crate::engine_strip::Counted;
+use crate::softkeys::levels::Row;
+use crate::unit::nose;
+
+pub use few::{Few, ShortName, Spot, is_on_maps};
+pub(crate) use marks::View;
+pub use marks::{Airway, Mark, Marks};
+pub use range::{MapRange, RangeUnit};
+pub use route::{Along, Line, Piece, Route, RoutePoint, Stands};
+pub use settings::{MapSettings, SettingGroup, SettingLine, SettingPart};
+pub use setup::{CalloutSetup, Callouts, MapSetup, NorthUpAbove, Orientation};
+pub(crate) use subject::Viewed;
+pub use subject::{Preview, Room, Subject};
+pub use symbols::{Symbol, SymbolKind, Symbols};
+
+/// The softkey that takes away more of what stands on the map.
+pub(crate) const DETAIL_KEY: &str = "Detail";
+/// The softkey that goes through the airways.
+pub(crate) const AIRWAYS_KEY: &str = "AWY";
+
+/// How much stands on a map: 02177-03b#tab-5-6.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Detail {
+    /// Everything that is chosen.
+    #[default]
+    All,
+    /// Without cities, roads, railways and the borders of states.
+    Three,
+    /// Also without airspaces, obstacles, the grid, and the radio stations and intersections.
+    Two,
+    /// Also without airports, and without the weather that is received.
+    One,
+}
+
+impl Detail {
+    /// How it stands on the softkey.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::All => "All",
+            Self::Three => "3",
+            Self::Two => "2",
+            Self::One => "1",
+        }
+    }
+
+    /// The option of the page menu that goes on from it.
+    pub(crate) const fn option(self) -> &'static str {
+        match self {
+            Self::All => "Declutter (Current Detail All)",
+            Self::Three => "Declutter (Current Detail 3)",
+            Self::Two => "Declutter (Current Detail 2)",
+            Self::One => "Declutter (Current Detail 1)",
+        }
+    }
+
+    /// The next level. After the last one everything is there again.
+    const fn next(self) -> Self {
+        match self {
+            Self::All => Self::Three,
+            Self::Three => Self::Two,
+            Self::Two => Self::One,
+            Self::One => Self::All,
+        }
+    }
+}
+
+/// What the crew has chosen for the map of one of the displays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct MapChoice {
+    range: MapRange,
+    detail: Detail,
+}
+
+impl MapChoice {
+    /// Turns the knob of the range by so many clicks, outwards positive.
+    pub(crate) fn turn(&mut self, clicks: i8) {
+        self.range = self.range.turned(clicks);
+    }
+
+    /// How much stands on it.
+    pub(crate) const fn detail(&self) -> Detail {
+        self.detail
+    }
+
+    /// What there is to look for on it, about the aircraft if its place is known and on the maps.
+    pub(crate) fn view(&self, now: Time, at: Option<LatLon>) -> Option<View> {
+        let at = at.filter(|at| is_on_maps(*at))?;
+        Some(View {
+            now,
+            at,
+            range: self.range,
+            detail: self.detail,
+        })
+    }
+
+    /// Takes away one more level of what stands on it.
+    pub(crate) const fn declutter(&mut self) {
+        self.detail = self.detail.next();
+    }
+
+    /// Puts the level and the airways of `setup` beside the labels of their softkeys.
+    pub(crate) fn name_key(&self, row: &mut Row, setup: &MapSetup) {
+        for key in row.iter_mut().flatten() {
+            if key.label == DETAIL_KEY {
+                key.choice = Some(self.detail.label());
+            } else if key.label == AIRWAYS_KEY {
+                key.choice = Some(setup.symbols.airways());
+            }
+        }
+    }
+}
+
+/// What lies on the maps, once for all displays of a deck, whose host [lends](crate::deck::Lent) it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Layers {
+    /// The flight plan.
+    pub route: Route,
+    /// The way that the crew looks at on a page.
+    pub preview: Preview,
+    /// What there is in the region of the map of the pages.
+    pub marks: Marks,
+    /// What there is in the region of the map of the flight display.
+    pub on_flight: Marks,
+    /// The database was asked in this step, which is once at most for all maps together.
+    pub has_asked: bool,
+}
+
+impl Layers {
+    /// Nothing lies on them.
+    pub const NONE: Self = Self {
+        route: Route::NONE,
+        preview: Preview::NONE,
+        marks: Marks::NONE,
+        on_flight: Marks::NONE,
+        has_asked: false,
+    };
+
+    /// Leaves nothing.
+    pub(crate) fn clear(&mut self) {
+        self.route.clear();
+        self.preview.clear();
+        self.marks.clear();
+        self.on_flight.clear();
+        self.has_asked = false;
+    }
+
+    /// Draws the plan anew, after the hands, which may have changed it.
+    pub(crate) fn follow(&mut self, now: Time, counted: &Counted) {
+        let shows_missed = counted.setup.map.missed_approach;
+        self.route.follow(now, counted, shows_missed);
+        self.has_asked = false;
+    }
+
+    /// Goes on with what there is in the region of the map of the pages, whose middle is `at`.
+    pub(crate) fn look(&mut self, given: Given<'_>, at: Option<LatLon>, counted: &Counted) {
+        let view = counted.maps.pages.view(given.now, at);
+        let (symbols, within) = (
+            &counted.setup.map.symbols,
+            (given.database, &counted.points),
+        );
+        let may_ask = !self.has_asked;
+        self.has_asked |= self.marks.follow(view, symbols, within, may_ask);
+    }
+
+    /// The same for this `map` of the flight display. In the card of the compass there are no intersections:
+    /// requirement MAP-189.
+    pub(crate) fn look_on_flight(
+        &mut self,
+        given: Given<'_>,
+        map: Option<&Map>,
+        counted: &Counted,
+    ) {
+        let mut symbols = counted.setup.map.symbols;
+        symbols.intersection.is_on &= map.is_some_and(|map| map.room != Room::Compass);
+        let view = map.and_then(|map| counted.maps.flight.view(given.now, map.middle()));
+        let within = (given.database, &counted.points);
+        let may_ask = !self.has_asked;
+        self.has_asked |= self.on_flight.follow(view, &symbols, within, may_ask);
+    }
+}
+
+impl Default for Layers {
+    fn default() -> Self {
+        Self::NONE
+    }
+}
+
+/// What the crew has chosen for the maps of the deck.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(crate) struct Maps {
+    /// That of the flight display.
+    pub(crate) flight: MapChoice,
+    /// Where this display has it.
+    pub(crate) on_flight: on_flight::OnFlight,
+    /// That of the pages.
+    pub(crate) pages: MapChoice,
+}
+
+/// A map as a display shows it. The default is that of a display that has been told nothing yet.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Map {
+    /// How much of the screen it has.
+    pub room: Room,
+    /// What it is about.
+    pub subject: Subject,
+    /// How far it is from its middle to the ring.
+    pub range: MapRange,
+    /// How much stands on it.
+    pub detail: Detail,
+    /// Which altitudes stand beside the points of the flight plan.
+    pub callouts: Callouts,
+    /// Which way is up. It is north also while nobody knows the direction that the crew has set.
+    pub orientation: Orientation,
+    /// The direction at the top, in degrees from true north.
+    pub up_deg: f64,
+    /// Where the aircraft is, measured or reckoned. Without a place there is nothing on a map that is about it.
+    pub at: Placed<Option<LatLon>>,
+    /// Where its nose points, in degrees from true north.
+    pub nose_deg: Option<f64>,
+    /// How far magnetic north lies to the east of true north there, degrees.
+    pub east_deg: Option<f64>,
+}
+
+impl Map {
+    /// The map with this choice, at `now`. North is up where the aircraft is not in the middle: requirement MAP-275.
+    /// On the card of the compass the nose is.
+    pub(crate) fn of(
+        (choice, room, subject): (MapChoice, Room, Subject),
+        now: Time,
+        readings: &Readings<'_>,
+        counted: &Counted,
+    ) -> Self {
+        let found = counted.plan.whereabouts(now, readings);
+        let ground = found.either();
+        let nose = nose(readings, now).magnetic.valid();
+        let both = nose.zip(ground.east.valid());
+        let nose_deg = both.map(|(nose, east)| wrap_360(nose.0 + east.0));
+        let wanted = match (room, subject.middle()) {
+            (Room::Compass, _) => Orientation::Heading,
+            (_, Some(_)) => Orientation::North,
+            (_, None) => counted.setup.map.orientation_at(choice.range),
+        };
+        let up_deg = match wanted {
+            Orientation::North => Some(0.0),
+            Orientation::Track => ground.track.valid().map(|track| track.0),
+            Orientation::Heading => nose_deg,
+        };
+        Self {
+            room,
+            subject,
+            range: choice.range,
+            detail: choice.detail,
+            callouts: counted.setup.map.callouts.at(choice.range),
+            orientation: up_deg.map_or(Orientation::North, |_| wanted),
+            up_deg: up_deg.unwrap_or(0.0),
+            at: found.map(|ground| ground.at),
+            nose_deg,
+            east_deg: ground.east.valid().map(|east| east.0),
+        }
+    }
+
+    /// What is in the middle of its ring. None: nobody knows where that is, or it [is off the maps](Self::is_off_maps).
+    #[must_use]
+    pub fn middle(&self) -> Option<LatLon> {
+        self.about().filter(|at| is_on_maps(*at))
+    }
+
+    /// What it is about lies so near to a pole that there is no map of it: requirement MAP-289.
+    #[must_use]
+    pub fn is_off_maps(&self) -> bool {
+        self.about().is_some_and(|at| !is_on_maps(at))
+    }
+
+    fn about(&self) -> Option<LatLon> {
+        let about = self.subject.middle().or(self.at.either());
+        about.filter(|at| at.is_on_earth())
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests;

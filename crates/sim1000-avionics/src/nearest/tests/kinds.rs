@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The lists of other waypoints than airports.
+//! The lists of other waypoints than airports, and the signs in a list.
 
 use super::*;
 
@@ -72,4 +72,27 @@ fn a_list_around_a_reckoned_place_says_so() {
     assert_eq!(crew.seen(), ["K01", "K02", "K03"]);
     crew.at(0.0);
     assert!(!crew.list().is_reckoned);
+}
+
+/// The sign in the list is the one that the airport has on the map.
+///
+/// [2: MAP-144]
+#[test]
+fn a_listed_airport_without_a_paved_runway_has_its_sign() {
+    for (surface, is_soft) in [
+        (RunwaySurface::Hard, false),
+        (RunwaySurface::Turf, true),
+        (RunwaySurface::Water, true),
+        (RunwaySurface::Unknown, false),
+    ] {
+        let mut field = field("GRASS", 2.0, 4_000.0);
+        field.runways[0].1 = surface;
+        let around = around(vec![field], Vec::new());
+        let mut sign = None;
+        let is_there = around.airport("GRASS", &mut |airport| {
+            sign = Some(Near::airport(airport, &around).sign);
+        });
+        assert_eq!(is_there, Ok(true));
+        assert_eq!(sign.unwrap().is_soft, is_soft, "{surface:?}");
+    }
 }

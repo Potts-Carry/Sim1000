@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The map on the pages of the multi-function display.
+//!
+//! Not here yet: a map in the wide view of a flight plan.
+
+use avionics_base::earth::LatLon;
+use avionics_base::time::Time;
+
+use super::catalogue::index;
+use super::{MultiFunctionUnit, USER_POINTS};
+use crate::around::Around;
+use crate::catalogue_page::CATALOGUE;
+use crate::deck::{Given, Lent};
+use crate::engine_strip::{Counted, is_dark};
+use crate::map::{Map, Mark, Room, Subject, Viewed};
+use crate::plan_work::ACTIVE_PLAN;
+use crate::unit::Act;
+use crate::{nearest_page, waypoint_page};
+
+/// The option of the page menu that opens the window with the settings of the maps.
+pub(super) const SETTINGS: &str = "Map Settings";
+/// The page that is all map.
+const NAVIGATION_MAP: &str = "Navigation Map";
+
+impl MultiFunctionUnit {
+    /// How much of the page is a map. None: nothing.
+    fn room(&self) -> Option<Room> {
+        let (page, title) = (self.shown.page, self.shown.title);
+        let has_column = || {
+            let is_of_waypoint = waypoint_page::Sort::of(title).is_some();
+            is_of_waypoint || nearest_page::Sort::of(title).is_some() || page == USER_POINTS
+        };
+        if self.key.loading().is_some() || has_column() {
+            Some(Room::BesideColumn)
+        } else if page == CATALOGUE || page == ACTIVE_PLAN && !self.view.is_wide {
+            Some(Room::BesidePlan)
+        } else {
+            (page == NAVIGATION_MAP).then_some(Room::Whole)
+        }
+    }
+
+    /// Whether there is a map on the page.
+    pub(super) fn has_map(&self) -> bool {
+        self.room().is_some()
+    }
+
+    /// Turns the knob of the range, which does nothing on a page without a map.
+    pub(super) fn turn_range(&self, clicks: i8, counted: &mut Counted) {
+        if self.has_map() {
+            counted.maps.pages.turn(clicks);
+        }
+    }
+
+    /// Takes away one more level of what stands on the map, and tells the menu if it is open.
+    pub(super) fn declutter(&mut self, counted: &mut Counted) {
+        let choice = &mut counted.maps.pages;
+        let before = choice.detail().option();
+        choice.declutter();
+        if let Some(menu) = &mut self.shown.menu {
+            menu.rename(before, choice.detail().option());
+        }
+    }
+
+    /// Does `act` in the window with the settings. False: it is not for that.
+    pub(super) fn work_map(&mut self, act: Act, now: Time, counted: &mut Counted) -> bool {
+        let is_done = self.map_settings.work(act, &mut counted.setup.map);
+        if is_done && act == Act::Clear {
+            self.clear_held = Some(now);
+        }
+        is_done
+    }
+
+    /// Does the option of the page menu with this label. False: it is none of the map.
+    pub(super) fn choose_of_map(&mut self, label: &str, counted: &mut Counted) -> bool {
+        if label == SETTINGS {
+            self.map_settings.open();
+        } else if self.has_map() && label == counted.maps.pages.detail().option() {
+            counted.maps.pages.declutter();
+        } else {
+            return false;
+        }
+        self.shown.menu = None;
+        true
+    }
+
+    /// Shows the map of the page.
+    pub(crate) fn show_map(&mut self, given: Given<'_>, counted: &mut Counted, mut lent: Lent<'_>) {
+        self.shown.map = self.room().map(|room| {
+            let subject = self.subject(given, counted, &mut lent);
+            let of = (counted.maps.pages, room, subject);
+            let map = Map::of(of, given.now, given.readings, counted);
+            if let Some(layers) = lent.layers {
+                layers.look(given, map.middle(), counted);
+            }
+            map
+        });
+        let (setup, is_dark) = (counted.setup.map, is_dark(given.now));
+        self.shown.map_settings = self.map_settings.window(setup, is_dark);
+    }
+
+    /// What the map of the page is about. A way that the crew looks at is drawn first.
+    fn subject(&self, given: Given<'_>, counted: &mut Counted, lent: &mut Lent<'_>) -> Subject {
+        let shown = &self.shown;
+        if self.key.loading().is_some() || shown.page == CATALOGUE {
+            if let Some(middle) = self.preview(given, counted, lent) {
+                return Subject::Preview(middle);
+            }
+            let airport = self.key.loading().and_then(|page| page.airport());
+            return airport.map_or(Subject::Aircraft, |airport| {
+                Subject::Waypoint(airport.into())
+            });
+        }
+        let of_database = shown.waypoint.as_ref();
+        let of_database = of_database.and_then(|page| page.waypoint.as_ref());
+        let of_crew = shown.user.as_ref().and_then(|page| page.point.as_ref());
+        let mark = of_database.map(Mark::from).or(of_crew.map(Mark::from));
+        if let Some(mark) = mark {
+            return Subject::Waypoint(mark);
+        }
+        let nearest = shown.nearest.as_ref();
+        let nearest = nearest.and_then(|page| page.selected.as_ref());
+        nearest.map_or(Subject::Aircraft, |one| {
+            Subject::Nearest((&one.waypoint).into())
+        })
+    }
+
+    /// Draws the procedure or the stored plan that the crew looks at, unless that is there already. The middle of it.
+    /// None: there is none, or nobody can tell where it leads.
+    fn preview(
+        &self,
+        given: Given<'_>,
+        counted: &mut Counted,
+        lent: &mut Lent<'_>,
+    ) -> Option<LatLon> {
+        let now = given.now;
+        let page = self.key.loading();
+        let mut stored = lent.stored.as_deref_mut();
+        let viewed = match page {
+            Some(page) => page.seen_on_map(),
+            None => self.catalogue.seen_on_map(stored.as_deref_mut()?),
+        }?;
+        let shows_missed = counted.setup.map.missed_approach;
+        let pace = counted.plan.pace_ahead();
+        let preview = &mut lent.layers.as_deref_mut()?.preview;
+        if preview.is_due(now, viewed, shows_missed) {
+            preview.begin(now, viewed, shows_missed);
+            match viewed {
+                Viewed::Stored { place, .. } => {
+                    let plan = stored?.look(place, index(given, counted))?;
+                    preview.draw(plan.legs(), &pace);
+                }
+                Viewed::Opened { number, .. } => {
+                    let plan = stored?.opened(number)?.navigation().plan();
+                    preview.draw(plan.legs(), &pace);
+                }
+                Viewed::Procedure(..) => {
+                    let plan = page?.preview(&Around::of(given, counted)).ok()?;
+                    preview.draw(plan.legs(), &pace);
+                }
+            }
+        }
+        preview.middle()
+    }
+}

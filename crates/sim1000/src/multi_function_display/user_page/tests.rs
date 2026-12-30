@@ -40,7 +40,7 @@ pub(super) fn all(seen: &[Seen], colour: Rgba8) -> Vec<String> {
     texts.map(|(word, _)| word).collect()
 }
 
-fn with_two(cursor: Option<Cursor>) -> UserPage {
+pub(in crate::multi_function_display) fn with_two(cursor: Option<Cursor>) -> UserPage {
     let mut lines = [None; LINES];
     lines[0] = Some(point("BELA", false));
     lines[1] = Some(point("CARA", true));

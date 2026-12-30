@@ -44,6 +44,7 @@ impl<U> Place<U> {
 
     pub(super) fn running(&self) -> Option<Running<'_, U>> {
         let steps = self.steps;
-        self.unit.as_ref().map(|unit| Running { unit, steps })
+        let unit = self.unit.as_ref()?;
+        Some(Running { unit, steps })
     }
 }

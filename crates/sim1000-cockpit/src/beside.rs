@@ -15,6 +15,7 @@ use sim1000_avionics::audio_panel::{self, AudioPanel};
 use sim1000_avionics::checklists::Checklists;
 use sim1000_avionics::chimes::{Chime, Sounds};
 use sim1000_avionics::deck::{Deck, DeckError, Hand, Lent, Running, Screen};
+use sim1000_avionics::map::Layers;
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::stored_plans::StoredPlans;
@@ -72,6 +73,8 @@ pub struct Beside<O> {
     has_card: bool,
     /// What is to be written to it since the host has taken it last.
     logged: VecDeque<LoggedLine>,
+    /// What lies on the maps of the deck.
+    layers: Box<Layers>,
     events: Events,
     pacer: Pacer,
     /// The sensors have been heard, so there is an aircraft to be in.
@@ -124,6 +127,7 @@ impl<O: Observation> Beside<O> {
             checklists: None,
             has_card: false,
             logged: VecDeque::new(),
+            layers: Box::default(),
             events: Events::new(),
             pacer: Pacer::new(0),
             is_aboard: false,
@@ -315,6 +319,12 @@ impl<O: Observation> Beside<O> {
         self.deck.screen(which)
     }
 
+    /// What lies on the maps of the displays.
+    #[must_use]
+    pub fn layers(&self) -> &Layers {
+        &self.layers
+    }
+
     /// Takes the `steps` of a turn. What the sensors have `seen` was measured at its end, so it is for the
     /// last step: to one before that it would seem to be ahead of the clock, and so not to be believed.
     fn step(&mut self, steps: Steps, mut seen: Option<O>) -> Result<(), DeckError> {
@@ -359,6 +369,7 @@ impl<O: Observation> Beside<O> {
                 stored: self.stored.as_deref_mut(),
                 checklists: self.checklists.as_deref(),
                 has_card: self.has_card,
+                layers: Some(&mut self.layers),
             };
             let database = self.database.get();
             let step = self.deck.step_with(now, handed, &all, database, lent);

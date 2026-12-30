@@ -8,9 +8,9 @@ use std::ops::ControlFlow;
 use avionics_base::earth::{FEET_PER_NM, LatLon};
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{
-    Airport, AirportFrequency, Count, Found, FrequencyUse, FuelKind, NavDb, NavDbError, NavPoint,
-    PathPoint, PlaceName, PointKind, ProcedureHead, ProcedureLeg, Region, Runway, RunwayEnd,
-    RunwayLights, RunwaySurface, Site, Usage,
+    Airport, AirportFrequency, AirwayLeg, AirwayLevel, Count, Found, FrequencyUse, FuelKind, NavDb,
+    NavDbError, NavPoint, PathPoint, PlaceName, PointKind, ProcedureHead, ProcedureLeg, Region,
+    Runway, RunwayEnd, RunwayLights, RunwaySurface, Site, Usage,
 };
 
 use super::units::{LETTERS, STATION, STATION_KHZ};
@@ -155,6 +155,12 @@ const FIXES: [(&str, LatLon); 5] = [
     ("DEMOC", LatLon::new(37.6, -121.7)),
     ("DEMOD", LatLon::new(37.3, -121.7)),
     ("DEMOE", LatLon::new(37.85, -122.3)),
+];
+
+/// An airway through some of them.
+const AIRWAYS: [(&str, AirwayLevel, &[&str]); 2] = [
+    ("V901", AirwayLevel::Low, &["DEMOA", "DEMOB", "DEMOC"]),
+    ("J902", AirwayLevel::High, &["DEMOE", "DEMOB", "DEMOD"]),
 ];
 
 /// The database of the demonstration.
@@ -319,6 +325,55 @@ impl NavDb for World {
         each: Each<'_>,
     ) -> Result<Found, NavDbError> {
         Ok(give(near, most, |point| point.kind == kind, each))
+    }
+
+    fn within(
+        &self,
+        [low, high]: [LatLon; 2],
+        kinds: &[PointKind],
+        most: usize,
+        each: Each<'_>,
+    ) -> Result<Found, NavDbError> {
+        let is_there = |point: &NavPoint| {
+            let LatLon { lat_deg, lon_deg } = point.at;
+            kinds.contains(&point.kind)
+                && (low.lat_deg..=high.lat_deg).contains(&lat_deg)
+                && (low.lon_deg..=high.lon_deg).contains(&lon_deg)
+        };
+        let middle = LatLon::new(
+            f64::midpoint(low.lat_deg, high.lat_deg),
+            f64::midpoint(low.lon_deg, high.lon_deg),
+        );
+        Ok(give(middle, most, is_there, each))
+    }
+
+    fn airway_legs(
+        &self,
+        near: LatLon,
+        radius_nm: f64,
+        level: AirwayLevel,
+        most: usize,
+        each: &mut dyn FnMut(&AirwayLeg<'_>) -> ControlFlow<()>,
+    ) -> Result<Found, NavDbError> {
+        let find = |name: &&str| points().find(|point| *point.ident == **name);
+        let mut count = Count::of(most);
+        for (route, _, names) in AIRWAYS.iter().filter(|(_, its, _)| *its == level) {
+            let its: Vec<_> = names.iter().filter_map(find).collect();
+            for ends in its.windows(2) {
+                let [from, to] = ends else { continue };
+                let is_near = |end: &NavPoint| end.at.distance_nm(near) <= radius_nm;
+                let leg = AirwayLeg {
+                    route,
+                    level,
+                    ends: [from.clone(), to.clone()],
+                    minimum_ft: None,
+                };
+                if (is_near(from) || is_near(to)) && count.give(|| each(&leg)).is_break() {
+                    return Ok(count.found());
+                }
+            }
+        }
+        Ok(count.found())
     }
 
     fn procedures(

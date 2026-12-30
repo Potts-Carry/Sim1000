@@ -55,6 +55,8 @@ pub struct Softkey {
     pub look: Look,
     /// Whether the bar under the label shows on; nothing for a key without a bar.
     pub bar: Option<bool>,
+    /// The word after the label of a key that goes through choices: the one that is taken.
+    pub choice: Option<&'static str>,
 }
 
 /// The softkeys of a display from the left. A slot without one is blank.
@@ -165,6 +167,7 @@ impl Levels {
                         _ => Look::Plain,
                     },
                     bar: key.bar.then_some(now == KeyState::On),
+                    choice: None,
                 }
             });
         }

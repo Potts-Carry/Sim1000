@@ -10,6 +10,7 @@ use sim_avionics_panel::{AvionicsPanel, CockpitScreen, Finger, PanelFrame, Scree
 use sim_glass_screen::Offer;
 use sim_render::OverlayQuad;
 use sim1000::FaceError;
+use sim1000_avionics::map::Layers;
 use sim1000_avionics::softkeys::Display;
 use sim1000_cockpit::Frames;
 
@@ -59,12 +60,16 @@ impl Panel {
     /// Each display with what `set` has for it, the flight display first. Without a set there is nothing.
     fn offers(&mut self, set: Option<&Set>) -> [(&mut CockpitDisplay, Option<Offer>); 2] {
         let deck = set.map(Set::deck);
+        let layers = set.map_or(&Layers::NONE, Set::layers);
         let [flight, multi_function] =
             Display::ALL.map(|which| deck.and_then(|deck| deck.screen(which)));
         let (left, right) = (&mut self.flight, &mut self.multi_function);
         [
-            (&mut left.display, left.frames.offer(flight)),
-            (&mut right.display, right.frames.offer(multi_function)),
+            (&mut left.display, left.frames.offer(flight, layers)),
+            (
+                &mut right.display,
+                right.frames.offer(multi_function, layers),
+            ),
         ]
     }
 

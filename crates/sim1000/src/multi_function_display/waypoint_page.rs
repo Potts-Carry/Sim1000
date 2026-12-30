@@ -7,7 +7,7 @@
 //! screen: their lines have the same distances, and what stands at the right of them has the place that it has
 //! on the page of an airport.
 //!
-//! Not here yet: the map at the left, and the frequency of an ILS on the page of a VOR.
+//! Not here yet: the frequency of an ILS on the page of a VOR.
 
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::dead_reckoning::Placed;
@@ -187,4 +187,4 @@ pub(super) fn framed(canvas: &mut Canvas<'_>, frame: Rect, word: &str, is_lit: b
 const FREQUENCY: Text = VALUE.sized(12.5);
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

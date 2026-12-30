@@ -13,11 +13,12 @@ use crate::engine_strip::EngineStrip;
 use crate::gps_page::GpsPage;
 use crate::key_window::KeyWindow;
 use crate::load_frequency::LoadWindow;
+use crate::map::{Map, MapSettings};
 use crate::menu::Menu;
 use crate::nearest_page::NearestPage;
 use crate::pages::Group;
 use crate::plan_list::PlanList;
-use crate::plan_view::Columns;
+use crate::plan_view::AroundPlan;
 use crate::procedure_loading::LoadingPage;
 use crate::procedures::ProceduresWindow;
 use crate::radios::{ComRadio, NavRadio, Radios};
@@ -28,7 +29,6 @@ use crate::system_page::SystemPage;
 use crate::trip_page::TripPage;
 use crate::user_page::UserPage;
 use crate::utility::UtilityPage;
-use crate::vertical_navigation::VerticalProfile;
 use crate::waypoint_page::WaypointPage;
 
 /// More pages than any group has, with every option.
@@ -66,10 +66,8 @@ pub struct MultiFunctionDisplay {
     pub utility: Option<UtilityPage>,
     /// The active flight plan, while its page is open.
     pub plan: Option<PlanList<PLAN_LINES>>,
-    /// What stands beside its lines while its page is wide.
-    pub plan_columns: Option<Columns>,
-    /// The way down in the box below its list.
-    pub way_down: Option<VerticalProfile>,
+    /// What stands beside its list and below that.
+    pub around_plan: AroundPlan,
     /// What stands on the page with the stored flight plans, while that is open.
     pub catalogue: Option<CataloguePage>,
     /// What stands above the [list](Self::plan) while one of them is open.
@@ -92,6 +90,10 @@ pub struct MultiFunctionDisplay {
     pub has_checklists: bool,
     /// What stands on the page with them, while that is open.
     pub checklist: Option<ChecklistPage>,
+    /// The map, on a page that has one.
+    pub map: Option<Map>,
+    /// The window in which the maps are set up, for as long as it is open.
+    pub map_settings: Option<MapSettings>,
     /// The units in which it shows what it knows.
     pub units: Units,
     /// The window over the page that loads a frequency, for as long as it is open.
@@ -119,8 +121,7 @@ impl Default for MultiFunctionDisplay {
             window: None,
             utility: None,
             plan: None,
-            plan_columns: None,
-            way_down: None,
+            around_plan: AroundPlan::default(),
             catalogue: None,
             stored: None,
             user: None,
@@ -132,6 +133,8 @@ impl Default for MultiFunctionDisplay {
             trip: None,
             has_checklists: false,
             checklist: None,
+            map: None,
+            map_settings: None,
             units: Units::default(),
             load: None,
             key: None,

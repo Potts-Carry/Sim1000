@@ -343,22 +343,6 @@ fn without_a_position_the_order_is_always_the_same() {
     assert_eq!((north(&one.waypoint), one.has_others), (2.0, true));
 }
 
-#[test]
-fn a_small_airport_has_no_tower_and_no_long_runway() {
-    let small = |towered, longest_runway_ft| {
-        let airport = NavPoint {
-            towered,
-            longest_runway_ft,
-            ..point("KAAA", PointKind::Airport, 1.0)
-        };
-        Waypoint::of_the_database(&airport, &few()).sign().is_small
-    };
-    assert!(small(false, Some(4_999.0)));
-    assert!(!small(false, Some(5_000.0)));
-    assert!(!small(true, Some(4_999.0)));
-    assert!(!small(false, None));
-}
-
 /// A waypoint of the crew stands among those of the database, by its name and by how far it is.
 #[test]
 fn those_of_the_crew_are_found_with_the_others() {

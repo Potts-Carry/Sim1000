@@ -15,7 +15,7 @@ use crate::vertical_navigation::{Until, VerticalProfile};
 const OPEN: PointAltitude = Room { is_open: true };
 const CLOSED: PointAltitude = Room { is_open: false };
 /// The key that begins and ends to lead the crew down.
-const LEAD: Act = Act::Softkey(7);
+pub(super) const LEAD: Act = Act::Softkey(7);
 
 /// One that the database or the crew has, and that can be flown.
 const fn counts(ft: f64, is_own: bool) -> PointAltitude {
@@ -44,7 +44,7 @@ impl Flight {
 
     pub(super) fn figures(&mut self) -> VerticalProfile {
         self.step();
-        self.right().way_down.unwrap()
+        self.right().around_plan.way_down.unwrap()
     }
 
     /// Whether the menu of the page has this option, and it can be chosen now.
@@ -385,7 +385,7 @@ fn a_stored_plan_has_neither_the_box_nor_altitudes() {
     work(&mut flight, Act::SmallFms(1));
     work(&mut flight, Act::SmallFms(1));
     assert_eq!(flight.right().title, "Flight Plan Catalog");
-    assert_eq!(flight.right().way_down, None);
+    assert_eq!(flight.right().around_plan.way_down, None);
     for act in [Act::PushFms, Act::Menu] {
         work(&mut flight, act);
     }

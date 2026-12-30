@@ -162,7 +162,8 @@ impl Deck {
     /// that is open there, and begins anew when it works again. What a hand does on it is lost. What the crew has
     /// selected is the deck's, and stays while either works.
     ///
-    /// The deck has no memory for flight plans and no checklists in it: see [`step_with`](Self::step_with).
+    /// The deck has no memory for flight plans and no checklists in it, and its maps are empty: see
+    /// [`step_with`](Self::step_with).
     pub fn step(
         &mut self,
         now: Time,
@@ -195,6 +196,7 @@ impl Deck {
         let has_power = flight || multi_function;
         if !has_power {
             self.counted.lose_power();
+            lent.clear_maps();
         }
         let mode = Display::ALL.map(|which| self.reversion.mode(which));
         self.counted.fly(now, readings, database);
@@ -240,6 +242,7 @@ impl Deck {
             let down = self.counted.lead_down(now, readings, is_in_reversion);
             went = went.and(down.map_err(DeckError::from));
             self.counted.name_facility(given, &self.tuning);
+            lent.draw_maps(given, &self.counted);
             let strip = self.counted.read_strip(now, readings);
             went = went.and(strip.map_err(DeckError::from));
         }

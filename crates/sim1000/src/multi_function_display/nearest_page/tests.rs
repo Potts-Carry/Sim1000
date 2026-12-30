@@ -23,7 +23,11 @@ use crate::waypoint_sign::PURPLE;
 mod of_an_airport;
 mod units;
 
-fn waypoint(ident: &str, kind: PointKind, [name, city, region]: [&str; 3]) -> Waypoint {
+pub(in crate::multi_function_display) fn waypoint(
+    ident: &str,
+    kind: PointKind,
+    [name, city, region]: [&str; 3],
+) -> Waypoint {
     let point = NavPoint {
         name: PlaceName::new(name).unwrap(),
         region: Region::new(region).unwrap(),
@@ -41,7 +45,11 @@ fn waypoint(ident: &str, kind: PointKind, [name, city, region]: [&str; 3]) -> Wa
 }
 
 /// A page with these around, of which the first is selected and is this waypoint.
-fn page(sort: Sort, waypoint: Waypoint, ways: &[(&str, [f64; 2])]) -> NearestPage {
+pub(in crate::multi_function_display) fn page(
+    sort: Sort,
+    waypoint: Waypoint,
+    ways: &[(&str, [f64; 2])],
+) -> NearestPage {
     let mut lines = [None; MOST];
     for (line, (ident, [bearing, distance_nm])) in lines.iter_mut().zip(ways) {
         *line = Some(Near {

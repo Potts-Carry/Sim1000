@@ -7,8 +7,8 @@
 use core::f32::consts::TAU;
 
 use avionics_base::navdata::{NavaidKind, PointKind};
-use sim_glass::{Canvas, Point, Rect, Rgba8, pt};
-use sim1000_avionics::waypoint::Sign;
+use sim_glass::{Canvas, FaceId, Point, Rect, Rgba8, Text, pt};
+use sim1000_avionics::waypoint::{Letter, Sign};
 
 use crate::colours::{BLACK, CYAN, ORANGE, WHITE};
 
@@ -16,13 +16,15 @@ use crate::colours::{BLACK, CYAN, ORANGE, WHITE};
 const BLUE: Rgba8 = Rgba8::rgb(48, 128, 245);
 pub(crate) const PURPLE: Rgba8 = Rgba8::rgb(159, 50, 130);
 
-/// The radius of an airport, and how wide the ring is that is a small one.
+/// The radius of an airport, and how wide the ring is that is one without a paved runway.
 const AIRPORT: f32 = 8.0;
 const RING: f32 = 3.0;
 /// The bars around one that has services: how wide they are, and how far from the middle they reach.
 const BAR: [f32; 2] = [4.0, 11.5];
 /// Its runway, across the disc.
 const RUNWAY: [f32; 2] = [3.0, 11.0];
+/// The letter in its place.
+const LETTER: Text = Text::new(FaceId::Bold, 9.5, WHITE);
 /// The radius of the hexagon of a VOR: alone, and with a square around it.
 const VOR: f32 = 5.0;
 const VOR_IN_SQUARE: f32 = 3.8;
@@ -83,7 +85,18 @@ fn airport(canvas: &mut Canvas<'_>, at: Point, sign: &Sign) {
             canvas.fill(bar, colour);
         }
     }
-    if sign.is_small {
+    if let Some(letter) = sign.letter {
+        canvas.disc(at, AIRPORT, colour);
+        let letter = match letter {
+            Letter::Restricted => "R",
+            Letter::Heliport => "H",
+            Letter::Unknown => "?",
+        };
+        canvas.text(at, LETTER, letter);
+        return;
+    }
+    // The guide has no blue ring: requirement MAP-144.
+    if sign.is_soft && !sign.is_towered {
         canvas.ring(at, AIRPORT - RING / 2.0, RING, colour);
         return;
     }

@@ -156,7 +156,7 @@ fn the_altitudes_before_the_waypoint_go_and_those_behind_it_stay() {
 
 /// From the field it is counted by the elevation, 597 feet.
 ///
-/// [2: FPL-133]
+/// [2: FPL-133] [2: MAP-292]
 #[test]
 fn at_an_airport_it_is_asked_from_where_the_feet_count() {
     for on in BOTH {
@@ -180,6 +180,10 @@ fn at_an_airport_it_is_asked_from_where_the_feet_count() {
             assert_eq!(crew.flight.deck.navigation().active_place(), None);
             assert_eq!(crew.target(), Some(Feet(altitude)));
             assert_eq!(crew.planned(1), at(3_000.0));
+            // The maps have it at the point, beside those of the plan.
+            let points = crew.flight.layers.route.points.iter();
+            let mut its = points.filter_map(|point| Some(point.constraint?.altitude));
+            assert!(its.any(|its| its == Feet(altitude)));
         }
     }
 }

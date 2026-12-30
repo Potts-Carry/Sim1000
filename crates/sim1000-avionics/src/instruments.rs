@@ -24,6 +24,7 @@ use crate::flight_display::HeightUnit;
 use crate::flight_id::Letters;
 use crate::integrity::augmentation::Augmentation;
 use crate::integrity::{self, Integrity};
+use crate::map::Maps;
 use crate::minimum_altitude::{Minimum, MinimumOf};
 use crate::navigation_source::{Courses, Source};
 use crate::selected_altitude::{Alerter, LARGE, SMALL};
@@ -261,13 +262,15 @@ impl Counted {
         facility.step(now, khz, at, given.database);
     }
 
-    /// Both displays are dark: what the crew has entered for the flight goes.
+    /// Both displays are dark: what the crew has entered for the flight goes, and with it what it has chosen for
+    /// the maps. Basis of the maps: assumed, requirement MAP-262.
     pub(crate) fn lose_power(&mut self) {
         self.plan.clear();
         self.vertical = VerticalNavigation::default();
         self.points.lose_power();
         self.instruments = Instruments::default();
         self.strip = Strip::default();
+        self.maps = Maps::default();
         self.setup.qfe = crate::setup::Qfe::NONE;
         self.augmentation = Augmentation::default();
     }

@@ -162,5 +162,25 @@ pub fn read(
     }))
 }
 
+/// The band of caution or warning in which a value lies, both ends of the band among it. Beyond the
+/// scale it is what it is at its end, where the pointer stands.
+pub(crate) fn band(gauge: Gauge, at: f32) -> Result<Option<Part>, GaugesError> {
+    let mut at = at;
+    for span in read(OF_172S)? {
+        let span = span?;
+        if span.gauge != gauge {
+            continue;
+        }
+        match span.part {
+            Part::Scale => at = at.clamp(span.from, span.to),
+            part @ (Part::Amber | Part::Red) if (span.from..=span.to).contains(&at) => {
+                return Ok(Some(part));
+            }
+            _ => {}
+        }
+    }
+    Ok(None)
+}
+
 #[cfg(test)]
 mod tests;

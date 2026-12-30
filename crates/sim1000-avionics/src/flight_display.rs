@@ -24,6 +24,7 @@ use crate::engine_strip::EngineStrip;
 use crate::facility::Facility;
 use crate::flight_id::FlightId;
 use crate::glideslope::Glideslope;
+use crate::map::Map;
 use crate::minimum_altitude::MinimumAltitude;
 use crate::navigation_source::Course;
 use crate::navigation_status::NavigationStatus;
@@ -103,6 +104,8 @@ pub struct OverGround {
     pub track: Placed<Reading<Bearing>>,
     /// Its speed.
     pub speed: Placed<Reading<Knots>>,
+    /// The map of it, if the crew wants one on this display.
+    pub map: Option<Map>,
 }
 
 /// The two clocks at the foot of the display.

@@ -6,7 +6,7 @@
 //! where they do here, to about a unit; the line at its foot in 02177-03b#fig-5-50. The page with a stored plan is the
 //! same in 02177-03b#fig-5-66, with the number of its place before the name.
 //!
-//! Not here yet: the map at the left of the narrow view, and the weather at a point.
+//! Not here yet: the weather at a point.
 
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::catalogue_page::StoredPage;

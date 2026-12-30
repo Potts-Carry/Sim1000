@@ -2,14 +2,14 @@
 // Copyright (C) 2026 Fang Luo
 //! The page with the list of the stored flight plans: what is chosen and asked there.
 //!
-//! Not here yet: the enroute safe altitude, the map with the chosen plan, and what comes from a card or from another
-//! device.
+//! Not here yet: the enroute safe altitude, and what comes from a card or from another device.
 
 use avionics_base::navdata::ProcedureKind;
 use avionics_base::time::Time;
 use avionics_plan::Here;
 
 use crate::flight_plan::FlightPlan;
+use crate::map::Viewed;
 use crate::stored_plans::{PLANS, PlanInfo, PlanName, StoredFault, StoredPlans, is_fresh};
 use crate::waypoint::Index;
 
@@ -234,6 +234,16 @@ impl Work {
     /// What there is to tell of the plan at the cursor.
     fn info(&self) -> Option<PlanInfo> {
         self.seen.filter(|_| self.has_cursor)?.info
+    }
+
+    /// The plan that the map shows: the one that is open, or that at the cursor.
+    pub(crate) fn seen_on_map(&self, stored: &mut StoredPlans) -> Option<Viewed> {
+        if let Some(number) = self.opened {
+            let changes = stored.opened(number)?.changes();
+            return Some(Viewed::Opened { number, changes });
+        }
+        let (place, changes) = (self.place, stored.changes());
+        self.info().map(|_| Viewed::Stored { place, changes })
     }
 
     /// Whether the knobs belong to the page.

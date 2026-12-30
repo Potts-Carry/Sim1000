@@ -8,8 +8,6 @@
 //! stands below it are those of 02177-00b#fig-5-40, a pixel of which is 1.54 units. All are of a wider screen: what
 //! stands in the middle has the same share of the width here. The list has one line there. Assumed: that the others
 //! are as far apart as those of the box above.
-//!
-//! Not here yet: the map at the left.
 
 use avionics_base::memory::Ident;
 use sim_glass::{Canvas, LayerId, Point, Rect, Rgba8, Text, pt};
@@ -307,4 +305,4 @@ pub(crate) const fn fault_words(fault: UserFault) -> [&'static str; 2] {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

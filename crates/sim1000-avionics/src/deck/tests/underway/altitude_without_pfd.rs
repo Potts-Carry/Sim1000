@@ -34,6 +34,7 @@ pub(super) fn step(flight: &mut Flight, feet: Option<f64>, power: [f64; 2], hand
     flight.says.altitude_ft = feet;
     flight.now = flight.now.after(STEP);
     let (now, deck, last) = (flight.now, &mut flight.deck, flight.events.last());
+    let lent = lent(&mut flight.stored, &mut flight.layers);
     let [left, right] = power;
     let displays = [(1, left), (2, right)].map(|(number, volts)| {
         let report = Supply {
@@ -48,7 +49,8 @@ pub(super) fn step(flight: &mut Flight, feet: Option<f64>, power: [f64; 2], hand
             ..*base
         };
         let handed = HandedOver::new(last, &readings);
-        deck.step(now, handed, hands, &EmptyNavDb).unwrap();
+        deck.step_with(now, handed, hands, &EmptyNavDb, lent)
+            .unwrap();
     });
 }
 

@@ -5,6 +5,7 @@ use core::time::Duration;
 use sim_glass::Rgba8;
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
+use sim1000_avionics::plan_view::AroundPlan;
 use sim1000_avionics::setup::TimeFormat;
 use sim1000_avionics::stored_plans::PlanName;
 
@@ -48,7 +49,10 @@ fn told(of: impl Fn(Coming) -> Placed<Coming>) -> Vec<Seen> {
     };
     let shown = MultiFunctionDisplay {
         plan: Some(plan),
-        plan_columns: Some(columns),
+        around_plan: AroundPlan {
+            columns: Some(columns),
+            way_down: None,
+        },
         ..MultiFunctionDisplay::default()
     };
     right(&shown).pop().unwrap()

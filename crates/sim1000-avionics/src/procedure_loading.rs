@@ -8,7 +8,7 @@
 //!
 //! The pages on which the procedures of an airport are only looked at are the same without the buttons.
 //!
-//! Not here yet: the preview on the map, and an approach chosen by its channel number,
+//! Not here yet: the other transitions beside the preview on the map, and an approach chosen by its channel number,
 //! which the database does not tell.
 
 use avionics_base::memory::Ident;

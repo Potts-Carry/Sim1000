@@ -11,7 +11,7 @@ use sim1000_avionics::bearings::{Name, Pointer};
 use sim1000_avionics::navigation_source::Source;
 use sim1000_avionics::radios::Which;
 
-use super::CENTRE;
+use super::form::{Form, RADIUS};
 use crate::colours::{BEARING, CYAN, FIGURES, MAGENTA, WHITE};
 use crate::flight_display::navigation_status::distance;
 use crate::placed;
@@ -46,8 +46,14 @@ const SOURCE: Text = Text::new(FaceId::Regular, 11.8, CYAN);
 const NAME: Text = Text::new(FaceId::Regular, 14.7, WHITE);
 
 /// Draws the ring and the pointers, for a card whose upper end is at `heading`. The ring is there with either
-/// window. Basis: assumed.
-pub(super) fn pointers(canvas: &mut Canvas<'_>, shown: &[Option<Pointer>; 2], heading: f32) {
+/// window. Basis: assumed. The card with a map has none: requirement PFD-105. That the pointers are as far from its
+/// rim as from that of the whole card is assumed.
+pub(super) fn pointers(
+    canvas: &mut Canvas<'_>,
+    shown: &[Option<Pointer>; 2],
+    form: &Form,
+    heading: f32,
+) {
     if shown.iter().all(Option::is_none) {
         return;
     }
@@ -57,15 +63,21 @@ pub(super) fn pointers(canvas: &mut Canvas<'_>, shown: &[Option<Pointer>; 2], he
         };
         let (to, colour) = placed::coloured(to, BEARING);
         let angle = (to as f32 - heading).to_radians();
-        canvas.placed(CENTRE, angle, |canvas| pointer(canvas, is_double, colour));
+        let out = form.radius - RADIUS;
+        canvas.placed(form.centre, angle, |canvas| {
+            pointer(canvas, is_double, out, colour);
+        });
     }
-    canvas.ring(CENTRE, RING, 1.3, FIGURES);
+    if !form.has_map {
+        canvas.ring(form.centre, RING, 1.3, FIGURES);
+    }
 }
 
-/// A pointer that shows straight up.
-fn pointer(canvas: &mut Canvas<'_>, is_double: bool, colour: Rgba8) {
+/// A pointer that shows straight up, both of whose ends are so much farther `out`.
+fn pointer(canvas: &mut Canvas<'_>, is_double: bool, out: f32, colour: Rgba8) {
     let mut line = |points: &[[f32; 2]]| {
-        let points: Vec<_> = points.iter().map(|[x, along]| pt(*x, -along)).collect();
+        let at = |[x, along]: &[f32; 2]| pt(*x, -along - out.copysign(*along));
+        let points: Vec<_> = points.iter().map(at).collect();
         canvas.path(&points, WIDTH, colour);
     };
     line(&[[-ASIDE, WINGS], [0.0, MEET], [ASIDE, WINGS]]);

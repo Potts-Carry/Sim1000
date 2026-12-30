@@ -12,6 +12,7 @@ mod direct;
 mod entered;
 mod goes;
 mod messages;
+mod on_map;
 mod page;
 mod recorded;
 

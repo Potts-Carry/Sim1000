@@ -6,7 +6,7 @@
 //! where they do here, to about a unit. The right edge of the page is cut off there: that the boxes end where that
 //! of the active flight plan does, and that the bar of the list stands there too, is assumed.
 //!
-//! Not here yet: the map at the left with the chosen plan, and the enroute safe altitude, which has lines.
+//! Not here yet: the enroute safe altitude, which has lines.
 
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Text, pt};
 use sim1000_avionics::catalogue_page::{Answer, CataloguePage, CatalogueQuestion};

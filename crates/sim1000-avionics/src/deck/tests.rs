@@ -199,16 +199,16 @@ fn the_same_flight_comes_out_the_same_and_a_copy_goes_on_alike() {
         .unwrap();
         now.after(STEP)
     };
-    let (mut one, mut other) = (Deck::default(), Deck::default());
+    let (mut one, mut other) = (Box::<Deck>::default(), Box::<Deck>::default());
     let now = fly(&mut one, Time::START);
     assert_eq!(fly(&mut other, Time::START), now);
     assert_eq!(one, other);
     let kept = copy_of(&one);
     fly(&mut one, now);
-    assert!(one != *kept);
+    assert!(one != kept);
     let mut again = kept;
     fly(&mut again, now);
-    assert!(one == *again);
+    assert!(one == again);
 }
 
 #[test]

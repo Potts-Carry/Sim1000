@@ -7,7 +7,7 @@
 
 use sim_glass::{Canvas, Point, pt};
 
-use super::{CENTRE, RADIUS};
+use super::form::{CENTRE, RADIUS};
 use crate::colours::BAR_TOP;
 
 /// The upper and the lower edge of the band, and the right edge of the screen.

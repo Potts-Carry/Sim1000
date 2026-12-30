@@ -25,7 +25,7 @@ fn beside(seen: &[Seen], colour: Rgba8) -> Vec<Vec<[f32; 2]>> {
     let mut all = areas(seen, colour);
     all.retain(|area| {
         area.iter()
-            .all(|[x, _]| *x > CENTRE.x + super::super::RADIUS)
+            .all(|[x, _]| *x > CENTRE.x + crate::flight_display::compass::form::RADIUS)
     });
     all
 }
