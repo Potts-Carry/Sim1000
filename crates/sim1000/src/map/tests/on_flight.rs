@@ -44,19 +44,12 @@ fn leg_to(to: Spot) -> Route {
     let sign = plain(PointKind::Fix);
     let point = RoutePoint {
         at: to,
-        waypoint: Some((Ident::new("GOAL").unwrap(), sign)),
+        name: called("GOAL"),
+        sign: Some(sign),
         is_overflown: false,
         is_active: true,
     };
     Route::of([piece(line, Along::Course, Stands::Active)], [point])
-}
-
-fn every_word(seen: &[Seen]) -> Vec<String> {
-    let words = seen.iter().filter_map(|one| match &one.shape {
-        Shape::Text(word, ..) => Some(word.clone()),
-        _ => None,
-    });
-    words.collect()
 }
 
 fn far(from: [f32; 2], [x, y]: [f32; 2]) -> f32 {
@@ -139,8 +132,7 @@ fn the_map_fills_the_card_of_the_compass() {
         assert!(texts(&seen, MAGENTA).is_empty());
         let words = every_word(&seen);
         assert!(words.contains(&"NEAR".to_owned()));
-        // The names of what is near the rim, and the signs that would go over it, are not there. An airway and the
-        // rose of a station are cut.
+        // The names of what is near the rim, and the signs that would go over it, are not there. An airway is cut.
         for nm in [20.0, 23.0, 24.0, 26.0] {
             let to = |course_deg| mark("TO", PointKind::Vor, off(course_deg, 60.0));
             let airway = Airway {
@@ -149,7 +141,8 @@ fn the_map_fills_the_card_of_the_compass() {
                 ends: [to(course - 100.0), to(course + 100.0)],
             };
             let its = mark("NEAR", PointKind::Vor, off(course, nm));
-            for one in told(&map, leg_to(place), Marks::of([its], [airway])) {
+            let beside = leg_to(off(course + 40.0, nm));
+            for one in told(&map, beside, Marks::of([its], [airway])) {
                 let corners = |points: &[[f32; 2]]| {
                     let all = points.iter().map(|at| far(MIDDLE, *at));
                     all.fold(0.0, f32::max)

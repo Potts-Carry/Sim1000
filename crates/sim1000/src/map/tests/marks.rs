@@ -177,7 +177,8 @@ fn no_name_lies_on_another() {
     assert_eq!(names, ["FIRST"]);
     let planned = RoutePoint {
         at: first.at,
-        waypoint: Some((Ident::new("FIRST").unwrap(), first.sign)),
+        name: called("FIRST"),
+        sign: Some(first.sign),
         is_overflown: false,
         is_active: false,
     };

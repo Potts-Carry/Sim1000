@@ -154,12 +154,11 @@ pub(super) fn things<'a>(
         let plate = view.at(mark.at).map(|at| subject::plate(canvas, at, mark));
         taken.names.extend(plate);
     }
-    // A waypoint of the plan has its symbol and its label there.
+    // What ends a leg of the plan has its symbol and its label there.
     for point in route.points.iter() {
         taken.places.push(point.at);
-        if let Some((at, (ident, _))) = view.at(point.at).zip(point.waypoint.as_ref()) {
-            taken.names.push(plate(canvas, at, ident));
-        }
+        let label = view.at(point.at).and_then(|at| plate(canvas, at, point));
+        taken.names.extend(label.map(|(plate, _)| plate));
     }
     let mut things: Vec<_> = marks
         .airways()

@@ -46,7 +46,8 @@ fn about(room: Room, subject: Subject) -> Map {
 fn point(name: &str, at: Spot) -> RoutePoint {
     RoutePoint {
         at,
-        waypoint: Some((Ident::new(name).unwrap(), plain(PointKind::Fix))),
+        name: called(name),
+        sign: Some(plain(PointKind::Fix)),
         is_overflown: false,
         is_active: false,
     }

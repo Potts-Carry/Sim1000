@@ -74,7 +74,7 @@ fn the_active_leg_lies_on_top() {
     assert!(place(MAGENTA) > place(WHITE));
 }
 
-fn point(at: Spot, name: Option<&str>) -> RoutePoint {
+fn point(at: Spot, name: LegName) -> RoutePoint {
     let sign = Sign {
         letter: None,
         kind: PointKind::Fix,
@@ -85,7 +85,8 @@ fn point(at: Spot, name: Option<&str>) -> RoutePoint {
     };
     RoutePoint {
         at,
-        waypoint: name.map(|name| (Ident::new(name).unwrap(), sign)),
+        name,
+        sign: name.ident().map(|_| sign),
         is_overflown: false,
         is_active: false,
     }
@@ -97,7 +98,7 @@ fn point(at: Spot, name: Option<&str>) -> RoutePoint {
 #[test]
 fn the_points_have_their_signs_and_labels() {
     let there = off(90.0, 12.0);
-    let plain = of(&map(), Route::of([], [point(there, Some("DIGGY"))]));
+    let plain = of(&map(), Route::of([], [point(there, called("DIGGY"))]));
     let (_, at) = texts(&plain, BLACK)
         .into_iter()
         .find(|(text, _)| text == "DIGGY")
@@ -105,7 +106,7 @@ fn the_points_have_their_signs_and_labels() {
     assert!(at[0] > 587.0 + 12.0 * 6.96 && at[1] < 393.0);
     let active = RoutePoint {
         is_active: true,
-        ..point(there, Some("TOP"))
+        ..point(there, called("TOP"))
     };
     let active = of(&map(), Route::of([], [active]));
     assert_eq!(texts(&active, MAGENTA)[0].0, "TOP");
@@ -121,7 +122,7 @@ fn the_points_have_their_signs_and_labels() {
     assert!(framed.iter().any(|edge| edge.len() >= 4), "{framed:?}");
     let over = RoutePoint {
         is_overflown: true,
-        ..point(there, Some("OVER"))
+        ..point(there, called("OVER"))
     };
     let over = of(&map(), Route::of([], [over]));
     let arms = |seen: &[Seen]| {
@@ -147,17 +148,66 @@ fn the_points_have_their_signs_and_labels() {
         .collect::<Vec<_>>()
     };
     assert_eq!(discs(&over, Rgba8::rgb(0, 150, 150)), [7.5]);
-    let nameless = of(&map(), Route::of([], [point(there, None)]));
+    let nameless = of(&map(), Route::of([], [point(there, LegName::default())]));
     assert_eq!(
         (discs(&nameless, WHITE), discs(&nameless, BLACK)),
         (vec![4.0], vec![1.8])
     );
+    assert_eq!(
+        texts(&nameless, BLACK),
+        texts(&of(&map(), Route::of([], [])), BLACK)
+    );
     // One far away has no label.
     let far = of(
         &map(),
-        Route::of([], [point(off(90.0, 100.0), Some("FAR"))]),
+        Route::of([], [point(off(90.0, 100.0), called("FAR"))]),
     );
     assert!(!texts(&far, BLACK).iter().any(|(text, _)| text == "FAR"));
+}
+
+/// The altitude or the word for the crew is on a plate like those of the waypoints, and no other name goes over it.
+///
+/// [2: MAP-288]
+#[test]
+fn the_end_of_a_leg_without_a_waypoint_has_a_label() {
+    let there = off(90.0, 12.0);
+    let [x, y] = [587.0 + 12.0 * 6.96, 393.0];
+    for (end, words) in [
+        (LegEnd::Altitude(2_000), &["2000", "FT"][..]),
+        (LegEnd::ByHand, &["MANSEQ"]),
+    ] {
+        for (is_active, colour) in [(false, BLACK), (true, MAGENTA)] {
+            let name = LegName {
+                end,
+                ..LegName::default()
+            };
+            let its = RoutePoint {
+                is_active,
+                ..point(there, name)
+            };
+            let under = super::subject::mark("UNDER", PointKind::Airport, off(90.0, 13.5));
+            let route = Route::of([], [its]);
+            let seen = with(&map(), route, Marks::of([under], []));
+            let told = texts(&seen, colour).into_iter();
+            let told: Vec<_> = told
+                .filter(|(word, _)| words.contains(&word.as_str()))
+                .collect();
+            assert_eq!(told.len(), words.len(), "{told:?}");
+            for (_, at) in &told {
+                assert!(at[0] > x && at[0] < x + 60.0 && at[1] < y && at[1] > y - 25.0);
+            }
+            let sizes = seen.iter().filter_map(|one| match &one.shape {
+                Shape::Text(word, _, size, _) if words.contains(&word.as_str()) => Some(*size),
+                _ => None,
+            });
+            assert!(sizes.is_sorted_by(|word, unit| unit < word));
+            assert!(!every_word(&seen).contains(&"UNDER".to_owned()));
+            let discs = seen.iter().filter(|one| {
+                matches!(one.shape, Shape::Disc(_, radius) if radius == 4.0) && one.colour == WHITE
+            });
+            assert_eq!(discs.count(), 1);
+        }
+    }
 }
 
 /// A leg over the date line and one from continent to continent lie where they lead, at every range.

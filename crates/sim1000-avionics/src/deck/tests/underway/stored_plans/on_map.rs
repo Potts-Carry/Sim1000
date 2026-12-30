@@ -15,7 +15,7 @@ impl Flight {
         assert!(matches!(self.map().subject, Subject::Preview(_)));
         let points = self.layers.preview.route.points.iter();
         points
-            .map(|point| point.waypoint.unwrap().0.as_str().to_owned())
+            .map(|point| point.name.ident().unwrap().as_str().to_owned())
             .collect()
     }
 }

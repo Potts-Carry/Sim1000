@@ -139,10 +139,8 @@ fn what_lies_beyond_the_edge_is_left_out() {
         [piece(over_the_pole, Along::Course, Stands::Active)],
         [("BEFORE", 84.4), ("BEYOND", 86.0)].map(|(name, lat_deg)| RoutePoint {
             at: at(lat_deg, -95.0),
-            waypoint: Some((
-                Ident::new(name).unwrap(),
-                mark("X", PointKind::Ndb, [0.0, 0.0]).sign,
-            )),
+            name: called(name),
+            sign: None,
             is_overflown: false,
             is_active: false,
         }),

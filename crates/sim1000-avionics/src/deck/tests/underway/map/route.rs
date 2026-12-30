@@ -4,6 +4,8 @@
 
 use super::super::held::rounds;
 use super::*;
+use crate::flight_plan::tests::fix;
+use crate::leg_name::LegEnd;
 use crate::map::{Along, Line, Piece, Route, RoutePoint, Stands};
 
 /// A place in thousandths of a degree.
@@ -43,8 +45,13 @@ fn straight(flight: &Flight, along: Along) -> Vec<([[i32; 2]; 2], Stands, bool)>
 /// The names of the points, and the one to which the active leg leads.
 pub(in super::super) fn named(flight: &Flight) -> (Vec<String>, Vec<String>) {
     let named = |point: &RoutePoint| {
-        let name = point.waypoint.map(|(ident, _)| ident.as_str().to_owned());
-        name.unwrap_or_default()
+        assert_eq!(point.sign.is_some(), point.name.ident().is_some());
+        match point.name.end {
+            LegEnd::Point(ident) => ident.as_str().to_owned(),
+            LegEnd::Altitude(feet) => std::format!("{feet}FT"),
+            LegEnd::ByHand => "MANSEQ".to_owned(),
+            LegEnd::Nameless => String::new(),
+        }
     };
     let points = points(flight);
     let active = points.iter().filter(|point| point.is_active);
@@ -140,7 +147,7 @@ fn a_leg_in_another_phase_stands_apart() {
 
 /// Behind a heading that the crew ends nobody knows where the aircraft will be. A leg that begins there has only its
 /// waypoint, whichever it is, and one with a course of its own has that course but no way to it. The end of the
-/// heading has a point without a name.
+/// heading has a point without a sign.
 ///
 /// [2: MAP-268]
 #[test]
@@ -163,7 +170,7 @@ fn what_begins_nobody_knows_where_is_not_drawn() {
         flight.step();
         assert_eq!(
             named(&flight).0[..4],
-            ["AAAA", "DEPA", "", "DEPB"],
+            ["AAAA", "DEPA", "MANSEQ", "DEPB"],
             "{code:?}"
         );
         let all = pieces(&flight);
@@ -193,7 +200,10 @@ fn a_second_heading_behind_the_first_lies_nowhere() {
     };
     let mut flight = departs_with(Code::Vm, climbs);
     flight.step();
-    assert_eq!(named(&flight).0, ["AAAA", "DEPA", "", "ONE", "TWO", "BBBB"]);
+    assert_eq!(
+        named(&flight).0,
+        ["AAAA", "DEPA", "MANSEQ", "ONE", "TWO", "BBBB"]
+    );
     let all = pieces(&flight);
     let headings = all.iter().filter(|piece| piece.along == Along::Heading);
     assert_eq!(headings.count(), 1);
@@ -298,4 +308,22 @@ fn the_turns_ahead_are_as_wide_as_the_speed_says() {
     for slow in [Some(1.0), Some(0.0), None] {
         assert_eq!(radii(slow)[1], least, "{slow:?}");
     }
+}
+
+/// So do two with one name at different places. Only the one to which the active leg leads is told as such.
+#[test]
+fn two_waypoints_at_one_place_have_both_their_names() {
+    let other = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
+        corner(plan, numbers)?;
+        let there = plan.legs()[2].ends_at().unwrap().at;
+        let ident = Ident::new("OTHER").unwrap();
+        plan.add(NavPoint::new(ident, PointKind::Fix, there), numbers)?;
+        plan.add(fix("ONE", 0.3), numbers)
+    };
+    let mut flight = Flight::new(&[&other]);
+    flight.activate(3);
+    flight.step();
+    let (names, active) = named(&flight);
+    assert_eq!(names, ["AAAA", "ONE", "TWO", "OTHER", "ONE", "BBBB"]);
+    assert_eq!(active, ["OTHER"]);
 }

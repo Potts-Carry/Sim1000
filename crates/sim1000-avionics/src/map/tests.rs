@@ -7,6 +7,7 @@ use std::vec::Vec;
 
 use super::range::Figure;
 use super::*;
+use crate::leg_name::LegName;
 use crate::softkeys::{Display, Kind, keys};
 
 /// Every range, from the smallest one outwards.
@@ -126,7 +127,8 @@ fn the_middle_of_a_way_is_on_its_side_of_the_earth() {
     ] {
         let point = |[north, east]: [f64; 2]| RoutePoint {
             at: Spot::of(LatLon::new(north, east)),
-            waypoint: None,
+            name: LegName::default(),
+            sign: None,
             is_overflown: false,
             is_active: false,
         };

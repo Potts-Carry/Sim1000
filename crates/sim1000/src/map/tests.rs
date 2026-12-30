@@ -8,6 +8,7 @@ use avionics_base::memory::Ident;
 use avionics_base::navdata::PointKind;
 use sim_glass::{Faces, Rgba8};
 use sim1000_avionics::dead_reckoning::Placed;
+use sim1000_avionics::leg_name::{LegEnd, LegName};
 use sim1000_avionics::map::{
     Along, Line, MapRange, Marks, Orientation, Piece, Route, RoutePoint, Spot, Stands,
 };
@@ -59,6 +60,14 @@ fn scenes(map: &Map, layers: &Layers) -> Vec<Vec<u8>> {
 fn shows(map: &Map, layers: &Layers) -> Vec<Seen> {
     let scenes = scenes(map, layers);
     scenes.iter().flat_map(|one| scene(one)).collect()
+}
+
+/// The name of a leg to this waypoint.
+fn called(waypoint: &str) -> LegName {
+    LegName {
+        end: LegEnd::Point(Ident::new(waypoint).unwrap()),
+        ..LegName::default()
+    }
 }
 
 fn every_word(seen: &[Seen]) -> Vec<String> {

@@ -8,13 +8,13 @@ use core::time::Duration;
 
 use avionics_base::earth::{LatLon, wrap_180, wrap_360};
 use avionics_base::legs::{Begin, By, End, Flown, Pace, Path, Row, Segment};
-use avionics_base::memory::Ident;
 use avionics_base::navdata::{NavPoint, PointKind};
 use avionics_base::time::Time;
 use avionics_plan::{ActiveLeg, Part, PlanLeg, Revision};
 
 use super::few::{Few, Spot};
 use crate::flight_plan::FlightPlan;
+use crate::leg_name::LegName;
 use crate::turn_ahead::is_one_turn;
 use crate::waypoint::Sign;
 
@@ -85,8 +85,10 @@ pub struct Piece {
 pub struct RoutePoint {
     /// Where.
     pub at: Spot,
-    /// The waypoint there with its sign. None: something else than a waypoint ends the leg.
-    pub waypoint: Option<(Ident, Sign)>,
+    /// What the leg is called.
+    pub name: LegName,
+    /// The sign of its waypoint. None: something else than a waypoint ends the leg.
+    pub sign: Option<Sign>,
     /// The aircraft flies over it before it turns.
     pub is_overflown: bool,
     /// The active leg leads there.
@@ -290,12 +292,14 @@ impl Way<'_> {
         let is_active = self.stands == Stands::Active;
         let point = RoutePoint {
             at: Spot::of(at),
-            waypoint: own.as_ref().map(|own| (own.ident, Sign::of(own, None))),
+            name: LegName::of(leg),
+            sign: own.as_ref().map(|own| Sign::of(own, None)),
             is_overflown: leg.leg().overfly,
             is_active,
         };
         // Two legs can end at one waypoint, as the one to a hold and the hold do. It has one label.
-        let is_it = |other: &&mut RoutePoint| other.at == point.at && other.waypoint.is_some();
+        let is_it =
+            |other: &&mut RoutePoint| other.at == point.at && other.name.end == point.name.end;
         let other = route.points.iter_mut().find(is_it);
         let is_there = other.map(|other| other.is_active |= is_active).is_some();
         if !is_there {

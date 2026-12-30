@@ -18,9 +18,8 @@ impl Crew {
     /// The waypoints on the preview.
     fn previewed(&self) -> Vec<String> {
         let points = self.flight.layers.preview.route.points.iter();
-        let name = |ident: &Ident| ident.as_str().to_owned();
-        let named = points.filter_map(|point| point.waypoint.as_ref());
-        named.map(|(ident, _)| name(ident)).collect()
+        let named = points.filter_map(|point| point.name.ident());
+        named.map(|ident| ident.as_str().to_owned()).collect()
     }
 
     /// Those of the sequence that are waypoints.

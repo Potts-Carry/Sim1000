@@ -86,10 +86,8 @@ fn plan() -> Route {
     });
     let points = (0..100).map(|place| RoutePoint {
         at: there(place),
-        waypoint: Some((
-            Ident::new("WWWWW").unwrap(),
-            mark("X", PointKind::Ndb, [0.0, 0.0]).sign,
-        )),
+        name: called("WWWWW"),
+        sign: Some(mark("X", PointKind::Ndb, [0.0, 0.0]).sign),
         is_overflown: false,
         is_active: place == 0,
     });
@@ -243,9 +241,10 @@ fn no_thing_takes_more_room_than_it_says() {
     let end = |sign: &Sign| {
         cases.map(|[is_overflown, is_active]| RoutePoint {
             at: Spot::of(HERE),
-            waypoint: first.waypoint.map(|(ident, _)| (ident, *sign)),
+            sign: Some(*sign),
             is_overflown,
             is_active,
+            ..*first
         })
     };
     let ends: Vec<_> = symbols.iter().flat_map(end).collect();

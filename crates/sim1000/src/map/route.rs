@@ -2,12 +2,14 @@
 // Copyright (C) 2026 Fang Luo
 //! The flight plan on a map: 02177-03b#tab-5-10.
 
-use sim_glass::{Canvas, FaceId, Point, Rect, Rgba8, Text, polar, pt};
+use sim_glass::{Align, Canvas, FaceId, Point, Rect, Rgba8, Text, polar, pt};
+use sim1000_avionics::leg_name::LegEnd;
 use sim1000_avionics::map::{Along, Mark, Piece, Route, RoutePoint, Stands};
 
 use super::marks::{Thing, symbol};
 use super::view::View;
 use crate::colours::{BLACK, MAGENTA, WHITE};
+use crate::procedure_loading;
 
 /// The width of the leg that is flown and of those ahead, of the others, and of a corner that is cut.
 const THICK: f32 = 5.0;
@@ -29,12 +31,13 @@ const OVERFLOWN: f32 = 7.5;
 const IN_IT: [f32; 2] = [5.0, 1.2];
 /// The end of a leg that ends at no waypoint: the radius of its disc and of the dark middle.
 const PATH_FIX: [f32; 2] = [4.0, 1.8];
-/// The label of a waypoint: where its lower left corner lies from the waypoint, its height, and how far it reaches
-/// beyond the letters.
+/// The label at the end of a leg: where its lower left corner lies from that, its height, how far it reaches beyond the
+/// letters, and how large the unit is behind an altitude.
 const LABEL_AT: [f32; 2] = [4.5, -5.0];
 pub(super) const LABEL_HIGH: f32 = 17.0;
 const LABEL_BESIDE: f32 = 3.0;
 const LABEL: Text = Text::new(FaceId::Bold, 10.0, BLACK);
+const UNIT: f32 = 7.0;
 /// The ground of that of the active one.
 const DARK: Rgba8 = Rgba8::rgb(20, 26, 30);
 const FRAME: f32 = 1.5;
@@ -104,11 +107,25 @@ pub(super) fn squares(canvas: &mut Canvas<'_>, beads: &[(Point, f32)], colour: R
     }
 }
 
-/// Where the label of the waypoint `at` this place lies.
-pub(super) fn plate(canvas: &mut Canvas<'_>, at: Point, ident: &str) -> Rect {
+/// Where the label of this `point` lies, which is `at` this place on the screen, and what stands on it. None: there is
+/// no name for what ends its leg.
+pub(super) fn plate(
+    canvas: &mut Canvas<'_>,
+    at: Point,
+    point: &RoutePoint,
+) -> Option<(Rect, [(Text, String); 2])> {
+    if point.name.end == LegEnd::Nameless {
+        return None;
+    }
+    let (word, unit, _) = procedure_loading::leg(&point.name);
+    let runs = [(LABEL, word), (LABEL.sized(UNIT), unit.to_owned())];
+    let mut wide = 2.0 * LABEL_BESIDE;
+    for (style, word) in &runs {
+        wide += canvas.width(*style, word);
+    }
     let [x, y] = LABEL_AT;
-    let wide = label_wide(canvas, ident);
-    Rect::new(at.x + x, at.y + y - LABEL_HIGH, wide, LABEL_HIGH)
+    let plate = Rect::new(at.x + x, at.y + y - LABEL_HIGH, wide, LABEL_HIGH);
+    Some((plate, runs))
 }
 
 /// How wide the label of a waypoint is.
@@ -128,30 +145,33 @@ pub(super) fn point(canvas: &mut Canvas<'_>, view: &View, point: &RoutePoint) {
     let Some(at) = view.at(point.at).filter(|at| view.shows(*at, 100.0)) else {
         return;
     };
-    let Some((ident, sign)) = &point.waypoint else {
+    if point.sign.is_none() {
         let [disc, middle] = PATH_FIX;
         canvas.disc(at, disc, WHITE);
         canvas.disc(at, middle, BLACK);
-        return;
-    };
-    if point.is_overflown {
+    } else if point.is_overflown {
         let [ring, width] = IN_IT;
         canvas.disc(at, OVERFLOWN, TEAL);
         canvas.ring(at, ring, width, BLACK);
         canvas.line(pt(at.x - ring, at.y), pt(at.x + ring, at.y), width, BLACK);
         canvas.line(pt(at.x, at.y - ring), pt(at.x, at.y + ring), width, BLACK);
-    } else {
+    } else if let Some(sign) = &point.sign {
         symbol(canvas, at, sign);
     }
-    let plate = plate(canvas, at, ident);
-    if !view.has_room(plate) {
+    let label = plate(canvas, at, point).filter(|(plate, _)| view.has_room(*plate));
+    let Some((plate, runs)) = label else {
         return;
-    }
-    if point.is_active {
+    };
+    let colour = if point.is_active {
         canvas.fill(plate, DARK);
         canvas.frame(plate, FRAME, WHITE);
-        canvas.text(plate.centre(), LABEL.coloured(MAGENTA), ident.as_str());
+        MAGENTA
     } else {
-        label(canvas, plate, ident.as_str());
-    }
+        canvas.fill(plate, WHITE);
+        BLACK
+    };
+    let runs = runs
+        .each_ref()
+        .map(|(style, word)| (style.coloured(colour), word.as_str()));
+    canvas.runs(plate.centre(), Align::Centre, &runs);
 }
