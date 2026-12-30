@@ -6,7 +6,7 @@ use avionics_base::memory::{List, Name};
 
 use super::{
     Checklist, Checklists, ChecklistsError, GROUPS, Group, ITEMS, Item, LISTS, RESPONSE, TITLE,
-    WHAT, Wrong,
+    Title, WHAT, Wrong,
 };
 
 /// Where the second part of an item begins.
@@ -23,6 +23,7 @@ struct Reading {
 pub(super) fn read(text: &str) -> Result<Checklists, ChecklistsError> {
     let mut reading = Reading {
         all: Checklists {
+            file: Title::default(),
             groups: List::new(),
             lists: List::new(),
             items: List::new(),

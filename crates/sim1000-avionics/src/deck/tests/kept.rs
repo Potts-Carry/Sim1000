@@ -43,6 +43,9 @@ fn the_fuel_that_was_entered_outlives_the_power_of_its_display() {
     // Engine, System, GAL REM, 53 GAL.
     assert!(with(&mut deck, 28.0, &[1, 3, 8, 6]));
     assert!(!with(&mut deck, 0.0, &[]));
+    // The page about the databases comes first, until the crew goes on.
+    assert!(!with(&mut deck, 28.0, &[]));
+    assert!(!with(&mut deck, 28.0, &[12]));
     assert!(with(&mut deck, 28.0, &[]));
     assert_eq!(deck.counted.fuel.remaining(), 53.0);
 }

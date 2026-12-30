@@ -164,7 +164,7 @@ fn what_is_entered_goes_with_the_supply_of_the_display() {
     crew.work(&[Act::SmallFms(1)]);
     crew.volts = 0.0;
     crew.work(&[]);
-    crew.volts = 28.0;
+    crew.has_power_again();
     crew.open_own();
     assert_eq!(crew.own().cursor, None);
     let form = crew.own().form;

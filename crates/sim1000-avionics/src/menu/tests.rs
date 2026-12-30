@@ -48,7 +48,7 @@ fn nothing_is_highlighted_when_nothing_is_available() {
 #[test]
 fn a_page_without_options_has_an_empty_menu() {
     // Pages of two groups may have one name.
-    for [group, page] in [["Aux", "Databases"], ["Aux", "Navigation Map"]] {
+    for [group, page] in [["NRST", "Nearest Intersections"], ["Aux", "Navigation Map"]] {
         assert_eq!(Menu::of(group, page, |_| true), Ok(Menu::default()));
     }
 }

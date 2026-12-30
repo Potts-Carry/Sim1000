@@ -11,6 +11,7 @@ fn shown(flight: &Flight, on: Display) -> [Option<Frequencies>; 4] {
             let shown = running.unit.shown();
             (shown.com_radios, shown.navigation_radios)
         }
+        Screen::Start(_) => panic!("the page of the start is open"),
         Screen::Pages(running) => {
             let shown = running.unit.shown();
             (shown.com_radios, shown.navigation_radios)

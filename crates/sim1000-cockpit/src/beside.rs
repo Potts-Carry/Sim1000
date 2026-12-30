@@ -71,6 +71,8 @@ pub struct Beside<O> {
     stored: Option<Box<StoredPlans>>,
     /// The checklists of the aircraft.
     checklists: Option<Box<Checklists>>,
+    /// The file for them cannot be used.
+    has_bad_checklists: bool,
     /// There is a card for the data of the flight.
     has_card: bool,
     /// What tells what the satellites will give at another place and time.
@@ -131,6 +133,7 @@ impl<O: Observation> Beside<O> {
             database: Database::default(),
             stored: stored_plans(),
             checklists: None,
+            has_bad_checklists: false,
             has_card: false,
             almanac: None,
             logged: Waiting::default(),
@@ -312,7 +315,8 @@ impl<O: Observation> Beside<O> {
         self.deck.flight_display()
     }
 
-    /// The display on the right while it shows its pages: it has power and is not in reversion.
+    /// The display on the right while it shows its pages: it has power, is not in reversion, and the crew has read what
+    /// it says when it begins.
     #[must_use]
     pub fn right(&self) -> Option<Running<'_, MultiFunctionUnit>> {
         self.deck.multi_function_display()
@@ -373,6 +377,7 @@ impl<O: Observation> Beside<O> {
             let lent = Lent {
                 stored: self.stored.as_deref_mut(),
                 checklists: self.checklists.as_deref(),
+                has_bad_checklists: self.has_bad_checklists,
                 has_card: self.has_card,
                 // Beside another simulator nobody tells how far the dimmer is turned up.
                 dimmer: None,

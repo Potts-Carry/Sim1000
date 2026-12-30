@@ -23,12 +23,14 @@ mod title;
 mod trip_page;
 pub(crate) mod user_page;
 mod utility;
+mod versions_page;
 mod waypoint_page;
 mod waypoint_window;
 mod window;
 
 use sim_glass::{Canvas, CanvasBuffers, Faces, LayerId, Rect, UnitFrame};
 use sim1000_avionics::dead_reckoning::Placed;
+use sim1000_avionics::deck::start_page::StartPage;
 use sim1000_avionics::key_window::KeyWindow;
 use sim1000_avionics::map::Layers;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
@@ -37,12 +39,14 @@ use sim1000_avionics::plan_work::{PlanFault, PlanWindow};
 use sim1000_avionics::procedure_loading::LoadingPage;
 use sim1000_avionics::setup::{North, Units};
 use sim1000_avionics::setup_page::SetupPage;
+use sim1000_avionics::system_page::Page;
 use sim1000_avionics::waypoint::Duplicates;
 
 use crate::FaceError;
 use crate::map;
 use crate::question;
 use crate::screen::{edges, frame, ground, instrument};
+use crate::start_page;
 
 /// Draws the multi-function display. What it holds is the memory it draws in; what it draws comes from
 /// the state alone.
@@ -57,6 +61,15 @@ impl MultiFunctionFace {
         Ok(Self {
             buffers: CanvasBuffers::new(Faces::load()?),
         })
+    }
+
+    /// The picture of what it says when it gets its power.
+    pub fn start(&mut self, page: &StartPage) -> Result<UnitFrame, FaceError> {
+        let scene = instrument(&mut self.buffers, start_page::FIELD, |canvas| {
+            start_page::draw(canvas, page);
+            Ok(())
+        })?;
+        Ok(frame(None, [scene], page.intensity))
     }
 
     /// The picture of `shown`, as [`FlightFace::frame`](crate::FlightFace::frame) gives that of the
@@ -178,8 +191,10 @@ fn page(
         })?;
     }
     if let Some(page) = &shown.system {
-        add(&mut scenes, buffers, system_page::FIELD, |canvas| {
-            system_page::draw(canvas, page, shown.has_checklists);
+        let field = utility::FIELD;
+        add(&mut scenes, buffers, field, |canvas| match page {
+            Page::System(page) => system_page::draw(canvas, page, shown.has_checklists),
+            Page::Versions(page) => versions_page::draw(canvas, page),
         })?;
     }
     if let Some(page) = &shown.receivers {

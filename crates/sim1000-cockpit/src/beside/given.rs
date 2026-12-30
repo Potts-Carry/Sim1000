@@ -24,9 +24,10 @@ impl<O: Observation> Beside<O> {
         self
     }
 
-    /// The same with these checklists, or with none.
+    /// The same with these checklists. None: there is a file for them, and it cannot be used.
     #[must_use]
     pub fn with_checklists(mut self, checklists: Option<Box<Checklists>>) -> Self {
+        self.has_bad_checklists = checklists.is_none();
         self.checklists = checklists;
         self
     }

@@ -43,6 +43,7 @@ mod installed;
 mod lent;
 mod place;
 mod screens;
+pub mod start_page;
 
 pub use lent::{Almanac, Lent};
 pub use place::Running;
@@ -217,10 +218,10 @@ impl Deck {
         self.audio.hear(now, readings, works_too);
         self.counted.transponder.hear(now, readings);
         let counted = &mut self.counted;
-        let left = self.flight.next(flight, || FlightUnit::new(now));
+        let left = self.flight.next(flight, |_| FlightUnit::new(now));
         let right = self
             .multi_function
-            .next(multi_function, || Second::new(now));
+            .next(multi_function, |was_dark| Second::new(now, was_dark));
         let [left_mode, right_mode] = mode;
         let mut displays = [
             left.map(|unit| InStep::flight(unit, now, counted, (Display::Flight, left_mode))),
@@ -436,7 +437,8 @@ impl Deck {
         self.flight.running()
     }
 
-    /// The multi-function display while it shows its pages: it works and is not in reversion.
+    /// The multi-function display while it shows its pages: it works, is not in reversion, and the crew has read the
+    /// page that it begins with.
     #[must_use]
     pub fn multi_function_display(&self) -> Option<Running<'_, MultiFunctionUnit>> {
         match self.screen(Display::MultiFunction) {
@@ -452,13 +454,7 @@ impl Deck {
             return self.flight.running().map(Screen::Flight);
         }
         let Running { unit, steps } = self.multi_function.running()?;
-        Some(match unit.flight() {
-            Some(unit) => Screen::Flight(Running { unit, steps }),
-            None => Screen::Pages(Running {
-                unit: unit.pages(),
-                steps,
-            }),
-        })
+        Some(unit.screen(steps))
     }
 }
 

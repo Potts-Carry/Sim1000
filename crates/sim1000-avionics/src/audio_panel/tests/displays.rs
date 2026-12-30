@@ -13,6 +13,7 @@ impl Cockpit {
     fn green(&self) -> [bool; 2] {
         let [left, right] = Display::ALL.map(|which| match self.deck.screen(which).unwrap() {
             Screen::Flight(running) => running.unit.shown().com_radios.selected,
+            Screen::Start(_) => panic!("the page of the start is open"),
             Screen::Pages(running) => running.unit.shown().com_radios.selected,
         });
         assert_eq!(left, right);
@@ -24,6 +25,7 @@ impl Cockpit {
         let [left, right] = Display::ALL.map(|which| {
             let radios = match self.deck.screen(which).unwrap() {
                 Screen::Flight(running) => running.unit.shown().com_radios,
+                Screen::Start(_) => panic!("the page of the start is open"),
                 Screen::Pages(running) => running.unit.shown().com_radios,
             };
             [radios.first, radios.second].map(|radio| radio.sign)

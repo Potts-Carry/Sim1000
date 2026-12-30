@@ -135,7 +135,10 @@ fn the_services_come_back_with_the_power_of_the_deck() {
     for _ in 0..100 {
         aircraft.step(&[]);
     }
-    aircraft.step(&[Act::Enter, Act::LargeFms(3), Act::SmallFms(2)]);
+    // The page that comes with the power, and the step in which it goes.
+    aircraft.step(&[Act::Enter]);
+    aircraft.step(&[]);
+    aircraft.step(&[Act::LargeFms(3), Act::SmallFms(2)]);
     let page = aircraft.page();
     assert_eq!((off(&page), page.receiver), (Vec::new(), 1));
 }

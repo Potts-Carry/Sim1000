@@ -17,6 +17,7 @@ const NAVIGATION_MAP: &str = "Map - Navigation Map";
 const SETUP: &str = "Aux - System Setup 1/2";
 const RECEIVERS: &str = "Aux - GPS Status";
 const STATUS: &str = "Aux - System Status";
+const VERSIONS: &str = "Aux - Databases";
 const TRIP: &str = "Aux - Trip Planning";
 
 /// Pages of the multi-function display with keys of their own beside those of the navigation map.
@@ -30,7 +31,7 @@ const STORED: &str = "FPL - Stored Flight Plan";
 const CHECKLISTS: &str = "CHKLST - Checklist";
 
 /// Where a strip of softkeys can be seen.
-const PLACES: [(Display, &str); 15] = [
+const PLACES: [(Display, &str); 16] = [
     (Display::Flight, NORMAL),
     (Display::Flight, REVERSION),
     (Display::MultiFunction, NAVIGATION_MAP),
@@ -42,6 +43,7 @@ const PLACES: [(Display, &str); 15] = [
     (Display::MultiFunction, SETUP),
     (Display::MultiFunction, RECEIVERS),
     (Display::MultiFunction, STATUS),
+    (Display::MultiFunction, VERSIONS),
     (Display::MultiFunction, FLIGHT_PLAN),
     (Display::MultiFunction, CATALOGUE),
     (Display::MultiFunction, STORED),

@@ -25,7 +25,7 @@ use crate::radios::{ComRadio, NavRadio, Radios};
 use crate::setup::{DataBar, Intensity, Units};
 use crate::setup_page::SetupPage;
 use crate::softkeys::levels::Row;
-use crate::system_page::SystemPage;
+use crate::system_page;
 use crate::trip_page::TripPage;
 use crate::user_page::UserPage;
 use crate::utility::UtilityPage;
@@ -81,7 +81,7 @@ pub struct MultiFunctionDisplay {
     /// What stands on a page on which the system is set up, while one is open.
     pub setup: Option<SetupPage>,
     /// What stands on the page with the state of the system, while that is open.
-    pub system: Option<SystemPage>,
+    pub system: Option<system_page::Page>,
     /// What stands on the page with the satellite receivers, while that is open.
     pub receivers: Option<GpsPage>,
     /// What stands on the page that works out a trip, while that is open.
