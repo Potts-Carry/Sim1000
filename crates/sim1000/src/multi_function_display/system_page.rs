@@ -162,7 +162,7 @@ fn databases(canvas: &mut Canvas<'_>, page: &SystemPage, lit: Option<Cursor>) {
 }
 
 /// A label, dark on a light ground under the cursor.
-fn word(canvas: &mut Canvas<'_>, x: f32, y: f32, label: &str, is_lit: bool) {
+pub(super) fn word(canvas: &mut Canvas<'_>, x: f32, y: f32, label: &str, is_lit: bool) {
     if !is_lit {
         canvas.text(pt(x, y), WORD, label);
         return;

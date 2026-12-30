@@ -7,7 +7,7 @@ use sim1000_avionics::softkeys::{Display, Key, Kind, REVERSION, TOP};
 
 use super::{
     AIRPORT, AIRSPACES, CATALOGUE, CHECKLISTS, FLIGHT_PLAN, NAVIGATION_MAP, NEAREST_AIRPORTS,
-    NEAREST_VOR, RECEIVERS, SETUP, STATUS, STORED, TRIP, USER_POINTS, all, cited, place,
+    NEAREST_VOR, RECEIVERS, SETUP, STATUS, STORED, TRIP, USER_POINTS, VERSIONS, all, cited, place,
 };
 use crate::requirements::rows;
 use crate::words::Words;
@@ -134,7 +134,7 @@ fn says_level(text: &str, key: &Key<'_>) -> bool {
                 // Their requirements name no level, for each has this one alone.
                 Some(
                     SETUP | RECEIVERS | STATUS | AIRPORT | TRIP | CATALOGUE | STORED | USER_POINTS
-                    | CHECKLISTS,
+                    | CHECKLISTS | VERSIONS,
                 ) => {
                     return text.is_empty();
                 }

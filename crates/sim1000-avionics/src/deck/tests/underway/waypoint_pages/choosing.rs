@@ -257,10 +257,9 @@ fn a_choice_stays_until_the_plan_has_another_airport() {
         crew
     };
     let mut lost = chosen();
-    for volts in [0.0, 28.0] {
-        lost.volts = volts;
-        lost.work(&[]);
-    }
+    lost.volts = 0.0;
+    lost.work(&[]);
+    lost.has_power_again();
     lost.open(0);
     assert_eq!(lost.ident(), some("KEST"));
 

@@ -173,6 +173,7 @@ fn the_source_is_marked_on_the_display_that_takes_over() {
     };
     let mfd_nav = |flight: &Flight| match flight.deck.screen(Display::MultiFunction).unwrap() {
         Screen::Flight(running) => running.unit.shown().navigation_radios,
+        Screen::Start(_) => panic!("the page of the start is open"),
         Screen::Pages(running) => running.unit.shown().navigation_radios,
     };
 
@@ -194,4 +195,28 @@ fn the_source_is_marked_on_the_display_that_takes_over() {
     step_with_displays(&mut flight, 28.0, 28.0, &[]);
     assert_eq!(mfd_nav(&flight).selected, [false, true]);
     assert_eq!(mfd_nav(&flight).tuned, tuned);
+}
+
+/// [2: PFD-243]
+#[test]
+fn displays_that_were_both_without_power_begin_with_the_satellites() {
+    let mut flight = Flight::by(on_radial(VOR, 90.0));
+    let before = flight.work(&[Act::SelectedCourse(5)]);
+    assert_eq!(
+        (before.source, before.degrees),
+        (Source::Radio(Which::First), Some(5))
+    );
+    flight.volts = 0.0;
+    flight.work(&[]);
+    assert_eq!(flight.course(), None);
+    flight.volts = 28.0;
+    assert_eq!(flight.work(&[]), before);
+    (flight.volts, flight.other_volts) = (0.0, 0.0);
+    flight.work(&[]);
+    (flight.volts, flight.other_volts) = (28.0, 28.0);
+    flight.work(&[]);
+    flight.work_on(Display::MultiFunction, &[Act::Enter]);
+    assert_eq!(flight.work(&[]), Course::without_a_leg());
+    assert_eq!(flight.radios()[1].1, [false; 2]);
+    assert_eq!(flight.work(&[Act::Softkey(6)]).degrees, Some(360));
 }

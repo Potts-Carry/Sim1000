@@ -39,6 +39,7 @@ fn with_both(changes: &[Change<'_>]) -> Flight {
 pub(super) fn map(flight: &Flight, on: Display) -> Option<Map> {
     match flight.deck.screen(on).unwrap() {
         Screen::Flight(running) => running.unit.shown().over_ground.map,
+        Screen::Start(_) => panic!("the page of the start is open"),
         Screen::Pages(running) => running.unit.shown().map,
     }
 }
@@ -62,6 +63,7 @@ fn other(on: Display) -> Display {
 fn detail_key(flight: &Flight, on: Display) -> Option<Softkey> {
     let row = match flight.deck.screen(on).unwrap() {
         Screen::Flight(running) => running.unit.shown().softkeys,
+        Screen::Start(_) => panic!("the page of the start is open"),
         Screen::Pages(running) => running.unit.shown().softkeys,
     };
     row.into_iter().flatten().find(|key| key.label == "Detail")
@@ -325,10 +327,11 @@ fn the_choice_for_the_maps_lasts_as_long_as_one_display_has_power() {
     for power in [[24.0, 0.0], [0.0, 24.0], both] {
         step(&mut flight, None, power, &[]);
     }
-    step(&mut flight, None, both, &[]);
+    flight.goes_on();
     assert_eq!(Display::ALL.map(|on| map(&flight, on).unwrap()), chosen);
     step(&mut flight, None, [0.0, 0.0], &[]);
     step(&mut flight, None, both, &[]);
+    flight.goes_on();
     flight.work_on(left, &TO_INSET);
     for on in Display::ALL {
         let map = map(&flight, on).unwrap();

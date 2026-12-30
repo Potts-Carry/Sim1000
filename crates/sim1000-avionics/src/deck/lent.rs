@@ -17,6 +17,8 @@ pub struct Lent<'a> {
     pub stored: Option<&'a mut StoredPlans>,
     /// The checklists of the aircraft, the same for as long as it has power. None: it has none.
     pub checklists: Option<&'a Checklists>,
+    /// The aircraft has a file for checklists, and it cannot be used.
+    pub has_bad_checklists: bool,
     /// There is a card, and what [`Deck::log`](super::Deck::log) gives is written to it.
     pub has_card: bool,
     /// How far the dimmer of the avionics is turned up: the share of the most that it can be. None: nobody tells of one.
@@ -38,6 +40,7 @@ impl Lent<'_> {
         Lent {
             stored: self.stored.as_deref_mut(),
             checklists: self.checklists,
+            has_bad_checklists: self.has_bad_checklists,
             has_card: self.has_card,
             dimmer: self.dimmer,
             layers: self.layers.as_deref_mut(),

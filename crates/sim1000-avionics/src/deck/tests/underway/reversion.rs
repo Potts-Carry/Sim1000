@@ -186,7 +186,7 @@ impl Cockpit {
     fn instruments(&self, which: Display) -> Option<&FlightDisplay> {
         match self.flight.deck.screen(which)? {
             Screen::Flight(running) => Some(running.unit.shown()),
-            Screen::Pages(_) => None,
+            Screen::Start(_) | Screen::Pages(_) => None,
         }
     }
 
