@@ -166,6 +166,9 @@ TFC-227	MFD	Map - Traffic Map	Top	6	Test	do	-	-	-	-
 TFC-228	MFD	Map - Traffic Map	Top	8	ALT	choice	-	NRM/ABV/BLW/UNR	-	-
 TFC-229	MFD	Map - Traffic Map	Top	9	MOT	choice	-	Off/ABS/REL	-	-
 TFC-230	MFD	Map - Traffic Map	Top	10	Mute	do	-	-	-	-
+TER-170	MFD	Map - Terrain-SVS	Top	4	Inhibit	switch	-	-	bar	-
+TER-171	MFD	Map - Terrain-SVS	Top	6	Test	do	-	-	-	-
+TER-172	MFD	Map - Terrain-SVS	Top	10	Mute	do	-	-	-	-
 SYS-229 VNV-084	MFD	Map - Navigation Map	Inset	1	Off	switch	-	-	bar	-
 SYS-230 VNV-084 TER-065 WXR-373	MFD	Map - Navigation Map	Inset	3	VSD	switch	-	-	bar	-
 SYS-230 VNV-069 VNV-070 VNV-085 TER-078	MFD	Map - Navigation Map	Inset	5	VSD	choice	-	Auto/FPL/TRK	-	-

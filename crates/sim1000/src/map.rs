@@ -16,6 +16,7 @@ mod line;
 mod marks;
 mod route;
 mod subject;
+mod terrain;
 mod traffic;
 mod view;
 mod way_down;
@@ -258,14 +259,17 @@ impl Field {
                     frame::range(canvas, self, map.range);
                     aircraft::draw(canvas, self.ring.0, view, map);
                     if is_turned {
+                        terrain::draw_impact(canvas, view, map);
                         traffic::draw_tracks(canvas, self, view, map, &layers.traffic);
                     }
                     traffic::draw_status(canvas, self, map);
+                    terrain::draw_status(canvas, self, map);
                 }),
                 None => {
                     let words = if map.is_off_maps() { OFF_MAPS } else { LOST };
                     canvas.text(self.ring.0, NOWHERE, words);
                     traffic::draw_status(canvas, self, map);
+                    terrain::draw_status(canvas, self, map);
                 }
             }
             let tells_up = disc.is_none() && map.tells_directions();

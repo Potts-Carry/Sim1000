@@ -14,6 +14,7 @@ use crate::plan_work::{ACTIVATE, ACTIVE_PLAN, PlanOption};
 use crate::setup_page::Part;
 use crate::softkeys::levels::KeyState;
 use crate::softkeys::{Key, Kind};
+use crate::terrain::{INHIBIT_KEY, TER_KEY};
 use crate::traffic::{
     ALT_MODE_KEY, MOTION_KEY, MUTE_KEY, OPERATE_KEY, OVERLAY_KEY, STANDBY_KEY, TEST_KEY,
     TrafficMode,
@@ -53,12 +54,7 @@ impl MultiFunctionUnit {
         }
         self.nearest.go_to(key.label);
         counted.strip.press(&key, before, &mut counted.fuel);
-        let prefs = &mut counted.setup.map.traffic;
-        if counted.traffic.press(key.label, now, prefs) {
-            return Ok(());
-        }
-        if key.label == OVERLAY_KEY {
-            prefs.overlay_on = !prefs.overlay_on;
+        if press_hazards(key.label, now, counted) {
             return Ok(());
         }
         self.system.work(key.label);
@@ -160,7 +156,14 @@ impl MultiFunctionUnit {
             (OPERATE_KEY | STANDBY_KEY | TEST_KEY | ALT_MODE_KEY | MOTION_KEY, _) => {
                 KeyState::Ready
             }
-            (MUTE_KEY, _) if counted.traffic.is_telling_alert() => KeyState::Ready,
+            (TER_KEY, _) => KeyState::Ready,
+            (INHIBIT_KEY, _) if counted.setup.map.terrain.inhibited => KeyState::On,
+            (INHIBIT_KEY, _) => KeyState::Ready,
+            (MUTE_KEY, _)
+                if counted.traffic.is_telling_alert() || counted.terrain.is_telling_alert() =>
+            {
+                KeyState::Ready
+            }
             (MUTE_KEY, _) => KeyState::Unavailable,
             (_, Kind::Level(_)) | (DEFAULTS_KEY | DETAIL_KEY | AIRWAYS_KEY, _) => KeyState::Ready,
             (label, _) if self.nearest.offers(label) => KeyState::Ready,
@@ -193,4 +196,22 @@ impl MultiFunctionUnit {
             _ => KeyState::Unavailable,
         }
     }
+}
+
+/// Handles traffic and terrain softkeys shared across map pages.
+fn press_hazards(label: &str, now: avionics_base::time::Time, counted: &mut Counted) -> bool {
+    if counted
+        .traffic
+        .press(label, now, &mut counted.setup.map.traffic)
+        || counted
+            .terrain
+            .press(label, now, &mut counted.setup.map.terrain)
+    {
+        return true;
+    }
+    if label == OVERLAY_KEY {
+        counted.setup.map.traffic.overlay_on = !counted.setup.map.traffic.overlay_on;
+        return true;
+    }
+    false
 }

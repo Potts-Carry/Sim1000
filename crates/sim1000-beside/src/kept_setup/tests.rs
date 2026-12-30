@@ -93,7 +93,6 @@ fn all_else() -> Setup {
                 ..Symbols::default()
             },
             orientation: Orientation::Heading,
-            traffic: Default::default(),
             north_up_above: NorthUpAbove {
                 is_on: true,
                 range: MapRange::SMALLEST,
@@ -103,6 +102,7 @@ fn all_else() -> Setup {
                 longest: MapRange::SMALLEST,
                 has_all: true,
             },
+            ..MapSetup::default()
         },
         storage: Storage::Temporary,
         dme: HELD_DME,

@@ -24,6 +24,8 @@ pub(super) const SETTINGS: &str = "Map Settings";
 const NAVIGATION_MAP: &str = "Navigation Map";
 /// The page that shows surrounding traffic heading up.
 const TRAFFIC_MAP: &str = "Traffic Map";
+/// The dedicated relative terrain warning page (`TER-048`).
+const TERRAIN_SVS: &str = "Terrain-SVS";
 
 impl MultiFunctionUnit {
     /// How much of the page is a map. None: nothing.
@@ -38,7 +40,8 @@ impl MultiFunctionUnit {
         } else if page == CATALOGUE || page == ACTIVE_PLAN && !self.view.is_wide {
             Some(Room::BesidePlan)
         } else {
-            (page == NAVIGATION_MAP || page == TRAFFIC_MAP).then_some(Room::Whole)
+            (page == NAVIGATION_MAP || page == TRAFFIC_MAP || page == TERRAIN_SVS)
+                .then_some(Room::Whole)
         }
     }
 
@@ -92,13 +95,17 @@ impl MultiFunctionUnit {
             let subject = self.subject(given, counted, &mut lent);
             let of = (counted.maps.pages, room, subject);
             let is_reviewed = self.plan.leg(counted.plan.navigation()).is_some();
-            let prefs = counted.setup.map.traffic;
-            let badge = counted.traffic.badge(prefs);
+            let traffic_prefs = counted.setup.map.traffic;
+            let traffic_badge = counted.traffic.badge(traffic_prefs);
+            let terrain_badge = counted.terrain.badge(counted.setup.map.terrain);
             let map = Map::of(of, given.now, given.readings, counted).reviewed(is_reviewed);
             let map = if self.shown.page == TRAFFIC_MAP {
-                map.as_traffic(badge)
+                map.as_traffic(traffic_badge)
+            } else if self.shown.page == TERRAIN_SVS {
+                map.as_terrain(terrain_badge)
             } else {
-                map.with_traffic(prefs.overlay_on.then_some(badge))
+                map.with_traffic(traffic_prefs.overlay_on.then_some(traffic_badge))
+                    .with_terrain(terrain_badge)
             };
             if let Some(layers) = lent.layers {
                 layers.look(given, map.middle(), counted);

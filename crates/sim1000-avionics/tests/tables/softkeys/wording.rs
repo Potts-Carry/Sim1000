@@ -7,7 +7,8 @@ use sim1000_avionics::softkeys::{Display, Key, Kind, REVERSION, TOP};
 
 use super::{
     AIRPORT, CATALOGUE, CHECKLISTS, FLIGHT_PLAN, NAVIGATION_MAP, NEAREST_AIRPORTS, NEAREST_VOR,
-    RECEIVERS, SETUP, STATUS, STORED, TRAFFIC_MAP, TRIP, USER_POINTS, VERSIONS, all, cited, place,
+    RECEIVERS, SETUP, STATUS, STORED, TERRAIN_SVS, TRAFFIC_MAP, TRIP, USER_POINTS, VERSIONS, all,
+    cited, place,
 };
 use crate::requirements::rows;
 use crate::words::Words;
@@ -133,7 +134,7 @@ fn says_level(text: &str, key: &Key<'_>) -> bool {
                 // Their requirements name no level, for each has this one alone.
                 Some(
                     SETUP | RECEIVERS | STATUS | AIRPORT | TRIP | CATALOGUE | STORED | USER_POINTS
-                    | CHECKLISTS | TRAFFIC_MAP | VERSIONS,
+                    | CHECKLISTS | TRAFFIC_MAP | TERRAIN_SVS | VERSIONS,
                 ) => {
                     return text.is_empty();
                 }
@@ -230,6 +231,7 @@ fn list_place(key: &Key<'_>) -> &'static str {
         (Some(Display::MultiFunction), Some(STATUS)) => "System status page",
         (Some(Display::MultiFunction), Some(FLIGHT_PLAN)) => "Active flight plan page",
         (Some(Display::MultiFunction), Some(TRAFFIC_MAP)) => "Traffic map page",
+        (Some(Display::MultiFunction), Some(TERRAIN_SVS)) => "Terrain-SVS page",
         _ => panic!("no name for {}", place(key)),
     }
 }

@@ -458,3 +458,6 @@ TFC-227	compact top-level self-test trigger on the traffic page (02177-03b#s6-6-
 TFC-228	short cycling softkey for altitude display mode fitting one softkey cell (02177-03b#s6-6-changing-the-altitude-range)
 TFC-229	short cycling softkey for motion vectors fitting one softkey cell (02177-03b#s6-6-displaying-motion-vectors)
 TFC-230	direct softkey to mute the current traffic advisory voice (02177-03b#s6-6-ads-b-traffic-advisory-system-atas)
+TER-170	direct softkey on the terrain page to inhibit forward-looking alerts (02177-03b#s6-3-terrain-page)
+TER-171	direct softkey on the terrain page to run the terrain self-test (02177-03b#s6-3-terrain-page)
+TER-172	direct softkey on the terrain page to silence the current terrain alert voice (02177-03b#s6-3-terrain-page)

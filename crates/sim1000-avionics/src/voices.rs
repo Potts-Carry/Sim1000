@@ -30,6 +30,18 @@ pub enum Saying {
     Traffic,
     /// Traffic service was lost.
     TrafficNotAvailable,
+    /// Caution alert for terrain ahead.
+    CautionTerrain,
+    /// Warning alert for terrain ahead.
+    TerrainPullUp,
+    /// Caution alert for an obstacle ahead.
+    CautionObstacle,
+    /// Warning alert for an obstacle ahead.
+    ObstaclePullUp,
+    /// Caution alert for excessive descent rate.
+    CautionSinkRate,
+    /// Urgent pull-up warning.
+    PullUp,
 }
 
 impl Saying {
@@ -43,6 +55,12 @@ impl Saying {
             Self::EngagingAutopilot => "Engaging Autopilot",
             Self::Traffic => "Traffic",
             Self::TrafficNotAvailable => "Traffic Not Available",
+            Self::CautionTerrain => "Caution, Terrain",
+            Self::TerrainPullUp => "Terrain, Pull Up",
+            Self::CautionObstacle => "Caution, Obstacle",
+            Self::ObstaclePullUp => "Obstacle, Pull Up",
+            Self::CautionSinkRate => "Caution, Sink Rate",
+            Self::PullUp => "Pull Up",
         }
     }
 }
