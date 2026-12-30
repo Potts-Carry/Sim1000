@@ -55,6 +55,15 @@ impl DestinationAir {
     }
 }
 
+/// How high above the sea an aircraft really is, feet, whose altimeter shows `altitude_ft` over a ground at `ground_ft`
+/// and which flies in air of this temperature. The air under it is taken to differ from the standard atmosphere by as
+/// much as that around it. Derived from ICAO Doc 7488: a layer of air is as much thicker as it is warmer.
+pub(crate) fn true_altitude_ft(altitude_ft: f64, celsius: f64, ground_ft: f64) -> f64 {
+    let warmer = celsius - (SEA_C - LAPSE_C_FT * altitude_ft);
+    let mean_k = FREEZING_K + SEA_C - LAPSE_C_FT * f64::midpoint(altitude_ft, ground_ft);
+    ground_ft + (altitude_ft - ground_ft) * (mean_k + warmer) / mean_k
+}
+
 /// The temperature that the crew has entered, and for which airport. All that is corrected goes by this one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct EnteredTemperature(Option<(Ident, i8)>);

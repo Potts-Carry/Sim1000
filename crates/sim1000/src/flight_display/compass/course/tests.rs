@@ -369,6 +369,21 @@ fn the_phase_of_the_flight_stands_beside_the_aircraft() {
     }
 }
 
+/// [2: PRC-054 normal] [2: PRC-056 normal] [2: PRC-058 normal] [2: PRC-064 normal]
+#[test]
+fn a_level_that_cannot_be_relied_on_is_amber() {
+    for (is_doubtful, colour, other) in [(true, AMBER, MAGENTA), (false, MAGENTA, AMBER)] {
+        let course = Course {
+            phase: Some(Phase::Approach(Approach::Lpv)),
+            is_doubtful,
+            ..Course::default()
+        };
+        let seen = told(is(20.0), course);
+        let has = |colour| texts(&seen, colour).iter().any(|(text, _)| text == "LPV");
+        assert!(has(colour) && !has(other), "{is_doubtful}");
+    }
+}
+
 /// [2: PFD-118]
 #[test]
 fn beyond_the_second_dot_the_distance_beside_the_course_stands_below_the_aircraft() {

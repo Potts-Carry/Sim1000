@@ -169,7 +169,11 @@ impl FlightPlan {
         let shown =
             shown.and_then(|(deg, east)| SelectedHeading::next_to(Bearing(wrap_360(deg - east.0))));
         let across_nm = guidance.and_then(|guidance| guidance.across_nm);
+        let phase = self.phase_at(at, None);
+        let is_approach = matches!(phase, Some(Phase::Approach(_)));
+        let (is_doubtful, has_bar) = self.stands();
         let deviation = across_nm.zip(self.scale);
+        let deviation = deviation.filter(|_| has_bar);
         Some(Course {
             degrees: self
                 .selected_from(north)
@@ -184,7 +188,8 @@ impl FlightPlan {
                 }
             }),
             across_nm,
-            phase: self.phase_at(at, None),
+            phase,
+            is_doubtful: is_doubtful && is_approach,
             chosen_nm: self.narrowed(),
             is_heading: matches!(path, Path::Heading { .. }),
             held: self.held(),

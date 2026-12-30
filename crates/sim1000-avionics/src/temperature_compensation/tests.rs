@@ -113,3 +113,38 @@ fn the_temperature_is_entered_from_zero_and_up_to_its_limits() {
     assert_eq!(entered.at(&two).celsius, Some(3));
     assert_eq!(entered.at(&one).celsius, None);
 }
+
+/// The table of the errors of an altimeter in cold air that pilots are given: for this temperature at the airport,
+/// what the altimeter shows too much at this height above it. Its own numbers are rounded to ten feet.
+///
+/// [2: PFD-306 normal]
+#[test]
+fn the_altimeter_shows_too_much_in_cold_air() {
+    for (at_airport_c, height_ft, too_much_ft) in [
+        (0.0, 1_000.0, 60.0),
+        (-10.0, 1_000.0, 100.0),
+        (-30.0, 1_000.0, 190.0),
+        (-50.0, 1_000.0, 300.0),
+        (-30.0, 5_000.0, 950.0),
+        (-50.0, 5_000.0, 1_500.0),
+    ] {
+        let shown_ft = height_ft + too_much_ft;
+        let there_c = at_airport_c - LAPSE_C_FT * shown_ft;
+        let is_ft = true_altitude_ft(shown_ft, there_c, 0.0);
+        let off = (is_ft - height_ft).abs() / height_ft;
+        assert!(off < 0.011, "{at_airport_c} {height_ft}: {is_ft}");
+    }
+}
+
+/// [2: PFD-306 limit]
+#[test]
+fn in_standard_air_and_at_the_ground_the_altimeter_is_right() {
+    for (altitude_ft, ground_ft) in [(3_000.0, 0.0), (9_000.0, 6_200.0)] {
+        let standard_c = SEA_C - LAPSE_C_FT * altitude_ft;
+        let is_ft = true_altitude_ft(altitude_ft, standard_c, ground_ft);
+        assert!((is_ft - altitude_ft).abs() < 1e-6);
+        let is_ft = true_altitude_ft(ground_ft, -40.0, ground_ft);
+        assert!((is_ft - ground_ft).abs() < 1e-6);
+        assert!(true_altitude_ft(altitude_ft, standard_c + 20.0, ground_ft) > altitude_ft);
+    }
+}

@@ -58,7 +58,10 @@ impl<'a> Moment<'a> {
             Source::Radio(_) => Some(courses.shown(now, readings)),
         };
         let glidepath = match courses.source() {
-            Source::Satellites => plan.glidepath(now, readings),
+            Source::Satellites => {
+                let altitude = counted.altitude_above_sea(now, readings);
+                plan.glidepath(now, readings, altitude)
+            }
             Source::Radio(_) => None,
         };
         // Without a leg the pointer stands to the north, and nobody has selected that.

@@ -5,7 +5,7 @@
 //! Sizes are derived: measured in 02177-03b#fig-2-12 and #fig-2-14, which have the original size, to about half a
 //! unit.
 
-use sim_glass::{Canvas, Point, Rect, pt};
+use sim_glass::{Canvas, Point, Rect, Rgba8, pt};
 use sim1000_avionics::flight_plan::{Glidepath, Lies};
 
 use super::glideslope::{self, GROUND, MIDDLE};
@@ -14,6 +14,10 @@ use crate::colours::{AMBER, BLACK, FIGURES, MAGENTA, WHITE};
 /// Half the diamond, across and along, without its dark edge; and half the line of the hollow one.
 const DIAMOND: [f32; 2] = [7.5, 9.4];
 const HOLLOW: [f32; 2] = [7.8, 9.4];
+/// The pentagon of the path by the altimeter, which points to the left: its point, where it becomes narrower and its
+/// right side, from the middle of the scale, and half its height.
+const PENTAGON: [f32; 3] = [-7.3, -1.1, 7.7];
+const PENTAGON_HALF: f32 = 9.7;
 /// The lines beside which the aircraft is too far off the path: how far from the left side of the scale, and how wide.
 const LIMITS: [f32; 2] = [1.0, 3.0];
 
@@ -27,22 +31,44 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: Glidepath, has_scale: bool) {
             canvas.outline(&corners(&lies, HOLLOW), 2.0, FIGURES);
         }
         Glidepath::Guides(lies) => {
-            glideslope::scale(canvas, "G", MAGENTA);
+            let letter = if lies.is_by_air { "V" } else { "G" };
+            glideslope::scale(canvas, letter, MAGENTA);
             limits(canvas, &lies);
             let colour = if lies.is_beyond_limits() {
                 AMBER
             } else {
                 MAGENTA
             };
-            let corners = corners(&lies, DIAMOND);
-            canvas.outline(&corners, 2.0, BLACK);
-            canvas.polygon(&corners, colour);
+            if lies.is_by_air {
+                solid(canvas, &pentagon(&lies), colour);
+            } else {
+                solid(canvas, &corners(&lies, DIAMOND), colour);
+            }
         }
         Glidepath::Missing => {
             glideslope::scale(canvas, "G", MAGENTA);
             glideslope::missing(canvas, "GP");
         }
     }
+}
+
+/// Draws a shape with its dark edge.
+fn solid(canvas: &mut Canvas<'_>, corners: &[Point], colour: Rgba8) {
+    canvas.outline(corners, 2.0, BLACK);
+    canvas.polygon(corners, colour);
+}
+
+fn pentagon(lies: &Lies) -> [Point; 5] {
+    let y = glideslope::height(lies.above);
+    let [point, narrows, right] = PENTAGON.map(|x| MIDDLE.x + x);
+    let (upper, lower) = (y - PENTAGON_HALF, y + PENTAGON_HALF);
+    [
+        pt(point, y),
+        pt(narrows, upper),
+        pt(right, upper),
+        pt(right, lower),
+        pt(narrows, lower),
+    ]
 }
 
 fn corners(lies: &Lies, [half, long]: [f32; 2]) -> [Point; 4] {

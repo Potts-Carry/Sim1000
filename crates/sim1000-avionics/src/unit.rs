@@ -327,7 +327,8 @@ impl FlightUnit {
             ..NavigationStatus::of(&counted.plan, &ground, north)
         };
         if counted.instruments.source() == Source::Satellites {
-            self.shown.navigation.glidepath = counted.plan.glidepath(now, readings);
+            let altitude = counted.altitude_above_sea(now, readings);
+            self.shown.navigation.glidepath = counted.plan.glidepath(now, readings, altitude);
             let course = counted.plan.course_from(&ground, north);
             let nothing = || Placed::Measured(Course::without_a_leg());
             self.shown.course = course.unwrap_or_else(nothing);

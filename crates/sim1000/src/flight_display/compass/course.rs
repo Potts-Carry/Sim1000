@@ -108,7 +108,8 @@ pub(super) fn named(canvas: &mut Canvas<'_>, course: &Placed<Course>) {
     // In which form a scale stands there is assumed: that of the page on which it is chosen.
     let chosen = course.chosen_nm.map(|nm| format!("{nm:.2}NM"));
     if let Some(phase) = chosen.as_deref().or(phase) {
-        canvas.text(PHASE_AT, NAME.coloured(by_place), phase);
+        let colour = if course.is_doubtful { AMBER } else { by_place };
+        canvas.text(PHASE_AT, NAME.coloured(colour), phase);
     }
     if let Some(held) = course.held {
         let word = match held {

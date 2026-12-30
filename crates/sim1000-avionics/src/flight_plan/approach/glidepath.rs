@@ -2,18 +2,19 @@
 // Copyright (C) 2026 Fang Luo
 //! The path down of an approach by satellite, and how far it lies above the aircraft or below it.
 //!
-//! Not here yet: the path by the altitude of the air data, to which an approach goes over where the satellites are
-//! not corrected, and the level that is left then.
+//! Where the satellites are not corrected any more the altimeter leads down the same path, once the crew has read that.
 
 use avionics_base::earth::{FEET_PER_NM, LatLon};
 use avionics_base::navdata::{FixRole, ProcedureKind};
-use avionics_base::readings::{Position, Readings, UnitKind};
+use avionics_base::readings::{Celsius, Feet, Position, Readings, UnitKind};
 use avionics_base::time::Time;
 use avionics_plan::{Part, PlanLeg};
 
+use super::service::Guide;
 use super::{Approach, FinalCourse, FlightPlan, LastPath};
 use crate::flight_plan::low_altitude::least_ft;
 use crate::integrity::is_sure;
+use crate::temperature_compensation::true_altitude_ft;
 use crate::unit::told;
 
 /// The deviation at the second dot is no more than this, feet.
@@ -45,6 +46,8 @@ pub struct Lies {
     /// So far from the path the lines begin that say how far off it the aircraft may be. One is the second dot.
     /// None where there are no such lines.
     pub limits: Option<f64>,
+    /// The altimeter leads down it, and not the satellites.
+    pub is_by_air: bool,
 }
 
 impl Lies {
@@ -162,6 +165,14 @@ impl PathDown {
         self.over_ft + self.before_ft(at) * self.slope()
     }
 
+    /// How high above the sea an aircraft is by its altimeter, which reckons with the standard atmosphere, in air of
+    /// this temperature. It counts from the ground at the threshold, where the setting of the altimeter comes from.
+    fn by_air(&self, altitude: Feet, outside: Celsius) -> Option<f64> {
+        let ground_ft = self.over_ft - self.crossing_ft;
+        let height_ft = true_altitude_ft(altitude.0, outside.0, ground_ft);
+        height_ft.is_finite().then_some(height_ft)
+    }
+
     /// How it lies to an aircraft `at` this place and at this height above the sea, on an approach of this level. None
     /// behind the place where the path comes to the ground.
     fn lies(&self, at: LatLon, height_ft: f64, level: Approach) -> Option<Lies> {
@@ -178,6 +189,7 @@ impl PathDown {
             above: above_ft / full_ft,
             above_ft,
             limits: (level == Approach::LnavVnav).then_some(ALLOWED_FT / full_ft),
+            is_by_air: false,
         })
     }
 }
@@ -196,11 +208,19 @@ impl FlightPlan {
     /// The path down of the approach that is flown, while satellites are the source of the course. It guides from when
     /// the final fix, or without one the missed approach point, is the active waypoint until the missed approach is
     /// flown, and it is shown before that on the leg before it: PFD-063, PFD-302.
-    pub(crate) fn glidepath(&self, now: Time, readings: &Readings<'_>) -> Option<Glidepath> {
-        let (level, course) = self.final_course()?;
-        if !level.has_glidepath() {
+    ///
+    /// `altitude` is what the altimeter says of the height above the sea.
+    pub(crate) fn glidepath(
+        &self,
+        now: Time,
+        readings: &Readings<'_>,
+        altitude: Option<Feet>,
+    ) -> Option<Glidepath> {
+        // The scale of one that has lost its path says so.
+        if !self.published()?.has_glidepath() {
             return None;
         }
+        let (level, course) = self.final_course()?;
         let plan = self.navigation.plan();
         let find = |role| plan.legs().iter().position(|leg| leg.role() == role);
         let end = find(FixRole::MissedApproachPoint)?;
@@ -218,10 +238,23 @@ impl FlightPlan {
         let last = plan.legs().get(end);
         let path = kept.and_then(|kept| PathDown::of(level, kept, &course, [fix, last]));
         let position = told(readings.position, UnitKind::SatelliteReceiver, 1, now);
-        let Some((path, (at, height_ft))) = path.zip(place(&position)) else {
+        let guide = self.approach.service.guide;
+        let placed = path.and_then(|path| match guide {
+            Guide::Satellites => place(&position),
+            Guide::Nothing => None,
+            Guide::Air => {
+                let air = told(readings.air, UnitKind::AirData, 1, now);
+                let height = path.by_air(altitude?, air.outside_temperature.valid()?);
+                position.place().filter(|_| is_sure(&position)).zip(height)
+            }
+        });
+        let Some((path, (at, height_ft))) = path.zip(placed) else {
             return (!is_before).then_some(Glidepath::Missing);
         };
-        let lies = path.lies(at, height_ft, level)?;
+        let lies = Lies {
+            is_by_air: guide == Guide::Air,
+            ..path.lies(at, height_ft, level)?
+        };
         Some(if is_before {
             Glidepath::Preview(Lies {
                 limits: None,

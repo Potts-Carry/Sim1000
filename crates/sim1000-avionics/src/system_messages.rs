@@ -64,6 +64,8 @@ pub enum About {
     NoWayDown(Bar),
     /// The approach that is loaded wants something of the crew.
     Approach(Lacks),
+    /// The satellites do not give any more what the approach needs.
+    Lost(Loss),
     /// The end of the flight is as near as the crew has set.
     Arrival,
 }
@@ -90,10 +92,21 @@ pub enum Lacks {
     Source,
 }
 
+/// What the crew has to do where the satellites do not give what the approach needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Loss {
+    /// To give it up.
+    Abort,
+    /// To fly it on at a lower level.
+    Downgrade,
+    /// To let the altimeter lead down.
+    Advisory,
+}
+
 impl About {
     /// Each of them, in the order of the window. The guide says that they have an order by weight, and not
     /// which. Basis: assumed, requirement ANN-344.
-    pub const ALL: [Self; 30] = [
+    pub const ALL: [Self; 33] = [
         Self::Magnetometer,
         Self::TooFarNorthOrSouth,
         Self::NoAirspeed,
@@ -120,6 +133,9 @@ impl About {
         Self::NoWayDown(Bar::BesideCourse),
         Self::NoWayDown(Bar::OffTrack),
         Self::NoWayDown(Bar::Leg),
+        Self::Lost(Loss::Abort),
+        Self::Lost(Loss::Downgrade),
+        Self::Lost(Loss::Advisory),
         Self::Approach(Lacks::Activation),
         Self::Approach(Lacks::Frequency),
         Self::Approach(Lacks::Source),
@@ -172,7 +188,7 @@ impl SystemMessage {
 }
 
 /// All of them, each in the order of [`About::ALL`]. The default has none, as when the power has just come.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct SystemMessages {
     /// For how long the cause of each has held, if it does.
     held: [Option<Duration>; MOST],
@@ -191,6 +207,22 @@ pub(crate) struct SystemMessages {
     reported: Faults,
     /// How far the crew is with the messages of the faults, in the order of [`faults::all`].
     pub(crate) faults: FaultNotices,
+}
+
+impl Default for SystemMessages {
+    fn default() -> Self {
+        Self {
+            held: [None; MOST],
+            notices: [None; MOST],
+            localizers: [None; 2],
+            arrived: None,
+            was_magnetic: false,
+            known: causes::Known::default(),
+            is_mute: false,
+            reported: Faults::default(),
+            faults: FaultNotices::default(),
+        }
+    }
 }
 
 /// How far the crew is with the message of each fault.
@@ -222,6 +254,15 @@ impl SystemMessages {
         for (notice, (was, is)) in self.faults.0.iter_mut().zip(each) {
             *notice = after(*notice, [is, is && !was], false);
         }
+    }
+
+    /// Whether the crew has read what it has to do as this is lost.
+    pub(crate) fn has_read(&self, loss: Option<Loss>) -> bool {
+        let is_it = |about| loss.is_some_and(|loss| about == About::Lost(loss));
+        let mut all = About::ALL.into_iter().zip(self.notices);
+        all.any(|(about, notice)| {
+            is_it(about) && matches!(notice, Some(Notice::Read | Notice::Left))
+        })
     }
 
     /// For how long the end of the flight has been as near as the crew has set, while it is.

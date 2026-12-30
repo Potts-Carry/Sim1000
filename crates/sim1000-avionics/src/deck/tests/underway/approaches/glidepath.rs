@@ -17,10 +17,10 @@ use crate::flight_plan::{Glidepath, Lies};
 const SLOPE: f64 = 0.052_407_779_283_041_2;
 const OPENS: f64 = 0.013_090_717_063_334_1;
 /// From the final fix to the threshold, nautical miles.
-const LENGTH_NM: f64 = 5.0;
+pub(super) const LENGTH_NM: f64 = 5.0;
 
 /// How high the path of three degrees is so far behind the final fix, 50 feet above a threshold at the sea.
-fn path_ft(nm: f64) -> f64 {
+pub(super) fn path_ft(nm: f64) -> f64 {
     SLOPE.mul_add((LENGTH_NM - nm) * FEET_PER_NM, 50.0)
 }
 

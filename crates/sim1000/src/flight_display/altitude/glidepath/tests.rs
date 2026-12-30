@@ -13,6 +13,7 @@ use crate::seen::{At, Seen, Shape, areas, instrument, near, texts};
 /// A path so many feet above the aircraft, with 300 feet at the second dot.
 const fn lies(above_ft: f64, has_limits: bool) -> Lies {
     Lies {
+        is_by_air: false,
         above: above_ft / 300.0,
         above_ft,
         limits: if has_limits { Some(0.25) } else { None },
@@ -168,6 +169,44 @@ fn too_far_off_the_path_the_diamond_and_the_lines_are_amber() {
         assert!(limit_lines(&seen, other).is_empty(), "{above_ft}");
         let mark = if is_beyond { AMBER } else { MAGENTA };
         assert_eq!(diamonds(&seen, mark).len(), 1, "{above_ft}");
+    }
+}
+
+/// The altimeter leads with a pentagon that points to the scale of the altitude's other side, and with the letter of
+/// the way down.
+///
+/// [2: PFD-076] [2: PFD-077] [2: PFD-076 normal]
+#[test]
+fn a_path_by_the_altimeter_has_a_pentagon() {
+    for (above_ft, has_limits, colour, y) in [
+        (0.0, false, MAGENTA, 285.0),
+        (-150.0, false, MAGENTA, 328.25),
+        (60.0, true, MAGENTA, 267.7),
+        (90.0, true, AMBER, 259.05),
+    ] {
+        let by_air = Lies {
+            is_by_air: true,
+            ..lies(above_ft, has_limits)
+        };
+        let seen = told(Glidepath::Guides(by_air));
+        let its = areas(&seen, colour).into_iter();
+        let its: Vec<_> = its.filter(|corners| corners.len() == 5).collect();
+        let [corners] = &its[..] else {
+            panic!("{above_ft} {its:?}");
+        };
+        // The point, the two shoulders and the right side.
+        let wanted = [
+            [684.3, y],
+            [690.5, y - 9.7],
+            [699.3, y - 9.7],
+            [699.3, y + 9.7],
+            [690.5, y + 9.7],
+        ];
+        for (is, wanted) in corners.iter().zip(wanted) {
+            assert!(near(*is, wanted), "{is:?}, not {wanted:?}");
+        }
+        assert!(diamonds(&seen, colour).is_empty());
+        assert_eq!(letter(&seen), Some(("V".to_owned(), MAGENTA)));
     }
 }
 

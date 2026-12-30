@@ -27,6 +27,8 @@ pub(super) struct Says {
     pub(super) east_deg: Option<f64>,
     pub(super) mach: Option<f64>,
     pub(super) altitude_ft: Option<f64>,
+    /// Of the air outside.
+    pub(super) celsius: Option<f64>,
     /// Above the sea by satellite, and whether that is corrected. None: the receiver does not tell it.
     pub(super) height_ft: Option<f64>,
     pub(super) is_corrected: Option<bool>,
@@ -56,6 +58,7 @@ pub(super) const FLIES: Says = Says {
     east_deg: None,
     mach: None,
     altitude_ft: None,
+    celsius: Some(15.0),
     height_ft: None,
     is_corrected: None,
     is_vouched_for: None,
@@ -99,7 +102,7 @@ impl Says {
         let air = AirData {
             mach: is(self.mach, 0.0, 1.0),
             pressure_altitude: is(self.altitude_ft, -1_000.0, 50_000.0),
-            outside_temperature: is(Some(15.0), -80.0, 80.0),
+            outside_temperature: is(self.celsius, -80.0, 80.0),
             ..AirData::default()
         };
         let field = FieldThere {
