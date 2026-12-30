@@ -5,6 +5,7 @@
 use avionics_plan::{Here, Plan, PlanCommand, PlanLeg, PlanRefusal};
 
 use super::{EnteredTemperature, FlightPlan, LEGS, carry_out};
+use crate::approach_radio::ApproachEvent;
 use crate::stored_plans::{PlanComment, StoredFault, StoredPlans};
 use crate::waypoint::Index;
 
@@ -13,7 +14,8 @@ impl FlightPlan {
     /// aircraft `here`, measured or reckoned. The stored one stays as it is. When it is refused, the active one does.
     ///
     /// The guide does not say which leg is flown then: that between the first two points, or a later one where the
-    /// aircraft has the end of that behind it. Basis: assumed, as when the active plan is turned round.
+    /// aircraft has the end of that behind it. Basis: assumed, as when the active plan is turned round, and also that
+    /// the radios are tuned for its approach then.
     pub(crate) fn fly_stored(
         &mut self,
         stored: &mut StoredPlans,
@@ -38,6 +40,8 @@ impl FlightPlan {
         }
         self.take_up();
         self.settle(here.at);
+        // An approach in it is loaded with it.
+        self.event = Some(ApproachEvent::Loaded);
         Ok(())
     }
 

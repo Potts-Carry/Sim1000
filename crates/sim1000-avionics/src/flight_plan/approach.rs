@@ -14,8 +14,10 @@ use avionics_base::navdata::{ApproachGuidance, FixRole, NavDb, PathPoint, Proced
 use avionics_base::time::Time;
 use avionics_plan::{LegId, LoadedProcedure, ProcedureName};
 
+use super::localizer::Handover;
 use super::phases::{REACH, WIDE_NM};
 use super::{FlightPlan, Navigation};
+use crate::approach_radio;
 
 /// The level at which satellites guide on an approach.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -196,6 +198,8 @@ struct LastPath {
     point: Option<PathPoint>,
     /// The threshold of the runway.
     threshold: Option<LatLon>,
+    /// The frequency of the station by which it is flown, in kilohertz.
+    station_khz: Option<u32>,
     /// When it could not tell the one or the other.
     failed: Option<Time>,
 }
@@ -204,12 +208,14 @@ impl LastPath {
     const NONE: Self = Self {
         point: None,
         threshold: None,
+        station_khz: None,
         failed: None,
     };
 
     fn ask(loaded: &LoadedProcedure, database: &dyn NavDb, now: Time) -> Self {
+        let station = approach_radio::station(database, &loaded.airport, &loaded.key);
         let told = database.path_point(&loaded.airport, &loaded.key);
-        let mut is_told = told.is_ok();
+        let mut is_told = told.is_ok() && station.is_ok();
         // One without a width guides nowhere.
         let point = told
             .ok()
@@ -228,6 +234,7 @@ impl LastPath {
         Self {
             point,
             threshold,
+            station_khz: station.ok().flatten().map(|(_, khz)| khz),
             failed: (!is_told).then_some(now),
         }
     }
@@ -237,6 +244,7 @@ impl LastPath {
         Self {
             point: self.point.or(before.point),
             threshold: self.threshold.or(before.threshold),
+            station_khz: self.station_khz.or(before.station_khz),
             ..self
         }
     }
@@ -251,6 +259,8 @@ pub(super) struct OnApproach {
     /// The leg to the final fix on which it has begun. It goes on there also where the bearing to the fix turns
     /// away close beside it, and with another course to that: PFD-266.
     begun: Option<LegId>,
+    /// Whether its localizer has been the source on the leg to the final fix.
+    pub(super) handover: Handover,
 }
 
 impl OnApproach {
@@ -258,11 +268,20 @@ impl OnApproach {
         of: None,
         path: LastPath::NONE,
         begun: None,
+        handover: Handover::Ahead,
     };
 
     /// A hand has activated a leg, on which it has to begin first.
     pub(super) fn begin_anew(&mut self) {
         self.begun = None;
+        self.handover = Handover::Ahead;
+    }
+
+    /// The frequency of the station by which the approach `loaded` is flown, in kilohertz, where the database tells
+    /// it. None while it has not been asked for this one.
+    pub(super) fn station_khz(&self, loaded: &LoadedProcedure) -> Option<Option<u32>> {
+        let is_its_own = self.of == Some((loaded.airport, loaded.key));
+        is_its_own.then_some(self.path.station_khz)
     }
 }
 
@@ -323,7 +342,7 @@ impl FlightPlan {
     }
 
     /// The leg to the final fix, while that is the one that is flown.
-    fn leg_to_final_fix(&self) -> Option<LegId> {
+    pub(super) fn leg_to_final_fix(&self) -> Option<LegId> {
         let leg = self.navigation.active()?.leg();
         (leg.role() == FixRole::Final).then(|| leg.id())
     }

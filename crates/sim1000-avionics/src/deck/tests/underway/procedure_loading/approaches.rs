@@ -261,7 +261,7 @@ fn a_visual_approach_is_loaded_once_the_crew_has_taken_note_of_the_obstacles() {
     }
 }
 
-/// The radio aid and its frequency stand on the page where the database tells them.
+/// The station and its frequency stand on the page where the database tells them, and a radio here can be tuned to it.
 ///
 /// [2: PRC-079]
 #[test]
@@ -275,10 +275,10 @@ fn the_page_has_the_frequency_of_the_approach() {
             let (name, khz) = crew.loading().frequency?;
             Some((name.as_str().to_owned(), khz))
         };
-        assert_eq!(told(&crew), Some(("ILS 36".to_owned(), 110_300)));
+        assert_eq!(told(&crew), Some(("ILOC".to_owned(), 110_300)));
         crew.work(&[Act::SmallFms(3)]);
         assert_eq!(crew.chosen()[0], "VOR 18");
-        assert_eq!(told(&crew), Some(("VOR VVV".to_owned(), 113_400)));
+        assert_eq!(told(&crew), Some(("VVV".to_owned(), 113_400)));
         crew.work(&[Act::SmallFms(-1)]);
         assert_eq!(told(&crew), None);
     }

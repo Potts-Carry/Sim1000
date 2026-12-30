@@ -20,7 +20,7 @@ const CALLS: &str = "Message";
 pub const LINES: usize = 3;
 
 /// The window as it is shown.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AlertsWindow {
     /// The messages, but for those of the faults, in their order.
     pub messages: [Option<Came>; MOST],
@@ -30,6 +30,17 @@ pub struct AlertsWindow {
     pub above: usize,
     /// Which of them is selected, from zero. There may be none there.
     pub selected: usize,
+}
+
+impl Default for AlertsWindow {
+    fn default() -> Self {
+        Self {
+            messages: [None; MOST],
+            faults: Faults::NONE,
+            above: 0,
+            selected: 0,
+        }
+    }
 }
 
 impl AlertsWindow {

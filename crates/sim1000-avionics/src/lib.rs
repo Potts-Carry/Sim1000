@@ -13,6 +13,7 @@ pub mod alerts;
 pub mod alerts_window;
 mod altimeter;
 pub mod altitude_entry;
+mod approach_radio;
 mod around;
 pub mod arrival;
 pub mod attitude_notice;

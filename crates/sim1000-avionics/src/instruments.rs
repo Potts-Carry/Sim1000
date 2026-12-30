@@ -242,6 +242,9 @@ impl Counted {
         its.minimum_of.follow(&mut its.minimum, flown);
         its.minimum.step(altitude, on_ground, air);
         its.courses.hear(now, readings);
+        if let Some(which) = self.plan.hand_over(now, readings, its.courses.source()) {
+            its.courses.go_over(which);
+        }
         // By what the satellites say themselves: they are lost also while the place is reckoned.
         its.integrity = its.satellites.step(now, readings);
     }

@@ -173,6 +173,11 @@ impl Courses {
         };
     }
 
+    /// Goes over to the localizer that this radio is tuned to. The course that is selected for the radio stays.
+    pub(crate) const fn go_over(&mut self, which: Which) {
+        self.source = Source::Radio(which);
+    }
+
     /// Turns the course of the radio that is the source. The course of a flight plan the crew cannot turn.
     pub(crate) fn turn(&mut self, clicks: i8) {
         if let Some((_, course)) = self.chosen() {

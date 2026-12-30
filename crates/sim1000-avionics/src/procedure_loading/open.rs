@@ -2,13 +2,15 @@
 // Copyright (C) 2026 Fang Luo
 //! What is remembered of the page while it is open, and what the page shows of it.
 
-use avionics_base::navdata::{Airport, NavDb, NavPoint, ProcedureHead, ProcedureKind};
-use avionics_plan::{LoadedProcedure, PlanEnd, ProcedureName};
+use avionics_base::memory::Ident;
+use avionics_base::navdata::{Airport, NavDb, NavPoint, ProcedureKind};
+use avionics_plan::{LoadedProcedure, PlanEnd};
 
 use super::choices::{Choices, Runways, Titles, Transitions};
 use super::minimum::Set;
 use super::sequence::{Legs, sequence};
 use super::{Choice, Cursor, Item, LINES, LoadingPage, Over, Selection, Sequence, Titled, Trouble};
+use crate::approach_radio;
 use crate::around::Around;
 use crate::flight_plan::FlightPlan;
 use crate::minimum_altitude::{Minimum, MinimumOf};
@@ -28,7 +30,7 @@ pub(crate) struct Loading {
     pub(super) airport: Option<Found>,
     pub(super) selection: Option<Selection>,
     pub(super) list: Option<Choice>,
-    pub(super) frequency: Option<(ProcedureName, u32)>,
+    pub(super) frequency: Option<(Ident, u32)>,
     pub(super) sequence: Sequence,
     /// Why the legs of what is highlighted cannot be shown. It is said once the crew wants to go on with it.
     pub(super) fault: Option<Trouble>,
@@ -319,28 +321,11 @@ impl Loading {
     }
 }
 
-/// The radio aid of an approach, where the database tells it.
-fn radio(whole: &Whole, around: &Around<'_>) -> Option<(ProcedureName, u32)> {
-    let Whole {
-        procedure, legs, ..
-    } = whole;
-    let head = ProcedureHead {
-        key: &procedure.key,
-        title: &procedure.title,
-        kind: procedure.kind,
-        runway: procedure.runway.as_ref().map(|runway| runway.as_str()),
-        guidance: procedure.guidance,
-        transitions: &[],
-    };
-    let mut radio = None;
-    let take = &mut |airport: &Airport<'_>| {
-        radio = head.aid(airport, legs).and_then(|aid| {
-            let name = ProcedureName::written(format_args!("{aid}"));
-            Some((name.ok()?, aid.khz()))
-        });
-    };
-    around.database.airport(&procedure.airport, take).ok();
-    radio
+/// The station of an approach, to which the radios are tuned for it.
+fn radio(whole: &Whole, around: &Around<'_>) -> Option<(Ident, u32)> {
+    let procedure = Some(&whole.procedure).filter(|one| one.kind == ProcedureKind::Approach)?;
+    let station = approach_radio::station(around.database, &procedure.airport, &procedure.key);
+    station.ok().flatten()
 }
 
 impl Items {
