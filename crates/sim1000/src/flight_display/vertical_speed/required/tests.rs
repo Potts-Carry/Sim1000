@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use avionics_afcs::modes::Vertical;
+use avionics_afcs::shown::Reference;
 use avionics_base::readings::{FeetPerMinute, Reading};
 use sim1000_avionics::altitude_entry::CrossingAltitude;
+use sim1000_avionics::autopilot::{Active, Autopilot, Look, Modes};
 use sim1000_avionics::flight_display::{FlightDisplay, HeightUnit};
 use sim1000_avionics::navigation_status::NavigationStatus;
 use sim1000_avionics::vertical_navigation::{Line, VerticalPath};
 
-use crate::colours::{MAGENTA, POINTER};
+use crate::colours::{CYAN, MAGENTA, POINTER};
 use crate::seen::{Seen, areas, instrument, is};
 
-fn told(unit: HeightUnit, required_fpm: Option<f64>, is_unusual: bool) -> Vec<Seen> {
+fn display(unit: HeightUnit, required_fpm: Option<f64>, is_unusual: bool) -> FlightDisplay {
     let vertical_speed: Reading<FeetPerMinute> = is(-500.0);
-    let display = FlightDisplay {
+    FlightDisplay {
         vertical_speed,
         height_unit: unit,
         is_unusual,
@@ -26,8 +29,11 @@ fn told(unit: HeightUnit, required_fpm: Option<f64>, is_unusual: bool) -> Vec<Se
             ..NavigationStatus::default()
         },
         ..FlightDisplay::default()
-    };
-    instrument(&display, 4)
+    }
+}
+
+fn told(unit: HeightUnit, required_fpm: Option<f64>, is_unusual: bool) -> Vec<Seen> {
+    instrument(&display(unit, required_fpm, is_unusual), 4)
 }
 
 /// How far below zero the middle between its arms is.
@@ -59,4 +65,25 @@ fn it_lies_over_the_pointer() {
     let seen = told(HeightUnit::Feet, Some(-500.0), false);
     let first = |colour| seen.iter().position(|one| one.colour == colour);
     assert!(first(POINTER).unwrap() < first(MAGENTA).unwrap());
+}
+
+/// [2: PFD-058] [2: AFC-109]
+#[test]
+fn the_speed_that_the_autopilot_keeps_has_its_own_mark_beside_it() {
+    let (mode, look) = (Vertical::VerticalSpeed, Look::Steady);
+    let display = FlightDisplay {
+        autopilot: Autopilot {
+            modes: Modes {
+                vertical: Some(Active { mode, look }),
+                reference: Some(Reference::VerticalSpeed(-1_000.0)),
+                ..Modes::default()
+            },
+            ..Autopilot::default()
+        },
+        ..display(HeightUnit::Feet, Some(-500.0), false)
+    };
+    let seen = instrument(&display, 4);
+    let at = below(&seen).unwrap();
+    assert!((at - 33.65).abs() < 1.5, "{at}");
+    assert!(!areas(&seen, CYAN).is_empty());
 }

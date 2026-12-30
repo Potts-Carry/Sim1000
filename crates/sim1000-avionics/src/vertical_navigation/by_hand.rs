@@ -3,8 +3,9 @@
 //! What the crew changes of the way down: its angle or the rate that goes with it, and that it begins at once.
 
 use avionics_plan::{DescentPath, LegId, PlanLeg, Progress};
+use libm::{atan, tan};
 
-use super::{Numbers, VerticalNavigation, designated, designated_ft};
+use super::{Numbers, VerticalNavigation, designated, designated_ft, leg_of};
 use crate::altitude_entry::CrossingAltitude;
 use crate::flight_plan::{FlightPlan, Navigation};
 
@@ -44,7 +45,7 @@ impl VerticalNavigation {
         let Some((numbers, path)) = &mut self.path else {
             return;
         };
-        let Some(descent) = self.way.and_then(|way| way.descent) else {
+        let Some(descent) = self.way.as_mut().and_then(|way| way.descent.as_mut()) else {
             return;
         };
         let leg = descent.crossing.leg;
@@ -52,19 +53,37 @@ impl VerticalNavigation {
         let mut choose = |clicks| match (field, descent.path_fpm) {
             (ProfileField::Angle, _) => {
                 let angle_deg = turned(descent.crossing.angle_deg, numbers.angle_step_deg, clicks);
-                path.choose_angle(leg, angle_deg).is_ok()
+                let is_one = path.choose_angle(leg, angle_deg).is_ok();
+                if is_one {
+                    // The next clicks of this step go on from there.
+                    let more =
+                        tan(angle_deg.to_radians()) / tan(descent.crossing.angle_deg.to_radians());
+                    descent.crossing.angle_deg = angle_deg;
+                    descent.path_fpm = descent.path_fpm.map(|fpm| fpm * more);
+                }
+                is_one
             }
-            (ProfileField::Rate, Some(fpm)) => {
-                let fpm = turned(fpm, numbers.rate_step_fpm, clicks);
-                path.choose_rate(leg, fpm, ground_kt).is_ok()
+            (ProfileField::Rate, Some(before)) => {
+                let fpm = turned(before, numbers.rate_step_fpm, clicks);
+                let is_one = path.choose_rate(leg, fpm, ground_kt).is_ok();
+                if is_one {
+                    let slope = tan(descent.crossing.angle_deg.to_radians()) * fpm / before;
+                    descent.crossing.angle_deg = atan(slope).to_degrees();
+                    descent.path_fpm = Some(fpm);
+                }
+                is_one
             }
             // Nobody knows which rate goes with an angle while it is not known how fast the aircraft is.
             (ProfileField::Rate, None) => true,
         };
         // As many of the clicks count as lead to a path that may be.
         let all = (1..=clicks.saturating_abs()).rev();
-        all.map(|some| some.saturating_mul(clicks.signum()))
+        let is_changed = all
+            .map(|some| some.saturating_mul(clicks.signum()))
             .any(&mut choose);
+        if is_changed {
+            self.begun = None;
+        }
     }
 
     /// Where a descent leads that begins at once: to the end of the leg `at` the cursor, or without an altitude there to
@@ -92,6 +111,12 @@ impl VerticalNavigation {
     pub(crate) fn begin(&mut self, plan: &FlightPlan, leg: LegId) {
         if let Some(path) = self.begun_to(plan, leg) {
             self.path = Some(path);
+            let navigation = plan.navigation();
+            let altitude = leg_of(navigation, leg);
+            let altitude = altitude.and_then(|leg| designated(navigation.plan(), leg));
+            self.begun = altitude.map(|altitude| (leg, altitude));
+            // It comes after every direct course so far, also after one of this step.
+            self.directs = plan.directs();
         }
     }
 

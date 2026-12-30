@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! What is being entered, letter by letter.
 
-use sim_glass::{Canvas, Rect, Text, pt};
+use sim_glass::{Align, Canvas, Point, Rect, Text, pt};
 use sim1000_avionics::setup_page::NumberEntry;
 use sim1000_avionics::user_page::Entry;
 
@@ -89,6 +89,17 @@ pub(crate) fn draw_letters(
         end -= wide;
     }
     end
+}
+
+/// Writes a word from `left` on, in its own size on the line of `figures`, as a unit stands beside a value.
+pub(crate) fn beside(canvas: &mut Canvas<'_>, left: Point, [figures, word]: [Text; 2], is: &str) {
+    canvas.runs(left, Align::Left, &[(figures, ""), (word, is)]);
+}
+
+/// How wide letters are that stand one behind the other, each on its own.
+pub(crate) fn wide(canvas: &mut Canvas<'_>, style: Text, letters: &[(char, bool)]) -> f32 {
+    let mut width = |(letter, _): &(char, bool)| canvas.width(style, &letter.to_string());
+    letters.iter().map(&mut width).sum()
 }
 
 /// Draws a name of which no letter is being entered, dark on cyan in the field that is `lit`. Without a name there

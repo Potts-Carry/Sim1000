@@ -44,7 +44,7 @@ const PLACES: Places = Places {
         (at(LEFT, COURSE), "CRS"),
     ],
     altitude: pt(FIELD.x + 44.0, ALTITUDE - 1.0),
-    offset: pt(FIELD.x + 244.0, ALTITUDE - 1.0),
+    offset: pt(FIELD.x + 294.5, ALTITUDE - 1.0),
     way: [
         pt(FIELD.x + 46.0, BEARING - 1.0),
         pt(FIELD.x + 219.5, BEARING - 1.0),

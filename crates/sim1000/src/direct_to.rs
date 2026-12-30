@@ -2,14 +2,15 @@
 // Copyright (C) 2026 Fang Luo
 //! The window in which a waypoint is chosen to fly to direct, as far as both displays have it alike.
 //!
-//! Not here yet: an altitude and a distance before the waypoint, whose fields are empty, and the hold, whose button
-//! does nothing.
+//! Not here yet: the hold, whose button does nothing.
 
-use sim_glass::{Canvas, Point, Rect, Rgba8, Text, pt};
-use sim1000_avionics::direct_to::{Cursor, DirectWindow};
+use sim_glass::{Align, Canvas, Point, Rect, Rgba8, Text, pt};
+use sim1000_avionics::direct_to::{CrossingEntry, Cursor, DirectWindow};
 use sim1000_avionics::setup::North;
 
 use crate::colours::{BLACK, CYAN, LABEL, WHITE};
+use crate::entry::{self, LIT};
+use crate::plan_list::altitude;
 use crate::{direction, plan_window};
 
 #[cfg(test)]
@@ -29,9 +30,10 @@ pub(crate) struct Places {
     pub(crate) waypoint: plan_window::Places,
     /// The names of the lines, with their left ends.
     pub(crate) names: &'static [(Point, &'static str)],
-    /// Where the altitude, the distance before the waypoint, the bearing, the distance and the course begin.
-    pub(crate) altitude: Point,
+    /// Where the distance before the waypoint ends, so that three figures have room in the window.
     pub(crate) offset: Point,
+    /// Where the altitude, the bearing, the distance and the course begin.
+    pub(crate) altitude: Point,
     pub(crate) way: [Point; 2],
     pub(crate) course: Point,
     /// The buttons that begin to fly there, and that make a hold.
@@ -51,17 +53,7 @@ pub(crate) fn draw(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWind
     for (at, name) in places.names {
         canvas.text(*at, places.small.coloured(LABEL).left(), name);
     }
-    let (value, small) = (places.value.coloured(CYAN), places.small.coloured(CYAN));
-    for (at, figures, unit) in [
-        (places.altitude, "_____", "FT"),
-        (places.offset, "+0", "NM"),
-    ] {
-        canvas.runs(
-            at,
-            sim_glass::Align::Left,
-            &[(value, figures), (small, unit)],
-        );
-    }
+    crossing(canvas, places, window);
     let [figures, unit] = [places.value, places.small].map(|text| text.coloured(WHITE));
     plan_window::way_to(canvas, places.way, [figures, unit], (window.way, north));
     course(canvas, places, window, north);
@@ -69,6 +61,75 @@ pub(crate) fn draw(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWind
     let is_here = window.cursor == Cursor::Activate;
     button(canvas, activate, places.button, ("Activate?", is_here));
     button(canvas, hold, places.button, ("Hold?", false));
+}
+
+/// Draws the altitude at the waypoint and the distance before it. What is entered there looks as it does in the list
+/// of a plan, and a field without an entry is dark on cyan under the cursor, which is assumed.
+fn crossing(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWindow) {
+    let letters = [places.value, places.small];
+    let crossing = &window.crossing;
+    let is_dark = window.is_dark;
+    let is_at = |cursor| window.cursor == cursor && !is_dark;
+    let at = places.altitude;
+    if let Some(CrossingEntry::Altitude(entry)) = &crossing.entry {
+        let end = pt(at.x + altitude::wide(canvas, letters, entry), at.y);
+        altitude::entered(canvas, end, letters, entry, is_dark);
+    } else {
+        let none = || (altitude::ROOM.to_owned(), "FT");
+        let (figures, unit) = crossing.altitude.map_or_else(none, altitude::written);
+        whole(
+            canvas,
+            at,
+            letters,
+            (&figures, unit),
+            is_at(Cursor::Altitude),
+        );
+    }
+    let end = pt(
+        places.offset.x - canvas.width(places.small, "NM"),
+        places.offset.y,
+    );
+    if let Some(CrossingEntry::Before(figures)) = &crossing.entry {
+        let mut figures = entry::letters(figures, is_dark);
+        figures.insert(0, ('-', false));
+        entry::draw_letters(canvas, [end.x, end.y], (places.value, LIT), figures);
+        entry::beside(
+            canvas,
+            end,
+            [places.value, places.small.coloured(CYAN)],
+            "NM",
+        );
+    } else {
+        let figures = match crossing.before_nm {
+            0 => "+0".to_owned(),
+            nm => format!("-{nm}"),
+        };
+        let left = pt(end.x - canvas.width(places.value, &figures), end.y);
+        whole(
+            canvas,
+            left,
+            letters,
+            (&figures, "NM"),
+            is_at(Cursor::Before),
+        );
+    }
+}
+
+/// Draws figures and their unit from `left` on, dark on cyan where they are lit.
+fn whole(
+    canvas: &mut Canvas<'_>,
+    left: Point,
+    letters: [Text; 2],
+    (figures, unit): (&str, &str),
+    is_lit: bool,
+) {
+    let [value, small] = letters;
+    if is_lit {
+        let wide = canvas.width(value, figures) + canvas.width(small, unit);
+        canvas.fill(Rect::new(left.x, left.y - LIT / 2.0, wide, LIT), CYAN);
+    }
+    let [value, small] = letters.map(|text| text.coloured(if is_lit { BLACK } else { CYAN }));
+    canvas.runs(left, Align::Left, &[(value, figures), (small, unit)]);
 }
 
 /// Draws the course: the figures that are entered, with the cursor on one of them, or else those of the way
@@ -99,7 +160,7 @@ fn course(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWindow, north
     }
     let [value, small] = [places.value, places.small].map(|text| text.coloured(CYAN));
     let runs = [(value, "\u{b0}"), (small, direction::letter(north))];
-    canvas.runs(left, sim_glass::Align::Left, &runs);
+    canvas.runs(left, Align::Left, &runs);
 }
 
 /// Draws a button, whose word is dark on cyan under the cursor.

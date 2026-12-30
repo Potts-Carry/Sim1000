@@ -30,7 +30,7 @@ use crate::instruments::Sea;
 use crate::system_messages::Bar;
 use crate::voices::Saying;
 pub use altitudes::PointAltitude;
-pub(crate) use altitudes::is_open;
+pub(crate) use altitudes::{is_open, leads_down};
 pub use by_hand::ProfileField;
 use numbers::Numbers;
 pub use numbers::VerticalNumbersError;
@@ -100,6 +100,10 @@ pub(crate) struct VerticalNavigation {
     way: Option<Way>,
     /// Whether it can be followed.
     found: Result<Way, Without>,
+    /// To what the crew goes down at once, and how low that was then.
+    begun: Option<(LegId, CrossingAltitude)>,
+    /// How many direct courses the plan had had in the last step.
+    directs: u32,
     /// The leg to the end of which the path leads that the crew sees, or saw before there was none to follow.
     shows: Option<LegId>,
     /// The voice has not said yet that the descent begins soon.
@@ -116,6 +120,8 @@ impl Default for VerticalNavigation {
             path: None,
             way: None,
             found: Err(Without::Path(NoDescent::NoCrossing)),
+            begun: None,
+            directs: 0,
             shows: None,
             is_due: false,
             speaks: false,
@@ -144,10 +150,11 @@ fn designated_ft(plan: &Plan<LEGS>, leg: &PlanLeg, sea: Sea) -> Option<f64> {
     }
 }
 
-/// The leg with this number: of the plan, or the one outside it that is flown direct to.
+/// The leg with this number: the one that is flown, as a direct course to it can have an altitude of its own, or
+/// another one of the plan.
 fn leg_of(navigation: &Navigation, id: LegId) -> Option<&PlanLeg> {
-    let direct = navigation.active().map(|active| active.leg());
-    let mut legs = navigation.plan().legs().iter().chain(direct);
+    let flown = navigation.active().map(|active| active.leg());
+    let mut legs = flown.into_iter().chain(navigation.plan().legs());
     legs.find(|leg| leg.id() == id)
 }
 
@@ -220,10 +227,18 @@ impl VerticalNavigation {
     }
 
     /// What keeps the crew from being led down to an altitude that is ahead, where the crew is told of that.
-    pub(crate) const fn bar(&self) -> Option<Bar> {
+    ///
+    /// Where the aircraft flies is a reason only while the path would be shown: requirement VNV-111.
+    pub(crate) fn bar(&self) -> Option<Bar> {
+        let would_be_shown = || {
+            let path = self.path.zip(self.way);
+            path.is_some_and(|((numbers, _), way)| {
+                self.is_near(&numbers, &way) && !is_too_low(&numbers, &way)
+            })
+        };
         match self.found {
-            Err(Without::BesideCourse) => Some(Bar::BesideCourse),
-            Err(Without::OffTrack) => Some(Bar::OffTrack),
+            Err(Without::BesideCourse) if would_be_shown() => Some(Bar::BesideCourse),
+            Err(Without::OffTrack) if would_be_shown() => Some(Bar::OffTrack),
             Err(Without::Path(NoDescent::Gap(_))) => Some(Bar::Leg),
             _ => None,
         }
@@ -255,7 +270,18 @@ impl VerticalNavigation {
         if self.is_cancelled {
             return Ok(());
         }
+        if !self.goes_on(plan) {
+            path.forget();
+        }
         let way = find(&mut path, plan, aircraft, self.sea);
+        let leads_elsewhere = way
+            .ok()
+            .and_then(|way| way.descent)
+            .is_some_and(|descent| !descent.is_direct);
+        if leads_elsewhere && self.begun.take().is_some() {
+            // The altitude is behind or out of reach, and the path to it does not come back with another one there.
+            path.forget();
+        }
         self.way = way.ok();
         self.found = way.and_then(|way| follow(&numbers, plan, way, is_in_reversion));
         self.path = Some((numbers, path));
@@ -269,6 +295,19 @@ impl VerticalNavigation {
         self.speaks = self.is_due && is_heard;
         self.is_due &= !is_heard;
         Ok(())
+    }
+
+    /// Whether what the crew has chosen for the path still counts. A direct course has its way down by the usual angle,
+    /// and a descent that has begun at once was one to the altitude of then: requirement VNV-110.
+    fn goes_on(&mut self, plan: &FlightPlan) -> bool {
+        let navigation = plan.navigation();
+        let is_as_it_was = self.begun.is_none_or(|(leg, altitude)| {
+            let leg = leg_of(navigation, leg);
+            leg.and_then(|leg| designated(navigation.plan(), leg)) == Some(altitude)
+        });
+        let is_same_course = self.directs == plan.directs();
+        self.directs = plan.directs();
+        is_as_it_was && is_same_course
     }
 
     /// Whether the crew sees this path: from a minute before it begins, and until it lies well ahead again.
@@ -333,11 +372,16 @@ fn follow(
     if off_deg > numbers.off_deg {
         return Err(Without::OffTrack);
     }
-    let is_too_low = |descent: Descent| descent.above_crossing_ft < -numbers.below_ft;
-    if way.descent.is_some_and(is_too_low) {
+    if is_too_low(numbers, &way) {
         return Err(Without::TooLow);
     }
     Ok(way)
+}
+
+/// Whether the aircraft is so far below the target that nothing leads down to it.
+fn is_too_low(numbers: &Numbers, way: &Way) -> bool {
+    way.descent
+        .is_some_and(|descent| descent.above_crossing_ft < -numbers.below_ft)
 }
 
 impl Counted {

@@ -14,7 +14,7 @@ use crate::colours::{BLACK, CYAN, PENCIL, PENCIL_RING, WHITE};
 use crate::entry::{self, LIT};
 
 /// What stands for an altitude that is not there.
-const ROOM: &str = "_____";
+pub(crate) const ROOM: &str = "_____";
 
 /// A line above or below the letters: how far from their middle, how thick it is, and how far it goes beyond their end.
 const LIMIT: [f32; 3] = [12.3, 1.5, 1.7];
@@ -36,7 +36,8 @@ const PARTS: [(f32, f32, Rgba8); 4] = [
 /// The figures of an altitude with the letters before them, and its unit.
 pub(crate) fn written(altitude: CrossingAltitude) -> (String, &'static str) {
     match altitude {
-        CrossingAltitude::Feet(ft) => (format!("{ft:.0}"), "FT"),
+        // Nought added takes the sign from a nought that was a little below the sea.
+        CrossingAltitude::Feet(ft) => (format!("{:.0}", ft.round() + 0.0), "FT"),
         CrossingAltitude::Level(level) => (format!("FL{level:03}"), ""),
     }
 }
@@ -107,17 +108,17 @@ pub(super) fn draw(
 
 /// Draws what is being entered in its place. The figure, the letters or the word at the cursor are dark on cyan,
 /// unless the cursor `is_dark`. How that looks is assumed, as no figure shows it.
-pub(super) fn entered(
+pub(crate) fn entered(
     canvas: &mut Canvas<'_>,
     end: Point,
     letters: [Text; 2],
     entry: &AltitudeEntry,
     is_dark: bool,
 ) {
-    let [figure, unit] = letters;
+    let [figure, _] = letters;
     match entry {
         AltitudeEntry::Feet(figures) => {
-            let left = word(canvas, end, unit, "FT", false);
+            let left = word(canvas, end, letters, "FT", false);
             entry::draw_number(
                 canvas,
                 [left, end.y],
@@ -134,27 +135,55 @@ pub(super) fn entered(
             let number = (figures, is_elsewhere);
             let left = entry::draw_number(canvas, [end.x, end.y], (figure, LIT), number, None);
             let is_lit = *is_on_letters && !is_dark;
-            word(canvas, pt(left, end.y), figure, "FL", is_lit);
+            word(canvas, pt(left, end.y), [figure; 2], "FL", is_lit);
         }
         AltitudeEntry::From(ft, from) => {
-            let from = match from {
-                CountedFrom::Sea => "MSL",
-                CountedFrom::Field => "AGL",
-            };
-            let left = word(canvas, end, unit, from, !is_dark);
-            word(canvas, pt(left, end.y), figure, &ft.to_string(), false);
+            let left = word(canvas, end, letters, name(*from), !is_dark);
+            word(canvas, pt(left, end.y), [figure; 2], &ft.to_string(), false);
         }
     }
 }
 
+/// How wide what is being entered is in these letters.
+pub(crate) fn wide(
+    canvas: &mut Canvas<'_>,
+    [figure, unit]: [Text; 2],
+    entry: &AltitudeEntry,
+) -> f32 {
+    let (letters, word) = match entry {
+        AltitudeEntry::Feet(figures) => (entry::letters(figures, true), (unit, "FT")),
+        AltitudeEntry::Level { figures, .. } => (entry::letters(figures, true), (figure, "FL")),
+        AltitudeEntry::From(ft, from) => {
+            let figures = ft.to_string();
+            let letters = figures.chars().map(|letter| (letter, false));
+            (letters.collect(), (unit, name(*from)))
+        }
+    };
+    entry::wide(canvas, figure, &letters) + canvas.width(word.0, word.1)
+}
+
+/// The word for what the feet are counted from.
+const fn name(from: CountedFrom) -> &'static str {
+    match from {
+        CountedFrom::Sea => "MSL",
+        CountedFrom::Field => "AGL",
+    }
+}
+
 /// Writes a word that ends at `end`, dark on cyan if it is lit, and hands back where it begins.
-fn word(canvas: &mut Canvas<'_>, end: Point, style: Text, word: &str, is_lit: bool) -> f32 {
+fn word(
+    canvas: &mut Canvas<'_>,
+    end: Point,
+    [figure, style]: [Text; 2],
+    word: &str,
+    is_lit: bool,
+) -> f32 {
     let left = end.x - canvas.width(style, word);
     if is_lit {
         canvas.fill(Rect::new(left, end.y - LIT / 2.0, end.x - left, LIT), CYAN);
     }
     let ink = if is_lit { BLACK } else { CYAN };
-    canvas.text(end, style.right().coloured(ink), word);
+    entry::beside(canvas, pt(left, end.y), [figure, style.coloured(ink)], word);
     left
 }
 

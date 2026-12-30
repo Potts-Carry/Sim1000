@@ -25,9 +25,12 @@ impl PlanWork {
             let navigation = around.plan.navigation();
             let spot = self.spot(navigation);
             let option = |label| PlanOption::of(label, navigation, spot);
-            if let Some(option) = menu.chosen().and_then(option) {
+            let chosen = menu.chosen();
+            if let Some(option) = chosen.and_then(option) {
                 self.menu = None;
                 self.ask(option);
+            } else if chosen.is_some_and(|label| self.begin_along(label, navigation)) {
+                self.menu = None;
             }
             return;
         }
@@ -78,6 +81,7 @@ impl PlanWork {
             }
             Step::Remove(id, _, true) => self.remove(id, around),
             Step::Altitude(id, step) => self.enter_altitude(id, step, around),
+            Step::Along(entry) => self.enter_along(entry, around),
             Step::Chosen(option, true) => self.go_by(option, around),
             Step::Down(id, _, true) => self.goes_down = Some(id),
             Step::Make(..) | Step::Remove(..) | Step::Chosen(..) | Step::Down(..) => {}

@@ -33,6 +33,7 @@ fn step(end: LegEnd, role: FixRole, course: i16, nm: f64) -> Option<SequenceLine
             end,
             is_heading: course < 0,
             role,
+            along_nm: None,
         },
         course: (course != 0).then_some(course.unsigned_abs()),
         distance_nm: (nm > 0.0).then_some(nm),

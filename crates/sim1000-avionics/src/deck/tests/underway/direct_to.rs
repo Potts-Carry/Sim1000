@@ -21,6 +21,9 @@ mod worked;
 
 pub(super) const BOTH: [Display; 2] = Display::ALL;
 
+/// From the identifier past the facility, the city, the altitude and the distance before the waypoint.
+const TO_COURSE: Act = Act::LargeFms(5);
+
 /// How far the magnetic north of these tests lies to the east.
 const EAST_DEG: f64 = 10.0;
 
@@ -93,7 +96,7 @@ impl Crew {
         }
     }
 
-    fn window(&self) -> Option<DirectWindow> {
+    pub(super) fn window(&self) -> Option<DirectWindow> {
         self.on(self.on)
     }
 
@@ -117,7 +120,7 @@ impl Crew {
     }
 
     /// So many clicks of the small ring to each letter from the blank, one after the other.
-    fn letters(&mut self, clicks: &[i8]) {
+    pub(super) fn letters(&mut self, clicks: &[i8]) {
         // The first click opens the entry.
         self.work(&[Act::SmallFms(1)]);
         for (place, clicks) in clicks.iter().enumerate() {
@@ -368,7 +371,7 @@ fn a_waypoint_is_found_by_its_city_too() {
 fn a_course_that_is_entered_is_flown_instead_of_the_great_circle() {
     for on in BOTH {
         let mut crew = Crew::along_the_corner(on);
-        crew.work(&[Act::DirectTo, Act::LargeFms(3)]);
+        crew.work(&[Act::DirectTo, TO_COURSE]);
         assert_eq!(crew.stands().1, Cursor::Course);
         assert_eq!(crew.window().unwrap().course, None);
         // 350 is shown. The first figure goes from 3 round to 0, the second from 5 to 8.
@@ -398,7 +401,10 @@ fn the_menu_cancels_the_direct_course() {
         crew.work(&[Act::DirectTo, Act::Menu]);
         let menu = |crew: &Crew| crew.window().unwrap().menu.unwrap();
         let options: Vec<_> = menu(&crew).options().map(|one| one.label).collect();
-        assert_eq!(options, ["Cancel Direct-To NAV"]);
+        assert_eq!(
+            options,
+            ["Clear Vertical Constraints", "Cancel Direct-To NAV"]
+        );
         assert_eq!(menu(&crew).chosen(), None);
         crew.work(&[Act::Enter]);
         assert_eq!(menu(&crew).chosen(), None);

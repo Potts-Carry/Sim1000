@@ -35,7 +35,7 @@ pub(crate) mod underway;
 
 use crate::dead_reckoning::DeadReckoning;
 pub use approach::Approach;
-pub(crate) use direct::Destination;
+pub(crate) use direct::{Destination, How};
 
 pub use held::Held;
 pub use phases::Phase;
@@ -101,6 +101,8 @@ pub(crate) struct FlightPlan {
     /// How often a hand has changed the plan. The number that the core has for it goes on with another active
     /// leg too.
     changes: u32,
+    /// How many direct courses have been begun. It begins again after the last number.
+    directs: u32,
     /// By which its courses are told from magnetic north.
     pub(crate) variation: Variation,
     /// By which it goes from leg to leg.
@@ -145,6 +147,7 @@ impl FlightPlan {
     pub(crate) const NONE: Self = Self {
         navigation: Navigation::new(RULES, UnitNumber::ONLY),
         changes: 0,
+        directs: 0,
         variation: Variation::NOWHERE,
         turns: Turns::USUAL,
         scale: None,
@@ -238,6 +241,18 @@ impl FlightPlan {
         self.changes
     }
 
+    /// How many direct courses have been begun. It begins again after the last number.
+    pub(crate) const fn directs(&self) -> u32 {
+        self.directs
+    }
+
+    /// The place where the aircraft is, or else where it is reckoned to be.
+    fn or_reckoned(&self, here: Here) -> Here {
+        Here {
+            at: here.at.or_else(|| self.reckoned().map(|(at, _)| at)),
+        }
+    }
+
     /// Does what a hand asks for, with the aircraft `here`, or where it is reckoned to be. True: that changed the
     /// plan.
     pub(crate) fn carry_out(
@@ -245,9 +260,7 @@ impl FlightPlan {
         command: &PlanCommand,
         here: Here,
     ) -> Result<bool, PlanRefusal> {
-        let here = Here {
-            at: here.at.or_else(|| self.reckoned().map(|(at, _)| at)),
-        };
+        let here = self.or_reckoned(here);
         let is_turned = matches!(command, PlanCommand::Invert);
         if is_turned && self.navigation.active_place().is_some() && self.selected().is_some() {
             // The way back begins with the leg that the aircraft is on, and not at the waypoint of the course
@@ -275,6 +288,12 @@ impl FlightPlan {
         );
         if begins_a_leg {
             self.approach.begin_anew();
+        }
+        if matches!(
+            command,
+            PlanCommand::DirectTo { .. } | PlanCommand::DirectToPoint { .. }
+        ) {
+            self.directs = self.directs.wrapping_add(1);
         }
         if is_turned || begins_a_leg || outcome.active_changed {
             self.take_up();

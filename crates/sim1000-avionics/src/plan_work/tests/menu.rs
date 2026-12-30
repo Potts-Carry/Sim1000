@@ -12,6 +12,18 @@ impl Tried {
     fn chosen(&self) -> Option<&'static str> {
         self.work.menu().and_then(|menu| menu.chosen())
     }
+
+    /// Opens the menu and confirms this option in it.
+    fn choose(&mut self, label: &str) {
+        self.open_menu();
+        let is_there = (0..18).any(|_| {
+            let is_it = self.chosen() == Some(label);
+            self.large(i8::from(!is_it));
+            is_it
+        });
+        assert!(is_there, "{label}");
+        self.enter();
+    }
 }
 
 /// [2: FPL-153] [2: FPL-154]
@@ -23,7 +35,7 @@ fn the_menu_offers_what_can_be_done_with_the_plan() {
     // What was being entered is gone.
     assert_eq!(
         (tried.window(), tried.chosen()),
-        (None, Some("Delete Flight Plan"))
+        (None, Some("Create ATK Offset Waypoint"))
     );
     let menu = tried.work.menu().unwrap();
     let options = menu.options();
@@ -32,6 +44,7 @@ fn the_menu_offers_what_can_be_done_with_the_plan() {
         .map(|option| option.label)
         .collect();
     let offered = [
+        "Create ATK Offset Waypoint",
         "Delete Flight Plan",
         "Store Flight Plan",
         "Invert Flight Plan",
@@ -39,7 +52,7 @@ fn the_menu_offers_what_can_be_done_with_the_plan() {
     assert_eq!(there, offered);
     assert_eq!(menu.options().count(), 18);
     // The knobs belong to it, and not to the list. Opened again it stays as it is.
-    tried.large(2);
+    tried.large(3);
     tried.open_menu();
     assert_eq!(
         (tried.chosen(), tried.at()),
@@ -82,9 +95,7 @@ fn the_plan_is_inverted_when_the_crew_confirms_it() {
     let question = |is_yes| Some((PlanQuestion::Chosen(PlanOption::Invert), is_yes));
     let there = ["AAAA", "ONE", "TWO", "BBBB"];
     let ask = |tried: &mut Tried| {
-        tried.open_menu();
-        tried.large(2);
-        tried.enter();
+        tried.choose("Invert Flight Plan");
         assert_eq!((tried.work.menu(), tried.asks()), (None, question(true)));
     };
     ask(&mut tried);
@@ -123,16 +134,14 @@ fn everything_goes_out_when_the_crew_confirms_it() {
     tried
         .plan
         .command_at(&PlanCommand::Activate(one), tried.here);
-    tried.open_menu();
-    tried.enter();
+    tried.choose("Delete Flight Plan");
     let question = |is_yes| Some((PlanQuestion::Chosen(PlanOption::Delete), is_yes));
     assert_eq!(tried.asks(), question(true));
     tried.large(1);
     tried.enter();
     assert_eq!((tried.names().len(), tried.asks()), (4, None));
     assert!(tried.plan.navigation().active().is_some());
-    tried.open_menu();
-    tried.enter();
+    tried.choose("Delete Flight Plan");
     tried.enter();
     assert_eq!((tried.names().len(), tried.window()), (0, None));
     assert_eq!(tried.plan.navigation().active(), None);
@@ -145,8 +154,7 @@ fn everything_goes_out_when_the_crew_confirms_it() {
 #[test]
 fn what_can_no_longer_be_done_is_said() {
     let mut tried = Tried::new();
-    tried.open_menu();
-    tried.enter();
+    tried.choose("Delete Flight Plan");
     tried.plan.command(&PlanCommand::Clear);
     tried.enter();
     assert_eq!(tried.window(), Some(PlanWindow::Fault(PlanFault::Invalid)));

@@ -49,7 +49,7 @@ impl Spot {
 }
 
 /// The leg of the plan with this number.
-fn leg(navigation: &Navigation, id: LegId) -> Option<&PlanLeg> {
+pub(super) fn leg(navigation: &Navigation, id: LegId) -> Option<&PlanLeg> {
     let mut legs = navigation.plan().legs().iter();
     legs.find(|leg| leg.id() == id)
 }

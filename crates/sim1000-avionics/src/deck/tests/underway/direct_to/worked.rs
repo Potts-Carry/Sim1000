@@ -197,7 +197,7 @@ fn north_is_a_course_with_either_figures() {
         ([3, 6, 0], Display::MultiFunction),
     ] {
         let mut crew = Crew::along_the_corner(on);
-        crew.work(&[Act::DirectTo, Act::LargeFms(3)]);
+        crew.work(&[Act::DirectTo, TO_COURSE]);
         // 350 is shown.
         let [first, second, _] = figures.map(|figure| i8::try_from(figure).unwrap());
         crew.work(&[Act::SmallFms(4), Act::SmallFms(first - 3), Act::LargeFms(1)]);

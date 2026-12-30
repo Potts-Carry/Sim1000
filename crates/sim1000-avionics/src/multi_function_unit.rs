@@ -162,7 +162,12 @@ impl MultiFunctionUnit {
         counted: &mut Counted,
         stored: Option<&mut StoredPlans>,
     ) -> Result<(), DeckError> {
+        let had_seen = !self.is_stored() && self.plan.has_seen(&counted.plan);
         let went = self.work_hand(act, given, counted, stored);
+        // A window over the page can have changed the plan, which is no news to whoever works both.
+        if had_seen && !self.is_stored() {
+            self.plan.see(&counted.plan);
+        }
         self.view_procedures(given, counted);
         went
     }
