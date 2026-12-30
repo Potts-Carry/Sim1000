@@ -14,6 +14,7 @@ use sim1000_cockpit::Folders;
 use super::*;
 use crate::sensed::tests::{AIR, LIES, fly as step_at, fly_over, run_engine, shown, transponder};
 
+mod autopilot;
 mod receivers;
 mod stack;
 mod stored_plans;

@@ -2835,6 +2835,7 @@ dependencies = [
 name = "sim1000-cockpit"
 version = "0.1.0"
 dependencies = [
+ "avionics-afcs",
  "avionics-base",
  "avionics-navfiles",
  "avionics-variation",

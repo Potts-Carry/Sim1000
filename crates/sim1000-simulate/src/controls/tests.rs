@@ -35,7 +35,7 @@ fn named() -> Vec<PanelControl> {
 const IDLE: [&str; 1] = ["stick_push"];
 
 /// Every key and knob that does something on a display or on the audio panel is offered to the cockpit, and of the
-/// others only those that the bezel has.
+/// others only those that the bezel has. Those of the yoke are the last.
 #[test]
 fn the_cockpit_has_what_does_something_and_what_is_idle_on_the_bezel() {
     let ids: Vec<String> = named().iter().map(PanelControl::id).collect();
@@ -77,6 +77,8 @@ fn the_cockpit_has_what_does_something_and_what_is_idle_on_the_bezel() {
         let id = format!("{unit}.{idle}");
         assert!(expected.insert(id), "{idle} does something");
     }
+    let yoke = ["disconnect", "trim_up", "trim_down", "go_around"];
+    expected.extend(yoke.map(|name| format!("yoke.{name}")));
     assert_eq!(found, expected);
 }
 
@@ -130,6 +132,12 @@ fn the_keyboard_finds_the_softkeys_and_what_else_it_works_on_the_flight_display(
                 expected.push((format!("{unit}.{name}"), used_as, kind));
             }
         }
+    }
+    for (name, used_as) in [
+        ("disconnect", PanelUse::Disconnect),
+        ("go_around", PanelUse::GoAround),
+    ] {
+        expected.push((format!("yoke.{name}"), used_as, PanelControlKind::Key));
     }
     assert_eq!(used, expected);
 }
@@ -340,5 +348,11 @@ fn all_controls_moved_at_once_fit_without_dropping() {
     let mut set = Set::switched_on(Rc::default()).with_controls(&told());
     set.take_hands(&vec![Some(1.0); told().len()]);
     assert!(named().len() > 64);
-    assert_eq!(set.waiting().len(), named().len() - 2 * IDLE.len());
+    // The autopilot hears those of the yoke by themselves.
+    let yoke = named()
+        .iter()
+        .filter(|it| it.id().starts_with("yoke."))
+        .count();
+    assert_eq!(yoke, 4);
+    assert_eq!(set.waiting().len(), named().len() - 2 * IDLE.len() - yoke);
 }

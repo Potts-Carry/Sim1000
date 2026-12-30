@@ -289,10 +289,10 @@ fn the_engine_and_the_tanks_are_on_the_strip() {
 }
 
 #[test]
-fn a_set_steps_every_twenty_milliseconds_and_flies_nothing() {
+fn a_set_steps_every_twenty_milliseconds() {
     let mut set = Set::switched_on(Rc::default());
     assert_eq!(set.period(), TickSpan::from_ticks(TICKS_PER_SECOND / 50));
-    assert!(!set.take_autopilot());
+    assert!(!set.take_autopilot(), "before its first step");
     assert_eq!(set.units().standby, 0, "how the aircraft really moves");
 }
 

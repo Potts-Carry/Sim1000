@@ -4,6 +4,7 @@
 
 use std::rc::Rc;
 
+use avionics_simulate::OnYoke;
 use sim_avionics_bay::{AvionicsMaker, InstalledAvionics, PanelControl, PanelLamp, PowerOn, Tail};
 
 use sim1000_cockpit::{Database, checklists_blocking};
@@ -49,7 +50,8 @@ impl AvionicsMaker for Maker {
 
     fn controls(&self, _tail: &Tail<'_>) -> Vec<PanelControl> {
         let fitted = controls::fitted();
-        fitted.iter().map(|it| it.control().clone()).collect()
+        let fitted = fitted.iter().map(|it| it.control().clone());
+        fitted.chain(OnYoke::controls()).collect()
     }
 
     fn lamps(&self, _tail: &Tail<'_>) -> Vec<PanelLamp> {

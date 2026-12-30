@@ -129,14 +129,18 @@ fn touched(list: &serde_json::Value, name: &str) -> Option<DVec3> {
     Some(DVec3::new(x, y, z))
 }
 
+/// The model of the aircraft has no audio panel yet, and none of the buttons of the yoke.
+fn is_on_a_display(id: &str) -> bool {
+    !id.starts_with(audio::AUDIO) && !id.starts_with("yoke.")
+}
+
 #[test]
 fn every_control_of_the_deck_has_a_place_and_no_place_is_without_one() {
     let bench = Bench::new();
-    // The model of the aircraft has no audio panel yet.
-    let is_on_a_display = |id: &String| !id.starts_with(audio::AUDIO);
     let names = named().iter().map(PanelControl::id).collect::<Vec<_>>();
-    let (names, missing): (Vec<_>, Vec<_>) = names.into_iter().partition(is_on_a_display);
-    assert_eq!((names.len(), missing.len()), (108, 23));
+    let (names, missing): (Vec<_>, Vec<_>) =
+        names.into_iter().partition(|name| is_on_a_display(name));
+    assert_eq!((names.len(), missing.len()), (108, 23 + 4));
     for name in &missing {
         assert!(!bench.scene.reaches(bench.id(name)), "{name} has a place");
     }
@@ -199,7 +203,7 @@ fn a_hand_finds_each_control_where_it_is() {
     let poses = bench.poses(&positions);
     let mut found = 0;
     let names = named().into_iter().map(|named| named.id());
-    for name in names.filter(|id| !id.starts_with(audio::AUDIO)) {
+    for name in names.filter(|name| is_on_a_display(name)) {
         let Some(mut at) = touched(&list, &name) else {
             continue;
         };
@@ -276,11 +280,6 @@ fn the_controls_stand_in_their_order() {
 }
 
 /// Two columns of six keys, the left one with that for the autopilot itself at the top.
-///
-/// [2: AFC-016 normal] [2: AFC-017 normal] [2: AFC-018 normal] [2: AFC-019 normal]
-/// [2: AFC-020 normal] [2: AFC-021 normal]
-/// [2: AFC-022 normal] [2: AFC-024 normal] [2: AFC-025 normal] [2: AFC-026 normal]
-/// [2: AFC-027 normal] [2: AFC-028 normal]
 #[test]
 fn the_keys_for_the_autopilot_stand_in_their_two_columns() {
     let list = serde_json::from_str(&list()).unwrap();

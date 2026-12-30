@@ -7,6 +7,7 @@
 //! cockpit. None knows which simulator it is, nor a graphics card: a program hands over what the
 //! sensors say, and a [camera](sim_glass_screen::Camera).
 
+mod autopilot;
 mod beside;
 mod checklists;
 mod database;
@@ -18,6 +19,7 @@ mod serving;
 mod stored_plans;
 mod variation;
 
+pub use autopilot::install_autopilot;
 pub use beside::{Beside, NOMINAL_V, Observation, Turn};
 pub use checklists::checklists_blocking;
 pub use database::{Database, Folders};
