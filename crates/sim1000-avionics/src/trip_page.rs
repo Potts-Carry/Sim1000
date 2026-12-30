@@ -8,6 +8,7 @@
 
 use core::time::Duration;
 
+use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
 use avionics_base::readings::{AltimeterSetting, PressureUnit};
 
@@ -113,6 +114,8 @@ pub struct TripPage {
     pub legs: Legs,
     /// The two ends of the way.
     pub ends: [End; 2],
+    /// Exact coordinates of the two ends when known, for drawing the trip mini-map.
+    pub ends_at: [Option<LatLon>; 2],
     /// What goes in.
     pub inputs: Inputs,
     /// The time of the departure in the form that the crew has chosen.

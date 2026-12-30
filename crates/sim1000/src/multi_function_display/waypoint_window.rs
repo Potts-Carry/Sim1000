@@ -7,11 +7,11 @@
 //! derived from 02177-03b#fig-5-38, which has that of the direct-to. The window with the waypoints of one name is
 //! measured in 02177-03b#fig-5-24, made as much larger as the one beside it is smaller there than in that figure.
 //! That it stands in the middle of the page is assumed.
-//!
-//! Not here yet: the map around the waypoint, whose box is empty.
 
+use avionics_base::earth::LatLon;
 use sim_glass::{Canvas, FaceId, LayerId, Point, Rect, Text, pt};
 use sim1000_avionics::dead_reckoning::Placed;
+use sim1000_avionics::map::Layers;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_work::PlanWindow;
 use sim1000_avionics::setup::Units;
@@ -22,7 +22,7 @@ use super::named_box::{self, Look};
 use crate::colours::{CYAN, LABEL, WHITE};
 use crate::entry;
 use crate::plan_window::{self, DUPLICATES, Lines, Places, TITLE};
-use crate::{place, question, submenu};
+use crate::{map, place, question, submenu};
 
 /// The window with the waypoint, and what is asked or said over the page.
 pub(super) const WINDOW: Rect = Rect::new(731.0, 58.0, 293.0, 680.0);
@@ -122,7 +122,13 @@ pub(super) fn field(window: &PlanWindow) -> Rect {
 }
 
 /// Draws the window over the page.
-pub(super) fn draw(canvas: &mut Canvas<'_>, window: &PlanWindow, units: Units) {
+pub(super) fn draw(
+    canvas: &mut Canvas<'_>,
+    window: &PlanWindow,
+    units: Units,
+    layers: &Layers,
+    ownship: Option<LatLon>,
+) {
     canvas.layer(LayerId::Annunciation);
     let (search, is_dark, found, way, lists) = match window {
         PlanWindow::Entry {
@@ -154,6 +160,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, window: &PlanWindow, units: Units) {
         named_box::draw_in(canvas, &BOX, name, NAME_X, whole);
     }
     let waypoint = found.as_ref().map(|found| &found.waypoint);
+    map::mini::draw_waypoint(canvas, MAP, waypoint, ownship, layers);
     plan_window::waypoint(canvas, &PLACES, search, is_dark, waypoint);
     let [names, figures] = WAY_X;
     for (y, name) in WAY_Y.into_iter().zip(["BRG", "DIS"]) {

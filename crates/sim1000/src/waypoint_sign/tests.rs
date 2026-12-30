@@ -68,11 +68,16 @@ fn window(waypoint: Option<Waypoint>) -> Vec<Seen> {
     right(&display).pop().unwrap()
 }
 
-/// What only the waypoint brings, beside letters.
+/// What only the waypoint brings in its ident box, beside letters and excluding the mini-map.
 fn sign(waypoint: Waypoint) -> Vec<Seen> {
     let without = window(None);
     let mut seen = window(Some(waypoint));
-    seen.retain(|one| !without.contains(one) && !matches!(one.shape, Shape::Text(..)));
+    let in_ident = |one: &Seen| match &one.shape {
+        Shape::Arc(at, _, _) | Shape::Disc(at, _) => at[1] < 200.0,
+        Shape::Line(pts, _) | Shape::Area(pts) => pts.iter().all(|pt| pt[1] < 200.0),
+        Shape::Text(..) => false,
+    };
+    seen.retain(|one| !without.contains(one) && in_ident(one));
     seen
 }
 

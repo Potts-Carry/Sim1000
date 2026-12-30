@@ -43,13 +43,13 @@ impl View {
     }
 
     /// Whether all that can be on this map is in the region of the `other`.
-    pub(super) fn is_in(&self, other: &Self) -> bool {
+    pub(in crate::map) fn is_in(&self, other: &Self) -> bool {
         let [east, north] = self.beside(other.at);
         hypot(east, north) + self.ranges(CORNERS) <= other.reach()
     }
 
     /// The same in nautical miles, on the side where a mile is the shortest on the map.
-    pub(super) fn farthest_nm(&self) -> f64 {
+    pub(in crate::map) fn farthest_nm(&self) -> f64 {
         let [south, north] = self.sides();
         let lat_deg = 0.0_f64.clamp(south, north);
         self.reach() * 60.0 * cos(lat_deg.to_radians())

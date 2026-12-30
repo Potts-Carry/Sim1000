@@ -3,8 +3,7 @@
 //! The plan stays on its leg: because the crew has stopped it and selects the course to the waypoint itself, or
 //! because it waits for the crew at a place where it never goes on by itself. One softkey does both.
 //!
-//! Not here yet: the line of the selected course on a map, and that the plan stops when the final approach fix
-//! is flown direct to at a large angle.
+//! Not here yet: that the plan stops when the final approach fix is flown direct to at a large angle.
 
 use avionics_base::command::carry_out;
 use avionics_base::earth::{LatLon, wrap_360};

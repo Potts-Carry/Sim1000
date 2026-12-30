@@ -5,19 +5,18 @@
 //!
 //! Where it stands is counted in pixels from the middle of the ring, to the right and upwards on the screen. So it stays
 //! where the crew has put it, and the map under it does too, until one of them is moved.
-//!
-//! Not here yet: airspaces, and how high the ground is under it.
 
 use core::time::Duration;
 
 use avionics_base::earth::LatLon;
+use avionics_base::navdata::NavDb;
 use avionics_base::readings::Degrees;
 use avionics_base::time::Time;
 use avionics_plan::Here;
 use libm::hypot;
 
 use super::marks::{apart, beside};
-use super::{Layers, Map, MapChoice, MapRange, Mark, Orientation, Room, ShortName, Subject};
+use super::{Layers, Map, MapChoice, MapRange, Mark, Orientation, Room, ShortName, Spot, Subject};
 use crate::dead_reckoning::Placed;
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_plan::reckoned::Whereabouts;
@@ -123,6 +122,8 @@ pub(crate) struct Pointer {
     touched: Time,
     tilt: Option<Tilt>,
     measures: Option<Start>,
+    /// Cached terrain height under the pointer for its current spot.
+    elev: Option<(Spot, Option<f64>)>,
     /// The crew has done nothing else since then.
     is_at_hand: bool,
 }
@@ -139,6 +140,7 @@ impl Pointer {
             touched: now,
             tilt: None,
             measures: None,
+            elev: None,
             is_at_hand: true,
         })
     }
@@ -322,6 +324,21 @@ impl MapChoice {
             ..self
         }
     }
+
+    /// Queries resident terrain height under the pointer when it moved to a new spot.
+    pub(crate) fn follow_elev(&mut self, database: &dyn NavDb) {
+        let range = self.range;
+        let Some(pointer) = &mut self.pointer else {
+            return;
+        };
+        let at = pointer.place(range, pointer.off);
+        let spot = Spot::of(at);
+        if pointer.elev.is_some_and(|(was, _)| was == spot) {
+            return;
+        }
+        let feet = database.terrain_ft(at).ok().flatten();
+        pointer.elev = Some((spot, feet));
+    }
 }
 
 /// The pointer as a map shows it.
@@ -343,6 +360,8 @@ pub struct Pointed {
     pub measures: bool,
     /// The place from which it does, while that is known.
     pub from: Option<LatLon>,
+    /// Ground elevation beneath the pointer in feet MSL, when known from terrain data.
+    pub elev_ft: Option<f64>,
     /// It is in the dark half of its flashing.
     pub is_dark: bool,
 }
@@ -382,6 +401,7 @@ impl Pointed {
             under: None,
             measures: pointer.measures.is_some(),
             from,
+            elev_ft: pointer.elev.and_then(|(_, ft)| ft),
             is_dark: is_dark(now),
         })
     }

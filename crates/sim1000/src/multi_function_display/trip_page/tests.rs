@@ -34,6 +34,7 @@ fn page() -> TripPage {
         plan: 0,
         legs: Legs::All,
         ends: [End::Here, end_at("KCOS")],
+        ends_at: [None; 2],
         inputs: Inputs {
             departure: clock_at(5, 5),
             ground_speed: Some(140.0),
