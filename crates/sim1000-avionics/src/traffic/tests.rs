@@ -298,7 +298,7 @@ fn standby_and_test_modes_behave_and_expire() {
     assert!(!sys.press("Unknown", t0, &mut prefs));
 }
 
-/// [2: TFC-014] [2: TFC-016] [2: TFC-140] [2: TFC-141] [2: TFC-142] [2: TFC-143]
+/// [2: TFC-014] [2: TFC-016] [2: TFC-140] [2: TFC-141] [2: TFC-142] [2: TFC-143] [2: ANN-051]
 #[test]
 fn deck_wires_traffic_page_softkeys_and_voice_calls() {
     let mut deck = Deck::default();
