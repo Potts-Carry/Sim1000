@@ -18,12 +18,22 @@ pub const LISTS: usize = 64;
 /// So many items fit, in all lists together.
 pub const ITEMS: usize = 512;
 
+/// So many letters the name of a group or of a list has at most.
+pub const TITLE: usize = 32;
+/// So many has what an item is about. With its response it fits on a line.
+pub const WHAT: usize = 40;
+/// So many has the response.
+pub const RESPONSE: usize = 26;
+/// So many bytes there are for each letter. Latin, Greek and Cyrillic ones hardly ever need more, and a page with
+/// room for every script would make the deck larger for lists that hardly anybody has.
+const BYTES: usize = 2;
+
 /// The name of a group or of a list.
-pub type Title = Name<32>;
-/// What an item is about. With its [`Response`] it fits on a line.
-pub type What = Name<40>;
+pub type Title = Name<{ TITLE * BYTES }>;
+/// What an item is about.
+pub type What = Name<{ WHAT * BYTES }>;
 /// What is to be done with that, or how it has to be.
-pub type Response = Name<26>;
+pub type Response = Name<{ RESPONSE * BYTES }>;
 
 /// Some lists that belong together.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,6 +101,12 @@ pub enum Wrong {
     #[error("there is room for {most} letters")]
     TooLong {
         /// So many fit.
+        most: usize,
+    },
+    /// Few enough letters, but of a script that needs more bytes for each than there are.
+    #[error("these letters need more than the {most} bytes that there are for them")]
+    TooWide {
+        /// So many bytes fit.
         most: usize,
     },
     /// Letters that nobody can see.

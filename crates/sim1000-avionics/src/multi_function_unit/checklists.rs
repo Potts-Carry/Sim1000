@@ -91,7 +91,7 @@ impl MultiFunctionUnit {
     ) -> Result<bool, DeckError> {
         let is_open = self.is_checklists() && key.page.is_some();
         match key.label {
-            EXIT if is_open => self.leave_checklists(now)?,
+            EXIT if is_open => self.go_back(self.before_checklists, now)?,
             label if is_open && self.checklists.state(label).is_some() => {
                 self.shown.menu = None;
                 self.turned = None;
@@ -115,20 +115,6 @@ impl MultiFunctionUnit {
         self.go_to_first(Group::Checklists, now)?;
         self.checklists.take_cursor();
         self.look_up(all);
-        Ok(())
-    }
-
-    /// Goes back to the page from which the crew came. The navigation map stands in for one that is not known.
-    fn leave_checklists(&mut self, now: Time) -> Result<(), DeckError> {
-        let before = match self.before_checklists {
-            None => self.first(Group::Map)?,
-            before => before,
-        };
-        // The key of the flight plan goes on to lead to where it led before.
-        let before_plan = self.before_plan;
-        self.close_questions();
-        self.open(before, now)?;
-        self.before_plan = before_plan;
         Ok(())
     }
 

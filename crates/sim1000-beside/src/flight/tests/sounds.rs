@@ -30,7 +30,7 @@ fn a_warning_in_the_flight_is_heard() {
                 &mut serving,
                 &mut kept,
                 out,
-                FlightData::default(),
+                &mut FlightData::default(),
                 pace,
             )
         });

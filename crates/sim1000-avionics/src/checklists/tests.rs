@@ -3,6 +3,7 @@
 extern crate std;
 
 use std::fmt::Write as _;
+use std::format;
 use std::string::String;
 use std::vec::Vec;
 
@@ -50,7 +51,7 @@ fn names<'a>(all: impl IntoIterator<Item = &'a Title>) -> Vec<&'a str> {
     all.into_iter().map(Name::as_str).collect()
 }
 
-/// [2: ADD-309]
+/// [2: ADD-309 normal]
 #[test]
 fn a_file_has_groups_of_lists_of_items() {
     let all = some();
@@ -91,12 +92,24 @@ fn what_comes_next_is_never_in_the_group_for_an_emergency() {
     assert_eq!(all.emergency(), None);
 }
 
+/// A blank beside the mark is easily written, and without the mark nobody would find the lists for an emergency.
+///
+/// [2: ADD-309 normal]
+#[test]
+fn blanks_around_the_mark_of_an_emergency_change_nothing() {
+    for head in ["[!E]", "[ !E]", "[! E]", " [ ! E ] "] {
+        let all = Checklists::read(&format!("[A]\n= B\nC\n{head}\n= F\nG")).unwrap();
+        assert_eq!(all.emergency(), Some(1), "{head:?}");
+        assert_eq!(all.groups()[1].name, "E", "{head:?}");
+    }
+}
+
 /// [2: ADD-309 failure]
 #[test]
 fn a_file_that_is_wrong_in_one_line_has_nothing_and_says_which() {
     use Wrong::{
         EmptyGroup, EmptyList, NoGroup, NoList, NoName, Open, SecondEmergency, ThirdPart, TooLong,
-        Unseen,
+        TooWide, Unseen,
     };
     for (text, line, wrong) in [
         ("[A]\n= B\nC | D\n[E\n= F\nG", 4, Open),
@@ -135,6 +148,17 @@ fn a_file_that_is_wrong_in_one_line_has_nothing_and_says_which() {
             "[A]\n= B\nC | 123456789 123456789 1234567",
             3,
             TooLong { most: 26 },
+        ),
+        // The letters are few enough for the last of these, and the reason is another one.
+        (
+            "[üüüüüüüü üüüüüüüü üüüüüüüü üüüüüü]\n= B\nC",
+            1,
+            TooLong { most: 32 },
+        ),
+        (
+            "[あああああああ あああああああ あああああああ]\n= B\nC",
+            1,
+            TooWide { most: 64 },
         ),
     ] {
         let expected = Err(ChecklistsError::Line { line, wrong });
@@ -177,4 +201,13 @@ fn as_much_fits_as_is_said_and_no_more() {
 123456789 123456789 123456789 123456789 | 123456789 123456789 123456";
     let all = Checklists::read(long).unwrap();
     assert_eq!(all.item(0).unwrap().response.len(), 26);
+    // As many of a script in which each needs two bytes.
+    let [name, what, response] = [TITLE, WHAT, RESPONSE].map(|most| "ü".repeat(most));
+    let text = format!("[{name}]\n= {name}\n{what} | {response}");
+    let all = Checklists::read(&text).unwrap();
+    assert_eq!(all.groups()[0].name, name.as_str());
+    assert_eq!(all.lists()[0].name, name.as_str());
+    let item = all.item(0).unwrap();
+    assert_eq!(item.what, what.as_str());
+    assert_eq!(item.response, response.as_str());
 }

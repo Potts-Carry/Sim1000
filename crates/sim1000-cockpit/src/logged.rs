@@ -2,9 +2,13 @@
 // Copyright (C) 2026 Fang Luo
 //! What is written down of the flight, for a card.
 
+use std::collections::VecDeque;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sim1000_avionics::flight_log::{Head, Logged};
+
+/// So many lines wait for a host that does not take them, which are those of a minute.
+pub(crate) const MOST_LINES: usize = 60;
 
 /// A line for the card, without its end.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,6 +38,18 @@ impl LoggedLine {
         Self {
             begins,
             line: logged.line.to_string(),
+        }
+    }
+}
+
+/// Puts this `line` behind those that wait. The first one gives way where there is no more room, and the file that was
+/// to begin with it begins with the next.
+pub(crate) fn wait(lines: &mut VecDeque<LoggedLine>, line: LoggedLine) {
+    lines.push_back(line);
+    while lines.len() > MOST_LINES {
+        let begins = lines.pop_front().and_then(|gone| gone.begins);
+        if let Some(first) = lines.front_mut() {
+            first.begins = first.begins.take().or(begins);
         }
     }
 }

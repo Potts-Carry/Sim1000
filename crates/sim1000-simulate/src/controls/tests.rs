@@ -10,6 +10,8 @@ use cockpit_link::{Hand, Movement};
 use sim_avionics_bay::{
     AvionicsMaker, Ground, InstalledAvionics, PanelControl, PanelControlKind, PowerOn, Signal, Tail,
 };
+use sim1000_avionics::autopilot::AutopilotKey;
+use sim1000_avionics::controls::{Move, Needs, controls};
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
 
@@ -229,6 +231,59 @@ fn a_softkey_belongs_to_its_own_display() {
         set.take_hands(&values);
         let act = Act::Softkey(8);
         assert_eq!(set.waiting(), [sim1000_avionics::deck::Hand { on, act }]);
+    }
+}
+
+/// The keys for the autopilot by the names that they have in the table of the bezel, in the order of their numbers
+/// there: from the left column down to the right one.
+pub(super) const AUTOPILOT: [(&str, AutopilotKey); 12] = [
+    ("AP key", AutopilotKey::Autopilot),
+    ("HDG key", AutopilotKey::Heading),
+    ("NAV key", AutopilotKey::Navigation),
+    ("APR key", AutopilotKey::Approach),
+    ("VS key", AutopilotKey::VerticalSpeed),
+    ("FLC key", AutopilotKey::LevelChange),
+    ("FD key", AutopilotKey::Director),
+    ("ALT key", AutopilotKey::Altitude),
+    ("VNV key", AutopilotKey::VerticalNavigation),
+    ("BC key", AutopilotKey::BackCourse),
+    ("NOSE UP key", AutopilotKey::NoseUp),
+    ("NOSE DN key", AutopilotKey::NoseDown),
+];
+
+/// The control on this display that a person calls by this name.
+pub(super) fn called(unit: &str, name: &str) -> String {
+    let named = named().into_iter();
+    let ids = named.filter(|it| it.label == name).map(|it| it.id());
+    let mut ids = ids.filter(|id| id.starts_with(unit));
+    let id = ids.next().unwrap();
+    assert_eq!(ids.next(), None, "{name}");
+    id
+}
+
+/// What the crew reads on the key is what the deck hears.
+#[test]
+fn each_key_for_the_autopilot_does_what_is_written_on_it() {
+    let table = controls().unwrap().map(Result::unwrap);
+    let keys = table.filter(|it| it.needs != Needs::Nothing && it.how == Move::Press);
+    let names: Vec<&str> = keys.map(|it| it.name).collect();
+    assert_eq!(names, AUTOPILOT.map(|(name, _)| name));
+    for (unit, on) in [
+        (FLIGHT, Display::Flight),
+        (MULTI_FUNCTION, Display::MultiFunction),
+    ] {
+        for (name, key) in AUTOPILOT {
+            let mut set = Set::switched_on(Rc::default()).with_controls(&told());
+            let id = called(unit, name);
+            let values: Vec<Option<f64>> = [Some(28.0)]
+                .into_iter()
+                .chain(named().iter().map(|it| Some(f64::from(it.id() == id))))
+                .collect();
+            set.take_hands(&values);
+            let act = Act::Autopilot(key);
+            let hand = sim1000_avionics::deck::Hand { on, act };
+            assert_eq!(set.waiting(), [hand], "{unit}: {name}");
+        }
     }
 }
 

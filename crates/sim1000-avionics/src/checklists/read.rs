@@ -4,7 +4,10 @@
 
 use avionics_base::memory::{List, Name};
 
-use super::{Checklist, Checklists, ChecklistsError, GROUPS, Group, ITEMS, Item, LISTS, Wrong};
+use super::{
+    Checklist, Checklists, ChecklistsError, GROUPS, Group, ITEMS, Item, LISTS, RESPONSE, TITLE,
+    WHAT, Wrong,
+};
 
 /// Where the second part of an item begins.
 const PARTS: char = '|';
@@ -84,12 +87,13 @@ impl Reading {
     }
 
     fn begin_group(&mut self, name: &str) -> Result<(), Wrong> {
+        let name = name.trim();
         let marked = name.strip_prefix('!');
         if marked.is_some() && self.all.emergency().is_some() {
             return Err(Wrong::SecondEmergency);
         }
         let group = Group {
-            name: named(marked.unwrap_or(name))?,
+            name: named(marked.unwrap_or(name), TITLE)?,
             is_emergency: marked.is_some(),
             begins: self.all.lists.len(),
         };
@@ -102,7 +106,7 @@ impl Reading {
             return Err(Wrong::NoGroup);
         }
         let list = Checklist {
-            name: named(name)?,
+            name: named(name, TITLE)?,
             begins: self.all.items.len(),
         };
         let pushed = self.all.lists.push(list);
@@ -119,28 +123,32 @@ impl Reading {
             return Err(Wrong::ThirdPart);
         }
         let item = Item {
-            what: named(what)?,
-            response: written(response)?,
+            what: named(what, WHAT)?,
+            response: written(response, RESPONSE)?,
         };
         let pushed = self.all.items.push(item);
         pushed.map_err(|_| Wrong::TooMany { most: ITEMS })
     }
 }
 
-/// A name, which is not empty.
-fn named<const N: usize>(words: &str) -> Result<Name<N>, Wrong> {
-    let name = written(words)?;
+/// A name of at most so many letters, which is not empty.
+fn named<const N: usize>(words: &str, most: usize) -> Result<Name<N>, Wrong> {
+    let name = written(words, most)?;
     if name.as_str().is_empty() {
         return Err(Wrong::NoName);
     }
     Ok(name)
 }
 
-/// Words that all can be seen.
-fn written<const N: usize>(words: &str) -> Result<Name<N>, Wrong> {
+/// Words of at most so many letters, which all can be seen.
+fn written<const N: usize>(words: &str, most: usize) -> Result<Name<N>, Wrong> {
     let words = words.trim();
     if words.contains(char::is_control) {
         return Err(Wrong::Unseen);
     }
-    Name::new(words).map_err(|_| Wrong::TooLong { most: N })
+    if words.chars().count() > most {
+        return Err(Wrong::TooLong { most });
+    }
+    // Few enough, but some scripts need three or four bytes for each.
+    Name::new(words).map_err(|_| Wrong::TooWide { most: N })
 }

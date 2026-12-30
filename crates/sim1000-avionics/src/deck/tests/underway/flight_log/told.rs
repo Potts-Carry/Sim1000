@@ -22,6 +22,8 @@ pub(super) struct Told {
     /// How far the beams of the localizer and of the glideslope lie to the right and above, and whether the receiver
     /// measures no further.
     pub(super) beams: ([f64; 2], bool),
+    /// Whether the receiver hears a glideslope beside the localizer.
+    pub(super) hears_slope: bool,
 }
 
 /// 1:02:03 in universal time, on the last day of June 2021.
@@ -36,6 +38,7 @@ impl Told {
             is_corrected: true,
             utc: day(),
             beams: ([0.25, -0.5], false),
+            hears_slope: true,
         }
     }
 
@@ -61,7 +64,7 @@ impl Told {
             heard: Reading::told(Heard::Localizer),
             inbound: like(270.0),
             beam: beam(right),
-            hears_slope: Reading::told(true),
+            hears_slope: Reading::told(self.hears_slope),
             slope: beam(above),
             ..NavSignal::default()
         }

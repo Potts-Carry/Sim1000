@@ -146,7 +146,7 @@ fn asked_by(says: &'static [u8], pulled: Option<u32>, last: u32) -> Option<Asked
         &mut serving,
         &mut kept,
         cabin,
-        FlightData::default(),
+        &mut FlightData::default(),
         Pace::new(PICTURE),
     )
     .unwrap();

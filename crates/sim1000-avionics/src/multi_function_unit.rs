@@ -333,6 +333,7 @@ impl MultiFunctionUnit {
     /// Forgets that a key is held.
     pub(crate) const fn let_go(&mut self) {
         self.clear_held = None;
+        self.checklists.let_go();
     }
 
     /// Shows the navigation map when the key that takes back was held for long enough.
@@ -341,27 +342,32 @@ impl MultiFunctionUnit {
         if since.is_none_or(|since| since < HELD) {
             return Ok(());
         }
+        self.checklists.give_back();
         self.let_go();
         self.go_to_first(Group::Map, now)
     }
 
-    /// Shows the first page of a group, over which no menu and no window stays open.
+    /// Shows the first page of a group.
     fn go_to_first(&mut self, group: Group, now: Time) -> Result<(), DeckError> {
+        self.go_to(self.first(group)?, now)
+    }
+
+    /// Shows a page, over which no menu and no window stays open.
+    fn go_to(&mut self, page: Option<Title<'static>>, now: Time) -> Result<(), DeckError> {
         self.shown.menu = None;
         self.turned = None;
         self.shown.load = None;
         self.key.close();
-        self.open(self.first(group)?, now)
+        self.open(page, now)
     }
 
     /// Presses the key of the flight plan: its first page comes, and on a page of its group the one from
-    /// which the crew came. The navigation map stands in for one that is not known, which is assumed.
+    /// which the crew came.
     fn turn_plan(&mut self, now: Time) -> Result<(), DeckError> {
         if self.shown.group != Group::FlightPlan {
             return self.go_to_first(Group::FlightPlan, now);
         }
-        self.go_to_first(Group::Map, now)?;
-        self.open(self.before_plan, now)
+        self.go_back(self.before_plan, now)
     }
 
     /// Shows the flight plan of the deck, or what the database has on a waypoint, if a page for that is open.

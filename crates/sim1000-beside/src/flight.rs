@@ -175,12 +175,14 @@ fn fly_in_blocking<S: Simulator, C: Camera>(
         speaker,
         panels,
     };
-    let card = FlightData::in_blocking(arguments.flight_log);
-    let ended = go_on_blocking(simulator, &mut serving, &mut kept, cabin, card, pace);
+    let mut card = FlightData::in_blocking(arguments.flight_log);
+    let ended = go_on_blocking(simulator, &mut serving, &mut kept, cabin, &mut card, pace);
     kept.hours
         .keep_blocking(serving.beside().engine_in_service());
     kept.setup.keep_blocking(serving.beside().setup());
     kept.waypoints.keep_blocking();
+    // Last, since a card that hangs is waited for.
+    drop(card);
     ended
 }
 
@@ -212,7 +214,7 @@ fn go_on_blocking<S: Simulator, C: Camera>(
     serving: &mut Serving<S::Seen, C>,
     kept: &mut Kept,
     mut cabin: Cabin<'_>,
-    mut card: FlightData,
+    card: &mut FlightData,
     mut pace: Pace,
 ) -> Result<(), FlightError> {
     let pane = cabin.pane;
@@ -233,7 +235,7 @@ fn go_on_blocking<S: Simulator, C: Camera>(
         }
         serving.beside().put_card(card.is_there());
         serving.go_on(|pacer, events| simulator.turn(&heard, pacer, events))?;
-        card.write_blocking(serving.beside().logged());
+        card.write(serving.beside().logged());
         let beside = serving.beside();
         kept.hours.go_on_blocking(beside.engine_in_service());
         kept.setup.go_on_blocking(Instant::now(), beside.setup());
