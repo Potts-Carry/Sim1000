@@ -241,7 +241,8 @@ fn an_approach_that_begins_with_vectors_changes_the_source_at_once() {
     }
 }
 
-/// Vectors to the final course change it wherever the aircraft is, as soon as a radio has taken the frequency.
+/// Vectors to the final course change it wherever the aircraft is, as soon as a radio has taken the frequency. The
+/// course that the crew has selected stays.
 ///
 /// [2: PFD-299]
 #[test]
@@ -255,9 +256,15 @@ fn vectors_to_the_final_course_change_the_source_at_once() {
     assert_eq!(crew.flight.goal(), "FINAL");
     assert_ne!(crew.tunes(), [NOTHING; 2]);
     assert_eq!(crew.source(), Source::Satellites);
+    let selected = [(1, 77), (2, 210)];
+    crew.work(&selected.map(|(nav, degrees)| Act::SelectCourse { nav, degrees }));
+    // Without a measured place, too.
+    crew.flight.at = None;
     crew.flight.says.nav = TO_IT.map(Some);
     crew.work(&[]);
     assert_eq!(crew.source(), FIRST);
+    let courses = &crew.flight.deck.counted.instruments.courses;
+    assert_eq!(courses.selected(), [77, 210]);
     crew.navigates_by(2, TO_IT);
     crew.waits();
     assert_eq!(crew.source(), Source::Satellites);
