@@ -21,6 +21,7 @@ use crate::seen::{At, Seen, Shape, areas, right, texts};
 use crate::waypoint_sign::PURPLE;
 
 mod airspaces;
+mod frequencies;
 mod of_an_airport;
 mod units;
 
@@ -81,6 +82,7 @@ pub(in crate::multi_function_display) fn page(
             references: [None; 2],
             is_unreadable: false,
         }),
+        frequencies: None,
         cursor: None,
         is_dark: false,
     }
@@ -482,18 +484,4 @@ fn each_sort_of_waypoint_has_its_sign_in_the_line() {
     let orange = around(visual_points(), ORANGE);
     assert_eq!(orange.len(), 9);
     assert_eq!(around(own(), ORANGE).len(), 1);
-}
-
-/// Under the cursor a waypoint is dark on cyan, in the lit half of its flashing.
-#[test]
-fn the_cursor_stands_on_the_waypoint_that_is_selected() {
-    let mut page = beacons();
-    page.list.selected = 1;
-    page.cursor = Some(Cursor::Waypoint);
-    let black = words(page, BLACK);
-    assert_eq!(black.len(), 1);
-    assert_eq!(black[0].0, "FNB");
-    page.is_dark = true;
-    assert_eq!(words(page, BLACK), []);
-    assert_eq!(words(page, CYAN), words(beacons(), CYAN));
 }

@@ -31,6 +31,9 @@ WPT-113 CNS-068 CNS-085	NRST	Nearest Airports	Load Approach
 WPT-113 CNS-068 CNS-085	NRST	Nearest Airports	Charts
 WPT-083 WPT-113 CNS-085	NRST	Nearest VOR	Select VOR Window
 WPT-113 CNS-085	NRST	Nearest VOR	Select Frequency Window
+CNS-068 CNS-085	NRST	Nearest Frequencies	Select ARTCC Window
+CNS-068 CNS-085	NRST	Nearest Frequencies	Select FSS Window
+CNS-068 CNS-085	NRST	Nearest Frequencies	Select WX Window
 ASP-027 ASP-021 CNS-085	NRST	Nearest Airspaces	Select Alerts Window
 ASP-027 CNS-085	NRST	Nearest Airspaces	Select Frequency Window
 TRP-033	Aux	Trip Planning	Auto Mode
