@@ -29,7 +29,7 @@ fn in_view(number: u8, toward: [f64; 2], signal: f64, reception: Reception) -> O
     })
 }
 
-fn page() -> GpsPage {
+pub(super) fn page() -> GpsPage {
     GpsPage {
         receiver: 1,
         satellites: [None; MOST],
@@ -40,6 +40,7 @@ fn page() -> GpsPage {
         status: Status::Inactive,
         services: Services::default(),
         cursor: None,
+        prediction: None,
         is_dark: false,
         format: TimeFormat::Utc,
         units: Units::default(),
@@ -47,7 +48,7 @@ fn page() -> GpsPage {
 }
 
 /// What the page shows. It lies over the edges of the display.
-fn told(page: GpsPage) -> Vec<Seen> {
+pub(super) fn told(page: GpsPage) -> Vec<Seen> {
     let scenes = right(&MultiFunctionDisplay {
         receivers: Some(page),
         ..MultiFunctionDisplay::default()
@@ -57,7 +58,7 @@ fn told(page: GpsPage) -> Vec<Seen> {
 }
 
 /// The words on the line at `y` of a box, from the left.
-fn line(seen: &[Seen], whole: Rect, y: f32) -> String {
+pub(super) fn line(seen: &[Seen], whole: Rect, y: f32) -> String {
     let mut all: Vec<_> = [WHITE, LABEL, CYAN, BLACK]
         .into_iter()
         .flat_map(|colour| texts(seen, colour))

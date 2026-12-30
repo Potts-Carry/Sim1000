@@ -15,6 +15,7 @@ path = "src/main.rs"
 [dependencies]
 avionics-base = { workspace = true }
 avionics-memory = { workspace = true }
+avionics-simulate = { workspace = true }
 avionics-xplane = { workspace = true }
 cockpit-link = { workspace = true }
 cockpit-screen = { workspace = true }

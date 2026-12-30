@@ -2805,6 +2805,7 @@ version = "0.1.0"
 dependencies = [
  "avionics-base",
  "avionics-memory",
+ "avionics-simulate",
  "avionics-xplane",
  "cockpit-link",
  "cockpit-screen",

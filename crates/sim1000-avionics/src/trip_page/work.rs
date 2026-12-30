@@ -4,8 +4,6 @@
 //!
 //! What it has chosen and entered stays while the display has power, also when another page is open. Basis: assumed.
 
-use avionics_base::earth::LatLon;
-use avionics_base::memory::Ident;
 use avionics_base::navdata::NavPoint;
 use avionics_base::readings::UnitKind;
 use avionics_base::time::Time;
@@ -13,16 +11,14 @@ use avionics_base::time::Time;
 use super::fields::Entered;
 use super::sensed::automatic;
 use super::ways::{self, Named};
-use super::{Cursor, End, Entry, Field, Inputs, Legs, Mode, TRIP, TripPage};
+use super::{Chosen, Cursor, End, Entry, Field, Inputs, Legs, Mode, TRIP, TripPage};
 use crate::data_bar::Sources;
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_plan::{FlightPlan, Variation};
-use crate::navigation_status::Ahead;
 use crate::setup::begins_s;
 use crate::stored_plans::{StoredPlans, is_fresh};
 use crate::unit::told;
-use crate::user_page::Entry as NameEntry;
-use crate::waypoint::{Confirmed, Duplicates, Found, Index, Waypoint};
+use crate::waypoint::{Index, Naming, Settled};
 
 const AUTOMATIC_KEY: &str = "Auto";
 const MANUAL_KEY: &str = "Manual";
@@ -32,38 +28,7 @@ const AUTOMATIC_OPTION: &str = "Auto Mode";
 const MANUAL_OPTION: &str = "Manual Mode";
 const PLAN_OPTION: &str = "Flight Plan Mode";
 const WAYPOINTS_OPTION: &str = "Waypoints Mode";
-const HERE_OPTION: &str = "Set WPT to Present Position";
-
-/// An end that the crew has chosen.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-enum Chosen {
-    #[default]
-    Nothing,
-    Here,
-    Waypoint(Ident, LatLon),
-}
-
-impl Chosen {
-    const fn of(waypoint: &Waypoint) -> Self {
-        Self::Waypoint(waypoint.ident, waypoint.at)
-    }
-
-    const fn end(self) -> End {
-        match self {
-            Self::Nothing => End::Unknown,
-            Self::Here => End::Here,
-            Self::Waypoint(ident, _) => End::Waypoint(ident),
-        }
-    }
-
-    const fn at(self, here: Option<LatLon>) -> Option<LatLon> {
-        match self {
-            Self::Nothing => None,
-            Self::Here => here,
-            Self::Waypoint(_, at) => Some(at),
-        }
-    }
-}
+pub(crate) const HERE_OPTION: &str = "Set WPT to Present Position";
 
 /// What a stored plan told when it was looked at last, and how often one had been changed by then.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -89,9 +54,8 @@ pub(crate) struct Work {
     /// What the crew has entered.
     manual: Inputs,
     cursor: Option<(Field, Entry)>,
-    /// What the letters of a name have found.
-    found: Option<Found>,
-    duplicates: Option<Duplicates>,
+    /// What the letters of a name have led to.
+    naming: Naming,
     looked: Option<Looked>,
 }
 
@@ -111,7 +75,7 @@ impl Work {
 
     /// What is entered and is not confirmed goes. The cursor stays.
     pub(crate) fn drop_unconfirmed(&mut self) {
-        (self.found, self.duplicates) = (None, None);
+        self.naming = Naming::default();
         if let Some((_, entry)) = &mut self.cursor {
             *entry = Entry::Nothing;
         }
@@ -231,7 +195,7 @@ impl Work {
 
     /// Turns the large ring: to another figure or letter of what is entered, or else to another field.
     pub(crate) fn large(&mut self, clicks: i8, index: Index<'_>) {
-        if self.turn_duplicates(clicks, index) {
+        if self.naming.turn_duplicates(clicks, index) {
             return;
         }
         match &mut self.cursor {
@@ -251,7 +215,7 @@ impl Work {
         counted: &Counted,
         stored: Option<&StoredPlans>,
     ) {
-        if self.turn_duplicates(clicks, index) || clicks == 0 {
+        if self.naming.turn_duplicates(clicks, index) || clicks == 0 {
             return;
         }
         let by = self.entered(counted);
@@ -277,13 +241,11 @@ impl Work {
                 self.legs = if to == 0 { Legs::All } else { Legs::Leg(to) };
             }
             Field::From | Field::To => {
-                let mut name = match *entry {
-                    Entry::Name(name) => name,
-                    Entry::Nothing | Entry::Number(_) => NameEntry::of(None),
+                let name = match *entry {
+                    Entry::Name(name) => Some(name),
+                    Entry::Nothing | Entry::Number(_) => None,
                 };
-                name.turn(clicks);
-                self.found = index.follow(&mut name);
-                *entry = Entry::Name(name);
+                *entry = Entry::Name(self.naming.turn(name, clicks, index));
             }
             _ => {
                 let begun = match *entry {
@@ -298,29 +260,19 @@ impl Work {
         }
     }
 
-    /// Highlights another one of several waypoints with the same name. False: none are shown.
-    fn turn_duplicates(&mut self, clicks: i8, index: Index<'_>) -> bool {
-        let Some(all) = &mut self.duplicates else {
-            return false;
-        };
-        if let Some(now) = index.turned(all, clicks) {
-            *all = now;
-        }
-        true
-    }
-
     /// Confirms what is entered at the cursor, which goes on to the next field. What cannot be stays there to be
     /// corrected.
     pub(crate) fn enter(&mut self, index: Index<'_>, counted: &Counted) {
-        if let Some(all) = self.duplicates.take() {
-            self.confirm(index.confirm_of(&all));
+        if let Some(settled) = self.naming.enter_duplicates(index) {
+            self.settle(settled);
             return;
         }
         match self.cursor {
             None => {}
             Some((_, Entry::Nothing)) => self.go(1),
             Some((_, Entry::Name(name))) => {
-                self.confirm(index.confirm(name.ident(), self.found.as_ref()));
+                let settled = self.naming.enter(name, index);
+                self.settle(settled);
             }
             Some((field, Entry::Number(number))) => {
                 let by = self.entered(counted);
@@ -331,24 +283,18 @@ impl Work {
         }
     }
 
-    fn confirm(&mut self, what: Confirmed) {
-        match what {
-            Confirmed::It(waypoint) => self.choose(Chosen::of(&waypoint)),
-            Confirmed::Several(all) => self.duplicates = Some(all),
-            Confirmed::Another(found) => {
-                // It is shown first, as the crew has not seen it.
-                self.found = Some(found);
-                if let Some((_, entry)) = &mut self.cursor {
-                    *entry = Entry::Name(NameEntry::of(Some(found.waypoint.ident)));
-                }
-            }
-            Confirmed::Nobody | Confirmed::Unreadable => {}
+    fn settle(&mut self, settled: Settled) {
+        if let (Some(name), Some((_, entry))) = (settled.name, &mut self.cursor) {
+            *entry = Entry::Name(name);
+        }
+        if let Some(waypoint) = settled.waypoint {
+            self.choose(Chosen::of(&waypoint));
         }
     }
 
     /// Takes back: the window with the waypoints of one name goes, or what is entered.
     pub(crate) fn clear(&mut self) {
-        if self.duplicates.take().is_none() {
+        if !self.naming.clear() {
             self.drop_unconfirmed();
         }
     }
@@ -448,13 +394,8 @@ impl Work {
                 entry,
                 is_dark: is_dark(sources.now),
             }),
-            duplicates: self.duplicates,
-            way: ground.map(|ground| {
-                let ground = ground.seen_from(counted.setup.units.north);
-                let to = self.duplicates.as_ref().and_then(Duplicates::chosen);
-                to.map(|to| Ahead::straight(to.at, ground.here(), ground.east.valid()))
-                    .unwrap_or_default()
-            }),
+            duplicates: self.naming.duplicates(),
+            way: self.naming.way(ground, counted.setup.units.north),
         })
     }
 }

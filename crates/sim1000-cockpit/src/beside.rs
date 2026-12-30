@@ -14,7 +14,7 @@ use cockpit_link::Power;
 use sim1000_avionics::audio_panel::{self, AudioPanel};
 use sim1000_avionics::checklists::Checklists;
 use sim1000_avionics::chimes::{Chime, Sounds};
-use sim1000_avionics::deck::{Deck, DeckError, Hand, Lent, Running, Screen};
+use sim1000_avionics::deck::{Almanac, Deck, DeckError, Hand, Lent, Running, Screen};
 use sim1000_avionics::map::Layers;
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
 use sim1000_avionics::softkeys::Display;
@@ -71,6 +71,8 @@ pub struct Beside<O> {
     checklists: Option<Box<Checklists>>,
     /// There is a card for the data of the flight.
     has_card: bool,
+    /// What tells what the satellites will give at another place and time.
+    almanac: Option<Almanac>,
     /// What is to be written to it since the host has taken it last.
     logged: VecDeque<LoggedLine>,
     /// What lies on the maps of the deck.
@@ -126,6 +128,7 @@ impl<O: Observation> Beside<O> {
             stored: stored_plans(),
             checklists: None,
             has_card: false,
+            almanac: None,
             logged: VecDeque::new(),
             layers: Box::default(),
             events: Events::new(),
@@ -372,6 +375,7 @@ impl<O: Observation> Beside<O> {
                 // Beside another simulator nobody tells how far the dimmer is turned up.
                 dimmer: None,
                 layers: Some(&mut self.layers),
+                almanac: self.almanac,
             };
             let database = self.database.get();
             let step = self.deck.step_with(now, handed, &all, database, lent);

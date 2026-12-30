@@ -3,8 +3,8 @@
 //! The page of the multi-function display with the state of the satellite receivers:
 //! 02177-03b#s1-3-gps-receiver-operation.
 //!
-//! Not here yet: whether a receiver will vouch for a place at a time to come, which no unit is asked yet; how sure the
-//! height is, which none tells; and that the deck goes over to the receiver with the better place, requirement SYS-119.
+//! Not here yet: how sure the height is, and that the deck goes over to the receiver with the better place, requirement
+//! SYS-119.
 
 use core::time::Duration;
 
@@ -23,8 +23,10 @@ use crate::setup::{TimeFormat, Units};
 use crate::unit::{told, variation};
 
 mod geometry;
+mod prediction;
 mod work;
 
+pub use prediction::{Entry, Field, Prediction, Verdict};
 pub(crate) use work::Work;
 
 /// The page has room for so many satellites. There are never so many over the horizon.
@@ -153,7 +155,9 @@ pub struct GpsPage {
     pub services: Services,
     /// The service at the cursor, while that is on.
     pub cursor: Option<Service>,
-    /// It is in the dark half of its flashing.
+    /// What stands in the place of the services: whether a receiver will vouch for its place at another time.
+    pub prediction: Option<Prediction>,
+    /// The cursor is in the dark half of its flashing.
     pub is_dark: bool,
     /// The form of the time.
     pub format: TimeFormat,
@@ -161,8 +165,8 @@ pub struct GpsPage {
     pub units: Units,
 }
 
-/// The page with the receiver of this number and the cursor there.
-fn page(given: Given<'_>, counted: &Counted, receiver: u8, cursor: Option<Service>) -> GpsPage {
+/// The page with the receiver of this number.
+fn page(given: Given<'_>, counted: &Counted, receiver: u8) -> GpsPage {
     let Given { now, readings, .. } = given;
     let gps = UnitKind::SatelliteReceiver;
     let position: Position = told(readings.position, gps, receiver, now);
@@ -178,7 +182,8 @@ fn page(given: Given<'_>, counted: &Counted, receiver: u8, cursor: Option<Servic
         solution: Solution::of(&active, &counted.augmentation),
         status: counted.augmentation.status(now),
         services: counted.augmentation.services,
-        cursor,
+        cursor: None,
+        prediction: None,
         is_dark: is_dark(now),
         format: counted.setup.time.format,
         units: counted.setup.units,

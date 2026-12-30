@@ -145,7 +145,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
 fn time(pen: &mut Pen<'_, '_>, shown: &SetupPage) {
     let time = shown.setup.time;
     pen.open(&TIME);
-    let date = shown.moment.date.and_then(written_date);
+    let date = shown.moment.date.map(written_date);
     let date = date.as_deref().unwrap_or("__-___-__");
     pen.fixed(TIME.line(0), "Date", &[(date, "")]);
     let told = shown.moment.format;
@@ -179,16 +179,8 @@ fn time(pen: &mut Pen<'_, '_>, shown: &SetupPage) {
 }
 
 /// The day, the month and the year, as in the figure.
-fn written_date(date: Date) -> Option<String> {
-    const MONTHS: [&str; 12] = [
-        "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
-    ];
-    let month = MONTHS.get(usize::from(date.month).checked_sub(1)?)?;
-    Some(format!(
-        "{:02}-{month}-{:02}",
-        date.day,
-        date.year.rem_euclid(100)
-    ))
+fn written_date(date: Date) -> String {
+    clock::date(Some(date)).join("-")
 }
 
 fn units(pen: &mut Pen<'_, '_>, shown: &SetupPage) {

@@ -298,7 +298,7 @@ impl Cursor {
 }
 
 /// A figure so many clicks further, round from the highest to zero.
-pub(super) fn turned(figure: u8, highest: u8, clicks: i8) -> u8 {
+pub(crate) fn turned(figure: u8, highest: u8, clicks: i8) -> u8 {
     let round = i16::from(highest).saturating_add(1);
     let to = i16::from(figure).saturating_add(i16::from(clicks));
     let to = to.checked_rem_euclid(round).unwrap_or_default();

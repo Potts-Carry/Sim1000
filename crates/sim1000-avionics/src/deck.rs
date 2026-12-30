@@ -42,7 +42,7 @@ mod lent;
 mod place;
 mod screens;
 
-pub use lent::Lent;
+pub use lent::{Almanac, Lent};
 pub use place::Running;
 pub use screens::Screen;
 

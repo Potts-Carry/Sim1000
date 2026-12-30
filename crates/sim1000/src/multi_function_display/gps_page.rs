@@ -14,6 +14,7 @@ use super::utility;
 use crate::colours::{BLACK, CYAN, GREEN, LABEL, WHITE};
 use crate::{clock, direction, place};
 
+mod prediction;
 mod signals;
 mod sky;
 
@@ -22,6 +23,7 @@ pub(super) const FIELD: Rect = utility::FIELD;
 
 const FOUND: Rect = Rect::new(458.0, 80.0, 257.0, 333.0);
 const STATUS: Rect = Rect::new(740.0, 80.0, 257.0, 154.0);
+/// Where the services stand, or the prediction.
 const SERVICES: Rect = Rect::new(740.0, 259.0, 257.0, 154.0);
 /// From the left edge of a box to its name, to where a label begins, and to where a value ends.
 const NAME_IN: f32 = 22.0;
@@ -57,7 +59,10 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, page: &GpsPage) {
     sky::draw(canvas, page);
     found(canvas, page);
     status(canvas, page);
-    services(canvas, page);
+    match &page.prediction {
+        Some(of) => prediction::draw(canvas, page, of),
+        None => services(canvas, page),
+    }
     signals::draw(canvas, page);
 }
 

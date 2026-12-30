@@ -73,6 +73,20 @@ impl TimeSetting {
         of_day(told.as_secs_f64() - self.ahead_s())
     }
 
+    /// The instant at which this day is told with this time since midnight, in seconds since 1970.
+    pub(crate) fn instant(self, day: Date, told: Duration) -> Option<f64> {
+        Some(day.begins_s()? + told.as_secs_f64() - self.ahead_s())
+    }
+
+    /// The day that is told at this instant, and the time since midnight.
+    pub(crate) fn told(self, unix_s: f64) -> (Date, Option<Duration>) {
+        let told = unix_s + self.ahead_s();
+        let day = Date::of(told);
+        let of_day = day.begins_s().map(|begins| told - begins);
+        let of_day = of_day.and_then(|seconds| Duration::try_from_secs_f64(seconds).ok());
+        (day, of_day)
+    }
+
     /// The date that is told at this time since midnight, by the last message of a receiver, whose day may
     /// have ended since.
     pub(crate) fn date(self, message: &Utc, utc: Duration) -> Option<Date> {

@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 //! What a host keeps and lends to a step.
 
+use avionics_base::outlook::{Asked, Outlook};
+
 use super::Given;
 use crate::checklists::Checklists;
 use crate::engine_strip::Counted;
@@ -22,7 +24,13 @@ pub struct Lent<'a> {
     /// What lies on the maps. It follows from the deck and the database and is drawn anew when they are others, but
     /// not all of it in one step: a deck that goes on gets the same again. None: the maps are empty.
     pub layers: Option<&'a mut Layers>,
+    /// What tells what the satellites will give at another place and time. It gives the same answer to the same
+    /// question, and a step asks it once at most. None: nobody knows their ways.
+    pub almanac: Option<Almanac>,
 }
+
+/// Works out what a satellite receiver will have there and then. None: it cannot.
+pub type Almanac = fn(Asked) -> Option<Outlook>;
 
 impl Lent<'_> {
     /// The same for a part of the step.
@@ -33,6 +41,7 @@ impl Lent<'_> {
             has_card: self.has_card,
             dimmer: self.dimmer,
             layers: self.layers.as_deref_mut(),
+            almanac: self.almanac,
         }
     }
 

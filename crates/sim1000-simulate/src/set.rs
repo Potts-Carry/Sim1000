@@ -28,7 +28,7 @@ use sim1000_cockpit::Database;
 use sim1000_cockpit::variation;
 use tracing::{error, info, warn};
 
-use crate::controls;
+use crate::{almanac, controls};
 
 /// So many non-coalesceable hands count in one step, and the rest is lost. Release events keep
 /// headroom up to twice this cap in total so up to `MOST_HANDS` trailing releases survive a full
@@ -345,6 +345,7 @@ impl Set {
                 has_card: false,
                 dimmer: self.dimmer,
                 layers: Some(&mut self.layers),
+                almanac: Some(almanac::foresee),
             };
             let database = self.shared.kept.database.get();
             let step = self.deck.step_with(now, handed, &hands, database, lent);

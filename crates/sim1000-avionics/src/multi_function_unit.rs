@@ -210,7 +210,7 @@ impl MultiFunctionUnit {
             || self.work_direct(act, given, counted, lent.again().stored)
             || self.work_viewed(act, given, counted)?
             || self.work_box(act, counted)
-            || self.work_receivers(act, counted)
+            || self.work_receivers(act, given, counted)
             || self.work_checklists(act, now, checklists)
         {
             return Ok(());

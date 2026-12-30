@@ -26,7 +26,7 @@ use crate::panels::{Did, Panels};
 use crate::simulator::Simulator;
 use crate::sounds::Speaker;
 use crate::user_waypoints::{UserWaypoints, UserWaypointsError};
-use crate::{demo, xplane};
+use crate::{almanac, demo, xplane};
 
 /// The least time between two pictures, but for what the crew has done.
 const PICTURE: Duration = Duration::from_millis(33);
@@ -202,6 +202,7 @@ fn deck<O: Observation>(arguments: &Arguments, kept: &Kept, database: Database) 
         .with_crew_profiles(kept.setup.profiles())
         .with_height_unit(height_unit)
         .with_faults(faults(arguments.faults, &kept.setup))
+        .with_almanac(almanac::foresee)
         .with_database(database)
 }
 

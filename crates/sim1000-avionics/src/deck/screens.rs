@@ -174,6 +174,7 @@ impl<'a> InStep<'a> {
             Unit::Pages(unit, went) => {
                 let went = went.and(unit.show_checklists(lent.checklists, now));
                 let went = went.and(unit.show_catalogue(given, counted, lent.again().stored));
+                unit.foresee(given, counted, lent.almanac);
                 let went = unit.finish_step(now, readings, counted, went);
                 unit.show_plan(given, counted);
                 unit.show_map(given, counted, lent);

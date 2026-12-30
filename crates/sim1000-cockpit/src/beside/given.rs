@@ -5,6 +5,7 @@
 use std::time::Duration;
 
 use sim1000_avionics::checklists::Checklists;
+use sim1000_avionics::deck::Almanac;
 use sim1000_avionics::faults::Faults;
 use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::setup::Setup;
@@ -26,6 +27,13 @@ impl<O: Observation> Beside<O> {
     #[must_use]
     pub fn with_checklists(mut self, checklists: Option<Box<Checklists>>) -> Self {
         self.checklists = checklists;
+        self
+    }
+
+    /// The same with what tells what the satellites will give at another place and time.
+    #[must_use]
+    pub const fn with_almanac(mut self, almanac: Almanac) -> Self {
+        self.almanac = Some(almanac);
         self
     }
 

@@ -50,7 +50,9 @@ impl MultiFunctionUnit {
         self.nearest.go_to(key.label);
         counted.strip.press(&key, before, &mut counted.fuel);
         self.system.work(key.label);
-        self.gps.work(key.label);
+        if self.gps.work(key.label) {
+            self.shown.menu = None;
+        }
         if self.trip.work(key.label, &counted.plan) {
             self.shown.menu = None;
             if self.trip.has_cursor() {

@@ -111,6 +111,7 @@ impl MultiFunctionUnit {
         self.setup.drop_unconfirmed();
         self.catalogue.drop_unconfirmed();
         self.trip.drop_unconfirmed();
+        self.gps.drop_unconfirmed();
         self.checklists.drop_unconfirmed();
     }
 
