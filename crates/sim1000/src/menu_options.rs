@@ -46,7 +46,7 @@ pub(crate) fn draw(canvas: &mut Canvas<'_>, places: &Places, menu: &Menu) {
     let options = menu.options().enumerate();
     let mut y = places.first;
     for (line, option) in options.skip(above).take(places.lines) {
-        let is_highlighted = menu.highlighted == Some(line);
+        let is_highlighted = menu.highlighted == Some(line) && !menu.is_dark;
         if is_highlighted {
             canvas.fill(Rect::new(left, y - high / 2.0, wide, high), CYAN);
         }

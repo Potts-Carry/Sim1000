@@ -14,7 +14,12 @@ fn map(is_available: fn(&str) -> bool) -> Menu {
 /// [2: SYS-261, SYS-262]
 #[test]
 fn the_knob_passes_over_what_is_not_available_and_stops_at_the_ends() {
-    let mut menu = map(|label| label != "Declutter (Current Detail All)" && label != "Show VSD");
+    const NOT_THERE: [&str; 3] = [
+        "Declutter (Current Detail All)",
+        "Clear Lightning",
+        "Show VSD",
+    ];
+    let mut menu = map(|label| !NOT_THERE.contains(&label));
     assert_eq!(menu.chosen(), Some("Map Settings"));
     for (clicks, chosen) in [
         (1, "Measure Bearing/Distance"),
@@ -34,7 +39,7 @@ fn the_knob_passes_over_what_is_not_available_and_stops_at_the_ends() {
 #[test]
 fn nothing_is_highlighted_when_nothing_is_available() {
     let mut menu = map(|_| false);
-    assert_eq!(menu.options().count(), 5);
+    assert_eq!(menu.options().count(), 6);
     menu.turn(1);
     assert_eq!((menu.highlighted, menu.chosen()), (None, None));
 }
@@ -53,7 +58,7 @@ fn a_page_without_options_has_an_empty_menu() {
 /// [2: SYS-261]
 #[test]
 fn a_menu_that_is_longer_than_its_window_scrolls() {
-    let mut menu = map(|label| label != "Show VSD");
+    let mut menu = map(|label| label != "Clear Lightning" && label != "Show VSD");
     let mut seen = std::vec::Vec::new();
     for clicks in [0, 1, 1, 1, -1, -2] {
         menu.turn(clicks);
@@ -63,7 +68,7 @@ fn a_menu_that_is_longer_than_its_window_scrolls() {
         (0, 0, 0),
         (1, 0, 0),
         (2, 1, 0),
-        (3, 3, 0),
+        (4, 4, 1),
         (2, 1, 0),
         (0, 0, 0),
     ];
@@ -72,6 +77,6 @@ fn a_menu_that_is_longer_than_its_window_scrolls() {
     menu = map(|label| label == "Map Settings");
     assert_eq!((menu.above(2), menu.above(4), menu.above(5)), (0, 0, 0));
     menu = map(|label| label == "Measure Bearing/Distance");
-    assert_eq!((menu.above(2), menu.above(4)), (2, 1));
+    assert_eq!((menu.above(2), menu.above(5)), (2, 1));
     assert_eq!(map(|_| false).above(2), 0);
 }

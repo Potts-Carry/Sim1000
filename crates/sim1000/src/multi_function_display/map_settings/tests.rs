@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-use sim1000_avionics::map::SettingGroup;
+use sim1000_avionics::map::{Choice, MapRange, Orientation, SettingGroup, SettingList};
 
 use super::*;
 use crate::seen::{Seen, areas, drawn, texts};
 
-fn line(name: &'static str, word: &'static str, is_on: Option<bool>) -> SettingLine {
+const FAR: SettingValue = SettingValue::Range(MapRange::FIRST);
+const TRACK: SettingValue = SettingValue::Orientation(Orientation::Track);
+
+fn line(name: &'static str, word: SettingValue) -> SettingLine {
     SettingLine {
         name,
-        word,
-        is_on,
-        range: None,
+        is_indented: false,
+        is_available: true,
+        word: Some(word),
+        value: None,
         cursor: None,
     }
 }
@@ -36,10 +40,10 @@ fn seen(shown: &MapSettings) -> Vec<Seen> {
 #[test]
 fn the_window_has_its_group_and_its_lines() {
     let ranged = SettingLine {
-        range: Some(MapRange::FIRST),
-        ..line("Second", "Off", Some(false))
+        value: Some(FAR),
+        ..line("Second", SettingValue::Switch(false))
     };
-    let seen = seen(&window(&[line("First", "Track up", None), ranged]));
+    let seen = seen(&window(&[line("First", TRACK), ranged]));
     let white = texts(&seen, WHITE);
     let labels = white.iter().map(|(text, _)| text.as_str());
     let labels: Vec<_> = labels.collect();
@@ -71,7 +75,7 @@ fn the_window_has_its_group_and_its_lines() {
 #[test]
 fn the_arrows_say_where_a_switch_can_go() {
     for (is_on, way) in [(false, 1.0), (true, -1.0)] {
-        let seen = seen(&window(&[line("One", "?", Some(is_on))]));
+        let seen = seen(&window(&[line("One", SettingValue::Switch(is_on))]));
         for (colour, way) in [(GREEN, way), (NO_WAY, -way)] {
             let arrows = areas(&seen, colour);
             assert_eq!(arrows.len(), 1);
@@ -81,7 +85,7 @@ fn the_arrows_say_where_a_switch_can_go() {
             assert_eq!((tip[0] - foot[0]).signum(), way, "{is_on} {colour:?}");
         }
     }
-    let seen = seen(&window(&[line("One", "North up", None)]));
+    let seen = seen(&window(&[line("One", TRACK)]));
     assert!(areas(&seen, GREEN).is_empty() && areas(&seen, NO_WAY).is_empty());
 }
 
@@ -89,9 +93,9 @@ fn the_arrows_say_where_a_switch_can_go() {
 #[test]
 fn the_cursor_stands_on_one_value() {
     let two = |cursor| SettingLine {
-        range: Some(MapRange::FIRST),
+        value: Some(FAR),
         cursor,
-        ..line("One", "On", Some(true))
+        ..line("One", SettingValue::Switch(true))
     };
     let on_group = MapSettings {
         is_on_group: true,
@@ -100,7 +104,7 @@ fn the_cursor_stands_on_one_value() {
     let cases = [
         (on_group, vec!["Aviation"]),
         (window(&[two(Some(SettingPart::Word))]), vec!["On"]),
-        (window(&[two(Some(SettingPart::Range))]), vec!["25", "NM"]),
+        (window(&[two(Some(SettingPart::Value))]), vec!["25", "NM"]),
         (window(&[two(None)]), vec![]),
     ];
     for (shown, lit) in cases {
@@ -114,4 +118,88 @@ fn the_cursor_stands_on_one_value() {
         });
         assert!(texts(&dark, BLACK).is_empty() && areas(&dark, CYAN).is_empty());
     }
+}
+
+/// What the crew cannot set is grey, with grey arrows. What belongs to the line above it stands to the right of that.
+#[test]
+fn what_cannot_be_set_is_subdued() {
+    let absent = SettingLine {
+        is_available: false,
+        is_indented: true,
+        value: Some(SettingValue::Plain("60 sec")),
+        ..line("Second", SettingValue::Switch(false))
+    };
+    let seen = seen(&window(&[line("First", TRACK), absent]));
+    let grey = texts(&seen, IDLE);
+    let words: Vec<_> = grey.iter().map(|(text, _)| text.as_str()).collect();
+    assert_eq!(words, ["Second", "Off", "60 sec"]);
+    let white = texts(&seen, WHITE);
+    let first = white.iter().find(|(text, _)| text == "First").unwrap();
+    assert_eq!(grey[0].1[0] - first.1[0], INDENT);
+    assert!(areas(&seen, GREEN).is_empty());
+    assert_eq!(areas(&seen, NO_WAY).len(), 2);
+}
+
+/// A list that is open below this field, with the second of its choices chosen and the last one subdued.
+fn open(field: Option<(usize, SettingPart)>, all: usize) -> MapSettings {
+    let mut choices = [None; 8];
+    for (place, seen) in choices.iter_mut().enumerate().take(all) {
+        *seen = Some(Choice {
+            value: SettingValue::Range(MapRange::FIRST.turned(place.try_into().unwrap())),
+            is_available: place + 1 != all,
+        });
+    }
+    let line = SettingLine {
+        value: Some(FAR),
+        ..line("One", TRACK)
+    };
+    MapSettings {
+        list: Some(SettingList {
+            field,
+            choices,
+            lit: 1,
+            above: 0,
+            all,
+        }),
+        ..window(&[line; 15])
+    }
+}
+
+/// It lies below its field, or above it where there is no room, and within the window. What is chosen is dark on cyan,
+/// and what cannot be chosen grey.
+///
+/// [2: MAP-293]
+#[test]
+fn a_list_opens_at_its_field() {
+    use SettingPart::{Value, Word};
+    let fields = [None, Some((0, Value)), Some((1, Word)), Some((14, Value))];
+    for field in fields {
+        let seen = seen(&open(field, 4));
+        let lit = texts(&seen, BLACK);
+        let words: Vec<_> = lit.iter().map(|(text, _)| text.as_str()).collect();
+        assert_eq!(words, ["40", "NM"], "{field:?}");
+        assert_eq!(areas(&seen, CYAN).len(), 1);
+        let grey = texts(&seen, IDLE);
+        assert_eq!(grey[0].0, "75");
+        let white = texts(&seen, WHITE);
+        let first = white.iter().find(|(text, _)| text == "25").unwrap().1;
+        let at = field.map_or(GROUP_AT[1], |(line, _)| line_at(line));
+        let is_above = field == Some((14, Value));
+        for [x, y] in [first, lit[0].1, grey[0].1] {
+            assert_eq!(y < at, is_above, "{field:?}");
+            assert!(FIELD.contains(pt(x, y)));
+        }
+        assert!(first[1] < lit[0].1[1] && lit[0].1[1] < grey[0].1[1]);
+    }
+}
+
+/// A bar beside it says that there are more than are seen.
+#[test]
+fn a_longer_list_has_a_bar() {
+    let bars = |all| {
+        let seen = seen(&open(Some((3, SettingPart::Value)), all));
+        areas(&seen, crate::scroll_bar::COLOUR).len()
+    };
+    assert_eq!(bars(8), 0);
+    assert!(bars(9) > 0);
 }

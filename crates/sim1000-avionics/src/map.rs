@@ -34,7 +34,10 @@ pub(crate) use marks::View;
 pub use marks::{Airway, Mark, Marks};
 pub use range::{MapRange, RangeUnit};
 pub use route::{Along, Line, Piece, Route, RoutePoint, Stands};
-pub use settings::{MapSettings, SettingGroup, SettingLine, SettingPart};
+pub use settings::{
+    Choice, MOST_CHOICES, MapSettings, SettingGroup, SettingLine, SettingList, SettingPart,
+    SettingValue,
+};
 pub use setup::{CalloutSetup, Callouts, MapSetup, NorthUpAbove, Orientation};
 pub(crate) use subject::Viewed;
 pub use subject::{Preview, Room, Subject};

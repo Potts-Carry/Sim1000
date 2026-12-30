@@ -24,6 +24,8 @@ pub struct Menu {
     are_available: [bool; MOST_OPTIONS],
     /// Which line is highlighted, counted from the top and from zero. None when nothing can be chosen.
     pub highlighted: Option<usize>,
+    /// The cursor is in the dark half of its flashing.
+    pub is_dark: bool,
 }
 
 /// Why the table of menus cannot be used.
