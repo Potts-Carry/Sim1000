@@ -65,7 +65,7 @@ pub struct Beside<O> {
     deck: Box<Deck>,
     /// Where the crew finds waypoints.
     database: Database,
-    /// The flight plans that the crew has stored, for as long as this runs.
+    /// The flight plans that the crew has stored.
     stored: Option<Box<StoredPlans>>,
     /// The checklists of the aircraft.
     checklists: Option<Box<Checklists>>,

@@ -5,6 +5,7 @@ mod demo;
 mod either;
 #[cfg(unix)]
 mod panels;
+mod plans;
 mod setup;
 mod sounds;
 mod transponder;

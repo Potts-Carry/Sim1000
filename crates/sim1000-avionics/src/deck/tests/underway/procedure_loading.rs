@@ -25,6 +25,7 @@ mod lacks;
 mod minimums;
 mod on_map;
 mod removals;
+mod retained;
 mod stored;
 mod tuned;
 mod viewed;

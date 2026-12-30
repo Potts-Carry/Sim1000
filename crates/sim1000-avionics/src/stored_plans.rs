@@ -9,8 +9,8 @@
 //! Of a procedure its name is stored. Its legs, what it is called and how it guides come from the database again whenever
 //! the plan is taken out.
 //!
-//! Not here yet: what the crew has changed in a procedure, which comes back as it is published, a file that outlives the
-//! host, and the points that a new database no longer has.
+//! Not here yet: what the crew has changed in a procedure, which comes back as it is published, and the points that a
+//! new database no longer has.
 
 use core::time::Duration;
 
@@ -138,6 +138,8 @@ pub struct StoredPlans {
     /// The same with its legs.
     plan: Plan<LEGS>,
     opened: Opened,
+    /// The active plan, for the time after a loss of power.
+    active: active::Active,
 }
 
 impl Default for StoredPlans {
@@ -163,6 +165,7 @@ impl StoredPlans {
                 number: 0,
                 written: 0,
             },
+            active: active::Active::NONE,
         }
     }
 
@@ -179,8 +182,31 @@ impl StoredPlans {
     }
 
     /// How often something was stored, changed or deleted. It begins again after the last number.
-    pub(crate) const fn changes(&self) -> u32 {
+    #[must_use]
+    pub const fn changes(&self) -> u32 {
         self.changes
+    }
+
+    /// The plan at `place` as it is kept, for a host that writes them to a file. None: there is none.
+    pub fn kept(&mut self, place: usize) -> Option<&StoredPlan<LEGS>> {
+        self.name(place)?;
+        self.shelf.read(place, &mut self.lent).ok()?;
+        Some(&self.lent)
+    }
+
+    /// Puts back the plan that a host has read from a file, for the time before the first step.
+    ///
+    /// # Errors
+    ///
+    /// There is no such place, or it is no plan: there is nothing in it, or something that no crew could have stored.
+    /// The place is as it was then.
+    pub fn put_back(&mut self, place: usize, kept: &StoredPlan<LEGS>) -> Result<(), StoredFault> {
+        let is_plan = self.plan.restore(kept, &mut STORED_NUMBERS.clone());
+        if kept.is_empty() || is_plan.is_err() {
+            return Err(StoredFault::Invalid);
+        }
+        self.lent.clone_from(kept);
+        self.settle(place)
     }
 
     /// What there is to tell of the plan at `place`. None: there is none.
@@ -211,6 +237,15 @@ impl StoredPlans {
     ) -> Result<Option<StoredFault>, StoredFault> {
         let mut catalogue = Catalogue::on(&mut self.shelf, &mut self.lent);
         catalogue.open(place, &mut self.plan, numbers)?;
+        self.complete(numbers, index)
+    }
+
+    /// Gives the plan on its way back what is not kept with it, as [`Self::read`] says.
+    fn complete(
+        &mut self,
+        numbers: &mut Numbers,
+        index: Index<'_>,
+    ) -> Result<Option<StoredFault>, StoredFault> {
         let has_all = take_up_own(&mut self.plan, index);
         let mut lacks = None;
         for kind in [
@@ -433,6 +468,8 @@ fn has_offset(plan: &Plan<LEGS>, place: usize, name: Ident) -> bool {
         matches!(leg.source(), LegSource::Along(way) if way.of == name || at.abs_diff(place) == 1)
     })
 }
+
+mod active;
 
 #[cfg(test)]
 pub(crate) mod tests;

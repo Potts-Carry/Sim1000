@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 //! The memory for the flight plans that the crew stores, which every host lends the deck.
-//!
-//! Not here yet: a file that keeps them when the program ends.
 
 use std::thread::Builder;
 

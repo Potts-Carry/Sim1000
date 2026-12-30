@@ -102,6 +102,7 @@ fn after(does: &[Does]) -> (bool, Option<State>) {
         hours: EngineHours::read_blocking(None).unwrap(),
         setup: KeptSetup::read_blocking(None),
         waypoints: UserWaypoints::read_blocking(None).unwrap(),
+        plans: KeptPlans::default(),
     };
     let script = Script(does.to_vec(), &pane);
     let out = cabin(&pane, Speaker::default());

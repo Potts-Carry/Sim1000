@@ -2,9 +2,6 @@
 // Copyright (C) 2026 Fang Luo
 //! The active flight plan: how much goes into it, and the rules by which this deck works it. The plan
 //! itself is that of the core.
-//!
-//! Not here yet: the plan that comes back when the
-//! aircraft still stands where it began.
 
 use avionics_base::command::carry_out;
 use avionics_base::earth::LatLon;
@@ -31,6 +28,7 @@ mod ocean;
 pub(crate) mod phases;
 mod procedures;
 pub(crate) mod reckoned;
+mod retained;
 mod scale;
 mod stored;
 pub(crate) mod underway;
@@ -138,6 +136,8 @@ pub(crate) struct FlightPlan {
     numbers: Numbers,
     /// What the crew has written about it.
     comment: PlanComment,
+    /// What the memory has of it for the time after a loss of power.
+    retained: retained::Retained,
 }
 
 impl Default for FlightPlan {
@@ -169,6 +169,7 @@ impl FlightPlan {
         low_since: None,
         numbers: STORED_NUMBERS,
         comment: PlanComment::EMPTY,
+        retained: retained::Retained::Rests,
     };
 
     pub(crate) const fn navigation(&self) -> &Navigation {

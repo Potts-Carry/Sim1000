@@ -225,6 +225,8 @@ impl Deck {
         };
         let shared = (&mut self.tuning, &mut self.audio);
         hands::dispatch(shared, counted, hands, given, lent.again(), &mut displays);
+        self.counted
+            .retain(given, last, has_power, lent.stored.as_deref_mut());
         self.tuning
             .tune_for(self.counted.plan.take_event(database), now);
         self.tuning.finish(now, works);

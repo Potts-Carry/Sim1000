@@ -21,6 +21,7 @@ mod flight_data;
 #[cfg(test)]
 mod folder;
 mod journal;
+mod kept_plans;
 mod kept_setup;
 mod pace;
 pub mod pane;
