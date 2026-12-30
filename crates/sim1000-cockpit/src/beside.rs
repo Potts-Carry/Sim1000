@@ -4,7 +4,6 @@
 
 mod servos;
 
-use std::collections::VecDeque;
 use std::time::Duration;
 
 use avionics_afcs::demand::ServoDemand;
@@ -26,7 +25,7 @@ use sim1000_avionics::tuning;
 use sim1000_avionics::unit::Act;
 
 use crate::database::Database;
-use crate::logged::{self, LoggedLine, clock_s};
+use crate::logged::{LoggedLine, Waiting, clock_s};
 use crate::stored_plans::stored_plans;
 use crate::variation::variation;
 
@@ -77,7 +76,7 @@ pub struct Beside<O> {
     /// What tells what the satellites will give at another place and time.
     almanac: Option<Almanac>,
     /// What is to be written to it since the host has taken it last.
-    logged: VecDeque<LoggedLine>,
+    logged: Waiting,
     /// What lies on the maps of the deck.
     layers: Box<Layers>,
     events: Events,
@@ -134,7 +133,7 @@ impl<O: Observation> Beside<O> {
             checklists: None,
             has_card: false,
             almanac: None,
-            logged: VecDeque::new(),
+            logged: Waiting::default(),
             layers: Box::default(),
             events: Events::new(),
             pacer: Pacer::new(0),
@@ -235,7 +234,7 @@ impl<O: Observation> Beside<O> {
     /// What is to be written to the card since the last call, the first of it first. No more than the last sixty lines
     /// wait here, which are those of a minute, and those before them are lost.
     pub fn logged(&mut self) -> impl Iterator<Item = LoggedLine> {
-        self.logged.drain(..)
+        self.logged.take()
     }
 
     /// Hears what the cockpit says of the supply of a display. It counts more than what the sensors say of
@@ -392,7 +391,7 @@ impl<O: Observation> Beside<O> {
                 self.sounds = self.sounds.and_then(self.deck.sounds());
                 self.squawks.extend(self.deck.squawks());
                 if let Some(line) = self.deck.log(&readings, database, clock_s()) {
-                    logged::wait(&mut self.logged, LoggedLine::of(line));
+                    self.logged.push(LoggedLine::of(line));
                 }
             }
             result = result.and(step);

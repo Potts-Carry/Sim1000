@@ -11,6 +11,8 @@ mod files;
 
 use std::io;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{
     Receiver, RecvTimeoutError, SyncSender, TryRecvError, TrySendError, channel, sync_channel,
 };
@@ -42,6 +44,8 @@ pub struct FlightData {
 #[derive(Debug)]
 struct Writer {
     to: SyncSender<LoggedLine>,
+    /// So many lines are handed over and not written yet.
+    waits: Arc<AtomicUsize>,
     thread: JoinHandle<()>,
     /// Nothing comes from here, and it closes when the thread is done.
     done: Receiver<()>,
@@ -71,10 +75,17 @@ impl FlightData {
 
     /// One whose thread does this with each line, until that fails.
     fn with(
-        write_blocking: impl FnMut(&LoggedLine) -> io::Result<()> + Send + 'static,
+        mut write_blocking: impl FnMut(&LoggedLine) -> io::Result<()> + Send + 'static,
         patience: Duration,
     ) -> Self {
         let (to, from) = sync_channel(WAITING);
+        let waits = Arc::new(AtomicUsize::new(0));
+        let written = Arc::clone(&waits);
+        let write_blocking = move |line: &LoggedLine| {
+            write_blocking(line)?;
+            written.fetch_sub(1, Ordering::Relaxed);
+            Ok(())
+        };
         let (is_done, done) = channel::<()>();
         let thread = std::thread::Builder::new().name("flight data".to_owned());
         let started = thread.spawn(move || {
@@ -90,6 +101,7 @@ impl FlightData {
         let writer = match started {
             Ok(thread) => Some(Writer {
                 to,
+                waits,
                 thread,
                 done,
                 patience,
@@ -120,7 +132,13 @@ impl FlightData {
         for mut line in lines {
             // The file of a line that was lost begins with this one, or it would go under those of the file before.
             line.begins = line.begins.or(self.begins.take());
-            let Err(TrySendError::Full(line)) = writer.to.try_send(line) else {
+            // It counts before it is handed over, as the thread may write it at once.
+            writer.waits.fetch_add(1, Ordering::Relaxed);
+            let Err(refused) = writer.to.try_send(line) else {
+                continue;
+            };
+            writer.waits.fetch_sub(1, Ordering::Relaxed);
+            let TrySendError::Full(line) = refused else {
                 continue;
             };
             if self.lost == 0 {
@@ -147,7 +165,10 @@ impl Drop for FlightData {
         drop(writer.to);
         if writer.done.recv_timeout(writer.patience) == Err(RecvTimeoutError::Timeout) {
             // Nothing can end it from outside. It goes with the program.
-            error!("the card hangs, and the last data of the flight is not written");
+            error!(
+                lines = writer.waits.load(Ordering::Relaxed),
+                "the card hangs, and the last data of the flight is not written"
+            );
         } else if writer.thread.join().is_err() {
             error!("the thread for the data of the flight broke off");
         }
