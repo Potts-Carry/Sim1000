@@ -80,6 +80,7 @@ impl Told {
                 longitude: is(-97.0),
                 height_above_sea: is(4_500.0),
                 accuracy: is(30.0),
+                height_accuracy: is(45.0),
                 is_corrected: Reading::told(true),
                 ..Position::default()
             },
@@ -285,6 +286,7 @@ fn the_box_tells_what_the_receiver_makes_of_its_satellites() {
     let mut aircraft = Aircraft::new();
     let found = aircraft.next().found;
     assert_eq!(found.accuracy_ft, Some(30.0));
+    assert_eq!(found.height_accuracy_ft, Some(45.0));
     // Of three around the horizon and one overhead: the root of 4/3.
     let dilution = found.dilution.unwrap();
     assert!((dilution - 1.154_7).abs() < 1e-3, "{dilution}");

@@ -75,14 +75,13 @@ fn found(canvas: &mut Canvas<'_>, page: &GpsPage) {
     let miles = of
         .accuracy_ft
         .map(|feet| format!("{:.2}", feet / FEET_PER_NM));
-    let feet = of.accuracy_ft.map(|feet| format!("{feet:.0}"));
+    let whole = |feet: Option<f64>| or(feet.map(|feet| format!("{feet:.0}")), "____");
     let dilution = of.dilution.map(|dilution| format!("{dilution:.1}"));
     let worth = [
         ("EPU", or(miles, "_.__"), "NM"),
         ("HDOP", or(dilution, "_._"), ""),
-        ("HFOM", or(feet, "____"), "FT"),
-        // No receiver tells how far off the height may be.
-        ("VFOM", "____".to_owned(), "FT"),
+        ("HFOM", whole(of.accuracy_ft), "FT"),
+        ("VFOM", whole(of.height_accuracy_ft), "FT"),
     ];
     for (number, (label, value, unit)) in worth.iter().enumerate() {
         let y = FIRST + PITCH * number as f32;

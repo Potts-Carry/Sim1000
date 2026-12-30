@@ -116,6 +116,8 @@ impl Solution {
 pub struct Found {
     /// The place errs by less than so many feet over the ground.
     pub accuracy_ft: Option<f64>,
+    /// Its height errs by less than so many feet.
+    pub height_accuracy_ft: Option<f64>,
     /// How much the directions of the satellites add to that.
     pub dilution: Option<f64>,
     /// The place.
@@ -236,6 +238,7 @@ fn found(
     });
     Found {
         accuracy_ft: position.accuracy.valid().map(|feet| feet.0),
+        height_accuracy_ft: position.height_accuracy.valid().map(|feet| feet.0),
         dilution: geometry::dilution(toward, height.is_none()),
         at: position.place(),
         time: of_day.and_then(|time| counted.setup.time.time_of_day(time)),

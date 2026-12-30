@@ -86,6 +86,7 @@ fn box_of(found: Found) -> Vec<String> {
 fn the_box_has_a_line_for_each_value() {
     let of = Found {
         accuracy_ft: Some(182.3),
+        height_accuracy_ft: Some(212.6),
         dilution: Some(0.94),
         at: Some(LatLon::new(38.5, -97.25)),
         time: Some(Duration::from_secs(3 * 3_600 + 10 * 60 + 32)),
@@ -97,7 +98,7 @@ fn the_box_has_a_line_for_each_value() {
         "EPU 0.03 NM",
         "HDOP 0.9",
         "HFOM 182 FT",
-        "VFOM ____ FT",
+        "VFOM 213 FT",
         "Position N 38\u{b0}30.00'",
         "W 097\u{b0}15.00'",
         "Time 03:10:32 UTC",
