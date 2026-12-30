@@ -220,6 +220,24 @@ fn a_course_is_captured_within_one_dot_and_an_arc_is_flown_to_its_end() {
     assert!(rules.arc.is_flown_out && rules.arc.ends_when_left);
 }
 
+/// AFC-367 and AFC-368 ask for it.
+#[test]
+fn a_radial_without_its_signal_and_an_approach_led_by_vectors_give_way() {
+    let rules = of_172s().rules;
+    assert!(rules.radial_ends_with_signal);
+    assert!(rules.approach_ends_with_vectors);
+}
+
+/// AFC-158, AFC-173 and AFC-312 ask for it, and AFC-116 for the airspeed.
+#[test]
+fn a_descent_waits_leads_on_to_the_next_and_gives_way_to_another_altitude() {
+    let rules = of_172s().rules;
+    assert!(rules.descent.is_armed_while_barred, "it can be armed early");
+    assert!(rules.descent.arms_next, "the crew presses the key once");
+    assert!(rules.descent.ends_when_changed);
+    assert!(rules.airspeed_never_leads_away);
+}
+
 /// AFC-107 and AFC-114 ask for it.
 #[test]
 fn an_altitude_is_moved_by_hand_and_an_airspeed_taken_on_the_ground() {
