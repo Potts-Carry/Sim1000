@@ -26,6 +26,10 @@ pub enum Saying {
     Airspeed,
     /// The autopilot levels the aircraft of its own accord.
     EngagingAutopilot,
+    /// Traffic advisory or full traffic service became available.
+    Traffic,
+    /// Traffic service was lost.
+    TrafficNotAvailable,
 }
 
 impl Saying {
@@ -37,6 +41,8 @@ impl Saying {
             Self::VerticalTrack => "Vertical track",
             Self::Airspeed => "Airspeed",
             Self::EngagingAutopilot => "Engaging Autopilot",
+            Self::Traffic => "Traffic",
+            Self::TrafficNotAvailable => "Traffic Not Available",
         }
     }
 }

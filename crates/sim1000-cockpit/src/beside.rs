@@ -383,6 +383,7 @@ impl<O: Observation> Beside<O> {
                 dimmer: None,
                 layers: Some(&mut self.layers),
                 almanac: self.almanac,
+                traffic: None,
             };
             let database = self.database.get();
             let step = self.deck.step_with(now, handed, &all, database, lent);

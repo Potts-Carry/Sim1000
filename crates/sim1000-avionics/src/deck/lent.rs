@@ -9,6 +9,7 @@ use crate::checklists::Checklists;
 use crate::engine_strip::Counted;
 use crate::map::Layers;
 use crate::stored_plans::StoredPlans;
+use crate::traffic::TrafficFeed;
 
 /// What the crew works with besides what the deck has in it, and what is too large for a copy of that.
 #[derive(Debug, Default)]
@@ -29,6 +30,8 @@ pub struct Lent<'a> {
     /// What tells what the satellites will give at another place and time. It gives the same answer to the same
     /// question, and a step asks it once at most. None: nobody knows their ways.
     pub almanac: Option<Almanac>,
+    /// Traffic receiver health, service level, and targets for this step.
+    pub traffic: Option<&'a TrafficFeed<'a>>,
 }
 
 /// Works out what a satellite receiver will have there and then. None: it cannot.
@@ -45,6 +48,7 @@ impl Lent<'_> {
             dimmer: self.dimmer,
             layers: self.layers.as_deref_mut(),
             almanac: self.almanac,
+            traffic: self.traffic,
         }
     }
 

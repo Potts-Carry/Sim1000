@@ -35,6 +35,7 @@ use crate::submenu::Recent;
 use crate::system_messages::SystemMessages;
 use crate::system_messages::causes::Flown;
 use crate::totalizer::Totalizer;
+use crate::traffic::TrafficSystem;
 use crate::transponder;
 use crate::turn_ahead;
 use crate::unit::{has_broken, told};
@@ -141,6 +142,8 @@ pub struct Counted {
     pub(crate) maps: Maps,
     /// How what the autopilot keeps the aircraft away from its limits with stands.
     pub(crate) protections: Protections,
+    /// Traffic advisory tracker and display controls.
+    pub(crate) traffic: TrafficSystem,
 }
 
 impl Counted {
@@ -202,6 +205,7 @@ impl Default for Counted {
             height_unit: HeightUnit::default(),
             maps: Maps::default(),
             protections: Protections::default(),
+            traffic: TrafficSystem::default(),
         }
     }
 }

@@ -328,7 +328,14 @@ impl FlightUnit {
         self.shown.over_ground.map = self.room(counted).map(|room| {
             let of = (counted.maps.flight, room, Subject::Aircraft);
             let is_reviewed = self.plan.leg(counted.plan.navigation()).is_some();
-            Map::of(of, given.now, given.readings, counted).reviewed(is_reviewed)
+            let prefs = counted.setup.map.traffic;
+            let badge = counted.traffic.badge(prefs);
+            let map = Map::of(of, given.now, given.readings, counted).reviewed(is_reviewed);
+            if counted.maps.on_flight.is_traffic() {
+                map.as_traffic(badge)
+            } else {
+                map.with_traffic(prefs.overlay_on.then_some(badge))
+            }
         });
         if let Some(layers) = lent.layers {
             layers.look_on_flight(given, self.shown.over_ground.map.as_ref(), counted);
