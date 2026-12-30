@@ -6,6 +6,7 @@ use core::time::Duration;
 
 use avionics_base::earth::LatLon;
 use avionics_base::memory::Name;
+use avionics_base::navdata::PointKind;
 use avionics_plan::{Numbers, Plan, StoredPlan};
 
 use super::{PlanComment, StoredFault, StoredPlans};
@@ -89,10 +90,24 @@ impl StoredPlans {
         self.active.changes = self.active.changes.wrapping_add(1);
     }
 
-    /// The airport where it begins.
+    /// The airport where it begins, or its first waypoint when that is an airport and no departure was loaded.
     pub(crate) fn active_origin(&self) -> Option<LatLon> {
-        let origin = self.active.plan.origin.as_ref()?;
-        Some(origin.airport.at)
+        let origin = self
+            .active
+            .plan
+            .origin
+            .as_ref()
+            .map(|origin| origin.airport.at);
+        let first = self
+            .active
+            .plan
+            .legs
+            .items()
+            .first()
+            .map(|leg| &leg.point)
+            .filter(|point| point.kind == PointKind::Airport)
+            .map(|point| point.at);
+        origin.or(first)
     }
 
     /// The plan with its procedures as the database has them, and what the crew has written about it. Its legs get

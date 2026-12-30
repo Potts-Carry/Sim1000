@@ -122,7 +122,8 @@ struct Shared {
 }
 
 /// What the next set of the same maker goes on with, by the last step that any set took. Of this the stored flight
-/// plans alone are in no deck, so a flight that is taken back leaves them as they are.
+/// plans alone are in no deck, so a flight that is taken back leaves those as they are; the active one follows on the
+/// next step.
 #[derive(Default)]
 pub(crate) struct Lasting {
     /// How long the engine has been in service.

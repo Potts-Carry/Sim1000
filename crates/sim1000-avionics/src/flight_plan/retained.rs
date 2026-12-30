@@ -77,6 +77,13 @@ impl FlightPlan {
         }
     }
 
+    /// After a rewind the shared memory still holds the later plan; the next step writes this deck's active plan back.
+    pub(crate) const fn hear_rewind(&mut self) {
+        if let Retained::Follows(its) = &mut self.retained {
+            *its = self.changes.wrapping_sub(1);
+        }
+    }
+
     /// Takes up the plan of before if it counts.
     fn look_back(
         &mut self,
@@ -94,9 +101,16 @@ impl FlightPlan {
         let taken = match counts(now, readings, Here { at }, stored) {
             Counts::Unknown => return Retained::Waits { since, asked: None },
             Counts::No => Err(StoredFault::Invalid),
-            Counts::Yes => stored
-                .take_out_active(&mut self.numbers, index)
-                .and_then(|(plan, comment)| self.fly(plan, comment, Here { at })),
+            Counts::Yes => {
+                stored
+                    .take_out_active(&mut self.numbers, index)
+                    .and_then(|(plan, comment)| {
+                        self.fly(plan, comment, Here { at })?;
+                        // Restoring at power-up must not retune radios that the crew may have set.
+                        self.event = None;
+                        Ok(())
+                    })
+            }
         };
         match taken {
             Ok(()) => {}

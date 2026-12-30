@@ -14,7 +14,7 @@ fn started_again(fails: Fails) -> (Crew, Shared) {
     crew.work(&[]);
     assert!(crew.flight.stored.active().is_some());
     world.0.fails.set(fails);
-    crew.flight.deck = Box::default();
+    *crew.flight.deck = Default::default();
     crew.work(&[]);
     (crew, world)
 }
@@ -63,4 +63,23 @@ fn it_does_not_come_back_without_its_approach() {
     }
     assert!(crew.flight.deck.navigation().plan().legs().is_empty());
     assert!(crew.flight.stored.active().is_none());
+}
+
+/// Powering back up with an ILS approach in the kept plan must not retune the NAV radios over what the crew set.
+///
+/// [2: FPL-250]
+#[test]
+fn restoring_an_ils_approach_does_not_retune_the_radios() {
+    let (mut crew, _world) = crew(Display::Flight, &[&two_points]);
+    crew.flight.says.on_ground = Some(true);
+    crew.flight.says.nav = [[113_400, 113_500], [109_200, 109_300]].map(Some);
+    crew.load_approach("ILS 36", "BEGIN", Cursor::Load);
+    crew.work(&[]);
+    assert!(crew.flight.stored.active().is_some());
+    *crew.flight.deck = Default::default();
+    crew.flight.says.nav = [[113_400, 113_500], [109_200, 109_300]].map(Some);
+    crew.work(&[]);
+    assert_eq!(crew.approach_in_it(), Some("ILS 36"));
+    let asks: Vec<_> = crew.flight.deck.asks().collect();
+    assert!(asks.is_empty(), "expected no radio retune, got {asks:?}");
 }

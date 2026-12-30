@@ -4,7 +4,8 @@
 //!
 //! Without a folder they end with the program. Each stands there under the number that the crew knows it by. One that
 //! cannot be read is lost alone, the crew is told of it, and the file is put aside: requirement FPL-249. The active one
-//! has the time of its last change beside it, by the clock of the computer: requirement FPL-250.
+//! has the time of its last change beside it, by the clock of the computer: requirement FPL-250. Only one program
+//! should use a folder at a time: without file locking the last writer replaces what another has written.
 
 use std::collections::BTreeMap;
 use std::error::Error;

@@ -11,6 +11,8 @@ use crate::softkeys::levels::Look;
 use crate::trip_page::End;
 use crate::waypoint::tests::few;
 
+mod follow;
+
 const PREDICTION: Act = Act::Softkey(7);
 const SERVICES: Act = Act::Softkey(8);
 /// The day of the test, and the time to the minute in it at which the box is opened.

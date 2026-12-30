@@ -307,3 +307,123 @@ fn it_follows_the_waypoints_of_the_crew() {
         assert_eq!(flight.kept_since().is_some(), now_at.is_some());
     }
 }
+
+/// A flight plan typed through the bezel has no departure loaded, so the first airport waypoint stands in as its
+/// origin. One starting at a non-airport waypoint does not come back.
+///
+/// [2: FPL-204 normal] [2: FPL-250]
+#[test]
+fn a_typed_plan_comes_back_without_a_departure_origin() {
+    let mut flight = Flight::new(&[]);
+    flight.says.on_ground = Some(true);
+    flight.says.ground_kt = Some(0.0);
+    flight.at = Some(ORIGIN);
+    flight.step();
+    let a = NavPoint::new(Ident::new("AAAA").unwrap(), PointKind::Airport, ORIGIN);
+    let b = NavPoint::new(
+        Ident::new("BBBB").unwrap(),
+        PointKind::Airport,
+        ORIGIN.moved(90.0, 10.0),
+    );
+    let plan = &mut flight.deck.counted.plan;
+    assert!(
+        plan.carry_out(
+            &PlanCommand::Insert {
+                point: a,
+                before: None
+            },
+            Here::default()
+        )
+        .unwrap()
+    );
+    assert!(
+        plan.carry_out(
+            &PlanCommand::Insert {
+                point: b,
+                before: None
+            },
+            Here::default()
+        )
+        .unwrap()
+    );
+    flight.step();
+    assert!(
+        flight.stored.active().unwrap().0.origin.is_none(),
+        "typed plan has no departure origin"
+    );
+    assert!(
+        flight.stored.active_origin().is_some(),
+        "typed plan should fall back to first airport"
+    );
+    flight.powered([0.0; 2], 1);
+    flight.powered([28.0; 2], 1);
+    let (points, _) = flight.told_of_it();
+    assert_eq!(points, ["AAAA", "BBBB"]);
+    assert_eq!(flight.goal(), "BBBB");
+}
+
+/// A typed plan whose first point is not an airport has no airport origin and does not come back.
+///
+/// [2: FPL-250 invalid]
+#[test]
+fn a_typed_plan_starting_at_a_waypoint_does_not_come_back() {
+    let mut flight = Flight::new(&[]);
+    flight.says.on_ground = Some(true);
+    flight.says.ground_kt = Some(0.0);
+    flight.at = Some(ORIGIN);
+    flight.step();
+    let wpt = NavPoint::new(Ident::new("ONE").unwrap(), PointKind::Fix, ORIGIN);
+    let b = NavPoint::new(
+        Ident::new("BBBB").unwrap(),
+        PointKind::Airport,
+        ORIGIN.moved(90.0, 10.0),
+    );
+    let plan = &mut flight.deck.counted.plan;
+    assert!(
+        plan.carry_out(
+            &PlanCommand::Insert {
+                point: wpt,
+                before: None
+            },
+            Here::default()
+        )
+        .unwrap()
+    );
+    assert!(
+        plan.carry_out(
+            &PlanCommand::Insert {
+                point: b,
+                before: None
+            },
+            Here::default()
+        )
+        .unwrap()
+    );
+    flight.step();
+    flight.powered([0.0; 2], 1);
+    flight.powered([28.0; 2], 1);
+    assert!(flight.told_of_it().0.is_empty());
+    assert_eq!(flight.kept_since(), None);
+}
+
+/// A rewound flight writes its own active plan back over the later plan left in shared memory.
+///
+/// [2: FPL-250]
+#[test]
+fn a_rewound_flight_puts_its_own_plan_back() {
+    let mut flight = parked();
+    let mut snapshot = Box::<Deck>::default();
+    snapshot.copy_from(&flight.deck);
+    flight.write_about_it("SECOND");
+    flight.step();
+    assert_eq!(flight.stored.active().unwrap().0.name.as_str(), "SECOND");
+    let event = flight.events.happen(
+        flight.now,
+        avionics_base::step::Of::Deck,
+        avionics_base::step::Happening::Rewind,
+    );
+    snapshot.hear(&event).unwrap();
+    flight.deck = snapshot;
+    flight.step();
+    assert_eq!(flight.stored.active().unwrap().0.name.as_str(), "HOME");
+}

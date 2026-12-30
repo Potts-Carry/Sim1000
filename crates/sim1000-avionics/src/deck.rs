@@ -358,6 +358,9 @@ impl Deck {
         for unit in self.flight_units() {
             unit.forget();
         }
+        if event.what == Happening::Rewind {
+            self.counted.plan.hear_rewind();
+        }
         if event.what == Happening::ClockSet {
             self.clock = Clock::new();
             self.last = None;

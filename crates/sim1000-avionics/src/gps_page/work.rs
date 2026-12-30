@@ -95,6 +95,9 @@ impl Work {
         almanac: Option<Almanac>,
     ) {
         self.can_foresee = almanac.is_some();
+        let ground = counted.plan.whereabouts(given.now, given.readings);
+        let index = given.index(&counted.points, &counted.plan);
+        self.prediction.follow(ground.either().at, index);
         self.prediction.step(almanac);
         if self.is_open && self.foresees() {
             let moment = Moment::of(given.now, given.readings, counted);
