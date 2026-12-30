@@ -81,7 +81,7 @@ fn chevron(canvas: &mut Canvas<'_>, pitch: f32, (from, away): (f32, f32), size: 
 
 /// Where the horizon is held when it is farther than that from the nose, in a picture that is `turned`:
 /// its distance below the nose, or above it when `line` is less than nothing.
-pub(super) fn held(line: f32, turned: f32) -> Option<f32> {
+pub(in crate::flight_display) fn held(line: f32, turned: f32) -> Option<f32> {
     let limit = edge(line, turned) - BAND;
     (line.abs() > limit).then_some(limit * line.signum())
 }

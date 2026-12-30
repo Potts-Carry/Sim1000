@@ -26,6 +26,7 @@ mod plan_window;
 mod procedures;
 mod references;
 mod speeds;
+mod svt;
 mod tape;
 mod target_altitude;
 mod temperatures;
@@ -164,12 +165,13 @@ impl FlightFace {
         let ground = ground(&mut self.buffers, None)?;
         let attitude = instrument(&mut self.buffers, attitude::FIELD, |canvas| {
             let notice = shown.attitude_notice;
-            attitude::draw(
+            attitude::draw_with_svt(
                 canvas,
                 scales,
                 &shown.attitude,
                 notice,
                 shown.autopilot.bars,
+                Some(&shown.over_ground.svt),
             )
         })?;
         let airspeed = instrument(&mut self.buffers, airspeed::FIELD, |canvas| {

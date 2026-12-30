@@ -8,6 +8,7 @@
 
 mod notice;
 mod steep;
+pub(super) use steep::held as steep_held;
 
 use avionics_afcs::demand::Commands;
 use avionics_base::readings::Attitude;
@@ -17,10 +18,12 @@ use sim1000_avionics::attitude_notice::AttitudeNotice;
 use sim1000_avionics::scales::Scale;
 
 use super::autopilot::bars;
+use super::svt;
 use super::{NOSE, Scales};
 use crate::FaceError;
 use crate::colours::{BLACK, GROUND, LOST, SHADED, SKY, SKY_LOW, WHITE, YELLOW};
 use crate::screen::SCREEN;
+use sim1000_avionics::flight_display::svt::SvtView;
 
 /// How far the eye is from the screen, in units. The pitch scale is seen in perspective: its marks are
 /// closest at the nose, and from the nose to one that is `a` degrees away it is this times the tangent
@@ -70,12 +73,14 @@ const SLIP_END: f32 = 56.0;
 pub(super) const FIELD: Rect = Rect::new(NOSE.x - 194.0, NOSE.y - 218.0, 388.0, 340.0);
 
 /// Draws the attitude, or what stands in its place.
-pub(super) fn draw(
+/// Draws the attitude indicator with optional Synthetic Vision (SVT) backdrop and overlays.
+pub(super) fn draw_with_svt(
     canvas: &mut Canvas<'_>,
     scales: &Scales,
     attitude: &Attitude,
     notice: Option<AttitudeNotice>,
     commands: Option<Commands>,
+    svt: Option<&SvtView>,
 ) -> Result<(), FaceError> {
     if let Some(words @ (AttitudeNotice::StandStill | AttitudeNotice::WingsLevel)) = notice {
         let marked = still(canvas, scales, |colour| colour);
@@ -87,14 +92,21 @@ pub(super) fn draw(
     let (Some(pitch), Some(bank)) = (pitch, bank) else {
         return without(canvas, scales);
     };
+    let svt_on = svt.filter(|view| view.active);
     // With the right wing down the horizon goes up at the right.
     let turned = -bank.to_radians();
     canvas.clipped(SCREEN, |canvas| {
         canvas.placed(NOSE, turned, |canvas| {
             canvas.layer(LayerId::Background);
-            horizon(canvas, pitch, turned);
+            match svt_on {
+                Some(_) => svt::draw_backdrop(canvas, pitch, turned),
+                None => horizon(canvas, pitch, turned),
+            }
         });
     });
+    if let Some(view) = svt_on {
+        svt::draw_overlays(canvas, view, pitch, bank);
+    }
     let mut marked = Ok(());
     canvas.clipped(PITCH_WINDOW, |canvas| {
         canvas.placed(NOSE, turned, |canvas| {
