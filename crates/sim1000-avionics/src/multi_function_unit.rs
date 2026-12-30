@@ -318,7 +318,8 @@ impl MultiFunctionUnit {
         self.user.name_key(&mut self.shown.softkeys);
         self.name_check();
         self.label_option(counted);
-        counted.maps.pages.name_key(&mut self.shown.softkeys);
+        let setup = &counted.setup.map;
+        counted.maps.pages.name_key(&mut self.shown.softkeys, setup);
         went.and(names.map(|_| ()).map_err(DeckError::from))
             .and(row.map(|_| ()).map_err(DeckError::from))
     }

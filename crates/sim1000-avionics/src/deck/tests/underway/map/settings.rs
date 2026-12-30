@@ -149,9 +149,11 @@ fn the_joystick_stays_that_of_the_map() {
 #[test]
 fn the_missed_approach_can_be_taken_from_the_map() {
     let mut flight = opened();
-    flight.work_on(ON, &[Act::SmallFms(1)]);
-    assert_eq!(window(&flight).unwrap().group, SettingGroup::Aviation);
-    assert_eq!(lines(&flight), [("Missed APPR", "On", None)]);
+    for group in [SettingGroup::Land, SettingGroup::Aviation] {
+        flight.work_on(ON, &[Act::SmallFms(1)]);
+        assert_eq!(window(&flight).unwrap().group, group);
+    }
+    assert!(lines(&flight).contains(&("Missed APPR", "On", None)));
     let approach = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
         let to = |ident, north, role| ProcedureLeg::to(fix(ident, north), role);
         let legs = [
@@ -173,7 +175,13 @@ fn the_missed_approach_can_be_taken_from_the_map() {
         "{:?}",
         names(&flight)
     );
-    flight.work_on(ON, &[Act::Enter, Act::SmallFms(-1), Act::Enter]);
+    while lines(&flight)
+        .iter()
+        .all(|line| line.2.is_none() || line.0 != "Missed APPR")
+    {
+        flight.work_on(ON, &[Act::LargeFms(1)]);
+    }
+    flight.work_on(ON, &[Act::SmallFms(-1), Act::Enter]);
     assert!(!flight.deck.setup().map.missed_approach);
     assert!(has(&flight, "ENDED") && !has(&flight, "AGAIN"));
     let legs = flight.deck.navigation().plan().legs();

@@ -5,9 +5,9 @@
 use sim_glass::{Canvas, FaceId, Point, Rect, Rgba8, Text, polar, pt};
 use sim1000_avionics::map::{Along, Piece, Route, RoutePoint, Stands};
 
+use super::marks::{Thing, symbol};
 use super::view::View;
-use crate::colours::{AMBER, BLACK, MAGENTA, WHITE};
-use crate::waypoint_sign;
+use crate::colours::{BLACK, MAGENTA, WHITE};
 
 /// The width of the leg that is flown and of those ahead, of the others, and of a corner that is cut.
 const THICK: f32 = 5.0;
@@ -38,54 +38,51 @@ const LABEL: Text = Text::new(FaceId::Bold, 10.0, BLACK);
 /// The ground of that of the active one.
 const DARK: Rgba8 = Rgba8::rgb(20, 26, 30);
 const FRAME: f32 = 1.5;
-/// Where it stands that not all of the plan is there, above the lower edge of the map.
-const CUT_ABOVE: f32 = 16.0;
-const CUT: Text = Text::new(FaceId::Regular, 11.0, AMBER);
 
-/// Draws the plan, the leg that is flown over the others.
-pub(super) fn draw(canvas: &mut Canvas<'_>, view: &View, route: &Route) {
+/// What is drawn of the plan, the leg that is flown over the others.
+pub(super) fn things<'a>(view: &View, route: &'a Route) -> Vec<Thing<'a>> {
+    let mut things = Vec::new();
     for stands in [Stands::Apart, Stands::Ahead, Stands::Active] {
         let its = route.pieces.iter().filter(|piece| piece.stands == stands);
-        its.for_each(|piece| way(canvas, view, piece));
+        its.for_each(|piece| way(&mut things, view, piece));
     }
     for is_active in [false, true] {
         let its = route
             .points
             .iter()
             .filter(|point| point.is_active == is_active);
-        its.for_each(|its| point(canvas, view, its));
+        things.extend(its.map(Thing::End));
     }
-    if route.pieces.is_cut || route.points.is_cut {
-        let window = view.window;
-        let at = pt(window.centre().x, window.bottom() - CUT_ABOVE);
-        canvas.text(at, CUT, "FLIGHT PLAN NOT SHOWN TO ITS END");
-    }
+    things
 }
 
-fn way(canvas: &mut Canvas<'_>, view: &View, piece: &Piece) {
+fn way(things: &mut Vec<Thing<'_>>, view: &View, piece: &Piece) {
     let (width, colour) = match piece.stands {
         Stands::Active => (THICK, MAGENTA),
         Stands::Ahead => (THICK, WHITE),
         Stands::Apart => (THIN, GREYER),
     };
     let is_near = piece.is_next || piece.stands == Stands::Active;
+    let mut line = |width| {
+        let chains = view.chains(&piece.line).into_iter();
+        things.extend(chains.map(|chain| Thing::Leg(chain, width, colour)));
+    };
+    match piece.along {
+        Along::Course => return line(width),
+        Along::Corner => return line(CORNER),
+        Along::Heading | Along::Joining => {}
+    }
     for chain in view.chains(&piece.line) {
         let along = |step| view.beads(&chain, step);
-        match piece.along {
-            Along::Course => canvas.path(&chain, width, colour),
-            Along::Corner => canvas.path(&chain, CORNER, colour),
-            Along::Heading => arrows(canvas, &along(HEADINGS), colour),
-            Along::Joining if is_near => arrows(canvas, &along(JOINING), colour),
-            Along::Joining => {
-                for (at, _) in along(SQUARES) {
-                    canvas.fill(Rect::centred(at, SQUARE, SQUARE), colour);
-                }
-            }
-        }
+        things.push(match piece.along {
+            Along::Joining if is_near => Thing::Arrows(along(JOINING), colour),
+            Along::Joining => Thing::Squares(along(SQUARES), colour),
+            _ => Thing::Arrows(along(HEADINGS), colour),
+        });
     }
 }
 
-fn arrows(canvas: &mut Canvas<'_>, beads: &[(Point, f32)], colour: Rgba8) {
+pub(super) fn arrows(canvas: &mut Canvas<'_>, beads: &[(Point, f32)], colour: Rgba8) {
     let [long, wide] = HEAD;
     for (at, angle) in beads {
         let foot = polar(*at, -long / 2.0, *angle);
@@ -99,7 +96,21 @@ fn arrows(canvas: &mut Canvas<'_>, beads: &[(Point, f32)], colour: Rgba8) {
     }
 }
 
-fn point(canvas: &mut Canvas<'_>, view: &View, point: &RoutePoint) {
+pub(super) fn squares(canvas: &mut Canvas<'_>, beads: &[(Point, f32)], colour: Rgba8) {
+    for (at, _) in beads {
+        canvas.fill(Rect::centred(*at, SQUARE, SQUARE), colour);
+    }
+}
+
+/// Where the label of the waypoint `at` this place lies.
+pub(super) fn plate(canvas: &mut Canvas<'_>, at: Point, ident: &str) -> Rect {
+    let [x, y] = LABEL_AT;
+    let wide = canvas.width(LABEL, ident) + 2.0 * LABEL_BESIDE;
+    Rect::new(at.x + x, at.y + y - LABEL_HIGH, wide, LABEL_HIGH)
+}
+
+/// Draws what ends a leg.
+pub(super) fn point(canvas: &mut Canvas<'_>, view: &View, point: &RoutePoint) {
     // Its label can reach into the map from outside.
     let Some(at) = view.at(point.at).filter(|at| view.shows(*at, 100.0)) else {
         return;
@@ -117,11 +128,9 @@ fn point(canvas: &mut Canvas<'_>, view: &View, point: &RoutePoint) {
         canvas.line(pt(at.x - ring, at.y), pt(at.x + ring, at.y), width, BLACK);
         canvas.line(pt(at.x, at.y - ring), pt(at.x, at.y + ring), width, BLACK);
     } else {
-        waypoint_sign::draw(canvas, at, sign);
+        symbol(canvas, at, sign);
     }
-    let [x, y] = LABEL_AT;
-    let wide = canvas.width(LABEL, ident.as_str()) + 2.0 * LABEL_BESIDE;
-    let plate = Rect::new(at.x + x, at.y + y - LABEL_HIGH, wide, LABEL_HIGH);
+    let plate = plate(canvas, at, ident);
     let letters = if point.is_active {
         canvas.fill(plate, DARK);
         canvas.frame(plate, FRAME, WHITE);

@@ -7,23 +7,28 @@
 //!
 //! Places and sizes are derived: measured in 02177-03b#fig-5-83, in which a pixel is a unit.
 //!
-//! Not here yet: the colours of the heights of the ground, and what the database has.
+//! Not here yet: the colours of the heights of the ground, airspaces, and the taxiways and prolonged runways of an
+//! airport.
 
 mod aircraft;
 mod frame;
 mod line;
+mod marks;
 mod route;
 mod view;
 
 use avionics_base::earth::LatLon;
 use sim_glass::{
-    Canvas, FaceId, LayerId, MapContent, MapDetail, MapProjection, MapView, Point, Rect, Text,
-    TopDownView, pt,
+    CanvasBuffers, FaceId, LayerId, MapContent, MapDetail, MapProjection, MapView, Point, Rect,
+    Text, TopDownView, pt,
 };
 use sim1000_avionics::map::{Detail, Layers, Map};
 
+use self::marks::Thing;
 use self::view::View;
+use crate::FaceError;
 use crate::colours::AMBER;
+use crate::screen::instrument;
 
 pub(crate) use aircraft::corners as aircraft;
 pub(crate) use frame::written;
@@ -34,6 +39,10 @@ const RADIUS: f32 = 174.0;
 const NOWHERE: Text = Text::new(FaceId::Bold, 14.0, AMBER);
 const LOST: &str = "NO GPS POSITION";
 const OFF_MAPS: &str = "NO MAP NEAR THE POLES";
+
+/// So many bytes the things of one scene take together at most. It is three quarters of what a scene can have, and then
+/// they are no more commands than it can have either.
+const SCENE: usize = 48 * 1024;
 
 /// Where a map lies on the screen.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -101,21 +110,80 @@ impl Field {
         })
     }
 
-    /// Draws what stands on the `map` over its ground.
-    pub(crate) fn draw(&self, canvas: &mut Canvas<'_>, map: &Map, layers: &Layers) {
-        canvas.layer(LayerId::Guidance);
-        let Some(view) = self.view(map) else {
-            let words = if map.is_off_maps() { OFF_MAPS } else { LOST };
-            canvas.text(self.ring, NOWHERE, words);
-            return;
-        };
-        canvas.clipped(self.window, |canvas| {
-            frame::ring(canvas, self.ring);
-            route::draw(canvas, &view, &layers.route);
-            frame::range(canvas, self.ring, map.range);
-            aircraft::draw(canvas, self.ring, &view, map);
-        });
-        frame::orientation(canvas, &view, map.orientation);
+    /// The scenes of what stands on the `map` over its ground, the lowest first. The symbols and the flight plan have as
+    /// many of their own as they need, so that none of them can take the aircraft with it, nor the symbols the plan.
+    pub(crate) fn scenes(
+        &self,
+        buffers: &mut CanvasBuffers,
+        map: &Map,
+        layers: &Layers,
+    ) -> Result<Vec<Vec<u8>>, FaceError> {
+        let view = self.view(map);
+        let (route, marks) = (&layers.route, &layers.marks);
+        let mut scenes = Vec::new();
+        let mut lacks = frame::Lacks::of(marks, route);
+        if let Some(view) = &view {
+            scenes.push(instrument(buffers, self.window, |canvas| {
+                canvas.layer(LayerId::Guidance);
+                frame::ring(canvas, self.ring);
+                Ok(())
+            })?);
+            let mut things = Vec::new();
+            // Nothing is drawn yet: only a canvas knows how wide words are.
+            buffers.scene(|canvas| things = marks::things(canvas, view, map, (marks, route)))?;
+            lacks.is_cut |= !self.pack(buffers, (view, map), &things, &mut scenes);
+            let plan = route::things(view, route);
+            lacks.is_plan_cut |= !self.pack(buffers, (view, map), &plan, &mut scenes);
+        }
+        scenes.push(instrument(buffers, self.window, |canvas| {
+            canvas.layer(LayerId::Guidance);
+            let Some(view) = &view else {
+                let words = if map.is_off_maps() { OFF_MAPS } else { LOST };
+                canvas.text(self.ring, NOWHERE, words);
+                return Ok(());
+            };
+            canvas.clipped(self.window, |canvas| {
+                frame::notes(canvas, self.window, lacks);
+                frame::range(canvas, self.ring, map.range);
+                aircraft::draw(canvas, self.ring, view, map);
+            });
+            frame::orientation(canvas, view, map.orientation);
+            Ok(())
+        })?);
+        Ok(scenes)
+    }
+
+    /// Puts these things into as many scenes as they need. False: not all of them are there.
+    fn pack(
+        &self,
+        buffers: &mut CanvasBuffers,
+        (view, map): (&View, &Map),
+        things: &[Thing<'_>],
+        scenes: &mut Vec<Vec<u8>>,
+    ) -> bool {
+        let mut rest = things;
+        let mut has_all = true;
+        while !rest.is_empty() {
+            let mut room = SCENE;
+            let fits = |thing: &&Thing<'_>| {
+                let left = room.checked_sub(thing.bytes());
+                room = left.unwrap_or(0);
+                left.is_some()
+            };
+            // One that needs more than a scene has room for is tried by itself.
+            let many = rest.iter().take_while(fits).count().max(1);
+            let (now, later) = rest.split_at(many);
+            let scene = buffers.scene(|canvas| {
+                canvas.layer(LayerId::Guidance);
+                canvas.clipped(self.window, |canvas| {
+                    now.iter().for_each(|thing| thing.draw(canvas, view, map));
+                });
+            });
+            has_all &= scene.is_ok();
+            scenes.extend(scene);
+            rest = later;
+        }
+        has_all
     }
 }
 

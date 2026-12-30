@@ -14,6 +14,7 @@ use sim_avionics_bay::{LampLight, Signal};
 use sim1000_avionics::audio_panel::{self, Seat, lamps};
 use sim1000_avionics::checklists::Checklists;
 use sim1000_avionics::deck::{Deck, DeckError, Hand, Lent};
+use sim1000_avionics::map::Layers;
 use sim1000_avionics::setup::Setup;
 use sim1000_avionics::setup::profiles::CrewProfiles;
 use sim1000_avionics::softkeys::Display;
@@ -83,6 +84,8 @@ const fn is_release(act: Act) -> bool {
 pub struct Set {
     /// It is large, and a set is handed about.
     deck: Box<Deck>,
+    /// What lies on the maps of the deck. A copy begins with the same, or its maps would be empty for some steps.
+    layers: Box<Layers>,
     /// The sensors, with what each of them said last. When a flight is taken back, the copy that goes on
     /// has what they had said by then, so the event need not be told to them.
     sensors: Sensors,
@@ -193,6 +196,7 @@ impl Clone for Set {
         deck.copy_from(&self.deck);
         Self {
             deck,
+            layers: self.layers.clone(),
             sensors: self.sensors.clone(),
             controls: self.controls.clone(),
             hands: self.hands.clone(),
@@ -210,6 +214,7 @@ impl Set {
     pub(crate) fn with(sensors: Sensors, kept: Rc<Lasting>) -> Self {
         Self {
             deck: kept.deck(),
+            layers: Box::default(),
             sensors,
             controls: Hands::new(&[], &[]),
             hands: Vec::new(),
@@ -227,6 +232,10 @@ impl Set {
 
     pub(crate) const fn deck(&self) -> &Deck {
         &self.deck
+    }
+
+    pub(crate) const fn layers(&self) -> &Layers {
+        &self.layers
     }
 
     pub(crate) const fn sensors_mut(&mut self) -> &mut Sensors {
@@ -318,6 +327,7 @@ impl Set {
                 checklists: self.shared.kept.checklists.as_deref(),
                 // Nobody here writes the data of the flight down.
                 has_card: false,
+                layers: Some(&mut self.layers),
             };
             let database = self.shared.kept.database.get();
             let step = self.deck.step_with(now, handed, &hands, database, lent);

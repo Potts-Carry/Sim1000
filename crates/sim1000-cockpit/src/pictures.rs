@@ -10,6 +10,7 @@ use sim_glass_screen::{Camera, Offer, Shown, WaitingScreen, Went};
 use sim1000::{FaceError, FlightFace, MultiFunctionFace};
 use sim1000_avionics::deck::{Running, Screen};
 use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::map::Layers;
 use sim1000_avionics::softkeys::Display;
 use tracing::error;
 
@@ -47,9 +48,9 @@ impl Frames {
         })
     }
 
-    /// What the display has to show; none without power, and none without a frame, of which the log is told
+    /// What the display has to show, with these `layers` on its map; none without power, and none without a frame, of which the log is told
     /// once.
-    pub fn offer(&mut self, screen: Option<Screen<'_>>) -> Option<Offer> {
+    pub fn offer(&mut self, screen: Option<Screen<'_>>, layers: &Layers) -> Option<Offer> {
         let screen = screen?;
         // A host can hide its own instruments where there is all that one flies by.
         let (frame, is_flown_by) = match screen {
@@ -57,9 +58,7 @@ impl Frames {
                 let shown = unit.shown();
                 (self.flight.frame(shown), has_what_one_flies_by(shown))
             }
-            Screen::Pages(Running { unit, layers, .. }) => {
-                (self.pages.frame(unit.shown(), layers), false)
-            }
+            Screen::Pages(Running { unit, .. }) => (self.pages.frame(unit.shown(), layers), false),
         };
         let frame = match frame {
             Ok(frame) => frame,
@@ -101,12 +100,12 @@ impl<E: Error + 'static> Pictures<E> {
     /// `now` is any clock that goes on while the flight stands still.
     pub fn draw<C: Camera<Error = E>>(
         &mut self,
-        screen: Option<Screen<'_>>,
+        (screen, layers): (Option<Screen<'_>>, &Layers),
         size: [u32; 2],
         now: Duration,
         camera: &mut C,
     ) {
-        let offer = self.frames.offer(screen);
+        let offer = self.frames.offer(screen, layers);
         self.screen.look(offer, size, now);
         let went = self.screen.draw(camera);
         if let (Some(Went::Failed { news: true }), Some(why)) = (went, self.screen.failure()) {

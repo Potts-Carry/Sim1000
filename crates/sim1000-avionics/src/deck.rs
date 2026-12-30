@@ -98,7 +98,7 @@ pub enum DeckError {
 }
 
 /// The units. A copy goes on as the original does, so a host that takes a flight back keeps copies. The
-/// flight plan and the waypoints of the crew make it large, some 350 kilobytes: keep it behind a pointer.
+/// flight plan and the waypoints of the crew make it large, some 330 kilobytes: keep it behind a pointer.
 /// Handed on by value it goes over the stack, so it is made there once, and all else is written where it
 /// lies: see [`copy_from`](Self::copy_from).
 #[derive(Debug, PartialEq, Default)]
@@ -162,7 +162,8 @@ impl Deck {
     /// that is open there, and begins anew when it works again. What a hand does on it is lost. What the crew has
     /// selected is the deck's, and stays while either works.
     ///
-    /// The deck has no memory for flight plans and no checklists in it: see [`step_with`](Self::step_with).
+    /// The deck has no memory for flight plans and no checklists in it, and its maps are empty: see
+    /// [`step_with`](Self::step_with).
     pub fn step(
         &mut self,
         now: Time,
@@ -195,6 +196,7 @@ impl Deck {
         let has_power = flight || multi_function;
         if !has_power {
             self.counted.lose_power();
+            lent.clear_maps();
         }
         let mode = Display::ALL.map(|which| self.reversion.mode(which));
         self.counted.fly(now, readings, database);
@@ -240,7 +242,7 @@ impl Deck {
             let down = self.counted.lead_down(now, readings, is_in_reversion);
             went = went.and(down.map_err(DeckError::from));
             self.counted.name_facility(given, &self.tuning);
-            self.counted.draw_route(now);
+            lent.draw_maps(given, &self.counted);
             let strip = self.counted.read_strip(now, readings);
             went = went.and(strip.map_err(DeckError::from));
         }
@@ -384,7 +386,7 @@ impl Deck {
     /// The flight display, if it works.
     #[must_use]
     pub fn flight_display(&self) -> Option<Running<'_>> {
-        self.flight.running(&self.counted.maps.layers)
+        self.flight.running()
     }
 
     /// The multi-function display while it shows its pages: it works and is not in reversion.
@@ -400,26 +402,14 @@ impl Deck {
     #[must_use]
     pub fn screen(&self, which: Display) -> Option<Screen<'_>> {
         if which == Display::Flight {
-            return self
-                .flight
-                .running(&self.counted.maps.layers)
-                .map(Screen::Flight);
+            return self.flight.running().map(Screen::Flight);
         }
-        let Running {
-            unit,
-            steps,
-            layers,
-        } = self.multi_function.running(&self.counted.maps.layers)?;
+        let Running { unit, steps } = self.multi_function.running()?;
         Some(match unit.flight() {
-            Some(unit) => Screen::Flight(Running {
-                unit,
-                steps,
-                layers,
-            }),
+            Some(unit) => Screen::Flight(Running { unit, steps }),
             None => Screen::Pages(Running {
                 unit: unit.pages(),
                 steps,
-                layers,
             }),
         })
     }

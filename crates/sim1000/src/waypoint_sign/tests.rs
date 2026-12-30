@@ -83,6 +83,8 @@ fn colours(seen: &[Seen]) -> Vec<Rgba8> {
 }
 
 /// The way across it in the table is 17 units.
+///
+/// [2: MAP-151]
 #[test]
 fn a_visual_point_is_a_triangle_in_a_ring_of_dashes() {
     let seen = sign(of(PointKind::VisualPoint));
@@ -107,20 +109,28 @@ fn a_visual_point_is_a_triangle_in_a_ring_of_dashes() {
     assert!(width(&inside) < width(&ring) - 3.0);
 }
 
-/// Blue is one with a tower.
+/// Blue is one with a tower, and a ring one without it and without a paved runway, however long that is.
+///
+/// [2: MAP-143, MAP-144]
 #[test]
-fn an_airport_tells_its_tower_its_size_and_its_services() {
-    assert_eq!(colours(&sign(airport(9_000.0, true))), [BLUE, WHITE]);
-    let large = sign(airport(9_000.0, false));
-    assert_eq!(colours(&large), [PURPLE, WHITE]);
-    // A ring has nothing in its middle.
-    let small = sign(airport(3_000.0, false));
-    assert_eq!(colours(&small), [PURPLE]);
-    let mut served = airport(3_000.0, false);
-    served.has_services = true;
-    let served = sign(served);
-    assert_eq!(served.len(), small.len() + 4);
-    assert_eq!(colours(&served), [PURPLE]);
+fn an_airport_tells_its_tower_its_surface_and_its_services() {
+    for feet in [9_000.0, 3_000.0] {
+        assert_eq!(colours(&sign(airport(feet, true))), [BLUE, WHITE]);
+        let hard = sign(airport(feet, false));
+        assert_eq!(colours(&hard), [PURPLE, WHITE]);
+        // A ring has nothing in its middle.
+        let mut soft = airport(feet, false);
+        soft.is_soft = true;
+        let ring = sign(soft);
+        assert_eq!(colours(&ring), [PURPLE]);
+        soft.has_services = true;
+        let served = sign(soft);
+        assert_eq!(served.len(), ring.len() + 4);
+        assert_eq!(colours(&served), [PURPLE]);
+        let mut towered = airport(feet, true);
+        towered.is_soft = true;
+        assert_eq!(colours(&sign(towered)), [BLUE, WHITE]);
+    }
 }
 
 /// How far a sign reaches from its middle, left, up, right and down, and of how many lines and areas it is.
@@ -161,6 +171,8 @@ fn reach(sends: Option<NavaidKind>) -> ([f32; 4], [usize; 2]) {
 }
 
 /// The five signs of 02177-03b#tab-5-3.
+///
+/// [2: MAP-149]
 #[test]
 fn a_station_has_the_sign_of_what_it_sends() {
     let is_near = |one: [f32; 4], other: [f32; 4]| {

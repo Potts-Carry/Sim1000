@@ -62,7 +62,7 @@ fn a_picture_is_drawn_when_the_display_has_something_new_to_show() {
     let (mut deck, mut now) = (Deck::default(), Time::START);
     let (mut left, mut film) = (Pictures::new(Display::Flight).unwrap(), Film::default());
     left.draw(
-        deck.screen(Display::Flight),
+        (deck.screen(Display::Flight), &Layers::NONE),
         SIZE,
         Duration::ZERO,
         &mut film,
@@ -70,7 +70,7 @@ fn a_picture_is_drawn_when_the_display_has_something_new_to_show() {
     assert_eq!(shown(&left), None);
     let mut draw = |deck: &Deck| {
         let running = deck.screen(Display::Flight);
-        left.draw(running, SIZE, Duration::ZERO, &mut film);
+        left.draw((running, &Layers::NONE), SIZE, Duration::ZERO, &mut film);
         shown(&left).unwrap()
     };
     step(&mut deck, &mut now, &[]);
@@ -91,17 +91,17 @@ fn without_power_and_without_a_card_it_is_dark() {
     let (mut left, mut film) = (Pictures::new(Display::Flight).unwrap(), Film::default());
     step(&mut deck, &mut now, &[]);
     left.draw(
-        deck.screen(Display::Flight),
+        (deck.screen(Display::Flight), &Layers::NONE),
         SIZE,
         Duration::ZERO,
         &mut film,
     );
     assert!(shown(&left).is_some());
-    left.draw(None, SIZE, Duration::ZERO, &mut film);
+    left.draw((None, &Layers::NONE), SIZE, Duration::ZERO, &mut film);
     assert_eq!(shown(&left), None);
     film.is_gone = true;
     left.draw(
-        deck.screen(Display::Flight),
+        (deck.screen(Display::Flight), &Layers::NONE),
         SIZE,
         Duration::ZERO,
         &mut film,
@@ -110,7 +110,12 @@ fn without_power_and_without_a_card_it_is_dark() {
     // It comes back with the card, a while later.
     film.is_gone = false;
     let later = sim_glass_screen::RETRY;
-    left.draw(deck.screen(Display::Flight), SIZE, later, &mut film);
+    left.draw(
+        (deck.screen(Display::Flight), &Layers::NONE),
+        SIZE,
+        later,
+        &mut film,
+    );
     assert!(shown(&left).is_some());
 }
 
@@ -123,7 +128,7 @@ fn the_other_display_has_pictures_of_its_own() {
     step(&mut deck, &mut now, &[]);
     let mut draw = |deck: &Deck| {
         let running = deck.screen(Display::MultiFunction);
-        right.draw(running, SIZE, Duration::ZERO, &mut film);
+        right.draw((running, &Layers::NONE), SIZE, Duration::ZERO, &mut film);
         right.shows(false).map(|shows| (shows.rgba[0], shows.steps))
     };
     assert_eq!(draw(&deck), Some((1, 1)));
@@ -143,8 +148,14 @@ fn the_other_display_is_drawn_with_the_instruments_in_reversion() {
         now = now.after(STEP);
         let handed = HandedOver::new(events.last(), &Readings::NONE);
         deck.step(now, handed, hands, &EmptyNavDb).unwrap();
-        let right = right.offer(deck.screen(Display::MultiFunction)).unwrap();
-        (left.offer(deck.screen(Display::Flight)).unwrap(), right)
+        let right = right
+            .offer(deck.screen(Display::MultiFunction), &Layers::NONE)
+            .unwrap();
+        (
+            left.offer(deck.screen(Display::Flight), &Layers::NONE)
+                .unwrap(),
+            right,
+        )
     };
     let (left, pages) = offered(&[]);
     assert!(left.frame != pages.frame);

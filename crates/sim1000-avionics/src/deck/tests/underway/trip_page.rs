@@ -74,10 +74,7 @@ impl Planner {
         flight.now = flight.now.after(STEP);
         let (now, deck, last) = (flight.now, &mut flight.deck, flight.events.last());
         let (beside, database): (_, &dyn NavDb) = (self.beside, &self.database);
-        let lent = Lent {
-            stored: Some(&mut *flight.stored),
-            ..Lent::default()
-        };
+        let lent = lent(&mut flight.stored, &mut flight.layers);
         flight.says.hand(flight.at, now, |readings| {
             let its = readings.air[0].read_at(now);
             let air = AirData {

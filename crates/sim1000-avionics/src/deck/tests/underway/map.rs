@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 //! The range, the direction at the top and the level of detail of the maps.
 
+mod lent;
+mod marks;
 mod route;
 mod settings;
 

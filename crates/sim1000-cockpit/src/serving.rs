@@ -216,14 +216,16 @@ impl<O: Observation, C: Camera> Serving<O, C> {
         let [for_left, for_right] = &mut self.cameras;
         let (before, began) = (instants::number(&self.left.picture()), Stamp::now());
         let screen = self.beside.screen(Display::Flight);
-        self.left.draw(screen, left, now, for_left);
+        let shown = (screen, self.beside.layers());
+        self.left.draw(shown, left, now, for_left);
         let shown = self.left.picture();
         self.instants
             .picture(Display::Flight, [began, Stamp::now()], before, &shown);
         self.server.show(Place::LEFT, self.left.shows(is_paused));
         let (before, began) = (instants::number(&self.right.picture()), Stamp::now());
         let screen = self.beside.screen(Display::MultiFunction);
-        self.right.draw(screen, right, now, for_right);
+        let shown = (screen, self.beside.layers());
+        self.right.draw(shown, right, now, for_right);
         let shown = self.right.picture();
         self.instants.picture(
             Display::MultiFunction,

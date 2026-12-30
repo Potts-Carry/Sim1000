@@ -4,7 +4,7 @@
 
 use avionics_base::earth::wrap_180;
 
-use super::route::point;
+use super::marks::mark;
 use super::*;
 
 const MOST: MapRange = MapRange::LARGEST;
@@ -100,9 +100,10 @@ fn no_place_stands_on_the_wrong_side() {
 /// [2: MAP-289 invalid]
 #[test]
 fn near_a_pole_the_map_says_that_there_is_none() {
+    let marks = || Marks::of([mark("NEAR", PointKind::Vor, [0.0, 5.0])], []);
     for lat_deg in [85.1, 90.0, -85.1, -90.0] {
         let map = about(lat_deg, MapRange::FIRST);
-        let seen = alone(&map);
+        let seen = with(&map, Route::of([], []), marks());
         assert_eq!(every_word(&seen), ["NO MAP NEAR THE POLES"]);
         assert!(areas(&seen, WHITE).is_empty());
         assert_eq!(Field::WHOLE.ground(&map), None);
@@ -118,8 +119,15 @@ fn what_lies_beyond_the_edge_is_left_out() {
     let over_the_pole = Line::Straight([at(84.0, -95.0), at(84.0, 85.0)]);
     let route = Route::of(
         [piece(over_the_pole, Along::Course, Stands::Active)],
-        [("BEFORE", 84.4), ("BEYOND", 86.0)]
-            .map(|(name, lat_deg)| point(at(lat_deg, -95.0), Some(name))),
+        [("BEFORE", 84.4), ("BEYOND", 86.0)].map(|(name, lat_deg)| RoutePoint {
+            at: at(lat_deg, -95.0),
+            waypoint: Some((
+                Ident::new(name).unwrap(),
+                mark("X", PointKind::Ndb, [0.0, 0.0]).sign,
+            )),
+            is_overflown: false,
+            is_active: false,
+        }),
     );
     let seen = of(&about(84.0, MapRange::FIRST.turned(3)), route);
     let words = every_word(&seen);

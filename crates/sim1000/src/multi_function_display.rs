@@ -96,12 +96,10 @@ impl MultiFunctionFace {
             _ => [page(buffers, shown)?, windows(buffers, shown)?],
         };
         let over = over.into_iter().flatten();
-        let mut on_map = Vec::new();
-        if let Some((field, map)) = map {
-            add(&mut on_map, buffers, field.window, |canvas| {
-                field.draw(canvas, map, layers)
-            })?;
-        }
+        let on_map = match map {
+            Some((field, map)) => field.scenes(buffers, map, layers)?,
+            None => Vec::new(),
+        };
         let scenes = edges.into_iter().chain(on_map).chain(over);
         Ok(frame(view, scenes, shown.intensity))
     }

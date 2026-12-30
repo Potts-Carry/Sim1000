@@ -41,6 +41,58 @@ fn a_range_is_kept_by_its_figure() {
     assert!(MapRange::try_from(range::miles(300)).is_err());
 }
 
+/// The longest ranges of the symbols are those of the tables.
+///
+/// [2: MAP-126, MAP-140, MAP-141, MAP-142, MAP-147, MAP-148, MAP-149, MAP-151, MAP-185, MAP-186]
+#[test]
+fn each_symbol_has_the_ranges_of_the_tables() {
+    let symbols = Symbols::default();
+    for (kind, first, most) in [
+        (SymbolKind::LargeAirport, 100.0, 1_000.0),
+        (SymbolKind::MediumAirport, 50.0, 400.0),
+        (SymbolKind::SmallAirport, 25.0, 150.0),
+        (SymbolKind::Intersection, 25.0, 40.0),
+        (SymbolKind::Beacon, 25.0, 50.0),
+        (SymbolKind::Station, 50.0, 250.0),
+        (SymbolKind::VisualPoint, 25.0, 40.0),
+        (SymbolKind::UserWaypoint, 25.0, 1_000.0),
+        (SymbolKind::LowAirway, 50.0, 100.0),
+        (SymbolKind::HighAirway, 50.0, 100.0),
+    ] {
+        let figures = [symbols.of(kind).longest, kind.most()].map(MapRange::figure);
+        assert_eq!(figures, [first, most], "{kind:?}");
+    }
+}
+
+/// A name that is too long is left out as a whole.
+#[test]
+fn a_name_has_seven_letters_at_most() {
+    for (name, short) in [
+        ("", ""),
+        ("OTTER", "OTTER"),
+        ("SEVENTH", "SEVENTH"),
+        ("TOO LONG", ""),
+    ] {
+        assert_eq!(ShortName::of(name).as_str(), short);
+    }
+}
+
+/// What the softkey says of the airways is what the table of the softkeys has for it.
+#[test]
+fn the_words_for_the_airways_are_those_of_the_softkey() {
+    let mut symbols = Symbols::default();
+    let words = [(); 4].map(|()| {
+        let word = symbols.airways();
+        symbols.turn_airways();
+        word
+    });
+    let its = keys()
+        .unwrap()
+        .map(Result::unwrap)
+        .find(|key| key.label == AIRWAYS_KEY);
+    assert_eq!(its.unwrap().kind, Kind::Choice(&words.join("/")));
+}
+
 /// The levels stand in the order of the softkeys.
 #[test]
 fn the_words_for_the_detail_are_those_of_the_softkeys() {

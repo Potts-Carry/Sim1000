@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Fang Luo
 //! Where the displays are built in, each of which can lose its power.
 
-use crate::map::Layers;
 use crate::unit::FlightUnit;
 
 /// Where a display is built in.
@@ -29,8 +28,6 @@ pub struct Running<'a, U = FlightUnit> {
     /// it stands still and the deck is not [paused](super::Deck::is_paused), nothing works there and the picture
     /// is not to be believed.
     pub steps: u64,
-    /// What lies on its map, if it shows one.
-    pub layers: &'a Layers,
 }
 
 impl<U> Place<U> {
@@ -45,13 +42,9 @@ impl<U> Place<U> {
         Some(self.unit.get_or_insert_with(new))
     }
 
-    pub(super) fn running<'a>(&'a self, layers: &'a Layers) -> Option<Running<'a, U>> {
+    pub(super) fn running(&self) -> Option<Running<'_, U>> {
         let steps = self.steps;
         let unit = self.unit.as_ref()?;
-        Some(Running {
-            unit,
-            steps,
-            layers,
-        })
+        Some(Running { unit, steps })
     }
 }

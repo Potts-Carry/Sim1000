@@ -2,10 +2,10 @@
 // Copyright (C) 2026 Fang Luo
 //! The window in which the crew sets the maps up. The settings stand in groups, of which it shows one.
 //!
-//! Not here yet: the groups for the land, the weather, the traffic, the airspaces and the airways, and in the others
-//! what the maps do not show yet.
+//! Not here yet: the groups for the weather, the traffic and the airspaces, in the others what the maps do not show
+//! yet, and the list from which a range is chosen.
 
-use super::{MapRange, MapSetup};
+use super::{MapRange, MapSetup, SymbolKind};
 use crate::unit::Act;
 
 /// The lines that it has room for.
@@ -17,26 +17,47 @@ pub enum SettingGroup {
     /// The map itself.
     #[default]
     Map,
+    /// What there is on the land.
+    Land,
     /// What there is for flying.
     Aviation,
+    /// The airways.
+    Airways,
 }
 
 impl SettingGroup {
-    const ALL: [Self; 2] = [Self::Map, Self::Aviation];
+    const ALL: [Self; 4] = [Self::Map, Self::Land, Self::Aviation, Self::Airways];
 
     /// What the window calls it.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::Map => "Map",
+            Self::Land => "Land",
             Self::Aviation => "Aviation",
+            Self::Airways => "Airways",
         }
     }
 
     const fn items(self) -> &'static [Item] {
         match self {
             Self::Map => &[Item::Orientation, Item::NorthUpAbove],
-            Self::Aviation => &[Item::MissedApproach],
+            Self::Land => &[Item::Symbol(SymbolKind::UserWaypoint)],
+            Self::Aviation => &[
+                Item::Symbol(SymbolKind::LargeAirport),
+                Item::Symbol(SymbolKind::MediumAirport),
+                Item::Symbol(SymbolKind::SmallAirport),
+                Item::MissedApproach,
+                Item::Symbol(SymbolKind::Intersection),
+                Item::Symbol(SymbolKind::Beacon),
+                Item::Symbol(SymbolKind::Station),
+                Item::CompassRose,
+                Item::Symbol(SymbolKind::VisualPoint),
+            ],
+            Self::Airways => &[
+                Item::Symbol(SymbolKind::LowAirway),
+                Item::Symbol(SymbolKind::HighAirway),
+            ],
         }
     }
 
@@ -57,6 +78,8 @@ enum Item {
     Orientation,
     NorthUpAbove,
     MissedApproach,
+    CompassRose,
+    Symbol(SymbolKind),
 }
 
 /// Which of the two values of a line it is.
@@ -85,13 +108,26 @@ impl Item {
             Self::Orientation => "Orientation",
             Self::NorthUpAbove => "North Up Above",
             Self::MissedApproach => "Missed APPR",
+            Self::CompassRose => "Compass Rose",
+            Self::Symbol(kind) => match kind {
+                SymbolKind::LargeAirport => "Large Airport",
+                SymbolKind::MediumAirport => "Medium Airport",
+                SymbolKind::SmallAirport => "Small Airport",
+                SymbolKind::Intersection => "INT",
+                SymbolKind::Beacon => "NDB",
+                SymbolKind::Station => "VOR",
+                SymbolKind::VisualPoint => "VRP",
+                SymbolKind::UserWaypoint => "User Waypoint",
+                SymbolKind::LowAirway => "Low ALT Airways",
+                SymbolKind::HighAirway => "High ALT Airways",
+            },
         }
     }
 
     const fn parts(self) -> &'static [SettingPart] {
         match self {
-            Self::Orientation | Self::MissedApproach => &[SettingPart::Word],
-            Self::NorthUpAbove => &[SettingPart::Word, SettingPart::Range],
+            Self::Orientation | Self::MissedApproach | Self::CompassRose => &[SettingPart::Word],
+            Self::NorthUpAbove | Self::Symbol(_) => &[SettingPart::Word, SettingPart::Range],
         }
     }
 
@@ -101,6 +137,8 @@ impl Item {
             Self::Orientation => None,
             Self::NorthUpAbove => Some(&mut setup.north_up_above.is_on),
             Self::MissedApproach => Some(&mut setup.missed_approach),
+            Self::CompassRose => Some(&mut setup.symbols.compass_rose),
+            Self::Symbol(kind) => Some(&mut setup.symbols.of_mut(kind).is_on),
         }
     }
 
@@ -108,7 +146,16 @@ impl Item {
     const fn range(self, setup: &mut MapSetup) -> Option<&mut MapRange> {
         match self {
             Self::NorthUpAbove => Some(&mut setup.north_up_above.range),
-            Self::Orientation | Self::MissedApproach => None,
+            Self::Symbol(kind) => Some(&mut setup.symbols.of_mut(kind).longest),
+            Self::Orientation | Self::MissedApproach | Self::CompassRose => None,
+        }
+    }
+
+    /// The longest range that can be set there.
+    const fn most(self) -> MapRange {
+        match self {
+            Self::Symbol(kind) => kind.most(),
+            _ => MapRange::LARGEST,
         }
     }
 
@@ -116,7 +163,7 @@ impl Item {
     fn turn(self, part: SettingPart, clicks: i8, setup: &mut MapSetup) {
         if part == SettingPart::Range {
             if let Some(range) = self.range(setup) {
-                *range = range.turned(clicks);
+                *range = range.turned(clicks).min(self.most());
             }
         } else if let Some(is_on) = self.switch(setup) {
             // Off stands before on.

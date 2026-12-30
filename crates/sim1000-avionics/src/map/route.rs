@@ -290,9 +290,7 @@ impl Way<'_> {
         let is_active = self.stands == Stands::Active;
         let point = RoutePoint {
             at: Spot::of(at),
-            waypoint: own
-                .as_ref()
-                .map(|own| (own.ident, Sign::of(own, false, None))),
+            waypoint: own.as_ref().map(|own| (own.ident, Sign::of(own, None))),
             is_overflown: leg.leg().overfly,
             is_active,
         };
@@ -402,6 +400,13 @@ impl Route {
         if let Some(active) = active.filter(|_| place.is_none()) {
             self.fly(plan, active, &pace);
         }
+    }
+
+    /// Leaves nothing planned.
+    pub(super) fn clear(&mut self) {
+        self.pieces.clear();
+        self.points.clear();
+        self.drawn = None;
     }
 
     /// Draws the active leg: the way that is flown, or before the first step along it the one that will be. How

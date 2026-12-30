@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{MapRange, settings};
+use super::{MapRange, Symbols, settings};
 
 /// Which way is up on a map.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -75,6 +75,8 @@ pub struct MapSetup {
     pub north_up_above: NorthUpAbove,
     /// The missed approach lies on the map before it is flown.
     pub missed_approach: bool,
+    /// The symbols on it.
+    pub symbols: Symbols,
 }
 
 impl Default for MapSetup {
@@ -83,6 +85,7 @@ impl Default for MapSetup {
             orientation: Orientation::North,
             north_up_above: NorthUpAbove::default(),
             missed_approach: true,
+            symbols: Symbols::default(),
         }
     }
 }

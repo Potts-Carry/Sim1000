@@ -7,31 +7,39 @@
 //! direction at the top the crew sets once for both. Whoever draws a map works out from this where a place of the
 //! earth lies on it, for the symbols and for the ground beneath them alike.
 //!
-//! Not here yet: the map pointer, the range that goes by the next waypoint, and what the database has.
+//! Not here yet: the map pointer, the range that goes by the next waypoint, and airspaces.
 
 mod few;
+mod marks;
 mod range;
 mod route;
 pub(crate) mod settings;
 mod setup;
+mod symbols;
 
 use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 
 use crate::dead_reckoning::Placed;
+use crate::deck::Given;
 use crate::engine_strip::Counted;
 use crate::softkeys::levels::Row;
 use crate::unit::nose;
 
-pub use few::{Few, Spot, is_on_maps};
+pub use few::{Few, ShortName, Spot, is_on_maps};
+pub(crate) use marks::View;
+pub use marks::{Airway, Mark, Marks};
 pub use range::{MapRange, RangeUnit};
 pub use route::{Along, Line, Piece, Route, RoutePoint, Stands};
 pub use settings::{MapSettings, SettingGroup, SettingLine, SettingPart};
 pub use setup::{MapSetup, NorthUpAbove, Orientation};
+pub use symbols::{Symbol, SymbolKind, Symbols};
 
 /// The softkey that takes away more of what stands on the map.
 pub(crate) const DETAIL_KEY: &str = "Detail";
+/// The softkey that goes through the airways.
+pub(crate) const AIRWAYS_KEY: &str = "AWY";
 
 /// How much stands on a map: 02177-03b#tab-5-6.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -98,31 +106,66 @@ impl MapChoice {
         self.detail
     }
 
+    /// What there is to look for on it, about the aircraft if its place is known and on the maps.
+    pub(crate) fn view(&self, now: Time, at: Option<LatLon>) -> Option<View> {
+        let at = at.filter(|at| is_on_maps(*at))?;
+        Some(View {
+            now,
+            at,
+            range: self.range,
+            detail: self.detail,
+        })
+    }
+
     /// Takes away one more level of what stands on it.
     pub(crate) const fn declutter(&mut self) {
         self.detail = self.detail.next();
     }
 
-    /// Puts the level beside the label of its softkey.
-    pub(crate) fn name_key(&self, row: &mut Row) {
+    /// Puts the level and the airways of `setup` beside the labels of their softkeys.
+    pub(crate) fn name_key(&self, row: &mut Row, setup: &MapSetup) {
         for key in row.iter_mut().flatten() {
             if key.label == DETAIL_KEY {
                 key.choice = Some(self.detail.label());
+            } else if key.label == AIRWAYS_KEY {
+                key.choice = Some(setup.symbols.airways());
             }
         }
     }
 }
 
-/// What lies on the maps. The deck has it once for all of its displays, since it is large.
+/// What lies on the maps, once for all displays of a deck, whose host [lends](crate::deck::Lent) it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Layers {
     /// The flight plan.
     pub route: Route,
+    /// What there is in the region of the map of the pages.
+    pub marks: Marks,
 }
 
 impl Layers {
     /// Nothing lies on them.
-    pub const NONE: Self = Self { route: Route::NONE };
+    pub const NONE: Self = Self {
+        route: Route::NONE,
+        marks: Marks::NONE,
+    };
+
+    /// Leaves nothing.
+    pub(crate) fn clear(&mut self) {
+        self.route.clear();
+        self.marks.clear();
+    }
+
+    /// Draws them anew from the plan, the waypoints of the crew and the database, after the hands, which may have
+    /// changed the plan or the map.
+    pub(crate) fn follow(&mut self, given: Given<'_>, counted: &Counted) {
+        let (now, plan, setup) = (given.now, &counted.plan, &counted.setup.map);
+        self.route.follow(now, plan, setup.missed_approach);
+        let at = plan.whereabouts(now, given.readings).either().at;
+        let view = counted.maps.pages.view(now, at);
+        let within = (given.database, &counted.points);
+        self.marks.follow(view, &setup.symbols, within);
+    }
 }
 
 impl Default for Layers {
@@ -131,15 +174,13 @@ impl Default for Layers {
     }
 }
 
-/// The maps of the deck.
+/// What the crew has chosen for the maps of the deck.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct Maps {
     /// That of the flight display.
     pub(crate) flight: MapChoice,
     /// That of the pages.
     pub(crate) pages: MapChoice,
-    /// What lies on them.
-    pub(crate) layers: Layers,
 }
 
 /// A map as a display shows it. The default is that of a display that has been told nothing yet.
@@ -157,6 +198,8 @@ pub struct Map {
     pub at: Placed<Option<LatLon>>,
     /// Where its nose points, in degrees from true north.
     pub nose_deg: Option<f64>,
+    /// How far magnetic north lies to the east of true north there, degrees.
+    pub east_deg: Option<f64>,
 }
 
 impl Map {
@@ -185,6 +228,7 @@ impl Map {
             up_deg: up_deg.unwrap_or(0.0),
             at: found.map(|ground| ground.at),
             nose_deg,
+            east_deg: ground.east.valid().map(|east| east.0),
         }
     }
 

@@ -81,6 +81,12 @@ impl MapRange {
     pub const LARGEST: Self = Self(LAST);
     /// The one with which a map begins, 25 nautical miles.
     pub const FIRST: Self = Self(17);
+    pub(super) const NM_40: Self = Self(18);
+    pub(super) const NM_50: Self = Self(19);
+    pub(super) const NM_100: Self = Self(21);
+    pub(super) const NM_150: Self = Self(22);
+    pub(super) const NM_250: Self = Self(23);
+    pub(super) const NM_400: Self = Self(24);
 
     fn written(self) -> Figure {
         // There is no other number than one of the list.

@@ -3,11 +3,12 @@
 //! What frames a map: the ring with the range, and which way is up.
 
 use sim_glass::{Align, Canvas, FaceId, Point, Rect, Rgba8, Text, pt};
-use sim1000_avionics::map::{MapRange, Orientation, RangeUnit};
+use sim1000_avionics::map::{MapRange, Marks, Orientation, RangeUnit, Route};
 
 use super::RADIUS;
 use super::view::View;
-use crate::colours::{BLACK, CYAN, WHITE};
+use crate::colours::{AMBER, BLACK, CYAN, WHITE};
+use crate::nearest_words::UNREADABLE;
 
 const LINE: f32 = 2.0;
 /// The ground of the boxes.
@@ -30,6 +31,10 @@ const ARROW: [[f32; 2]; 4] = [[0.0, -19.0], [14.0, 17.5], [0.0, 11.5], [-14.0, 1
 const ARROW_EDGES: [(f32, Rgba8); 2] = [(6.0, GREY), (3.5, Rgba8::rgb(66, 70, 74))];
 const ARROW_FILL: Rgba8 = Rgba8::rgb(226, 230, 233);
 const LETTER: Text = Text::new(FaceId::Bold, 10.0, BLACK);
+/// What is missing on the map stands above its lower edge, one line over the other.
+const NOTES_ABOVE: f32 = 16.0;
+const NOTE_HIGH: f32 = 16.0;
+const NOTE: Text = Text::new(FaceId::Regular, 11.0, AMBER);
 
 /// A range in figures, and the unit behind them.
 pub(crate) fn written(range: MapRange) -> (String, &'static str) {
@@ -38,6 +43,44 @@ pub(crate) fn written(range: MapRange) -> (String, &'static str) {
         RangeUnit::NauticalMiles => "NM",
     };
     (range.figure().to_string(), unit)
+}
+
+/// What the map lacks of the symbols and of the flight plan.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Lacks {
+    /// There are more than have room.
+    pub(super) is_cut: bool,
+    /// The flight plan is not there to its end.
+    pub(super) is_plan_cut: bool,
+    /// The database could not be read.
+    pub(super) has_failed: bool,
+}
+
+impl Lacks {
+    /// What these lists lack.
+    pub(super) fn of(marks: &Marks, route: &Route) -> Self {
+        Self {
+            is_cut: marks.is_cut(),
+            is_plan_cut: route.pieces.is_cut || route.points.is_cut,
+            has_failed: marks.has_failed(),
+        }
+    }
+}
+
+/// Says what is missing on the map in this `window`.
+pub(super) fn notes(canvas: &mut Canvas<'_>, window: Rect, lacks: Lacks) {
+    let notes = [
+        lacks
+            .is_plan_cut
+            .then_some("FLIGHT PLAN NOT SHOWN TO ITS END"),
+        lacks.is_cut.then_some("NOT ALL SYMBOLS SHOWN"),
+        lacks.has_failed.then_some(UNREADABLE),
+    ];
+    let mut at = pt(window.centre().x, window.bottom() - NOTES_ABOVE);
+    for note in notes.into_iter().flatten() {
+        canvas.edged_text(at, NOTE, BLACK, note);
+        at.y -= NOTE_HIGH;
+    }
 }
 
 /// Draws the ring about the aircraft.

@@ -11,14 +11,9 @@ fn place(at: LatLon) -> [i32; 2] {
     [at.lat_deg, at.lon_deg].map(|deg| (deg * 1e3).round() as i32)
 }
 
-/// The plan on the map of either display.
+/// The plan on the maps.
 fn route(flight: &Flight) -> &Route {
-    let [left, right] = Display::ALL.map(|on| match flight.deck.screen(on).unwrap() {
-        Screen::Flight(running) => running.layers,
-        Screen::Pages(running) => running.layers,
-    });
-    assert_eq!(left, right);
-    &left.route
+    &flight.layers.route
 }
 
 fn pieces(flight: &Flight) -> Vec<Piece> {

@@ -36,6 +36,7 @@ mod setup_page;
 mod status_box;
 mod stored_plans;
 mod trip_page;
+mod true_north;
 mod turned_round;
 mod turns;
 mod waypoint_pages;
@@ -46,7 +47,7 @@ use std::string::String;
 
 use avionics_base::calendar::Date;
 use avionics_base::earth::wrap_360;
-use avionics_base::legs::{Code, Fix, Given, Leg, Moving, Pace};
+use avionics_base::legs::{Code, Fix, Given, Leg};
 use avionics_base::navdata::{FixRole, NavPoint, PointKind, ProcedureKind, ProcedureLeg};
 use avionics_base::readings::{
     AirData, Airframe, Attitude, Engine, Position, Quantity, Track, Utc, Variation as FieldThere,
@@ -56,16 +57,24 @@ use avionics_plan::{Here, Numbers, Plan, PlanCommand, PlanEnd, PlanRefusal, Wait
 use self::says::{FLIES, Says, is};
 use super::*;
 use crate::checklists::Checklists;
-use crate::flight_plan::reckoned::Whereabouts;
 use crate::flight_plan::tests::{Change, airport, fix, made, two_points};
-use crate::flight_plan::underway::moving;
 use crate::flight_plan::{LEGS, Turns};
+use crate::map::Layers;
 use crate::plan_list::{Line, Stands};
 use crate::stored_plans::StoredPlans;
 use crate::stored_plans::tests::memory;
 
 /// How far the aircraft gets from one step to the next, nautical miles.
 const STEP_NM: f64 = 0.02;
+
+/// What the host keeps, for one step.
+fn lent<'a>(stored: &'a mut StoredPlans, layers: &'a mut Layers) -> Lent<'a> {
+    Lent {
+        stored: Some(stored),
+        layers: Some(layers),
+        ..Lent::default()
+    }
+}
 
 /// A deck that is flown along its plan.
 struct Flight {
@@ -81,6 +90,7 @@ struct Flight {
     checklists: Option<Box<Checklists>>,
     /// Whether the host has a card for the data of the flight.
     has_card: bool,
+    layers: Box<Layers>,
 }
 
 impl Flight {
@@ -99,6 +109,7 @@ impl Flight {
             stored: memory(),
             checklists: None,
             has_card: false,
+            layers: Box::default(),
         }
     }
 
@@ -128,9 +139,9 @@ impl Flight {
         self.now = self.now.after(STEP);
         let (now, deck, last) = (self.now, &mut self.deck, self.events.last());
         let lent = Lent {
-            stored: Some(&mut *self.stored),
             checklists: self.checklists.as_deref(),
             has_card: self.has_card,
+            ..lent(&mut self.stored, &mut self.layers)
         };
         self.says.hand(self.at, now, |readings| {
             let handed = HandedOver::new(last, readings);
@@ -365,43 +376,4 @@ fn without_a_place_no_leg_is_over() {
     flight.says.track_deg = Some(90.0);
     flight.step();
     assert_eq!(flight.goal(), "TWO");
-}
-
-/// The nose is told from magnetic north, and the legs lie from true north.
-#[test]
-fn the_wind_and_the_nose_are_told_from_true_north() {
-    let at = Some(LatLon::new(0.0, 0.0));
-    let moves = |says: Says| -> Moving {
-        says.hand(at, Time::START, |readings| {
-            let ground = Whereabouts::measured(Time::START, readings);
-            moving(Time::START, readings, None, &Turns::USUAL, &ground).unwrap()
-        })
-    };
-    let calm = moves(FLIES);
-    assert_eq!((calm.heading_deg, calm.pace.airspeed_kt), (None, 120.0));
-    assert_eq!(calm.pace.wind.kt, 0.0);
-    // To the east at 100 knots, with the nose there too: the rest is wind from ahead.
-    let windy = Says {
-        ground_kt: Some(100.0),
-        track_deg: Some(90.0),
-        nose_deg: Some(80.0),
-        east_deg: Some(10.0),
-        mach: Some(0.2),
-        ..FLIES
-    };
-    let told = moves(windy);
-    assert!((told.heading_deg.unwrap() - 90.0).abs() < 1e-9);
-    let Pace {
-        airspeed_kt, wind, ..
-    } = told.pace;
-    assert!((airspeed_kt - 132.0).abs() < 1.0, "{airspeed_kt}");
-    assert!((wind.kt - (airspeed_kt - 100.0)).abs() < 1e-6);
-    assert!((wind.from_deg - 90.0).abs() < 1e-6);
-    // One that stands has no track, and its nose says where it will go.
-    let stands = Says {
-        ground_kt: Some(0.0),
-        track_deg: None,
-        ..windy
-    };
-    assert!((moves(stands).track_deg - 90.0).abs() < 1e-9);
 }

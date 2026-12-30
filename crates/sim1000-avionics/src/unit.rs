@@ -287,7 +287,11 @@ impl FlightUnit {
         crew_window::call(&mut self.shown.softkeys, key, alerts, is_dark(now));
         Alerts::call(&mut self.shown.softkeys, messages, is_dark(now));
         counted.plan.name_key(&mut self.shown.softkeys);
-        counted.maps.flight.name_key(&mut self.shown.softkeys);
+        let setup = &counted.setup.map;
+        counted
+            .maps
+            .flight
+            .name_key(&mut self.shown.softkeys, setup);
         let north = counted.setup.units.north;
         let east = counted.plan.whereabouts(now, readings).either().east;
         let messages = self.alerts.window(messages, north, east.valid());

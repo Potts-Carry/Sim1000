@@ -9,7 +9,7 @@ const PARTS: f64 = 1e7;
 
 /// The maps end at this latitude, north and south, and no pole is on them: requirement MAP-289. The world of
 /// Mercator, which is as high as it is wide, ends 0.05 degrees farther on.
-const EDGE_DEG: f64 = 85.0;
+pub(super) const EDGE_DEG: f64 = 85.0;
 
 /// Whether a place of the earth is on the maps.
 #[must_use]
@@ -34,10 +34,45 @@ impl Spot {
         }
     }
 
+    /// Whether both are one place, but for a few metres.
+    #[must_use]
+    pub fn is_near(self, other: Self) -> bool {
+        const NEAR: u32 = 500;
+        self.north.abs_diff(other.north) < NEAR && self.east.abs_diff(other.east) < NEAR
+    }
+
     /// It in degrees.
     #[must_use]
     pub fn place(self) -> LatLon {
         LatLon::new(f64::from(self.north) / PARTS, f64::from(self.east) / PARTS)
+    }
+}
+
+/// The most letters that a name has on a map.
+const LETTERS: usize = 7;
+
+/// The name of a symbol in few bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ShortName([u8; LETTERS]);
+
+impl ShortName {
+    /// This `name`. One that is too long is not written on a map: a part of it could be another one.
+    #[must_use]
+    pub fn of(name: &str) -> Self {
+        let mut letters = [0; LETTERS];
+        if name.len() <= LETTERS {
+            let places = letters.iter_mut().zip(name.bytes());
+            places.for_each(|(place, letter)| *place = letter);
+        }
+        Self(letters)
+    }
+
+    /// It in letters.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        let written = self.0.split(|letter| *letter == 0).next();
+        let written = written.and_then(|letters| core::str::from_utf8(letters).ok());
+        written.unwrap_or_default()
     }
 }
 
@@ -75,6 +110,19 @@ impl<T: Copy, const N: usize> Few<T, N> {
         self.items.iter_mut().flatten()
     }
 
+    /// There is no room for one more.
+    const fn is_full(&self) -> bool {
+        self.len >= N
+    }
+
+    /// Puts one before those from this `place` on, which is not behind the end. Without room the last one goes, and
+    /// [`is_cut`](Self::is_cut) says so.
+    pub(super) fn insert(&mut self, place: usize, item: T) {
+        self.is_cut |= self.is_full();
+        shift_in(self.items.get_mut(place..).unwrap_or_default(), Some(item));
+        self.len = self.len.saturating_add(1).min(N);
+    }
+
     /// Puts one behind the others. Without room it is left out, and [`is_cut`](Self::is_cut) says so.
     pub(super) fn push(&mut self, item: T) {
         if let Some(room) = self.items.get_mut(self.len) {
@@ -93,5 +141,13 @@ impl<T: Copy, const N: usize> Few<T, N> {
             .for_each(|item| *item = None);
         self.len = 0;
         self.is_cut = false;
+    }
+}
+
+/// Puts `item` before all of these. The last of them goes.
+pub(super) fn shift_in<T>(items: &mut [T], item: T) {
+    if let Some(last) = items.last_mut() {
+        *last = item;
+        items.rotate_right(1);
     }
 }

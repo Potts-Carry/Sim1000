@@ -74,12 +74,13 @@ fn the_active_leg_lies_on_top() {
     assert!(place(MAGENTA) > place(WHITE));
 }
 
-pub(super) fn point(at: Spot, name: Option<&str>) -> RoutePoint {
+fn point(at: Spot, name: Option<&str>) -> RoutePoint {
     let sign = Sign {
+        letter: None,
         kind: PointKind::Fix,
         is_towered: false,
         has_services: false,
-        is_small: false,
+        is_soft: false,
         sends: None,
     };
     RoutePoint {

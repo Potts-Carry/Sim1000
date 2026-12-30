@@ -2,23 +2,26 @@
 // Copyright (C) 2026 Fang Luo
 //! What stands on a map whatever is planned.
 
-mod far_north;
 mod route;
 
 use avionics_base::memory::Ident;
 use avionics_base::navdata::PointKind;
-use sim_glass::Rgba8;
+use sim_glass::{Faces, Rgba8};
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::map::{
-    Along, Line, MapRange, Orientation, Piece, Route, RoutePoint, Spot, Stands,
+    Along, Line, MapRange, Marks, Orientation, Piece, Route, RoutePoint, Spot, Stands,
 };
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::waypoint::Sign;
 
+mod far_north;
+mod full;
+mod marks;
+
 use super::*;
 use crate::MultiFunctionFace;
 use crate::colours::{BLACK, CYAN, MAGENTA, WHITE};
-use crate::seen::{Seen, Shape, areas, drawn, right, texts};
+use crate::seen::{Seen, Shape, areas, right, scene, texts};
 
 const HERE: LatLon = LatLon::new(39.0, -95.0);
 const RING: Point = Field::WHOLE.ring;
@@ -32,7 +35,23 @@ fn map() -> Map {
 }
 
 fn of(map: &Map, route: Route) -> Vec<Seen> {
-    drawn(|canvas| Field::WHOLE.draw(canvas, map, &Layers { route }))
+    with(map, route, Marks::of([], []))
+}
+
+fn with(map: &Map, route: Route, marks: Marks) -> Vec<Seen> {
+    shows(map, &Layers { route, marks })
+}
+
+fn scenes(map: &Map, layers: &Layers) -> Vec<Vec<u8>> {
+    let mut buffers = CanvasBuffers::new(Faces::load().unwrap());
+    let field = Field::WHOLE;
+    field.scenes(&mut buffers, map, layers).unwrap()
+}
+
+/// Everything on the map, the lowest first.
+fn shows(map: &Map, layers: &Layers) -> Vec<Seen> {
+    let scenes = scenes(map, layers);
+    scenes.iter().flat_map(|one| scene(one)).collect()
 }
 
 fn every_word(seen: &[Seen]) -> Vec<String> {
@@ -293,8 +312,12 @@ fn a_map_that_fails_takes_nothing_with_it() {
         ..fine
     };
     let [fine, broken] = [fine, broken].map(|shown| right(&shown));
-    assert_eq!(fine.len(), broken.len());
     assert_eq!(fine[..6], broken[..6]);
     let red = Rgba8::rgb(255, 0, 0);
-    assert_eq!(chains(&broken[6], red, 1.5).len(), 2);
+    let crosses = |scenes: &[Vec<Seen>]| {
+        let its = scenes.iter().map(|scene| chains(scene, red, 1.5).len());
+        its.sum::<usize>()
+    };
+    assert_eq!(crosses(&fine[6..]), 0);
+    assert!(crosses(&broken[6..]) >= 2);
 }
