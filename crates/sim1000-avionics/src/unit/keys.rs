@@ -72,10 +72,7 @@ impl FlightUnit {
             SOURCE_KEY => instruments.courses.choose(),
             held::KEY => counted.plan.press(),
             DETAIL_KEY => counted.maps.flight.declutter(),
-            label if level == dme::INFO_LEVEL && label == dme::INFO_KEY => {
-                instruments.dme.press_info();
-            }
-            label if level == dme::TUNING_LEVEL && label == dme::TUNING_KEY => self.turn_dme(),
+            label if self.press_dme(level, label, instruments) => {}
             label if bearings::KEYS.contains(&label) => instruments.bearings.press(label),
             alerts_window::KEY if crew_window::acknowledge(&mut counted.crew.alerts) => {}
             nearest_window::KEY => {
@@ -103,6 +100,24 @@ impl FlightUnit {
         Ok(())
     }
 
+    /// Handles the DME info softkey and the shared ADF/DME tuning softkey.
+    fn press_dme(
+        &mut self,
+        level: &str,
+        label: &str,
+        instruments: &mut crate::instruments::Instruments,
+    ) -> bool {
+        if level == dme::INFO_LEVEL && label == dme::INFO_KEY {
+            instruments.dme.press_info();
+            true
+        } else if level == dme::TUNING_LEVEL && label == dme::TUNING_KEY {
+            self.turn_dme(instruments.adf.is_installed());
+            true
+        } else {
+            false
+        }
+    }
+
     /// Closes transient corner windows other than alerts and speed references.
     fn close_other_windows(&mut self) {
         self.plan.leave();
@@ -112,13 +127,13 @@ impl FlightUnit {
         self.dme.close();
     }
 
-    /// Opens or closes the tuning window of the distance measuring equipment.
-    fn turn_dme(&mut self) {
+    /// Opens or closes the tuning window of the automatic direction finder and distance measuring equipment.
+    fn turn_dme(&mut self, has_adf: bool) {
         let opens = !self.dme.is_open() && !self.shown.is_unusual;
         self.close_windows();
         if opens {
             self.transponder.release_knob();
-            self.dme.open();
+            self.dme.open(has_adf);
         }
     }
 
@@ -153,7 +168,11 @@ impl FlightUnit {
         if let Some(state) = counted.setup.map.svt.state(key.label) {
             return state;
         }
-        if let Some(state) = instruments.dme.state(self.levels.open(), key.label) {
+        let has_adf = instruments.adf.is_installed();
+        if let Some(state) = instruments
+            .dme
+            .state(has_adf, self.levels.open(), key.label)
+        {
             return state;
         }
         // Nothing that is an option is installed yet.

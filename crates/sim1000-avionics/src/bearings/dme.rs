@@ -1,19 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The distance measuring equipment: its window beside the compass, its pairing, and the tuning window.
-//!
-//! Not here yet: the receiver for beacons in the same tuning window, which waits on the core.
+//! The distance measuring equipment and shared tuning window with the automatic direction finder.
 
 use avionics_base::readings::{Kilohertz, Readings, Unit, UnitKind};
 use avionics_base::time::Time;
 use avionics_base::tuning::Tune;
 
+use super::adf::{self, Adf, AdfWindow, DIGITS, TuningField, turn_digit};
 use crate::navigation_source::radio;
 use crate::radios::Which;
 use crate::setup::{Follows, Pairing};
 use crate::softkeys::levels::{KeyState, Row};
 use crate::tuning::whole;
-use crate::unit::{Act, told};
+use crate::unit::{Act, has_broken, told};
 
 /// The softkey in the options of the flight display that shows and hides the information window.
 pub(crate) const INFO_KEY: &str = "DME";
@@ -41,10 +40,20 @@ pub struct DmeInfo {
 /// What the tuning window shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DmeWindow {
+    /// Heading matching the installed equipment (`ADF/DME Tuning`, `ADF Tuning`, or `DME Tuning`).
+    pub title: &'static str,
+    /// Whether the distance measuring equipment row is shown.
+    pub has_dme: bool,
     /// The pairing that is in force.
     pub mode: Follows,
     /// The choice highlighted while the list is open.
     pub list: Option<Follows>,
+    /// The automatic direction finder section, when installed.
+    pub adf: Option<AdfWindow>,
+    /// Which field carries the cursor.
+    pub focus: TuningField,
+    /// Whether the cursor is active.
+    pub cursor_on: bool,
 }
 
 /// The active frequencies of both navigation radios, in kilohertz.
@@ -68,6 +77,11 @@ pub(crate) struct Dme {
 }
 
 impl Dme {
+    /// Whether the equipment has been heard from since power came on.
+    pub(crate) const fn is_installed(&self) -> bool {
+        self.installed
+    }
+
     /// Shows or hides the information window.
     pub(crate) const fn press_info(&mut self) {
         if self.installed {
@@ -75,8 +89,8 @@ impl Dme {
         }
     }
 
-    /// How its softkey stands on `level`, if this is one of its keys.
-    pub(crate) fn state(&self, level: &str, label: &str) -> Option<KeyState> {
+    /// How its softkey stands on `level`, considering whether the beacon receiver is installed too.
+    pub(crate) fn state(&self, has_adf: bool, level: &str, label: &str) -> Option<KeyState> {
         if level == INFO_LEVEL && label == INFO_KEY {
             return Some(if !self.installed {
                 KeyState::Missing
@@ -87,7 +101,7 @@ impl Dme {
             });
         }
         if level == TUNING_LEVEL && label == TUNING_KEY {
-            return Some(if self.installed {
+            return Some(if self.installed || has_adf {
                 KeyState::Ready
             } else {
                 KeyState::Missing
@@ -96,14 +110,17 @@ impl Dme {
         None
     }
 
-    /// Renames the tuning softkey once this equipment is installed, since no receiver for beacons is.
-    pub(crate) fn name_key(&self, row: &mut Row) {
-        if !self.installed {
-            return;
-        }
+    /// Renames the tuning softkey according to which of the two units are installed.
+    pub(crate) fn name_key(&self, has_adf: bool, row: &mut Row) {
+        let label = match (has_adf, self.installed) {
+            (true, true) => TUNING_KEY,
+            (true, false) => adf::KEY_ALONE,
+            (false, true) => TUNING_ALONE,
+            (false, false) => return,
+        };
         for key in row.iter_mut().flatten() {
             if key.label == TUNING_KEY {
-                key.label = TUNING_ALONE;
+                key.label = label;
             }
         }
     }
@@ -124,7 +141,7 @@ impl Dme {
         pairing.follow(nav_frequencies(readings, now));
         let unit = told(readings.dmes, UnitKind::Dme, 1, now);
         let is_on = unit.is_on.known();
-        if is_on == Some(false) {
+        if has_broken(readings, UnitKind::Dme, 1, now) || is_on == Some(false) {
             self.reported_khz = None;
             self.distance_nm = None;
             self.asked = None;
@@ -187,6 +204,10 @@ impl Dme {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct Work {
     is_open: bool,
+    cursor_on: bool,
+    focus: TuningField,
+    edit_digit: Option<u8>,
+    draft_khz: Option<u32>,
     list: Option<Follows>,
 }
 
@@ -196,51 +217,145 @@ impl Work {
         self.is_open
     }
 
-    /// Opens the window with the list closed.
-    pub(crate) const fn open(&mut self) {
+    /// Opens the window with the cursor on standby ADF frequency (when installed) or DME mode.
+    pub(crate) const fn open(&mut self, has_adf: bool) {
         self.is_open = true;
+        self.cursor_on = true;
+        self.focus = if has_adf {
+            TuningField::Standby
+        } else {
+            TuningField::DmeMode
+        };
+        self.edit_digit = None;
+        self.draft_khz = None;
         self.list = None;
     }
 
     /// Closes the window and drops any choice not yet confirmed.
     pub(crate) const fn close(&mut self) {
         self.is_open = false;
+        self.cursor_on = false;
+        self.edit_digit = None;
+        self.draft_khz = None;
         self.list = None;
     }
 
     /// Works a hand while the window is open.
-    pub(crate) fn work(&mut self, act: Act, pairing: &mut Pairing, nav: [Option<u32>; 2]) {
+    pub(crate) fn work(
+        &mut self,
+        act: Act,
+        (pairing, nav): (&mut Pairing, [Option<u32>; 2]),
+        (adf, has_dme): (&mut Adf, bool),
+    ) {
+        let has_adf = adf.is_installed();
         match act {
-            Act::SmallFms(clicks) if clicks != 0 => {
+            Act::PushFms => {
+                if self.list.is_some() {
+                    self.list = None;
+                } else if self.edit_digit.is_some() {
+                    self.edit_digit = None;
+                    self.draft_khz = None;
+                } else if has_adf {
+                    self.cursor_on = !self.cursor_on;
+                } else {
+                    self.close();
+                }
+            }
+            Act::Clear => self.work_clear(),
+            Act::LargeFms(clicks) if clicks != 0 && self.cursor_on => {
+                if let Some(pos) = self.edit_digit {
+                    let last = DIGITS.saturating_sub(1);
+                    let next = i16::from(pos).saturating_add(i16::from(clicks));
+                    self.edit_digit = Some(next.clamp(0, i16::from(last)) as u8);
+                } else {
+                    self.focus = self.focus.stepped(clicks, has_adf, has_dme);
+                }
+            }
+            Act::SmallFms(clicks) if clicks != 0 && self.cursor_on => {
+                self.work_small(clicks, pairing, adf);
+            }
+            Act::Enter if self.cursor_on => self.work_enter(pairing, nav, adf),
+            _ => {}
+        }
+    }
+
+    fn work_clear(&mut self) {
+        if self.list.is_some() {
+            self.list = None;
+        } else if self.edit_digit.is_some() {
+            self.edit_digit = None;
+            self.draft_khz = None;
+        } else {
+            self.close();
+        }
+    }
+
+    fn work_small(&mut self, clicks: i8, pairing: &mut Pairing, adf: &mut Adf) {
+        match self.focus {
+            TuningField::Standby => {
+                let pos = self.edit_digit.unwrap_or(0);
+                let base = self.draft_khz.unwrap_or_else(|| adf.standby_khz());
+                self.edit_digit = Some(pos);
+                self.draft_khz = Some(turn_digit(base, pos, clicks));
+            }
+            TuningField::Mode => adf.step_mode(clicks),
+            TuningField::Volume => adf.step_volume(clicks),
+            TuningField::DmeMode => {
                 let from = self.list.unwrap_or(pairing.follows);
                 self.list = Some(from.stepped(clicks));
             }
-            Act::Enter => {
+        }
+    }
+
+    fn work_enter(&mut self, pairing: &mut Pairing, nav: [Option<u32>; 2], adf: &mut Adf) {
+        match self.focus {
+            TuningField::Standby => {
+                if let Some(draft) = self.draft_khz.take() {
+                    self.edit_digit = None;
+                    let _ok: bool = adf.set_standby(draft);
+                } else {
+                    adf.swap();
+                }
+            }
+            TuningField::DmeMode => {
                 if let Some(selected) = self.list.take() {
                     pairing.follows = selected;
                     pairing.follow(nav);
                 }
             }
-            Act::Clear | Act::PushFms => {
-                if self.list.is_some() {
-                    self.list = None;
-                } else {
-                    self.is_open = false;
-                }
-            }
-            _ => {}
+            TuningField::Mode | TuningField::Volume => {}
         }
     }
 
     /// What the window shows while it is open.
-    pub(crate) const fn window(&self, pairing: Pairing) -> Option<DmeWindow> {
-        if self.is_open {
-            Some(DmeWindow {
-                mode: pairing.follows,
-                list: self.list,
-            })
+    pub(crate) const fn window(
+        &self,
+        pairing: Pairing,
+        adf: &Adf,
+        has_dme: bool,
+    ) -> Option<DmeWindow> {
+        if !self.is_open {
+            return None;
+        }
+        let has_adf = adf.is_installed();
+        let title = match (has_adf, has_dme) {
+            (true, true) => adf::TITLE_BOTH,
+            (true, false) => adf::TITLE_ALONE,
+            _ => TITLE,
+        };
+        let adf_view = if has_adf {
+            Some(adf.window(self.edit_digit, self.draft_khz))
         } else {
             None
-        }
+        };
+        Some(DmeWindow {
+            title,
+            has_dme,
+            mode: pairing.follows,
+            list: self.list,
+            adf: adf_view,
+            focus: self.focus,
+            cursor_on: self.cursor_on,
+        })
     }
 }

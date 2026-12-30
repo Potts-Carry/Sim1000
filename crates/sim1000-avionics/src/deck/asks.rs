@@ -11,7 +11,10 @@ impl Deck {
     /// What the last step asks of the radios. Only a hand on a knob or a transfer key makes it ask. A
     /// host hands this on after each step, once: what is lost is not asked for again.
     pub fn asks(&self) -> impl Iterator<Item = Tune> + use<> {
-        self.tuning.asks().chain(self.counted.instruments.dme.ask())
+        self.tuning
+            .asks()
+            .chain(self.counted.instruments.dme.ask())
+            .chain(self.counted.instruments.adf.ask())
     }
 
     /// What the last step asks of how the radios are listened to. A host hands it on as it does with what

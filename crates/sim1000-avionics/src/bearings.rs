@@ -2,8 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! The two bearing pointers of the compass: what the crew has chosen for each, and what it says.
 //!
-//! Not here yet: the distance to a station, and a receiver for beacons, which is an option.
+//! Not here yet: the distance to a station, and showing the beacon pointer on the compass.
 
+pub mod adf;
 pub mod dme;
 
 use avionics_base::earth::wrap_360;
