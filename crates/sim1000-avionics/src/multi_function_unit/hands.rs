@@ -17,7 +17,7 @@ use crate::menu::Menu;
 use crate::plan_work::{ACTIVE_PLAN, PlanOption, Stops};
 use crate::setup::PageNavigation;
 use crate::setup::profiles::ProfileCard;
-use crate::setup_page::{Part, RESTORE, Settings, TransferKind};
+use crate::setup_page::{Moment, Part, RESTORE, Settings, SetupPage, TransferKind};
 use crate::stored_plans::StoredPlans;
 use crate::unit::Act;
 use crate::user_page::{here, is_on_ground};
@@ -239,6 +239,23 @@ impl MultiFunctionUnit {
             self.plan.ask(option);
             self.shown.menu = None;
         }
+    }
+
+    /// What the page on which the system is set up shows, while it is open.
+    pub(super) fn setup_page(
+        &self,
+        now: Time,
+        readings: &Readings<'_>,
+        counted: &mut Counted,
+        card: Option<&dyn ProfileCard>,
+    ) -> Option<SetupPage> {
+        Part::titled(self.shown.title)?;
+        let moment = Moment::of(now, readings, counted);
+        let set = Settings::on(self.shown.title, counted)?;
+        Some(
+            self.setup
+                .page(&set, moment, crate::engine_strip::is_dark(now), card),
+        )
     }
 
     /// Opens a crew profile import/export window when `label` names one on a setup page.

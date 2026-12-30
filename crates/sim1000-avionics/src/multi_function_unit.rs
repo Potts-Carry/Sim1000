@@ -28,7 +28,7 @@ use crate::plan_view::{AroundPlan, PlanView};
 use crate::plan_work::{ACTIVE_PLAN, PlanWork};
 use crate::setup::profiles::ProfileCard;
 use crate::setup::{Intensity, PageNavigation};
-use crate::setup_page::{self, Moment, Part, Settings, SetupPage};
+use crate::setup_page;
 use crate::softkeys::Display;
 use crate::softkeys::levels::Levels;
 use crate::system_page;
@@ -336,20 +336,6 @@ impl MultiFunctionUnit {
         }
         went.and(names.map(|_| ()).map_err(DeckError::from))
             .and(row.map(|_| ()).map_err(DeckError::from))
-    }
-
-    /// What the page on which the system is set up shows, while it is open.
-    fn setup_page(
-        &self,
-        now: Time,
-        readings: &Readings<'_>,
-        counted: &mut Counted,
-        card: Option<&dyn ProfileCard>,
-    ) -> Option<SetupPage> {
-        Part::titled(self.shown.title)?;
-        let moment = Moment::of(now, readings, counted);
-        let set = Settings::on(self.shown.title, counted)?;
-        Some(self.setup.page(&set, moment, is_dark(now), card))
     }
 
     /// Goes to the first page of all when there is none yet.
