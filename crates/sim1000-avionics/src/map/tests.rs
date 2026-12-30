@@ -114,3 +114,29 @@ fn the_words_for_the_detail_are_those_of_the_softkeys() {
         assert_eq!(key.kind, Kind::Choice(&words));
     }
 }
+
+/// The middle of a way lies on it, also where that leads over the date line.
+#[test]
+fn the_middle_of_a_way_is_on_its_side_of_the_earth() {
+    for (from, to, middle) in [
+        ([10.0, 170.0], [20.0, -170.0], [15.0, 180.0]),
+        ([10.0, -178.0], [20.0, 170.0], [15.0, 176.0]),
+        ([10.0, 178.0], [20.0, -170.0], [15.0, -176.0]),
+        ([-1.0, 1.0], [1.0, 5.0], [0.0, 3.0]),
+    ] {
+        let point = |[north, east]: [f64; 2]| RoutePoint {
+            at: Spot::of(LatLon::new(north, east)),
+            waypoint: None,
+            is_overflown: false,
+            is_active: false,
+        };
+        let is = Route::of([], [from, to].map(point)).middle().unwrap();
+        let [north, east] = middle;
+        assert!((is.lat_deg - north).abs() < 1e-6, "{is:?}");
+        assert!((is.lon_deg.abs() - f64::abs(east)).abs() < 1e-6, "{is:?}");
+        assert!((-180.0..=180.0).contains(&is.lon_deg), "{is:?}");
+        let is_same_side = is.lon_deg * east > 0.0 || east.abs() > 179.0;
+        assert!(is_same_side, "{is:?}");
+    }
+    assert_eq!(Route::of([], []).middle(), None);
+}

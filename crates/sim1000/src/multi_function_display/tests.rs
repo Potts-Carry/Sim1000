@@ -4,6 +4,8 @@ use sim_glass::Rgba8;
 use sim1000_avionics::map::Layers;
 use sim1000_avionics::softkeys::levels::{Look, Softkey};
 
+mod beside_a_map;
+
 use super::*;
 use crate::colours::{CYAN, WHITE};
 use crate::seen::{lines, right, texts, tuned};

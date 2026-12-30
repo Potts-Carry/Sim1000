@@ -3,8 +3,7 @@
 //! The pages of the multi-function display with the waypoints around the aircraft: 02177-03b#s5-3-nearest-airport
 //! and #s5-3-nearest-waypoints.
 //!
-//! Not here yet: the map around the aircraft, the loading of an approach, and the pages with the frequencies and
-//! the airspaces.
+//! Not here yet: the loading of an approach, and the pages with the frequencies and the airspaces.
 
 use avionics_base::memory::Name;
 use avionics_base::navdata::{ApproachGuidance, PointKind};

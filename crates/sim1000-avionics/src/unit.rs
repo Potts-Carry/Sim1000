@@ -26,7 +26,7 @@ use crate::flight_display::{FlightDisplay, HeightUnit, Window};
 use crate::glideslope;
 use crate::instruments::Instruments;
 use crate::key_window::KeyWork;
-use crate::map::Map;
+use crate::map::{Map, Room, Subject};
 use crate::menu::MenusError;
 use crate::navigation_source::{Course, Source};
 use crate::navigation_status::NavigationStatus;
@@ -300,7 +300,12 @@ impl FlightUnit {
         let menu = self.backlight.window(&counted.setup.backlights);
         let menu = menu.map(Window::Backlight);
         self.shown.window = references.or(messages.map(Window::Alerts)).or(menu);
-        self.shown.over_ground.map = Map::of(counted.maps.flight, now, readings, counted);
+        self.shown.over_ground.map = Map::of(
+            (counted.maps.flight, Room::default(), Subject::default()),
+            now,
+            readings,
+            counted,
+        );
         self.shown.engine = step.is_in_reversion.then(|| *counted.strip.shown());
         self.shown.units = counted.setup.units;
         self.shown.clocks.timer = counted.utility.timer();

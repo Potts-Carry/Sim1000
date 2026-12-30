@@ -3,7 +3,7 @@
 //! The flight plan on a map: 02177-03b#tab-5-10.
 
 use sim_glass::{Canvas, FaceId, Point, Rect, Rgba8, Text, polar, pt};
-use sim1000_avionics::map::{Along, Piece, Route, RoutePoint, Stands};
+use sim1000_avionics::map::{Along, Mark, Piece, Route, RoutePoint, Stands};
 
 use super::marks::{Thing, symbol};
 use super::view::View;
@@ -32,15 +32,16 @@ const PATH_FIX: [f32; 2] = [4.0, 1.8];
 /// The label of a waypoint: where its lower left corner lies from the waypoint, its height, and how far it reaches
 /// beyond the letters.
 const LABEL_AT: [f32; 2] = [4.5, -5.0];
-const LABEL_HIGH: f32 = 17.0;
+pub(super) const LABEL_HIGH: f32 = 17.0;
 const LABEL_BESIDE: f32 = 3.0;
 const LABEL: Text = Text::new(FaceId::Bold, 10.0, BLACK);
 /// The ground of that of the active one.
 const DARK: Rgba8 = Rgba8::rgb(20, 26, 30);
 const FRAME: f32 = 1.5;
 
-/// What is drawn of the plan, the leg that is flown over the others.
-pub(super) fn things<'a>(view: &View, route: &'a Route) -> Vec<Thing<'a>> {
+/// What is drawn of the plan, the leg that is flown over the others. The waypoint that the map is about has a sign of
+/// its own.
+pub(super) fn things<'a>(view: &View, route: &'a Route, subject: Option<&Mark>) -> Vec<Thing<'a>> {
     let mut things = Vec::new();
     for stands in [Stands::Apart, Stands::Ahead, Stands::Active] {
         let its = route.pieces.iter().filter(|piece| piece.stands == stands);
@@ -50,7 +51,8 @@ pub(super) fn things<'a>(view: &View, route: &'a Route) -> Vec<Thing<'a>> {
         let its = route
             .points
             .iter()
-            .filter(|point| point.is_active == is_active);
+            .filter(|point| point.is_active == is_active)
+            .filter(|point| subject.is_none_or(|subject| !subject.at.is_near(point.at)));
         things.extend(its.map(Thing::End));
     }
     things
@@ -105,8 +107,19 @@ pub(super) fn squares(canvas: &mut Canvas<'_>, beads: &[(Point, f32)], colour: R
 /// Where the label of the waypoint `at` this place lies.
 pub(super) fn plate(canvas: &mut Canvas<'_>, at: Point, ident: &str) -> Rect {
     let [x, y] = LABEL_AT;
-    let wide = canvas.width(LABEL, ident) + 2.0 * LABEL_BESIDE;
+    let wide = label_wide(canvas, ident);
     Rect::new(at.x + x, at.y + y - LABEL_HIGH, wide, LABEL_HIGH)
+}
+
+/// How wide the label of a waypoint is.
+pub(super) fn label_wide(canvas: &mut Canvas<'_>, ident: &str) -> f32 {
+    canvas.width(LABEL, ident) + 2.0 * LABEL_BESIDE
+}
+
+/// Writes the label on its `plate`.
+pub(super) fn label(canvas: &mut Canvas<'_>, plate: Rect, ident: &str) {
+    canvas.fill(plate, WHITE);
+    canvas.text(plate.centre(), LABEL, ident);
 }
 
 /// Draws what ends a leg.
@@ -131,13 +144,11 @@ pub(super) fn point(canvas: &mut Canvas<'_>, view: &View, point: &RoutePoint) {
         symbol(canvas, at, sign);
     }
     let plate = plate(canvas, at, ident);
-    let letters = if point.is_active {
+    if point.is_active {
         canvas.fill(plate, DARK);
         canvas.frame(plate, FRAME, WHITE);
-        LABEL.coloured(MAGENTA)
+        canvas.text(plate.centre(), LABEL.coloured(MAGENTA), ident.as_str());
     } else {
-        canvas.fill(plate, WHITE);
-        LABEL
-    };
-    canvas.text(plate.centre(), letters, ident.as_str());
+        label(canvas, plate, ident.as_str());
+    }
 }

@@ -20,7 +20,7 @@ fn many(kind: PointKind, count: u16, row: u16) -> impl Iterator<Item = Mark> {
     (0..count).map(move |place| {
         let across = f64::from(place % COLUMNS) * 62.0 - 405.0;
         let down = f64::from(place / COLUMNS + row) * 14.0 - 310.0;
-        let map = near();
+        let map = map_of(Room::Whole);
         let view = Field::WHOLE.view(&map).unwrap();
         let ring = Field::WHOLE.ring;
         let at = pt(ring.x + across as f32, ring.y + down as f32);
@@ -37,8 +37,9 @@ fn many(kind: PointKind, count: u16, row: u16) -> impl Iterator<Item = Mark> {
     })
 }
 
-fn near() -> Map {
+fn map_of(room: Room) -> Map {
     Map {
+        room,
         range: MapRange::FIRST.turned(-3),
         ..map()
     }
@@ -102,32 +103,39 @@ fn plan() -> Route {
 /// [2: MAP-270 limit]
 #[test]
 fn everything_that_has_room_is_drawn() {
-    for stations in [80, 0] {
-        let layers = Layers {
-            route: plan(),
-            marks: full(stations),
-        };
-        let scenes = scenes(&near(), &layers);
-        for scene in &scenes {
-            validate_layers(scene).unwrap();
-            let room = MAX_SCENE_BYTES - scene.len();
-            assert!(room > MAX_SCENE_BYTES / 8, "{room} bytes are left");
+    for room in [Room::Whole, Room::BesideColumn, Room::BesidePlan] {
+        for stations in [80, 0] {
+            let layers = Layers {
+                route: plan(),
+                marks: full(stations),
+                ..Layers::NONE
+            };
+            let map = map_of(room);
+            let scenes = scenes(&map, &layers);
+            for scene in &scenes {
+                validate_layers(scene).unwrap();
+                let room = MAX_SCENE_BYTES - scene.len();
+                assert!(room > MAX_SCENE_BYTES / 8, "{room} bytes are left");
+            }
+            let seen: Vec<_> = scenes.iter().flat_map(|one| scene(one)).collect();
+            assert!(texts(&seen, AMBER).is_empty(), "{:?}", texts(&seen, AMBER));
+            assert!(areas(&seen, WHITE).iter().any(|area| area.len() > 5));
+            if room != Room::Whole {
+                continue;
+            }
+            // Of the symbols on the page every one is there, and the beacons of the plan.
+            let words = every_word(&seen);
+            let discs = seen
+                .iter()
+                .filter(|one| matches!(one.shape, Shape::Disc(_, 8.0)));
+            assert_eq!(discs.count(), 200);
+            let dots = seen.iter().filter(|one| {
+                one.colour == PURPLE && matches!(one.shape, Shape::Disc(_, radius) if radius < 1.0)
+            });
+            assert_eq!(dots.count(), (180 - usize::from(stations)) * 26);
+            assert_eq!(texts(&seen, MAGENTA).len(), 1);
+            assert_eq!(words.iter().filter(|word| *word == "WWWWW").count(), 100);
         }
-        let seen: Vec<_> = scenes.iter().flat_map(|one| scene(one)).collect();
-        assert!(texts(&seen, AMBER).is_empty(), "{:?}", texts(&seen, AMBER));
-        assert!(areas(&seen, WHITE).iter().any(|area| area.len() > 5));
-        // Every symbol is there, and the beacons of the plan.
-        let words = every_word(&seen);
-        let discs = seen
-            .iter()
-            .filter(|one| matches!(one.shape, Shape::Disc(_, 8.0)));
-        assert_eq!(discs.count(), 200);
-        let dots = seen.iter().filter(|one| {
-            one.colour == PURPLE && matches!(one.shape, Shape::Disc(_, radius) if radius < 1.0)
-        });
-        assert_eq!(dots.count(), (180 - usize::from(stations)) * 26);
-        assert_eq!(texts(&seen, MAGENTA).len(), 1);
-        assert_eq!(words.iter().filter(|word| *word == "WWWWW").count(), 100);
     }
 }
 
@@ -137,11 +145,11 @@ fn everything_that_has_room_is_drawn() {
 #[test]
 fn every_symbol_has_its_name() {
     let layers = Layers {
-        route: Route::of([], []),
         marks: Marks::of(symbols(80), []),
+        ..Layers::NONE
     };
     let mut names = Vec::new();
-    for one in scenes(&near(), &layers) {
+    for one in scenes(&map_of(Room::Whole), &layers) {
         assert!(one.len() < MAX_SCENE_BYTES / 8 * 7);
         names.extend(every_word(&scene(&one)));
     }
@@ -210,7 +218,7 @@ fn signs() -> Vec<Sign> {
 /// How much room a thing takes is told in advance, and never too low.
 #[test]
 fn no_thing_takes_more_room_than_it_says() {
-    let (field, map) = (Field::WHOLE, near());
+    let (field, map) = (Field::WHOLE, map_of(Room::Whole));
     let view = field.view(&map).unwrap();
     let mut buffers = CanvasBuffers::new(Faces::load().unwrap());
     let mut sizes = |things: &[Thing<'_>]| {

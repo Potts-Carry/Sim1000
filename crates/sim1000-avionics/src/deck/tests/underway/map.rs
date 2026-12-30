@@ -4,7 +4,7 @@
 
 mod lent;
 mod marks;
-mod route;
+pub(super) mod route;
 mod settings;
 
 use super::altitude_without_pfd::{hand, step};

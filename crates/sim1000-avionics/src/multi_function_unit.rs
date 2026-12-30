@@ -457,7 +457,6 @@ impl MultiFunctionUnit {
         };
         let ground = counted.plan.whereabouts(now, readings);
         self.shown.key = self.key.shown(counted, &ground, now);
-        self.show_map(given, counted);
     }
 
     /// Whether the crew has asked for the tone of the alerts in the last step.

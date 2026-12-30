@@ -6,7 +6,7 @@
 
 use core::time::Duration;
 
-use avionics_base::earth::{LatLon, wrap_360};
+use avionics_base::earth::{LatLon, wrap_180, wrap_360};
 use avionics_base::legs::{Begin, By, End, Flown, Pace, Path, Row, Segment};
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{NavPoint, PointKind};
@@ -391,15 +391,59 @@ impl Route {
                 stands,
                 is_next,
             };
-            let row = way.row(&pace, &mut self.pieces.is_cut);
-            if let Some(row) = &row {
-                way.draw(row, self);
-            }
-            before = way.behind(row.as_ref());
+            before = self.go_on(&way, &pace);
         }
         if let Some(active) = active.filter(|_| place.is_none()) {
             self.fly(plan, active, &pace);
         }
+    }
+
+    /// Draws a way that is not flown now. How the leg behind it is come to.
+    fn go_on(&mut self, way: &Way<'_>, pace: &Pace) -> Option<Before> {
+        let row = way.row(pace, &mut self.pieces.is_cut);
+        if let Some(row) = &row {
+            way.draw(row, self);
+        }
+        way.behind(row.as_ref())
+    }
+
+    /// Draws these `legs`, which nobody flies.
+    pub(super) fn view(&mut self, legs: &[PlanLeg], pace: &Pace, shows_missed: bool) {
+        self.clear();
+        let mut before = legs
+            .first()
+            .and_then(|leg| Before::behind(leg, legs.get(1)));
+        let shown = legs.iter().enumerate();
+        for (at, leg) in shown.filter(|(_, leg)| shows_missed || !phase(leg).1) {
+            let way = Way {
+                leg,
+                next: legs.get(at.saturating_add(1)),
+                before,
+                stands: Stands::Ahead,
+                is_next: false,
+            };
+            before = self.go_on(&way, pace);
+        }
+    }
+
+    /// The middle between its outermost points. None without one.
+    pub(super) fn middle(&self) -> Option<LatLon> {
+        let first = self.points.iter().next()?.at.place();
+        let mut edges = [[0.0_f64; 2]; 2];
+        for point in self.points.iter() {
+            let at = point.at.place();
+            let north = at.lat_deg - first.lat_deg;
+            // The short way round the earth, over the date line too.
+            let east = wrap_180(at.lon_deg - first.lon_deg);
+            for ([least, most], off) in edges.iter_mut().zip([north, east]) {
+                (*least, *most) = (least.min(off), most.max(off));
+            }
+        }
+        let [north, east] = edges.map(|[least, most]| f64::midpoint(least, most));
+        Some(LatLon::new(
+            first.lat_deg + north,
+            wrap_180(first.lon_deg + east),
+        ))
     }
 
     /// Leaves nothing planned.

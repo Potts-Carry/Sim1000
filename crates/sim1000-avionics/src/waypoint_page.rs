@@ -3,8 +3,8 @@
 //! The pages with a waypoint of the database: an airport, an intersection, a beacon, a VOR or a visual
 //! reporting point. What the crew chooses there stays when the page is left, and is lost with the power.
 //!
-//! Not here yet: the map around the waypoint, the second page of an airport with its services, the frequency of
-//! an ILS on the page of a VOR, and that a frequency goes to a radio.
+//! Not here yet: the second page of an airport with its services, the frequency of an ILS on the page of a VOR, and
+//! that a frequency goes to a radio.
 
 use avionics_base::navdata::{NavPoint, PointKind, WrittenOffset};
 

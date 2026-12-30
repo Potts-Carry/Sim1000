@@ -41,8 +41,16 @@ pub(crate) fn corners(at: Point, turned_rad: f32, size: f32) -> [Vec<Point>; 3] 
     })
 }
 
-/// Draws it `at` this place of the screen, as far as it is known how it flies.
-pub(super) fn draw(canvas: &mut Canvas<'_>, at: Point, view: &View, map: &Map) {
+/// Draws it as far as it is known how it flies: in the `middle` of a map that is about it, and otherwise where it is, if
+/// that is known.
+pub(super) fn draw(canvas: &mut Canvas<'_>, middle: Point, view: &View, map: &Map) {
+    let at = match map.subject.middle() {
+        None => Some(middle),
+        Some(_) => map.at.either().and_then(|at| view.of(at)),
+    };
+    let Some(at) = at else {
+        return;
+    };
     if let Some(nose) = map.nose_deg {
         let parts = corners(at, view.turned(nose), SMALL);
         for part in &parts {

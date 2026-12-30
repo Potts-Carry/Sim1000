@@ -119,7 +119,7 @@ fn beside(name: &str, kind: PointKind, [bearing, nm]: [f64; 2]) -> Option<Beside
     })
 }
 
-fn intersection() -> WaypointPage {
+pub(in crate::multi_function_display) fn intersection() -> WaypointPage {
     page(
         Sort::Intersection,
         waypoint("HORRO", PointKind::Fix, [38.684_166, -95.247_666]),
@@ -127,7 +127,7 @@ fn intersection() -> WaypointPage {
     )
 }
 
-fn navaid(sort: Sort) -> WaypointPage {
+pub(in crate::multi_function_display) fn navaid(sort: Sort) -> WaypointPage {
     let (kind, class, sends) = if sort == Sort::Vor {
         (PointKind::Vor, StationClass::Low, NavaidKind::VorDme)
     } else {
@@ -143,7 +143,7 @@ fn navaid(sort: Sort) -> WaypointPage {
     page(sort, navaid, facts)
 }
 
-fn visual_point() -> WaypointPage {
+pub(in crate::multi_function_display) fn visual_point() -> WaypointPage {
     page(
         Sort::VisualPoint,
         waypoint("AADIV", PointKind::VisualPoint, [54.6075, -6.01]),

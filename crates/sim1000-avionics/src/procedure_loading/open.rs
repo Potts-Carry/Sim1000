@@ -4,15 +4,16 @@
 
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{Airport, NavDb, NavPoint, ProcedureKind};
-use avionics_plan::{LoadedProcedure, PlanEnd};
+use avionics_plan::{LoadedProcedure, Plan, PlanEnd};
 
 use super::choices::{Choices, Runways, Titles, Transitions};
 use super::minimum::Set;
-use super::sequence::{Legs, sequence};
+use super::sequence::{Legs, alone, sequence};
 use super::{Choice, Cursor, Item, LINES, LoadingPage, Over, Selection, Sequence, Titled, Trouble};
 use crate::approach_radio;
 use crate::around::Around;
-use crate::flight_plan::FlightPlan;
+use crate::flight_plan::{FlightPlan, LEGS};
+use crate::map::Viewed;
 use crate::minimum_altitude::{Minimum, MinimumOf};
 use crate::waypoint::{Found, Search, Waypoint};
 
@@ -275,6 +276,24 @@ impl Loading {
         })
     }
 
+    /// The airport whose procedures these are.
+    pub(crate) fn airport(&self) -> Option<&Waypoint> {
+        self.airport.as_ref().map(|found| &found.waypoint)
+    }
+
+    /// The procedure that is chosen, as far as there is one.
+    pub(crate) fn seen_on_map(&self) -> Option<Viewed> {
+        let airport = self.airport()?.ident;
+        Some(Viewed::Procedure(self.kind, airport, self.selection?))
+    }
+
+    /// A plan with nothing but that.
+    pub(crate) fn preview(&self, around: &Around<'_>) -> Result<Plan<LEGS>, Trouble> {
+        let selection = self.selection.as_ref().ok_or(Trouble::Changed)?;
+        let (procedure, end, legs) = self.find(selection, around)?;
+        alone(&procedure, &end, &legs)
+    }
+
     /// Asks the database for the whole of it, with so many legs above those in sight.
     pub(super) fn look(
         &self,
@@ -282,6 +301,23 @@ impl Loading {
         above: usize,
         around: &Around<'_>,
     ) -> Result<Whole, Trouble> {
+        let (procedure, end, legs) = self.find(selection, around)?;
+        let plan = alone(&procedure, &end, &legs)?;
+        let variation = around.north.everywhere(around.plan.variation);
+        let sequence = sequence(&plan, (procedure.kind, &legs), variation, above);
+        Ok(Whole {
+            procedure,
+            end,
+            legs,
+            sequence,
+        })
+    }
+
+    fn find(
+        &self,
+        selection: &Selection,
+        around: &Around<'_>,
+    ) -> Result<(LoadedProcedure, PlanEnd, Legs), Trouble> {
         let choices = self.choices(around).ok_or(Trouble::Changed)?;
         let Selection {
             titled,
@@ -290,16 +326,9 @@ impl Loading {
         } = selection;
         let procedure = choices.procedure(titled, *runway, *transition)?;
         let legs = choices.legs(&procedure)?;
-        let variation = around.north.everywhere(around.plan.variation);
-        let airport = self.airport.ok_or(Trouble::Changed)?.waypoint.point();
+        let airport = self.airport().ok_or(Trouble::Changed)?.point();
         let end = choices.end(airport, procedure.0.runway)?;
-        let sequence = sequence(&procedure.0, (&end, &legs), variation, above)?;
-        Ok(Whole {
-            procedure: procedure.0,
-            end,
-            legs,
-            sequence,
-        })
+        Ok((procedure.0, end, legs))
     }
 
     /// Everything there is to choose from in the box of this `cursor`.

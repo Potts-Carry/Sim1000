@@ -5,8 +5,6 @@
 //! Places and sizes are derived. The boxes and the lines were measured in 02177-03b#fig-5-33 and in the last
 //! picture of #fig-4-12, which have as many pixels as the screen has units; the box with the reference of an
 //! intersection in #fig-5-32 and the page of the airports in #fig-5-29, whose scale is that of their boxes.
-//!
-//! Not here yet: the map at the left.
 
 use sim_glass::{Align, Canvas, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::nearest::Near;
@@ -339,4 +337,4 @@ pub(super) fn tenths(degrees: f64) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

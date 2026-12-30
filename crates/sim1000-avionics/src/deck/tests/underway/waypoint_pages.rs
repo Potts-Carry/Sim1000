@@ -19,6 +19,7 @@ mod choosing;
 mod loading;
 mod navaids;
 mod nearest;
+mod on_map;
 mod own;
 mod unread;
 mod world;
@@ -145,6 +146,7 @@ impl Crew {
             Some(broken) => broken,
             None => &self.world,
         };
+        let lent = lent(&mut flight.stored, &mut flight.layers);
         flight.says.hand(flight.at, now, |readings| {
             let readings = Readings {
                 engines: &engines,
@@ -154,7 +156,7 @@ impl Crew {
                 ..*readings
             };
             let handed = HandedOver::new(last, &readings);
-            deck.step(now, handed, hands, database).unwrap();
+            deck.step_with(now, handed, hands, database, lent).unwrap();
         });
     }
 

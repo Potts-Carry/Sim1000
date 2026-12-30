@@ -3,10 +3,10 @@
 //! What frames a map: the ring with the range, and which way is up.
 
 use sim_glass::{Align, Canvas, FaceId, Point, Rect, Rgba8, Text, pt};
-use sim1000_avionics::map::{MapRange, Marks, Orientation, RangeUnit, Route};
+use sim1000_avionics::map::{Map, MapRange, Marks, Orientation, RangeUnit, Route};
 
-use super::RADIUS;
 use super::view::View;
+use super::{LOST, RADIUS};
 use crate::colours::{AMBER, BLACK, CYAN, WHITE};
 use crate::nearest_words::UNREADABLE;
 
@@ -68,8 +68,11 @@ impl Lacks {
 }
 
 /// Says what is missing on the map in this `window`.
-pub(super) fn notes(canvas: &mut Canvas<'_>, window: Rect, lacks: Lacks) {
+pub(super) fn notes(canvas: &mut Canvas<'_>, window: Rect, map: &Map, lacks: Lacks) {
+    // Without that a map about the aircraft is not there at all.
+    let is_lost = map.at.either().is_none();
     let notes = [
+        is_lost.then_some(LOST),
         lacks
             .is_plan_cut
             .then_some("FLIGHT PLAN NOT SHOWN TO ITS END"),
@@ -83,7 +86,7 @@ pub(super) fn notes(canvas: &mut Canvas<'_>, window: Rect, lacks: Lacks) {
     }
 }
 
-/// Draws the ring about the aircraft.
+/// Draws the ring round the middle of the map.
 pub(super) fn ring(canvas: &mut Canvas<'_>, middle: Point) {
     canvas.ring(middle, RADIUS, LINE, WHITE);
 }

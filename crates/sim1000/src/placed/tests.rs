@@ -450,7 +450,9 @@ fn the_distances_in_the_windows_of_the_plan_turn_amber() {
         assert_eq!(window(&flight, AMBER), engine);
         flight.lose(1);
         let seen = window(&flight, AMBER);
-        assert_eq!(seen[engine.len()..], ["11.7", "NM"]);
+        // The pages have a map with the sign over the aircraft.
+        let sign: &[&str] = if on == Display::Flight { &[] } else { &["DR"] };
+        assert_eq!(seen[engine.len()..], [sign, &["11.7", "NM"]].concat());
         let all = window(&flight, MAGENTA);
         assert!(all.iter().any(|word| word.starts_with("360")), "{all:?}");
         if on == Display::Flight {

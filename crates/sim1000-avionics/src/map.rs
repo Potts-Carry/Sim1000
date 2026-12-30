@@ -15,6 +15,7 @@ mod range;
 mod route;
 pub(crate) mod settings;
 mod setup;
+mod subject;
 mod symbols;
 
 use avionics_base::earth::{LatLon, wrap_360};
@@ -34,6 +35,8 @@ pub use range::{MapRange, RangeUnit};
 pub use route::{Along, Line, Piece, Route, RoutePoint, Stands};
 pub use settings::{MapSettings, SettingGroup, SettingLine, SettingPart};
 pub use setup::{MapSetup, NorthUpAbove, Orientation};
+pub(crate) use subject::Viewed;
+pub use subject::{Preview, Room, Subject};
 pub use symbols::{Symbol, SymbolKind, Symbols};
 
 /// The softkey that takes away more of what stands on the map.
@@ -139,6 +142,8 @@ impl MapChoice {
 pub struct Layers {
     /// The flight plan.
     pub route: Route,
+    /// The way that the crew looks at on a page.
+    pub preview: Preview,
     /// What there is in the region of the map of the pages.
     pub marks: Marks,
 }
@@ -147,24 +152,28 @@ impl Layers {
     /// Nothing lies on them.
     pub const NONE: Self = Self {
         route: Route::NONE,
+        preview: Preview::NONE,
         marks: Marks::NONE,
     };
 
     /// Leaves nothing.
     pub(crate) fn clear(&mut self) {
         self.route.clear();
+        self.preview.clear();
         self.marks.clear();
     }
 
-    /// Draws them anew from the plan, the waypoints of the crew and the database, after the hands, which may have
-    /// changed the plan or the map.
-    pub(crate) fn follow(&mut self, given: Given<'_>, counted: &Counted) {
-        let (now, plan, setup) = (given.now, &counted.plan, &counted.setup.map);
-        self.route.follow(now, plan, setup.missed_approach);
-        let at = plan.whereabouts(now, given.readings).either().at;
-        let view = counted.maps.pages.view(now, at);
+    /// Draws the plan anew, after the hands, which may have changed it.
+    pub(crate) fn follow(&mut self, now: Time, counted: &Counted) {
+        let shows_missed = counted.setup.map.missed_approach;
+        self.route.follow(now, &counted.plan, shows_missed);
+    }
+
+    /// Goes on with what there is in the region of the map of the pages, whose middle is `at`.
+    pub(crate) fn look(&mut self, given: Given<'_>, at: Option<LatLon>, counted: &Counted) {
+        let view = counted.maps.pages.view(given.now, at);
         let within = (given.database, &counted.points);
-        self.marks.follow(view, &setup.symbols, within);
+        self.marks.follow(view, &counted.setup.map.symbols, within);
     }
 }
 
@@ -186,7 +195,11 @@ pub(crate) struct Maps {
 /// A map as a display shows it. The default is that of a display that has been told nothing yet.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Map {
-    /// How far it is from the aircraft to the ring round it.
+    /// How much of the screen it has.
+    pub room: Room,
+    /// What it is about.
+    pub subject: Subject,
+    /// How far it is from its middle to the ring.
     pub range: MapRange,
     /// How much stands on it.
     pub detail: Detail,
@@ -194,7 +207,7 @@ pub struct Map {
     pub orientation: Orientation,
     /// The direction at the top, in degrees from true north.
     pub up_deg: f64,
-    /// Where the aircraft is, measured or reckoned. Without a place there is nothing on the map.
+    /// Where the aircraft is, measured or reckoned. Without a place there is nothing on a map that is about it.
     pub at: Placed<Option<LatLon>>,
     /// Where its nose points, in degrees from true north.
     pub nose_deg: Option<f64>,
@@ -203,9 +216,9 @@ pub struct Map {
 }
 
 impl Map {
-    /// The map with this choice, at `now`.
+    /// The map with this choice, at `now`. North is up where the aircraft is not in the middle: requirement MAP-275.
     pub(crate) fn of(
-        choice: MapChoice,
+        (choice, room, subject): (MapChoice, Room, Subject),
         now: Time,
         readings: &Readings<'_>,
         counted: &Counted,
@@ -215,13 +228,18 @@ impl Map {
         let nose = nose(readings, now).magnetic.valid();
         let both = nose.zip(ground.east.valid());
         let nose_deg = both.map(|(nose, east)| wrap_360(nose.0 + east.0));
-        let wanted = counted.setup.map.orientation_at(choice.range);
+        let wanted = match subject.middle() {
+            Some(_) => Orientation::North,
+            None => counted.setup.map.orientation_at(choice.range),
+        };
         let up_deg = match wanted {
             Orientation::North => Some(0.0),
             Orientation::Track => ground.track.valid().map(|track| track.0),
             Orientation::Heading => nose_deg,
         };
         Self {
+            room,
+            subject,
             range: choice.range,
             detail: choice.detail,
             orientation: up_deg.map_or(Orientation::North, |_| wanted),
@@ -245,7 +263,8 @@ impl Map {
     }
 
     fn about(&self) -> Option<LatLon> {
-        self.at.either().filter(|at| at.is_on_earth())
+        let about = self.subject.middle().or(self.at.either());
+        about.filter(|at| at.is_on_earth())
     }
 }
 

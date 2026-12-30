@@ -137,6 +137,14 @@ impl KeyWork {
         }
     }
 
+    /// The same, or the page on which the procedures of an airport are looked at.
+    pub(crate) const fn loading(&self) -> Option<&Loading> {
+        match self {
+            Self::Procedures(Procedures::Loading(page)) | Self::Viewed(page) => Some(page),
+            _ => None,
+        }
+    }
+
     /// Does what this hand does there. If a procedure has come into the plan it says of which kind, and the display shows
     /// the plan from now on.
     pub(crate) fn work(&mut self, act: Act, around: &mut Around<'_>) -> Option<ProcedureKind> {

@@ -12,6 +12,7 @@ use sim1000_avionics::waypoint::Sign;
 
 use super::line::Chain;
 use super::route::{self, plate};
+use super::subject;
 use super::view::View;
 use crate::colours::{BLACK, ORANGE};
 use crate::waypoint_sign;
@@ -146,6 +147,11 @@ pub(super) fn things<'a>(
     (marks, route): (&'a Marks, &Route),
 ) -> Vec<Thing<'a>> {
     let mut taken = Taken::default();
+    if let Some(mark) = map.subject.mark() {
+        taken.places.push(mark.at);
+        let plate = view.at(mark.at).map(|at| subject::plate(canvas, at, mark));
+        taken.names.extend(plate);
+    }
     // A waypoint of the plan has its symbol and its label there.
     for point in route.points.iter() {
         taken.places.push(point.at);

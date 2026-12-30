@@ -50,6 +50,8 @@ pub(super) struct World {
     pub(super) more_legs: Cell<u8>,
     /// The frequency of the localizer.
     pub(super) localizer_khz: Cell<u32>,
+    /// How often the legs of a procedure were asked for.
+    pub(super) asked: Cell<u32>,
 }
 
 /// The same world for the deck and for the test.
@@ -133,6 +135,7 @@ impl Shared {
             moved_deg: Cell::default(),
             more_legs: Cell::default(),
             localizer_khz: Cell::new(110_300),
+            asked: Cell::default(),
         }))
     }
 
@@ -352,6 +355,7 @@ impl NavDb for Shared {
         transition: Option<&str>,
         each: &mut dyn FnMut(&ProcedureLeg),
     ) -> Result<bool, NavDbError> {
+        self.0.asked.update(|asked| asked.wrapping_add(1));
         self.check(&[Fails::All])?;
         let rows = self.0.rows.borrow();
         let mut rows = rows.iter();

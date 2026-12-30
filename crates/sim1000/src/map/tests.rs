@@ -17,6 +17,7 @@ use sim1000_avionics::waypoint::Sign;
 mod far_north;
 mod full;
 mod marks;
+mod subject;
 
 use super::*;
 use crate::MultiFunctionFace;
@@ -39,12 +40,17 @@ fn of(map: &Map, route: Route) -> Vec<Seen> {
 }
 
 fn with(map: &Map, route: Route, marks: Marks) -> Vec<Seen> {
-    shows(map, &Layers { route, marks })
+    let layers = Layers {
+        route,
+        marks,
+        ..Layers::NONE
+    };
+    shows(map, &layers)
 }
 
 fn scenes(map: &Map, layers: &Layers) -> Vec<Vec<u8>> {
     let mut buffers = CanvasBuffers::new(Faces::load().unwrap());
-    let field = Field::WHOLE;
+    let field = Field::of(map.room);
     field.scenes(&mut buffers, map, layers).unwrap()
 }
 

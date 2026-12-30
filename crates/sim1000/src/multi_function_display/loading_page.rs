@@ -5,7 +5,7 @@
 //! Its places and sizes are derived: measured in 02177-03b#fig-5-68 and, with an approach, in #fig-5-74, to about
 //! one unit.
 //!
-//! Not here yet: the preview on the map, the channel of an approach, whose box is empty, who may land at the airport,
+//! Not here yet: the channel of an approach, whose box is empty, who may land at the airport,
 //! and the arrows beside the minimum altitude.
 
 use avionics_base::navdata::ProcedureKind;

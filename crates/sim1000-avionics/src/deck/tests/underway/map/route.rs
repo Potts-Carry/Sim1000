@@ -41,7 +41,7 @@ fn straight(flight: &Flight, along: Along) -> Vec<([[i32; 2]; 2], Stands, bool)>
 }
 
 /// The names of the points, and the one to which the active leg leads.
-pub(super) fn named(flight: &Flight) -> (Vec<String>, Vec<String>) {
+pub(in super::super) fn named(flight: &Flight) -> (Vec<String>, Vec<String>) {
     let named = |point: &RoutePoint| {
         let name = point.waypoint.map(|(ident, _)| ident.as_str().to_owned());
         name.unwrap_or_default()

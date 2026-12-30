@@ -3,7 +3,7 @@
 //! The pages with the departures, the arrivals and the approaches of an airport, to which softkeys lead from the page
 //! of that airport: 02177-03b#s5-6-viewing-available-procedures-at-an-airport.
 //!
-//! Not here yet: the preview on the map, and that the page can be seen behind a window.
+//! Not here yet: that the page can be seen behind a window.
 
 use avionics_base::navdata::ProcedureKind;
 

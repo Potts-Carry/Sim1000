@@ -33,7 +33,7 @@ impl Crew {
         crew
     }
 
-    fn open_own(&mut self) {
+    pub(super) fn open_own(&mut self) {
         self.work(&[]);
         for _ in 0..12 {
             if self.display().user.is_some() {
@@ -50,7 +50,7 @@ impl Crew {
     }
 
     /// Makes one of this name of one letter, with the cursor on the name.
-    fn make(&mut self, name: &str) {
+    pub(super) fn make(&mut self, name: &str) {
         self.work(&[Act::SmallFms(1)]);
         for _ in 0..40 {
             let entry = self.own().cursor.unwrap().entry.unwrap();

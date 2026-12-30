@@ -67,7 +67,10 @@ impl MultiFunctionFace {
         layers: &Layers,
     ) -> Result<UnitFrame, FaceError> {
         let buffers = &mut self.buffers;
-        let map = shown.map.as_ref().map(|map| (map::Field::WHOLE, map));
+        let map = shown
+            .map
+            .as_ref()
+            .map(|map| (map::Field::of(map.room), map));
         let view = map.and_then(|(field, map)| field.ground(map));
         let ground = ground(buffers, view.as_ref())?;
         let title = instrument(buffers, title::FIELD, |canvas| {

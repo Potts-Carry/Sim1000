@@ -11,7 +11,7 @@ const STAR: Act = Act::Softkey(7);
 const APR: Act = Act::Softkey(8);
 
 /// The crew on the page of the airport at the end of the plan.
-fn at_the_airport() -> (Crew, Shared) {
+pub(super) fn at_the_airport() -> (Crew, Shared) {
     let (mut crew, world) = crew(Display::MultiFunction, &[&two_points]);
     crew.work(&[Act::LargeFms(2)]);
     assert_eq!(crew.page().title, "Airport Information");

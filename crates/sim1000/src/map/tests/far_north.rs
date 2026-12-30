@@ -3,6 +3,7 @@
 //! A map of Mercator grows with the latitude: what that makes of the ring, and what there is near a pole.
 
 use avionics_base::earth::wrap_180;
+use sim1000_avionics::map::{Mark, Subject};
 
 use super::marks::mark;
 use super::*;
@@ -19,7 +20,7 @@ fn about(lat_deg: f64, range: MapRange) -> Map {
 
 /// Where on the screen a place so far from the middle of this map is, beside that middle and in radii of the ring.
 fn beside(map: &Map, course_deg: f64, nm: f64) -> Option<[f32; 2]> {
-    let field = Field::WHOLE;
+    let field = Field::of(map.room);
     let ring = field.ring;
     let there = map.middle().unwrap().moved(course_deg, nm);
     let at = field.view(map).unwrap().of(there)?;
@@ -95,22 +96,32 @@ fn no_place_stands_on_the_wrong_side() {
     }
 }
 
-/// Nearer to a pole there are words in the place of the map, and neither an aircraft nor a ring.
+/// Nearer to a pole there are words in the place of the map, on every one, and neither an aircraft nor a ring.
 ///
 /// [2: MAP-289 invalid]
 #[test]
 fn near_a_pole_the_map_says_that_there_is_none() {
-    let marks = || Marks::of([mark("NEAR", PointKind::Vor, [0.0, 5.0])], []);
-    for lat_deg in [85.1, 90.0, -85.1, -90.0] {
-        let map = about(lat_deg, MapRange::FIRST);
-        let seen = with(&map, Route::of([], []), marks());
-        assert_eq!(every_word(&seen), ["NO MAP NEAR THE POLES"]);
-        assert!(areas(&seen, WHITE).is_empty());
-        assert_eq!(Field::WHOLE.ground(&map), None);
+    let marks = Marks::of([mark("NEAR", PointKind::Vor, [0.0, 5.0])], []);
+    for room in [Room::Whole, Room::BesideColumn, Room::BesidePlan] {
+        for lat_deg in [85.1, 90.0, -85.1, -90.0] {
+            let map = Map {
+                room,
+                ..about(lat_deg, MapRange::FIRST)
+            };
+            let layers = Layers {
+                marks,
+                ..Layers::NONE
+            };
+            let seen = shows(&map, &layers);
+            assert_eq!(every_word(&seen), ["NO MAP NEAR THE POLES"], "{room:?}");
+            assert!(areas(&seen, WHITE).is_empty());
+            assert_eq!(Field::of(room).ground(&map), None);
+        }
     }
 }
 
-/// The plan is left out where it is beyond the edge, and a line is parted there.
+/// The plan, the aircraft and the waypoint of a page are left out where they are beyond the edge, and a line is parted
+/// there.
 ///
 /// [2: MAP-289 limit]
 #[test]
@@ -139,6 +150,18 @@ fn what_lies_beyond_the_edge_is_left_out() {
             .iter()
             .all(|[x, y]| (x - RING.x).abs() < 1.0 && *y < 394.0)
     );
+    // A page about a waypoint on the maps while the aircraft is beyond them.
+    let subject = Subject::Waypoint(Mark {
+        at: at(84.8, -95.0),
+        ..mark("HERE", PointKind::Vor, [0.0, 0.0])
+    });
+    let map = Map {
+        subject,
+        ..about(85.2, MapRange::FIRST)
+    };
+    let seen = shows(&map, &Layers::NONE);
+    assert!(every_word(&seen).contains(&"HERE".to_owned()));
+    assert!(areas(&seen, WHITE).iter().all(|area| area.len() < 5));
 }
 
 /// A pixel near the equator is far more of a mile than one in the middle of a map in the north, and a line there is

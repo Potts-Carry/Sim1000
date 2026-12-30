@@ -15,6 +15,7 @@ mod frame;
 mod line;
 mod marks;
 mod route;
+mod subject;
 mod view;
 
 use avionics_base::earth::LatLon;
@@ -22,7 +23,7 @@ use sim_glass::{
     CanvasBuffers, FaceId, LayerId, MapContent, MapDetail, MapProjection, MapView, Point, Rect,
     Text, TopDownView, pt,
 };
-use sim1000_avionics::map::{Detail, Layers, Map};
+use sim1000_avionics::map::{Detail, Layers, Map, Room, Subject};
 
 use self::marks::Thing;
 use self::view::View;
@@ -62,6 +63,27 @@ impl Field {
         window: Rect::new(152.0, 56.0, 872.0, 682.0),
         ring: pt(587.0, 393.0),
     };
+    /// A page with a column of boxes at the right.
+    const BESIDE_COLUMN: Self = Self {
+        window: Rect::new(152.0, 56.0, 588.0, 682.0),
+        ring: pt(446.0, 393.0),
+        ..Self::WHOLE
+    };
+    /// One with the list of a flight plan there.
+    const BESIDE_PLAN: Self = Self {
+        window: Rect::new(152.0, 56.0, 438.0, 682.0),
+        ring: pt(373.0, 393.0),
+        ..Self::WHOLE
+    };
+
+    /// That of a map with so much room.
+    pub(crate) const fn of(room: Room) -> Self {
+        match room {
+            Room::Whole => Self::WHOLE,
+            Room::BesideColumn => Self::BESIDE_COLUMN,
+            Room::BesidePlan => Self::BESIDE_PLAN,
+        }
+    }
 
     /// How places fall on this `map`, round the middle of its ring. None while nobody knows where that is, and near the
     /// poles.
@@ -119,7 +141,11 @@ impl Field {
         layers: &Layers,
     ) -> Result<Vec<Vec<u8>>, FaceError> {
         let view = self.view(map);
-        let (route, marks) = (&layers.route, &layers.marks);
+        let route = match map.subject {
+            Subject::Preview(_) => &layers.preview.route,
+            _ => &layers.route,
+        };
+        let marks = &layers.marks;
         let mut scenes = Vec::new();
         let mut lacks = frame::Lacks::of(marks, route);
         if let Some(view) = &view {
@@ -132,7 +158,7 @@ impl Field {
             // Nothing is drawn yet: only a canvas knows how wide words are.
             buffers.scene(|canvas| things = marks::things(canvas, view, map, (marks, route)))?;
             lacks.is_cut |= !self.pack(buffers, (view, map), &things, &mut scenes);
-            let plan = route::things(view, route);
+            let plan = route::things(view, route, map.subject.mark());
             lacks.is_plan_cut |= !self.pack(buffers, (view, map), &plan, &mut scenes);
         }
         scenes.push(instrument(buffers, self.window, |canvas| {
@@ -143,7 +169,8 @@ impl Field {
                 return Ok(());
             };
             canvas.clipped(self.window, |canvas| {
-                frame::notes(canvas, self.window, lacks);
+                frame::notes(canvas, self.window, map, lacks);
+                subject::draw(canvas, self.ring, view, map);
                 frame::range(canvas, self.ring, map.range);
                 aircraft::draw(canvas, self.ring, view, map);
             });

@@ -18,8 +18,8 @@ use avionics_base::navdata::{AirwayLevel, NavDb, NavPoint, PointKind};
 use self::questions::Asking;
 use self::ranked::{Rank, Ranked};
 use super::{Few, ShortName, Spot, SymbolKind, Symbols};
-use crate::user_points::UserPoints;
-use crate::waypoint::Sign;
+use crate::user_points::{UserPoint, UserPoints};
+use crate::waypoint::{Sign, Waypoint};
 
 pub(crate) use self::region::View;
 
@@ -44,6 +44,19 @@ pub struct Mark {
     pub name: ShortName,
     /// What it is.
     pub sign: Sign,
+}
+
+impl From<&Waypoint> for Mark {
+    fn from(waypoint: &Waypoint) -> Self {
+        mark(&waypoint.point(), waypoint.sign())
+    }
+}
+
+impl From<&UserPoint> for Mark {
+    fn from(point: &UserPoint) -> Self {
+        let point = NavPoint::new(point.ident, PointKind::User, point.at);
+        mark(&point, Sign::of(&point, None))
+    }
 }
 
 /// A leg of an airway.
@@ -280,8 +293,7 @@ impl Marks {
             let mut ranked = Ranked::of(its);
             for point in points.all() {
                 if let Some(far) = view.far(point.at) {
-                    let point = NavPoint::new(point.ident, PointKind::User, point.at);
-                    ranked.offer(Rank::of(far), || Some(mark(&point, Sign::of(&point, None))));
+                    ranked.offer(Rank::of(far), || Some(point.into()));
                 }
             }
             false
