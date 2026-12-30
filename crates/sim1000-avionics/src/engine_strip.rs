@@ -214,6 +214,12 @@ impl Counted {
             .follow_service(now, readings, &self.augmentation, has_read);
     }
 
+    /// Draws the flight plan for the maps, after the hands, which may have changed it.
+    pub(crate) fn draw_route(&mut self, now: Time) {
+        let shows_missed = self.setup.map.missed_approach;
+        self.maps.layers.route.follow(now, &self.plan, shows_missed);
+    }
+
     /// Takes the engine strip on to what the units say at `now`, after the hands and once a step, however many
     /// displays show it.
     pub(crate) fn read_strip(

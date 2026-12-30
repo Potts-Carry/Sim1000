@@ -57,7 +57,9 @@ impl Frames {
                 let shown = unit.shown();
                 (self.flight.frame(shown), has_what_one_flies_by(shown))
             }
-            Screen::Pages(Running { unit, .. }) => (self.pages.frame(unit.shown()), false),
+            Screen::Pages(Running { unit, layers, .. }) => {
+                (self.pages.frame(unit.shown(), layers), false)
+            }
         };
         let frame = match frame {
             Ok(frame) => frame,

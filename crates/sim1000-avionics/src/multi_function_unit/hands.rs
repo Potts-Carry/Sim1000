@@ -5,6 +5,7 @@
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 
+use super::map::SETTINGS;
 use super::{MultiFunctionUnit, USER_POINTS, UTILITY};
 use crate::around::Around;
 use crate::catalogue_page::CATALOGUE;
@@ -179,9 +180,8 @@ impl MultiFunctionUnit {
             }) {
                 self.shown.menu = None;
             }
-            if self.has_map() && chosen == Some(counted.maps.pages.detail().option()) {
-                self.declutter(counted);
-                self.shown.menu = None;
+            if chosen.is_some_and(|label| self.choose_of_map(label, counted)) {
+                return;
             }
             if chosen == Some(RESTORE) {
                 self.setup.ask();
@@ -335,6 +335,7 @@ impl MultiFunctionUnit {
                     || label == RESTORE
                     || self.offers_vertical(label, counted)
                     || self.offers_along(label, navigation)
+                    || label == SETTINGS
                     || label == Detail::All.option()
                     || option
                         .is_some_and(|option| option.is_available(navigation, counted.can_store))

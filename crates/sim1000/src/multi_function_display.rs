@@ -12,6 +12,7 @@ mod flight_plan;
 mod gps_page;
 pub(crate) mod load_window;
 mod loading_page;
+mod map_settings;
 pub(crate) mod menu;
 mod named_box;
 mod nearest_page;
@@ -29,6 +30,7 @@ mod window;
 use sim_glass::{Canvas, CanvasBuffers, Faces, LayerId, Rect, UnitFrame};
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::key_window::KeyWindow;
+use sim1000_avionics::map::Layers;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::navigation_status::Ahead;
 use sim1000_avionics::plan_work::{PlanFault, PlanWindow};
@@ -38,6 +40,7 @@ use sim1000_avionics::setup_page::SetupPage;
 use sim1000_avionics::waypoint::Duplicates;
 
 use crate::FaceError;
+use crate::map;
 use crate::question;
 use crate::screen::{edges, frame, ground, instrument};
 
@@ -58,9 +61,15 @@ impl MultiFunctionFace {
 
     /// The picture of `shown`, as [`FlightFace::frame`](crate::FlightFace::frame) gives that of the
     /// flight display.
-    pub fn frame(&mut self, shown: &MultiFunctionDisplay) -> Result<UnitFrame, FaceError> {
+    pub fn frame(
+        &mut self,
+        shown: &MultiFunctionDisplay,
+        layers: &Layers,
+    ) -> Result<UnitFrame, FaceError> {
         let buffers = &mut self.buffers;
-        let ground = ground(buffers)?;
+        let map = shown.map.as_ref().map(|map| (map::Field::WHOLE, map));
+        let view = map.and_then(|(field, map)| field.ground(map));
+        let ground = ground(buffers, view.as_ref())?;
         let title = instrument(buffers, title::FIELD, |canvas| {
             title::draw(canvas, shown);
             Ok(())
@@ -87,7 +96,14 @@ impl MultiFunctionFace {
             _ => [page(buffers, shown)?, windows(buffers, shown)?],
         };
         let over = over.into_iter().flatten();
-        Ok(frame(edges.into_iter().chain(over), shown.intensity))
+        let mut on_map = Vec::new();
+        if let Some((field, map)) = map {
+            add(&mut on_map, buffers, field.window, |canvas| {
+                field.draw(canvas, map, layers)
+            })?;
+        }
+        let scenes = edges.into_iter().chain(on_map).chain(over);
+        Ok(frame(view, scenes, shown.intensity))
     }
 }
 
@@ -218,19 +234,20 @@ fn windows(
             |canvas| waypoint_window::draw(canvas, &told, units),
         )?;
     }
-    if let Some((words, answers)) = user_notice(shown) {
+    let of_user = user_notice(shown).map(|notice| (user_page::ASKED, notice));
+    let of_plans = catalogue_page::notice(shown).map(|notice| (waypoint_window::ASKED, notice));
+    for (field, (words, answers)) in of_user.into_iter().chain(of_plans) {
         let words = words.each_ref().map(String::as_str);
-        add(&mut scenes, buffers, user_page::ASKED, |canvas| {
-            question::draw(canvas, user_page::ASKED, words, answers);
-        })?;
-    }
-    if let Some((words, answers)) = catalogue_page::notice(shown) {
-        let words = words.each_ref().map(String::as_str);
-        add(&mut scenes, buffers, waypoint_window::ASKED, |canvas| {
-            question::draw(canvas, waypoint_window::ASKED, words, answers);
+        add(&mut scenes, buffers, field, |canvas| {
+            question::draw(canvas, field, words, answers);
         })?;
     }
     over_setup(&mut scenes, buffers, shown.setup.as_ref())?;
+    if let Some(settings) = &shown.map_settings {
+        add(&mut scenes, buffers, map_settings::FIELD, |canvas| {
+            map_settings::draw(canvas, settings);
+        })?;
+    }
     let of_checklist = shown.checklist.as_ref();
     if let Some(choice) = of_checklist.and_then(|page| page.choice.as_ref()) {
         let field = checklist_page::choice_field(choice);
@@ -298,6 +315,7 @@ fn duplicates(shown: &MultiFunctionDisplay) -> Option<(&Duplicates, Placed<Ahead
     let of_trip = shown.trip.as_ref();
     of_page.or_else(|| of_trip.and_then(|page| Some((page.duplicates.as_ref()?, page.way))))
 }
+
 /// What stands over the pages of the settings.
 fn over_setup(
     scenes: &mut Vec<Vec<u8>>,

@@ -19,6 +19,7 @@ use crate::engine_strip::{Counted, is_dark};
 use crate::gps_page;
 use crate::key_window::KeyWork;
 use crate::load_frequency::{LoadWindow, Place};
+use crate::map::settings;
 use crate::multi_function_display::MultiFunctionDisplay;
 use crate::nearest_page;
 use crate::pages::{Group, Title};
@@ -88,6 +89,8 @@ pub struct MultiFunctionUnit {
     checklists: checklist_page::Work,
     /// What the keys for a direct course and for procedures have opened, over whichever page is open.
     key: KeyWork,
+    /// What it does in the window with the settings of the maps.
+    map_settings: settings::Work,
     /// The frequency that the crew has just loaded, and into which field, until the deck takes it.
     loaded: Option<(LoadWindow, Place)>,
     /// The page from which the crew came to those of the flight plan.
@@ -119,6 +122,7 @@ impl MultiFunctionUnit {
             catalogue: catalogue_page::Work::default(),
             checklists: checklist_page::Work::default(),
             key: KeyWork::default(),
+            map_settings: settings::Work::default(),
             loaded: None,
             before_plan: None,
             before_checklists: None,
@@ -204,6 +208,7 @@ impl MultiFunctionUnit {
             self.plan.notice(&counted.plan);
         }
         if self.work_load(act, now)
+            || self.work_map(act, now, counted)
             || self.work_procedures(act, given, counted, lent.again())?
             || self.work_direct(act, given, counted, lent.again().stored)
             || self.work_viewed(act, given, counted)?

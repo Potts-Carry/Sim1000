@@ -2,10 +2,13 @@
 // Copyright (C) 2026 Fang Luo
 //! The range, the direction at the top and the level of detail of the maps.
 
+mod route;
+mod settings;
+
 use super::altitude_without_pfd::{hand, step};
 use super::*;
 use crate::map::tests::all_ranges;
-use crate::map::{Detail, Map, MapRange, NorthUpAbove, Orientation, RangeUnit};
+use crate::map::{Detail, Map, MapRange, MapSetup, NorthUpAbove, Orientation, RangeUnit};
 use crate::softkeys::levels::Softkey;
 
 /// Magnetic north lies ten degrees to the west.
@@ -143,14 +146,14 @@ fn the_menu_goes_on_to_the_next_level_and_closes() {
         ("Declutter (Current Detail 2)", "1"),
         ("Declutter (Current Detail 1)", "All"),
     ] {
-        flight.work_on(on, &[Act::Menu]);
+        flight.work_on(on, &[Act::Menu, Act::SmallFms(1)]);
         assert_eq!(menu(&flight), Some(now));
         flight.work_on(on, &[Act::Enter]);
         assert_eq!(flight.right().menu, None);
         assert_eq!(detail_key(&flight, on).unwrap().choice, Some(then));
         assert_eq!(flight.right().page, "Navigation Map");
     }
-    flight.work_on(on, &[Act::Menu, Act::Softkey(10)]);
+    flight.work_on(on, &[Act::Menu, Act::SmallFms(1), Act::Softkey(10)]);
     assert_eq!(menu(&flight), Some("Declutter (Current Detail 3)"));
     flight.work_on(on, &[Act::Enter]);
     assert_eq!(detail(&flight, on), Detail::Two);

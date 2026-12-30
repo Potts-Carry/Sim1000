@@ -60,6 +60,7 @@ fn all_else() -> Setup {
             runway_ft: 25_000,
         },
         map: MapSetup {
+            missed_approach: false,
             orientation: Orientation::Heading,
             north_up_above: NorthUpAbove {
                 is_on: true,

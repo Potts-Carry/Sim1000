@@ -283,6 +283,12 @@ fn two_corners(plan: &mut Plan<LEGS>, numbers: &mut Numbers) -> Result<(), PlanR
 /// Flies a departure to DEPA, six miles to the north, from there along a leg of this kind to the north, which
 /// may end at 3,000 feet, and at last to DEPB.
 fn departs(code: Code) -> Flight {
+    let to = ProcedureLeg::to(fix("DEPB", 0.8), FixRole::Enroute);
+    departs_with(code, to)
+}
+
+/// The same with this leg behind the coded one.
+fn departs_with(code: Code, behind: ProcedureLeg) -> Flight {
     let there = fix("DEPA", 0.1);
     let given = Given {
         fix: Some(Fix {
@@ -297,8 +303,8 @@ fn departs(code: Code) -> Flight {
         leg: Leg::coded(code, &given).unwrap(),
         point: Some(there),
     };
-    let to = |ident, north| ProcedureLeg::to(fix(ident, north), FixRole::Enroute);
-    let legs = [to("DEPA", 0.1), coded, to("DEPB", 0.8)];
+    let first = ProcedureLeg::to(fix("DEPA", 0.1), FixRole::Enroute);
+    let legs = [first, coded, behind];
     let departure = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
         plan.load(made(ProcedureKind::Departure, "AAAA"), &legs, numbers)
     };

@@ -31,6 +31,7 @@ use sim1000_avionics::setup::North;
 use super::{NOSE, Scales};
 use crate::FaceError;
 use crate::colours::{BLACK, CARD, CYAN, LOST, MAGENTA, POINTER, SIGN, WHITE};
+use crate::map;
 use crate::{direction, placed};
 
 /// The middle of the card, under the nose.
@@ -277,18 +278,8 @@ fn lubber_line(canvas: &mut Canvas<'_>) {
 
 /// The symbol of the aircraft in the middle, which stands still.
 fn aircraft(canvas: &mut Canvas<'_>) {
-    let body = [(1.0, -19.5), (3.4, -15.0), (3.4, 14.0)];
-    let wings = [(3.4, -6.0), (18.0, -1.0), (18.0, 2.0), (3.4, 2.4)];
-    let tail = [(3.4, 12.5), (8.0, 16.0), (8.0, 18.5)];
-    for half in [&body[..], &wings, &tail] {
-        // The right half from the front to the back, and the left one back again.
-        let right = half.iter().map(|(x, y)| (*x, *y));
-        let left = half.iter().rev().map(|(x, y)| (-x, *y));
-        let corners: Vec<Point> = right
-            .chain(left)
-            .map(|(x, y)| pt(CENTRE.x + x, CENTRE.y + y))
-            .collect();
-        canvas.polygon(&corners, WHITE);
+    for part in map::aircraft(CENTRE, 0.0, 1.0) {
+        canvas.polygon(&part, WHITE);
     }
 }
 

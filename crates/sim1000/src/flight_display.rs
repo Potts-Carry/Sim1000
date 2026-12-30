@@ -76,7 +76,7 @@ impl FlightFace {
     /// are there. There is an error only when not even the cross can be drawn.
     pub fn frame(&mut self, shown: &FlightDisplay) -> Result<UnitFrame, FaceError> {
         let scales = &self.scales;
-        let ground = ground(&mut self.buffers)?;
+        let ground = ground(&mut self.buffers, None)?;
         let attitude = instrument(&mut self.buffers, attitude::FIELD, |canvas| {
             let notice = shown.attitude_notice;
             attitude::draw(
@@ -152,7 +152,7 @@ impl FlightFace {
             let draw = |canvas: &mut Canvas<'_>| engine_strip::draw(canvas, strip);
             scenes.push(instrument(&mut self.buffers, field, draw)?);
         }
-        Ok(frame(scenes, shown.settings.intensity))
+        Ok(frame(None, scenes, shown.settings.intensity))
     }
 }
 

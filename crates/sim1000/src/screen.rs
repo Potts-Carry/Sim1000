@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The screen of a display, and how its picture is put together. Both displays have the same.
 
-use sim_glass::{Canvas, CanvasBuffers, Keep, LayerId, Rect, SceneSlot, Sheet, UnitFrame};
+use sim_glass::{Canvas, CanvasBuffers, Keep, LayerId, MapView, Rect, SceneSlot, Sheet, UnitFrame};
 use sim1000_avionics::radios::{ComRadio, NavRadio, Radios};
 use sim1000_avionics::setup::Intensity;
 use sim1000_avionics::softkeys::levels::Row;
@@ -16,11 +16,20 @@ pub(crate) const SIZE: [u32; 2] = [1024, 768];
 /// The whole screen.
 pub(crate) const SCREEN: Rect = Rect::new(0.0, 0.0, SIZE[0] as f32, SIZE[1] as f32);
 
-/// The dark screen beneath everything.
-pub(crate) fn ground(buffers: &mut CanvasBuffers) -> Result<Vec<u8>, FaceError> {
+/// The dark screen beneath everything, with an opening for the map that lies there.
+pub(crate) fn ground(
+    buffers: &mut CanvasBuffers,
+    map: Option<&MapView>,
+) -> Result<Vec<u8>, FaceError> {
     let scene = buffers.scene(|canvas| {
         canvas.layer(LayerId::Background);
-        canvas.fill(SCREEN, BLACK);
+        match map {
+            Some(map) => SCREEN
+                .around(map.rect)
+                .into_iter()
+                .for_each(|beside| canvas.fill(beside, BLACK)),
+            None => canvas.fill(SCREEN, BLACK),
+        }
     })?;
     Ok(scene)
 }
@@ -49,15 +58,20 @@ pub(crate) fn edges(
     ])
 }
 
-/// The picture of these scenes, each of which covers the screen, the lowest first, on a screen with this light.
-pub(crate) fn frame(scenes: impl IntoIterator<Item = Vec<u8>>, intensity: Intensity) -> UnitFrame {
+/// The picture of these scenes, each of which covers the screen, the lowest first, with the ground of a `map`
+/// beneath them, on a screen with this light.
+pub(crate) fn frame(
+    map: Option<MapView>,
+    scenes: impl IntoIterator<Item = Vec<u8>>,
+    intensity: Intensity,
+) -> UnitFrame {
     let slot = |scene| SceneSlot {
         rect: SCREEN,
         scene,
         keep: Keep::Always,
     };
     let sheet = Sheet {
-        maps: Vec::new(),
+        maps: map.into_iter().collect(),
         scenes: scenes.into_iter().map(slot).collect(),
     };
     UnitFrame {

@@ -7,6 +7,7 @@ use avionics_base::transponder::Mode;
 use indicate_instrument_scene::{Cmd, FaceSlot, HAlign, PaintMode, SceneCmds};
 use sim_glass::{Canvas, CanvasBuffers, Faces, LayerId, Rgba8, UnitFrame};
 use sim1000_avionics::flight_display::FlightDisplay;
+use sim1000_avionics::map::Layers;
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::radios::{ComRadio, Frequencies, NavRadio, Radios};
 use sim1000_avionics::transponder::{ShownMode, TransponderStatus};
@@ -156,7 +157,10 @@ pub(crate) fn of_scene(frame: &UnitFrame, number: usize) -> Vec<Seen> {
 /// for navigation, those for talking, the softkeys, the engine strip, and the window of the pages if it is
 /// open.
 pub(crate) fn right(display: &MultiFunctionDisplay) -> Vec<Vec<Seen>> {
-    let frame = MultiFunctionFace::new().unwrap().frame(display).unwrap();
+    let frame = MultiFunctionFace::new()
+        .unwrap()
+        .frame(display, &Layers::NONE)
+        .unwrap();
     let [scenes, _] = &frame.sheets;
     scenes
         .scenes

@@ -424,12 +424,14 @@ fn the_menu_opens_by_its_key_and_goes_by_the_key_that_takes_back_or_a_push() {
         tried.after(STEP, &[Act::SmallFms(1), Act::Menu]);
         let menu = tried.unit.shown().menu.unwrap();
         let first = menu.options().next().unwrap();
-        assert_eq!((first.label, first.is_available), ("Map Settings", false));
+        assert_eq!((first.label, first.is_available), ("Map Settings", true));
         assert_eq!(tried.window(), None, "the knob is the menu's now");
         let page = tried.page();
-        // The knob belongs to the menu, and there is no second option yet.
+        // The knob belongs to the menu, and the key does not open another one.
         tried.after(STEP, &[Act::LargeFms(2), Act::SmallFms(2), Act::Menu]);
-        assert_eq!(tried.unit.shown().menu, Some(menu));
+        let turned = tried.unit.shown().menu.unwrap();
+        assert_ne!(turned.highlighted, menu.highlighted);
+        assert!(turned.options().eq(menu.options()));
         assert_eq!((tried.page(), tried.window()), (page, None));
         tried.after(STEP, &[closes, Act::ClearReleased]);
         assert_eq!(tried.unit.shown().menu, None);

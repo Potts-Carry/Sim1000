@@ -26,6 +26,10 @@ use crate::unit::{nose, told, true_airspeed};
 /// For so long the arrow of the course is turned over in the middle of a turn. Basis: assumed, requirement PFD-294.
 const OVER: Duration = Duration::from_secs(1);
 
+/// The turns of the legs ahead are worked out for this airspeed at least, knots: at rest they would have no width.
+/// Basis: assumed, requirement MAP-265.
+const SLOWEST_KT: f64 = 90.0;
+
 /// How an aircraft turns from one leg to the next. That belongs to its installation, which can give it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Turns {
@@ -136,6 +140,23 @@ impl FlightPlan {
         let line = self.navigation.guidance(moving.at)?;
         let off_deg = wrap_180(moving.track_deg - line.course_deg);
         Some([line.across_nm.unwrap_or(0.0).abs(), off_deg.abs()])
+    }
+
+    /// The speed and the turns by which the legs ahead are drawn. Without a known motion the air is taken to be
+    /// calm.
+    pub(crate) fn pace_ahead(&self) -> Pace {
+        let seen = self.seen.map(|seen| seen.moving.pace);
+        let pace = seen.unwrap_or(Pace {
+            airspeed_kt: SLOWEST_KT,
+            wind: Wind::default(),
+            climb_ft_nm: self.turns.climb_ft_nm,
+            limit_deg: self.turns.limit_deg,
+            turning: self.turns.planned,
+        });
+        Pace {
+            airspeed_kt: pace.airspeed_kt.max(SLOWEST_KT),
+            ..pace
+        }
     }
 
     /// The next turn along the line of the active leg. None while the plan does not go on by itself.

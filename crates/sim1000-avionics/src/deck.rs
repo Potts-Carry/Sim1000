@@ -98,7 +98,7 @@ pub enum DeckError {
 }
 
 /// The units. A copy goes on as the original does, so a host that takes a flight back keeps copies. The
-/// flight plan and the waypoints of the crew make it large, some 330 kilobytes: keep it behind a pointer.
+/// flight plan and the waypoints of the crew make it large, some 350 kilobytes: keep it behind a pointer.
 /// Handed on by value it goes over the stack, so it is made there once, and all else is written where it
 /// lies: see [`copy_from`](Self::copy_from).
 #[derive(Debug, PartialEq, Default)]
@@ -240,6 +240,7 @@ impl Deck {
             let down = self.counted.lead_down(now, readings, is_in_reversion);
             went = went.and(down.map_err(DeckError::from));
             self.counted.name_facility(given, &self.tuning);
+            self.counted.draw_route(now);
             let strip = self.counted.read_strip(now, readings);
             went = went.and(strip.map_err(DeckError::from));
         }
@@ -383,7 +384,7 @@ impl Deck {
     /// The flight display, if it works.
     #[must_use]
     pub fn flight_display(&self) -> Option<Running<'_>> {
-        self.flight.running()
+        self.flight.running(&self.counted.maps.layers)
     }
 
     /// The multi-function display while it shows its pages: it works and is not in reversion.
@@ -399,14 +400,26 @@ impl Deck {
     #[must_use]
     pub fn screen(&self, which: Display) -> Option<Screen<'_>> {
         if which == Display::Flight {
-            return self.flight.running().map(Screen::Flight);
+            return self
+                .flight
+                .running(&self.counted.maps.layers)
+                .map(Screen::Flight);
         }
-        let Running { unit, steps } = self.multi_function.running()?;
+        let Running {
+            unit,
+            steps,
+            layers,
+        } = self.multi_function.running(&self.counted.maps.layers)?;
         Some(match unit.flight() {
-            Some(unit) => Screen::Flight(Running { unit, steps }),
+            Some(unit) => Screen::Flight(Running {
+                unit,
+                steps,
+                layers,
+            }),
             None => Screen::Pages(Running {
                 unit: unit.pages(),
                 steps,
+                layers,
             }),
         })
     }

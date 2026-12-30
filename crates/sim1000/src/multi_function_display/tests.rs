@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use sim_glass::Rgba8;
+use sim1000_avionics::map::Layers;
 use sim1000_avionics::softkeys::levels::{Look, Softkey};
 
 use super::*;
@@ -10,7 +11,9 @@ use crate::seen::{lines, right, texts, tuned};
 #[test]
 fn the_picture_has_the_size_of_the_other_display_and_nothing_over_it() {
     let mut face = MultiFunctionFace::new().unwrap();
-    let frame = face.frame(&MultiFunctionDisplay::default()).unwrap();
+    let frame = face
+        .frame(&MultiFunctionDisplay::default(), &Layers::NONE)
+        .unwrap();
     assert_eq!(frame.size, [1024, 768]);
     let [scenes, over] = &frame.sheets;
     assert_eq!(scenes.scenes.len(), 6);
@@ -52,8 +55,11 @@ fn the_same_state_gives_the_same_picture_whatever_was_drawn_before() {
             title,
             ..MultiFunctionDisplay::default()
         };
-        let fresh = MultiFunctionFace::new().unwrap().frame(&shown).unwrap();
-        assert_eq!(used.frame(&shown).unwrap(), fresh);
+        let fresh = MultiFunctionFace::new()
+            .unwrap()
+            .frame(&shown, &Layers::NONE)
+            .unwrap();
+        assert_eq!(used.frame(&shown, &Layers::NONE).unwrap(), fresh);
     }
     // The last had a title.
     let shown = MultiFunctionDisplay {

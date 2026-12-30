@@ -112,7 +112,8 @@ impl MapRange {
     }
 
     /// The range so many clicks farther, and not beyond either end. Basis of the ends: assumed.
-    pub(crate) fn turned(self, clicks: i8) -> Self {
+    #[must_use]
+    pub fn turned(self, clicks: i8) -> Self {
         Self(self.0.saturating_add_signed(clicks).min(LAST))
     }
 }

@@ -7,20 +7,28 @@
 //! direction at the top the crew sets once for both. Whoever draws a map works out from this where a place of the
 //! earth lies on it, for the symbols and for the ground beneath them alike.
 //!
-//! Not here yet: the map pointer, the range that goes by the next waypoint, and what stands on the map.
+//! Not here yet: the map pointer, the range that goes by the next waypoint, and what the database has.
 
+mod few;
 mod range;
+mod route;
+pub(crate) mod settings;
+mod setup;
 
-use avionics_base::earth::wrap_360;
+use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::readings::Readings;
 use avionics_base::time::Time;
-use serde::{Deserialize, Serialize};
 
+use crate::dead_reckoning::Placed;
 use crate::engine_strip::Counted;
 use crate::softkeys::levels::Row;
 use crate::unit::nose;
 
+pub use few::{Few, Spot, is_on_maps};
 pub use range::{MapRange, RangeUnit};
+pub use route::{Along, Line, Piece, Route, RoutePoint, Stands};
+pub use settings::{MapSettings, SettingGroup, SettingLine, SettingPart};
+pub use setup::{MapSetup, NorthUpAbove, Orientation};
 
 /// The softkey that takes away more of what stands on the map.
 pub(crate) const DETAIL_KEY: &str = "Detail";
@@ -72,71 +80,6 @@ impl Detail {
     }
 }
 
-/// Which way is up on a map.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-pub enum Orientation {
-    /// North.
-    #[default]
-    North,
-    /// The way of the aircraft over the ground.
-    Track,
-    /// Its nose.
-    Heading,
-}
-
-impl Orientation {
-    /// What the map says of it.
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::North => "NORTH UP",
-            Self::Track => "TRK UP",
-            Self::Heading => "HDG UP",
-        }
-    }
-}
-
-/// The range from which on north is up, whatever else is set.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct NorthUpAbove {
-    /// Whether there is one.
-    pub is_on: bool,
-    /// It, which stays while it is off.
-    pub range: MapRange,
-}
-
-impl Default for NorthUpAbove {
-    fn default() -> Self {
-        Self {
-            is_on: false,
-            range: MapRange::LARGEST,
-        }
-    }
-}
-
-/// What the crew sets for every map.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct MapSetup {
-    /// Which way is up.
-    pub orientation: Orientation,
-    /// From which range on it is north all the same.
-    pub north_up_above: NorthUpAbove,
-}
-
-impl MapSetup {
-    /// The way that is up at this range.
-    fn orientation_at(self, range: MapRange) -> Orientation {
-        let above = self.north_up_above;
-        if above.is_on && range >= above.range {
-            Orientation::North
-        } else {
-            self.orientation
-        }
-    }
-}
-
 /// What the crew has chosen for the map of one of the displays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct MapChoice {
@@ -170,13 +113,33 @@ impl MapChoice {
     }
 }
 
+/// What lies on the maps. The deck has it once for all of its displays, since it is large.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Layers {
+    /// The flight plan.
+    pub route: Route,
+}
+
+impl Layers {
+    /// Nothing lies on them.
+    pub const NONE: Self = Self { route: Route::NONE };
+}
+
+impl Default for Layers {
+    fn default() -> Self {
+        Self::NONE
+    }
+}
+
 /// The maps of the deck.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct Maps {
     /// That of the flight display.
     pub(crate) flight: MapChoice,
     /// That of the pages.
     pub(crate) pages: MapChoice,
+    /// What lies on them.
+    pub(crate) layers: Layers,
 }
 
 /// A map as a display shows it. The default is that of a display that has been told nothing yet.
@@ -190,6 +153,10 @@ pub struct Map {
     pub orientation: Orientation,
     /// The direction at the top, in degrees from true north.
     pub up_deg: f64,
+    /// Where the aircraft is, measured or reckoned. Without a place there is nothing on the map.
+    pub at: Placed<Option<LatLon>>,
+    /// Where its nose points, in degrees from true north.
+    pub nose_deg: Option<f64>,
 }
 
 impl Map {
@@ -200,24 +167,41 @@ impl Map {
         readings: &Readings<'_>,
         counted: &Counted,
     ) -> Self {
-        let ground = counted.plan.whereabouts(now, readings);
-        let ground = ground.either();
+        let found = counted.plan.whereabouts(now, readings);
+        let ground = found.either();
+        let nose = nose(readings, now).magnetic.valid();
+        let both = nose.zip(ground.east.valid());
+        let nose_deg = both.map(|(nose, east)| wrap_360(nose.0 + east.0));
         let wanted = counted.setup.map.orientation_at(choice.range);
         let up_deg = match wanted {
             Orientation::North => Some(0.0),
             Orientation::Track => ground.track.valid().map(|track| track.0),
-            Orientation::Heading => {
-                let nose = nose(readings, now).magnetic.valid();
-                let both = nose.zip(ground.east.valid());
-                both.map(|(nose, east)| wrap_360(nose.0 + east.0))
-            }
+            Orientation::Heading => nose_deg,
         };
         Self {
             range: choice.range,
             detail: choice.detail,
             orientation: up_deg.map_or(Orientation::North, |_| wanted),
             up_deg: up_deg.unwrap_or(0.0),
+            at: found.map(|ground| ground.at),
+            nose_deg,
         }
+    }
+
+    /// What is in the middle of its ring. None: nobody knows where that is, or it [is off the maps](Self::is_off_maps).
+    #[must_use]
+    pub fn middle(&self) -> Option<LatLon> {
+        self.about().filter(|at| is_on_maps(*at))
+    }
+
+    /// What it is about lies so near to a pole that there is no map of it: requirement MAP-289.
+    #[must_use]
+    pub fn is_off_maps(&self) -> bool {
+        self.about().is_some_and(|at| !is_on_maps(at))
+    }
+
+    fn about(&self) -> Option<LatLon> {
+        self.at.either().filter(|at| at.is_on_earth())
     }
 }
 

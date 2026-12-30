@@ -4,17 +4,26 @@ use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 use sim1000_avionics::deck::Running;
 use sim1000_avionics::engine_strip::{Counted, Pointer};
+use sim1000_avionics::map::Layers;
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
 use sim1000_avionics::unit::{Act, FlightUnit};
 
 use super::*;
 
 fn flight(unit: &FlightUnit) -> Option<Screen<'_>> {
-    Some(Screen::Flight(Running { unit, steps: 1 }))
+    Some(Screen::Flight(Running {
+        unit,
+        steps: 1,
+        layers: &Layers::NONE,
+    }))
 }
 
 fn pages(unit: &MultiFunctionUnit) -> Option<Screen<'_>> {
-    Some(Screen::Pages(Running { unit, steps: 1 }))
+    Some(Screen::Pages(Running {
+        unit,
+        steps: 1,
+        layers: &Layers::NONE,
+    }))
 }
 
 #[test]

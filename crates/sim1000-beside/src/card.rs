@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 //! The graphics card that draws the displays.
+//!
+//! Not here yet: the ground beneath a map. It stays dark, as on a display without the data for it.
 
+use std::borrow::Cow;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -114,6 +117,7 @@ impl Camera for Card {
     type Error = CardError;
 
     fn picture(&mut self, frame: &UnitFrame, size: [u32; 2]) -> Result<Vec<u8>, CardError> {
+        let frame = &*without_ground(frame);
         let mut ready = match self.ready.take() {
             Some(ready) => ready,
             None => Ready::new(&self.shared, size)?,
@@ -159,6 +163,19 @@ fn camera(gpu: &HeadlessGpu, size: [u32; 2]) -> Result<UnitCamera, CardError> {
     pollster::block_on(UnitCamera::new(&gpu.device, faces, size)).map_err(refused)
 }
 
+/// The same frame, and no map of it asks for ground: the camera refuses a frame of which it cannot draw all.
+fn without_ground(frame: &UnitFrame) -> Cow<'_, UnitFrame> {
+    let mut frame = Cow::Borrowed(frame);
+    if frame.maps().next().is_some() {
+        let sheets = &mut frame.to_mut().sheets;
+        sheets.iter_mut().for_each(|sheet| sheet.maps.clear());
+    }
+    frame
+}
+
 fn refused(error: GlassViewError) -> CardError {
     CardError::Draw(Box::new(error))
 }
+
+#[cfg(test)]
+mod tests;

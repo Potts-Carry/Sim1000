@@ -13,7 +13,7 @@ use crate::engine_strip::EngineStrip;
 use crate::gps_page::GpsPage;
 use crate::key_window::KeyWindow;
 use crate::load_frequency::LoadWindow;
-use crate::map::Map;
+use crate::map::{Map, MapSettings};
 use crate::menu::Menu;
 use crate::nearest_page::NearestPage;
 use crate::pages::Group;
@@ -92,6 +92,8 @@ pub struct MultiFunctionDisplay {
     pub checklist: Option<ChecklistPage>,
     /// The map, on a page that has one.
     pub map: Option<Map>,
+    /// The window in which the maps are set up, for as long as it is open.
+    pub map_settings: Option<MapSettings>,
     /// The units in which it shows what it knows.
     pub units: Units,
     /// The window over the page that loads a frequency, for as long as it is open.
@@ -132,6 +134,7 @@ impl Default for MultiFunctionDisplay {
             has_checklists: false,
             checklist: None,
             map: None,
+            map_settings: None,
             units: Units::default(),
             load: None,
             key: None,
