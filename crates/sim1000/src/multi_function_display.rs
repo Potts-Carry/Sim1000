@@ -118,14 +118,15 @@ fn page(
         })?;
     }
     if let Some(plan) = &shown.plan {
-        let columns = shown.plan_columns.as_ref();
+        let around = &shown.around_plan;
+        let (columns, way_down) = (around.columns.as_ref(), around.way_down.as_ref());
         add(
             &mut scenes,
             buffers,
             flight_plan::field(columns),
             |canvas| match &shown.stored {
                 Some(stored) => flight_plan::draw_stored(canvas, stored, plan, units),
-                None => flight_plan::draw(canvas, plan, columns, shown.way_down.as_ref(), units),
+                None => flight_plan::draw(canvas, plan, columns, way_down, units),
             },
         )?;
     }

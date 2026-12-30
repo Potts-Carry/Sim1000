@@ -17,7 +17,7 @@ use crate::menu::Menu;
 use crate::nearest_page::NearestPage;
 use crate::pages::Group;
 use crate::plan_list::PlanList;
-use crate::plan_view::Columns;
+use crate::plan_view::AroundPlan;
 use crate::procedure_loading::LoadingPage;
 use crate::procedures::ProceduresWindow;
 use crate::radios::{ComRadio, NavRadio, Radios};
@@ -28,7 +28,6 @@ use crate::system_page::SystemPage;
 use crate::trip_page::TripPage;
 use crate::user_page::UserPage;
 use crate::utility::UtilityPage;
-use crate::vertical_navigation::VerticalProfile;
 use crate::waypoint_page::WaypointPage;
 
 /// More pages than any group has, with every option.
@@ -66,10 +65,8 @@ pub struct MultiFunctionDisplay {
     pub utility: Option<UtilityPage>,
     /// The active flight plan, while its page is open.
     pub plan: Option<PlanList<PLAN_LINES>>,
-    /// What stands beside its lines while its page is wide.
-    pub plan_columns: Option<Columns>,
-    /// The way down in the box below its list.
-    pub way_down: Option<VerticalProfile>,
+    /// What stands beside its list and below that.
+    pub around_plan: AroundPlan,
     /// What stands on the page with the stored flight plans, while that is open.
     pub catalogue: Option<CataloguePage>,
     /// What stands above the [list](Self::plan) while one of them is open.
@@ -119,8 +116,7 @@ impl Default for MultiFunctionDisplay {
             window: None,
             utility: None,
             plan: None,
-            plan_columns: None,
-            way_down: None,
+            around_plan: AroundPlan::default(),
             catalogue: None,
             stored: None,
             user: None,

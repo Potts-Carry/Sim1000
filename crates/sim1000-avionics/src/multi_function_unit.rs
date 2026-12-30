@@ -23,7 +23,7 @@ use crate::multi_function_display::MultiFunctionDisplay;
 use crate::nearest_page;
 use crate::pages::{Group, Title};
 use crate::plan_list::PlanList;
-use crate::plan_view::PlanView;
+use crate::plan_view::{AroundPlan, PlanView};
 use crate::plan_work::{ACTIVE_PLAN, PlanWork};
 use crate::setup::Intensity;
 use crate::setup_page::{self, Moment, Part, Settings, SetupPage};
@@ -433,14 +433,17 @@ impl MultiFunctionUnit {
         if let Some(list) = &mut list {
             counted.tell_altitudes(list, now, readings);
         }
-        self.shown.way_down = list.is_some().then(|| {
+        let way_down = list.is_some().then(|| {
             let navigation = counted.plan.navigation();
             VerticalProfile {
                 lit,
                 ..counted.vertical.figures(navigation)
             }
         });
-        self.shown.plan_columns = list.and_then(|list| self.view.show(list, &sources));
+        self.shown.around_plan = AroundPlan {
+            columns: list.and_then(|list| self.view.show(list, &sources)),
+            way_down,
+        };
         let ground = counted.plan.whereabouts(now, readings);
         self.shown.key = self.key.shown(counted, &ground, now);
     }

@@ -32,7 +32,7 @@ impl Flight {
     /// The points on the page, with what stands beside each.
     fn beside(&self) -> Vec<(Point, Option<Placed<Coming>>)> {
         let shown = self.right();
-        let columns = shown.plan_columns.unwrap_or_default();
+        let columns = shown.around_plan.columns.unwrap_or_default();
         let lines = shown.plan.unwrap().lines.into_iter().zip(columns);
         lines
             .filter_map(|(line, column)| match line? {
@@ -89,7 +89,7 @@ fn seconds(time: Option<Duration>) -> f64 {
 #[test]
 fn the_wide_view_tells_of_each_leg_ahead() {
     let mut flight = on_the_page();
-    assert_eq!(flight.right().plan_columns, None);
+    assert_eq!(flight.right().around_plan.columns, None);
     flight.page(&[VIEW]);
     flight.page(&[WIDE]);
     let beside = flight.beside();
@@ -143,7 +143,7 @@ fn the_keys_choose_the_view() {
     assert_eq!(level(&flight), narrow);
     flight.page(&[SUMS]);
     assert_eq!(
-        (flight.tenths(), flight.right().plan_columns),
+        (flight.tenths(), flight.right().around_plan.columns),
         (sums.to_vec(), None)
     );
     flight.page(&[WIDE]);
@@ -155,7 +155,7 @@ fn the_keys_choose_the_view() {
         ("Back", None),
     ];
     assert_eq!(level(&flight), wide);
-    assert!(flight.right().plan_columns.is_some());
+    assert!(flight.right().around_plan.columns.is_some());
     // The time of a leg is that of the leg, whichever way the miles are counted.
     let [_, end] = flight.ahead();
     assert_eq!(seconds(end.enroute), 180.0);
@@ -163,7 +163,7 @@ fn the_keys_choose_the_view() {
     assert_eq!(flight.tenths(), legs);
     flight.page(&[NARROW]);
     assert_eq!(
-        (level(&flight), flight.right().plan_columns),
+        (level(&flight), flight.right().around_plan.columns),
         (narrow, None)
     );
     flight.page(&[BACK]);
@@ -311,7 +311,7 @@ fn the_view_stays_until_the_power_is_gone() {
     flight.page(&[VIEW]);
     flight.page(&[WIDE]);
     flight.page(&[SUMS]);
-    let is_wide = |flight: &Flight| flight.right().plan_columns.is_some();
+    let is_wide = |flight: &Flight| flight.right().around_plan.columns.is_some();
     // To the map and back.
     flight.page(&[Act::FlightPlan]);
     assert_eq!(flight.right().plan, None);

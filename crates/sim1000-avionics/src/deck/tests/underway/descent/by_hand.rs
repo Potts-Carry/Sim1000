@@ -194,11 +194,11 @@ fn there_is_one_cursor_on_the_page() {
     near(flight.figures().angle_deg, -2.5, 1e-6);
     // Another page takes it away.
     flight.hands(&[PushFms, PROFILE, Act::FlightPlan, Act::FlightPlan]);
-    assert!(flight.right().way_down.is_some());
+    assert!(flight.right().around_plan.way_down.is_some());
     assert_eq!(flight.lit_field(), None);
     // The knob belongs to the box and no longer to the names of the pages.
     flight.hands(&[SmallFms(1), SmallFms(-1)]);
-    assert!(flight.right().window.is_some() && flight.right().way_down.is_some());
+    assert!(flight.right().window.is_some() && flight.right().around_plan.way_down.is_some());
     flight.hands(&[PROFILE]);
     assert!(flight.right().window.is_none());
     // The menu has the knob while it is open.

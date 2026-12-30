@@ -10,12 +10,22 @@ use crate::dead_reckoning::Placed;
 use crate::multi_function_display::PLAN_LINES;
 use crate::plan_list::{Line, PlanList, Stands, places};
 use crate::setup::TimeFormat;
+use crate::vertical_navigation::VerticalProfile;
 
 /// The labels of the keys with which the crew chooses. Of each pair one is on.
 const WIDE: &str = "Wide";
 const NARROW: &str = "Narrow";
 const LEGS: &str = "Leg-Leg";
 const SUMS: &str = "CUM";
+
+/// What stands around the list of the active flight plan on its page.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct AroundPlan {
+    /// Beside the lines, while the page is wide.
+    pub columns: Option<Columns>,
+    /// The way down in the box below the list.
+    pub way_down: Option<VerticalProfile>,
+}
 
 /// What the crew has chosen. At first it is narrow and has each leg by itself, as in 02177-03b#fig-5-41.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
