@@ -41,6 +41,17 @@ const LARGE: f64 = 0.0088;
 /// The radius of a volume knob, and of the range knob.
 const VOLUME: f64 = 0.0047;
 const RANGE: f64 = 0.0066;
+/// A hand that pushes the range knob to a side finds it on the arrow beside it: from the middle of the knob to that of
+/// the arrow, and half the depth and half the width of the field.
+const TILT: f64 = RANGE + 0.0019;
+const TILT_HALF: [f64; 2] = [0.0016, 0.0035];
+/// The sides, right and up.
+const SIDES: [(&str, [f64; 2]); 4] = [
+    ("up", [0.0, 1.0]),
+    ("down", [0.0, -1.0]),
+    ("left", [-1.0, 0.0]),
+    ("right", [1.0, 0.0]),
+];
 /// The radius of the small ring.
 const SMALL: f64 = 0.006;
 /// How far a key or a knob goes in when it is pushed.
@@ -109,6 +120,8 @@ struct Knob {
     small: &'static str,
     /// The name of the button that it is when it is pushed.
     push: Option<&'static str>,
+    /// It is a joystick too.
+    tilts: bool,
     /// Its place against the middle of the screen, x and z.
     at: [f64; 2],
     /// Its radius, or that of its large ring.
@@ -120,6 +133,7 @@ const KNOBS: [Knob; 9] = [
         large: None,
         small: "nav_volume",
         push: Some("nav_volume_push"),
+        tilts: false,
         at: [-0.1272, 0.0757],
         radius: VOLUME,
     },
@@ -127,6 +141,7 @@ const KNOBS: [Knob; 9] = [
         large: None,
         small: "com_volume",
         push: Some("com_volume_push"),
+        tilts: false,
         at: [0.1262, 0.0757],
         radius: VOLUME,
     },
@@ -134,6 +149,7 @@ const KNOBS: [Knob; 9] = [
         large: None,
         small: "stick",
         push: Some("stick_push"),
+        tilts: true,
         at: [0.1262, -0.0194],
         radius: RANGE,
     },
@@ -141,6 +157,7 @@ const KNOBS: [Knob; 9] = [
         large: Some("nav_large"),
         small: "nav_small",
         push: Some("nav_push"),
+        tilts: false,
         at: [-0.1272, 0.0462],
         radius: LARGE,
     },
@@ -148,6 +165,7 @@ const KNOBS: [Knob; 9] = [
         large: None,
         small: "heading",
         push: Some("heading_push"),
+        tilts: false,
         at: [-0.1272, 0.0125],
         radius: LARGE,
     },
@@ -155,6 +173,7 @@ const KNOBS: [Knob; 9] = [
         large: Some("altitude_large"),
         small: "altitude_small",
         push: None,
+        tilts: false,
         at: [-0.1272, -0.0844],
         radius: LARGE,
     },
@@ -162,6 +181,7 @@ const KNOBS: [Knob; 9] = [
         large: Some("com_large"),
         small: "com_small",
         push: Some("com_push"),
+        tilts: false,
         at: [0.1262, 0.0462],
         radius: LARGE,
     },
@@ -169,6 +189,7 @@ const KNOBS: [Knob; 9] = [
         large: Some("setting_and_course_large"),
         small: "setting_and_course_small",
         push: Some("setting_and_course_push"),
+        tilts: false,
         at: [0.1262, 0.0125],
         radius: LARGE,
     },
@@ -176,6 +197,7 @@ const KNOBS: [Knob; 9] = [
         large: Some("pages_large"),
         small: "pages_small",
         push: Some("pages_push"),
+        tilts: false,
         at: [0.1262, -0.0844],
         radius: LARGE,
     },
@@ -187,8 +209,11 @@ enum Motion {
     Key(&'static str),
     /// The same of a key for the autopilot, with its own letters.
     ModeKey(&'static str),
-    /// Around, and in with the button of this name.
-    Knob { push: Option<&'static str> },
+    /// Around, in with the button of this name, and to the sides if it `tilts`.
+    Knob {
+        push: Option<&'static str>,
+        tilts: bool,
+    },
 }
 
 /// A part that a hand works.
@@ -239,21 +264,22 @@ fn parts(display: &Place) -> Vec<Part> {
         })
     });
     let knobs = KNOBS.iter().flat_map(|knob| {
-        let ring = |name: &str, radius, depth, push| Part {
+        let ring = |name: &str, radius, depth, (push, tilts)| Part {
             name: name.to_owned(),
             middle: on_panel(knob.at),
             half: [radius; 2],
             depth,
-            motion: Motion::Knob { push },
+            motion: Motion::Knob { push, tilts },
         };
         let large = knob
             .large
-            .map(|name| ring(name, knob.radius, [LARGE_FRONT, FRAME_FRONT], None));
+            .map(|name| ring(name, knob.radius, [LARGE_FRONT, FRAME_FRONT], (None, false)));
         let (radius, back) = match large {
             Some(_) => (SMALL, LARGE_FRONT),
             None => (knob.radius, FRAME_FRONT),
         };
-        let small = ring(knob.small, radius, [KNOB_FRONT, back], knob.push);
+        let works = (knob.push, knob.tilts);
+        let small = ring(knob.small, radius, [KNOB_FRONT, back], works);
         large.into_iter().chain([small])
     });
     softkeys.chain(keys).chain(modes).chain(knobs).collect()
@@ -298,8 +324,8 @@ impl Part {
         Some((format!("{}_word", self.name), mesh))
     }
 
-    /// What the list says of it, and of the button that it is when it is pushed. That one has no box of
-    /// its own: a hand reaches it through the knob, which it carries in.
+    /// What the list says of it, of the button that it is when it is pushed, and of those that it is when it is pushed
+    /// to the sides. The first of them has no box of its own: a hand reaches it through the knob, which it carries in.
     fn entries(&self, screen: &str) -> Vec<Value> {
         let ([x, z], [aside, up], [front, back]) = (self.middle, self.half, self.depth);
         let path = |part: &str| format!("{PANEL}/{screen}_controls/{part}");
@@ -319,12 +345,13 @@ impl Part {
                 "half": [aside, (back - front) / 2.0, up],
             }],
         });
-        let (motion, push) = match self.motion {
-            Motion::Key(_) | Motion::ModeKey(_) => (pushed(), None),
+        let (motion, push, tilts) = match self.motion {
+            Motion::Key(_) | Motion::ModeKey(_) => (pushed(), None, false),
             // Clockwise, as the crew sees it.
-            Motion::Knob { push } => (
+            Motion::Knob { push, tilts } => (
                 into_the_panel("turn", json!({ "step": TAU / CLICKS })),
                 push,
+                tilts,
             ),
         };
         let more = |entry: &mut Value, key: &str, value| {
@@ -337,9 +364,36 @@ impl Part {
             return vec![entry];
         };
         more(&mut entry, "push", json!(push));
-        more(&mut entry, "carried_by", json!([push]));
         let button = json!({ "id": push, "avionics": true, "motion": pushed() });
-        vec![entry, button]
+        let sides = SIDES.iter().filter(|_| tilts);
+        let sides = sides.map(|side| self.to_a_side(screen, side));
+        let buttons: Vec<Value> = [button].into_iter().chain(sides).collect();
+        let carriers: Vec<&Value> = buttons.iter().filter_map(|one| one.get("id")).collect();
+        more(&mut entry, "carried_by", json!(carriers));
+        [entry].into_iter().chain(buttons).collect()
+    }
+
+    /// The button that a knob is when it is pushed to this side.
+    fn to_a_side(&self, screen: &str, (side, [right, up]): &(&str, [f64; 2])) -> Value {
+        let ([x, z], [front, back]) = (self.middle, self.depth);
+        let middle = [x + right * TILT, f64::midpoint(front, back), z + up * TILT];
+        let [deep, wide] = TILT_HALF;
+        let half = |along: f64| if along == 0.0 { wide } else { deep };
+        json!({
+            "id": format!("{screen}.{}_{side}", self.name),
+            "avionics": true,
+            "touch": [{
+                "centre": middle,
+                "axes": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+                "half": [half(*right), (back - front) / 2.0, half(*up)],
+            }],
+            "motion": [{
+                "type": "slide",
+                "origin": [x, front, z],
+                "axis": [right, 0, up],
+                "travel": { "out": 0, "in": TRAVEL },
+            }],
+        })
     }
 }
 

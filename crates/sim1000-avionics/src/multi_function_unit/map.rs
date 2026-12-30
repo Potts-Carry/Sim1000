@@ -88,9 +88,11 @@ impl MultiFunctionUnit {
     }
 
     /// Does the option of the page menu with this label. False: it is none of the map.
-    pub(super) fn choose_of_map(&mut self, label: &str, counted: &mut Counted) -> bool {
+    pub(super) fn choose_of_map(&mut self, label: &str, now: Time, counted: &mut Counted) -> bool {
         if label == SETTINGS {
             self.map_settings.open();
+        } else if self.choose_of_pointer(label, now, counted) {
+            // The map shows it from now on.
         } else if self.has_map() && label == counted.maps.pages.detail().option() {
             counted.maps.pages.declutter();
         } else {
@@ -102,9 +104,11 @@ impl MultiFunctionUnit {
 
     /// Shows the map of the page, and the cursor in its menu and in the window with the settings.
     pub(crate) fn show_map(&mut self, given: Given<'_>, counted: &mut Counted, mut lent: Lent<'_>) {
-        self.shown.map = self.room().map(|room| {
+        let room = self.room();
+        self.follow_pointer(given.now, room, counted);
+        self.shown.map = room.map(|room| {
             let subject = self.subject(given, counted, &mut lent);
-            let of = (counted.maps.pages, room, subject);
+            let of = (self.map_choice(counted), room, subject);
             let is_reviewed = self.plan.leg(counted.plan.navigation()).is_some();
             let traffic_prefs = counted.setup.map.traffic;
             let traffic_badge = counted.traffic.badge(traffic_prefs);
@@ -118,7 +122,7 @@ impl MultiFunctionUnit {
             if self.is_of_waypoint() {
                 map.vectors.wind = None;
             }
-            let map = if self.shown.page == TRAFFIC_MAP {
+            let mut map = if self.shown.page == TRAFFIC_MAP {
                 map.as_traffic(traffic_badge)
             } else if self.shown.page == TERRAIN_SVS {
                 map.as_terrain(terrain_badge)
@@ -129,6 +133,7 @@ impl MultiFunctionUnit {
             };
             if let Some(layers) = lent.layers {
                 layers.look(given, map.middle(), counted);
+                map.point_at(layers, false);
             }
             map
         });

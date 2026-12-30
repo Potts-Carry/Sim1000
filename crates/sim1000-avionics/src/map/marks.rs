@@ -23,6 +23,7 @@ use crate::waypoint::{Sign, Waypoint};
 
 pub(super) use self::questions::is_fault;
 pub(crate) use self::region::View;
+pub(super) use self::region::{apart, beside};
 
 /// How many of a kind a map has room for: airports, stations and beacons, intersections and visual points, waypoints of
 /// the crew, and legs of the airways of a level. Basis: assumed, requirement MAP-270.

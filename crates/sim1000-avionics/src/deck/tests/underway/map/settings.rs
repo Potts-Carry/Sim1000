@@ -146,7 +146,7 @@ fn what_the_page_menu_cannot_do_is_subdued() {
     let wanted = [
         ("Map Settings", true),
         ("Declutter (Current Detail All)", true),
-        ("Measure Bearing/Distance", false),
+        ("Measure Bearing/Distance", true),
         ("Clear Lightning", false),
         ("Chart Mode On", false),
         ("Show VSD", false),
@@ -154,7 +154,7 @@ fn what_the_page_menu_cannot_do_is_subdued() {
     assert_eq!(options.collect::<Vec<_>>(), wanted);
     flight.work_on(ON, &[Act::SmallFms(5)]);
     let menu = flight.right().menu.unwrap();
-    assert_eq!(menu.chosen(), Some("Declutter (Current Detail All)"));
+    assert_eq!(menu.chosen(), Some("Measure Bearing/Distance"));
 }
 
 /// The page menu opens the window. The group comes first, then the orientation; it holds for both displays once it is

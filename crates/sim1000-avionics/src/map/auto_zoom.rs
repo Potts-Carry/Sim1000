@@ -187,6 +187,9 @@ impl MapChoice {
             self.zoom = Zoom::Rests;
             return;
         }
+        if self.has_pointer() {
+            return;
+        }
         let by_hand = match self.zoom {
             Zoom::Turned => Some(ByHand::new(flown)),
             Zoom::ByHand(by_hand) => by_hand.after(setup, flown),

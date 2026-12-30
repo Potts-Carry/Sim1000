@@ -15,10 +15,11 @@ use crate::engine_strip::{Counted, is_dark};
 use crate::flight_display::Window;
 use crate::flight_plan::FlightPlan;
 use crate::flight_plan::reckoned::Whereabouts;
+use crate::map::Pointed;
 use crate::procedure_loading::{Loading, LoadingPage};
 use crate::procedures::{Procedures, ProceduresWindow};
 use crate::unit::Act;
-use crate::waypoint::Waypoint;
+use crate::waypoint::{Index, Waypoint};
 
 /// What such a key has opened, as it is shown.
 #[expect(
@@ -71,6 +72,11 @@ impl KeyWork {
         database: &dyn NavDb,
     ) {
         *self = Self::Direct(DirectTo::open(leg, page, plan, database));
+    }
+
+    /// The same with the place at which the pointer of a map points.
+    pub(crate) fn open_pointed(&mut self, pointed: &Pointed, plan: &FlightPlan, index: Index<'_>) {
+        *self = Self::Direct(DirectTo::pointed(pointed, plan, index));
     }
 
     /// Opens the window with what can be done with the procedures of the `plan`.

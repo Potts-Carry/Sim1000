@@ -234,7 +234,7 @@ fn a_control_without_work_does_nothing() {
 }
 
 #[test]
-fn the_joystick_turns_the_range_of_the_map_of_its_display() {
+fn the_joystick_works_the_map_of_its_display() {
     let stick = Control::Key(Key::Stick);
     for (place, on) in [
         (Place::LEFT, Display::Flight),
@@ -245,7 +245,28 @@ fn the_joystick_turns_the_range_of_the_map_of_its_display() {
             let hand = moved(place, stick, Movement::Turn(clicks));
             assert_eq!(hand, Some(Hand { on, act }));
         }
-        assert_eq!(moved(place, stick, Movement::Press), None);
+        let sides = [
+            (Direction::Up, [0, 1]),
+            (Direction::UpRight, [1, 1]),
+            (Direction::Right, [1, 0]),
+            (Direction::DownRight, [1, -1]),
+            (Direction::Down, [0, -1]),
+            (Direction::DownLeft, [-1, -1]),
+            (Direction::Left, [-1, 0]),
+            (Direction::UpLeft, [-1, 1]),
+        ];
+        let tilts = sides.map(|(side, [right, up])| {
+            let act = Act::TiltStick(Toward { right, up });
+            (Movement::Tilt(side), act)
+        });
+        let pushes = [
+            (Movement::Press, Act::PushStick),
+            (Movement::Release, Act::ReleaseStick),
+        ];
+        for (movement, act) in tilts.into_iter().chain(pushes) {
+            assert_eq!(moved(place, stick, movement), Some(Hand { on, act }));
+        }
+        assert_eq!(moved(place, stick, Movement::Held), None);
     }
 }
 

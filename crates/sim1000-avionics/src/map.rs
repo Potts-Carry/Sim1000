@@ -7,13 +7,14 @@
 //! direction at the top the crew sets once for both. Whoever draws a map works out from this where a place of the
 //! earth lies on it, for the symbols and for the ground beneath them alike.
 //!
-//! Not here yet: the map pointer, the range that goes by the next waypoint, and airspaces.
+//! Not here yet: airspaces.
 
 mod auto_zoom;
 mod extensions;
 mod few;
 mod marks;
 pub(crate) mod on_flight;
+mod pointer;
 mod range;
 mod route;
 pub(crate) mod settings;
@@ -42,6 +43,8 @@ pub use extensions::Extensions;
 pub use few::{Few, ShortName, Spot, is_on_maps};
 pub(crate) use marks::View;
 pub use marks::{Airway, Mark, Marks};
+use pointer::Pointer;
+pub use pointer::{Extent, Pointed, Toward};
 pub use range::{MapRange, RangeUnit};
 pub use route::{Along, Line, Piece, Route, RoutePoint, Stands};
 pub use settings::{
@@ -107,19 +110,23 @@ impl Detail {
 }
 
 /// What the crew has chosen for the map of one of the displays.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct MapChoice {
     range: MapRange,
     /// Whether it is the crew's.
     zoom: Zoom,
     detail: Detail,
+    /// What the crew points with, while that is out.
+    pointer: Option<Pointer>,
 }
 
 impl MapChoice {
     /// Turns the knob of the range by so many clicks, outwards positive.
     pub(crate) fn turn(&mut self, clicks: i8) {
-        self.range = self.range.turned(clicks);
+        let before = self.range;
+        self.range = before.turned(clicks);
         self.zoom = Zoom::Turned;
+        self.centre_pointer(before);
     }
 
     /// How much stands on it.
@@ -310,11 +317,13 @@ pub struct Map {
     pub weather: WeatherBadge,
     /// Where the aircraft will be, and the wind.
     pub vectors: Vectors,
+    /// What the crew points at.
+    pub pointer: Option<Pointed>,
 }
 
 impl Map {
     /// The map with this choice, at `now`. North is up where the aircraft is not in the middle: requirement MAP-275.
-    /// On the card of the compass the nose is.
+    /// On the card of the compass the nose is, and while the pointer is out what was up when it came.
     pub(crate) fn of(
         (choice, room, subject): (MapChoice, Room, Subject),
         now: Time,
@@ -336,6 +345,8 @@ impl Map {
             Orientation::Track => ground.track.valid().map(|track| track.0),
             Orientation::Heading => nose_deg,
         };
+        let up = up_deg.map_or((Orientation::North, 0.0), |up_deg| (wanted, up_deg));
+        let (orientation, up_deg) = choice.pointed_up().unwrap_or(up);
         Self {
             room,
             subject,
@@ -343,8 +354,8 @@ impl Map {
             is_auto: choice.zoom == Zoom::Chosen,
             detail: choice.detail,
             callouts: counted.setup.map.callouts.at(choice.range),
-            orientation: up_deg.map_or(Orientation::North, |_| wanted),
-            up_deg: up_deg.unwrap_or(0.0),
+            orientation,
+            up_deg,
             at: found.map(|ground| ground.at),
             nose_deg,
             east_deg: ground.east.valid().map(|east| east.0),
@@ -361,6 +372,7 @@ impl Map {
             terrain: None,
             weather: counted.setup.map.weather.badge(false),
             vectors: Vectors::of(room, now, readings, counted),
+            pointer: Pointed::of(&choice, now, &found, counted),
         }
     }
 
@@ -417,7 +429,17 @@ impl Map {
     /// Whether it says which way is up, and where the wind blows: requirement MAP-073.
     #[must_use]
     pub fn tells_directions(&self) -> bool {
-        self.orientation == Orientation::North || !self.is_reviewed
+        let looks_elsewhere = self.is_reviewed || self.pointer.is_some();
+        self.orientation == Orientation::North || !looks_elsewhere
+    }
+
+    /// The waypoints that stand out on it: what it is about, and what the crew points at if that is another one.
+    pub fn marked(&self) -> impl Iterator<Item = &Mark> {
+        let subject = self.subject.mark();
+        let under = self.pointer.as_ref().and_then(|its| its.under.as_ref());
+        subject
+            .into_iter()
+            .chain(under.filter(|_| under != subject))
     }
 
     /// What is in the middle of its ring. None: nobody knows where that is, or it [is off the maps](Self::is_off_maps).
@@ -433,7 +455,8 @@ impl Map {
     }
 
     fn about(&self) -> Option<LatLon> {
-        let about = self.subject.middle().or(self.at.either());
+        let pointed = self.pointer.map(|pointer| pointer.middle);
+        let about = pointed.or(self.subject.middle()).or(self.at.either());
         about.filter(|at| at.is_on_earth())
     }
 }

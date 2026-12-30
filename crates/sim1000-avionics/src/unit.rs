@@ -26,7 +26,7 @@ use crate::flight_display::{FlightDisplay, HeightUnit, Window};
 use crate::glideslope;
 use crate::instruments::Instruments;
 use crate::key_window::KeyWork;
-use crate::map::{Map, Room, Subject};
+use crate::map::{Map, Room, Subject, Toward};
 use crate::menu::MenusError;
 use crate::navigation_source::{Course, Source};
 use crate::navigation_status::NavigationStatus;
@@ -92,6 +92,12 @@ pub enum Act {
     PushFms,
     /// Turns the knob for the range of the map by so many clicks, clockwise positive: that goes farther out.
     Range(i8),
+    /// Pushes that knob, which is also a joystick.
+    PushStick,
+    /// Pushes it to a side and holds it there.
+    TiltStick(Toward),
+    /// Lets it go, so that it is in the middle again.
+    ReleaseStick,
     /// Presses the key that confirms.
     Enter,
     /// Presses the key that takes back.
@@ -250,6 +256,10 @@ impl FlightUnit {
             // Without a map nobody would see what was chosen.
             Act::Range(clicks) if self.room(counted).is_some() => counted.maps.flight.turn(clicks),
             Act::Range(_) => {}
+            Act::PushStick | Act::TiltStick(_) | Act::ReleaseStick => {
+                let map = self.shown.over_ground.map.as_ref();
+                counted.maps.flight.work_stick(act, map, given.now);
+            }
             Act::Menu if self.key.is_open() || self.backlight.is_open() => {
                 self.work_window(act, given, counted);
             }
@@ -329,8 +339,10 @@ impl FlightUnit {
     }
 
     /// Shows the map if the crew wants one on this display, and goes on with what lies on it.
-    pub(crate) fn show_map(&mut self, given: Given<'_>, counted: &Counted, lent: Lent<'_>) {
-        self.shown.over_ground.map = self.room(counted).map(|room| {
+    pub(crate) fn show_map(&mut self, given: Given<'_>, counted: &mut Counted, lent: Lent<'_>) {
+        let room = self.room(counted);
+        counted.maps.flight.follow_pointer(given.now, room);
+        self.shown.over_ground.map = room.map(|room| {
             let of = (counted.maps.flight, room, Subject::Aircraft);
             let is_reviewed = self.plan.leg(counted.plan.navigation()).is_some();
             let traffic_prefs = counted.setup.map.traffic;
@@ -346,6 +358,9 @@ impl FlightUnit {
         });
         if let Some(layers) = lent.layers {
             layers.look_on_flight(given, self.shown.over_ground.map.as_ref(), counted);
+            if let Some(map) = &mut self.shown.over_ground.map {
+                map.point_at(layers, true);
+            }
         }
     }
 

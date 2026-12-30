@@ -24,6 +24,10 @@ const TRIP: &str = "Aux - Trip Planning";
 
 /// Pages of the multi-function display with keys of their own beside those of the navigation map.
 const AIRPORT: &str = "WPT - Airport Information";
+const INTERSECTION: &str = "WPT - Intersection Information";
+const NDB: &str = "WPT - NDB Information";
+const VOR: &str = "WPT - VOR Information";
+const VRP: &str = "WPT - VRP Information";
 const NEAREST_AIRPORTS: &str = "NRST - Nearest Airports";
 const NEAREST_VOR: &str = "NRST - Nearest VOR";
 const AIRSPACES: &str = "NRST - Nearest Airspaces";
@@ -34,13 +38,17 @@ const STORED: &str = "FPL - Stored Flight Plan";
 const CHECKLISTS: &str = "CHKLST - Checklist";
 
 /// Where a strip of softkeys can be seen.
-const PLACES: [(Display, &str); 19] = [
+const PLACES: [(Display, &str); 23] = [
     (Display::Flight, NORMAL),
     (Display::Flight, REVERSION),
     (Display::MultiFunction, NAVIGATION_MAP),
     (Display::MultiFunction, TRAFFIC_MAP),
     (Display::MultiFunction, TERRAIN_SVS),
     (Display::MultiFunction, AIRPORT),
+    (Display::MultiFunction, INTERSECTION),
+    (Display::MultiFunction, NDB),
+    (Display::MultiFunction, VOR),
+    (Display::MultiFunction, VRP),
     (Display::MultiFunction, NEAREST_AIRPORTS),
     (Display::MultiFunction, NEAREST_VOR),
     (Display::MultiFunction, AIRSPACES),

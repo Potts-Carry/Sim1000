@@ -6,9 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use sim1000_avionics::softkeys::{Display, Key, Kind, REVERSION, TOP};
 
 use super::{
-    AIRPORT, AIRSPACES, CATALOGUE, CHECKLISTS, FLIGHT_PLAN, NAVIGATION_MAP, NEAREST_AIRPORTS,
-    NEAREST_VOR, RECEIVERS, SETUP, STATUS, STORED, TERRAIN_SVS, TRAFFIC_MAP, TRIP, USER_POINTS,
-    VERSIONS, all, cited, place,
+    AIRPORT, AIRSPACES, CATALOGUE, CHECKLISTS, FLIGHT_PLAN, INTERSECTION, NAVIGATION_MAP, NDB,
+    NEAREST_AIRPORTS, NEAREST_VOR, RECEIVERS, SETUP, STATUS, STORED, TERRAIN_SVS, TRAFFIC_MAP,
+    TRIP, USER_POINTS, VERSIONS, VOR, VRP, all, cited, place,
 };
 use crate::requirements::rows;
 use crate::words::Words;
@@ -134,8 +134,9 @@ fn says_level(text: &str, key: &Key<'_>) -> bool {
                 Some(FLIGHT_PLAN) => "Top level of the active flight plan page",
                 // Their requirements name no level, for each has this one alone.
                 Some(
-                    SETUP | RECEIVERS | STATUS | AIRPORT | TRIP | CATALOGUE | STORED | USER_POINTS
-                    | CHECKLISTS | TRAFFIC_MAP | TERRAIN_SVS | VERSIONS,
+                    SETUP | RECEIVERS | STATUS | AIRPORT | INTERSECTION | NDB | VOR | VRP | TRIP
+                    | CATALOGUE | STORED | USER_POINTS | CHECKLISTS | TRAFFIC_MAP | TERRAIN_SVS
+                    | VERSIONS,
                 ) => {
                     return text.is_empty();
                 }

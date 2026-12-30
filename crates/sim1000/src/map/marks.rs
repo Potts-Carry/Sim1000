@@ -13,6 +13,7 @@ use sim1000_avionics::map::{
 use sim1000_avionics::waypoint::Sign;
 
 use super::line::Chain;
+use super::pointer;
 use super::route;
 use super::subject;
 use super::view::View;
@@ -162,9 +163,15 @@ pub(super) fn things<'a>(
         places: route.points.iter().map(|point| point.at).collect(),
         names: words,
     };
-    if let Some(mark) = map.subject.mark() {
+    for mark in map.marked() {
         taken.places.push(mark.at);
-        let plate = view.at(mark.at).map(|at| subject::plate(canvas, at, mark));
+        let is_subject = map.subject.mark() == Some(mark);
+        let plate = if is_subject {
+            subject::plate
+        } else {
+            pointer::plate
+        };
+        let plate = view.at(mark.at).map(|at| plate(canvas, at, mark));
         taken.names.extend(plate);
     }
     let mut things: Vec<_> = marks

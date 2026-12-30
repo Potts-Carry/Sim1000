@@ -3,6 +3,7 @@
 //! What the softkeys do on the multi-function display, and how they stand.
 
 use super::MultiFunctionUnit;
+use super::pointer::GO_BACK;
 use super::stored_page::{NEW_POINT, loaded_by};
 use crate::catalogue_page::CATALOGUE;
 use crate::deck::{DeckError, Given, Lent};
@@ -76,6 +77,7 @@ impl MultiFunctionUnit {
             self.plan.drop_unconfirmed();
         }
         match key.label {
+            GO_BACK => return self.go_back_to_pointer(now),
             DEFAULTS_KEY => self.setup.ask(),
             label if self.open_transfer(label, counted, lent.profile_card.as_deref()) => {}
             DETAIL_KEY => self.declutter(counted),
@@ -169,6 +171,8 @@ impl MultiFunctionUnit {
                 KeyState::Ready
             }
             (MUTE_KEY, _) => KeyState::Unavailable,
+            (GO_BACK, _) if self.is_opened() => KeyState::Ready,
+            (GO_BACK, _) => KeyState::Missing,
             (_, Kind::Level(_)) | (DEFAULTS_KEY | DETAIL_KEY | AIRWAYS_KEY, _) => KeyState::Ready,
             (label, _)
                 if Part::titled(self.shown.title).is_some()

@@ -116,10 +116,18 @@ impl FlightUnit {
         let (leg, waypoint) = self.plan.selected(counted.plan.navigation());
         let database = given.database;
         let near = waypoint.or_else(|| self.nearest.chosen(database));
+        let map = self.shown.over_ground.map;
+        let map = map.filter(|_| counted.maps.flight.has_pointer());
+        let pointed = map.and_then(|map| map.pointer);
         self.close_windows();
         if opens {
             self.transponder.release_knob();
-            self.key.open_direct(leg, near, &counted.plan, database);
+            if let Some(pointed) = &pointed {
+                let index = given.index(&counted.points, &counted.plan);
+                self.key.open_pointed(pointed, &counted.plan, index);
+            } else {
+                self.key.open_direct(leg, near, &counted.plan, database);
+            }
         }
     }
 

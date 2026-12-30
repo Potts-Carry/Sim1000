@@ -94,6 +94,36 @@ impl<'a> Around<'a> {
         self.active().variation
     }
 
+    /// The first name for a waypoint made on a map that no other one has: `MAP001` and so on. None: all are taken. Basis:
+    /// assumed, requirement WPT-139.
+    pub(crate) fn name_on_map(&self) -> Option<Ident> {
+        let mut names =
+            (1..=999_u16).filter_map(|count| Ident::written(format_args!("MAP{count:03}")).ok());
+        let is_free =
+            |name: &Ident| self.points.get(*name).is_none() && !self.active().has_own(*name);
+        names.find(is_free)
+    }
+
+    /// Makes one that goes with the power, in the place of another such one with its name. One of that name which the crew
+    /// keeps stays as it is, and where there is no room there is none.
+    pub(crate) fn put_temporary(&mut self, ident: Ident, at: LatLon) {
+        let kept = self.points.get(ident);
+        if kept.is_some_and(|point| !point.is_temporary) {
+            return;
+        }
+        let reference = Reference::Distance(nearest(at, self.database, self.variation()));
+        let point = UserPoint {
+            ident,
+            at,
+            reference,
+            comment: reference.comment(),
+            is_temporary: true,
+        };
+        if !self.points.replace(point) {
+            self.points.try_add(point).ok();
+        }
+    }
+
     /// Makes a waypoint of the crew there, with the nearest VOR as its reference if one is known. A name in the active
     /// flight plan is not given again: that has it from a waypoint which the crew has deleted, at another place. Basis
     /// of both: assumed.

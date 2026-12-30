@@ -201,6 +201,11 @@ WPT-027 PRC-010	MFD	WPT - Airport Information	Top	7	STAR	do	-	-	-	-
 WPT-027 PRC-010	MFD	WPT - Airport Information	Top	8	APR	do	-	-	-	-
 WPT-027	MFD	WPT - Airport Information	Top	9	WX	do	-	-	-	-
 WPT-027	MFD	WPT - Airport Information	Top	10	NOTAM	do	-	-	-	-
+MAP-105 MAP-305	MFD	WPT - Airport Information	Top	11	Go Back	do	-	-	-	-
+MAP-105 MAP-305	MFD	WPT - Intersection Information	Top	11	Go Back	do	-	-	-	-
+MAP-105 MAP-305	MFD	WPT - NDB Information	Top	11	Go Back	do	-	-	-	-
+MAP-105 MAP-305	MFD	WPT - VOR Information	Top	11	Go Back	do	-	-	-	-
+MAP-105 MAP-305	MFD	WPT - VRP Information	Top	11	Go Back	do	-	-	-	-
 WPT-046 WPT-111	MFD	NRST - Nearest Airports	Top	5	APT	do	-	-	-	-
 WPT-046 WPT-111	MFD	NRST - Nearest Airports	Top	6	RNWY	do	-	-	-	-
 WPT-046 WPT-111 CNS-084	MFD	NRST - Nearest Airports	Top	7	FREQ	do	-	-	-	-
@@ -216,6 +221,7 @@ WPT-128 WPT-092	MFD	WPT - User WPT Information	Top	5	New	do	-	-	-	-
 WPT-128 WPT-101	MFD	WPT - User WPT Information	Top	8	Delete	do	-	-	-	-
 WPT-128 WPT-129	MFD	WPT - User WPT Information	Top	9	Rename	do	-	-	-	-
 WPT-128 WPT-132	MFD	WPT - User WPT Information	Top	10	Hide LST	do	-	-	-	-
+MAP-105 MAP-305	MFD	WPT - User WPT Information	Top	11	Go Back	do	-	-	-	-
 FPL-230	MFD	FPL - Active Flight Plan	Top	3	Map Opt	do	-	-	-	-
 FPL-230	MFD	FPL - Active Flight Plan	Top	4	New WPT	do	-	-	-	-
 FPL-230 FPL-062 SYS-291	MFD	FPL - Active Flight Plan	Top	5	View	level	View	-	-	-

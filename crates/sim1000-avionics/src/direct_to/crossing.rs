@@ -81,7 +81,7 @@ impl DirectTo {
     pub(super) fn leg(&self, plan: &FlightPlan) -> Option<LegId> {
         let its = match self.origin {
             Origin::Plan(leg) => leg.filter(|leg| plan.end_of(*leg).is_some()),
-            Origin::Entered | Origin::Chosen => None,
+            Origin::Entered | Origin::Chosen | Origin::Pointed => None,
         };
         its.or_else(|| {
             let waypoint = self.found?.waypoint;

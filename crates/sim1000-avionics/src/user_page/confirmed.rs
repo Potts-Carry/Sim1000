@@ -129,6 +129,22 @@ impl Work {
         self.large(0, around);
     }
 
+    /// Makes one with this `name` there, and says so if there is none left, which counts as no room for another.
+    pub(crate) fn make(&mut self, name: Option<Ident>, at: LatLon, around: &mut Around<'_>) {
+        match name {
+            Some(name) => {
+                let made = around.make(name, at);
+                self.name(name, made);
+            }
+            None => self.fault = Some(UserFault::Full),
+        }
+    }
+
+    /// Chooses this one.
+    pub(crate) const fn choose(&mut self, ident: Ident) {
+        self.chosen = Some(ident);
+    }
+
     /// Chooses the waypoint that was made or renamed, or says why it was not.
     fn name(&mut self, ident: Ident, went: Result<(), MakeError>) {
         match went {

@@ -169,18 +169,21 @@ pub(super) fn edge(canvas: &mut Canvas<'_>, window: Rect) {
 }
 
 /// Draws which way is up in the upper left corner of the map, and the `arrow` to the north: where its middle is from
-/// that corner, and how much smaller it is than on a page.
+/// that corner, and how much smaller it is than on a page. While the crew points at something the arrow is there alone:
+/// 02177-03b#fig-5-10.
 pub(super) fn orientation(
     canvas: &mut Canvas<'_>,
     [north_x, north_y, size]: [f32; 3],
     view: &View,
-    up: Orientation,
+    up: Option<Orientation>,
 ) {
     let window = view.window;
-    let [x, y, wide, high] = UP;
-    let field = Rect::new(window.x + x, window.y + y, wide, high);
-    canvas.rounded(field, ROUND, Some(DARK), Some((1.0, GREY)));
-    canvas.text(field.centre(), UP_WORDS, up.label());
+    if let Some(up) = up {
+        let [x, y, wide, high] = UP;
+        let field = Rect::new(window.x + x, window.y + y, wide, high);
+        canvas.rounded(field, ROUND, Some(DARK), Some((1.0, GREY)));
+        canvas.text(field.centre(), UP_WORDS, up.label());
+    }
     let middle = pt(window.x + north_x, window.y + north_y);
     let (sin, cos) = view.turned(0.0).sin_cos();
     let corners = ARROW.map(|corner| {

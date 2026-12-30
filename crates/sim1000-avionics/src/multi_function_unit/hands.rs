@@ -93,6 +93,12 @@ impl MultiFunctionUnit {
             self.key.close();
             return;
         }
+        if let Some(pointed) = self.pointed(counted) {
+            self.close_questions();
+            let index = given.index(&counted.points, &counted.plan);
+            self.key.open_pointed(&pointed, &counted.plan, index);
+            return;
+        }
         let (leg, waypoint) = match self.plan.listed_leg() {
             None if self.is_stored() => (None, self.selected_stored(given, stored)),
             _ => self.plan.selected(counted.plan.navigation()),
@@ -223,7 +229,7 @@ impl MultiFunctionUnit {
         }) {
             self.shown.menu = None;
         }
-        if chosen.is_some_and(|label| self.choose_of_map(label, counted)) {
+        if chosen.is_some_and(|label| self.choose_of_map(label, given.now, counted)) {
             return;
         }
         if chosen == Some(RESTORE) {
@@ -399,6 +405,7 @@ impl MultiFunctionUnit {
                     || self.offers_vertical(label, counted)
                     || self.offers_along(label, navigation)
                     || label == SETTINGS
+                    || self.offers_to_measure(label)
                     || label == Detail::All.option()
                     || option
                         .is_some_and(|option| option.is_available(navigation, counted.can_store))
@@ -406,6 +413,7 @@ impl MultiFunctionUnit {
             let mut menu = Menu::of(group, page, is_available)?;
             menu.rename(Detail::All.option(), counted.maps.pages.detail().option());
             self.shown.menu = Some(menu);
+            self.name_measuring(counted);
             self.plan.drop_unconfirmed();
             self.waypoints.drop_unconfirmed();
             self.setup.drop_unconfirmed();

@@ -140,7 +140,7 @@ fn every_control_of_the_deck_has_a_place_and_no_place_is_without_one() {
     let names = named().iter().map(PanelControl::id).collect::<Vec<_>>();
     let (names, missing): (Vec<_>, Vec<_>) =
         names.into_iter().partition(|name| is_on_a_display(name));
-    assert_eq!((names.len(), missing.len()), (108, 23 + 4));
+    assert_eq!((names.len(), missing.len()), (116, 23 + 4));
     for name in &missing {
         assert!(!bench.scene.reaches(bench.id(name)), "{name} has a place");
     }
@@ -222,7 +222,7 @@ fn a_hand_finds_each_control_where_it_is() {
         );
         found += 1;
     }
-    assert_eq!(found, 2 * (12 + 20 + 14));
+    assert_eq!(found, 2 * (12 + 20 + 14 + 4));
 }
 
 #[test]
@@ -265,6 +265,29 @@ fn a_click_turns_a_knob_clockwise_and_a_push_takes_it_in() {
         ),
         at
     );
+}
+
+/// The arrows beside the range knob push it to their side.
+#[test]
+fn an_arrow_pushes_the_joystick_to_its_side() {
+    let bench = Bench::new();
+    let list = serde_json::from_str(&list()).unwrap();
+    for unit in [FLIGHT, MULTI_FUNCTION] {
+        let knob = format!("{unit}.stick");
+        let middle = touched(&list, &knob).unwrap();
+        for (name, side) in [
+            ("up", DVec3::Z),
+            ("down", -DVec3::Z),
+            ("left", -DVec3::X),
+            ("right", DVec3::X),
+        ] {
+            let push = format!("{knob}_{name}");
+            let arrow = touched(&list, &push).unwrap() - middle;
+            assert!(arrow.normalize().abs_diff_eq(side, 1e-9), "{push} {arrow}");
+            let pushed = bench.moved(&knob, middle, &push, ControlWork::ToDetent(1)) - middle;
+            assert!(pushed.abs_diff_eq(0.0015 * side, 1e-9), "{push} {pushed}");
+        }
+    }
 }
 
 /// The softkeys are counted from the left, and the flight display is the left one.

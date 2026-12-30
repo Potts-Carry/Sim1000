@@ -26,6 +26,7 @@ mod confirmed;
 mod course;
 mod crossing;
 mod options;
+mod pointed;
 
 pub use course::CourseEntry;
 pub use crossing::{Crossing, CrossingEntry};
@@ -96,6 +97,8 @@ enum Origin {
     Entered,
     /// The crew has chosen this one, here or on a page.
     Chosen,
+    /// The crew has pointed there on a map, where there is no waypoint.
+    Pointed,
     /// The end of this leg of the plan, or where the aircraft is flying to outside of it.
     Plan(Option<LegId>),
 }

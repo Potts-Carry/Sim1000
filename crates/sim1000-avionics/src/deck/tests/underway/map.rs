@@ -8,6 +8,7 @@ mod lent;
 mod marks;
 mod on_flight;
 mod orientation;
+mod pointer;
 pub(super) mod route;
 mod settings;
 mod vectors;

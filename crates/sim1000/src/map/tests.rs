@@ -21,6 +21,7 @@ mod flown;
 mod full;
 mod marks;
 mod on_flight;
+mod pointer;
 mod subject;
 mod turned;
 mod vectors;

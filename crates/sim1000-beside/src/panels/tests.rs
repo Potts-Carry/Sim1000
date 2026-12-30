@@ -220,15 +220,15 @@ fn the_keys_of_the_audio_panel_work_but_for_two() {
 #[test]
 fn a_control_that_does_nothing_yet_is_told_of_once() {
     let mut seats = Seats::new([Some("a".to_string()), None], [true; 2]);
-    let stick = Control::Key(Key::Stick);
+    let idle = Control::Key(Key::HearDme);
     for _ in 0..2 {
-        let pushed = What::Moved(stick, Movement::Press);
+        let pushed = What::Moved(idle, Movement::Press);
         assert_eq!(seats.hear(&news("a", pushed)), []);
     }
     // To let a key go is not to do nothing with it.
     seats.press("a");
     seats.hear(&news("a", What::Moved(ENTER, Movement::Release)));
-    assert_eq!(seats.idle, [stick]);
+    assert_eq!(seats.idle, [idle]);
 }
 
 #[test]

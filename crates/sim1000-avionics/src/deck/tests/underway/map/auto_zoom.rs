@@ -17,7 +17,7 @@ fn far(plan: &mut Plan<LEGS>, numbers: &mut Numbers) -> Result<(), PlanRefusal> 
 
 /// So many nautical miles before the first waypoint, with maps on both displays that choose their ranges with no limits
 /// of time.
-fn flight(nm: f64) -> Flight {
+pub(super) fn flight(nm: f64) -> Flight {
     let mut flight = with_both(&[&far]);
     flight.activate(1);
     flight.deck.counted.setup.map.auto_zoom = AutoZoomSetup {
@@ -31,7 +31,7 @@ fn flight(nm: f64) -> Flight {
 }
 
 /// Puts the aircraft so far before the first waypoint.
-fn before(flight: &mut Flight, nm: f64) {
+pub(super) fn before(flight: &mut Flight, nm: f64) {
     flight.at = Some(LatLon::new(1.0, 0.0).moved(180.0, nm));
     flight.step();
 }

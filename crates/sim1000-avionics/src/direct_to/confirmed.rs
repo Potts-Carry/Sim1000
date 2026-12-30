@@ -123,7 +123,7 @@ impl DirectTo {
         }
         let found = self.found.map(|found| found.waypoint);
         // The other display may have deleted one of the crew. One of the plan stays there.
-        let can_go = !matches!(self.origin, Origin::Plan(_));
+        let can_go = !matches!(self.origin, Origin::Plan(_) | Origin::Pointed);
         let is_there = |waypoint: &Waypoint| {
             let own = around.points.get(waypoint.ident).map(|point| point.at);
             !can_go || waypoint.kind != PointKind::User || own == Some(waypoint.at)
@@ -149,6 +149,9 @@ impl DirectTo {
         };
         let is_flown = around.plan.fly_direct(to, how, around.here);
         if is_flown {
+            if self.origin == Origin::Pointed {
+                around.put_temporary(waypoint.ident, waypoint.at);
+            }
             around.recent.remember(waypoint);
         } else {
             self.over = Some(Over::Fault(PlanFault::Invalid));

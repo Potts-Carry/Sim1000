@@ -15,6 +15,7 @@ mod extensions;
 mod frame;
 mod line;
 mod marks;
+mod pointer;
 mod route;
 mod subject;
 mod terrain;
@@ -69,6 +70,8 @@ pub(crate) struct Field {
     letters: f32,
     /// The arrow to the north from its upper left corner, and its size.
     north: [f32; 3],
+    /// The box that tells of the place at which the crew points, in the same way.
+    tells: [f32; 3],
     /// Where what is missing on it is said, the lowest line.
     notes: Point,
     /// The card of the compass, if it is that.
@@ -86,6 +89,7 @@ impl Field {
         box_high: 22.0,
         letters: 1.0,
         north: [25.0, 44.0, 1.0],
+        tells: [62.0, 2.5, 1.0],
         disc: None,
     };
     /// A page with a column of boxes at the right.
@@ -113,6 +117,8 @@ impl Field {
         box_high: 21.5,
         letters: 1.0,
         north: [20.5, 69.25, 0.7],
+        // Beside that with the range.
+        tells: [44.0, 1.5, 0.8],
         notes: pt(120.5, 700.0),
         disc: None,
     };
@@ -254,35 +260,13 @@ impl Field {
         if let Some(view) = lies
             && !map.is_traffic
         {
-            if let Some(wx) = weather {
-                scenes
-                    .push(self.weather_scene(buffers, |c| weather::draw_under(c, view, map, wx))?);
-            }
-            let (mut things, mut callouts, mut kept) = (Vec::new(), Vec::new(), Vec::new());
-            // Nothing is drawn yet: only a canvas knows how wide words are.
-            buffers.scene(|canvas| {
-                kept = frame::kept_clear(canvas, self, map);
-                kept.extend(weather::legend_rect(self.window, map));
-                let mut words = way_down::words(canvas, view, route);
-                let over = way_down::callouts(canvas, (view, map), route, &words);
-                words.extend(over.iter().map(|its| its.field));
-                callouts = over.into_iter().map(Thing::Callout).collect();
-                things = marks::things(canvas, (view, map), marks, (route, words));
-                if map.has_extensions {
-                    things.splice(0..0, extensions::things(view, &layers.extensions));
-                }
-            })?;
-            lacks.is_cut |= !self.pack(buffers, (view, map), &things, &kept, &mut scenes);
-            let plan = route::things(view, route, map.subject.mark());
-            lacks.is_plan_cut |= !self.pack(buffers, (view, map), &plan, &kept, &mut scenes);
-            lacks.is_cut |= !self.pack(buffers, (view, map), &callouts, &kept, &mut scenes);
-            if let Some(wx) = weather {
-                scenes.push(
-                    self.weather_scene(buffers, |c| weather::draw_symbols(c, view, map, wx))?,
-                );
-            }
-            let ahead = vectors::things(view, &map.vectors);
-            lacks.is_cut |= !self.pack(buffers, (view, map), &ahead, &kept, &mut scenes);
+            self.pack_layers(
+                buffers,
+                (view, map),
+                (marks, route, layers),
+                weather,
+                (&mut lacks, &mut scenes),
+            )?;
         }
         scenes.push(instrument(buffers, self.window, |canvas| {
             canvas.layer(LayerId::Guidance);
@@ -304,7 +288,11 @@ impl Field {
             }
             let tells_up = disc.is_none() && map.tells_directions();
             if let Some(view) = view.as_ref().filter(|_| tells_up) {
-                frame::orientation(canvas, self.north, view, map.orientation);
+                let up = map.pointer.is_none().then_some(map.orientation);
+                frame::orientation(canvas, self.north, view, up);
+            }
+            if let Some(view) = &view {
+                canvas.clipped(self.window, |canvas| pointer::draw(canvas, self, view, map));
             }
             if matches!(map.room, Room::Inset | Room::InsetAtRight) {
                 frame::edge(canvas, self.window);
@@ -312,6 +300,44 @@ impl Field {
             Ok(())
         })?);
         Ok(scenes)
+    }
+
+    /// Packs weather, symbol, route, callout, and vector layers for a turned non-traffic map.
+    fn pack_layers(
+        &self,
+        buffers: &mut CanvasBuffers,
+        (view, map): (&View, &Map),
+        (marks, route, layers): (&sim1000_avionics::map::Marks, &Route, &Layers),
+        weather: Option<&Weather>,
+        (lacks, scenes): (&mut frame::Lacks, &mut Vec<Vec<u8>>),
+    ) -> Result<(), FaceError> {
+        if let Some(wx) = weather {
+            scenes.push(self.weather_scene(buffers, |c| weather::draw_under(c, view, map, wx))?);
+        }
+        let (mut things, mut callouts, mut kept) = (Vec::new(), Vec::new(), Vec::new());
+        // Nothing is drawn yet: only a canvas knows how wide words are.
+        buffers.scene(|canvas| {
+            kept = frame::kept_clear(canvas, self, map);
+            kept.extend(weather::legend_rect(self.window, map));
+            let mut words = way_down::words(canvas, view, route);
+            let over = way_down::callouts(canvas, (view, map), route, &words);
+            words.extend(over.iter().map(|its| its.field));
+            callouts = over.into_iter().map(Thing::Callout).collect();
+            things = marks::things(canvas, (view, map), marks, (route, words));
+            if map.has_extensions {
+                things.splice(0..0, extensions::things(view, &layers.extensions));
+            }
+        })?;
+        lacks.is_cut |= !self.pack(buffers, (view, map), &things, &kept, scenes);
+        let plan = route::things(view, route, map);
+        lacks.is_plan_cut |= !self.pack(buffers, (view, map), &plan, &kept, scenes);
+        lacks.is_cut |= !self.pack(buffers, (view, map), &callouts, &kept, scenes);
+        if let Some(wx) = weather {
+            scenes.push(self.weather_scene(buffers, |c| weather::draw_symbols(c, view, map, wx))?);
+        }
+        let ahead = vectors::things(view, &map.vectors);
+        lacks.is_cut |= !self.pack(buffers, (view, map), &ahead, &kept, scenes);
+        Ok(())
     }
 
     /// Draws the range box, ownship, hazards, and weather legend above the map symbols.

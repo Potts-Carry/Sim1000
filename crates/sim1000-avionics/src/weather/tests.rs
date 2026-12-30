@@ -52,7 +52,7 @@ impl Harness {
             database: &EmptyNavDb,
         };
         self.mfd.show_map(given, &mut self.counted, Lent::default());
-        self.pfd.show_map(given, &self.counted, Lent::default());
+        self.pfd.show_map(given, &mut self.counted, Lent::default());
     }
 
     fn press_mfd(&mut self, slot: u8) {
