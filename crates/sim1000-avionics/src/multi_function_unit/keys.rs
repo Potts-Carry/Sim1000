@@ -46,6 +46,7 @@ impl MultiFunctionUnit {
         self.nearest.go_to(key.label);
         counted.strip.press(&key, before, &mut counted.fuel);
         self.system.work(key.label);
+        self.gps.work(key.label);
         if self.trip.work(key.label, &counted.plan) {
             self.shown.menu = None;
             if self.trip.has_cursor() {
@@ -137,6 +138,8 @@ impl MultiFunctionUnit {
             (label, _) if self.system.hides(label) => KeyState::Missing,
             (label, _) if self.system.has(label) == Some(true) => KeyState::On,
             (label, _) if self.system.has(label).is_some() => KeyState::Ready,
+            (label, _) if self.gps.has(label) == Some(true) => KeyState::On,
+            (label, _) if self.gps.has(label).is_some() => KeyState::Ready,
             (label, _) if self.trip.has(label) == Some(true) => KeyState::On,
             (label, _) if self.trip.has(label).is_some() => KeyState::Ready,
             (label, _) if self.view.has(label) == Some(true) => KeyState::On,

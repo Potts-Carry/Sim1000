@@ -15,6 +15,7 @@ mod wording;
 /// The pages whose softkeys the table has. To the first of a display most of its softkeys belong.
 const NAVIGATION_MAP: &str = "Map - Navigation Map";
 const SETUP: &str = "Aux - System Setup 1/2";
+const RECEIVERS: &str = "Aux - GPS Status";
 const STATUS: &str = "Aux - System Status";
 const TRIP: &str = "Aux - Trip Planning";
 
@@ -29,7 +30,7 @@ const STORED: &str = "FPL - Stored Flight Plan";
 const CHECKLISTS: &str = "CHKLST - Checklist";
 
 /// Where a strip of softkeys can be seen.
-const PLACES: [(Display, &str); 14] = [
+const PLACES: [(Display, &str); 15] = [
     (Display::Flight, NORMAL),
     (Display::Flight, REVERSION),
     (Display::MultiFunction, NAVIGATION_MAP),
@@ -39,6 +40,7 @@ const PLACES: [(Display, &str); 14] = [
     (Display::MultiFunction, USER_POINTS),
     (Display::MultiFunction, TRIP),
     (Display::MultiFunction, SETUP),
+    (Display::MultiFunction, RECEIVERS),
     (Display::MultiFunction, STATUS),
     (Display::MultiFunction, FLIGHT_PLAN),
     (Display::MultiFunction, CATALOGUE),

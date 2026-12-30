@@ -6,8 +6,8 @@
 //! and its softkeys lie where they do here, to about a unit. As there, what can be changed is cyan. What the
 //! guide calls fixed is white here, though the figure has some of it in cyan.
 //!
-//! Not here yet: the boxes for the profiles of the crew and for the alerts of airspaces and of the runway. Their
-//! places are empty.
+//! Not here yet: the boxes for the alerts of airspaces and of the runway, and those of the second page. Their places
+//! are empty.
 
 use avionics_base::calendar::Date;
 use avionics_base::navdata::WantedSurface;
@@ -26,9 +26,11 @@ use crate::{clock, question};
 
 mod list;
 mod pen;
+mod profiles;
 
 pub(super) use list::{draw as draw_list, field as list_field};
 use pen::{Box, Pen, Value};
+pub(super) use profiles::{draw_window, window_field};
 
 /// The page.
 pub(super) const FIELD: Rect = utility::FIELD;
@@ -86,14 +88,17 @@ const NEAREST: Box = Box {
     name: "Nearest Airport",
 };
 
-/// Draws the page. Of the second one there is the ground alone.
+/// Draws the page. Both have the box with the profiles, and of the second one there is no more.
 pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
     canvas.layer(LayerId::Annunciation);
     canvas.fill(FIELD, GROUND);
+    // While there is a window the cursor is in that.
+    let cursor = shown.cursor.filter(|_| shown.profiles.window.is_none());
+    let mut pen = Pen::new(canvas, cursor);
+    profiles::draw(&mut pen, &shown.profiles);
     if shown.part == Part::Second {
         return;
     }
-    let mut pen = Pen::new(canvas, shown.cursor);
     time(&mut pen, shown);
     units(&mut pen, shown);
     transition(&mut pen, shown.setup.transition);

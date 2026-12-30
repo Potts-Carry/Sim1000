@@ -16,6 +16,7 @@ use crate::checklist_page;
 use crate::data_bar::Sources;
 use crate::deck::{DeckError, Given, Lent};
 use crate::engine_strip::{Counted, is_dark};
+use crate::gps_page;
 use crate::key_window::KeyWork;
 use crate::load_frequency::{LoadWindow, Place};
 use crate::multi_function_display::MultiFunctionDisplay;
@@ -25,7 +26,7 @@ use crate::plan_list::PlanList;
 use crate::plan_view::PlanView;
 use crate::plan_work::{ACTIVE_PLAN, PlanWork};
 use crate::setup::Intensity;
-use crate::setup_page::{self, Moment, Part};
+use crate::setup_page::{self, Moment, Part, Settings, SetupPage};
 use crate::softkeys::Display;
 use crate::softkeys::levels::Levels;
 use crate::system_page;
@@ -71,6 +72,8 @@ pub struct MultiFunctionUnit {
     setup: setup_page::Work,
     /// What it does on that with the state of the system.
     system: system_page::Work,
+    /// What it does on that with the satellite receivers.
+    gps: gps_page::Work,
     /// What it does on that which works out a trip.
     trip: trip_page::Work,
     /// What it does with the flight plan.
@@ -108,6 +111,7 @@ impl MultiFunctionUnit {
             nearest: nearest_page::Work::default(),
             setup: setup_page::Work::default(),
             system: system_page::Work::default(),
+            gps: gps_page::Work::default(),
             trip: trip_page::Work::default(),
             plan: PlanWork::default(),
             field: None,
@@ -204,6 +208,7 @@ impl MultiFunctionUnit {
             || self.work_direct(act, given, counted, lent.again().stored)
             || self.work_viewed(act, given, counted)?
             || self.work_box(act, counted)
+            || self.work_receivers(act, counted)
             || self.work_checklists(act, now, checklists)
         {
             return Ok(());
@@ -295,10 +300,7 @@ impl MultiFunctionUnit {
             self.user.page(&counted.points, ground, is_dark(now))
         });
         self.shown.units = counted.setup.units;
-        self.shown.setup = Part::titled(self.shown.title).map(|part| {
-            let moment = Moment::of(now, readings, counted);
-            self.setup.page(part, &counted.setup, moment, is_dark(now))
-        });
+        self.shown.setup = self.setup_page(now, readings, counted);
         let names = self.turned.map(|_| self.names()).transpose();
         self.shown.window = names.unwrap_or_default();
         let row = self.levels.row(|key| self.state(key, counted));
@@ -309,6 +311,19 @@ impl MultiFunctionUnit {
         self.label_option(counted);
         went.and(names.map(|_| ()).map_err(DeckError::from))
             .and(row.map(|_| ()).map_err(DeckError::from))
+    }
+
+    /// What the page on which the system is set up shows, while it is open.
+    fn setup_page(
+        &self,
+        now: Time,
+        readings: &Readings<'_>,
+        counted: &mut Counted,
+    ) -> Option<SetupPage> {
+        Part::titled(self.shown.title)?;
+        let moment = Moment::of(now, readings, counted);
+        let set = Settings::on(self.shown.title, counted)?;
+        Some(self.setup.page(&set, moment, is_dark(now)))
     }
 
     /// Goes to the first page of all when there is none yet.
@@ -394,6 +409,7 @@ impl MultiFunctionUnit {
         self.shown.nearest = self.nearest.page(now);
         self.system.follow(given);
         self.shown.system = self.system.page(given, counted.faults);
+        self.shown.receivers = self.gps.page(given, counted);
         // The other page with a plan is shown with the memory from which that comes.
         if !self.is_stored() {
             // The menu closes too, or it would stand over the window. Basis: assumed.
@@ -448,6 +464,7 @@ mod hands;
 mod keys;
 mod paging;
 mod procedures;
+mod receivers;
 mod stored_page;
 #[cfg(test)]
 mod tests;

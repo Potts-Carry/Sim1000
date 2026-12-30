@@ -22,11 +22,11 @@ const WAYPOINT_ORDER: &[u8] = b" ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/";
 /// The comment.
 pub type PlanComment = Name<LETTERS>;
 
-/// One that is being entered, with blanks behind it.
+/// One that is being entered, with blanks behind it. Other words of up to `N` letters are entered like it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CommentEntry {
+pub struct CommentEntry<const N: usize = LETTERS> {
     /// The letters.
-    pub letters: [u8; LETTERS],
+    pub letters: [u8; N],
     /// The place of the cursor, from zero.
     pub place: usize,
     order: &'static [u8],
@@ -40,7 +40,7 @@ impl CommentEntry {
     /// One that begins with this comment.
     #[must_use]
     pub fn of(comment: &PlanComment) -> Self {
-        Self::with(comment, ORDER)
+        Self::of_words(comment)
     }
 
     /// The same for what is written about a waypoint.
@@ -48,9 +48,16 @@ impl CommentEntry {
     pub fn of_waypoint(comment: &Comment) -> Self {
         Self::with(comment, WAYPOINT_ORDER)
     }
+}
+
+impl<const N: usize> CommentEntry<N> {
+    /// One that begins with these words and has the letters of a comment.
+    pub(crate) fn of_words(words: &str) -> Self {
+        Self::with(words, ORDER)
+    }
 
     fn with(comment: &str, order: &'static [u8]) -> Self {
-        let mut letters = [BLANK; LETTERS];
+        let mut letters = [BLANK; N];
         for (letter, from) in letters.iter_mut().zip(comment.chars()) {
             *letter = u8::try_from(from).ok().filter(is_shown).unwrap_or(OTHER);
         }
@@ -64,7 +71,7 @@ impl CommentEntry {
     /// Goes to another letter, and not beyond the first and the last. There can be blanks between two words.
     pub(crate) fn go(&mut self, clicks: i8) {
         let to = self.place.saturating_add_signed(isize::from(clicks));
-        self.place = to.min(LETTERS.saturating_sub(1));
+        self.place = to.min(N.saturating_sub(1));
     }
 
     /// Chooses another letter at the cursor.
@@ -85,7 +92,7 @@ impl CommentEntry {
     }
 
     /// What was entered, without the blanks before and behind it.
-    pub(crate) fn comment(&self) -> PlanComment {
-        PlanComment::new(self.written().trim()).unwrap_or_default()
+    pub(crate) fn comment(&self) -> Name<N> {
+        Name::new(self.written().trim()).unwrap_or_default()
     }
 }

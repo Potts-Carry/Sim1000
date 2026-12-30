@@ -10,6 +10,7 @@ use crate::softkeys::levels::Look;
 
 mod near_airports;
 mod north;
+mod profiles;
 mod time;
 mod transition;
 
@@ -72,7 +73,7 @@ pub(super) fn opened() -> Flight {
     flight
 }
 
-/// [2: SYS-311]
+/// [2: SYS-311] [2: SYS-471]
 #[test]
 fn two_softkeys_choose_the_page() {
     let mut flight = opened();
@@ -81,7 +82,7 @@ fn two_softkeys_choose_the_page() {
     assert_eq!(key(&flight, FIRST_PAGE).label, "Setup 1");
     assert_eq!(key(&flight, SECOND_PAGE).label, "Setup 2");
     assert_eq!(bars(&flight), [Some(true), Some(false)]);
-    // The cursor stays on its page.
+    // The cursor stays on its page, and the other one begins without.
     flight.set_up(&[Act::PushFms, Act::Softkey(SECOND_PAGE)]);
     assert_eq!(flight.right().title, "System Setup 2");
     assert_eq!(flight.setup_page().part, Part::Second);
@@ -89,7 +90,9 @@ fn two_softkeys_choose_the_page() {
         (bars(&flight), flight.field()),
         ([Some(false), Some(true)], None)
     );
-    // It has no field yet, and the page groups are still to be reached.
+    // Of the fields it has those of the profiles alone, and without the cursor the page groups are to be reached.
+    flight.set_up(&[Act::PushFms, Act::LargeFms(60)]);
+    assert_eq!(flight.field(), Some(Field::CreateProfile));
     flight.set_up(&[Act::PushFms, Act::SmallFms(-2)]);
     assert_eq!(flight.right().title, "GPS Status");
     assert_eq!(flight.right().setup, None);

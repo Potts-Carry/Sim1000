@@ -9,6 +9,7 @@ use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::{STEP, Time};
 use sim1000_avionics::data_bar::Item;
 use sim1000_avionics::deck::{Deck, Hand};
+use sim1000_avionics::setup::profiles::MOST;
 use sim1000_avionics::setup::{
     ArrivalAlert, Backlights, DataBar, Lit, NearAirports, North, PositionFormat, Qfe, QfeMode,
     QfeReference, ScaleChoice, Storage, TemperatureUnit, TimeFormat, TimeSetting, Transition,
@@ -70,6 +71,99 @@ fn found(folder: &Folder, text: &str) -> (Setup, bool) {
     (kept.begins(), kept.is_lost())
 }
 
+/// A crew that has made no profile.
+fn none() -> CrewProfiles {
+    CrewProfiles::default()
+}
+
+/// The profiles of a deck on whose page the crew has made one of the name `A` and gone over to it.
+fn one() -> CrewProfiles {
+    let mut deck = Deck::default();
+    let mut now = Time::START;
+    let open = [Act::LargeFms(3), Act::SmallFms(3), Act::PushFms];
+    let make = [
+        Act::LargeFms(1),
+        Act::Enter,
+        Act::SmallFms(1),
+        Act::Enter,
+        Act::Enter,
+        Act::LargeFms(1),
+        Act::Enter,
+    ];
+    for act in open.into_iter().chain(make) {
+        now = now.after(STEP);
+        let hand = Hand {
+            on: Display::MultiFunction,
+            act,
+        };
+        let handed = HandedOver::new(Events::new().last(), &Readings::NONE);
+        deck.step(now, handed, &[hand], &EmptyNavDb).unwrap();
+    }
+    let profiles = deck.crew_profiles().clone();
+    assert_eq!(profiles.name(profiles.active()), "A");
+    profiles
+}
+
+/// [2: SYS-470] [2: SYS-446]
+#[test]
+fn the_profiles_of_the_crew_are_there_with_the_next_start() {
+    let folder = Folder::new("setup-profiles");
+    let begin = || KeptSetup::read_blocking(Some(&folder.0));
+    begin().keep_blocking(&all_else(), &one());
+    let kept = begin();
+    assert_eq!((kept.begins(), kept.is_lost()), (all_else(), false));
+    assert_eq!(*kept.profiles(), one());
+    // While the program runs they are written too, whichever of the two has changed.
+    let mut kept = begin();
+    let begun = Instant::now();
+    kept.go_on_blocking(begun, &all_else(), &none());
+    kept.go_on_blocking(begun + Duration::from_secs(60), &all_else(), &none());
+    assert_eq!(*begin().profiles(), none());
+}
+
+/// The active one of the profiles has to be there. Without that nobody knows whose settings the rest are. Two of one
+/// name could not be told apart, and nobody knows which of too many to leave out.
+///
+/// [2: SYS-470 invalid] [2: ANN-109]
+#[test]
+fn profiles_that_make_no_sense_are_lost() {
+    let folder = Folder::new("setup-profiles-damaged");
+    KeptSetup::read_blocking(Some(&folder.0)).keep_blocking(&all_else(), &one());
+    let whole = std::fs::read_to_string(file(&folder)).unwrap();
+    // The list of them has only the one.
+    let begins = whole.find("\"own\":[").unwrap() + "\"own\":[".len();
+    let ends = begins + whole[begins..].find("],\"active\"").unwrap();
+    let one = &whole[begins..ends];
+    let with = |names: &[String]| {
+        let all = names.iter();
+        let all =
+            all.map(|name| one.replacen("\"name\":\"A\"", &format!("\"name\":\"{name}\""), 1));
+        let all = all.collect::<Vec<_>>().join(",");
+        format!("{}{all}{}", &whole[..begins], &whole[ends..])
+    };
+    let named = |count: usize| {
+        (0..count)
+            .map(|place| format!("P{place}"))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(with(&["A".into()]), whole);
+    let (_, is_lost) = found(&folder, &with(&named(MOST)));
+    assert!(!is_lost);
+    for damaged in [
+        whole.replacen("\"active\":0", "\"active\":1", 1),
+        with(&["".into()]),
+        with(&["DEFAULT PROFILE".into()]),
+        with(&["A".into(), "A".into()]),
+        with(&named(MOST + 1)),
+    ] {
+        assert_ne!(damaged, whole);
+        let (_, is_lost) = found(&folder, &damaged);
+        assert!(is_lost, "{damaged}");
+        let kept = KeptSetup::read_blocking(Some(&folder.0));
+        assert_eq!(*kept.profiles(), none(), "{damaged}");
+    }
+}
+
 fn file(folder: &Folder) -> PathBuf {
     folder.file("setup.json")
 }
@@ -83,7 +177,7 @@ fn what_the_crew_has_set_is_there_with_the_next_start() {
     let begin = || KeptSetup::read_blocking(Some(&inside));
     let mut kept = begin();
     assert_eq!((kept.begins(), kept.is_lost()), (Setup::default(), false));
-    kept.keep_blocking(&all_else());
+    kept.keep_blocking(&all_else(), &none());
     let kept = begin();
     assert_eq!((kept.begins(), kept.is_lost()), (all_else(), false));
 }
@@ -102,7 +196,7 @@ fn heights_above_a_field_are_not_kept() {
     };
     let of_the_day = AltimeterSetting::Hectopascals { whole: 1_000 };
     assert_eq!(setup.qfe.mode(of_the_day), Some(QfeMode::Active));
-    KeptSetup::read_blocking(Some(&folder.0)).keep_blocking(&setup);
+    KeptSetup::read_blocking(Some(&folder.0)).keep_blocking(&setup, &none());
     let kept = KeptSetup::read_blocking(Some(&folder.0));
     assert_eq!((kept.begins(), kept.is_lost()), (all_else(), false));
 }
@@ -127,7 +221,7 @@ fn the_light_of_the_displays_is_not_kept() {
     };
     assert_eq!(light(deck.setup()), 0.1);
     let folder = Folder::new("setup-light");
-    KeptSetup::read_blocking(Some(&folder.0)).keep_blocking(deck.setup());
+    KeptSetup::read_blocking(Some(&folder.0)).keep_blocking(deck.setup(), &none());
     let kept = KeptSetup::read_blocking(Some(&folder.0));
     assert_eq!((light(&kept.begins()), kept.is_lost()), (1.0, false));
 }
@@ -138,7 +232,7 @@ fn the_light_of_the_displays_is_not_kept() {
 #[test]
 fn a_file_with_what_the_crew_cannot_enter_is_lost() {
     let folder = Folder::new("setup-limits");
-    KeptSetup::read_blocking(Some(&folder.0)).keep_blocking(&all_else());
+    KeptSetup::read_blocking(Some(&folder.0)).keep_blocking(&all_else(), &none());
     let whole = std::fs::read_to_string(file(&folder)).unwrap();
     assert_eq!(found(&folder, &whole), (all_else(), false));
     for (is, beyond) in [
@@ -184,9 +278,9 @@ fn a_folder_that_cannot_be_made_keeps_nothing_and_stops_nothing() {
     for place in [None, Some(inside.as_path())] {
         let mut kept = KeptSetup::read_blocking(place);
         let begun = Instant::now();
-        kept.go_on_blocking(begun, &all_else());
-        kept.go_on_blocking(begun + Duration::from_secs(60), &all_else());
-        kept.keep_blocking(&all_else());
+        kept.go_on_blocking(begun, &all_else(), &none());
+        kept.go_on_blocking(begun + Duration::from_secs(60), &all_else(), &none());
+        kept.keep_blocking(&all_else(), &none());
         assert_eq!(kept.begins(), Setup::default());
     }
     assert_eq!(folder.count(), 1);

@@ -3,6 +3,7 @@
 //! What the deck keeps when a display loses its power, and when a new deck begins.
 
 use super::*;
+use crate::setup::profiles::{Basis, ProfileName};
 use crate::setup::{Setup, TemperatureUnit};
 use crate::user_points::{Comment, Reference, UserPoint};
 
@@ -46,15 +47,20 @@ fn the_fuel_that_was_entered_outlives_the_power_of_its_display() {
     assert_eq!(deck.counted.fuel.remaining(), 53.0);
 }
 
-/// What the crew has set belongs to neither display, and it outlasts both. A host hands it to the next deck.
+/// What the crew has set belongs to neither display, and it outlasts both, with its profiles. A host hands it to the
+/// next deck, with which a flight begins.
 ///
-/// [2: SYS-446]
+/// [2: SYS-446] [2: SYS-470 normal]
 #[test]
 fn what_was_set_up_outlives_the_power_of_the_displays_and_the_deck() {
     let mut deck = Deck::default();
     let mut set = Setup::default();
     set.units.temperature = TemperatureUnit::Fahrenheit;
     deck.take_setup(set);
+    let profiles = &mut deck.counted.profiles;
+    let name = ProfileName::new("OURS").unwrap();
+    profiles.create(name, Basis::Factory, &set).unwrap();
+    let profiles = profiles.clone();
     let mut now = Time::START;
     for supply in [[0.0, 24.0], [24.0, 0.0], [0.0, 0.0], [24.0, 24.0]] {
         now = now.after(STEP);
@@ -77,10 +83,13 @@ fn what_was_set_up_outlives_the_power_of_the_displays_and_the_deck() {
         let right = right.map(|on| on.unit.shown().units);
         assert!(left.is_none_or(|units| units == set.units), "{supply:?}");
         assert!(right.is_none_or(|units| units == set.units), "{supply:?}");
+        assert_eq!(*deck.crew_profiles(), profiles, "{supply:?}");
     }
     let mut next = Deck::default();
     next.take_setup(*deck.setup());
+    next.take_crew_profiles(deck.crew_profiles());
     assert_eq!(*next.setup(), set);
+    assert_eq!(*next.crew_profiles(), profiles);
 }
 
 /// [2: WPT-063]

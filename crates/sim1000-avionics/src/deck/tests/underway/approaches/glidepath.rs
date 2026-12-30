@@ -230,6 +230,28 @@ fn without_a_height_that_counts_there_is_no_path() {
     }
 }
 
+/// On this meridian the corrections are those of Europe. The place stays, and so does the course.
+///
+/// [2: PFD-302 invalid] [2: SYS-139] [2: SYS-473]
+#[test]
+fn a_service_that_the_crew_has_turned_off_gives_no_path() {
+    let mut flown = Approaching::new(ApproachGuidance::Lpv, LENGTH_NM);
+    // The deck knows the path before a hand does something: hands have no database here.
+    flown.guides(-0.5, 1_800.0);
+    let open = [Act::LargeFms(3), Act::SmallFms(2)];
+    flown.flight.work_on(Display::MultiFunction, &open);
+    for is_corrected in [None, Some(true)] {
+        flown.flight.says.is_corrected = is_corrected;
+        flown.guides(-0.5, 1_800.0);
+        for is_off in [true, false] {
+            let turn = [Act::PushFms, Act::Enter, Act::PushFms];
+            flown.flight.work_on(Display::MultiFunction, &turn);
+            let shown = flown.glidepath(-0.5, 1_800.0);
+            assert_eq!(shown == Some(Glidepath::Missing), is_off, "{shown:?}");
+        }
+    }
+}
+
 /// It leads to the ground a sixth of a mile behind the threshold, and it is not the path of the missed approach.
 ///
 /// [2: PFD-302 limit]

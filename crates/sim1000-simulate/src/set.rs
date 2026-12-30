@@ -15,6 +15,7 @@ use sim1000_avionics::audio_panel::{self, Seat, lamps};
 use sim1000_avionics::checklists::Checklists;
 use sim1000_avionics::deck::{Deck, DeckError, Hand, Lent};
 use sim1000_avionics::setup::Setup;
+use sim1000_avionics::setup::profiles::CrewProfiles;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::stored_plans::StoredPlans;
 use sim1000_avionics::tuning;
@@ -116,8 +117,10 @@ pub(crate) struct Lasting {
     in_service: Cell<Duration>,
     /// The waypoints of the crew. None before the first step.
     points: Cell<Option<Box<UserPoints>>>,
-    /// What the crew has set on the pages for that.
+    /// What the crew has set on the pages for that, and the light of the displays.
     setup: Cell<Setup>,
+    /// Its profiles. None before the first step.
+    profiles: Cell<Option<Box<CrewProfiles>>>,
     /// The flight plans that it has stored. None before the first set, and without a memory for them.
     stored: Cell<Option<Box<StoredPlans>>>,
     /// Where the crew finds waypoints.
@@ -149,18 +152,25 @@ impl Lasting {
         let mut deck = Box::<Deck>::default();
         deck.set_engine_in_service(self.in_service.get());
         deck.set_variation(variation());
-        deck.take_setup(self.setup.get());
+        let setup = self.setup.get();
+        deck.take_setup(setup);
+        deck.take_backlights(setup.backlights);
         let points = self.points.take();
         if let Some(points) = &points {
             deck.take_user_points(points);
         }
         self.points.set(points);
+        let profiles = self.profiles.take();
+        if let Some(profiles) = &profiles {
+            deck.take_crew_profiles(profiles);
+        }
+        self.profiles.set(profiles);
         self.stored
             .set(self.stored.take().or_else(sim1000_cockpit::stored_plans));
         deck
     }
 
-    /// Notes what `deck` has. The waypoints are copied only when they have changed.
+    /// Notes what `deck` has. The waypoints and the profiles are copied only when they have changed.
     fn note(&self, deck: &Deck) {
         self.in_service.set(deck.engine_in_service());
         self.setup.set(*deck.setup());
@@ -169,6 +179,11 @@ impl Lasting {
             (*points).clone_from(deck.user_points());
         }
         self.points.set(Some(points));
+        let mut profiles = self.profiles.take().unwrap_or_default();
+        if *profiles != *deck.crew_profiles() {
+            (*profiles).clone_from(deck.crew_profiles());
+        }
+        self.profiles.set(Some(profiles));
     }
 }
 

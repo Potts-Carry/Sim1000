@@ -10,6 +10,7 @@ use crate::data_bar::{Datum, FIELDS};
 use crate::dead_reckoning::Placed;
 use crate::direct_to::DirectWindow;
 use crate::engine_strip::EngineStrip;
+use crate::gps_page::GpsPage;
 use crate::key_window::KeyWindow;
 use crate::load_frequency::LoadWindow;
 use crate::menu::Menu;
@@ -83,6 +84,8 @@ pub struct MultiFunctionDisplay {
     pub setup: Option<SetupPage>,
     /// What stands on the page with the state of the system, while that is open.
     pub system: Option<SystemPage>,
+    /// What stands on the page with the satellite receivers, while that is open.
+    pub receivers: Option<GpsPage>,
     /// What stands on the page that works out a trip, while that is open.
     pub trip: Option<TripPage>,
     /// Whether the aircraft has checklists. Without them their group has no tab.
@@ -125,6 +128,7 @@ impl Default for MultiFunctionDisplay {
             nearest: None,
             setup: None,
             system: None,
+            receivers: None,
             trip: None,
             has_checklists: false,
             checklist: None,

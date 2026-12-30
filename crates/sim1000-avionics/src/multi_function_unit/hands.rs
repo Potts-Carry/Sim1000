@@ -13,7 +13,7 @@ use crate::engine_strip::Counted;
 use crate::load_frequency::{LoadWindow, Place};
 use crate::menu::Menu;
 use crate::plan_work::{ACTIVE_PLAN, PlanOption, Stops};
-use crate::setup_page::{Part, RESTORE};
+use crate::setup_page::{Part, RESTORE, Settings};
 use crate::stored_plans::StoredPlans;
 use crate::unit::Act;
 use crate::user_page::{here, is_on_ground};
@@ -129,8 +129,8 @@ impl MultiFunctionUnit {
         self.waypoints.push();
         self.nearest.push();
         self.system.push();
-        if let Some(part) = Part::titled(self.shown.title) {
-            self.setup.push(part);
+        if Part::titled(self.shown.title).is_some() {
+            self.setup.push();
         }
         self.cursor = match self.cursor {
             None if self.shown.page == UTILITY => Some(Cursor::default()),
@@ -173,6 +173,7 @@ impl MultiFunctionUnit {
             if chosen.is_some_and(|label| {
                 self.nearest.go_to(label)
                     || self.system.work(label)
+                    || self.gps.work(label)
                     || self.trip.work(label, &counted.plan)
             }) {
                 self.shown.menu = None;
@@ -190,11 +191,11 @@ impl MultiFunctionUnit {
             }
         } else if let Some(cursor) = &mut self.cursor {
             cursor.enter(&mut counted.utility);
-        } else if let Some(part) =
-            Part::titled(self.shown.title).filter(|_| self.setup.has_cursor())
-        {
+        } else if self.setup.has_cursor() {
             let ends = counted.plan.field_elevations();
-            self.setup.enter(part, &mut counted.setup, ends);
+            if let Some(mut set) = Settings::on(self.shown.title, counted) {
+                self.setup.enter(&mut set, ends);
+            }
         } else if self.plan.is_working() {
             self.plan.enter(&mut Around::of(given, counted), at);
             self.go_down(counted);
@@ -228,7 +229,9 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             _ if self.setup.has_cursor() && self.shown.menu.is_none() => {
-                self.setup.large(clicks, &counted.setup);
+                if let Some(set) = Settings::on(self.shown.title, counted) {
+                    self.setup.large(clicks, &set);
+                }
                 Ok(())
             }
             _ if self.waypoints.has_cursor() && self.shown.menu.is_none() => {
@@ -265,7 +268,9 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             _ if self.setup.has_cursor() && self.shown.menu.is_none() => {
-                self.setup.small(clicks, &mut counted.setup);
+                if let Some(mut set) = Settings::on(self.shown.title, counted) {
+                    self.setup.small(clicks, &mut set);
+                }
                 Ok(())
             }
             _ if self.waypoints.has_cursor() && self.shown.menu.is_none() => {
@@ -315,6 +320,7 @@ impl MultiFunctionUnit {
                 if self.waypoints.offers(label, &counted.plan)
                     || self.nearest.offers(label)
                     || self.system.offers(label)
+                    || self.gps.offers(label)
                     || self.trip.offers(label)
                 {
                     return true;

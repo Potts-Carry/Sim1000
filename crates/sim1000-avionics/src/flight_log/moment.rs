@@ -60,7 +60,7 @@ impl<'a> Moment<'a> {
         let glidepath = match courses.source() {
             Source::Satellites => {
                 let altitude = counted.altitude_above_sea(now, readings);
-                plan.glidepath(now, readings, altitude)
+                plan.glidepath(now, readings, altitude, &counted.augmentation)
             }
             Source::Radio(_) => None,
         };

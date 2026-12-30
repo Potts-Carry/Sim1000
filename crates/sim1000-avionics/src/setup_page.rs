@@ -3,8 +3,8 @@
 //! The pages on which the crew sets the system up: the cursor on them, what is chosen there, and the way
 //! back to what was set at first.
 //!
-//! Not here yet: the profiles of the crew with their import and export, the alerts of airspaces, the
-//! channels between those of 25 kHz, and everything on the second page.
+//! Not here yet: the import and the export of a profile of the crew, the alerts of airspaces, the channels between
+//! those of 25 kHz, and the boxes of the second page but for that with the profiles.
 
 use core::time::Duration;
 
@@ -13,15 +13,19 @@ use avionics_base::readings::{Readings, UnitKind};
 use avionics_base::time::Time;
 
 use crate::engine_strip::Counted;
+use crate::setup::profiles::CrewProfiles;
 use crate::setup::{Setup, TimeFormat};
 use crate::unit::{told, variation};
 
 mod entry;
 mod fields;
+mod profiles;
 
 pub(crate) use entry::Shape;
 pub use entry::{Entry, Entry as NumberEntry};
 pub use fields::Field;
+pub use profiles::{Line, ProfileBox, ProfileList, ProfileNameEntry, ProfileWindow, Task};
+use profiles::{Window, listed, moved, place_of};
 
 /// The option of the menu that does what the softkey for the defaults does.
 pub(crate) const RESTORE: &str = "Restore Page Defaults";
@@ -53,6 +57,25 @@ impl Part {
         let mut all = Self::ALL.into_iter();
         all.find(|(_, label, _)| *label == softkey)
             .map(|(.., title)| title)
+    }
+}
+
+/// What the crew sets on a page.
+#[derive(Debug)]
+pub(crate) struct Settings<'a> {
+    part: Part,
+    setup: &'a mut Setup,
+    profiles: &'a mut CrewProfiles,
+}
+
+impl<'a> Settings<'a> {
+    /// What is set on the page with this title. None: it is another page.
+    pub(crate) fn on(title: &str, counted: &'a mut Counted) -> Option<Self> {
+        Some(Self {
+            part: Part::titled(title)?,
+            setup: &mut counted.setup,
+            profiles: &mut counted.profiles,
+        })
     }
 }
 
@@ -112,6 +135,8 @@ pub struct SetupPage {
     pub cursor: Option<Cursor>,
     /// It asks whether to go back to what was set at first. Whether yes is highlighted.
     pub restores: Option<bool>,
+    /// What it shows of the profiles.
+    pub profiles: ProfileBox,
 }
 
 /// What the crew does in the field of the cursor and has not confirmed.
@@ -123,6 +148,8 @@ enum Chosen {
     Setup(Setup),
     /// A number.
     Entry(Entry),
+    /// Another profile, by its place in the list.
+    Profile(usize),
 }
 
 /// What the display remembers of the pages.
@@ -131,6 +158,8 @@ pub(crate) struct Work {
     /// Where the cursor stands, and what is set there once it is confirmed.
     cursor: Option<(Field, Chosen)>,
     restores: Option<bool>,
+    /// The window for a profile, which has the knob.
+    window: Option<Window>,
 }
 
 impl Work {
@@ -138,12 +167,14 @@ impl Work {
     pub(crate) const fn leave(&mut self) {
         self.cursor = None;
         self.restores = None;
+        self.window = None;
     }
 
     /// What is chosen or asked and is not confirmed goes, because something else opens over the page. The
     /// cursor stays. Basis: assumed.
     pub(crate) fn drop_unconfirmed(&mut self) {
         self.restores = None;
+        self.window = None;
         if let Some((_, chosen)) = &mut self.cursor {
             *chosen = Chosen::Nothing;
         }
@@ -154,12 +185,11 @@ impl Work {
         self.cursor.is_some() || self.restores.is_some()
     }
 
-    /// Pushes the knob on this page: the cursor comes, or goes with what was not confirmed. A page without
-    /// fields has none.
-    pub(crate) fn push(&mut self, part: Part) {
+    /// Pushes the knob on such a page: the cursor comes, at the first field, or goes with what was not confirmed.
+    pub(crate) fn push(&mut self) {
         let had = self.has_cursor();
         self.leave();
-        self.cursor = (!had && part == Part::First).then(Default::default);
+        self.cursor = (!had).then(Default::default);
     }
 
     /// Asks whether to go back to what was set at first. Yes is highlighted.
@@ -170,15 +200,19 @@ impl Work {
 
     /// Turns the large ring: to another figure of the number that is being entered, or else to another field,
     /// and what was chosen in the one before is lost. Basis of that: assumed.
-    pub(crate) fn large(&mut self, clicks: i8, setup: &Setup) {
+    pub(crate) fn large(&mut self, clicks: i8, set: &Settings<'_>) {
         if self.answer(clicks) || clicks == 0 {
+            return;
+        }
+        if let Some(window) = &mut self.window {
+            window.large(clicks);
             return;
         }
         if let Some((field, chosen)) = &mut self.cursor {
             if let Chosen::Entry(entry) = chosen {
                 entry.go(clicks);
             } else {
-                *field = field.after(clicks, setup);
+                *field = field.after(clicks, set);
                 *chosen = Chosen::Nothing;
             }
         }
@@ -186,11 +220,30 @@ impl Work {
 
     /// Turns the small ring: it chooses what is to stand in the field, or the figure at the cursor. What is
     /// switched there changes at once.
-    pub(crate) fn small(&mut self, clicks: i8, setup: &mut Setup) {
+    pub(crate) fn small(&mut self, clicks: i8, set: &mut Settings<'_>) {
         if self.answer(clicks) || clicks == 0 {
             return;
         }
+        let Settings {
+            setup, profiles, ..
+        } = set;
+        if let Some(window) = &mut self.window {
+            window.small(clicks, profiles);
+            return;
+        }
         if let Some((field, chosen)) = &mut self.cursor {
+            if *field == Field::Profile {
+                let from = match chosen {
+                    Chosen::Profile(place) => *place,
+                    _ => place_of(profiles.active()),
+                };
+                let count = profiles.len().saturating_add(1);
+                *chosen = Chosen::Profile(moved(from, clicks, count));
+                return;
+            }
+            if Task::of(*field).is_some() {
+                return;
+            }
             if field.is_switch() {
                 field.turn(setup, clicks);
                 return;
@@ -203,7 +256,7 @@ impl Work {
                 (chosen, None) => {
                     let mut whole = match chosen {
                         Chosen::Setup(whole) => whole,
-                        Chosen::Nothing | Chosen::Entry(_) => *setup,
+                        Chosen::Nothing | Chosen::Entry(_) | Chosen::Profile(_) => **setup,
                     };
                     field.turn(&mut whole, clicks);
                     Chosen::Setup(whole)
@@ -229,32 +282,29 @@ impl Work {
     /// assumed. The `ends` of the plan have these elevations, which are taken over anew each time that their field
     /// is confirmed. The defaults leave the altimeter for heights above a field: without it the setting that belongs
     /// to it would show them for altitudes. They leave what is set on another page too, which is assumed.
-    pub(crate) fn enter(&mut self, part: Part, setup: &mut Setup, ends: [Option<i16>; 2]) {
+    pub(crate) fn enter(&mut self, set: &mut Settings<'_>, ends: [Option<i16>; 2]) {
         if let Some(is_yes) = self.restores.take() {
-            if is_yes && part == Part::First {
-                *setup = Setup {
-                    qfe: setup.qfe,
-                    storage: setup.storage,
-                    backlights: setup.backlights,
-                    ..Setup::default()
-                };
-                if let Some((field, _)) = &mut self.cursor {
-                    *field = field.or_before(setup);
-                }
+            if is_yes && set.part == Part::First {
+                *set.setup = set.setup.with_pages_of(&Setup::default());
+                self.stay(set);
             }
             return;
         }
+        if self.enter_profile(set) {
+            return;
+        }
+        let setup = &mut *set.setup;
         if let Some((field, chosen)) = &mut self.cursor {
             let reference = match chosen {
                 Chosen::Setup(whole) => whole.qfe.reference,
-                Chosen::Nothing | Chosen::Entry(_) => setup.qfe.reference,
+                Chosen::Nothing | Chosen::Entry(_) | Chosen::Profile(_) => setup.qfe.reference,
             };
             let is_set = match chosen {
                 _ if *field == Field::QfeReference => {
                     Field::refer(reference, setup, ends);
                     true
                 }
-                Chosen::Nothing => false,
+                Chosen::Nothing | Chosen::Profile(_) => false,
                 Chosen::Setup(whole) => {
                     field.put(whole, setup);
                     true
@@ -263,27 +313,56 @@ impl Work {
             };
             if is_set {
                 *chosen = Chosen::Nothing;
-                *field = field.next(setup);
+                *field = field.next(set);
             }
         }
     }
 
-    /// Takes back: the question goes, or what is chosen and not confirmed.
+    /// Confirms what is done with the profiles: in the window, at a button that opens one, or in the list. False:
+    /// the cursor is elsewhere.
+    fn enter_profile(&mut self, set: &mut Settings<'_>) -> bool {
+        if let Some(window) = &mut self.window {
+            if window.enter(set) {
+                self.window = None;
+                self.stay(set);
+            }
+            return true;
+        }
+        let Some((field, chosen)) = &mut self.cursor else {
+            return false;
+        };
+        if let Some(task) = Task::of(*field) {
+            self.window = Some(Window::of(task, set.profiles));
+            return true;
+        }
+        if let Chosen::Profile(place) = *chosen {
+            set.profiles.activate(listed(place), set.setup).ok();
+            *chosen = Chosen::Nothing;
+        }
+        *field == Field::Profile
+    }
+
+    /// The cursor goes back from a field where it can no longer be.
+    fn stay(&mut self, set: &Settings<'_>) {
+        if let Some((field, _)) = &mut self.cursor {
+            *field = field.or_before(set);
+        }
+    }
+
+    /// Takes back: the question goes, or what is chosen and not confirmed. A window without that closes.
     pub(crate) fn clear(&mut self) {
-        if self.restores.take().is_none() {
+        if self.restores.take().is_some() {
+            return;
+        }
+        let window = self.window.as_mut();
+        if window.is_none_or(|window| window.clear()) {
             self.drop_unconfirmed();
         }
     }
 
     /// What the page shows.
-    pub(crate) fn page(
-        &self,
-        part: Part,
-        setup: &Setup,
-        moment: Moment,
-        is_dark: bool,
-    ) -> SetupPage {
-        let mut shown = *setup;
+    pub(crate) fn page(&self, set: &Settings<'_>, moment: Moment, is_dark: bool) -> SetupPage {
+        let mut shown = *set.setup;
         if let Some((field, Chosen::Setup(chosen))) = &self.cursor {
             field.put(chosen, &mut shown);
         }
@@ -291,17 +370,22 @@ impl Work {
             field,
             entry: match chosen {
                 Chosen::Entry(entry) => Some(entry),
-                Chosen::Nothing | Chosen::Setup(_) => None,
+                Chosen::Nothing | Chosen::Setup(_) | Chosen::Profile(_) => None,
             },
-            chooses: matches!(chosen, Chosen::Setup(_)),
+            chooses: matches!(chosen, Chosen::Setup(_) | Chosen::Profile(_)),
             is_dark,
         });
+        let chosen = match self.cursor {
+            Some((_, Chosen::Profile(place))) => Some(place),
+            _ => None,
+        };
         SetupPage {
-            part,
+            part: set.part,
             setup: shown,
             moment,
             cursor,
             restores: self.restores,
+            profiles: ProfileBox::of(set.profiles, chosen, self.window.as_ref()),
         }
     }
 }

@@ -12,6 +12,8 @@ use avionics_base::time::Time;
 
 use crate::unit::told;
 
+pub mod augmentation;
+
 /// For so long it is said that the position is there again.
 const RESTORED: Duration = Duration::from_secs(5);
 

@@ -41,6 +41,7 @@ pub mod flight_log;
 pub mod flight_plan;
 pub mod gauges;
 pub mod glideslope;
+pub mod gps_page;
 mod instruments;
 pub mod integrity;
 pub mod key_window;

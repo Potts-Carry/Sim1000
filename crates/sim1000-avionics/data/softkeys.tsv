@@ -1,7 +1,7 @@
 # The softkeys, one on a line: every level of the flight display, and of the multi-function display those of the
 # navigation map page, of that with an airport, of that with the active flight plan and of the two with the stored
 # ones, of two with the nearest waypoints, of that with the waypoints of the crew, those of the pages for a trip, for
-# the setup, for the state of the system and for the checklists, and the two of every page. Of the two in slot 6 of
+# the setup, for the satellite receivers, for the state of the system and for the checklists, and the two of every page. Of the two in slot 6 of
 # that for the state of the system one is there: the page says which. The sign of the direct-to that belongs to `VNV`
 # is drawn. Those of the pages with the stored plans and with the waypoints of the crew that are for the map or for a
 # card are there and do nothing yet. A slot without a line is blank.
@@ -113,6 +113,10 @@ TRP-032	MFD	Aux - Trip Planning	Top	5	Auto	switch	-	-	bar	-
 TRP-032	MFD	Aux - Trip Planning	Top	6	Manual	switch	-	-	bar	-
 TRP-032	MFD	Aux - Trip Planning	Top	8	FPL	switch	-	-	bar	-
 TRP-032 TRP-037	MFD	Aux - Trip Planning	Top	9	WPTs	switch	-	-	bar	-
+SYS-120	MFD	Aux - GPS Status	Top	4	GPS1	switch	-	-	bar	-
+SYS-120	MFD	Aux - GPS Status	Top	5	GPS2	switch	-	-	bar	-
+SYS-131	MFD	Aux - GPS Status	Top	7	RAIM	switch	-	-	bar	-
+SYS-138	MFD	Aux - GPS Status	Top	8	SBAS	switch	-	-	bar	-
 SYS-097	MFD	Aux - System Status	Top	4	LRU	switch	-	-	bar	-
 SYS-098	MFD	Aux - System Status	Top	5	ARFRM	switch	-	-	bar	-
 SYS-099 DBM-012	MFD	Aux - System Status	Top	6	MFD1 DB	switch	-	-	bar	-

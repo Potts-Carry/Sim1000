@@ -7,7 +7,7 @@ use sim1000_avionics::softkeys::{Display, Key, Kind, REVERSION, TOP};
 
 use super::{
     AIRPORT, CATALOGUE, CHECKLISTS, FLIGHT_PLAN, NAVIGATION_MAP, NEAREST_AIRPORTS, NEAREST_VOR,
-    SETUP, STATUS, STORED, TRIP, USER_POINTS, all, cited, place,
+    RECEIVERS, SETUP, STATUS, STORED, TRIP, USER_POINTS, all, cited, place,
 };
 use crate::requirements::rows;
 use crate::words::Words;
@@ -132,7 +132,8 @@ fn says_level(text: &str, key: &Key<'_>) -> bool {
                 Some(FLIGHT_PLAN) => "Top level of the active flight plan page",
                 // Their requirements name no level, for each has this one alone.
                 Some(
-                    SETUP | STATUS | AIRPORT | TRIP | CATALOGUE | STORED | USER_POINTS | CHECKLISTS,
+                    SETUP | RECEIVERS | STATUS | AIRPORT | TRIP | CATALOGUE | STORED | USER_POINTS
+                    | CHECKLISTS,
                 ) => {
                     return text.is_empty();
                 }
@@ -225,6 +226,7 @@ fn list_place(key: &Key<'_>) -> &'static str {
         (Some(Display::MultiFunction), Some(NAVIGATION_MAP)) => "Navigation map page",
         (Some(Display::MultiFunction), Some(TRIP)) => "Trip planning page",
         (Some(Display::MultiFunction), Some(SETUP)) => "Setup pages",
+        (Some(Display::MultiFunction), Some(RECEIVERS)) => "GPS status page",
         (Some(Display::MultiFunction), Some(STATUS)) => "System status page",
         (Some(Display::MultiFunction), Some(FLIGHT_PLAN)) => "Active flight plan page",
         _ => panic!("no name for {}", place(key)),

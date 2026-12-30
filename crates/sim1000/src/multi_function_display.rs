@@ -9,6 +9,7 @@ mod checklist_page;
 mod direct_to;
 pub(crate) mod engine_strip;
 mod flight_plan;
+mod gps_page;
 pub(crate) mod load_window;
 mod loading_page;
 pub(crate) mod menu;
@@ -163,6 +164,11 @@ fn page(
             system_page::draw(canvas, page, shown.has_checklists);
         })?;
     }
+    if let Some(page) = &shown.receivers {
+        add(&mut scenes, buffers, gps_page::FIELD, |canvas| {
+            gps_page::draw(canvas, page);
+        })?;
+    }
     if let Some(page) = &shown.trip {
         add(&mut scenes, buffers, trip_page::FIELD, |canvas| {
             trip_page::draw(canvas, page, units);
@@ -297,6 +303,12 @@ fn over_setup(
     buffers: &mut CanvasBuffers,
     setup: Option<&SetupPage>,
 ) -> Result<(), FaceError> {
+    let window = setup.and_then(|page| Some((page, setup_page::window_field(page)?)));
+    if let Some((page, field)) = window {
+        add(scenes, buffers, field, |canvas| {
+            setup_page::draw_window(canvas, page);
+        })?;
+    }
     if let Some((page, field)) = setup.and_then(|page| Some((page, setup_page::list_field(page)?)))
     {
         add(scenes, buffers, field, |canvas| {

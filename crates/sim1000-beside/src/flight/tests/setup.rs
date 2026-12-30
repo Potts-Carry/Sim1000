@@ -11,11 +11,12 @@ use super::*;
 use crate::kept_setup::KeptSetup;
 
 /// Opens the page, puts the cursor on the form of the time, which is universal, and chooses the one before.
-const LOCAL: [Act; 6] = [
+const LOCAL: [Act; 7] = [
     Act::LargeFms(3),
     Act::SmallFms(3),
     Act::PushFms,
     Act::LargeFms(-60),
+    Act::LargeFms(2),
     Act::SmallFms(-1),
     Act::Enter,
 ];

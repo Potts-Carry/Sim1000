@@ -245,6 +245,24 @@ fn without_corrections_an_approach_goes_on_as_in_the_table() {
     }
 }
 
+/// A service that the crew turns off is one that is lost. On this meridian it is that of Europe, the first of them.
+///
+/// [2: PFD-073] [2: SYS-473]
+#[test]
+fn a_service_that_is_turned_off_leaves_the_altimeter_to_lead_down() {
+    for guidance in [ApproachGuidance::LnavVnav, ApproachGuidance::Lpv] {
+        let mut flown = Approaching::slowly(guidance, Near);
+        let turn = [Act::LargeFms(3), Act::SmallFms(2), Act::PushFms, Act::Enter];
+        flown.flight.work_on(Display::MultiFunction, &turn);
+        flown.lasts(Near, 3.5);
+        let [before, after] = without_corrections(guidance, Near);
+        assert_eq!(flown.sees(), before, "{guidance:?}");
+        flown.reads();
+        assert_eq!(flown.sees(), after, "{guidance:?}");
+        assert_eq!(after.path, Path::Air);
+    }
+}
+
 /// Outside the area with corrections there are none from the beginning.
 ///
 /// [2: PFD-072] [2: PRC-052]

@@ -180,7 +180,9 @@ fn fly_in_blocking<S: Simulator, C: Camera>(
     let ended = go_on_blocking(simulator, &mut serving, &mut kept, cabin, &mut card, pace);
     kept.hours
         .keep_blocking(serving.beside().engine_in_service());
-    kept.setup.keep_blocking(serving.beside().setup());
+    let beside = serving.beside();
+    kept.setup
+        .keep_blocking(beside.setup(), beside.crew_profiles());
     kept.waypoints.keep_blocking();
     // Last, since a card that hangs is waited for.
     drop(card);
@@ -197,6 +199,7 @@ fn deck<O: Observation>(arguments: &Arguments, kept: &Kept, database: Database) 
     Beside::with_engine(kept.hours.kept())
         .with_user_points(kept.waypoints.kept())
         .with_setup(kept.setup.begins())
+        .with_crew_profiles(kept.setup.profiles())
         .with_height_unit(height_unit)
         .with_faults(faults(arguments.faults, &kept.setup))
         .with_database(database)
@@ -239,7 +242,9 @@ fn go_on_blocking<S: Simulator, C: Camera>(
         card.write(serving.beside().logged());
         let beside = serving.beside();
         kept.hours.go_on_blocking(beside.engine_in_service());
-        kept.setup.go_on_blocking(Instant::now(), beside.setup());
+        let profiles = beside.crew_profiles();
+        kept.setup
+            .go_on_blocking(Instant::now(), beside.setup(), profiles);
         kept.waypoints.go_on_blocking(beside.user_points());
         for tune in serving.beside().asks() {
             if let Err(refused) = simulator.tune(tune, Instant::now()) {

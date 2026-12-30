@@ -8,7 +8,8 @@ use super::Deck;
 use crate::faults::Faults;
 use crate::flight_display::HeightUnit;
 use crate::flight_plan::{Turns, Variation};
-use crate::setup::Setup;
+use crate::setup::profiles::CrewProfiles;
+use crate::setup::{Backlights, Setup};
 use crate::unit::FlightUnit;
 use crate::user_points::UserPoints;
 
@@ -82,10 +83,27 @@ impl Deck {
         };
     }
 
+    /// Gives it the light of the displays that the crew has set on another deck of the same program.
+    pub const fn take_backlights(&mut self, backlights: Backlights) {
+        self.counted.setup.backlights = backlights;
+    }
+
     /// What the crew has set on the pages for that. A host keeps it from one flight to the next.
     #[must_use]
     pub const fn setup(&self) -> &Setup {
         &self.counted.setup
+    }
+
+    /// Gives it these profiles of the crew in place of its own. What is [set](Self::take_setup) is what the active one
+    /// of them has.
+    pub fn take_crew_profiles(&mut self, profiles: &CrewProfiles) {
+        self.counted.profiles.clone_from(profiles);
+    }
+
+    /// The profiles of the crew. A host keeps them together with what is [set](Self::setup).
+    #[must_use]
+    pub const fn crew_profiles(&self) -> &CrewProfiles {
+        &self.counted.profiles
     }
 
     /// Takes what the units report of themselves from now on: whoever hands over the readings knows it. It stays

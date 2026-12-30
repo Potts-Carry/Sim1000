@@ -3,14 +3,15 @@
 //! What the units of the aircraft of the demonstration say. All of them work.
 
 mod radios;
+mod satellites;
 
 use std::num::NonZeroU8;
 use std::time::Duration;
 
 use avionics_base::readings::{
     AirData, Airframe, Attitude, Battery, Bus, Cylinder, Display, Dme, Engine, Heading, Message,
-    NavSignal, Picture, Position, Quantity, Radio, Range, Reading, Readings, State, Tank, Track,
-    Transponder, UnitKind, Utc, Variation,
+    NavSignal, Picture, Position, Quantity, Radio, Range, Reading, Readings, Satellite, State,
+    Tank, Track, Transponder, UnitKind, Utc, Variation,
 };
 use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
@@ -59,6 +60,7 @@ pub(crate) struct Said {
     track: [Message<Track>; 1],
     variation: Option<Message<Variation>>,
     utc: [Message<Utc>; 1],
+    satellites: Vec<Message<Satellite>>,
     airframe: Message<Airframe>,
     displays: [Message<Display>; 2],
     radios: [Message<Radio>; 4],
@@ -158,6 +160,7 @@ impl Units {
                 Message::measured(at, gps, 1, variation)
             }),
             utc: [Message::measured(at, gps, 1, Utc::of(utc.as_secs_f64()))],
+            satellites: satellites::say(at),
             airframe: Message::measured(at, UnitKind::Airframe, 1, airframe()),
             displays: [supply(1), supply(2)],
             radios: self.radios.say(at),
@@ -279,6 +282,7 @@ impl Said {
             track: &self.track,
             variation: self.variation,
             utc: &self.utc,
+            satellites: &self.satellites,
             airframe: Some(self.airframe),
             displays: &self.displays,
             radios: &self.radios,
