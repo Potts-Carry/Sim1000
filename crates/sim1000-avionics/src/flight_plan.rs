@@ -37,7 +37,7 @@ pub(crate) mod underway;
 
 use crate::approach_radio::ApproachEvent;
 use crate::dead_reckoning::DeadReckoning;
-pub use approach::Approach;
+pub use approach::{Approach, Glidepath, Lies};
 pub(crate) use direct::{Destination, How};
 
 pub use held::Held;

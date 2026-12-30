@@ -7,6 +7,7 @@ use avionics_base::time::Time;
 
 use super::Local;
 use crate::engine_strip::{Counted, EngineStrip};
+use crate::flight_plan::Glidepath;
 use crate::flight_plan::reckoned::Whereabouts;
 use crate::glideslope::{self, Glideslope};
 use crate::navigation_source::{Course, Deviation, Source};
@@ -30,6 +31,7 @@ pub(super) struct Moment<'a> {
     pub(super) ground: Whereabouts,
     pub(super) course: Course,
     glideslope: Option<Glideslope>,
+    glidepath: Option<Glidepath>,
     pub(super) ahead: Ahead,
     pub(super) wind: Option<Wind>,
 }
@@ -55,6 +57,10 @@ impl<'a> Moment<'a> {
             }
             Source::Radio(_) => Some(courses.shown(now, readings)),
         };
+        let glidepath = match courses.source() {
+            Source::Satellites => plan.glidepath(now, readings),
+            Source::Radio(_) => None,
+        };
         // Without a leg the pointer stands to the north, and nobody has selected that.
         let course = course.unwrap_or_else(|| Course {
             degrees: None,
@@ -72,6 +78,7 @@ impl<'a> Moment<'a> {
             position: told(readings.position, UnitKind::SatelliteReceiver, 1, now),
             ground,
             glideslope: glideslope::beside(&course, courses.signal(now, readings), nose),
+            glidepath,
             course,
             ahead: status.ahead.measured().unwrap_or_default(),
             wind: flown.wind(),
@@ -95,8 +102,14 @@ impl<'a> Moment<'a> {
         })
     }
 
-    /// How far the glideslope, or without one the way down of the plan, lies above the aircraft.
+    /// How far the glideslope or the path of an approach by satellite, or without them the way down of the plan, lies
+    /// above the aircraft.
     pub(super) fn above(&self) -> Option<f64> {
+        match self.glidepath {
+            Some(Glidepath::Guides(lies)) => return Some(lies.above.clamp(-1.0, 1.0)),
+            Some(Glidepath::Missing) => return None,
+            Some(Glidepath::Preview(_)) | None => {}
+        }
         Some(match self.glideslope {
             Some(Glideslope::Above(dots)) => dots,
             Some(Glideslope::AtStop { above }) => at_stop(above),

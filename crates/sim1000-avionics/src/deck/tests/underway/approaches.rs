@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The final course of an approach that satellites guide, with its name and its scale.
 
+mod glidepath;
 mod joined;
 mod low;
 
@@ -45,6 +46,8 @@ struct Points(
     Result<Option<PathPoint>, NavDbError>,
     Result<LatLon, NavDbError>,
     Cell<usize>,
+    /// How high above the sea the threshold is, feet.
+    f64,
 );
 
 impl NavDb for Points {
@@ -68,7 +71,7 @@ impl NavDb for Points {
                 ident,
                 threshold,
                 course_deg,
-                elevation_ft: 0.0,
+                elevation_ft: self.3,
                 displaced_ft: 0.0,
                 traffic: None,
             }
@@ -160,6 +163,7 @@ impl Approaching {
                 Ok(Some(path_to(threshold_nm))),
                 Ok(threshold),
                 Cell::default(),
+                0.0,
             ),
         };
         let second = legs[1].point.as_ref().unwrap();
