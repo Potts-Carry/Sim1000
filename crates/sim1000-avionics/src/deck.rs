@@ -208,10 +208,16 @@ impl Deck {
     }
 
     /// Gives it what the crew has set on the pages for that, in place of its own. What says that the altimeter shows
-    /// heights above a field stays its own, because its altimeter setting does.
+    /// heights above a field stays its own, because its altimeter setting does, and so does the light of the displays.
     pub const fn take_setup(&mut self, setup: Setup) {
-        let qfe = self.counted.setup.qfe;
-        self.counted.setup = Setup { qfe, ..setup };
+        let Setup {
+            qfe, backlights, ..
+        } = self.counted.setup;
+        self.counted.setup = Setup {
+            qfe,
+            backlights,
+            ..setup
+        };
     }
 
     /// What the crew has set on the pages for that. A host keeps it from one flight to the next.
@@ -289,7 +295,7 @@ impl Deck {
             .next(multi_function, || Second::new(now));
         let [left_mode, right_mode] = mode;
         let mut displays = [
-            left.map(|unit| InStep::flight(unit, now, counted, left_mode)),
+            left.map(|unit| InStep::flight(unit, now, counted, (Display::Flight, left_mode))),
             right.map(|units| units.begin(now, counted, right_mode)),
         ];
         let given = Given {

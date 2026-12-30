@@ -6,8 +6,8 @@
 //! other one, and both when the crew presses the button for that. No crew has to do anything for the first two:
 //! 02177-03b#s1-3-reversionary-mode, 02765-04r3#s2-9.
 //!
-//! Not here yet: the brightness of the display that is left, which the crew sets there then; the place of the
-//! small map, which goes to the other side; and what the autopilot does when a display fails.
+//! Not here yet: the place of the small map, which goes to the other side; and what the autopilot does when a display
+//! fails.
 
 use core::time::Duration;
 

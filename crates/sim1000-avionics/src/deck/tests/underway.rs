@@ -6,6 +6,7 @@ mod approaches;
 mod arrival;
 mod at_once;
 mod autopilot_keys;
+mod backlight;
 mod checklists;
 mod compass;
 mod compensated;

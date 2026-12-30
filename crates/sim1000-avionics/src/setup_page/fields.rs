@@ -242,6 +242,8 @@ impl Field {
             near_airports,
             // The page with the waypoints of the crew has it.
             storage: _,
+            // The menu of the flight display has it.
+            backlights: _,
             qfe,
         } = setup;
         match self {
@@ -291,6 +293,8 @@ impl Field {
             near_airports,
             // The page with the waypoints of the crew has it.
             storage: _,
+            // The menu of the flight display has it.
+            backlights: _,
             qfe,
         } = *chosen;
         match self {

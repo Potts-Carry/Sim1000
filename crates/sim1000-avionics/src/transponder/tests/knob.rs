@@ -146,7 +146,12 @@ fn a_code_begun_with_one_is_not_completed_with_the_other() {
 #[test]
 fn a_window_that_is_opened_takes_the_knob_and_gives_it_back() {
     let former = ([4, 5, 2, 1], None);
-    for opens in [Act::FlightPlan, Act::DirectTo, Act::Softkey(ALERTS)] {
+    for opens in [
+        Act::FlightPlan,
+        Act::DirectTo,
+        Act::Menu,
+        Act::Softkey(ALERTS),
+    ] {
         let mut flight = Flight::for_a_code();
         flight.does(Act::SmallFms(1));
         flight.does(opens);
@@ -175,7 +180,12 @@ fn a_window_that_is_opened_takes_the_knob_and_gives_it_back() {
 /// [2: CNS-201 limit]
 #[test]
 fn a_code_goes_on_when_the_window_behind_it_is_closed() {
-    for key in [Act::FlightPlan, Act::DirectTo, Act::Softkey(ALERTS)] {
+    for key in [
+        Act::FlightPlan,
+        Act::DirectTo,
+        Act::Menu,
+        Act::Softkey(ALERTS),
+    ] {
         let mut flight = Flight::new();
         flight.does(key);
         flight.digits(&[]);

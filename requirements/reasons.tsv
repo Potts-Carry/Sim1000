@@ -155,6 +155,12 @@ SYS-452	the guide shows the first level with the instruments and says nothing of
 SYS-453	the text on the power-on has the one text and Table 1-1 the other, and neither says when which stands; what is not to be moved can only be an aircraft on the ground; the table names the two causes of the other annunciation without their messages (looked at 02177-03b and 02177-03a)
 SYS-454	the figure ends within the list, and the guide does not say what makes a unit active, and its list of messages calls some faults of a unit inoperative and others not; the maintenance manual of the series has a list with the units behind it, of which these are in this aircraft; no unit tells more than its values and its faults (looked at 02177-03b, 02177-03a and 00907-00b)
 SYS-455	the guide has the keys, the knob and the push that puts the cursor on the units, and says neither that a further push takes it away, nor what stands without a database, nor what becomes of the page when it is left (looked at 02177-03b and 02177-03a)
+SYS-460	the guide names the ways that are taken and nothing of the others
+SYS-461	the guide says that the knob enters it, and not how; a screen that nobody can read is one on which nobody can set it back
+SYS-462	the guide shows a percentage and does not say of what
+SYS-463	a simulator that dims the cockpit does it for the screens as well, and a figure of its own would be made up
+SYS-464	the menu stands where the windows do (looked at 02177-03b#fig-1-20), and there is one of them at a time
+SYS-465	the guide does not say it; a display that was turned down for the night would begin the next day dark
 WXR-301	the guide says that they cannot be shown together; that switching one on switches the other off is our reading
 EIS-008	the figure prints 0 and 3000; the ends of the bands were measured between them, and the handbook of the same aeroplane with single instruments has the same ones for sea level (it lets the green band go to 2600 at 5000 feet and to 2700 at 10,000, which the figure does not draw, and its section 7 names 1900 to 2400 instead)
 EIS-011	the figure prints 0, 10, 20 and F; the ends of the bands were measured at the spacing of the three numbers
