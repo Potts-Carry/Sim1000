@@ -27,9 +27,14 @@ fn it_in(navigation: &Navigation<LEGS>) -> Option<&PlanLeg> {
     })
 }
 
-/// The page of the stored plans with the cursor on one that has the waypoint A of the crew, and a point five miles
-/// before that if it `has_offset`.
-fn with_own(has_offset: bool) -> Flight {
+/// The page of the stored plans with the cursor on one that has the waypoint A of the crew behind ONE and TWO. A point
+/// `along` the way is measured from the leg at the place in it, so many miles behind that.
+fn with_own(along: Option<(usize, f64)>) -> Flight {
+    with_own_and(along, |_| ())
+}
+
+/// The same with a plan that is changed once more before it is stored.
+fn with_own_and(along: Option<(usize, f64)>, change: impl FnOnce(&mut FlightPlan)) -> Flight {
     let mut flight = Flight::new(&[]);
     let points = flight.own_points();
     assert!(points.make(named("A"), HERE));
@@ -39,13 +44,14 @@ fn with_own(has_offset: bool) -> Flight {
         point,
         before: None,
     });
-    if has_offset {
-        let of = it_in(own.navigation()).unwrap().id();
-        own.command(&PlanCommand::InsertAlong { of, nm: -5.0 });
+    if let Some((place, nm)) = along {
+        let of = own.navigation().plan().legs().get(place).unwrap().id();
+        own.command(&PlanCommand::InsertAlong { of, nm });
         let legs = own.navigation().plan().legs();
         let is_along = |leg: &PlanLeg| matches!(leg.source(), LegSource::Along(_));
         assert!(legs.iter().any(is_along));
     }
+    change(&mut own);
     flight.stored.keep(&own).unwrap();
     flight.open_catalogue();
     flight.set_up(&[Act::PushFms]);
@@ -71,7 +77,7 @@ impl Flight {
 /// [2: FPL-248]
 #[test]
 fn a_stored_plan_leads_to_where_the_waypoint_is_now() {
-    let mut flight = with_own(false);
+    let mut flight = with_own(None);
     let on_the_shelf = flight.stored.on_the_shelf(0);
     flight.set_up(&[ACTIVATE, Act::Enter]);
     assert_eq!(flight.flown_place(), Some(HERE));
@@ -93,7 +99,7 @@ fn a_stored_plan_without_its_waypoint_is_opened_and_not_flown() {
     let renamed = |points: &mut UserPoints| points.rename(named("A"), named("B")).unwrap();
     let deleted = |points: &mut UserPoints| points.delete(named("A"));
     for goes in [renamed as fn(&mut UserPoints), deleted] {
-        let mut flight = with_own(false);
+        let mut flight = with_own(None);
         goes(flight.own_points());
         for flies in [ACTIVATE, Act::Softkey(6)] {
             flight.set_up(&[flies, Act::Enter]);
@@ -108,16 +114,48 @@ fn a_stored_plan_without_its_waypoint_is_opened_and_not_flown() {
     }
 }
 
-/// Such a point does not move with the waypoint.
+/// Such a point does not move with the waypoint, whichever end of the way it is measured from.
 ///
 /// [2: FPL-248 limit]
 #[test]
-fn a_point_measured_from_a_waypoint_that_was_moved_keeps_the_plan_from_being_flown() {
-    let mut flight = with_own(true);
+fn a_point_on_the_way_to_a_waypoint_that_was_moved_keeps_the_plan_from_being_flown() {
+    for along in [(3, -5.0), (2, 5.0), (3, 5.0), (4, -5.0)] {
+        let mut flight = with_own(Some(along));
+        flight.set_up(&[ACTIVATE, Act::Enter]);
+        assert_eq!(flight.flown_place(), Some(HERE));
+        move_it(flight.own_points());
+        flight.set_up(&[ACTIVATE, Act::Enter]);
+        let fault = flight.catalogue().fault;
+        assert_eq!(fault, Some(StoredFault::NoWaypoint), "{along:?}");
+        assert_eq!(flight.flown_place(), Some(HERE));
+    }
+}
+
+/// A point elsewhere does not lie on the way that has moved.
+///
+/// [2: FPL-248 normal]
+#[test]
+fn a_point_that_is_not_beside_the_waypoint_does_not_keep_the_plan_from_being_flown() {
+    let mut flight = with_own(Some((1, 5.0)));
+    move_it(flight.own_points());
     flight.set_up(&[ACTIVATE, Act::Enter]);
-    assert_eq!(flight.flown_place(), Some(HERE));
+    assert_eq!(flight.catalogue().fault, None);
+    assert_eq!(flight.flown_place(), Some(THERE));
+}
+
+/// It is measured from the waypoint also where another one comes between the two.
+///
+/// [2: FPL-248 limit]
+#[test]
+fn a_point_measured_from_the_moved_waypoint_counts_wherever_it_is_in_the_plan() {
+    let mut flight = with_own_and(Some((3, 5.0)), |plan| {
+        let before = Some(plan.navigation().plan().legs()[4].id());
+        let point = fix("BETWEEN", 2.1);
+        plan.command(&PlanCommand::Insert { point, before });
+        let legs = plan.navigation().plan().legs();
+        assert!(matches!(legs[5].source(), LegSource::Along(_)));
+    });
     move_it(flight.own_points());
     flight.set_up(&[ACTIVATE, Act::Enter]);
     assert_eq!(flight.catalogue().fault, Some(StoredFault::NoWaypoint));
-    assert_eq!(flight.flown_place(), Some(HERE));
 }
