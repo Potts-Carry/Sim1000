@@ -161,7 +161,7 @@ impl<'a> InStep<'a> {
         let Given { now, readings, .. } = given;
         // After the hands of both displays.
         let lights = &counted.setup.backlights;
-        let intensity = lights.of(self.which, Lit::Screen).intensity();
+        let intensity = lights.intensity(self.which, Lit::Screen);
         match self.unit {
             Unit::Flight(unit, step) => {
                 let went = unit.finish_step(now, readings, counted, step);

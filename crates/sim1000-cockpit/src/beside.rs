@@ -369,6 +369,8 @@ impl<O: Observation> Beside<O> {
                 stored: self.stored.as_deref_mut(),
                 checklists: self.checklists.as_deref(),
                 has_card: self.has_card,
+                // Beside another simulator nobody tells how far the dimmer is turned up.
+                dimmer: None,
                 layers: Some(&mut self.layers),
             };
             let database = self.database.get();

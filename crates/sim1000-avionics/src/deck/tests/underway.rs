@@ -90,6 +90,8 @@ struct Flight {
     checklists: Option<Box<Checklists>>,
     /// Whether the host has a card for the data of the flight.
     has_card: bool,
+    /// How far the dimmer of the avionics is turned up, if anybody tells of it.
+    dimmer: Option<f32>,
     layers: Box<Layers>,
 }
 
@@ -109,6 +111,7 @@ impl Flight {
             stored: memory(),
             checklists: None,
             has_card: false,
+            dimmer: None,
             layers: Box::default(),
         }
     }
@@ -141,6 +144,7 @@ impl Flight {
         let lent = Lent {
             checklists: self.checklists.as_deref(),
             has_card: self.has_card,
+            dimmer: self.dimmer,
             ..lent(&mut self.stored, &mut self.layers)
         };
         self.says.hand(self.at, now, |readings| {

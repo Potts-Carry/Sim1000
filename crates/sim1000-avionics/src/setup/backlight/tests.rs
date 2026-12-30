@@ -55,7 +55,40 @@ fn each_thing_is_dimmed_by_itself_and_at_first_not_at_all() {
             let as_it_is = if is_it { half } else { Backlight::Automatic };
             assert_eq!(all.of(other, part), as_it_is);
         }
-        assert_eq!(half.intensity(), Intensity(5_000));
+        assert_eq!(all.intensity(display, lit), Intensity(5_000));
+        all.set(display, lit, Backlight::Automatic);
+        assert_eq!(all.intensity(display, lit), Intensity::FULL);
     }
-    assert_eq!(Backlight::Automatic.intensity(), Intensity::FULL);
+}
+
+/// [2: SYS-478 limit] [2: SYS-463]
+#[test]
+fn what_goes_by_a_dimmer_has_its_share_and_all_of_it_where_that_is_off() {
+    for (turned_up, percent) in [
+        (None, "100.00%"),
+        (Some(f32::NAN), "100.00%"),
+        (Some(-0.5), "100.00%"),
+        (Some(0.0), "100.00%"),
+        (Some(0.099), "100.00%"),
+        (Some(0.1), "10.00%"),
+        (Some(0.421_9), "42.19%"),
+        (Some(1.0), "100.00%"),
+        (Some(1.2), "100.00%"),
+    ] {
+        let mut all = Backlights::default();
+        all.set(
+            Display::Flight,
+            Lit::Keys,
+            Backlight::Manual(Intensity(5_000)),
+        );
+        all.go_by(turned_up);
+        let words = |display, lit| all.intensity(display, lit).to_string();
+        assert_eq!(
+            words(Display::Flight, Lit::Screen),
+            percent,
+            "{turned_up:?}"
+        );
+        assert_eq!(words(Display::MultiFunction, Lit::Keys), percent);
+        assert_eq!(words(Display::Flight, Lit::Keys), "50.00%");
+    }
 }

@@ -56,7 +56,7 @@ fn one(canvas: &mut Canvas<'_>, y: f32, line: &Line) {
         Backlight::Manual(_) => "Manual",
     };
     word(canvas, [CHOICE, y], LARGE, choice, on(Field::Choice));
-    let figures = line.set.intensity().to_string();
+    let figures = line.intensity.to_string();
     let half = canvas.width(LARGE, &figures) / 2.0;
     let style = LARGE.coloured(WHITE);
     let at = [INTENSITY - half, y];

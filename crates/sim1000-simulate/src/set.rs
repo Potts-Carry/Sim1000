@@ -7,9 +7,11 @@ use std::fmt;
 use std::rc::Rc;
 use std::time::Duration;
 
+use avionics_base::readings::Volts;
 use avionics_base::step::{EventNumber, Events, HandedOver, Happening, Of};
 use avionics_base::time::Time;
-use avionics_simulate::{Hands, MarkerSensitivity, Sensed, Sensors};
+use avionics_simulate::{ElectricSignals, Hands, MarkerSensitivity, Sensed, Sensors};
+use avionics_systems::light::by_dimmer;
 use sim_avionics_bay::{LampLight, Signal};
 use sim1000_avionics::audio_panel::{self, Seat, lamps};
 use sim1000_avionics::checklists::Checklists;
@@ -80,6 +82,9 @@ const fn is_release(act: Act) -> bool {
     )
 }
 
+/// The voltage behind the dimmer of the avionics when that is turned up all the way: this aircraft has 28 volts.
+const FULL: Volts = Volts(28.0);
+
 /// A set of these avionics that has power. A copy goes on from the same moment.
 pub struct Set {
     /// It is large, and a set is handed about.
@@ -91,6 +96,10 @@ pub struct Set {
     sensors: Sensors,
     /// How the keys and knobs in the cockpit stood at the last step.
     controls: Hands,
+    /// Where the aircraft tells of its electric system, if it does.
+    electrics: ElectricSignals,
+    /// How far the dimmer of the avionics is turned up.
+    dimmer: Option<f32>,
     /// What the crew has done since the last step.
     hands: Vec<Hand>,
     /// How the lamps of the audio panel are lit after the last step.
@@ -199,6 +208,8 @@ impl Clone for Set {
             layers: self.layers.clone(),
             sensors: self.sensors.clone(),
             controls: self.controls.clone(),
+            electrics: self.electrics.clone(),
+            dimmer: self.dimmer,
             hands: self.hands.clone(),
             lights: self.lights,
             now: self.now,
@@ -217,6 +228,8 @@ impl Set {
             layers: Box::default(),
             sensors,
             controls: Hands::new(&[], &[]),
+            electrics: ElectricSignals::new(&[]),
+            dimmer: None,
             hands: Vec::new(),
             lights: [LampLight::default(); lamps::COUNT],
             now: Time::START,
@@ -245,6 +258,7 @@ impl Set {
     /// The same set with its keys and knobs in a cockpit that tells of them among the signals `told`.
     pub(crate) fn with_controls(mut self, told: &[Signal]) -> Self {
         self.controls = Hands::new(&controls::fitted(), told);
+        self.electrics = ElectricSignals::new(told);
         let missing = self.controls.untold().len();
         if missing > 0 {
             warn!(
@@ -273,8 +287,10 @@ impl Set {
     }
 
     /// Takes the hands on the keys and knobs from how these stand at the next step, by the `values` of the
-    /// signals.
+    /// signals, and how far the dimmer of the avionics is turned up.
     pub(crate) fn take_hands(&mut self, values: &[Option<f64>]) {
+        let line = self.electrics.read(values).radio_lights;
+        self.dimmer = line.map(|line| by_dimmer(line, FULL));
         let moved = self.controls.since_last(values);
         for hand in moved.iter().filter_map(sim1000_cockpit::hand) {
             self.push_hand(hand);
@@ -327,6 +343,7 @@ impl Set {
                 checklists: self.shared.kept.checklists.as_deref(),
                 // Nobody here writes the data of the flight down.
                 has_card: false,
+                dimmer: self.dimmer,
                 layers: Some(&mut self.layers),
             };
             let database = self.shared.kept.database.get();

@@ -186,6 +186,7 @@ impl Deck {
         let (tick, readings) = self.begin(now, handed)?;
         let last = self.last.replace(now).unwrap_or(now);
         self.counted.can_store = lent.stored.is_some();
+        self.counted.setup.backlights.go_by(lent.dimmer);
         self.counted.count(last, now, readings);
         let works = Display::ALL.map(|which| reach::works(readings, which.number(), now));
         let hears = reach::is_heard(readings, Display::MultiFunction.number(), now);

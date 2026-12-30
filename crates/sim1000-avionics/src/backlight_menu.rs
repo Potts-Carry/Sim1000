@@ -42,6 +42,8 @@ pub struct Line {
     pub lit: Lit,
     /// How that is dimmed.
     pub set: Backlight,
+    /// How light it is.
+    pub intensity: Intensity,
     /// What of it is highlighted, if the highlight is here.
     pub highlight: Option<Field>,
 }
@@ -151,7 +153,7 @@ impl Work {
         let lit = self.lit(display);
         let to = match clicks {
             0 => return,
-            1.. => Backlight::Manual(all.of(display, lit).intensity()),
+            1.. => Backlight::Manual(all.intensity(display, lit)),
             _ => Backlight::Automatic,
         };
         all.set(display, lit, to);
@@ -160,7 +162,7 @@ impl Work {
     /// Makes it so many percent lighter.
     fn brighten(&self, display: Display, percent: i32, all: &mut Backlights) {
         let lit = self.lit(display);
-        let to: Intensity = all.of(display, lit).intensity().turned(percent);
+        let to: Intensity = all.intensity(display, lit).turned(percent);
         all.set(display, lit, Backlight::Manual(to));
     }
 
@@ -173,6 +175,7 @@ impl Work {
                 display,
                 lit,
                 set: all.of(display, lit),
+                intensity: all.intensity(display, lit),
                 highlight: (display == at).then_some(field),
             }
         });

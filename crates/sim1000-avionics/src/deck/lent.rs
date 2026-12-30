@@ -17,6 +17,8 @@ pub struct Lent<'a> {
     pub checklists: Option<&'a Checklists>,
     /// There is a card, and what [`Deck::log`](super::Deck::log) gives is written to it.
     pub has_card: bool,
+    /// How far the dimmer of the avionics is turned up: the share of the most that it can be. None: nobody tells of one.
+    pub dimmer: Option<f32>,
     /// What lies on the maps. It follows from the deck and the database and is drawn anew when they are others, but
     /// not all of it in one step: a deck that goes on gets the same again. None: the maps are empty.
     pub layers: Option<&'a mut Layers>,
@@ -29,6 +31,7 @@ impl Lent<'_> {
             stored: self.stored.as_deref_mut(),
             checklists: self.checklists,
             has_card: self.has_card,
+            dimmer: self.dimmer,
             layers: self.layers.as_deref_mut(),
         }
     }

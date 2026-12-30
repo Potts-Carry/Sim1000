@@ -194,6 +194,29 @@ fn a_copy_of_the_set_takes_its_controls_along() {
     assert_eq!(shown(back).selected_heading, Some(358));
 }
 
+/// The screens go by the dimmer behind which the lights of the radios are, also in a copy of the set, and in an aircraft
+/// that tells of none they are as light as they can be.
+///
+/// [2: SYS-377]
+#[test]
+fn the_dimmer_of_the_aircraft_dims_the_screens() {
+    let lines = ["radio", "panel"].map(|of| format!("elec.lighting.{of}.voltage"));
+    let lines = lines.map(|name| Signal::quantity(&name, "V"));
+    let controls = told();
+    let light = |set: &Set| shown(set).settings.intensity.light();
+    for (told_lines, wants) in [(&lines[..], 0.5), (&lines[1..], 1.0), (&[], 1.0)] {
+        let told: Vec<_> = controls.iter().chain(told_lines).cloned().collect();
+        let mut set = Set::switched_on(Rc::default()).with_controls(&told);
+        let mut values = vec![Some(0.0); controls.len()];
+        values.extend([14.0, 7.0].map(Some).into_iter().skip(2 - told_lines.len()));
+        step_with_signals(&mut set, 20, &values);
+        assert_eq!(light(&set), wants);
+        let copy = set.copy();
+        let copy: &dyn std::any::Any = copy.as_ref();
+        assert_eq!(light(copy.downcast_ref().unwrap()), wants);
+    }
+}
+
 /// The maker hands the signals on to the set.
 #[test]
 fn a_set_that_the_maker_switches_on_reads_the_cockpit() {

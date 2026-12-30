@@ -171,6 +171,31 @@ fn what_is_set_outlives_the_power_and_a_new_flight() {
     flight.deck.take_setup(Setup::default());
     flight.step();
     assert_eq!(flight.lights(), [Some(70.0), Some(100.0)]);
-    let set = flight.deck.setup().backlights.of(RIGHT, Lit::Screen);
-    assert_eq!(set.intensity(), Intensity::FULL);
+    let set = &flight.deck.setup().backlights;
+    assert_eq!(set.intensity(RIGHT, Lit::Screen), Intensity::FULL);
+}
+
+/// [2: SYS-377] [2: SYS-461]
+#[test]
+fn a_screen_goes_by_the_dimmer_until_the_crew_dims_it() {
+    let mut flight = level();
+    let dimmed = |flight: &mut Flight, to| {
+        flight.dimmer = to;
+        flight.step();
+        flight.lights()
+    };
+    assert_eq!(dimmed(&mut flight, Some(0.4)), [Some(40.0); 2]);
+    assert_eq!(dimmed(&mut flight, Some(0.55)), [Some(55.0); 2]);
+    // By hand it begins with the light that it has.
+    flight.work(&SCREEN_BY_HAND);
+    let [line, _] = flight.light_menu(LEFT).unwrap().lines;
+    assert_eq!(line.intensity.light(), 0.25);
+    assert_eq!(flight.lights(), [Some(25.0), Some(55.0)]);
+    assert_eq!(dimmed(&mut flight, Some(0.8)), [Some(25.0), Some(80.0)]);
+    assert_eq!(dimmed(&mut flight, None), [Some(25.0), Some(100.0)]);
+    flight.dimmer = Some(0.7);
+    flight.work(&[Act::Enter, Act::SmallFms(-1)]);
+    assert_eq!(flight.lights(), [Some(70.0); 2]);
+    let [line, _] = flight.light_menu(LEFT).unwrap().lines;
+    assert_eq!(line.intensity.light(), 0.7);
 }

@@ -141,7 +141,7 @@ fn the_keys_are_dimmed_apart_from_the_screen() {
     let to_keys = [Act::LargeFms(1), Act::SmallFms(1), Act::LargeFms(1)];
     let set = Tried::open().after(&to_keys).after(&BY_HAND);
     let set = set.after(&[Act::LargeFms(-5)]);
-    let at = |lit| set.all.of(RIGHT, lit).intensity().to_string();
+    let at = |lit| set.all.intensity(RIGHT, lit).to_string();
     assert_eq!([at(Lit::Keys), at(Lit::Screen)], ["50.00%", "100.00%"]);
     assert_eq!(set.all.of(LEFT, Lit::Keys), Backlight::Automatic);
 }

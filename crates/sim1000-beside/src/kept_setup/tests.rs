@@ -240,8 +240,8 @@ fn the_light_of_the_displays_is_not_kept() {
     deck.step(Time::START.after(STEP), handed, &hands, &EmptyNavDb)
         .unwrap();
     let light = |setup: &Setup| {
-        let screen = setup.backlights.of(Display::Flight, Lit::Screen);
-        screen.intensity().light()
+        let screen = setup.backlights.intensity(Display::Flight, Lit::Screen);
+        screen.light()
     };
     assert_eq!(light(deck.setup()), 0.1);
     let folder = Folder::new("setup-light");

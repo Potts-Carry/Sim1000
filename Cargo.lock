@@ -2853,6 +2853,7 @@ dependencies = [
  "avionics-base",
  "avionics-screens",
  "avionics-simulate",
+ "avionics-systems",
  "cockpit-link",
  "glam",
  "pollster",

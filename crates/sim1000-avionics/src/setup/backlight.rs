@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 //! How light the two displays and their keys are.
 //!
-//! The controls of the dimmer beside the displays are not among what a host tells, so what goes by them is as light
-//! as it can be. A host that lights the keys of a bezel has here how much. Basis of both: assumed, requirement SYS-463.
+//! What the crew does not dim itself goes by the dimmer of the avionics on the panel. While no host tells of that it is
+//! as light as it can be. A host that lights the keys of a bezel has here how much. Basis: assumed, requirement SYS-463.
 
 use core::fmt;
 
@@ -11,6 +11,8 @@ use crate::softkeys::Display;
 
 /// One percent in the unit of [`Intensity`].
 const PERCENT: i32 = 100;
+/// A dimmer that is not turned up as far as this share is turned off. Basis: assumed, requirement SYS-478.
+const OFF: f32 = 0.1;
 
 /// A share of the most light that a thing can give, in hundredths of a percent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -21,6 +23,17 @@ impl Intensity {
     pub const FULL: Self = Self(10_000);
     /// The least that the crew can set. A screen that it could not read is one that it could not set back either.
     pub const LEAST: Self = Self(500);
+
+    /// That of what follows a dimmer, which is turned up to this share.
+    ///
+    /// By day it is turned off and the screens are not: a unit goes by the light that falls on it then, which is bright.
+    fn by_dimmer(turned_up: Option<f32>) -> Self {
+        let share = turned_up.filter(|share| *share >= OFF);
+        share.map_or(Self::FULL, |share| {
+            let of_all = libm::roundf(share.min(1.0) * f32::from(Self::FULL.0)) as u16;
+            Self(of_all).clamp(Self::LEAST, Self::FULL)
+        })
+    }
 
     /// So many percent more, or less where that is negative.
     pub(crate) fn turned(self, percent: i32) -> Self {
@@ -58,17 +71,6 @@ pub enum Backlight {
     Manual(Intensity),
 }
 
-impl Backlight {
-    /// How light it is.
-    #[must_use]
-    pub const fn intensity(self) -> Intensity {
-        match self {
-            Self::Automatic => Intensity::FULL,
-            Self::Manual(set) => set,
-        }
-    }
-}
-
 /// What of a display is lit from behind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Lit {
@@ -91,9 +93,25 @@ struct OfDisplay {
 pub struct Backlights {
     flight: OfDisplay,
     multi_function: OfDisplay,
+    /// How light all that is that goes by the dimmer.
+    automatic: Intensity,
 }
 
 impl Backlights {
+    /// How light this of the `display` is.
+    #[must_use]
+    pub const fn intensity(&self, display: Display, lit: Lit) -> Intensity {
+        match self.of(display, lit) {
+            Backlight::Automatic => self.automatic,
+            Backlight::Manual(set) => set,
+        }
+    }
+
+    /// Takes over how far the dimmer is turned up now. None: nobody tells of one.
+    pub(crate) fn go_by(&mut self, turned_up: Option<f32>) {
+        self.automatic = Intensity::by_dimmer(turned_up);
+    }
+
     /// By what this of the `display` is dimmed.
     #[must_use]
     pub const fn of(&self, display: Display, lit: Lit) -> Backlight {
