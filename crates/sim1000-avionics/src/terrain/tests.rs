@@ -273,6 +273,64 @@ fn deck_uses_gps_altitude_wires_ter_softkey_and_terrain_page() {
     assert_eq!((ter_key.label, ter_key.choice), (TER_KEY, Some("REL")));
 }
 
+/// [2: MAP-120]
+#[test]
+fn mfd_map_opt_ter_cycles_overlay_modes() {
+    let mut deck = Deck::default();
+    let mut layers = Layers::NONE;
+    let db = RidgeDb(2_500.0);
+    let mut now = Time::START.after(STEP);
+
+    // Well above the ridge so no active alert keeps the terrain badge attached when overlay is Off.
+    step_deck(&mut deck, now, &[], &db, &mut layers, 10_000.0);
+
+    // Open Map Opt (slot 3) on MFD Map - Navigation Map.
+    now = now.after(STEP);
+    step_deck(
+        &mut deck,
+        now,
+        &[Hand {
+            on: Display::MultiFunction,
+            act: Act::Softkey(3),
+        }],
+        &db,
+        &mut layers,
+        10_000.0,
+    );
+    let mfd = deck.multi_function_display().unwrap().unit.shown();
+    assert_eq!(mfd.page, "Navigation Map");
+    let ter = mfd.softkeys[3].unwrap();
+    assert_eq!((ter.label, ter.choice), (TER_KEY, Some("Off")));
+    assert!(mfd.map.unwrap().terrain.is_none());
+
+    // Press TER (slot 4): Off -> Topo -> REL -> Off.
+    for (expected_label, expected_mode) in [
+        ("Topo", Some(TerrainOverlayMode::Topo)),
+        ("REL", Some(TerrainOverlayMode::Relative)),
+        ("Off", None),
+    ] {
+        now = now.after(STEP);
+        step_deck(
+            &mut deck,
+            now,
+            &[Hand {
+                on: Display::MultiFunction,
+                act: Act::Softkey(4),
+            }],
+            &db,
+            &mut layers,
+            10_000.0,
+        );
+        let mfd = deck.multi_function_display().unwrap().unit.shown();
+        let ter = mfd.softkeys[3].unwrap();
+        assert_eq!((ter.label, ter.choice), (TER_KEY, Some(expected_label)));
+        assert_eq!(
+            mfd.map.unwrap().terrain.map(|badge| badge.overlay),
+            expected_mode
+        );
+    }
+}
+
 #[test]
 fn power_loss_clears_terrain_state() {
     let mut counted = Counted::default();

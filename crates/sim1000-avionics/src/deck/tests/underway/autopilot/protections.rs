@@ -89,6 +89,8 @@ fn the_crew_turns_the_force_off_and_on() {
             assert_eq!(aboard.autopilot().protection.is_on, is_on);
             // The alert changes on the very same step as the switch.
             assert_eq!(aboard.alert(ProtectionOff), alert);
+            assert_eq!(aboard.crew.flight.deck.sounds().chime, None);
+            assert_eq!(aboard.crew.flight.deck.sounds().says, None);
         }
         assert_eq!(aboard.pushes(), is_on);
         assert_eq!(aboard.alert(ProtectionOff), alert);

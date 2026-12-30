@@ -255,6 +255,11 @@ impl Adf {
         }
     }
 
+    /// Clears the standby frequency to `0000.0` (CNS-105).
+    pub(crate) const fn clear_standby(&mut self) {
+        self.standby_khz = 0;
+    }
+
     /// Transfers active and standby frequencies and asks the receiver for the new active channel.
     pub(crate) const fn swap(&mut self) {
         let next = self.standby_khz;

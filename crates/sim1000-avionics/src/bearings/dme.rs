@@ -261,7 +261,7 @@ impl Work {
                     self.close();
                 }
             }
-            Act::Clear => self.work_clear(),
+            Act::Clear => self.work_clear(adf),
             Act::LargeFms(clicks) if clicks != 0 && self.cursor_on => {
                 if let Some(pos) = self.edit_digit {
                     let last = DIGITS.saturating_sub(1);
@@ -279,12 +279,18 @@ impl Work {
         }
     }
 
-    fn work_clear(&mut self) {
+    fn work_clear(&mut self, adf: &mut Adf) {
         if self.list.is_some() {
             self.list = None;
         } else if self.edit_digit.is_some() {
             self.edit_digit = None;
             self.draft_khz = None;
+        } else if self.cursor_on
+            && adf.is_installed()
+            && self.focus == TuningField::Standby
+            && adf.standby_khz() != 0
+        {
+            adf.clear_standby();
         } else {
             self.close();
         }

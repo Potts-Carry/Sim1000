@@ -213,7 +213,7 @@ fn across(seen: &[Seen], colour: Rgba8) -> Vec<f32> {
     thin.map(|area| area[0][1] + 0.5).collect()
 }
 
-/// [2: ANN-024] [2: ANN-027]
+/// [2: ANN-018, ANN-024, ANN-027]
 #[test]
 fn the_lines_have_the_colours_of_their_levels_and_the_places_of_the_figure() {
     let levels = [
@@ -243,6 +243,7 @@ fn the_lines_have_the_colours_of_their_levels_and_the_places_of_the_figure() {
     assert!(up[1][1] < up[0][1] && down[1][1] > down[0][1]);
 }
 
+/// [2: ANN-017]
 #[test]
 fn a_new_advisory_stands_black_on_white_and_nothing_else_does() {
     for (level, ground) in [
