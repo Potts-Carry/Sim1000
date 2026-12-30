@@ -407,9 +407,8 @@ impl Route {
         way.behind(row.as_ref())
     }
 
-    /// Draws these `legs`, which nobody flies.
+    /// Draws these `legs`, which nobody flies, where nothing is drawn yet.
     pub(super) fn view(&mut self, legs: &[PlanLeg], pace: &Pace, shows_missed: bool) {
-        self.clear();
         let mut before = legs
             .first()
             .and_then(|leg| Before::behind(leg, legs.get(1)));

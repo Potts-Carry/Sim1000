@@ -130,7 +130,9 @@ fn a_procedure_that_cannot_be_read_is_not_drawn() {
         assert!(!crew.previewed().is_empty());
         let list = crew.loading().list;
         world.0.fails.set(fails);
-        crew.flight.layers.preview = crate::map::Preview::NONE;
+        // It is to be drawn anew, and what is there is another way.
+        let missed = &mut crew.flight.deck.counted.setup.map.missed_approach;
+        *missed = !*missed;
         crew.work(&[]);
         assert_eq!(crew.previewed(), Vec::<String>::new());
         let Subject::Waypoint(mark) = crew.map().subject else {

@@ -168,6 +168,13 @@ fn a_waypoint_stays_on_the_map_when_the_aircraft_is_lost() {
     );
 }
 
+/// Whether these are the corners of a square two units wide.
+fn is_dot(corners: &[[f32; 2]]) -> bool {
+    [0, 1]
+        .iter()
+        .all(|axis| ((corners[0][*axis] - corners[2][*axis]).abs() - 2.0).abs() < 0.01)
+}
+
 /// A dashed line leads to the waypoint with the arrow. The aircraft stays in the middle.
 ///
 /// [2: MAP-276 limit]
@@ -187,6 +194,17 @@ fn a_dashed_line_leads_to_the_nearest_waypoint() {
         assert!((to[0] - from[0] - 5.0).abs() < 0.1 && is_level, "{dash:?}");
         assert!(from[0] > last && from[0] > 440.0 && to[0] < end + 6.0);
         last = to[0] + 2.0;
+    }
+    // A dot stands in the middle between one and the next.
+    let dots = areas(&seen, WHITE).into_iter();
+    let dots: Vec<_> = dots.filter(|dot| dot.len() == 4 && is_dot(dot)).collect();
+    for pair in dashes.windows(2) {
+        let between = [(pair[0][1][0] + pair[1][0][0]) / 2.0, 393.0];
+        let is_there = |dot: &&Vec<[f32; 2]>| {
+            let [x, y] = [0, 1].map(|axis| (dot[0][axis] + dot[2][axis]) / 2.0);
+            (x - between[0]).abs() < 0.1 && (y - between[1]).abs() < 1.0
+        };
+        assert_eq!(dots.iter().filter(is_there).count(), 1, "{between:?}");
     }
     let at = aircraft(&seen).unwrap();
     assert!((at[0] - 446.0).abs() < 1.0);
@@ -243,16 +261,22 @@ fn the_waypoint_in_the_middle_is_there_once() {
     let its = mark("KAAA", PointKind::Airport, there);
     // So far to the north that its name would stand where that of the airport does.
     let other = mark("NNN", PointKind::Vor, off(80.0, 10.0));
-    let layers = Layers {
-        route: Route::of([], [point("KAAA", there)]),
-        preview: Preview::NONE,
-        marks: Marks::of([its, other], []),
-    };
     let map = about(Room::BesideColumn, Subject::Waypoint(its));
-    let seen = shows(&map, &layers);
-    let count = |name: &str| {
-        let is_it = |one: &&Seen| matches!(&one.shape, Shape::Text(word, ..) if word == name);
-        seen.iter().filter(is_it).count()
-    };
-    assert_eq!((count("KAAA"), count("NNN")), (1, 0));
+    for planned in [None, Some(point("KAAA", there))] {
+        let with = |marks: &[Mark]| {
+            let layers = Layers {
+                route: Route::of([], planned),
+                preview: Preview::NONE,
+                marks: Marks::of(marks.iter().copied(), []),
+            };
+            shows(&map, &layers)
+        };
+        let seen = with(&[its, other]);
+        assert_eq!(seen, with(&[other]));
+        let count = |name: &str| {
+            let is_it = |one: &&Seen| matches!(&one.shape, Shape::Text(word, ..) if word == name);
+            seen.iter().filter(is_it).count()
+        };
+        assert_eq!((count("KAAA"), count("NNN")), (1, 0));
+    }
 }
