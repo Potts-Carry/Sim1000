@@ -3,8 +3,8 @@
 //! The pages on which the crew sets the system up: the cursor on them, what is chosen there, and the way
 //! back to what was set at first.
 //!
-//! Not here yet: the import and the export of a profile of the crew, the alerts of airspaces, the channels between
-//! those of 25 kHz, and the boxes of the second page but for that with the profiles.
+//! Not here yet: the import and the export of a profile of the crew, the alerts of airspaces, and the boxes of the
+//! second page for the protection of the autopilot and for the charts.
 
 use core::time::Duration;
 
@@ -20,12 +20,14 @@ use crate::unit::{told, variation};
 mod entry;
 mod fields;
 mod profiles;
+mod second;
 
 pub(crate) use entry::Shape;
 pub use entry::{Entry, Entry as NumberEntry};
 pub use fields::Field;
 pub use profiles::{Line, ProfileBox, ProfileList, ProfileNameEntry, ProfileWindow, Task};
 use profiles::{Window, listed, moved, place_of};
+pub use second::{AudioField, PageField};
 
 /// The option of the menu that does what the softkey for the defaults does.
 pub(crate) const RESTORE: &str = "Restore Page Defaults";
@@ -180,6 +182,13 @@ impl Work {
         }
     }
 
+    /// Whether the cursor is in the box with the channels, where no softkey has a label:
+    /// 02177-03b#s4-2-changing-com-frequency-channel-spacing.
+    pub(crate) fn is_at_the_channels(&self) -> bool {
+        self.cursor
+            .is_some_and(|(field, _)| field == Field::Channels)
+    }
+
     /// Whether the knob belongs to the page.
     pub(crate) const fn has_cursor(&self) -> bool {
         self.cursor.is_some() || self.restores.is_some()
@@ -284,8 +293,12 @@ impl Work {
     /// to it would show them for altitudes. They leave what is set on another page too, which is assumed.
     pub(crate) fn enter(&mut self, set: &mut Settings<'_>, ends: [Option<i16>; 2]) {
         if let Some(is_yes) = self.restores.take() {
-            if is_yes && set.part == Part::First {
-                *set.setup = set.setup.with_pages_of(&Setup::default());
+            if is_yes {
+                let first = Setup::default();
+                *set.setup = match set.part {
+                    Part::First => set.setup.with_first_page_of(&first),
+                    Part::Second => set.setup.with_second_page_of(&first),
+                };
                 self.stay(set);
             }
             return;

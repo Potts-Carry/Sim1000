@@ -27,7 +27,8 @@ const fn program(name: &'static str, arguments: &'static [&'static str]) -> Opti
 /// It goes on until it is ended, as a long chime does.
 const ENDLESS: Programs = Programs {
     plays: program("tail", &["-f"]),
-    speaks: None,
+    female: None,
+    male: None,
 };
 
 fn players(folder: &Folder, programs: Programs) -> Players {
@@ -46,7 +47,8 @@ impl Speaker {
         let tones = file.with_extension("tones");
         let programs = Programs {
             plays: writes(file),
-            speaks: writes(file),
+            female: writes(file),
+            male: writes(file),
         };
         Self::with_blocking(Players::in_folder_blocking(programs, tones))
     }
@@ -129,8 +131,9 @@ fn the_thread_ends_the_chime_that_is_acknowledged() {
     ] {
         let mut players = players(&folder, ENDLESS);
         let (to, from) = sync_channel(WAITING);
-        to.try_send(WARNING).unwrap();
-        to.try_send(then).unwrap();
+        for sounds in [WARNING, then] {
+            to.try_send((sounds, Voice::Female)).unwrap();
+        }
         drop(to);
         players.go_on_blocking(&from);
         let sounds: Vec<_> = players.playing.iter().map(|(sound, _)| *sound).collect();
@@ -143,7 +146,8 @@ fn the_thread_ends_the_chime_that_is_acknowledged() {
 fn a_computer_without_a_program_is_silent() {
     let programs = Programs {
         plays: program("sim1000-no-such-program", &[]),
-        speaks: None,
+        female: None,
+        male: None,
     };
     let folder = Folder::new("sounds-silent");
     let mut players = players(&folder, programs);
@@ -158,17 +162,18 @@ fn a_computer_without_a_program_is_silent() {
     assert_eq!(players.missing.len(), 1);
 }
 
-/// The words of the deck reach the programs.
+/// The words of the deck reach the programs, each with the voice that the crew has chosen then.
 ///
-/// [2: ANN-355]
+/// [2: ANN-355] [2: SYS-352]
 #[cfg(unix)]
 #[test]
 fn the_thread_plays_what_the_deck_says() {
     let folder = Folder::new("sounds-thread");
-    let said = folder.file("said");
+    let [said, by_a_man] = ["said", "said-by-a-man"].map(|name| folder.file(name));
     let programs = Programs {
         plays: program("sh", &["-c", "cat \"$1\" > \"$1.played\"", "sh"]),
-        speaks: writes(&said),
+        female: writes(&said),
+        male: writes(&by_a_man),
     };
     let mut players = players(&folder, programs);
     let (to, from) = sync_channel(WAITING);
@@ -177,14 +182,21 @@ fn the_thread_plays_what_the_deck_says() {
         altitude_tone: true,
         says: Some(Saying::Minimums),
     };
-    to.try_send(says).unwrap();
+    to.try_send((says, Voice::Female)).unwrap();
+    let says = Sounds {
+        says: Some(Saying::VerticalTrack),
+        ..Sounds::default()
+    };
+    to.try_send((says, Voice::Male)).unwrap();
     drop(to);
     players.go_on_blocking(&from);
     // One that is over already may have left the list.
     for (sound, child) in &mut players.playing {
         assert!(child.wait().unwrap().success(), "{sound:?}");
     }
-    assert_eq!(std::fs::read(&said).unwrap(), b"Minimums, minimums\n");
+    let read = |file: &Path| std::fs::read_to_string(file).unwrap();
+    assert_eq!(read(&said), "Minimums, minimums\n");
+    assert_eq!(read(&by_a_man), "Vertical track\n");
     for name in ["altitude.wav", "caution.wav"] {
         let read = |name: &str| std::fs::read(players.folder.join(name)).unwrap();
         assert_eq!(read(&format!("{name}.played")), read(name));
@@ -204,10 +216,10 @@ fn only_news_goes_to_the_thread() {
     };
     let none = Sounds::default();
     for sounds in [none, WARNING, WARNING, once, once, WARNING, none, none] {
-        speaker.hear(sounds);
+        speaker.hear(sounds, Voice::Female);
     }
     drop(speaker);
-    let heard: Vec<_> = from.iter().collect();
+    let heard: Vec<_> = from.iter().map(|(sounds, _)| sounds).collect();
     assert_eq!(heard, [WARNING, once, once, WARNING, none]);
 }
 
@@ -221,17 +233,17 @@ fn a_chime_that_found_no_place_is_told_later() {
         altitude_tone: true,
         ..Sounds::default()
     };
-    speaker.hear(once);
-    speaker.hear(WARNING);
-    assert_eq!(from.try_recv(), Ok(once));
-    speaker.hear(WARNING);
-    assert_eq!(from.try_recv(), Ok(WARNING));
+    speaker.hear(once, Voice::Female);
+    speaker.hear(WARNING, Voice::Female);
+    assert_eq!(from.try_recv(), Ok((once, Voice::Female)));
+    speaker.hear(WARNING, Voice::Male);
+    assert_eq!(from.try_recv(), Ok((WARNING, Voice::Male)));
 }
 
 /// Without sounds it takes every word and does nothing.
 #[test]
 fn one_that_is_silent_hears_all_the_same() {
     let mut speaker = Speaker::default();
-    speaker.hear(WARNING);
+    speaker.hear(WARNING, Voice::Female);
     assert!(speaker.thread.is_none());
 }

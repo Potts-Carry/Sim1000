@@ -32,6 +32,9 @@ impl MultiFunctionUnit {
         counted: &mut Counted,
         checklists: Option<&Checklists>,
     ) -> Result<(), DeckError> {
+        if self.setup.is_at_the_channels() {
+            return Ok(());
+        }
         let now = given.now;
         self.levels.advance(now)?;
         let before = self.levels.open();

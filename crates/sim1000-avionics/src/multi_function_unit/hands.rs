@@ -15,6 +15,7 @@ use crate::load_frequency::{LoadWindow, Place};
 use crate::map::Detail;
 use crate::menu::Menu;
 use crate::plan_work::{ACTIVE_PLAN, PlanOption, Stops};
+use crate::setup::PageNavigation;
 use crate::setup_page::{Part, RESTORE, Settings};
 use crate::stored_plans::StoredPlans;
 use crate::unit::Act;
@@ -257,7 +258,7 @@ impl MultiFunctionUnit {
                     .large(clicks, &Around::of(given, counted), Stops::Altitudes);
                 Ok(())
             }
-            _ => self.turn(clicks, given.now, Self::go_to_group),
+            _ => self.turn(clicks, (given.now, counted.setup.pages), Self::go_to_group),
         }
     }
 
@@ -296,7 +297,7 @@ impl MultiFunctionUnit {
                 self.plan.small(clicks, &Around::of(given, counted));
                 Ok(())
             }
-            _ => self.turn(clicks, given.now, Self::go_to_page),
+            _ => self.turn(clicks, (given.now, counted.setup.pages), Self::go_to_page),
         }
     }
 
@@ -355,11 +356,11 @@ impl MultiFunctionUnit {
     }
 
     /// Turns the knob: in the menu when that is open, otherwise in the window of the page groups. The first
-    /// click opens the window and does nothing else.
+    /// click opens the window, and does nothing else unless the crew has set it so.
     fn turn(
         &mut self,
         clicks: i8,
-        now: Time,
+        (now, set): (Time, PageNavigation),
         go: impl FnOnce(&mut Self, i8, Time) -> Result<(), DeckError>,
     ) -> Result<(), DeckError> {
         if let Some(menu) = &mut self.shown.menu {
@@ -370,7 +371,7 @@ impl MultiFunctionUnit {
             return Ok(());
         }
         let opens = self.turned.replace(now).is_none();
-        let left = if opens {
+        let left = if opens && !set.changes_at_once {
             clicks.saturating_sub(clicks.signum())
         } else {
             clicks

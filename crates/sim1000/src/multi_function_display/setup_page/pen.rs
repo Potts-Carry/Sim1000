@@ -22,9 +22,11 @@ const HALVES: [[f32; 2]; 2] = [[8.3, 146.6], [156.3, 261.2]];
 /// From there to where the word of a switch begins; from the word to the feet of its arrows; how long an arrow is
 /// and half its height.
 const SWITCH: f32 = 20.4;
+/// From the end of the word of a switch behind its label to where another value ends.
+const BEHIND: f32 = 13.2;
 const ARROW: [f32; 3] = [5.7, 6.4, 4.8];
 /// An arrow to where a switch cannot be turned.
-const DARK: Rgba8 = Rgba8::rgb(78, 78, 78);
+pub(super) const DARK: Rgba8 = Rgba8::rgb(78, 78, 78);
 /// From the upper edge of a box to its first line, and from one line to the next.
 const FIRST: f32 = 23.4;
 const PITCH: f32 = 29.9;
@@ -159,31 +161,45 @@ impl<'a, 'b> Pen<'a, 'b> {
 
     /// Draws what is switched at the beginning of a line. The arrow to where it can be turned is green.
     pub(super) fn switch(&mut self, line: Line, is_on: bool, field: Field) {
-        self.either(
-            line,
-            if is_on { "On" } else { "Off" },
-            Some(field),
-            [is_on, !is_on],
-        );
+        let word = if is_on { "On" } else { "Off" };
+        let ends = line.left + SWITCH + self.canvas.width(VALUE, word);
+        self.either([ends, line.y], word, Some(field), [is_on, !is_on]);
     }
 
     /// Draws one that is off and cannot be turned.
     pub(super) fn no_switch(&mut self, line: Line) {
-        self.either(line, "Off", None, [false; 2]);
+        let ends = line.left + SWITCH + self.canvas.width(VALUE, "Off");
+        self.either([ends, line.y], "Off", None, [false; 2]);
     }
 
-    /// Draws the word of a switch, and its arrows with the ways to which it can be turned.
-    fn either(&mut self, line: Line, word: &str, field: Option<Field>, ways: [bool; 2]) {
+    /// Draws a line that ends with a switch.
+    pub(super) fn switch_behind(&mut self, line: Line, label: &str, (is_on, field): (bool, Field)) {
+        let word = if is_on { "On" } else { "Off" };
+        self.steps(line, label, (word, field, [is_on, !is_on]));
+    }
+
+    /// Draws a line that ends with what the knob changes step by step to the open `ways`.
+    pub(super) fn steps(
+        &mut self,
+        line: Line,
+        label: &str,
+        (word, field, ways): (&str, Field, [bool; 2]),
+    ) {
+        self.line(line, label, (&[], None));
+        self.either([line.end() - BEHIND, line.y], word, Some(field), ways);
+    }
+
+    /// Draws the word of a switch, which `ends` there, and its arrows with the ways to which it can be turned.
+    fn either(&mut self, [ends, y]: [f32; 2], word: &str, field: Option<Field>, ways: [bool; 2]) {
         let [from, long, half] = ARROW;
-        let begins = line.left + SWITCH;
-        let ends = begins + self.canvas.width(VALUE, word);
-        self.value([ends, line.y], &[(word, "")], field);
+        let begins = ends - self.canvas.width(VALUE, word);
+        self.value([ends, y], &[(word, "")], field);
         let [to_left, to_right] = ways;
         for (side, foot, is_way) in [(-1.0, begins - from, to_left), (1.0, ends + from, to_right)] {
             let points = [
-                pt(foot, line.y - half),
-                pt(foot + side * long, line.y),
-                pt(foot, line.y + half),
+                pt(foot, y - half),
+                pt(foot + side * long, y),
+                pt(foot, y + half),
             ];
             let colour = if is_way { GREEN } else { DARK };
             self.canvas.polygon(&points, colour);

@@ -264,7 +264,8 @@ fn go_on_blocking<S: Simulator, C: Camera>(
         if S::is_paused(simulation) {
             serving.beside().pause();
         }
-        cabin.speaker.hear(serving.beside().sounds());
+        let voice = serving.beside().setup().audio.voice;
+        cabin.speaker.hear(serving.beside().sounds(), voice);
         let beside = serving.beside();
         journal.note(Display::ALL.map(|which| beside.screen(which)));
         if pace.is_due(Instant::now(), serving.beside().has_acted()) {

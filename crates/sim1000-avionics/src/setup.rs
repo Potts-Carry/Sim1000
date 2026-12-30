@@ -6,14 +6,17 @@
 //! to the next one, or write it down for the next flight. That it outlives a loss of power is assumed: the guide
 //! says only that it can be saved under the name of a crew.
 //!
-//! Not here yet: the grids among the formats of a position, and everything on the second page.
+//! Not here yet: the grids among the formats of a position, the protection of the autopilot, and the charts.
 
 mod arrival;
+mod audio;
 mod backlight;
+mod channels;
 mod data_bar;
 pub(crate) mod limits;
 mod near_airports;
 mod north;
+mod page_navigation;
 pub mod profiles;
 mod qfe;
 mod scale;
@@ -21,10 +24,13 @@ mod time;
 mod transition;
 
 pub use arrival::ArrivalAlert;
+pub use audio::{Audio, Headset, Voice};
 pub use backlight::{Backlight, Backlights, Intensity, Lit};
+pub use channels::ChannelSpacing;
 pub use data_bar::DataBar;
 pub use near_airports::NearAirports;
 pub use north::North;
+pub use page_navigation::PageNavigation;
 pub(crate) use qfe::elevation;
 pub use qfe::{Qfe, QfeMode, QfeReference};
 pub use scale::ScaleChoice;
@@ -113,8 +119,14 @@ pub struct Setup {
     pub data_bar: DataBar,
     /// The scale of the course from the satellites.
     pub scale: ScaleChoice,
+    /// How far apart the channels are on which the radios to talk with can be tuned.
+    pub channels: ChannelSpacing,
     /// Which airports are among the nearest.
     pub near_airports: NearAirports,
+    /// How the knob goes from page to page.
+    pub pages: PageNavigation,
+    /// What is set of the things that are heard.
+    pub audio: Audio,
     /// What is set for every map. No page goes back to its default.
     pub map: MapSetup,
     /// How long a new waypoint of the crew is kept. No page goes back to its default.
@@ -130,6 +142,28 @@ pub struct Setup {
 }
 
 impl Setup {
+    /// The same with what the first page sets as in `other`, but for the altimeter for heights above a field, which goes
+    /// with its altimeter setting.
+    #[must_use]
+    pub(crate) const fn with_first_page_of(self, other: &Self) -> Self {
+        Self {
+            map: self.map,
+            pages: self.pages,
+            audio: self.audio,
+            ..self.with_pages_of(other)
+        }
+    }
+
+    /// The same with what the second page sets as in `other`.
+    #[must_use]
+    pub(crate) const fn with_second_page_of(self, other: &Self) -> Self {
+        Self {
+            pages: other.pages,
+            audio: other.audio,
+            ..self
+        }
+    }
+
     /// The same with everything that the pages for it set as in `other`. Three things are not theirs and stay: the
     /// altimeter for heights above a field, since its altimeter setting stays and would show them for altitudes
     /// without it, how long a waypoint is kept, and the light of the displays.

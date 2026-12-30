@@ -22,6 +22,8 @@ mod engine_keys;
 mod groups;
 
 const SECOND: Duration = Duration::from_secs(1);
+/// So long the window of the page groups stays at first.
+const WINDOW_TIME: Duration = Duration::from_secs(3);
 
 /// A unit, and the instant of its last step.
 struct Tried {

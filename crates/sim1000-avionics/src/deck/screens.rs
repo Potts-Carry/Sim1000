@@ -80,7 +80,7 @@ impl Second {
             InStep::flight(unit, now, counted, (Display::MultiFunction, mode))
         } else {
             self.flight = None;
-            let went = self.pages.begin_step(now);
+            let went = self.pages.begin_step(now, counted.setup.pages);
             InStep {
                 unit: Unit::Pages(&mut self.pages, went),
                 which: Display::MultiFunction,
