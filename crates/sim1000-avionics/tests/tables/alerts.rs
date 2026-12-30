@@ -22,13 +22,17 @@ const FILLED_IN: [(&str, &str); 9] = [
     ("<message>", "{text}"),
 ];
 
+/// What the voice says when the autopilot engages by itself is no alert, and stands with the autopilot.
+const ENGAGING: &str = "ESP-011";
+
 /// The requirements about alerts and messages, by their number.
 fn stated() -> BTreeMap<String, Row> {
     let named = |(id, row)| (format!("{id}"), row);
     let rows = rows().into_iter().map(named);
     let short = |(id, row): (String, Row)| Some((id.strip_prefix("2: ")?.to_string(), row));
     let rows = rows.filter_map(short);
-    rows.filter(|(id, _)| id.starts_with("ANN-")).collect()
+    rows.filter(|(id, _)| id.starts_with("ANN-") || id == ENGAGING)
+        .collect()
 }
 
 fn all() -> Vec<Alert<'static>> {
@@ -70,7 +74,7 @@ fn a_requirement_that_states_no_text_is_a_rule_or_about_the_voice() {
     let stated = stated();
     let other = stated.iter().filter(|(_, row)| first_text(row).is_none());
     let rules: Vec<_> = other
-        .filter(|(_, row)| !row.text.starts_with("Voice"))
+        .filter(|(id, row)| *id != ENGAGING && !row.text.starts_with("Voice"))
         .map(|(id, _)| id.clone())
         .collect();
     let known = RULES.into_iter().flat_map(|(first, last)| first..=last);
@@ -174,6 +178,10 @@ fn the_voice_says_what_a_requirement_states() {
     assert_eq!(said.len(), voices.len(), "a saying stands twice");
     let minimums = ("ANN-048", Saying::Minimums.words());
     assert!(said.contains(&minimums), "{minimums:?}");
+    // The one that belongs to the stability protection stands with that.
+    let engages = ("ESP-011", Saying::EngagingAutopilot.words());
+    assert!(quoted(&stated[engages.0].text).contains(&engages.1));
+    assert!(said.contains(&engages) && said.contains(&("ANN-047", Saying::Airspeed.words())));
     let mut from_quotes = BTreeSet::new();
     for (id, row) in &stated {
         if row.text.starts_with("Voice") {
@@ -200,6 +208,7 @@ fn the_voice_says_what_a_requirement_states() {
         .iter()
         .chain(&miles)
         .map(|(id, words)| (*id, words.as_str()))
+        .chain([engages])
         .collect();
     assert_eq!(between, numbers);
 }

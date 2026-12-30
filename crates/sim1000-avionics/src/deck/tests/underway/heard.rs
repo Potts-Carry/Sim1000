@@ -24,9 +24,10 @@ impl Flight {
         let Sounds {
             chime,
             altitude_tone,
+            autopilot_tone,
             says,
         } = self.deck.sounds();
-        assert_eq!(chime, None);
+        assert_eq!((chime, autopilot_tone), (None, None));
         assert!(says.is_none_or(|says| says == Saying::Minimums));
         (altitude_tone, says.is_some())
     }

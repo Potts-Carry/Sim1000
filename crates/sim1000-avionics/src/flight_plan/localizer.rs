@@ -71,7 +71,7 @@ impl FlightPlan {
     }
 
     /// Whether this radio is.
-    pub(super) fn hears_it(&self, which: Which, now: Time, readings: &Readings<'_>) -> bool {
+    pub(crate) fn hears_it(&self, which: Which, now: Time, readings: &Readings<'_>) -> bool {
         self.is_its_localizer(radio(readings, which, now).active.valid())
     }
 

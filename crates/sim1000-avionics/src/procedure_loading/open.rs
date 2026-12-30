@@ -354,7 +354,8 @@ impl Loading {
 fn radio(whole: &Whole, around: &Around<'_>) -> Option<(Ident, u32)> {
     let procedure = Some(&whole.procedure).filter(|one| one.kind == ProcedureKind::Approach)?;
     let station = approach_radio::station(around.database, &procedure.airport, &procedure.key);
-    station.ok().flatten()
+    let station = station.ok().flatten()?;
+    Some((station.letters, station.khz))
 }
 
 impl Items {

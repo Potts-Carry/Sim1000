@@ -3,8 +3,8 @@
 //! The pages on which the crew sets the system up: the cursor on them, what is chosen there, and the way
 //! back to what was set at first.
 //!
-//! Not here yet: the import and the export of a profile of the crew, the alerts of airspaces, and the boxes of the
-//! second page for the protection of the autopilot and for the charts.
+//! Not here yet: the import and the export of a profile of the crew, the alerts of airspaces, and the box of the second
+//! page for the charts.
 
 use core::time::Duration;
 
@@ -12,6 +12,7 @@ use avionics_base::calendar::Date;
 use avionics_base::readings::{Readings, UnitKind};
 use avionics_base::time::Time;
 
+use crate::autopilot::Protections;
 use crate::engine_strip::Counted;
 use crate::setup::profiles::CrewProfiles;
 use crate::setup::{Setup, TimeFormat};
@@ -68,6 +69,7 @@ pub(crate) struct Settings<'a> {
     part: Part,
     setup: &'a mut Setup,
     profiles: &'a mut CrewProfiles,
+    protections: &'a mut Protections,
 }
 
 impl<'a> Settings<'a> {
@@ -77,6 +79,7 @@ impl<'a> Settings<'a> {
             part: Part::titled(title)?,
             setup: &mut counted.setup,
             profiles: &mut counted.profiles,
+            protections: &mut counted.protections,
         })
     }
 }
@@ -139,6 +142,8 @@ pub struct SetupPage {
     pub restores: Option<bool>,
     /// What it shows of the profiles.
     pub profiles: ProfileBox,
+    /// Whether the crew has left the force against unusual attitudes on. None: the aircraft has none.
+    pub protection: Option<bool>,
 }
 
 /// What the crew does in the field of the cursor and has not confirmed.
@@ -234,7 +239,10 @@ impl Work {
             return;
         }
         let Settings {
-            setup, profiles, ..
+            setup,
+            profiles,
+            protections,
+            ..
         } = set;
         if let Some(window) = &mut self.window {
             window.small(clicks, profiles);
@@ -251,6 +259,10 @@ impl Work {
                 return;
             }
             if Task::of(*field).is_some() {
+                return;
+            }
+            if *field == Field::Protection {
+                protections.switch(clicks > 0);
                 return;
             }
             if field.is_switch() {
@@ -299,6 +311,9 @@ impl Work {
                     Part::First => set.setup.with_first_page_of(&first),
                     Part::Second => set.setup.with_second_page_of(&first),
                 };
+                if set.part == Part::Second {
+                    set.protections.switch(true);
+                }
                 self.stay(set);
             }
             return;
@@ -399,6 +414,7 @@ impl Work {
             cursor,
             restores: self.restores,
             profiles: ProfileBox::of(set.profiles, chosen, self.window.as_ref()),
+            protection: set.protections.stability,
         }
     }
 }

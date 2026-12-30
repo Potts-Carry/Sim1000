@@ -15,11 +15,18 @@ use avionics_base::time::Time;
 
 use crate::engine_strip::is_dark;
 
+mod coupled;
+mod heard;
+mod inputs;
 pub mod installation;
 mod keys;
+mod protections;
 mod status_alert;
 
+pub use coupled::TooMany;
+pub(crate) use coupled::{Before, Coupled};
 pub use keys::AutopilotKey;
+pub(crate) use protections::Protections;
 pub use status_alert::StatusAlert;
 
 /// What the flight display shows of the autopilot. The default is one that is off: nothing.

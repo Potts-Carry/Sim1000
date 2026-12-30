@@ -30,6 +30,8 @@ fn a_program_is_told_the_file_or_the_words() {
             (Sound::Warning, "warning.wav"),
             (Sound::Caution, "caution.wav"),
             (Sound::Altitude, "altitude.wav"),
+            (Sound::Disconnected, "disconnected.wav"),
+            (Sound::Tested, "tested.wav"),
         ] {
             let file = folder.join(name).into_os_string();
             assert_eq!(last(&run(system, sound)), Some(file));

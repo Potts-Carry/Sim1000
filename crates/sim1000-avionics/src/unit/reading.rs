@@ -22,6 +22,7 @@ impl FlightUnit {
         let shown = &mut self.shown;
         shown.attitude = attitude(readings, now);
         shown.is_unusual = instruments.is_unusual;
+        shown.autopilot = instruments.autopilot;
         let air = first(readings.air, UnitKind::AirData, now);
         shown.airspeed = air.airspeed;
         shown.airspeed_trend = instruments.airspeed_trend;

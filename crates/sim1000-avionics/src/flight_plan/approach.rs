@@ -6,6 +6,7 @@
 //! Not here yet: that the scale differs with vectors to the final course, of which the guide does not say how.
 
 mod glidepath;
+mod progress;
 mod service;
 
 use core::time::Duration;
@@ -214,6 +215,8 @@ struct LastPath {
     elevation_ft: Option<f64>,
     /// The frequency of the station by which it is flown, in kilohertz.
     station_khz: Option<u32>,
+    /// Where that stands.
+    station_at: Option<LatLon>,
     /// When it could not tell the one or the other.
     failed: Option<Time>,
 }
@@ -224,6 +227,7 @@ impl LastPath {
         threshold: None,
         elevation_ft: None,
         station_khz: None,
+        station_at: None,
         failed: None,
     };
 
@@ -247,11 +251,13 @@ impl LastPath {
             });
             is_told = is_told && told.is_ok();
         }
+        let station = station.ok().flatten();
         Self {
             point,
             threshold,
             elevation_ft,
-            station_khz: station.ok().flatten().map(|(_, khz)| khz),
+            station_khz: station.map(|station| station.khz),
+            station_at: station.map(|station| station.at),
             failed: (!is_told).then_some(now),
         }
     }
@@ -263,6 +269,7 @@ impl LastPath {
             threshold: self.threshold.or(before.threshold),
             elevation_ft: self.elevation_ft.or(before.elevation_ft),
             station_khz: self.station_khz.or(before.station_khz),
+            station_at: self.station_at.or(before.station_at),
             ..self
         }
     }

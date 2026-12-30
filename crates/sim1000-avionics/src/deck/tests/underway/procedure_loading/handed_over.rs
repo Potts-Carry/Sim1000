@@ -11,7 +11,7 @@ use crate::setup::North;
 /// That of the approach, and that of another one.
 pub(super) const ITS: u32 = 110_300;
 pub(super) const ANOTHER: u32 = 111_100;
-const TO_IT: [[u32; 2]; 2] = [[ITS, HAD[0][1]], [ITS, HAD[1][1]]];
+pub(super) const TO_IT: [[u32; 2]; 2] = [[ITS, HAD[0][1]], [ITS, HAD[1][1]]];
 /// The final fix is so far north, and the line leads to the north. A nautical mile is so many degrees.
 const FIX_DEG: f64 = world::FINAL_DEG;
 const NM_DEG: f64 = 1.0 / 60.0;

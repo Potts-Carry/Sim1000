@@ -41,6 +41,7 @@ fn page() -> SetupPage {
         cursor: None,
         restores: None,
         profiles: ProfileBox::default(),
+        protection: None,
     }
 }
 

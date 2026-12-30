@@ -22,11 +22,11 @@ fn numbered() -> Installation {
         let (before, _) = line.rsplit_once('\t').unwrap();
         text = format!("{text}\n{before}\t{}", place.saturating_add(1));
     }
-    read(&text).unwrap()
+    read(&text).unwrap().installation
 }
 
 fn of_172s() -> Installation {
-    read(OF_172S).unwrap()
+    read(OF_172S).unwrap().installation
 }
 
 const fn seconds(number: u64) -> Duration {
@@ -372,7 +372,7 @@ fn a_table_with_anything_else_in_it_is_refused() {
     let cells = refused("greatest bank", "AFC-044\tgreatest bank\tdeg");
     assert!(matches!(cells, InstallationError::Table(_)));
     let (before, last) = OF_172S.trim_end().rsplit_once('\n').unwrap();
-    let wanted = "rate of the trim from there";
+    let wanted = "greatest push of the servos";
     assert_eq!(read(before), Err(Missing { wanted }));
     let more: String = format!("{}\n{last}\n", OF_172S.trim_end());
     assert!(matches!(read(&more), Err(TooMuch { .. })));

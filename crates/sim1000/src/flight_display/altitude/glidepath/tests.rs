@@ -17,6 +17,7 @@ const fn lies(above_ft: f64, has_limits: bool) -> Lies {
         above: above_ft / 300.0,
         above_ft,
         limits: if has_limits { Some(0.25) } else { None },
+        slope: 0.0,
     }
 }
 

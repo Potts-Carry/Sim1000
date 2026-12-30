@@ -70,6 +70,15 @@ pub(super) const FLIES: Says = Says {
 };
 
 impl Says {
+    pub(super) fn air(&self) -> AirData {
+        AirData {
+            mach: is(self.mach, 0.0, 1.0),
+            pressure_altitude: is(self.altitude_ft, -1_000.0, 50_000.0),
+            outside_temperature: is(self.celsius, -80.0, 80.0),
+            ..AirData::default()
+        }
+    }
+
     /// Hands `work` the readings of these units on an aircraft that is `at` this place.
     pub(super) fn hand<T>(
         &self,
@@ -99,12 +108,7 @@ impl Says {
             bank: is(self.pitch_deg.map(|_| 0.0), -180.0, 180.0),
             ..Attitude::default()
         };
-        let air = AirData {
-            mach: is(self.mach, 0.0, 1.0),
-            pressure_altitude: is(self.altitude_ft, -1_000.0, 50_000.0),
-            outside_temperature: is(self.celsius, -80.0, 80.0),
-            ..AirData::default()
-        };
+        let air = self.air();
         let field = FieldThere {
             east: is(self.east_deg, -180.0, 180.0),
         };

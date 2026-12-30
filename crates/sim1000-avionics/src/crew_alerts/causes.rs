@@ -8,6 +8,7 @@ use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 
 use super::{Cause, CrewAlerts, Holds, Level, in_places};
+use crate::autopilot::Protections;
 use crate::engine_strip::{amperes, fuel, hears_sensors, oil_pressure, volts};
 use crate::gauges::{Gauge, GaugesError, Part, band};
 
@@ -37,6 +38,16 @@ struct Rule {
     ends: Duration,
 }
 
+impl Rule {
+    /// Whether the autopilot tells it.
+    const fn is_told(&self) -> bool {
+        matches!(
+            self.cause,
+            Cause::UnderspeedProtection | Cause::ProtectionFailed | Cause::ProtectionOff
+        )
+    }
+}
+
 const fn at_once(cause: Cause, level: Level) -> Rule {
     let (comes, ends) = (Duration::ZERO, SETTLED);
     Rule {
@@ -56,30 +67,44 @@ const fn low_fuel(cause: Cause) -> Rule {
     }
 }
 
-const RULES: [Rule; 6] = [
+/// The autopilot tells it itself, and not a sensor whose value could stand at a limit.
+const fn told(cause: Cause, level: Level) -> Rule {
+    let ends = Duration::ZERO;
+    Rule {
+        ends,
+        ..at_once(cause, level)
+    }
+}
+
+const RULES: [Rule; 9] = [
     at_once(Cause::HighVolts, Level::Warning),
     at_once(Cause::LowVolts, Level::Warning),
     at_once(Cause::OilPressure, Level::Warning),
     low_fuel(Cause::LowFuelLeft),
     low_fuel(Cause::LowFuelRight),
     at_once(Cause::StandbyBattery, Level::Caution),
+    told(Cause::UnderspeedProtection, Level::Warning),
+    told(Cause::ProtectionFailed, Level::Advisory),
+    told(Cause::ProtectionOff, Level::Advisory),
 ];
 
-/// What the sensors say, as the engine strip shows it. What is not known has no value.
+/// What the sensors say, as the engine strip shows it, and the autopilot. What is not known has no value.
 struct Sensed {
     oil: Option<f32>,
     fuel: [Option<f32>; 2],
     volts: [Option<f32>; 2],
     amperes: [Option<f32>; 2],
+    protections: Protections,
 }
 
 impl Sensed {
-    fn read(now: Time, readings: &Readings<'_>) -> Self {
+    fn read(now: Time, readings: &Readings<'_>, protections: &Protections) -> Self {
         Self {
             oil: oil_pressure(readings, now),
             fuel: fuel(readings, now),
             volts: volts(readings, now),
             amperes: amperes(readings, now),
+            protections: *protections,
         }
     }
 
@@ -99,6 +124,9 @@ impl Sensed {
             Cause::LowFuelLeft => is_in(Gauge::FuelQuantity, left, &[Part::Amber, Part::Red]),
             Cause::LowFuelRight => is_in(Gauge::FuelQuantity, right, &[Part::Amber, Part::Red]),
             Cause::StandbyBattery => Ok(standby.map(|amperes| amperes < -GIVES_A)),
+            Cause::UnderspeedProtection => Ok(Some(self.protections.keeps_speed)),
+            Cause::ProtectionFailed => Ok(Some(self.protections.has_failed)),
+            Cause::ProtectionOff => Ok(Some(self.protections.stability == Some(false))),
             _ => Ok(None),
         }
     }
@@ -190,7 +218,7 @@ impl Watched {
         &mut self,
         [last, now]: [Time; 2],
         readings: &Readings<'_>,
-        has_power: bool,
+        (has_power, protections): (bool, &Protections),
     ) -> Result<(), GaugesError> {
         if !has_power {
             *self = Self::default();
@@ -198,7 +226,7 @@ impl Watched {
         }
         let passed = now.since(last).unwrap_or_default();
         self.powered = self.powered.saturating_add(passed);
-        let sensed = Sensed::read(now, readings);
+        let sensed = Sensed::read(now, readings, protections);
         let works = hears_sensors(readings, now);
         let mut went = Ok(());
         for (watch, rule) in self.watches.iter_mut().zip(&RULES) {
@@ -210,9 +238,10 @@ impl Watched {
                 None
             });
             // Without the unit that hears the sensors none of their alerts is there: requirement ANN-046.
+            let is_deaf = !works && !rule.is_told();
             *watch = match *watch {
-                Watch::Unknown if !works => Watch::Unknown,
-                _ if !works || sensed.is_past(rule.cause) => Watch::Away(None),
+                Watch::Unknown if is_deaf => Watch::Unknown,
+                _ if is_deaf || sensed.is_past(rule.cause) => Watch::Away(None),
                 watch => watch.next(holds, passed, rule),
             };
         }

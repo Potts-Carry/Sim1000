@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! What the crew hears: the chime of the alerts, the tone of the selected altitude, and the voice.
+//! What the crew hears: the chime of the alerts, the tones of the selected altitude and of the autopilot, and the
+//! voice.
 //!
 //! The computer's own programs play and speak, each in a process of its own, and a thread starts and stops them, so
 //! that neither a step nor a picture waits for a sound. Without such a program it is silent.
@@ -142,8 +143,8 @@ impl Players {
                 Err(RecvTimeoutError::Timeout) => ringing.go_on(Instant::now()),
                 Err(RecvTimeoutError::Disconnected) => return,
             };
-            if due.stops {
-                self.stop_blocking(Sound::Warning);
+            for sound in due.stops.into_iter().flatten() {
+                self.stop_blocking(sound);
             }
             for sound in due.begins.into_iter().flatten() {
                 self.begin_blocking(sound);

@@ -88,6 +88,7 @@ fn of_several_steps_all_is_heard_that_sounds_once() {
     let says = |chime, altitude_tone, says| Sounds {
         chime,
         altitude_tone,
+        autopilot_tone: chime,
         says,
     };
     let [once, repeats] = [Some(Chime::Once), Some(Chime::Repeats)];

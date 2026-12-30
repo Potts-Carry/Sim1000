@@ -26,6 +26,7 @@ impl Counted {
             transponder,
             height_unit,
             maps,
+            protections,
         } = source;
         self.in_service = *in_service;
         self.fuel = *fuel;
@@ -45,5 +46,6 @@ impl Counted {
         self.transponder = *transponder;
         self.height_unit = *height_unit;
         self.maps = *maps;
+        self.protections = *protections;
     }
 }

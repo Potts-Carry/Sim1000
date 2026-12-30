@@ -30,6 +30,21 @@ fn opened_ft(nm: f64) -> f64 {
     OPENS * ((LENGTH_NM - nm) * FEET_PER_NM + 50.0 / SLOPE)
 }
 
+/// So far behind the final fix of an approach by satellites, on its line, and how high its path is there.
+pub(in crate::deck::tests::underway) fn from_a_final_fix(nm: f64) -> (Crew, f64) {
+    let mut flown = Approaching::new(ApproachGuidance::Lpv, LENGTH_NM);
+    if nm > 0.0 {
+        flown.lead_to("MISSED");
+    }
+    flown.step(Some(behind(nm)));
+    let crew = Crew {
+        flight: flown.flight,
+        on: Display::Flight,
+        database: Box::new(flown.database),
+    };
+    (crew, path_ft(nm))
+}
+
 impl Approaching {
     /// The path as the flight display has it, so far behind the final fix and at this height above the sea.
     fn glidepath(&mut self, nm: f64, height_ft: f64) -> Option<Glidepath> {

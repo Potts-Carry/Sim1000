@@ -85,6 +85,20 @@ impl Sea {
 }
 
 impl Counted {
+    /// How far what the altimeter shows lies above the altitude above the sea, for an aircraft at this pressure altitude,
+    /// feet. While the crew is still turning the setting to that of a field, the two come apart click by click.
+    pub(crate) fn shown_above_sea_ft(&self, pressure: Option<Feet>) -> f64 {
+        let set = self.set_by();
+        let counts = self.instruments.reference.counts.unwrap_or(set);
+        let zero_ft = f64::from(counts.zero_ft);
+        if counts.zero_ft == set.zero_ft {
+            return -zero_ft;
+        }
+        let by = |setting| laws::altitude(pressure?, setting);
+        let apart = by(set.setting).zip(by(counts.setting));
+        apart.map_or(0.0, |(shown, counts)| shown.0 - counts.0) - zero_ft
+    }
+
     /// By what a flight level is told in feet now, the same as for the altitude.
     pub(crate) const fn sea(&self) -> Sea {
         Sea(self.instruments.reference.counts)

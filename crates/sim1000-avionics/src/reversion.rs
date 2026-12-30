@@ -6,11 +6,11 @@
 //! other one, and both when the crew presses the button for that. No crew has to do anything for the first two:
 //! 02177-03b#s1-3-reversionary-mode, 02765-04r3#s2-9.
 //!
-//! Not here yet: the place of the small map, which goes to the other side; and what the autopilot does when a display
-//! fails.
+//! Not here yet: the place of the small map, which goes to the other side.
 
 use core::time::Duration;
 
+use avionics_afcs::inputs::Displays;
 use avionics_base::time::Time;
 
 use crate::softkeys::Display;
@@ -91,6 +91,19 @@ impl Reversion {
                 has_turned: is_on != mode.is_on,
             };
         }
+    }
+
+    /// What the autopilot is told of the displays, of which these work, from the left.
+    pub(crate) fn seen_by_the_autopilot(&self, works: [bool; 2]) -> Displays {
+        let [flight, multi_function] = works;
+        if !flight && !multi_function {
+            return Displays::Dark;
+        }
+        if self.displays.iter().any(|mode| mode.is_on) {
+            let flight_is_dark = !flight;
+            return Displays::Shared { flight_is_dark };
+        }
+        Displays::Own
     }
 
     /// How this display stands.

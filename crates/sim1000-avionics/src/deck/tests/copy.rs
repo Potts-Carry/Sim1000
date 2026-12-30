@@ -57,8 +57,10 @@ fn a_copy_has_every_part_of_the_deck() {
     deck.counted.recent.remember(made);
     deck.counted.plan.change(&two_points).unwrap();
     deck.counted.fuel.flow(10.0, Duration::from_secs(360));
+    deck.counted.protections.stability = Some(false);
+    let protections = deck.counted.protections;
     let crew = &mut deck.counted.crew;
-    crew.follow([Time::START, now], &Readings::NONE, true)
+    crew.follow([Time::START, now], &Readings::NONE, (true, &protections))
         .unwrap();
     let hours = (Duration::from_secs(36_000), &deck.counted.fuel);
     let strip = &mut deck.counted.strip;
@@ -90,8 +92,9 @@ fn a_copy_has_every_part_of_the_deck() {
         deck.counted.strip == new.counted.strip,
         deck.counted.transponder == new.counted.transponder,
         deck.counted.height_unit == new.counted.height_unit,
+        deck.counted.protections == new.counted.protections,
     ];
-    assert_eq!(same, [false; 22]);
+    assert_eq!(same, [false; 23]);
     assert!(*copy_of(&deck) == *deck);
     // What the copy had before goes.
     let mut other = copy_of(&deck);
