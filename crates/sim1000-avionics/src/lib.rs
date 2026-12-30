@@ -17,6 +17,7 @@ mod approach_radio;
 mod around;
 pub mod arrival;
 pub mod attitude_notice;
+pub mod audio_panel;
 pub mod autopilot;
 pub mod backlight_menu;
 pub mod bearings;

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! What the hands of the crew do on the two displays: which of them each one reaches.
+//! What the hands of the crew do on the two displays and on the audio panel: which of them each one reaches.
 
 use super::screens::InStep;
 use super::{Given, Hand, Lent};
+use crate::audio_panel::AudioPanel;
 use crate::engine_strip::Counted;
 use crate::instruments::is_dial;
 use crate::navigation_source::Source;
@@ -11,9 +12,10 @@ use crate::softkeys::Display;
 use crate::tuning::Tuning;
 use crate::unit::Act;
 
-/// Runs `hands` in slice order against whichever `displays` work, the one at the left first.
+/// Runs `hands` in slice order against whichever `displays` work, the one at the left first, and against the audio
+/// panel, which does not need them.
 pub(super) fn dispatch(
-    tuning: &mut Tuning,
+    (tuning, audio): (&mut Tuning, &mut AudioPanel),
     counted: &mut Counted,
     hands: &[Hand],
     given: Given<'_>,
@@ -21,6 +23,12 @@ pub(super) fn dispatch(
     displays: &mut [Option<InStep<'_>>; 2],
 ) {
     for hand in hands {
+        if let Act::Audio(does) = hand.act {
+            if let Some(turned) = audio.work(does) {
+                tuning.turn_volume(turned, given.now);
+            }
+            continue;
+        }
         let [left, right] = &mut *displays;
         // A dial of the simulator is on neither.
         let is_dial = is_dial(hand.act) && (left.is_some() || right.is_some());

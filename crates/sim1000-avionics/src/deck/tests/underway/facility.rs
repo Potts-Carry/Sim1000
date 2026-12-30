@@ -8,6 +8,7 @@ use avionics_base::navdata::{FrequencyUse, NavDbError};
 use avionics_base::readings::Radio;
 
 use super::*;
+use crate::audio_panel;
 use crate::facility::Facility;
 use crate::nearest::tests::{Around, Field, Mood, around, field};
 
@@ -20,6 +21,8 @@ struct Trip {
     database: Around,
     /// The active frequency of both radios, and whether each is selected to transmit.
     radios: [(Option<u32>, bool); 2],
+    /// What a hand does on the audio panel in the next step.
+    hand: Option<audio_panel::Hand>,
 }
 
 /// An airport so far to the north, with these services.
@@ -38,6 +41,7 @@ impl Trip {
             flight: Flight::new(&[]),
             database: around(fields, Vec::new()),
             radios: [(Some(TOWER), true), (Some(OTHER), false)],
+            hand: None,
         }
     }
 
@@ -55,13 +59,18 @@ impl Trip {
             };
             Message::measured(now, UnitKind::Com, number, radio)
         });
+        let hand = self.hand.take().map(|hand| Hand {
+            on: Display::Flight,
+            act: Act::Audio(hand),
+        });
         flight.says.hand(flight.at, now, |readings| {
             let readings = Readings {
                 radios: &radios,
                 ..*readings
             };
             let handed = HandedOver::new(last, &readings);
-            deck.step(now, handed, &[], &self.database).unwrap();
+            deck.step(now, handed, hand.as_slice(), &self.database)
+                .unwrap();
         });
     }
 
@@ -104,10 +113,26 @@ fn the_nearest_airport_with_the_frequency_of_the_radio_that_transmits_is_named()
     assert_eq!(trip.after(1), "");
     trip.radios[1].0 = Some(TOWER);
     assert_eq!(trip.after(1), "KCCC CTAF+");
-    // Nobody knows which radio the crew talks on.
-    for both in [false, true] {
-        trip.radios = [(Some(TOWER), both); 2];
-        assert_eq!(trip.after(1), "");
+    // Nobody talks on any, and then each pilot on one of them.
+    for (both, name) in [(false, ""), (true, "KAAA Ground")] {
+        trip.radios = [(Some(OTHER), both), (Some(TOWER), both)];
+        assert_eq!(trip.after(1), name);
+    }
+}
+
+/// [2: CNS-218]
+#[test]
+fn with_a_radio_for_each_pilot_the_airport_is_that_of_the_first_and_with_the_passengers_there_is_none()
+ {
+    let mut trip = Trip::new(three());
+    trip.radios = [(Some(OTHER), true), (Some(TOWER), true)];
+    assert_eq!(trip.after(1), "KAAA Ground");
+    // The key is held until the crew talks to the passengers, and again until it does not.
+    for name in ["", "KAAA Ground"] {
+        trip.hand = Some(audio_panel::Hand::Press(audio_panel::Key::Speaker));
+        assert_eq!(trip.after(150), name);
+        trip.hand = Some(audio_panel::Hand::Release(audio_panel::Key::Speaker));
+        assert_eq!(trip.after(1), name);
     }
 }
 

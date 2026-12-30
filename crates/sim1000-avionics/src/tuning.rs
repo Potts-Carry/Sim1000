@@ -10,6 +10,7 @@
 //! Not here yet: the channels of 8.33 kHz between those of 25.
 
 mod approach;
+mod from_the_panel;
 mod listening;
 
 use core::time::Duration;
@@ -94,8 +95,11 @@ struct Tuned {
     asks: Fields,
     /// The letters of the station that it hears, and on which frequency.
     station: Option<(u32, Ident)>,
-    /// Whether one to talk with sends or hears something.
-    sign: Option<ComSign>,
+    /// Whether one to talk with says that it transmits, or that it does not.
+    transmits: Option<bool>,
+    receives: bool,
+    /// The audio panel lets somebody talk on it now.
+    is_talked_on: bool,
     /// How the crew listens to it.
     listening: Listening,
 }
@@ -139,13 +143,23 @@ impl Tuned {
             }
         });
         self.listening.hear(radio, now);
-        self.sign = com_sign(radio);
+        self.transmits = radio.transmitting.known();
+        self.receives = radio.receiving.known() == Some(true);
     }
 
     /// What the box shows in the place of the arrow when it is one to talk with. Precedence: TX, RX, SQ (CNS-198).
+    /// Whether it transmits it knows best itself. Some simulators tell only of the key for talking, and then that counts
+    /// for a radio that the display still reaches.
     fn sign(&self) -> Option<ComSign> {
-        let squelch = self.listening.is_squelch_off();
-        self.sign.or(squelch.then_some(ComSign::SquelchOff))
+        let is_there = self.says != Fields::default();
+        if self.transmits.unwrap_or(is_there && self.is_talked_on) {
+            Some(ComSign::Transmitting)
+        } else if self.receives {
+            Some(ComSign::Receiving)
+        } else {
+            let is_open = self.listening.is_squelch_off();
+            is_open.then_some(ComSign::SquelchOff)
+        }
     }
 
     /// Asks it at `now` for what `change` makes of what it has. Nobody knows that of one that has said
@@ -218,8 +232,8 @@ pub(crate) struct Tuning {
     held: [Option<Time>; 2],
     /// What the navigation goes by.
     source: Source,
-    /// Which COM radio is selected on the audio panel for transmitting.
-    com_selected: Option<Which>,
+    /// The radios on which the crew talks, by the audio panel.
+    talks_on: [bool; 2],
 }
 
 impl Tuning {
@@ -233,16 +247,6 @@ impl Tuning {
                 radio.hear(&reach::radio(readings, kind, number, now), now);
             }
         }
-        let [first_sel, second_sel] = [1, 2].map(|number| {
-            let radio = reach::radio(readings, UnitKind::Com, number, now);
-            radio.selected_to_transmit.known()
-        });
-        self.com_selected = match (first_sel, second_sel) {
-            (Some(true), Some(true)) => None,
-            (Some(true), _) => Some(Which::First),
-            (_, Some(true)) => Some(Which::Second),
-            _ => None,
-        };
         for (radio, which) in self
             .nav
             .each()
@@ -366,15 +370,6 @@ impl Tuning {
         (Some(shown) != radio.says.active).then_some(shown)
     }
 
-    /// The frequency on which the crew talks. None while nobody knows which radio transmits.
-    pub(crate) fn talks_on(&self) -> Option<u32> {
-        let radio = match self.com_selected? {
-            Which::First => &self.com.first,
-            Which::Second => &self.com.second,
-        };
-        radio.frequencies()?.active
-    }
-
     /// Hears what the navigation goes by. A radio that this goes over to gets the box.
     pub(crate) fn go_by(&mut self, source: Source) {
         if self.source == source {
@@ -396,11 +391,12 @@ impl Tuning {
     /// Forgets what was asked for and which key is held. What the crew has chosen stays.
     pub(crate) fn forget(&mut self) {
         self.held = [None; 2];
-        self.com_selected = None;
         for radio in self.com.each().into_iter().chain(self.nav.each()) {
             radio.asked = None;
             radio.asks = Fields::default();
-            radio.sign = None;
+            radio.transmits = None;
+            radio.receives = false;
+            radio.is_talked_on = false;
             radio.listening = Listening::default();
         }
     }
@@ -443,15 +439,15 @@ impl Tuning {
         nav.tuned = self.nav.boxed;
         nav.volume = shown_volume(&self.nav);
         nav.selected = match self.source {
-            Source::Radio(which) => Some(which),
-            Source::Satellites => None,
+            Source::Radio(which) => [which == Which::First, which == Which::Second],
+            Source::Satellites => [false; 2],
         };
         com.first.frequencies = self.com.first.frequencies();
         com.second.frequencies = self.com.second.frequencies();
         com.first.sign = self.com.first.sign();
         com.second.sign = self.com.second.sign();
         com.tuned = self.com.boxed;
-        com.selected = self.com_selected;
+        com.selected = self.talks_on;
         com.volume = shown_volume(&self.com);
     }
 }
@@ -468,16 +464,6 @@ fn shown_volume(pair: &Pair) -> Option<u8> {
 fn lasts(at: Time, now: Time, is_there: bool) -> bool {
     let since = now.since(at).unwrap_or(PATIENCE);
     since < if is_there { ON_ITS_WAY } else { PATIENCE }
-}
-
-fn com_sign(radio: &Radio) -> Option<ComSign> {
-    if radio.transmitting.known() == Some(true) {
-        Some(ComSign::Transmitting)
-    } else if radio.receiving.known() == Some(true) {
-        Some(ComSign::Receiving)
-    } else {
-        None
-    }
 }
 
 /// What a radio is tuned to in each field, independently.

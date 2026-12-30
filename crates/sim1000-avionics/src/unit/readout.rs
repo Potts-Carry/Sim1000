@@ -79,7 +79,7 @@ pub(crate) fn variation(readings: &Readings<'_>, now: Time) -> Reading<Degrees> 
 }
 
 /// The marker beacon that is heard. Of two that are heard it is the one nearer to the runway. Basis: assumed.
-pub(super) fn marker(readings: &Readings<'_>, now: Time) -> Option<Marker> {
+pub(crate) fn marker(readings: &Readings<'_>, now: Time) -> Option<Marker> {
     let markers = first(readings.markers, UnitKind::MarkerReceiver, now);
     let heard = [
         (markers.inner, Marker::Inner),

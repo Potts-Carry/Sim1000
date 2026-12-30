@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 //! From a control of the cockpit to what it does on this deck.
 
+mod audio;
+
 use cockpit_link::{Control, Key, Movement, Place, Ring, TwoRings};
 use sim1000_avionics::autopilot::AutopilotKey;
 use sim1000_avionics::deck::Hand;
@@ -13,17 +15,14 @@ use sim1000_avionics::unit::Act;
 /// yet.
 ///
 /// A softkey works when it is pressed, so its release and a long hold say nothing more. Both displays have
-/// the same bezel, and each hand belongs to the display that it is on. The red key of the audio panel is on neither,
-/// and works for both.
+/// the same bezel, and each hand belongs to the display that it is on. The keys of the audio panel are on neither, and
+/// the red one there works for both.
 #[must_use]
 pub fn hand(moved: &cockpit_link::Hand) -> Option<Hand> {
     if moved.place == Place::AUDIO {
-        let is_red_key =
-            (moved.control, moved.movement) == (Control::Key(Key::Backup), Movement::Press);
-        return is_red_key.then_some(Hand {
-            on: Display::Flight,
-            act: Act::DisplayBackup,
-        });
+        let act = audio::act(moved.control, moved.movement)?;
+        let on = Display::Flight;
+        return Some(Hand { on, act });
     }
     let on = match moved.place {
         Place::LEFT => Display::Flight,

@@ -254,9 +254,11 @@ impl MultiFunctionUnit {
             }
             Act::FlightPlan => self.turn_plan(now),
             // The deck does these for both displays.
-            Act::AltimeterSetting(_) | Act::Radios(_) | Act::Autopilot(_) | Act::DisplayBackup => {
-                Ok(())
-            }
+            Act::AltimeterSetting(_)
+            | Act::Radios(_)
+            | Act::Autopilot(_)
+            | Act::DisplayBackup
+            | Act::Audio(_) => Ok(()),
             Act::DirectTo | Act::Procedures => Ok(()),
             Act::SelectedHeading(_) | Act::PushHeading | Act::SelectHeading(_) => Ok(()),
             Act::SelectedCourse(_) | Act::PushCourse => Ok(()),

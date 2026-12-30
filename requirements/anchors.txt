@@ -12,7 +12,11 @@
 02177-00b#s5-3-renaming-user-waypoints
 02177-00b#s5-3-resetting-the-comment-field-to-the-system-generated-comment
 02177-02a#fig-8-10
+02177-02a#s4-5-adjusting-speaker-volume
+02177-02a#s4-5-blue-select-mode
+02177-02a#s4-5-intercom-volume-and-squelch
 02177-02a#s4-5-music-input-1
+02177-02a#s4-5-split-com-mode
 02177-02a#s5-9-fuel-statistics
 02177-02a#s8-12-accessing-and-navigating-checklists
 02177-02a#s8-12-accessing-emergency-procedures

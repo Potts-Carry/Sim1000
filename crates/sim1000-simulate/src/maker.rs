@@ -4,10 +4,11 @@
 
 use std::rc::Rc;
 
-use sim_avionics_bay::{AvionicsMaker, InstalledAvionics, PanelControl, PowerOn, Tail};
+use sim_avionics_bay::{AvionicsMaker, InstalledAvionics, PanelControl, PanelLamp, PowerOn, Tail};
 
 use sim1000_cockpit::{Database, checklists_blocking};
 
+use crate::controls::audio::{AUDIO, LAMPS};
 use crate::set::Lasting;
 use crate::{Set, controls};
 
@@ -49,6 +50,10 @@ impl AvionicsMaker for Maker {
     fn controls(&self, _tail: &Tail<'_>) -> Vec<PanelControl> {
         let fitted = controls::fitted();
         fitted.iter().map(|it| it.control().clone()).collect()
+    }
+
+    fn lamps(&self, _tail: &Tail<'_>) -> Vec<PanelLamp> {
+        LAMPS.iter().map(|lamp| lamp.on(AUDIO)).collect()
     }
 
     fn switch_on(&self, _tail: &Tail<'_>, power: PowerOn) -> Box<dyn InstalledAvionics> {

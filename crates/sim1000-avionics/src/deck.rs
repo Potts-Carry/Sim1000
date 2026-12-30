@@ -2,8 +2,6 @@
 // Copyright (C) 2026 Fang Luo
 //! The units of this flight deck, which go on together, a step at a time.
 
-use core::time::Duration;
-
 use avionics_base::navdata::NavDb;
 use avionics_base::readings::Readings;
 use avionics_base::step::{
@@ -11,21 +9,20 @@ use avionics_base::step::{
 };
 use avionics_base::time::Time;
 
+use crate::audio_panel::AudioPanel;
 use crate::chimes::{Chime, Sounds};
 use crate::crew_alerts::CrewAlerts;
 use crate::crew_alerts::causes::Watched;
 use crate::engine_strip::Counted;
-use crate::faults::Faults;
-use crate::flight_display::HeightUnit;
 use crate::flight_log::Logged;
-use crate::flight_plan::{FlightPlan, Navigation, Turns, Variation};
+use crate::flight_plan::{FlightPlan, Navigation};
 use crate::gauges::GaugesError;
 use crate::menu::MenusError;
 use crate::multi_function_unit::MultiFunctionUnit;
 use crate::pages::PagesError;
+use crate::radios::Which;
 use crate::reach;
 use crate::reversion::{Health, Reversion};
-use crate::setup::Setup;
 use crate::softkeys::{Display, SoftkeysError};
 use crate::system_messages::SystemMessages;
 use crate::tuning::Tuning;
@@ -38,7 +35,9 @@ use place::Place;
 use screens::{InStep, Second};
 
 mod asks;
+mod audio;
 mod hands;
+mod installed;
 mod lent;
 mod place;
 mod screens;
@@ -110,6 +109,7 @@ pub struct Deck {
     multi_function: Place<Second>,
     reversion: Reversion,
     tuning: Tuning,
+    audio: AudioPanel,
     paused: bool,
     /// What sounds once has not been told since the last step, and nothing has come between.
     is_fresh: bool,
@@ -134,6 +134,7 @@ impl Deck {
             multi_function,
             reversion,
             tuning,
+            audio,
             paused,
             is_fresh,
             counted,
@@ -145,97 +146,11 @@ impl Deck {
         self.multi_function.clone_from(multi_function);
         self.reversion = *reversion;
         self.tuning = *tuning;
+        self.audio = *audio;
         self.paused = *paused;
         self.is_fresh = *is_fresh;
         self.counted.copy_from(counted);
         self.last = *last;
-    }
-
-    /// Sets the installation unit for altitude and vertical speed. Applies immediately if powered and
-    /// persists across flight display power cycles.
-    pub fn set_height_unit(&mut self, unit: HeightUnit) {
-        self.counted.height_unit = unit;
-        for flight in self.flight_units() {
-            flight.set_height_unit(unit);
-        }
-    }
-
-    /// Every unit that shows the flight instruments.
-    fn flight_units(&mut self) -> impl Iterator<Item = &mut FlightUnit> {
-        let left = self.flight.unit.as_mut();
-        left.into_iter().chain(self.multi_function.flight_mut())
-    }
-
-    /// The installation unit for altitude and vertical speed.
-    #[must_use]
-    pub const fn height_unit(&self) -> HeightUnit {
-        self.counted.height_unit
-    }
-
-    /// Puts it into an aircraft whose engine has been in service for so long. The default has a new one.
-    pub const fn set_engine_in_service(&mut self, in_service: Duration) {
-        self.counted.in_service = in_service;
-    }
-
-    /// Lets it know by this how far magnetic north is from true north at any place. Without it no leg of the
-    /// flight plan has a course.
-    pub const fn set_variation(&mut self, variation: Variation) {
-        self.counted.plan.variation = variation;
-    }
-
-    /// Puts it into an aircraft that turns so from one leg to the next. The default is [`Turns::USUAL`].
-    pub const fn set_turns(&mut self, turns: Turns) {
-        self.counted.plan.turns = turns;
-    }
-
-    /// How far magnetic north is from true north, by what the host has given.
-    #[must_use]
-    pub const fn variation(&self) -> Variation {
-        self.counted.plan.variation
-    }
-
-    /// Gives it these waypoints of the crew in place of its own. The temporary ones among them went with the
-    /// power.
-    pub fn take_user_points(&mut self, points: &UserPoints) {
-        self.counted.points.clone_from(points);
-        self.counted.points.lose_power();
-    }
-
-    /// The waypoints of the crew. A host keeps those that are not temporary from one flight to the next.
-    #[must_use]
-    pub const fn user_points(&self) -> &UserPoints {
-        &self.counted.points
-    }
-
-    /// Gives it what the crew has set on the pages for that, in place of its own. What says that the altimeter shows
-    /// heights above a field stays its own, because its altimeter setting does, and so does the light of the displays.
-    pub const fn take_setup(&mut self, setup: Setup) {
-        let Setup {
-            qfe, backlights, ..
-        } = self.counted.setup;
-        self.counted.setup = Setup {
-            qfe,
-            backlights,
-            ..setup
-        };
-    }
-
-    /// What the crew has set on the pages for that. A host keeps it from one flight to the next.
-    #[must_use]
-    pub const fn setup(&self) -> &Setup {
-        &self.counted.setup
-    }
-
-    /// Takes what the units report of themselves from now on: whoever hands over the readings knows it. It stays
-    /// until something else is reported, also over a loss of power, and with a new flight.
-    pub const fn take_faults(&mut self, faults: Faults) {
-        self.counted.faults = faults;
-    }
-
-    /// How long the engine has been in service. A host keeps it from one flight to the next.
-    #[must_use]
-    pub const fn engine_in_service(&self) -> Duration {
-        self.counted.in_service
     }
 
     /// Goes on to `now`: with what the units of the aircraft say, handed over since the last event, and
@@ -287,6 +202,8 @@ impl Deck {
         let log = &mut self.counted.utility.log;
         log.step(now, lent.has_card, multi_function);
         self.tuning.hear(now, readings, works);
+        let works_too = reach::panel_works(readings, self.counted.faults, now);
+        self.audio.hear(now, readings, works_too);
         self.counted.transponder.hear(now, readings);
         let counted = &mut self.counted;
         let left = self.flight.next(flight, || FlightUnit::new(now));
@@ -303,13 +220,18 @@ impl Deck {
             readings,
             database,
         };
-        let tuning = &mut self.tuning;
-        hands::dispatch(tuning, counted, hands, given, lent.again(), &mut displays);
+        let shared = (&mut self.tuning, &mut self.audio);
+        hands::dispatch(shared, counted, hands, given, lent.again(), &mut displays);
         self.tuning
             .tune_for(self.counted.plan.take_event(database), now);
         self.tuning.finish(now, works);
+        self.audio.finish(self.tuning.volumes());
+        self.tuning.talk_on(&self.audio);
         // After the hands: what the crew acknowledges is what it has seen.
-        let watched = self.counted.watch([last, now], readings, has_power);
+        let stuck = [Which::First, Which::Second].map(|which| self.audio.is_stuck(which));
+        let watched = self
+            .counted
+            .watch([last, now], readings, (has_power, stuck));
         let mut went = watched.map_err(DeckError::from);
         if has_power {
             self.counted.follow_instruments(now, readings);
@@ -420,6 +342,7 @@ impl Deck {
         self.is_fresh = false;
         // What was asked for before it is not to come after it.
         self.tuning.forget();
+        self.audio.forget(event.what == Happening::ClockSet);
         if let Some(units) = &mut self.multi_function.unit {
             units.pages_mut().let_go();
         }

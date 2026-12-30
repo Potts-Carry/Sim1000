@@ -97,25 +97,26 @@ fn pct(value: f64) -> Reading<Percent> {
 #[test]
 fn com_selected_for_transmitting_follows_radio_readings() {
     let mut flight = StatusFlight::new();
-    assert_eq!(flight.com().selected, None);
+    assert_eq!(flight.com().selected, [true, false]);
 
+    flight.radio_mut(UnitKind::Com, 2).selected_to_transmit = Reading::told(false);
     flight.radio_mut(UnitKind::Com, 1).selected_to_transmit = Reading::told(true);
     flight.step(&[]);
-    assert_eq!(flight.com().selected, Some(Which::First));
+    assert_eq!(flight.com().selected, [true, false]);
 
     flight.radio_mut(UnitKind::Com, 1).selected_to_transmit = Reading::told(false);
     flight.radio_mut(UnitKind::Com, 2).selected_to_transmit = Reading::told(true);
     flight.step(&[]);
-    assert_eq!(flight.com().selected, Some(Which::Second));
+    assert_eq!(flight.com().selected, [false, true]);
 
     flight.radio_mut(UnitKind::Com, 1).selected_to_transmit = Reading::told(true);
     flight.step(&[]);
-    assert_eq!(flight.com().selected, None);
+    assert_eq!(flight.com().selected, [true, true]);
 
     flight.radio_mut(UnitKind::Com, 1).selected_to_transmit = Reading::told(false);
     flight.radio_mut(UnitKind::Com, 2).selected_to_transmit = Reading::told(false);
     flight.step(&[]);
-    assert_eq!(flight.com().selected, None);
+    assert_eq!(flight.com().selected, [false, false]);
 }
 
 /// [2: CNS-054, CNS-055, CNS-056, CNS-075, CNS-198]

@@ -32,8 +32,9 @@ pub struct Radios<R> {
     pub second: R,
     /// The one that the knob tunes and the transfer key changes.
     pub tuned: Which,
-    /// The one in use: for talking, or as the source of the navigation.
-    pub selected: Option<Which>,
+    /// Whether the first and the second are in use: for talking, or as the source of the navigation. Both are when
+    /// each pilot talks on one of them.
+    pub selected: [bool; 2],
     /// The volume of the tuned one in percent, for as long as it is shown after a change.
     pub volume: Option<u8>,
 }
@@ -42,6 +43,16 @@ impl<R> Radios<R> {
     /// Both radios from the top.
     pub fn each(&self) -> [(Which, &R); 2] {
         [(Which::First, &self.first), (Which::Second, &self.second)]
+    }
+
+    /// Whether this one is in use.
+    #[must_use]
+    pub const fn is_selected(&self, which: Which) -> bool {
+        let [first, second] = self.selected;
+        match which {
+            Which::First => first,
+            Which::Second => second,
+        }
     }
 }
 

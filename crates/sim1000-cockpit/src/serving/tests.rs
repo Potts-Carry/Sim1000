@@ -3,6 +3,7 @@
 //! The deck with a cockpit at the other end of a real socket.
 
 use std::convert::Infallible;
+use std::sync::mpsc::{Receiver, channel};
 use std::time::Instant;
 
 use avionics_base::readings::{Message, Radio, Range, Reading, Readings, UnitKind};
@@ -52,14 +53,21 @@ impl Camera for Film {
 /// The program's loop, with a simulator whose clock goes on by a step each time.
 struct Loop {
     serving: Serving<Talks, Film>,
+    /// Has something whenever the bell has rung.
+    bell: Receiver<()>,
     begun: Instant,
 }
 
 impl Loop {
     fn new() -> Self {
         let address = "127.0.0.1:0".parse().unwrap();
+        let (ring, bell) = channel();
+        let films = [Film::default(), Film::default()];
+        // The last links may end after the test.
+        let ring = move || ring.send(()).unwrap_or_default();
         Self {
-            serving: Serving::new(address, [Film::default(), Film::default()], || {}).unwrap(),
+            serving: Serving::new(address, films, ring).unwrap(),
+            bell,
             begun: Instant::now(),
         }
     }

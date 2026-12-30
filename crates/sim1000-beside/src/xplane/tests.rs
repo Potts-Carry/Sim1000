@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use avionics_base::readings::{Dme, Heard, Markers, Message, NavSignal, Told};
 use avionics_xplane::{StandIn, XPlane};
 use sim1000_avionics::flight_display::FlightDisplay;
-use sim1000_avionics::radios::{ComSign, Which};
+use sim1000_avionics::radios::ComSign;
 use sim1000_cockpit::Beside;
 
 use super::*;
@@ -232,14 +232,14 @@ fn the_audio_panel_of_xplane_gives_the_radios_their_signs() {
             ("atc/com2_rx", 1.0)
         ]),
         (
-            Some(Which::First),
+            [true, false],
             [Some(ComSign::Transmitting), Some(ComSign::Receiving)],
             [false; 2]
         )
     );
     assert_eq!(
         signs(&[(&selection, 7.0), (&second_heard, 1.0)]),
-        (Some(Which::Second), [None; 2], [false, true])
+        ([false, true], [None; 2], [false, true])
     );
 }
 

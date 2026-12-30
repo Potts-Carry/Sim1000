@@ -14,6 +14,7 @@ use avionics_base::time::Time;
 
 use crate::alerts_window::{self, Alerts};
 use crate::attitude_notice;
+use crate::audio_panel;
 use crate::autopilot::AutopilotKey;
 use crate::backlight_menu;
 use crate::bearings;
@@ -41,7 +42,8 @@ use crate::transponder::Panel;
 use crate::tuning::{self, Tuning};
 
 pub(crate) use readout::{
-    altitude, attitude, has_broken, magnetic, nose, once_round, told, true_airspeed, variation,
+    altitude, attitude, has_broken, magnetic, marker, nose, once_round, told, true_airspeed,
+    variation,
 };
 
 /// What a hand does on the bezel of a display.
@@ -108,6 +110,8 @@ pub enum Act {
     /// Presses the button for the displays on the audio panel, which is on neither bezel. It begins the reversion
     /// of both and ends it.
     DisplayBackup,
+    /// Works the audio panel, which is on neither bezel, or a key for talking.
+    Audio(audio_panel::Hand),
 }
 
 /// Progress of one step on the flight display, kept while the deck dispatches hands in order.
@@ -244,7 +248,7 @@ impl FlightUnit {
             // There is no window yet in which this would do anything.
             Act::ClearReleased => {}
             // The deck does these for both displays.
-            Act::Radios(_) | Act::Autopilot(_) | Act::DisplayBackup => {}
+            Act::Radios(_) | Act::Autopilot(_) | Act::DisplayBackup | Act::Audio(_) => {}
             Act::AltimeterSetting(_) | Act::SelectAltimeter(_) => {}
             Act::SelectedHeading(_) | Act::PushHeading | Act::SelectHeading(_) => {}
             Act::SelectedCourse(_) | Act::PushCourse | Act::SelectCourse { .. } => {}

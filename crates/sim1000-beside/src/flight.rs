@@ -97,6 +97,7 @@ impl Cabin<'_> {
             match did {
                 Did::Moved(hand) => beside.take(hand),
                 Did::Left(display) => beside.leave(display),
+                Did::LeftAudio => beside.leave_audio(),
             }
         }
     }

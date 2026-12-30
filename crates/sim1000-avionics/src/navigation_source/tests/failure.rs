@@ -177,21 +177,21 @@ fn the_source_is_marked_on_the_display_that_takes_over() {
     };
 
     step_with_displays(&mut flight, 28.0, 28.0, &[pfd_cdi]);
-    assert_eq!(mfd_nav(&flight).selected, Some(Which::First));
+    assert_eq!(mfd_nav(&flight).selected, [true, false]);
 
     step_with_displays(&mut flight, 0.0, 28.0, &[]);
     assert!(flight.deck.flight_display().is_none());
-    assert_eq!(mfd_nav(&flight).selected, Some(Which::First));
+    assert_eq!(mfd_nav(&flight).selected, [true, false]);
 
     let mfd_cdi = Hand {
         on: Display::MultiFunction,
         ..pfd_cdi
     };
     step_with_displays(&mut flight, 0.0, 28.0, &[mfd_cdi, mfd_push_nav]);
-    assert_eq!(mfd_nav(&flight).selected, Some(Which::Second));
+    assert_eq!(mfd_nav(&flight).selected, [false, true]);
     let tuned = mfd_nav(&flight).tuned;
 
     step_with_displays(&mut flight, 28.0, 28.0, &[]);
-    assert_eq!(mfd_nav(&flight).selected, Some(Which::Second));
+    assert_eq!(mfd_nav(&flight).selected, [false, true]);
     assert_eq!(mfd_nav(&flight).tuned, tuned);
 }
