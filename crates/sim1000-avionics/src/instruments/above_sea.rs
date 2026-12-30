@@ -56,8 +56,8 @@ impl Reference {
         self.set = None;
     }
 
-    /// What counts at `now`, when the altimeter is `set` so.
-    fn step(&mut self, now: Time, set: By) -> Option<By> {
+    /// Goes on to `now`, when the altimeter is `set` so.
+    fn step(&mut self, now: Time, set: By) {
         let (_, since) = *self
             .set
             .insert(self.set.filter(|(is, _)| *is == set).unwrap_or((set, now)));
@@ -68,26 +68,30 @@ impl Reference {
         if (is_same || has_stood) && can_be(set) {
             self.counts = Some(set);
         }
-        self.counts
     }
 }
 
 impl Counted {
+    /// What the altimeter is set to.
+    fn set_by(&self) -> By {
+        let setting = self.instruments.altimeter.setting();
+        let zero_ft = self.setup.qfe.zero_ft(setting);
+        By { setting, zero_ft }
+    }
+
+    /// Goes on with what the altitude above the sea goes by, once a step.
+    pub(crate) fn refer_to_the_sea(&mut self, now: Time) {
+        let set = self.set_by();
+        self.instruments.reference.step(now, set);
+    }
+
     /// The altitude above the sea: what the last step has shown, so that no leg ends by an altitude the crew has
     /// not seen. While what is shown is a height to which no elevation counts yet, the altitude comes from the air
     /// data.
-    pub(crate) fn altitude_above_sea(
-        &mut self,
-        now: Time,
-        readings: &Readings<'_>,
-    ) -> Option<Feet> {
-        let instruments = &mut self.instruments;
-        let setting = instruments.altimeter.setting();
-        let zero_ft = self.setup.qfe.zero_ft(setting);
-        let set = By { setting, zero_ft };
-        let counts = instruments.reference.step(now, set)?;
-        let shown = if counts == set {
-            instruments.altitude
+    pub(crate) fn altitude_above_sea(&self, now: Time, readings: &Readings<'_>) -> Option<Feet> {
+        let counts = self.instruments.reference.counts?;
+        let shown = if counts == self.set_by() {
+            self.instruments.altitude
         } else {
             let air = unit::told(readings.air, UnitKind::AirData, 1, now);
             unit::altitude(air.pressure_altitude, counts.setting)

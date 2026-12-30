@@ -25,6 +25,7 @@ mod procedures;
 mod references;
 mod speeds;
 mod tape;
+mod target_altitude;
 mod temperatures;
 mod time_of_day;
 mod timer;
@@ -99,7 +100,11 @@ impl FlightFace {
         let field = vertical_speed::field(unit);
         let vertical_speed = instrument(&mut self.buffers, field, |canvas| {
             let kept = shown.autopilot.vertical_speed();
-            vertical_speed::draw(canvas, scales, unit, (shown.vertical_speed, kept))
+            let path = shown.navigation.way_down.and_then(|path| path.line);
+            let required = path.filter(|_| !shown.is_unusual);
+            let required = required.and_then(|line| line.required_fpm);
+            let speeds = (shown.vertical_speed, kept);
+            vertical_speed::draw(canvas, scales, unit, speeds, required)
         })?;
         let compass = instrument(&mut self.buffers, compass::FIELD, |canvas| {
             compass::draw(canvas, scales, &compass::Shown::of(shown))
@@ -154,7 +159,7 @@ impl FlightFace {
 type Draw = fn(&mut Canvas<'_>, &FlightDisplay);
 
 /// What stands beside the instruments: its field, and what draws it there.
-const fn small(shown: &FlightDisplay) -> [(Rect, Draw); 8] {
+const fn small(shown: &FlightDisplay) -> [(Rect, Draw); 9] {
     [
         (corner::FIELD, lower_right),
         (temperatures::field(shown), temperatures::draw),
@@ -164,6 +169,7 @@ const fn small(shown: &FlightDisplay) -> [(Rect, Draw); 8] {
         (crew_alerts::FIELD, crew_alerts::draw),
         (facility::FIELD, facility::draw),
         (autopilot::status_alert::PLACE, status_alert),
+        (target_altitude::FIELD, target_altitude::draw),
     ]
 }
 

@@ -5,8 +5,7 @@
 //! Places and sizes are derived: measured in 02177-03b#fig-4-1 and #fig-5-83, which have the original
 //! size, to about half a unit.
 //!
-//! Not here yet: the symbols of turns, holds, arcs and vectors, and the words of vertical navigation. The lower
-//! half has the modes of the autopilot.
+//! Not here yet: the symbols of turns, holds, arcs and vectors. The lower half has the modes of the autopilot.
 
 use avionics_base::legs::Side;
 use glass_instruments::whole_degrees;
@@ -19,7 +18,7 @@ use sim1000_avionics::turn_ahead::{Announced, Follows};
 
 use super::autopilot;
 use crate::bar::{self, FOOT};
-use crate::colours::{BAR_LINE, BAR_UPRIGHT, LABEL, MAGENTA, WHITE};
+use crate::colours::{BAR_LINE, BAR_UPRIGHT, BLACK, LABEL, MAGENTA, WHITE};
 use crate::screen::SCREEN;
 use crate::{direction, placed};
 
@@ -44,6 +43,9 @@ const BEARING: [f32; 2] = [668.7, 750.5];
 const NAME: Text = Text::new(FaceId::Regular, 12.2, LABEL);
 const FIGURES: Text = Text::new(FaceId::Regular, 14.0, MAGENTA);
 const WAYPOINT: Text = Text::new(FaceId::Regular, 14.0, MAGENTA);
+/// That the descent begins soon, in the place of distance and bearing: 02177-03b#fig-7-15.
+const DESCENT: Rect = Rect::new(547.6, 3.0, 210.0, 20.0);
+const DESCENT_WORDS: Text = Text::new(FaceId::Regular, 11.6, BLACK);
 /// Its colour is assumed: requirement FPL-229.
 const ANNUNCIATION: Text = WAYPOINT.coloured(WHITE);
 
@@ -136,6 +138,11 @@ fn direct(canvas: &mut Canvas<'_>, to: &str) {
 
 /// Distance and bearing. In the place of a figure that is not known there are lines.
 fn ahead(canvas: &mut Canvas<'_>, status: &NavigationStatus, north: North) {
+    if status.begins_descent {
+        canvas.fill(DESCENT, WHITE);
+        canvas.text(DESCENT.centre(), DESCENT_WORDS, "TOD within 1 minute");
+        return;
+    }
     let (ahead, colour) = placed::coloured(status.ahead, MAGENTA);
     let figures = FIGURES.coloured(colour);
     let distance = ahead.distance_nm.and_then(distance);

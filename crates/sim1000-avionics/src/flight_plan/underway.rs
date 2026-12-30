@@ -4,7 +4,7 @@
 
 use core::time::Duration;
 
-use avionics_base::earth::{LatLon, wrap_360};
+use avionics_base::earth::{LatLon, wrap_180, wrap_360};
 use avionics_base::laws;
 use avionics_base::legs::{Flown, Moving, Pace, Path, Turning, Wind};
 use avionics_base::navdata::NavDb;
@@ -126,6 +126,16 @@ impl FlightPlan {
                 phase => phase,
             })
         })
+    }
+
+    /// How far the aircraft is beside the line of the active leg, nautical miles, and how far the direction in
+    /// which it moves is off that of the line there, degrees. A leg without a line has nothing beside it. None
+    /// while its place or its track is not known.
+    pub(crate) fn off_the_line(&self) -> Option<[f64; 2]> {
+        let moving = self.seen?.moving;
+        let line = self.navigation.guidance(moving.at)?;
+        let off_deg = wrap_180(moving.track_deg - line.course_deg);
+        Some([line.across_nm.unwrap_or(0.0).abs(), off_deg.abs()])
     }
 
     /// The next turn along the line of the active leg. None while the plan does not go on by itself.

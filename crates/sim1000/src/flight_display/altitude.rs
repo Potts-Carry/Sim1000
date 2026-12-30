@@ -26,6 +26,7 @@ mod low;
 mod marker;
 mod minimum;
 mod other_unit;
+mod path_down;
 mod qfe;
 mod selected;
 mod trend;
@@ -75,12 +76,17 @@ pub(super) struct Shown {
     setting: Option<(AltimeterSetting, bool)>,
     selected: Option<SelectedAltitude>,
     glideslope: Option<Glideslope>,
+    /// How far the path of the plan lies above the aircraft. The scale has room for one thing. Basis of who goes
+    /// first: assumed.
+    path_down: Option<f64>,
     minimum: Option<MinimumAltitude>,
 }
 
 impl Shown {
     pub(super) fn of(display: &FlightDisplay) -> Self {
         let stays = !display.is_unusual;
+        let path = display.navigation.way_down.and_then(|path| path.line);
+        let path = path.filter(|_| stays && display.glideslope.is_none());
         Self {
             altitude: display.altitude,
             unit: display.height_unit,
@@ -92,6 +98,7 @@ impl Shown {
             setting: stays.then_some((display.altimeter, display.settings.is_altimeter_dark)),
             selected: stays.then_some(display.selected_altitude),
             glideslope: display.glideslope.filter(|_| stays),
+            path_down: path.map(|line| line.above),
             minimum: display.settings.minimum.filter(|_| stays),
         }
     }
@@ -205,6 +212,9 @@ pub(super) fn draw(
 fn beside(canvas: &mut Canvas<'_>, shown: &Shown) {
     if let Some(shown) = shown.glideslope {
         glideslope::draw(canvas, shown);
+    }
+    if let Some(above) = shown.path_down {
+        path_down::draw(canvas, above);
     }
     if let Some(minimum) = shown.minimum {
         minimum::boxed(canvas, minimum);

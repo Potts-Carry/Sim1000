@@ -1,0 +1,20 @@
+# The numbers of vertical navigation, each once and in this order.
+# rows: the requirements that say it. In most of them the guide has a limit and no number: the row says from
+# where that is.
+# usual angle: that of a path for which the crew has chosen none. steepest angle, fastest descent: what no path
+# passes. too high: so far above the steepest path the crossing cannot be reached. two dots: how far the path
+# lies away at the second dot of the scale. beside the course, off the track, below the target: farther there is
+# no path to follow. before the top: so long before the descent begins the crew is told of it. again: with so
+# much more it is taken back. least descent: a shorter one is not told.
+rows	name	value	unit
+VNV-048	usual angle	2.5	deg
+VNV-096	steepest angle	6	deg
+VNV-096	fastest descent	4000	ft/min
+VNV-096	too high	250	ft
+PFD-297	two dots	1000	ft
+PFD-083	beside the course	10	nm
+PFD-083	off the track	90	deg
+PFD-082	below the target	250	ft
+PFD-078 AFC-163	before the top	60	s
+PFD-298	again	10	s
+PFD-298	least descent	100	ft

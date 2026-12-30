@@ -36,6 +36,7 @@ use crate::turn_ahead;
 use crate::unit::{has_broken, told};
 use crate::user_points::UserPoints;
 use crate::utility::Utility;
+use crate::vertical_navigation::VerticalNavigation;
 
 /// What a gallon of the fuel weighs. Basis: assumed; the usual figure for aviation gasoline.
 const POUNDS_IN_A_GALLON: f64 = 6.0;
@@ -110,6 +111,8 @@ pub struct Counted {
     pub setup: Setup,
     /// The active flight plan.
     pub(crate) plan: FlightPlan,
+    /// The way down to the altitudes of the plan.
+    pub(crate) vertical: VerticalNavigation,
     /// Whether there is a memory in which that can be stored.
     pub(crate) can_store: bool,
     /// The crew alerts.
@@ -143,6 +146,8 @@ impl Counted {
                 is_reckoning: self.plan.is_reckoning(),
                 arrival: arrival::nearness(&self.plan, here, self.setup.arrival),
                 turns_steeply: turn_ahead::is_steep(&self.plan, &ground.either()),
+                is_out_of_reach: self.vertical.is_out_of_reach(),
+                bar: self.vertical.bar(),
                 north: self.setup.units.north,
             };
             system.follow([last, now], readings, flown);
@@ -164,6 +169,7 @@ impl Default for Counted {
             recent: Recent::default(),
             setup: Setup::default(),
             plan: FlightPlan::NONE,
+            vertical: VerticalNavigation::default(),
             can_store: false,
             crew: Watched::default(),
             faults: Faults::NONE,
@@ -186,6 +192,7 @@ impl Counted {
             recent,
             setup,
             plan,
+            vertical,
             can_store,
             crew,
             faults,
@@ -201,6 +208,7 @@ impl Counted {
         self.recent = *recent;
         self.setup = *setup;
         self.plan.clone_from(plan);
+        self.vertical = *vertical;
         self.can_store = *can_store;
         self.crew = *crew;
         self.faults = *faults;
@@ -212,6 +220,7 @@ impl Counted {
 
     /// Goes on along the plan, with the scale that the crew has chosen.
     pub(crate) fn fly(&mut self, now: Time, readings: &Readings<'_>, database: &dyn NavDb) {
+        self.refer_to_the_sea(now);
         let altitude = self.altitude_above_sea(now, readings);
         let by = (database, self.setup.scale);
         self.plan.follow(now, readings, altitude, by);

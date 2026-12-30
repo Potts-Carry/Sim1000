@@ -17,6 +17,7 @@ use crate::flight_plan::{FlightPlan, Navigation};
 use crate::integrity::Integrity;
 use crate::setup::North;
 use crate::turn_ahead::Announced;
+use crate::vertical_navigation::VerticalPath;
 
 /// What is flown now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +65,10 @@ pub struct NavigationStatus {
     pub arrival: Option<Arrival>,
     /// What stands in the place of both while the next leg is seconds ahead.
     pub announced: Option<Announced>,
+    /// The way down to the altitudes of the plan, from a minute before it begins.
+    pub way_down: Option<VerticalPath>,
+    /// It begins within a minute. That stands in the place of the way to the end of the leg.
+    pub begins_descent: bool,
     /// The way to its end.
     pub ahead: Placed<Ahead>,
     /// What there is to say of the position from the satellites, beside the compass.
@@ -73,8 +78,8 @@ pub struct NavigationStatus {
 }
 
 impl NavigationStatus {
-    /// What there is to say with the aircraft where `ground` has it, by this `north`. Of the satellites and of the
-    /// end of the flight it says nothing: that takes a memory, which the unit and the messages have.
+    /// What there is to say with the aircraft where `ground` has it, by this `north`. Of the satellites, of the
+    /// descent and of the end of the flight it says nothing: that takes a memory, which others have.
     pub(crate) fn of(plan: &FlightPlan, ground: &Placed<Whereabouts>, north: North) -> Self {
         let navigation = plan.navigation();
         let ground = ground.map(|ground| ground.seen_from(north));

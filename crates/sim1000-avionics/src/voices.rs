@@ -20,6 +20,8 @@ pub struct Voice<'a> {
 pub enum Saying {
     /// The aircraft has come down to the minimum altitude.
     Minimums,
+    /// The descent along the flight plan begins within a minute.
+    VerticalTrack,
 }
 
 impl Saying {
@@ -28,6 +30,7 @@ impl Saying {
     pub const fn words(self) -> &'static str {
         match self {
             Self::Minimums => "Minimums, minimums",
+            Self::VerticalTrack => "Vertical track",
         }
     }
 }

@@ -4,8 +4,6 @@
 //!
 //! Places and sizes are derived: measured in 02177-03b#fig-5-83, which has the original size, and in
 //! #fig-2-8, to about half a unit. What is assumed says so.
-//!
-//! Not here yet: the vertical speed that is required to reach an altitude.
 
 use avionics_base::readings::{FeetPerMinute, Reading};
 use avionics_scales::scales::Mark;
@@ -19,6 +17,7 @@ use crate::FaceError;
 use crate::colours::{LOST, POINTER, RIM, STRIP, WHITE};
 
 mod kept;
+mod required;
 
 /// The left edge of the scale, which is the right one of the altimeter.
 const LEFT: f32 = 808.5;
@@ -105,6 +104,7 @@ pub(super) fn draw(
     scales: &Scales,
     unit: HeightUnit,
     (vertical_speed, kept): (Reading<FeetPerMinute>, Option<f64>),
+    required_fpm: Option<f64>,
 ) -> Result<(), FaceError> {
     canvas.layer(LayerId::Tapes);
     let (field, unit) = (field(unit), showing(unit));
@@ -152,6 +152,9 @@ pub(super) fn draw(
         let style = Text::new(FaceId::Bold, 14.7, WHITE).right();
         let at = pt(RATE, height(rate as f32));
         canvas.text_within(at, style, ROOM, &unit.figures(rate));
+    }
+    if let Some(fpm) = required_fpm {
+        required::draw(canvas, height((fpm / unit.feet) as f32));
     }
     Ok(())
 }

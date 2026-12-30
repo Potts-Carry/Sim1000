@@ -237,3 +237,34 @@ fn long_names_are_as_much_smaller_as_they_are_too_long() {
     assert!((2.0 * sixteen + ARROW + 2.0 * GAP - LEG).abs() < 0.1);
     assert!((sixteen - 8.0 * two * small / size).abs() < 0.1);
 }
+
+/// Its leg stays, and distance and bearing give way.
+///
+/// [2: PFD-078]
+#[test]
+fn that_the_descent_begins_stands_in_the_place_of_distance_and_bearing() {
+    let shows = |begins_descent| {
+        told(NavigationStatus {
+            leg: Some(Leg::Direct(name("KLUA"))),
+            begins_descent,
+            ..at(1.0, 90.0)
+        })
+    };
+    let seen = shows(true);
+    let [(words, [x, _])] = &texts(&seen, BLACK)[..] else {
+        panic!("one line of words");
+    };
+    assert_eq!(words, "TOD within 1 minute");
+    assert_eq!(shown(&seen, MAGENTA), ["D", "KLUA"]);
+    let [corners] = &areas(&seen, WHITE)[..] else {
+        panic!("one box");
+    };
+    let lies = |x: f32| corners.iter().any(|[at, _]| (at - x).abs() < 0.05);
+    assert!(lies(547.6) && lies(757.6) && (x - 652.6).abs() < 0.05);
+    let seen = shows(false);
+    assert_eq!(
+        shown(&seen, MAGENTA),
+        ["D", "KLUA", "1.0", "NM", "090\u{b0}"]
+    );
+    assert!(texts(&seen, BLACK).is_empty());
+}
