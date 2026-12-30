@@ -259,7 +259,8 @@ impl Field {
                     canvas.text(self.ring.0, NOWHERE, words);
                 }
             }
-            if let Some(view) = view.as_ref().filter(|_| disc.is_none()) {
+            let tells_up = disc.is_none() && map.tells_directions();
+            if let Some(view) = view.as_ref().filter(|_| tells_up) {
                 frame::orientation(canvas, self.north, view, map.orientation);
             }
             if matches!(map.room, Room::Inset | Room::InsetAtRight) {

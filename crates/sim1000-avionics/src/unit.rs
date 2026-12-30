@@ -322,7 +322,8 @@ impl FlightUnit {
     pub(crate) fn show_map(&mut self, given: Given<'_>, counted: &Counted, lent: Lent<'_>) {
         self.shown.over_ground.map = self.room(counted).map(|room| {
             let of = (counted.maps.flight, room, Subject::Aircraft);
-            Map::of(of, given.now, given.readings, counted)
+            let is_reviewed = self.plan.leg(counted.plan.navigation()).is_some();
+            Map::of(of, given.now, given.readings, counted).reviewed(is_reviewed)
         });
         if let Some(layers) = lent.layers {
             layers.look_on_flight(given, self.shown.over_ground.map.as_ref(), counted);

@@ -250,6 +250,8 @@ pub struct Map {
     pub nose_deg: Option<f64>,
     /// How far magnetic north lies to the east of true north there, degrees.
     pub east_deg: Option<f64>,
+    /// The crew looks at the legs of the flight plan.
+    pub is_reviewed: bool,
 }
 
 impl Map {
@@ -287,7 +289,20 @@ impl Map {
             at: found.map(|ground| ground.at),
             nose_deg,
             east_deg: ground.east.valid().map(|east| east.0),
+            is_reviewed: false,
         }
+    }
+
+    /// The same while the crew looks at the legs of the flight plan, if `is_so`.
+    pub(crate) const fn reviewed(mut self, is_so: bool) -> Self {
+        self.is_reviewed = is_so;
+        self
+    }
+
+    /// Whether it says which way is up, and where the wind blows: requirement MAP-073.
+    #[must_use]
+    pub fn tells_directions(&self) -> bool {
+        self.orientation == Orientation::North || !self.is_reviewed
     }
 
     /// What is in the middle of its ring. None: nobody knows where that is, or it [is off the maps](Self::is_off_maps).
