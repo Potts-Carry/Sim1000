@@ -8,11 +8,10 @@
 
 use avionics_base::time::Time;
 
-use super::{DeckError, Given, Hand, Running};
+use super::{DeckError, Given, Hand, Lent, Running};
 use crate::engine_strip::Counted;
 use crate::multi_function_unit::MultiFunctionUnit;
 use crate::reversion::Mode;
-use crate::stored_plans::StoredPlans;
 use crate::tuning::Tuning;
 use crate::unit::{FlightStep, FlightUnit};
 
@@ -122,7 +121,7 @@ impl<'a> InStep<'a> {
         given: Given<'_>,
         counted: &mut Counted,
         tuning: &mut Tuning,
-        stored: Option<&mut StoredPlans>,
+        lent: Lent<'_>,
     ) {
         if self.has_turned {
             return;
@@ -130,14 +129,14 @@ impl<'a> InStep<'a> {
         match &mut self.unit {
             Unit::Flight(unit, step) => {
                 unit.work_one(hand.act, given, counted, step);
-                unit.store_plan(counted, stored);
+                unit.store_plan(counted, lent.stored);
                 tuning.go_by(counted.instruments.source());
                 if let Some(khz) = unit.take_frequency() {
                     tuning.load_standby(khz, given.now);
                 }
             }
             Unit::Pages(unit, went) => {
-                *went = went.and(unit.work_one(hand.act, given, counted, stored));
+                *went = went.and(unit.work_one(hand.act, given, counted, lent));
                 if let Some((window, place)) = unit.take_loaded() {
                     tuning.load((window.kind, window.khz), place, given.now);
                 }
@@ -151,7 +150,7 @@ impl<'a> InStep<'a> {
         given: Given<'_>,
         counted: &mut Counted,
         tuning: &Tuning,
-        stored: Option<&mut StoredPlans>,
+        lent: Lent<'_>,
     ) -> Result<(), DeckError> {
         let Given { now, readings, .. } = given;
         match self.unit {
@@ -162,7 +161,8 @@ impl<'a> InStep<'a> {
                 went
             }
             Unit::Pages(unit, went) => {
-                let went = went.and(unit.show_catalogue(given, counted, stored));
+                let went = went.and(unit.show_checklists(lent.checklists, now));
+                let went = went.and(unit.show_catalogue(given, counted, lent.stored));
                 let went = unit.finish_step(now, readings, counted, went);
                 unit.show_plan(given, counted);
                 unit.tune(tuning);

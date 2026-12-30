@@ -180,6 +180,47 @@ fn the_keys_beside_the_knob_for_the_pages_and_its_push_are_heard_on_both_display
     }
 }
 
+/// Each works on both displays when it is pressed. That it is held says nothing more.
+#[test]
+fn the_keys_for_the_autopilot_are_heard_on_both_displays() {
+    let keys = [
+        (Key::Autopilot, AutopilotKey::Autopilot),
+        (Key::Director, AutopilotKey::Director),
+        (Key::HeadingMode, AutopilotKey::Heading),
+        (Key::AltitudeMode, AutopilotKey::Altitude),
+        (Key::NavMode, AutopilotKey::Navigation),
+        (Key::VerticalNavMode, AutopilotKey::VerticalNavigation),
+        (Key::ApproachMode, AutopilotKey::Approach),
+        (Key::BackCourseMode, AutopilotKey::BackCourse),
+        (Key::VerticalSpeedMode, AutopilotKey::VerticalSpeed),
+        (Key::NoseUp, AutopilotKey::NoseUp),
+        (Key::AirspeedMode, AutopilotKey::LevelChange),
+        (Key::NoseDown, AutopilotKey::NoseDown),
+    ];
+    assert_eq!(keys.map(|(_, key)| key), AutopilotKey::ALL);
+    for (key, does) in keys {
+        let key = Control::Key(key);
+        for (place, on) in [
+            (Place::LEFT, Display::Flight),
+            (Place::RIGHT, Display::MultiFunction),
+        ] {
+            let act = Act::Autopilot(does);
+            assert_eq!(moved(place, key, Movement::Press), Some(Hand { on, act }));
+            for movement in [Movement::Release, Movement::Held, Movement::Turn(1)] {
+                assert_eq!(moved(place, key, movement), None, "{does:?}");
+            }
+        }
+        assert_eq!(moved(Place::AUDIO, key, Movement::Press), None);
+    }
+    // A key that this bezel has not.
+    for other in [Key::Level, Key::YawDamper, Key::TrackMode] {
+        assert_eq!(
+            moved(Place::LEFT, Control::Key(other), Movement::Press),
+            None
+        );
+    }
+}
+
 #[test]
 fn a_control_without_work_does_nothing() {
     for control in [

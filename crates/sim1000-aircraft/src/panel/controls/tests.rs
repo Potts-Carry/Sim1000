@@ -152,6 +152,13 @@ fn a_word_is_on_its_key_or_free_beside_the_controls() {
             let ([a, b, c, d], [left, right, bottom, top]) = (reach(&mesh), sides(part));
             let margin = (a - left).min(right - b).min(c - bottom).min(top - d);
             assert!(margin > 0.0005, "{name}: {margin}");
+            if part.name.starts_with("nose_") {
+                // Between its two words the key is seen.
+                let [_, z] = part.middle;
+                let between = z + 0.0004;
+                let mut heights = mesh.points.iter().map(|[_, _, height]| height - between);
+                assert!(heights.all(|above| above.abs() > 0.0002), "{name}");
+            }
         }
         let [x, z] = display.middle;
         let words: Vec<(&str, [f64; 4])> = WORDS

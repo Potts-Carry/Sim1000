@@ -8,17 +8,21 @@
 //! sensors say, and a [camera](sim_glass_screen::Camera).
 
 mod beside;
+mod checklists;
 mod database;
 mod hands;
 mod instants;
+mod logged;
 mod pictures;
 mod serving;
 mod stored_plans;
 mod variation;
 
 pub use beside::{Beside, NOMINAL_V, Observation, Turn};
+pub use checklists::checklists_blocking;
 pub use database::{Database, Folders};
 pub use hands::hand;
+pub use logged::{LoggedLine, NewFile};
 pub use pictures::{Frames, Pictures};
 pub use serving::{OWN_SIZE, Serving, ServingError};
 pub use stored_plans::stored_plans;

@@ -21,16 +21,27 @@ pub const LINES: usize = 16;
 /// So many lines of the box with the databases: 02177-03b#fig-1-7.
 pub const DATABASE_LINES: usize = 13;
 
-/// What the box of the airframe says, a label and its value on each line. Nobody tells what has none.
-pub const AIRFRAME: [(&str, Option<&str>); 6] = [
+/// The label of the line for the checklists.
+const CHECKLIST: &str = "Checklist";
+/// What the box of the airframe says without them.
+const AIRFRAME: [(&str, Option<&str>); 6] = [
     ("Airframe", Some("172S")),
     ("SYS Software Version", Some(env!("CARGO_PKG_VERSION"))),
     ("Configuration ID", None),
     ("CRG Part Number", None),
     ("System ID", None),
-    // There is no file with one.
-    ("Checklist", Some("Not Available")),
+    (CHECKLIST, Some("Not Available")),
 ];
+
+/// What the box of the airframe says, a label and its value on each line. Nobody tells what has none, as the number of
+/// the file with the checklists where the aircraft `has_checklists`.
+#[must_use]
+pub fn airframe(has_checklists: bool) -> [(&'static str, Option<&'static str>); 6] {
+    AIRFRAME.map(|(label, value)| {
+        let is_loaded = has_checklists && label == CHECKLIST;
+        (label, value.filter(|_| !is_loaded))
+    })
+}
 
 /// The key and the option of the menu that put the cursor on the units.
 const UNITS_KEY: &str = "LRU";

@@ -11,7 +11,8 @@ use avionics_base::step::{EventNumber, Events, HandedOver, Happening, Of};
 use avionics_base::time::Time;
 use avionics_simulate::{Hands, Sensed, Sensors};
 use sim_avionics_bay::Signal;
-use sim1000_avionics::deck::{Deck, DeckError, Hand};
+use sim1000_avionics::checklists::Checklists;
+use sim1000_avionics::deck::{Deck, DeckError, Hand, Lent};
 use sim1000_avionics::setup::Setup;
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::stored_plans::StoredPlans;
@@ -105,6 +106,8 @@ pub(crate) struct Lasting {
     stored: Cell<Option<Box<StoredPlans>>>,
     /// Where the crew finds waypoints.
     database: Database,
+    /// The checklists of the aircraft.
+    checklists: Option<Box<Checklists>>,
 }
 
 impl fmt::Debug for Lasting {
@@ -116,10 +119,11 @@ impl fmt::Debug for Lasting {
 }
 
 impl Lasting {
-    /// Nothing yet but a database.
-    pub(crate) fn with_database(database: Database) -> Self {
+    /// Nothing yet but a database and checklists.
+    pub(crate) fn new(database: Database, checklists: Option<Box<Checklists>>) -> Self {
         Self {
             database,
+            checklists,
             ..Self::default()
         }
     }
@@ -262,10 +266,14 @@ impl Set {
             let hands = std::mem::take(&mut self.hands);
             let kept = &self.shared.kept.stored;
             let mut stored = kept.take();
-            let lent = stored.as_deref_mut();
-            let step =
-                self.deck
-                    .step_with(now, handed, &hands, self.shared.kept.database.get(), lent);
+            let lent = Lent {
+                stored: stored.as_deref_mut(),
+                checklists: self.shared.kept.checklists.as_deref(),
+                // Nobody here writes the data of the flight down.
+                has_card: false,
+            };
+            let database = self.shared.kept.database.get();
+            let step = self.deck.step_with(now, handed, &hands, database, lent);
             kept.set(stored);
             // A step that was not taken asks for nothing.
             if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {

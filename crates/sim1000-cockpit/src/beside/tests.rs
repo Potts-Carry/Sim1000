@@ -13,6 +13,7 @@ use super::*;
 mod changes;
 mod flight_reset;
 mod held;
+mod logged;
 mod new_flight;
 mod radios;
 mod sounds;

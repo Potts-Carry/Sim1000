@@ -17,7 +17,7 @@ sim1000 [--xplane 127.0.0.1:49000 | --demo] [--cockpit 127.0.0.1:48100]
         [--window] [--window-right] [--full-screen] [--screen-left N] [--screen-right N]
         [--panels] [--panel-left PORT] [--panel-right PORT] [--panel-speed 115200] [--instants] [--metric] [--silent]
         [--engine-hours FILE] [--user-waypoints FILE] [--memory FOLDER]
-        [--navigation-data FOLDER] [--fault HEAD]
+        [--navigation-data FOLDER] [--checklists FILE] [--fault HEAD]
 
   --xplane        where X-Plane listens
   --demo          flies a made-up flight instead, without any simulator. It adds nothing to the file of
@@ -56,6 +56,12 @@ sim1000 [--xplane 127.0.0.1:49000 | --demo] [--cockpit 127.0.0.1:48100]
                   where they are newer, its navaids and fixes where this folder has none. The log says which
                   there are, and until when they are good. For --demo they are made up. With none there are the
                   airports that the program carries within itself
+  --checklists    the checklists for the display on the right come from this file: `[Name]` begins a group and
+                  `[!Name]` the one for an emergency, `= Name` a checklist, and any other line is an item,
+                  `what | response`. Without it there is an example, which is not for flight
+  --flight-log    this folder, which has to be there already, is the card that the data of the flight is written
+                  to: a new file each time the display on the right gets power, with a line for each second, for
+                  a program for tables. Without it there is no card
   --fault         for training: a unit reports the fault whose message has this head, such as \"COM1 SERVICE\".
                   Several faults can have the same head, and the option can be given several times
 
@@ -103,6 +109,10 @@ pub struct Arguments {
     pub memory: Option<PathBuf>,
     /// The folder with the navigation data. None for those that this computer has for the simulator.
     pub navigation_data: Option<PathBuf>,
+    /// The file with the checklists. None for the example.
+    pub checklists: Option<PathBuf>,
+    /// The folder that is the card for the data of the flight. None: there is no card.
+    pub flight_log: Option<PathBuf>,
     /// The faults that the units report of themselves.
     pub faults: Faults,
 }
@@ -138,6 +148,8 @@ impl Default for Arguments {
             user_waypoints: None,
             memory: None,
             navigation_data: None,
+            checklists: None,
+            flight_log: None,
             faults: Faults::NONE,
         }
     }
@@ -246,13 +258,16 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageErr
                 }
                 continue;
             }
-            "--engine-hours" | "--user-waypoints" | "--memory" | "--navigation-data" => {
+            "--engine-hours" | "--user-waypoints" | "--memory" | "--navigation-data"
+            | "--checklists" | "--flight-log" => {
                 // Another option is no name of a file.
                 let file = words.next().filter(|word| !word.starts_with("--"));
                 let place = match option.as_str() {
                     "--engine-hours" => &mut arguments.engine_hours,
                     "--memory" => &mut arguments.memory,
                     "--navigation-data" => &mut arguments.navigation_data,
+                    "--checklists" => &mut arguments.checklists,
+                    "--flight-log" => &mut arguments.flight_log,
                     _ => &mut arguments.user_waypoints,
                 };
                 *place = Some(file.ok_or(UsageError::File(option))?.into());

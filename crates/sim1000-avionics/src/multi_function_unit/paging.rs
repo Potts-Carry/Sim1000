@@ -4,7 +4,7 @@
 
 use avionics_base::time::Time;
 
-use super::{MultiFunctionUnit, is_installed};
+use super::MultiFunctionUnit;
 use crate::deck::DeckError;
 use crate::multi_function_display::PageNames;
 use crate::pages::{Group, PagesError, Title, pages, titles};
@@ -16,7 +16,9 @@ impl MultiFunctionUnit {
     pub(super) fn go_to_group(&mut self, clicks: i8, now: Time) -> Result<(), DeckError> {
         let mut groups = Group::ALL.iter();
         let place = groups.position(|group| *group == self.shown.group);
-        let last = Group::ALL.len().saturating_sub(1);
+        // That of the checklists is the last one, and is there only with them.
+        let without = usize::from(!self.shown.has_checklists);
+        let last = Group::ALL.len().saturating_sub(1).saturating_sub(without);
         let to = moved(place.unwrap_or_default(), clicks, last);
         match Group::ALL.get(to) {
             Some(group) if *group != self.shown.group => self.open(self.first(*group)?, now),
@@ -29,14 +31,14 @@ impl MultiFunctionUnit {
     pub(super) fn go_to_page(&mut self, clicks: i8, now: Time) -> Result<(), DeckError> {
         let mut place = 0;
         let mut last = 0;
-        for (number, page) in pages(self.shown.group, is_installed)?.enumerate() {
+        for (number, page) in pages(self.shown.group, self.installed())?.enumerate() {
             if page?.page == self.shown.page {
                 place = number;
             }
             last = number;
         }
         let to = moved(place, clicks, last);
-        match pages(self.shown.group, is_installed)?.nth(to) {
+        match pages(self.shown.group, self.installed())?.nth(to) {
             Some(page) => self.open(Some(page?), now),
             None => Ok(()),
         }
@@ -44,7 +46,7 @@ impl MultiFunctionUnit {
 
     /// The first page of a group.
     pub(super) fn first(&self, group: Group) -> Result<Option<Title<'static>>, PagesError> {
-        pages(group, is_installed)?.next().transpose()
+        pages(group, self.installed())?.next().transpose()
     }
 
     /// Opens a page with the first level of its softkeys. The page that is open stays as it is.
@@ -61,6 +63,7 @@ impl MultiFunctionUnit {
             self.user.leave();
             self.plan.leave();
             self.catalogue.leave();
+            self.checklists.leave();
         }
         if self.shown.title != to.title {
             self.setup.leave();
@@ -72,6 +75,9 @@ impl MultiFunctionUnit {
         }
         if self.shown.group != Group::FlightPlan && to.group == Group::FlightPlan {
             self.before_plan = self.first_title(self.shown.group, self.shown.page)?;
+        }
+        if self.shown.group != Group::Checklists && to.group == Group::Checklists {
+            self.before_checklists = self.first_title(self.shown.group, self.shown.page)?;
         }
         self.shown.group = to.group;
         self.shown.page = to.page;
@@ -90,7 +96,7 @@ impl MultiFunctionUnit {
     fn first_title(&self, group: Group, page: &str) -> Result<Option<Title<'static>>, PagesError> {
         let is_it =
             |title: &Result<Title<'_>, _>| title.as_ref().map_or(true, |title| title.page == page);
-        pages(group, is_installed)?.find(is_it).transpose()
+        pages(group, self.installed())?.find(is_it).transpose()
     }
 
     /// The page with this title.
@@ -103,7 +109,7 @@ impl MultiFunctionUnit {
     /// The names of the pages of the group.
     pub(super) fn names(&self) -> Result<PageNames, PagesError> {
         let mut names = PageNames::default();
-        for (page, name) in pages(self.shown.group, is_installed)?.zip(&mut names) {
+        for (page, name) in pages(self.shown.group, self.installed())?.zip(&mut names) {
             *name = Some(page?.page);
         }
         Ok(names)

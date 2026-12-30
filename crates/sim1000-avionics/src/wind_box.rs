@@ -104,7 +104,7 @@ pub(crate) struct Flown {
 }
 
 impl Flown {
-    fn wind(&self) -> Option<Wind> {
+    pub(crate) fn wind(&self) -> Option<Wind> {
         let heading = self.heading.valid()?;
         // Zero is what is measured while the wind from behind is the faster one. The way of an aircraft that
         // taxies so is no wind. Basis: assumed.

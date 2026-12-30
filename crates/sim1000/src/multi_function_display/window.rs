@@ -57,17 +57,19 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, names: &PageNames, shown: &MultiFunc
         canvas.text_within(pt(NAME_X, y), style, SCREEN.w - NAME_X - 4.0, name);
         y += PITCH;
     }
-    tabs(canvas, shown.group);
+    tabs(canvas, shown);
 }
 
 const fn colour(chosen: bool) -> Rgba8 {
     if chosen { CYAN } else { IDLE }
 }
 
-/// The tabs. That of the open group has sides, and the line is open over it.
-fn tabs(canvas: &mut Canvas<'_>, open: Group) {
+/// The tabs. That of the open group has sides, and the line is open over it. That of the checklists is there with them.
+fn tabs(canvas: &mut Canvas<'_>, shown: &MultiFunctionDisplay) {
     let mut left = FIRST_TAB;
-    for group in Group::ALL {
+    let open = shown.group;
+    let is_there = |group: &&Group| **group != Group::Checklists || shown.has_checklists;
+    for group in Group::ALL.iter().filter(is_there) {
         let name = group.name();
         let right = left + canvas.width(NAME, name);
         canvas.text(pt(left, TAB_Y), NAME.coloured(colour(*group == open)), name);

@@ -17,6 +17,8 @@ pub enum Group {
     FlightPlan,
     /// What is nearest.
     Nearest,
+    /// The checklists, which are there only with a file that has some.
+    Checklists,
 }
 
 impl Group {
@@ -27,6 +29,7 @@ impl Group {
         Self::Auxiliary,
         Self::FlightPlan,
         Self::Nearest,
+        Self::Checklists,
     ];
 
     /// The name on its tab and before the title of its pages.
@@ -37,6 +40,7 @@ impl Group {
             Self::Auxiliary => "Aux",
             Self::FlightPlan => "FPL",
             Self::Nearest => "NRST",
+            Self::Checklists => "CHKLST",
         }
     }
 }

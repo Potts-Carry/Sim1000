@@ -105,7 +105,15 @@ fn after(does: &[Does]) -> (bool, Option<State>) {
     };
     let script = Script(does.to_vec(), &pane);
     let out = cabin(&pane, Speaker::default());
-    go_on_blocking(script, &mut serving, &mut kept, out, Pace::new(PICTURE)).unwrap();
+    go_on_blocking(
+        script,
+        &mut serving,
+        &mut kept,
+        out,
+        FlightData::default(),
+        Pace::new(PICTURE),
+    )
+    .unwrap();
     let beside = serving.beside();
     let heading = beside.left().map(|left| left.unit.shown().heading.state());
     (beside.is_paused(), heading)

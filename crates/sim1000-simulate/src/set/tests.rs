@@ -294,7 +294,7 @@ fn the_crew_finds_the_airports_of_the_database_that_the_set_has() {
     // Those that the program carries, whatever is on the computer.
     let carried = Database::in_folders_blocking(&Folders::default(), 1_798_102_860);
     for (database, finds) in [(Database::default(), false), (carried, true)] {
-        let mut set = Set::switched_on(Rc::new(Lasting::with_database(database)));
+        let mut set = Set::switched_on(Rc::new(Lasting::new(database, None)));
         for step in 1..150_u64 {
             if step == 50 {
                 press(&mut set, &[11]);

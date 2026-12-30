@@ -31,9 +31,11 @@ const VALUE_X: f32 = 566.5;
 /// The upper and the lower edge of each box.
 const TIMERS: [f32; 2] = [80.6, 213.9];
 const TRIP: [f32; 2] = [237.4, 371.5];
+const LOGGER: [f32; 2] = [395.0, 439.6];
 /// The first line in each box, and how far the next one is.
 const FIRST_TIMER: f32 = 104.5;
 const FIRST_OF_TRIP: f32 = 262.1;
+const STATUS: f32 = 419.2;
 const PITCH: f32 = 29.8;
 /// The middle of what stands before the times: the direction, the button, and when a count begins.
 const COUNTS_X: f32 = 343.7;
@@ -66,6 +68,14 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &UtilityPage) {
         with_unit(canvas, y, &value, unit);
         y += PITCH;
     }
+    named_box::draw(canvas, "Flight Data Logger", NAME_X, field(BOX_X, LOGGER));
+    canvas.text(pt(LABEL_X, STATUS), WORD, "Status");
+    let status = if shown.is_logging {
+        "Logging Data"
+    } else {
+        "No Card"
+    };
+    canvas.text(pt(VALUE_X, STATUS), VALUE.right(), status);
     scheduler::draw(canvas, shown);
 }
 

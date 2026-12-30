@@ -12,8 +12,9 @@ use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 
 use crate::catalogue_page;
+use crate::checklist_page;
 use crate::data_bar::Sources;
-use crate::deck::{DeckError, Given};
+use crate::deck::{DeckError, Given, Lent};
 use crate::engine_strip::{Counted, is_dark};
 use crate::key_window::KeyWork;
 use crate::load_frequency::{LoadWindow, Place};
@@ -26,7 +27,6 @@ use crate::plan_work::{ACTIVE_PLAN, PlanWork};
 use crate::setup_page::{self, Moment, Part};
 use crate::softkeys::Display;
 use crate::softkeys::levels::Levels;
-use crate::stored_plans::StoredPlans;
 use crate::system_page;
 use crate::trip_page;
 use crate::tuning::Tuning;
@@ -80,12 +80,16 @@ pub struct MultiFunctionUnit {
     view: PlanView,
     /// What it does on the page with the stored ones.
     catalogue: catalogue_page::Work,
+    /// What it does on that with the checklists.
+    checklists: checklist_page::Work,
     /// What the keys for a direct course and for procedures have opened, over whichever page is open.
     key: KeyWork,
     /// The frequency that the crew has just loaded, and into which field, until the deck takes it.
     loaded: Option<(LoadWindow, Place)>,
     /// The page from which the crew came to those of the flight plan.
     before_plan: Option<Title<'static>>,
+    /// That from which it came to the checklists.
+    before_checklists: Option<Title<'static>>,
 }
 
 impl MultiFunctionUnit {
@@ -108,9 +112,11 @@ impl MultiFunctionUnit {
             field: None,
             view: PlanView::default(),
             catalogue: catalogue_page::Work::default(),
+            checklists: checklist_page::Work::default(),
             key: KeyWork::default(),
             loaded: None,
             before_plan: None,
+            before_checklists: None,
         }
     }
 
@@ -141,7 +147,7 @@ impl MultiFunctionUnit {
             database: &EmptyNavDb,
         };
         for act in acts {
-            went = went.and(self.work_one(act, given, counted, None));
+            went = went.and(self.work_one(act, given, counted, Lent::default()));
         }
         went = went.and(counted.read_strip(now, readings).map_err(DeckError::from));
         self.finish_step(now, readings, counted, went)
@@ -160,10 +166,11 @@ impl MultiFunctionUnit {
         act: Act,
         given: Given<'_>,
         counted: &mut Counted,
-        stored: Option<&mut StoredPlans>,
+        lent: Lent<'_>,
     ) -> Result<(), DeckError> {
+        self.look_up(lent.checklists);
         let had_seen = !self.is_stored() && self.plan.has_seen(&counted.plan);
-        let went = self.work_hand(act, given, counted, stored);
+        let went = self.work_hand(act, given, counted, lent);
         // A window over the page can have changed the plan, which is no news to whoever works both.
         if had_seen && !self.is_stored() {
             self.plan.see(&counted.plan);
@@ -177,9 +184,10 @@ impl MultiFunctionUnit {
         act: Act,
         given: Given<'_>,
         counted: &mut Counted,
-        mut stored: Option<&mut StoredPlans>,
+        mut lent: Lent<'_>,
     ) -> Result<(), DeckError> {
         let now = given.now;
+        let checklists = lent.checklists;
         let north = counted.setup.units.north;
         // The act before may have opened the page.
         self.waypoints
@@ -191,23 +199,24 @@ impl MultiFunctionUnit {
             self.plan.notice(&counted.plan);
         }
         if self.work_load(act, now)
-            || self.work_procedures(act, given, counted, stored.as_deref_mut())?
-            || self.work_direct(act, given, counted, stored.as_deref_mut())
+            || self.work_procedures(act, given, counted, lent.again())?
+            || self.work_direct(act, given, counted, lent.again().stored)
             || self.work_viewed(act, given, counted)?
             || self.work_box(act, counted)
+            || self.work_checklists(act, now, checklists)
         {
             return Ok(());
         }
-        let is_done = self.work_catalogue(act, given, counted, stored.as_deref_mut())?
-            || self.work_trip(act, given, counted, stored.as_deref())
+        let is_done = self.work_catalogue(act, given, counted, lent.again().stored)?
+            || self.work_trip(act, given, counted, lent.stored.as_deref())
             || self.work_user(act, given, counted);
         let went = if is_done {
             Ok(())
         } else {
-            self.work_page(act, given, counted, stored.as_deref_mut())
+            self.work_page(act, given, counted, lent.again())
         };
-        went.and(self.open_stored(given, counted, stored.as_deref_mut()))?;
-        self.load_into_stored(given, stored);
+        went.and(self.open_stored(given, counted, lent.again().stored))?;
+        self.load_into_stored(given, lent.stored);
         Ok(())
     }
 
@@ -217,11 +226,11 @@ impl MultiFunctionUnit {
         act: Act,
         given: Given<'_>,
         counted: &mut Counted,
-        stored: Option<&mut StoredPlans>,
+        lent: Lent<'_>,
     ) -> Result<(), DeckError> {
         let Given { now, readings, .. } = given;
         match act {
-            Act::Softkey(slot) => self.press(slot, given, counted),
+            Act::Softkey(slot) => self.press(slot, given, counted, lent.checklists),
             Act::LargeFms(clicks) => self.turn_large(clicks, given, counted),
             Act::SmallFms(clicks) => self.turn_small(clicks, given, counted),
             Act::Menu => self.open_menu(now, readings, counted),
@@ -239,12 +248,14 @@ impl MultiFunctionUnit {
             }
             Act::Enter => {
                 self.enter(given, counted);
-                self.store_plan(counted, stored);
+                self.store_plan(counted, lent.stored);
                 Ok(())
             }
             Act::FlightPlan => self.turn_plan(now),
             // The deck does these for both displays.
-            Act::AltimeterSetting(_) | Act::Radios(_) | Act::DisplayBackup => Ok(()),
+            Act::AltimeterSetting(_) | Act::Radios(_) | Act::Autopilot(_) | Act::DisplayBackup => {
+                Ok(())
+            }
             Act::DirectTo | Act::Procedures => Ok(()),
             Act::SelectedHeading(_) | Act::PushHeading | Act::SelectHeading(_) => Ok(()),
             Act::SelectedCourse(_) | Act::PushCourse => Ok(()),
@@ -291,6 +302,7 @@ impl MultiFunctionUnit {
         let row = row.map(|row| vertical::labelled(row, counted));
         self.shown.softkeys = self.labels(row.unwrap_or_default());
         self.user.name_key(&mut self.shown.softkeys);
+        self.name_check();
         self.label_option(counted);
         went.and(names.map(|_| ()).map_err(DeckError::from))
             .and(row.map(|_| ()).map_err(DeckError::from))
@@ -416,12 +428,8 @@ impl MultiFunctionUnit {
     }
 }
 
-/// Nothing that is an option is installed yet.
-const fn is_installed(_option: &str) -> bool {
-    false
-}
-
 mod catalogue;
+mod checklists;
 mod hands;
 mod keys;
 mod paging;

@@ -2,8 +2,6 @@
 // Copyright (C) 2026 Fang Luo
 //! The page with the timers and the statistics of the trip, and what is counted for it whether or not
 //! anybody looks.
-//!
-//! Not here yet: the record of the flight's data.
 
 use core::time::Duration;
 
@@ -13,6 +11,7 @@ use avionics_base::time::Time;
 pub use avionics_systems::timers::Counts;
 use avionics_systems::timers::{Airborne, CrewTimer, FlightTime};
 
+use crate::flight_log::Log;
 use crate::messages::Messages;
 use crate::unit::told;
 
@@ -86,6 +85,8 @@ pub struct UtilityPage {
     pub maximum: f64,
     /// The messages for a later time.
     pub scheduled: [Scheduled; MESSAGES],
+    /// Whether the data of the flight is written to a card. If not there is none.
+    pub is_logging: bool,
     /// The cursor, while it is on.
     pub cursor: Option<Cursor>,
 }
@@ -149,6 +150,8 @@ pub struct Utility {
     maximum: f64,
     messages: Messages,
     time_of_day: Option<Duration>,
+    /// When the data of the flight is written down.
+    pub(crate) log: Log,
 }
 
 impl Utility {
@@ -293,6 +296,7 @@ impl Utility {
             average: (hours > 0.0).then_some(self.trip / hours),
             maximum: self.maximum,
             scheduled: self.messages.scheduler.shown(),
+            is_logging: self.log.has_card(),
             cursor,
         }
     }

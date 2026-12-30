@@ -10,8 +10,9 @@ use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::{Listen, Tune};
 use cockpit_link::Power;
+use sim1000_avionics::checklists::Checklists;
 use sim1000_avionics::chimes::{Chime, Sounds};
-use sim1000_avionics::deck::{Deck, DeckError, Hand, Running, Screen};
+use sim1000_avionics::deck::{Deck, DeckError, Hand, Lent, Running, Screen};
 use sim1000_avionics::faults::Faults;
 use sim1000_avionics::flight_display::HeightUnit;
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
@@ -23,6 +24,7 @@ use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_points::UserPoints;
 
 use crate::database::Database;
+use crate::logged::{LoggedLine, clock_s};
 use crate::stored_plans::stored_plans;
 use crate::variation::variation;
 
@@ -64,6 +66,12 @@ pub struct Beside<O> {
     database: Database,
     /// The flight plans that the crew has stored, for as long as this runs.
     stored: Option<Box<StoredPlans>>,
+    /// The checklists of the aircraft.
+    checklists: Option<Box<Checklists>>,
+    /// There is a card for the data of the flight.
+    has_card: bool,
+    /// What is to be written to it since the host has taken it last.
+    logged: Vec<LoggedLine>,
     events: Events,
     pacer: Pacer,
     /// The sensors have been heard, so there is an aircraft to be in.
@@ -113,6 +121,9 @@ impl<O: Observation> Beside<O> {
             deck,
             database: Database::default(),
             stored: stored_plans(),
+            checklists: None,
+            has_card: false,
+            logged: Vec::new(),
             events: Events::new(),
             pacer: Pacer::new(0),
             is_aboard: false,
@@ -133,6 +144,13 @@ impl<O: Observation> Beside<O> {
     #[must_use]
     pub fn with_database(mut self, database: Database) -> Self {
         self.database = database;
+        self
+    }
+
+    /// The same with these checklists, or with none.
+    #[must_use]
+    pub fn with_checklists(mut self, checklists: Option<Box<Checklists>>) -> Self {
+        self.checklists = checklists;
         self
     }
 
@@ -232,6 +250,17 @@ impl<O: Observation> Beside<O> {
     #[must_use]
     pub fn squawks(&self) -> &[Squawk] {
         &self.squawks
+    }
+
+    /// Says whether there is a card for the data of the flight. Whoever says so writes what [`logged`](Self::logged)
+    /// gives to it.
+    pub const fn put_card(&mut self, is_there: bool) {
+        self.has_card = is_there;
+    }
+
+    /// What is to be written to the card since the last call, the first of it first.
+    pub fn logged(&mut self) -> impl Iterator<Item = LoggedLine> {
+        self.logged.drain(..)
     }
 
     /// Hears what the cockpit says of the supply of a display. It counts more than what the sensors say of
@@ -364,15 +393,21 @@ impl<O: Observation> Beside<O> {
                 })
                 .chain(hands)
                 .collect();
-            let stored = self.stored.as_deref_mut();
+            let lent = Lent {
+                stored: self.stored.as_deref_mut(),
+                checklists: self.checklists.as_deref(),
+                has_card: self.has_card,
+            };
             let database = self.database.get();
-            let step = self.deck.step_with(now, handed, &all, database, stored);
+            let step = self.deck.step_with(now, handed, &all, database, lent);
             // A step that was not taken asks for nothing.
             if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {
                 self.asks.extend(self.deck.asks());
                 self.listens.extend(self.deck.listens());
                 self.sounds = self.sounds.and_then(self.deck.sounds());
                 self.squawks.extend(self.deck.squawks());
+                let logged = self.deck.log(&readings, database, clock_s());
+                self.logged.extend(logged.map(LoggedLine::of));
             }
             result = result.and(step);
         }

@@ -2,8 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The keys and knobs of both displays, as they stand in the cockpit of the simulator.
 //!
-//! All of the bezel are named but those of the autopilot, which this aircraft has not. A few of them move
-//! and do nothing yet: the deck has no use for them so far.
+//! All of the bezel are named. A few of them move and do nothing yet: the deck has no use for them so far.
 
 use avionics_simulate::Fitted;
 use cockpit_link::Way::{Press, Turn};
@@ -24,7 +23,7 @@ const fn small(knob: TwoRings) -> Control {
 
 /// The keys and knobs beside the softkeys, with what a person calls them and what the keyboard of the
 /// simulator uses them as.
-const BESIDE_SOFTKEYS: [(Control, Way, &str, Option<PanelUse>); 30] = [
+const BESIDE_SOFTKEYS: [(Control, Way, &str, Option<PanelUse>); 42] = [
     (Control::Key(Key::NavVolume), Turn, "NAV volume knob", None),
     (
         Control::Key(Key::NavVolume),
@@ -65,6 +64,53 @@ const BESIDE_SOFTKEYS: [(Control, Way, &str, Option<PanelUse>); 30] = [
         "Altitude knob, small",
         None,
     ),
+    (
+        Control::Key(Key::Autopilot),
+        Press,
+        "AP key",
+        Some(PanelUse::Autopilot),
+    ),
+    (Control::Key(Key::Director), Press, "FD key", None),
+    (
+        Control::Key(Key::HeadingMode),
+        Press,
+        "HDG key",
+        Some(PanelUse::HeadingMode),
+    ),
+    (
+        Control::Key(Key::AltitudeMode),
+        Press,
+        "ALT key",
+        Some(PanelUse::AltitudeMode),
+    ),
+    (
+        Control::Key(Key::NavMode),
+        Press,
+        "NAV key",
+        Some(PanelUse::NavigationMode),
+    ),
+    (Control::Key(Key::VerticalNavMode), Press, "VNV key", None),
+    (
+        Control::Key(Key::ApproachMode),
+        Press,
+        "APR key",
+        Some(PanelUse::ApproachMode),
+    ),
+    (Control::Key(Key::BackCourseMode), Press, "BC key", None),
+    (
+        Control::Key(Key::VerticalSpeedMode),
+        Press,
+        "VS key",
+        Some(PanelUse::VerticalSpeedMode),
+    ),
+    (Control::Key(Key::NoseUp), Press, "NOSE UP key", None),
+    (
+        Control::Key(Key::AirspeedMode),
+        Press,
+        "FLC key",
+        Some(PanelUse::AirspeedMode),
+    ),
+    (Control::Key(Key::NoseDown), Press, "NOSE DN key", None),
     (large(TwoRings::Com), Turn, "COM knob, large", None),
     (small(TwoRings::Com), Turn, "COM knob, small", None),
     (small(TwoRings::Com), Press, "COM knob, push", None),

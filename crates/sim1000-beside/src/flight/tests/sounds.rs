@@ -24,7 +24,16 @@ fn a_warning_in_the_flight_is_heard() {
     std::thread::scope(|scope| {
         let closes = Closes(&pane);
         let out = cabin(&pane, speaker);
-        let flight = scope.spawn(|| go_on_blocking(xplane, &mut serving, &mut kept, out, pace));
+        let flight = scope.spawn(|| {
+            go_on_blocking(
+                xplane,
+                &mut serving,
+                &mut kept,
+                out,
+                FlightData::default(),
+                pace,
+            )
+        });
         waypoints::until_it_is_there(&mut stand_in, &pane);
         frames(&mut stand_in, 50);
         assert!(!heard.exists());

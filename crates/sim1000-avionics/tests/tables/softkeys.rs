@@ -26,9 +26,10 @@ const USER_POINTS: &str = "WPT - User WPT Information";
 const FLIGHT_PLAN: &str = "FPL - Active Flight Plan";
 const CATALOGUE: &str = "FPL - Flight Plan Catalog";
 const STORED: &str = "FPL - Stored Flight Plan";
+const CHECKLISTS: &str = "CHKLST - Checklist";
 
 /// Where a strip of softkeys can be seen.
-const PLACES: [(Display, &str); 13] = [
+const PLACES: [(Display, &str); 14] = [
     (Display::Flight, NORMAL),
     (Display::Flight, REVERSION),
     (Display::MultiFunction, NAVIGATION_MAP),
@@ -42,6 +43,7 @@ const PLACES: [(Display, &str); 13] = [
     (Display::MultiFunction, FLIGHT_PLAN),
     (Display::MultiFunction, CATALOGUE),
     (Display::MultiFunction, STORED),
+    (Display::MultiFunction, CHECKLISTS),
 ];
 
 fn all() -> Vec<Key<'static>> {

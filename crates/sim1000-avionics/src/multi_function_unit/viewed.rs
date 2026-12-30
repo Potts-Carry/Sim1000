@@ -7,7 +7,7 @@
 
 use avionics_base::navdata::ProcedureKind;
 
-use super::{MultiFunctionUnit, is_installed};
+use super::MultiFunctionUnit;
 use crate::around::Around;
 use crate::deck::{DeckError, Given};
 use crate::engine_strip::Counted;
@@ -39,9 +39,10 @@ impl MultiFunctionUnit {
         if self.shown.page != AIRPORT {
             return Ok(None);
         }
+        let is_installed = self.installed();
         let is_there = |one: &Title<'_>| {
             let is_known = one.title == AIRPORT || kind_of(one.title).is_some();
-            is_known && one.softkey == Some(label) && one.needs.is_none_or(is_installed)
+            is_known && one.softkey == Some(label) && one.needs.is_none_or(&is_installed)
         };
         let is_it = |one: &Result<Title<'_>, _>| one.as_ref().map_or(true, is_there);
         titles()?.find(is_it).transpose()

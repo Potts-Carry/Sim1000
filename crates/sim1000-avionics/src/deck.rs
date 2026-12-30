@@ -17,6 +17,7 @@ use crate::crew_alerts::causes::Watched;
 use crate::engine_strip::Counted;
 use crate::faults::Faults;
 use crate::flight_display::HeightUnit;
+use crate::flight_log::Logged;
 use crate::flight_plan::{FlightPlan, Navigation, Turns, Variation};
 use crate::gauges::GaugesError;
 use crate::menu::MenusError;
@@ -26,7 +27,6 @@ use crate::reach;
 use crate::reversion::{Health, Reversion};
 use crate::setup::Setup;
 use crate::softkeys::{Display, SoftkeysError};
-use crate::stored_plans::StoredPlans;
 use crate::system_messages::SystemMessages;
 use crate::tuning::Tuning;
 use crate::unit::{Act, FlightUnit};
@@ -39,9 +39,11 @@ use screens::{InStep, Second};
 
 mod asks;
 mod hands;
+mod lent;
 mod place;
 mod screens;
 
+pub use lent::Lent;
 pub use place::Running;
 pub use screens::Screen;
 
@@ -239,7 +241,7 @@ impl Deck {
     /// that is open there, and begins anew when it works again. What a hand does on it is lost. What the crew has
     /// selected is the deck's, and stays while either works.
     ///
-    /// The deck has no memory for flight plans in it: see [`step_with`](Self::step_with).
+    /// The deck has no memory for flight plans and no checklists in it: see [`step_with`](Self::step_with).
     pub fn step(
         &mut self,
         now: Time,
@@ -247,22 +249,21 @@ impl Deck {
         hands: &[Hand],
         database: &dyn NavDb,
     ) -> Result<(), DeckError> {
-        self.step_with(now, handed, hands, database, None)
+        self.step_with(now, handed, hands, database, Lent::default())
     }
 
-    /// The same with the flight plans that are `stored`, which the crew works with too. The host keeps them: they
-    /// are no part of a copy of the deck. None: there is no memory for them, and nothing can be stored.
+    /// The same with what is `lent` to the crew besides. The host keeps that: it is no part of a copy of the deck.
     pub fn step_with(
         &mut self,
         now: Time,
         handed: HandedOver<&Readings<'_>>,
         hands: &[Hand],
         database: &dyn NavDb,
-        mut stored: Option<&mut StoredPlans>,
+        mut lent: Lent<'_>,
     ) -> Result<(), DeckError> {
         let (tick, readings) = self.begin(now, handed)?;
         let last = self.last.replace(now).unwrap_or(now);
-        self.counted.can_store = stored.is_some();
+        self.counted.can_store = lent.stored.is_some();
         self.counted.count(last, now, readings);
         let works = Display::ALL.map(|which| reach::works(readings, which.number(), now));
         let hears = reach::is_heard(readings, Display::MultiFunction.number(), now);
@@ -277,6 +278,8 @@ impl Deck {
         let mode = Display::ALL.map(|which| self.reversion.mode(which));
         self.counted.fly(now, readings, database);
         self.counted.utility.step(&tick, readings, has_power);
+        let log = &mut self.counted.utility.log;
+        log.step(now, lent.has_card, multi_function);
         self.tuning.hear(now, readings, works);
         self.counted.transponder.hear(now, readings);
         let counted = &mut self.counted;
@@ -294,8 +297,8 @@ impl Deck {
             readings,
             database,
         };
-        let lent = stored.as_deref_mut();
-        hands::dispatch(&mut self.tuning, counted, hands, given, lent, &mut displays);
+        let tuning = &mut self.tuning;
+        hands::dispatch(tuning, counted, hands, given, lent.again(), &mut displays);
         self.tuning
             .tune_for(self.counted.plan.take_event(database), now);
         self.tuning.finish(now, works);
@@ -314,10 +317,22 @@ impl Deck {
         }
         self.tuning.go_by(self.counted.instruments.source());
         for display in displays.into_iter().flatten() {
-            let lent = stored.as_deref_mut();
-            went = went.and(display.finish(given, &mut self.counted, &self.tuning, lent));
+            went = went.and(display.finish(given, &mut self.counted, &self.tuning, lent.again()));
         }
         went
+    }
+
+    /// What is to be written to the card after the last step, once each second while the multi-function display is on.
+    /// A host asks after each step that was taken, with the `readings` and the `database` of that step. What the clock
+    /// of the computer tells in seconds since 1970, `clock_s`, names the file where the receiver does not tell the day.
+    #[must_use]
+    pub fn log<'a>(
+        &'a self,
+        readings: &'a Readings<'a>,
+        database: &dyn NavDb,
+        clock_s: f64,
+    ) -> Option<Logged<'a>> {
+        self.counted.logged(self.last?, readings, database, clock_s)
     }
 
     /// Whether the step is taken.
@@ -373,7 +388,8 @@ impl Deck {
     }
 
     /// Resets flight-scoped state when a new flight begins, keeping power, engine hours, user waypoints, the altimeter
-    /// setting, and what is set on the pages for that. The crew alerts are watched as after new power: ANN-337.
+    /// setting, and what is set on the pages for that. In the checklists nothing is done yet. The crew alerts are
+    /// watched as after new power: ANN-337.
     pub fn new_flight(&mut self) {
         self.counted.plan.new_flight();
         self.counted.vertical.new_flight();
@@ -383,6 +399,9 @@ impl Deck {
         let instruments = self.counted.instruments;
         for unit in self.flight_units() {
             unit.show_told(Time::START, &instruments);
+        }
+        if let Some(units) = &mut self.multi_function.unit {
+            units.pages_mut().new_flight();
         }
         self.counted.strip.new_flight();
         // What the units say is watched as after new power: ANN-343.

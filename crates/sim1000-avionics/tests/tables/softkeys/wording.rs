@@ -6,14 +6,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use sim1000_avionics::softkeys::{Display, Key, Kind, REVERSION, TOP};
 
 use super::{
-    AIRPORT, CATALOGUE, FLIGHT_PLAN, NAVIGATION_MAP, NEAREST_AIRPORTS, NEAREST_VOR, SETUP, STATUS,
-    STORED, TRIP, USER_POINTS, all, cited, place,
+    AIRPORT, CATALOGUE, CHECKLISTS, FLIGHT_PLAN, NAVIGATION_MAP, NEAREST_AIRPORTS, NEAREST_VOR,
+    SETUP, STATUS, STORED, TRIP, USER_POINTS, all, cited, place,
 };
 use crate::requirements::rows;
 use crate::words::Words;
 
 /// Labels that a key shows for a time, or that another part of the originals writes otherwise.
-const OTHER_NAMES: [(&str, &str); 10] = [
+const OTHER_NAMES: [(&str, &str); 12] = [
     ("OBS", "SUSP"),
     ("Alerts", "WARNING"),
     ("Alerts", "CAUTION"),
@@ -24,6 +24,8 @@ const OTHER_NAMES: [(&str, &str); 10] = [
     ("Fit WDTH", "Fit WIDTH"),
     ("ADF/DME", "ADF, DME"),
     ("Info 1", "Info"),
+    ("Check", "Uncheck"),
+    ("Check", "Open"),
 ];
 
 fn plain(text: &str) -> String {
@@ -129,7 +131,9 @@ fn says_level(text: &str, key: &Key<'_>) -> bool {
                 Some(NEAREST_VOR) => "Top level of the nearest VOR page",
                 Some(FLIGHT_PLAN) => "Top level of the active flight plan page",
                 // Their requirements name no level, for each has this one alone.
-                Some(SETUP | STATUS | AIRPORT | TRIP | CATALOGUE | STORED | USER_POINTS) => {
+                Some(
+                    SETUP | STATUS | AIRPORT | TRIP | CATALOGUE | STORED | USER_POINTS | CHECKLISTS,
+                ) => {
                     return text.is_empty();
                 }
                 Some(_) => return false,
