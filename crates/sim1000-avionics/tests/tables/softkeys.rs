@@ -30,6 +30,7 @@ const VOR: &str = "WPT - VOR Information";
 const VRP: &str = "WPT - VRP Information";
 const NEAREST_AIRPORTS: &str = "NRST - Nearest Airports";
 const NEAREST_VOR: &str = "NRST - Nearest VOR";
+const NEAREST_FREQUENCIES: &str = "NRST - Nearest Frequencies";
 const AIRSPACES: &str = "NRST - Nearest Airspaces";
 const USER_POINTS: &str = "WPT - User WPT Information";
 const FLIGHT_PLAN: &str = "FPL - Active Flight Plan";
@@ -38,7 +39,7 @@ const STORED: &str = "FPL - Stored Flight Plan";
 const CHECKLISTS: &str = "CHKLST - Checklist";
 
 /// Where a strip of softkeys can be seen.
-const PLACES: [(Display, &str); 23] = [
+const PLACES: [(Display, &str); 24] = [
     (Display::Flight, NORMAL),
     (Display::Flight, REVERSION),
     (Display::MultiFunction, NAVIGATION_MAP),
@@ -51,6 +52,7 @@ const PLACES: [(Display, &str); 23] = [
     (Display::MultiFunction, VRP),
     (Display::MultiFunction, NEAREST_AIRPORTS),
     (Display::MultiFunction, NEAREST_VOR),
+    (Display::MultiFunction, NEAREST_FREQUENCIES),
     (Display::MultiFunction, AIRSPACES),
     (Display::MultiFunction, USER_POINTS),
     (Display::MultiFunction, TRIP),

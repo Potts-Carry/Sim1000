@@ -103,7 +103,10 @@ impl FlightUnit {
         }
         if self.dme.is_open() {
             let nav = dme::nav_frequencies(given.readings, given.now);
-            self.dme.work(act, &mut counted.setup.dme, nav);
+            let has_dme = counted.instruments.dme.is_installed();
+            let adf = &mut counted.instruments.adf;
+            self.dme
+                .work(act, (&mut counted.setup.dme, nav), (adf, has_dme));
             return true;
         }
         false

@@ -7,8 +7,8 @@ use sim1000_avionics::softkeys::{Display, Key, Kind, REVERSION, TOP};
 
 use super::{
     AIRPORT, AIRSPACES, CATALOGUE, CHECKLISTS, FLIGHT_PLAN, INTERSECTION, NAVIGATION_MAP, NDB,
-    NEAREST_AIRPORTS, NEAREST_VOR, RECEIVERS, SETUP, STATUS, STORED, TERRAIN_SVS, TRAFFIC_MAP,
-    TRIP, USER_POINTS, VERSIONS, VOR, VRP, all, cited, place,
+    NEAREST_AIRPORTS, NEAREST_FREQUENCIES, NEAREST_VOR, RECEIVERS, SETUP, STATUS, STORED,
+    TERRAIN_SVS, TRAFFIC_MAP, TRIP, USER_POINTS, VERSIONS, VOR, VRP, all, cited, place,
 };
 use crate::requirements::rows;
 use crate::words::Words;
@@ -130,6 +130,7 @@ fn says_level(text: &str, key: &Key<'_>) -> bool {
                 Some(NAVIGATION_MAP) => "Top level of the navigation map page",
                 Some(NEAREST_AIRPORTS) => "Top level of the nearest airports page",
                 Some(NEAREST_VOR) => "Top level of the nearest VOR page",
+                Some(NEAREST_FREQUENCIES) => "Top level of the nearest frequencies page",
                 Some(AIRSPACES) => "Top level of the nearest airspaces page",
                 Some(FLIGHT_PLAN) => "Top level of the active flight plan page",
                 // Their requirements name no level, for each has this one alone.

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The pages of the multi-function display with the waypoints and the airspaces around the aircraft: 02177-03b#s5-3-nearest-airport
-//! and #s5-3-nearest-waypoints, #s5-4-nearest-airspace.
+//! The pages of the multi-function display with the waypoints, frequencies, and airspaces around the aircraft:
+//! 02177-03b#s5-3-nearest-airport, #s5-3-nearest-waypoints, #s5-4-nearest-airspace, and #s4-2.
 //!
-//! Not here yet: the loading of an approach, and the page with the frequencies.
+//! Not here yet: the loading of an approach.
 
 use avionics_base::memory::Name;
 use avionics_base::navdata::{ApproachGuidance, PointKind};
@@ -14,8 +14,13 @@ use crate::waypoint_page::{Beside, Facts};
 
 pub mod airspaces;
 mod facts;
+mod frequencies;
 mod work;
 
+pub use frequencies::{
+    FREQ_MOST, FREQ_SHOWN, FreqSection, FreqService, FrequencyEntry, FrequencySection,
+    NearestFrequencies,
+};
 pub(crate) use work::Work;
 
 use airspaces::AirspacesPage;
@@ -81,6 +86,8 @@ pub enum Sort {
     VisualPoints,
     /// That with the waypoints of the crew.
     UserPoints,
+    /// That with the nearest ARTCC, FSS, and weather frequencies.
+    Frequencies,
 }
 
 impl Sort {
@@ -93,6 +100,7 @@ impl Sort {
             "Nearest VOR" => Self::Vors,
             "Nearest VRP" => Self::VisualPoints,
             "Nearest User WPTS" => Self::UserPoints,
+            "Nearest Frequencies" => Self::Frequencies,
             _ => return None,
         })
     }
@@ -104,7 +112,7 @@ impl Sort {
             Self::Ndbs => PointKind::Ndb,
             Self::Vors => PointKind::Vor,
             Self::VisualPoints => PointKind::VisualPoint,
-            Self::UserPoints => PointKind::User,
+            Self::UserPoints | Self::Frequencies => PointKind::User,
         }
     }
 
@@ -129,9 +137,36 @@ pub enum Cursor {
     Frequency(usize),
     /// On an approach, counted in the same way.
     Approach(usize),
+    /// On an ARTCC frequency entry on the nearest frequencies page.
+    Artcc(usize),
+    /// On an FSS frequency entry on the nearest frequencies page.
+    Fss(usize),
+    /// On a weather frequency entry on the nearest frequencies page.
+    Wx(usize),
 }
 
 impl Cursor {
+    /// The cursor placed on `place` of `section`.
+    #[must_use]
+    pub(crate) const fn of_section(section: FreqSection, place: usize) -> Self {
+        match section {
+            FreqSection::Artcc => Self::Artcc(place),
+            FreqSection::Fss => Self::Fss(place),
+            FreqSection::Wx => Self::Wx(place),
+        }
+    }
+
+    /// The nearest frequencies section and index referenced by this cursor.
+    #[must_use]
+    pub(crate) const fn freq_section(self) -> Option<(FreqSection, usize)> {
+        match self {
+            Self::Artcc(place) => Some((FreqSection::Artcc, place)),
+            Self::Fss(place) => Some((FreqSection::Fss, place)),
+            Self::Wx(place) => Some((FreqSection::Wx, place)),
+            Self::Waypoint | Self::Runway | Self::Frequency(_) | Self::Approach(_) => None,
+        }
+    }
+
     /// Where a softkey or an option of the menu puts it.
     fn of(label: &str) -> Option<Self> {
         Some(match label {
@@ -139,6 +174,9 @@ impl Cursor {
             "RNWY" | "Select Runway Window" => Self::Runway,
             "FREQ" | "Select Frequency Window" => Self::Frequency(0),
             "APR" | "Select Approach Window" => Self::Approach(0),
+            "ARTCC" | "Select ARTCC Window" => Self::Artcc(0),
+            "FSS" | "Select FSS Window" => Self::Fss(0),
+            "WX" | "Select WX Window" => Self::Wx(0),
             _ => return None,
         })
     }
@@ -189,6 +227,8 @@ pub struct NearestPage {
     pub list: NearestList<LINES>,
     /// The one that is selected.
     pub selected: Option<Selected>,
+    /// The ARTCC, FSS, and weather sections when on `Sort::Frequencies`.
+    pub frequencies: Option<NearestFrequencies>,
     /// The cursor, while it is on.
     pub cursor: Option<Cursor>,
     /// It is in the dark half of its flashing.

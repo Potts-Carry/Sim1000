@@ -52,7 +52,10 @@ impl MultiFunctionUnit {
         if self.press_checklists(&key, now, lent.checklists)? {
             return Ok(());
         }
-        self.nearest.go_to(key.label);
+        if self.nearest.go_to(key.label) {
+            // The knob belongs to the cursor now, and no longer to the window of the pages.
+            self.turned = None;
+        }
         counted.strip.press(&key, before, &mut counted.fuel);
         if press_hazards(key.label, now, counted) {
             return Ok(());

@@ -4,17 +4,19 @@
 
 use std::vec::Vec;
 
+use avionics_base::cause::FaultKind;
 use avionics_base::navdata::EmptyNavDb;
 use avionics_base::readings::{
     Dme as DmeReading, Kilohertz, Message, NauticalMiles, Picture, Radio, Range, Reading, Readings,
-    Unit, UnitKind, Volts,
+    Report as Fault, Unit, UnitKind, Volts,
 };
 use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::STEP;
 use avionics_base::tuning::Tune;
 
 use super::*;
-use crate::bearings::dme::{DmeInfo, DmeWindow};
+use crate::bearings::adf::TuningField;
+use crate::bearings::dme::{DmeInfo, DmeWindow, TITLE};
 use crate::flight_display::Window;
 use crate::setup::{Follows, Pairing, Setup};
 use crate::softkeys::Display;
@@ -317,45 +319,32 @@ fn dme_tuning_window_confirms_and_cancels_cleanly() {
     rig.dme = Some(Rig::dme_reading(Some(117_800), true, true, Some(43.3)));
     rig.step(&[]);
 
-    rig.press_label("DME");
-    assert_eq!(
-        rig.dme_window(),
+    let win = |list| {
         Some(DmeWindow {
+            title: TITLE,
+            has_dme: true,
             mode: Follows::First,
-            list: None,
+            list,
+            adf: None,
+            focus: TuningField::DmeMode,
+            cursor_on: true,
         })
-    );
+    };
+    rig.press_label("DME");
+    assert_eq!(rig.dme_window(), win(None));
 
     // Small knob opens list and moves selection; CLR restores former mode.
     rig.step(&[Act::SmallFms(1)]);
-    assert_eq!(
-        rig.dme_window(),
-        Some(DmeWindow {
-            mode: Follows::First,
-            list: Some(Follows::Second),
-        })
-    );
+    assert_eq!(rig.dme_window(), win(Some(Follows::Second)));
     rig.step(&[Act::Clear]);
-    assert_eq!(
-        rig.dme_window(),
-        Some(DmeWindow {
-            mode: Follows::First,
-            list: None,
-        })
-    );
+    assert_eq!(rig.dme_window(), win(None));
     assert_eq!(rig.deck.setup().dme.follows, Follows::First);
 
     // PushFms while list is open also restores former mode.
     rig.step(&[Act::SmallFms(2)]);
     assert_eq!(rig.dme_window().unwrap().list, Some(Follows::Hold));
     rig.step(&[Act::PushFms]);
-    assert_eq!(
-        rig.dme_window(),
-        Some(DmeWindow {
-            mode: Follows::First,
-            list: None,
-        })
-    );
+    assert_eq!(rig.dme_window(), win(None));
     assert_eq!(rig.deck.setup().dme.follows, Follows::First);
 
     // PushFms or CLR with list closed exits the tuning window.
@@ -422,4 +411,64 @@ fn dme_pairing_is_restored_at_power_up() {
     assert_eq!(rig.deck.setup().dme.khz, Some(115_300));
     assert_eq!(rig.dme_asks().len(), 1);
     assert_eq!(rig.dme_asks()[0].active, Some(Kilohertz(115_300.0)));
+}
+
+/// When DME unit 1 reports a fault, its distance and frequency clear and no retune is asked.
+#[test]
+fn a_broken_dme_clears_distance_and_asks_no_tune() {
+    let mut rig = Rig::new();
+    rig.dme = Some(Rig::dme_reading(Some(117_800), true, true, Some(43.3)));
+    rig.step(&[]);
+    rig.press_label("PFD Opt");
+    rig.press_label("DME");
+    assert_eq!(rig.dme_info().unwrap().distance_nm, Some(43.3));
+
+    // Change NAV1 to trigger a retune if the DME were healthy, while reporting DME failed.
+    rig.nav[0] = Some(115_300);
+    let now = rig.now;
+    rig.now = rig.now.after(STEP);
+    let broken_dme = [Message::measured(
+        now,
+        UnitKind::Dme,
+        1,
+        Rig::dme_reading(Some(117_800), true, true, Some(43.3)),
+    )];
+    let faults = [Message::measured(
+        now,
+        UnitKind::Dme,
+        1,
+        Fault {
+            fault: Reading::told(FaultKind::Hardware),
+        },
+    )];
+    let nav_msgs = [Message::measured(
+        now,
+        UnitKind::Nav,
+        1,
+        Radio {
+            active: Reading::measured(
+                115_300.0,
+                Range::<Kilohertz>::new(108_000.0, 118_000.0).unwrap(),
+            ),
+            ..Radio::default()
+        },
+    )];
+    let readings = Readings {
+        radios: &nav_msgs,
+        dmes: &broken_dme,
+        faults: &faults,
+        ..Readings::NONE
+    };
+    rig.deck
+        .step(
+            now,
+            HandedOver::new(Events::new().last(), &readings),
+            &[],
+            &EmptyNavDb,
+        )
+        .unwrap();
+    assert!(rig.dme_asks().is_empty());
+    let info = rig.dme_info().unwrap();
+    assert_eq!(info.khz, None);
+    assert_eq!(info.distance_nm, None);
 }
