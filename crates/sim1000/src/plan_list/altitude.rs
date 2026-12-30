@@ -198,7 +198,7 @@ const fn lowest(limit: AltitudeLimit) -> f64 {
 }
 
 /// Draws two lines from corner to corner of letters that are so wide.
-fn barred(canvas: &mut Canvas<'_>, end: Point, wide: f32) {
+pub(crate) fn barred(canvas: &mut Canvas<'_>, end: Point, wide: f32) {
     let [away, width] = BARRED;
     let left = end.x - wide;
     for up in [away, -away] {

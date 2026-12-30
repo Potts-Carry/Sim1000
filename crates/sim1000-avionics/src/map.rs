@@ -35,7 +35,7 @@ pub use marks::{Airway, Mark, Marks};
 pub use range::{MapRange, RangeUnit};
 pub use route::{Along, Line, Piece, Route, RoutePoint, Stands};
 pub use settings::{MapSettings, SettingGroup, SettingLine, SettingPart};
-pub use setup::{MapSetup, NorthUpAbove, Orientation};
+pub use setup::{CalloutSetup, Callouts, MapSetup, NorthUpAbove, Orientation};
 pub(crate) use subject::Viewed;
 pub use subject::{Preview, Room, Subject};
 pub use symbols::{Symbol, SymbolKind, Symbols};
@@ -175,7 +175,7 @@ impl Layers {
     /// Draws the plan anew, after the hands, which may have changed it.
     pub(crate) fn follow(&mut self, now: Time, counted: &Counted) {
         let shows_missed = counted.setup.map.missed_approach;
-        self.route.follow(now, &counted.plan, shows_missed);
+        self.route.follow(now, counted, shows_missed);
         self.has_asked = false;
     }
 
@@ -235,6 +235,8 @@ pub struct Map {
     pub range: MapRange,
     /// How much stands on it.
     pub detail: Detail,
+    /// Which altitudes stand beside the points of the flight plan.
+    pub callouts: Callouts,
     /// Which way is up. It is north also while nobody knows the direction that the crew has set.
     pub orientation: Orientation,
     /// The direction at the top, in degrees from true north.
@@ -276,6 +278,7 @@ impl Map {
             subject,
             range: choice.range,
             detail: choice.detail,
+            callouts: counted.setup.map.callouts.at(choice.range),
             orientation: up_deg.map_or(Orientation::North, |_| wanted),
             up_deg: up_deg.unwrap_or(0.0),
             at: found.map(|ground| ground.at),

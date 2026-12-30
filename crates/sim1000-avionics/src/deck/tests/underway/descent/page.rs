@@ -15,7 +15,7 @@ use crate::vertical_navigation::{Until, VerticalProfile};
 const OPEN: PointAltitude = Room { is_open: true };
 const CLOSED: PointAltitude = Room { is_open: false };
 /// The key that begins and ends to lead the crew down.
-const LEAD: Act = Act::Softkey(7);
+pub(super) const LEAD: Act = Act::Softkey(7);
 
 /// One that the database or the crew has, and that can be flown.
 const fn counts(ft: f64, is_own: bool) -> PointAltitude {

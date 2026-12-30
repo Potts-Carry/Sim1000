@@ -13,6 +13,7 @@
 mod altitudes;
 mod by_hand;
 mod numbers;
+mod on_map;
 mod profile;
 
 use avionics_base::navdata::FixRole;
@@ -34,6 +35,8 @@ pub(crate) use altitudes::{is_open, leads_down};
 pub use by_hand::ProfileField;
 use numbers::Numbers;
 pub use numbers::VerticalNumbersError;
+pub(crate) use on_map::WayDown;
+pub use on_map::{Constraint, ConstraintKind};
 pub use profile::{Until, VerticalProfile};
 
 /// How the aircraft lies to the path.
@@ -337,9 +340,13 @@ impl VerticalNavigation {
             let more_s = if is_shown { numbers.again_s } else { 0.0 };
             let until_s = numbers.before_s + more_s;
             let is_soon = descent.top_s.is_some_and(|seconds| seconds <= until_s);
-            let leads_down = is_shown || descent.above_crossing_ft > numbers.least_ft;
-            (descent.has_begun || is_soon) && leads_down
+            (descent.has_begun || is_soon) && self.leads_down(numbers, way, &descent)
         })
+    }
+
+    /// Whether the aircraft is so much higher than where the path ends that it comes down on it, or was so before.
+    fn leads_down(&self, numbers: &Numbers, way: &Way, descent: &Descent) -> bool {
+        self.shows == Some(way.leg) || descent.above_crossing_ft > numbers.least_ft
     }
 }
 

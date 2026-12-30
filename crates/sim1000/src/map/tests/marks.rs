@@ -181,6 +181,7 @@ fn no_name_lies_on_another() {
         sign: Some(first.sign),
         is_overflown: false,
         is_active: false,
+        constraint: None,
     };
     // Nor on the label of a waypoint of the plan.
     let under = mark("UNDER", PointKind::Airport, [90.0, 6.5]);

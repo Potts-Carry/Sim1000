@@ -53,6 +53,8 @@ impl SettingGroup {
                 Item::Symbol(SymbolKind::Station),
                 Item::CompassRose,
                 Item::Symbol(SymbolKind::VisualPoint),
+                Item::Callouts,
+                Item::AllCallouts,
             ],
             Self::Airways => &[
                 Item::Symbol(SymbolKind::LowAirway),
@@ -79,6 +81,8 @@ enum Item {
     NorthUpAbove,
     MissedApproach,
     CompassRose,
+    Callouts,
+    AllCallouts,
     Symbol(SymbolKind),
 }
 
@@ -109,6 +113,8 @@ impl Item {
             Self::NorthUpAbove => "North Up Above",
             Self::MissedApproach => "Missed APPR",
             Self::CompassRose => "Compass Rose",
+            Self::Callouts => "VNAV Constraints",
+            Self::AllCallouts => "Show All",
             Self::Symbol(kind) => match kind {
                 SymbolKind::LargeAirport => "Large Airport",
                 SymbolKind::MediumAirport => "Medium Airport",
@@ -126,8 +132,12 @@ impl Item {
 
     const fn parts(self) -> &'static [SettingPart] {
         match self {
-            Self::Orientation | Self::MissedApproach | Self::CompassRose => &[SettingPart::Word],
-            Self::NorthUpAbove | Self::Symbol(_) => &[SettingPart::Word, SettingPart::Range],
+            Self::Orientation | Self::MissedApproach | Self::CompassRose | Self::AllCallouts => {
+                &[SettingPart::Word]
+            }
+            Self::NorthUpAbove | Self::Callouts | Self::Symbol(_) => {
+                &[SettingPart::Word, SettingPart::Range]
+            }
         }
     }
 
@@ -138,6 +148,8 @@ impl Item {
             Self::NorthUpAbove => Some(&mut setup.north_up_above.is_on),
             Self::MissedApproach => Some(&mut setup.missed_approach),
             Self::CompassRose => Some(&mut setup.symbols.compass_rose),
+            Self::Callouts => Some(&mut setup.callouts.is_on),
+            Self::AllCallouts => Some(&mut setup.callouts.has_all),
             Self::Symbol(kind) => Some(&mut setup.symbols.of_mut(kind).is_on),
         }
     }
@@ -146,8 +158,11 @@ impl Item {
     const fn range(self, setup: &mut MapSetup) -> Option<&mut MapRange> {
         match self {
             Self::NorthUpAbove => Some(&mut setup.north_up_above.range),
+            Self::Callouts => Some(&mut setup.callouts.longest),
             Self::Symbol(kind) => Some(&mut setup.symbols.of_mut(kind).longest),
-            Self::Orientation | Self::MissedApproach | Self::CompassRose => None,
+            Self::Orientation | Self::MissedApproach | Self::CompassRose | Self::AllCallouts => {
+                None
+            }
         }
     }
 

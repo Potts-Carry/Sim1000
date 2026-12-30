@@ -143,6 +143,7 @@ fn what_lies_beyond_the_edge_is_left_out() {
             sign: None,
             is_overflown: false,
             is_active: false,
+            constraint: None,
         }),
     );
     let seen = of(&about(84.0, MapRange::FIRST.turned(3)), route);

@@ -2,20 +2,24 @@
 // Copyright (C) 2026 Fang Luo
 //! The flight plan as a line on the map: its legs one after the other, each as it is or will be flown.
 //!
-//! Not here yet: along track waypoints, a parallel track, and where the descent begins and ends.
+//! Not here yet: a parallel track.
+
+mod descent;
+mod way;
 
 use core::time::Duration;
 
-use avionics_base::earth::{LatLon, wrap_180, wrap_360};
-use avionics_base::legs::{Begin, By, End, Flown, Pace, Path, Row, Segment};
-use avionics_base::navdata::{NavPoint, PointKind};
+use avionics_base::earth::{LatLon, wrap_180};
+use avionics_base::legs::{Begin, Flown, Pace};
 use avionics_base::time::Time;
-use avionics_plan::{ActiveLeg, Part, PlanLeg, Revision};
+use avionics_plan::{ActiveLeg, LegId, PlanLeg, Revision};
 
+use self::way::{Before, Way, phase};
 use super::few::{Few, Spot};
+use crate::engine_strip::Counted;
 use crate::flight_plan::FlightPlan;
 use crate::leg_name::LegName;
-use crate::turn_ahead::is_one_turn;
+use crate::vertical_navigation::{Constraint, WayDown};
 use crate::waypoint::Sign;
 
 /// Pieces that a map has room for: two of each leg of the longest plan. Those of the legs behind them are left
@@ -25,6 +29,7 @@ const PIECES: usize = 200;
 const POINTS: usize = 100;
 /// The line is drawn anew after so long, since the wind and the speed change its turns. Basis: assumed.
 const ANEW: Duration = Duration::from_secs(1);
+
 /// How a leg stands to the flight.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Stands {
@@ -81,7 +86,7 @@ pub struct Piece {
 }
 
 /// What stands at the end of a leg.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RoutePoint {
     /// Where.
     pub at: Spot,
@@ -93,6 +98,20 @@ pub struct RoutePoint {
     pub is_overflown: bool,
     /// The active leg leads there.
     pub is_active: bool,
+    /// The altitude at which it is to be crossed.
+    pub constraint: Option<Constraint>,
+}
+
+/// After what a plan was drawn. When something of it is another, it is drawn anew.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Drawn {
+    revision: Revision,
+    /// The way of the active leg was known.
+    is_flown: bool,
+    /// The missed approach was to be seen.
+    shows_missed: bool,
+    /// To the end of which leg the way down led, and whether it was still to begin.
+    down: Option<(LegId, bool)>,
 }
 
 /// The flight plan as it lies on a map.
@@ -102,223 +121,11 @@ pub struct Route {
     pub pieces: Few<Piece, PIECES>,
     /// The points at their ends.
     pub points: Few<RoutePoint, POINTS>,
-    /// Which plan was drawn, when, whether the way of the active leg was known, and whether the missed approach was
-    /// to be seen.
-    drawn: Option<(Time, Revision, [bool; 2])>,
-}
-
-/// The part of the flight to which a leg belongs, as far as it changes how the leg is drawn: requirement FPL-006.
-fn phase(leg: &PlanLeg) -> (Part, bool) {
-    let part = match leg.part() {
-        part @ (Part::Departure | Part::Arrival | Part::Approach) => part,
-        Part::Origin | Part::BeforeDeparture | Part::Enroute | Part::Destination => Part::Enroute,
-    };
-    (part, part == Part::Approach && leg.role().is_missed())
-}
-
-/// How a leg is come to.
-#[derive(Clone, Copy)]
-struct Before {
-    begin: Begin,
-    /// The waypoint before the leg, if the corner there is cut.
-    corner: Option<LatLon>,
-    /// Nobody can know where, since the crew ends the leg before, or one farther ahead of it.
-    is_anywhere: bool,
-}
-
-impl Before {
-    /// From the end of `leg` on, towards the end of the one behind it. None if that is no known place.
-    fn behind(leg: &PlanLeg, next: Option<&PlanLeg>) -> Option<Self> {
-        let at = leg.known_end()?;
-        let to = next.and_then(PlanLeg::known_end);
-        let course = to.map_or(0.0, |to| at.course_deg(to));
-        Some(Self::at(Begin {
-            fix: Some(at),
-            ..Begin::from(at, course)
-        }))
-    }
-
-    const fn at(begin: Begin) -> Self {
-        Self {
-            begin,
-            corner: None,
-            is_anywhere: false,
-        }
-    }
-}
-
-/// A leg with what is beside it.
-struct Way<'a> {
-    leg: &'a PlanLeg,
-    next: Option<&'a PlanLeg>,
-    before: Option<Before>,
-    stands: Stands,
-    is_next: bool,
-}
-
-impl Way<'_> {
-    /// Its row where the plan has one. That of a hold ahead is the pattern alone, since only the flight there
-    /// says how it is entered.
-    fn row(&self, pace: &Pace, is_cut: &mut bool) -> Option<Row> {
-        let leg = self.leg.leg();
-        let begin = match (leg.path(), leg.fix()) {
-            (Path::Hold { inbound_deg, .. }, Some(fix)) => Begin {
-                fix: Some(fix.at),
-                ..Begin::from(fix.at, *inbound_deg)
-            },
-            _ => self.before?.begin,
-        };
-        let row = Row::of(leg, self.next.map(PlanLeg::leg), &begin, pace);
-        *is_cut |= row.is_err();
-        row.ok()?
-    }
-
-    /// Whether it begins where the aircraft happens to be, and nobody can know yet where that is: requirement MAP-268.
-    fn is_anywhere(&self) -> bool {
-        let has_own_place = match self.leg.leg().path() {
-            Path::Course { by, .. } => matches!(by, By::To | By::From),
-            Path::Arc { .. } | Path::Hold { .. } | Path::Reversal { .. } => true,
-            Path::Start | Path::Track | Path::Direct | Path::Heading { .. } => false,
-        };
-        !has_own_place && self.before.is_some_and(|before| before.is_anywhere)
-    }
-
-    /// The waypoint at the end of its `row`, if the corner there is cut.
-    fn cut(row: &Row) -> Option<LatLon> {
-        let rest = row.next.turning.as_ref()?;
-        let half = row.segments.last()?;
-        row.next.fix.filter(|_| is_one_turn(half, rest))
-    }
-
-    /// How the piece in this place of the `row` is flown.
-    fn along(&self, row: &Row, place: usize) -> Along {
-        let its_corner = usize::from(Self::cut(row).is_some());
-        let end = row.segments.len().saturating_sub(its_corner);
-        let has_corner = self.before.is_some_and(|before| before.corner.is_some());
-        if has_corner && place == 0 || place >= end {
-            return Along::Corner;
-        }
-        let segment = row.segments.get(place);
-        let is_course = match self.leg.leg().path() {
-            Path::Heading { .. } => return Along::Heading,
-            Path::Arc { centre, .. } => {
-                matches!(segment, Some(Segment::Arc { centre: its, .. }) if its == centre)
-            }
-            Path::Hold { .. } => row.round.as_ref().is_none_or(|round| place >= round.from),
-            Path::Reversal { .. } => matches!(segment, Some(Segment::Line { .. })),
-            _ => place.checked_add(1) == Some(end),
-        };
-        if is_course {
-            Along::Course
-        } else {
-            Along::Joining
-        }
-    }
-
-    /// The line of a piece. That of a course goes on to the waypoints whose corners are cut.
-    fn line(&self, row: &Row, place: usize, segment: &Segment) -> Line {
-        let is_course = self.along(row, place) == Along::Course;
-        let corner = self.before.and_then(|before| before.corner);
-        let first = corner.filter(|_| is_course && place == 1);
-        let is_last = place.checked_add(2) == Some(row.segments.len());
-        let last = Self::cut(row).filter(|_| is_course && is_last);
-        match *segment {
-            Segment::Line { .. } => Line::Straight([
-                Spot::of(first.unwrap_or_else(|| segment.start())),
-                Spot::of(last.unwrap_or_else(|| segment.end())),
-            ]),
-            Segment::Arc {
-                centre,
-                radius_nm,
-                turn,
-                from_deg,
-                sweep_deg,
-            } => {
-                let round = |from: f64, to: f64| wrap_360(turn.sign() * (to - from));
-                let begins = first.map_or(from_deg, |at| centre.course_deg(at));
-                let sweep = last.map_or_else(
-                    || sweep_deg + round(begins, from_deg),
-                    |at| round(begins, centre.course_deg(at)),
-                );
-                Line::Arc {
-                    centre: Spot::of(centre),
-                    radius_nm: radius_nm as f32,
-                    from_deg: begins as f32,
-                    sweep_deg: (turn.sign() * sweep) as f32,
-                }
-            }
-        }
-    }
-
-    /// Puts its `row` on the map, with the point at its end.
-    fn draw(&self, row: &Row, route: &mut Route) {
-        let is_near = self.stands == Stands::Active || self.is_next;
-        let joins_from_anywhere = self.before.is_some_and(|before| before.is_anywhere);
-        let is_anywhere = self.is_anywhere();
-        for (place, segment) in row.segments.iter().enumerate() {
-            let along = self.along(row, place);
-            let is_drawn = match along {
-                Along::Corner => is_near,
-                Along::Joining => !joins_from_anywhere,
-                Along::Course | Along::Heading => !is_anywhere,
-            };
-            if is_drawn {
-                route.pieces.push(Piece {
-                    line: self.line(row, place, segment),
-                    along,
-                    stands: self.stands,
-                    is_next: self.is_next,
-                });
-            }
-        }
-        if !is_anywhere || self.leg.known_end().is_some() {
-            self.draw_point(row.next.at, route);
-        }
-    }
-
-    /// Puts the point at its end on the map, which is `there` where no waypoint ends it.
-    fn draw_point(&self, there: LatLon, route: &mut Route) {
-        let leg = self.leg;
-        let fix = || {
-            let fix = leg.ends_at()?;
-            Some(NavPoint::new(fix.ident, PointKind::Fix, fix.at))
-        };
-        // A leg can begin at its waypoint and end somewhere else.
-        let ends_there = |_: &&NavPoint| leg.ends_at().is_some();
-        let own = leg.point().filter(ends_there).cloned().or_else(fix);
-        let at = own
-            .as_ref()
-            .map_or(there, |own| leg.known_end().unwrap_or(own.at));
-        let is_active = self.stands == Stands::Active;
-        let point = RoutePoint {
-            at: Spot::of(at),
-            name: LegName::of(leg),
-            sign: own.as_ref().map(|own| Sign::of(own, None)),
-            is_overflown: leg.leg().overfly,
-            is_active,
-        };
-        // Two legs can end at one waypoint, as the one to a hold and the hold do. It has one label.
-        let is_it =
-            |other: &&mut RoutePoint| other.at == point.at && other.name.end == point.name.end;
-        let other = route.points.iter_mut().find(is_it);
-        let is_there = other.map(|other| other.is_active |= is_active).is_some();
-        if !is_there {
-            route.points.push(point);
-        }
-    }
-
-    /// How the leg behind it is come to.
-    fn behind(&self, row: Option<&Row>) -> Option<Before> {
-        let Some(row) = row else {
-            return Before::behind(self.leg, self.next);
-        };
-        let ends_anywhere = self.is_anywhere() && self.leg.known_end().is_none();
-        Some(Before {
-            begin: row.next,
-            corner: Self::cut(row),
-            is_anywhere: *self.leg.leg().end() == End::Crew || ends_anywhere,
-        })
-    }
+    /// Where the way down begins on it, while that is ahead.
+    pub top: Option<Spot>,
+    /// Where it ends.
+    pub bottom: Option<Spot>,
+    drawn: Option<(Time, Drawn)>,
 }
 
 impl Route {
@@ -330,7 +137,7 @@ impl Route {
         Self {
             pieces: Few::of(pieces),
             points: Few::of(points),
-            drawn: None,
+            ..Self::NONE
         }
     }
 
@@ -338,28 +145,34 @@ impl Route {
     pub(super) const NONE: Self = Self {
         pieces: Few::NONE,
         points: Few::NONE,
+        top: None,
+        bottom: None,
         drawn: None,
     };
 
     /// Draws the plan if it is another one than before, or if its turns may have changed. The missed approach is not
     /// there before it is flown unless the crew wants to see it.
-    pub(crate) fn follow(&mut self, now: Time, plan: &FlightPlan, shows_missed: bool) {
-        let navigation = plan.navigation();
-        let revision = navigation.revision();
-        let how = [navigation.flown().is_some(), shows_missed];
-        let is_new = self.drawn.is_none_or(|(when, of, was)| {
-            let is_old = now.since(when).is_none_or(|passed| passed >= ANEW);
-            is_old || of != revision || was != how
+    pub(crate) fn follow(&mut self, now: Time, counted: &Counted, shows_missed: bool) {
+        let navigation = counted.plan.navigation();
+        let ends = counted.vertical.ends(navigation);
+        let after = Drawn {
+            revision: navigation.revision(),
+            is_flown: navigation.flown().is_some(),
+            shows_missed,
+            down: ends.map(|ends| (ends.leg, ends.top_nm.is_some())),
+        };
+        let is_as_new = self.drawn.is_some_and(|(when, drawn)| {
+            now.since(when).is_some_and(|passed| passed < ANEW) && drawn == after
         });
-        if is_new {
-            self.drawn = Some((now, revision, how));
-            self.draw(plan, shows_missed || navigation.goes_missed());
+        if !is_as_new {
+            self.drawn = Some((now, after));
+            let shows_missed = shows_missed || navigation.goes_missed();
+            self.draw(&counted.plan, &counted.way_down(), shows_missed);
         }
     }
 
-    fn draw(&mut self, plan: &FlightPlan, shows_missed: bool) {
-        self.pieces.clear();
-        self.points.clear();
+    fn draw(&mut self, plan: &FlightPlan, down: &WayDown<'_>, shows_missed: bool) {
+        self.empty();
         let navigation = plan.navigation();
         let legs = navigation.plan().legs();
         let active = navigation.active();
@@ -376,7 +189,7 @@ impl Route {
             let next = legs.get(at.saturating_add(1));
             let is_next = navigation.next_place() == Some(at);
             if let Some(active) = active.filter(|_| place == Some(at)) {
-                before = self.fly(plan, active, &pace);
+                before = self.fly(plan, active, down);
                 // On the way to the fix of a hold the hold itself is still ahead.
                 if !is_next {
                     continue;
@@ -394,11 +207,13 @@ impl Route {
                 before,
                 stands,
                 is_next,
+                constraint: down.constraint(at),
             };
             before = self.go_on(&way, &pace);
+            self.mark(leg, down);
         }
         if let Some(active) = active.filter(|_| place.is_none()) {
-            self.fly(plan, active, &pace);
+            self.fly(plan, active, down);
         }
     }
 
@@ -424,6 +239,7 @@ impl Route {
                 before,
                 stands: Stands::Ahead,
                 is_next: false,
+                constraint: None,
             };
             before = self.go_on(&way, pace);
         }
@@ -451,14 +267,19 @@ impl Route {
 
     /// Leaves nothing planned.
     pub(super) fn clear(&mut self) {
+        self.empty();
+        self.drawn = None;
+    }
+
+    fn empty(&mut self) {
         self.pieces.clear();
         self.points.clear();
-        self.drawn = None;
+        (self.top, self.bottom) = (None, None);
     }
 
     /// Draws the active leg: the way that is flown, or before the first step along it the one that will be. How
     /// the leg behind it is come to.
-    fn fly(&mut self, plan: &FlightPlan, active: &ActiveLeg, pace: &Pace) -> Option<Before> {
+    fn fly(&mut self, plan: &FlightPlan, active: &ActiveLeg, down: &WayDown<'_>) -> Option<Before> {
         let navigation = plan.navigation();
         let leg = active.leg();
         let next = navigation.next_place();
@@ -477,11 +298,12 @@ impl Route {
             before: from.map(Before::at),
             stands: Stands::Active,
             is_next: false,
+            constraint: down.constraint_ahead(),
         };
         let flown = navigation.flown().map(Flown::row);
         let made = match flown {
             Some(_) => None,
-            None => way.row(pace, &mut self.pieces.is_cut),
+            None => way.row(&plan.pace_ahead(), &mut self.pieces.is_cut),
         };
         let row = flown.or(made.as_ref());
         if let Some(row) = row {
@@ -491,6 +313,7 @@ impl Route {
                 before.corner = active.from();
             }
             way.draw(row, self);
+            self.mark(leg, down);
         }
         way.behind(row)
     }

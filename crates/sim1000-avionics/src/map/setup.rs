@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{MapRange, Symbols, settings};
+use crate::vertical_navigation::{Constraint, ConstraintKind};
 
 /// Which way is up on a map.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -65,6 +66,63 @@ impl Default for NorthUpAbove {
     }
 }
 
+/// Which altitudes stand beside the points of the flight plan on a map.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Callouts {
+    /// None.
+    #[default]
+    Hidden,
+    /// Those that the crew has given.
+    Own,
+    /// Those that are published too.
+    All,
+}
+
+impl Callouts {
+    /// Whether this one is among them.
+    #[must_use]
+    pub fn has(self, constraint: &Constraint) -> bool {
+        match self {
+            Self::Hidden => false,
+            Self::Own => constraint.kind == ConstraintKind::Own,
+            Self::All => true,
+        }
+    }
+}
+
+/// What the crew sets for them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CalloutSetup {
+    /// They are there.
+    pub is_on: bool,
+    /// Up to this range of the map.
+    pub longest: MapRange,
+    /// Also those that the crew has not given.
+    pub has_all: bool,
+}
+
+impl Default for CalloutSetup {
+    fn default() -> Self {
+        Self {
+            is_on: true,
+            longest: MapRange::LARGEST,
+            has_all: false,
+        }
+    }
+}
+
+impl CalloutSetup {
+    /// Those on a map with this range.
+    pub(super) fn at(self, range: MapRange) -> Callouts {
+        match (self.is_on && range <= self.longest, self.has_all) {
+            (false, _) => Callouts::Hidden,
+            (true, false) => Callouts::Own,
+            (true, true) => Callouts::All,
+        }
+    }
+}
+
 /// What the crew sets for every map.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -77,6 +135,8 @@ pub struct MapSetup {
     pub missed_approach: bool,
     /// The symbols on it.
     pub symbols: Symbols,
+    /// The altitudes beside the points of the flight plan.
+    pub callouts: CalloutSetup,
 }
 
 impl Default for MapSetup {
@@ -86,6 +146,7 @@ impl Default for MapSetup {
             north_up_above: NorthUpAbove::default(),
             missed_approach: true,
             symbols: Symbols::default(),
+            callouts: CalloutSetup::default(),
         }
     }
 }

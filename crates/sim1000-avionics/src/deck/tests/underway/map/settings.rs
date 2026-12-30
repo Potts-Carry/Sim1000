@@ -3,7 +3,7 @@
 //! The window in which the maps are set up.
 
 use super::*;
-use crate::map::{MapSettings, SettingGroup, SettingLine, SettingPart};
+use crate::map::{Callouts, MapSettings, SettingGroup, SettingLine, SettingPart};
 
 const ON: Display = Display::MultiFunction;
 
@@ -212,4 +212,41 @@ fn the_compass_rose_is_switched_off_in_the_window() {
         assert_eq!(flight.deck.setup().map.symbols.compass_rose, is_on);
         flight.work_on(ON, &[Act::LargeFms(-1)]);
     }
+}
+
+/// The altitudes at the points of the plan are there up to the greatest range, at first those of the crew alone. Both can
+/// be set, and hold for the maps of both displays.
+///
+/// [2: MAP-153, MAP-154, MAP-292]
+#[test]
+fn the_altitudes_on_the_maps_are_set_in_the_window() {
+    let mut flight = opened();
+    let shown = |flight: &Flight| Display::ALL.map(|on| map(flight, on).unwrap().callouts);
+    for on in Display::ALL {
+        flight.work_on(on, &[Act::Range(127)]);
+    }
+    assert_eq!(shown(&flight), [Callouts::Own; 2]);
+    flight.work_on(ON, &[Act::SmallFms(2)]);
+    let line = |flight: &Flight, name| {
+        let lines = window(flight).unwrap().lines;
+        let mut lines = lines.into_iter().flatten();
+        lines.find(|line| line.name == name).unwrap()
+    };
+    let its = line(&flight, "VNAV Constraints");
+    assert_eq!((its.word, its.range), ("On", Some(MapRange::LARGEST)));
+    let all = line(&flight, "Show All");
+    assert_eq!((all.word, all.range), ("Off", None));
+    while line(&flight, "Show All").cursor.is_none() {
+        flight.work_on(ON, &[Act::LargeFms(1)]);
+    }
+    flight.work_on(ON, &[Act::SmallFms(1), Act::Enter]);
+    assert_eq!(shown(&flight), [Callouts::All; 2]);
+    // The range stands before it, and the switch before that.
+    flight.work_on(ON, &[Act::LargeFms(-1), Act::SmallFms(-1), Act::Enter]);
+    assert_eq!(shown(&flight), [Callouts::Hidden; 2]);
+    flight.work_on(ON, &[Act::Range(-1)]);
+    assert_eq!(shown(&flight), [Callouts::Hidden, Callouts::All]);
+    flight.work_on(ON, &[Act::LargeFms(-2), Act::SmallFms(-1), Act::Enter]);
+    assert_eq!(line(&flight, "VNAV Constraints").word, "Off");
+    assert_eq!(shown(&flight), [Callouts::Hidden; 2]);
 }

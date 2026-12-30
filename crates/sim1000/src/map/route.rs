@@ -29,6 +29,11 @@ const SQUARES: f32 = 7.0;
 const TEAL: Rgba8 = Rgba8::rgb(0, 150, 150);
 const OVERFLOWN: f32 = 7.5;
 const IN_IT: [f32; 2] = [5.0, 1.2];
+/// A point on the way beside a waypoint: its square, the dark middle of that, and the colour between the rim and the
+/// middle. How far it is from its waypoint is written beside it, on no ground: 02177-03b#fig-5-60.
+const BESIDE: [f32; 3] = [9.0, 7.0, 4.0];
+const BESIDE_RIM: Rgba8 = Rgba8::rgb(202, 121, 58);
+const FAR: Text = Text::new(FaceId::Bold, 10.0, WHITE);
 /// The end of a leg that ends at no waypoint: the radius of its disc and of the dark middle.
 const PATH_FIX: [f32; 2] = [4.0, 1.8];
 /// The label at the end of a leg: where its lower left corner lies from that, its height, how far it reaches beyond the
@@ -107,8 +112,9 @@ pub(super) fn squares(canvas: &mut Canvas<'_>, beads: &[(Point, f32)], colour: R
     }
 }
 
-/// Where the label of this `point` lies, which is `at` this place on the screen, and what stands on it. None: there is
-/// no name for what ends its leg.
+/// Where the label of this `point` lies, which is `at` this place on the screen, and what stands on it: of a point
+/// beside a waypoint only how far from that it is, as in 02177-03b#fig-5-60. None: there is no name for what ends its
+/// leg.
 pub(super) fn plate(
     canvas: &mut Canvas<'_>,
     at: Point,
@@ -117,7 +123,13 @@ pub(super) fn plate(
     if point.name.end == LegEnd::Nameless {
         return None;
     }
-    let (word, unit, _) = procedure_loading::leg(&point.name);
+    let (word, unit) = match point.name.along_nm {
+        Some(nm) => (format!("{nm:+}"), ""),
+        None => {
+            let (word, unit, _) = procedure_loading::leg(&point.name);
+            (word, unit)
+        }
+    };
     let runs = [(LABEL, word), (LABEL.sized(UNIT), unit.to_owned())];
     let mut wide = 2.0 * LABEL_BESIDE;
     for (style, word) in &runs {
@@ -145,7 +157,13 @@ pub(super) fn point(canvas: &mut Canvas<'_>, view: &View, point: &RoutePoint) {
     let Some(at) = view.at(point.at).filter(|at| view.shows(*at, 100.0)) else {
         return;
     };
-    if point.sign.is_none() {
+    let is_beside = point.name.along_nm.is_some();
+    if is_beside {
+        let [rim, middle, dark] = BESIDE;
+        for (wide, colour) in [(rim, BLACK), (middle, BESIDE_RIM), (dark, BLACK)] {
+            canvas.fill(Rect::centred(at, wide, wide), colour);
+        }
+    } else if point.sign.is_none() {
         let [disc, middle] = PATH_FIX;
         canvas.disc(at, disc, WHITE);
         canvas.disc(at, middle, BLACK);
@@ -162,6 +180,12 @@ pub(super) fn point(canvas: &mut Canvas<'_>, view: &View, point: &RoutePoint) {
     let Some((plate, runs)) = label else {
         return;
     };
+    if is_beside {
+        let [(_, far), _] = &runs;
+        let colour = if point.is_active { MAGENTA } else { WHITE };
+        canvas.edged_text(plate.centre(), FAR.coloured(colour), BLACK, far);
+        return;
+    }
     let colour = if point.is_active {
         canvas.fill(plate, DARK);
         canvas.frame(plate, FRAME, WHITE);

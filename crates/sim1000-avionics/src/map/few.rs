@@ -110,6 +110,11 @@ impl<T: Copy, const N: usize> Few<T, N> {
         self.items.iter_mut().flatten()
     }
 
+    /// All of them, the last one first.
+    pub(super) fn back(&self) -> impl Iterator<Item = &T> {
+        self.items.iter().rev().flatten()
+    }
+
     /// There is no room for one more.
     const fn is_full(&self) -> bool {
         self.len >= N

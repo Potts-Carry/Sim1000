@@ -17,13 +17,14 @@ mod marks;
 mod route;
 mod subject;
 mod view;
+mod way_down;
 
 use avionics_base::earth::LatLon;
 use sim_glass::{
     Canvas, CanvasBuffers, FaceId, LayerId, MapContent, MapDetail, MapProjection, MapView, Point,
     Rect, Text, TopDownView, pt,
 };
-use sim1000_avionics::map::{Detail, Layers, Map, Orientation, Room, Subject};
+use sim1000_avionics::map::{Detail, Layers, Map, Orientation, Room, Route, Subject};
 
 use self::frame::Stands;
 use self::marks::Thing;
@@ -202,8 +203,9 @@ impl Field {
         })
     }
 
-    /// The scenes of what stands on the `map` over its ground, the lowest first. The symbols and the flight plan have as
-    /// many of their own as they need, so that none of them can take the aircraft with it, nor the symbols the plan.
+    /// The scenes of what stands on the `map` over its ground, the lowest first. The symbols, the flight plan and the
+    /// altitudes beside it have as many of their own as they need, so that none of them can take the aircraft with it, nor
+    /// the others the plan.
     pub(crate) fn scenes(
         &self,
         buffers: &mut CanvasBuffers,
@@ -228,19 +230,26 @@ impl Field {
         })?];
         let mut lacks = frame::Lacks::of(marks, route);
         if let Some(view) = lies {
-            let mut things = Vec::new();
+            let (mut things, mut callouts) = (Vec::new(), Vec::new());
             // Nothing is drawn yet: only a canvas knows how wide words are.
-            buffers.scene(|canvas| things = marks::things(canvas, view, map, (marks, route)))?;
+            buffers.scene(|canvas| {
+                let mut words = way_down::words(canvas, view, route);
+                let over = way_down::callouts(canvas, (view, map), route, &words);
+                words.extend(over.iter().map(|its| its.field));
+                callouts = over.into_iter().map(Thing::Callout).collect();
+                things = marks::things(canvas, (view, map), marks, (route, words));
+            })?;
             lacks.is_cut |= !self.pack(buffers, (view, map), &things, &mut scenes);
             let plan = route::things(view, route, map.subject.mark());
             lacks.is_plan_cut |= !self.pack(buffers, (view, map), &plan, &mut scenes);
+            lacks.is_cut |= !self.pack(buffers, (view, map), &callouts, &mut scenes);
         }
         scenes.push(instrument(buffers, self.window, |canvas| {
             canvas.layer(LayerId::Guidance);
             match &view {
                 Some(view) => canvas.clipped(self.window, |canvas| {
                     if is_turned {
-                        self.lay(canvas, view, map, lacks);
+                        self.lay(canvas, view, map, (route, lacks));
                     }
                     frame::range(canvas, self, map.range);
                     aircraft::draw(canvas, self.ring.0, view, map);
@@ -305,8 +314,15 @@ impl Field {
         has_all
     }
 
-    /// Says what is missing, and draws what the map is about.
-    fn lay(&self, canvas: &mut Canvas<'_>, view: &View, map: &Map, lacks: frame::Lacks) {
+    /// Draws where the way down begins and ends and what the map is about, and says what is missing.
+    fn lay(
+        &self,
+        canvas: &mut Canvas<'_>,
+        view: &View,
+        map: &Map,
+        (route, lacks): (&Route, frame::Lacks),
+    ) {
+        way_down::draw(canvas, view, route);
         frame::notes(canvas, self, map, lacks);
         subject::draw(canvas, self.ring.0, view, map);
     }

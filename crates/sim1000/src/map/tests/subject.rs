@@ -50,6 +50,7 @@ fn point(name: &str, at: Spot) -> RoutePoint {
         sign: Some(plain(PointKind::Fix)),
         is_overflown: false,
         is_active: false,
+        constraint: None,
     }
 }
 

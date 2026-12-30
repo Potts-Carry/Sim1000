@@ -80,7 +80,7 @@ const fn is_hold(leg: &PlanLeg) -> bool {
 
 /// Whether no altitude stands beside this one, not even that there is none: where the crew ends the leg, at the end
 /// of an approach and on a hold, as in 02177-03b#fig-5-55 and #fig-5-57.
-fn is_blank(leg: &PlanLeg) -> bool {
+pub(super) fn is_blank(leg: &PlanLeg) -> bool {
     matches!(leg.leg().end(), End::Crew)
         || leg.role() == FixRole::MissedApproachPoint
         || is_hold(leg)

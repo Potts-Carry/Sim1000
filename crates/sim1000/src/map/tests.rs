@@ -20,6 +20,7 @@ mod full;
 mod marks;
 mod on_flight;
 mod subject;
+mod way_down;
 
 use super::*;
 use crate::MultiFunctionFace;

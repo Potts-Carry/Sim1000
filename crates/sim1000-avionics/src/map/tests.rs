@@ -131,6 +131,7 @@ fn the_middle_of_a_way_is_on_its_side_of_the_earth() {
             sign: None,
             is_overflown: false,
             is_active: false,
+            constraint: None,
         };
         let is = Route::of([], [from, to].map(point)).middle().unwrap();
         let [north, east] = middle;

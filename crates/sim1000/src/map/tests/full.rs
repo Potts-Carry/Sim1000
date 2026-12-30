@@ -4,12 +4,15 @@
 
 use avionics_base::navdata::NavaidKind;
 use indicate_instrument_scene::{MAX_SCENE_BYTES, validate_layers};
-use sim1000_avionics::map::{Airway, Mark, ShortName};
+use sim1000_avionics::altitude_entry::CrossingAltitude;
+use sim1000_avionics::map::{Airway, Callouts, Mark, ShortName};
+use sim1000_avionics::vertical_navigation::{Constraint, ConstraintKind};
 use sim1000_avionics::waypoint::Letter;
 
 use super::marks::mark;
 use super::*;
 use crate::map::view::View;
+use crate::map::way_down::callouts;
 use crate::waypoint_sign::PURPLE;
 
 /// The names stand in so many columns, none over another one.
@@ -37,9 +40,18 @@ fn many(kind: PointKind, count: u16, row: u16) -> impl Iterator<Item = Mark> {
     })
 }
 
+/// An altitude with as much as one can have.
+const CONSTRAINT: Constraint = Constraint {
+    altitude: CrossingAltitude::Feet(88_888.0),
+    bounds: [true; 2],
+    kind: ConstraintKind::Own,
+    is_barred: true,
+};
+
 fn map_of(room: Room) -> Map {
     Map {
         room,
+        callouts: Callouts::All,
         orientation: Orientation::Heading,
         range: MapRange::FIRST.turned(-3),
         ..map()
@@ -90,6 +102,7 @@ fn plan() -> Route {
         sign: Some(mark("X", PointKind::Ndb, [0.0, 0.0]).sign),
         is_overflown: false,
         is_active: place == 0,
+        constraint: Some(CONSTRAINT),
     });
     let route = Route::of(pieces, points);
     assert!(!route.pieces.is_cut && !route.points.is_cut);
@@ -120,6 +133,7 @@ fn everything_that_has_room_is_drawn() {
             let seen: Vec<_> = scenes.iter().flat_map(|one| scene(one)).collect();
             assert!(texts(&seen, AMBER).is_empty(), "{:?}", texts(&seen, AMBER));
             assert!(areas(&seen, WHITE).iter().any(|area| area.len() > 5));
+            assert!(texts(&seen, CYAN).iter().any(|(word, _)| word == "88888"));
             if room != Room::Whole {
                 continue;
             }
@@ -247,7 +261,15 @@ fn no_thing_takes_more_room_than_it_says() {
             ..*first
         })
     };
-    let ends: Vec<_> = symbols.iter().flat_map(end).collect();
+    let mut ends: Vec<_> = symbols.iter().flat_map(end).collect();
+    let far = LegName {
+        along_nm: Some(-188),
+        ..first.name
+    };
+    ends.push(RoutePoint {
+        name: far,
+        ..ends[0]
+    });
     let mut things: Vec<_> = symbols.iter().map(|sign| Thing::Symbol(at, sign)).collect();
     things.extend([
         Thing::Leg(chain(2), 5.0, WHITE),
@@ -261,6 +283,13 @@ fn no_thing_takes_more_room_than_it_says() {
         Thing::Name(at, "WWWWWWW"),
     ]);
     things.extend(ends.iter().map(Thing::End));
+    let route = Route::of([], [ends[0]]);
+    let mut canvas = CanvasBuffers::new(Faces::load().unwrap());
+    let mut altitudes = Vec::new();
+    let write = |canvas: &mut Canvas<'_>| altitudes = callouts(canvas, (&view, &map), &route, &[]);
+    canvas.scene(write).unwrap();
+    assert_eq!(altitudes.len(), 1);
+    things.extend(altitudes.into_iter().map(Thing::Callout));
     let empty = sizes(&[Thing::Name(at, "")]);
     for thing in things {
         let (says, words) = (thing.bytes(), format!("{thing:?}"));

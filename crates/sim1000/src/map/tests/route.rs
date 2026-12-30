@@ -74,7 +74,7 @@ fn the_active_leg_lies_on_top() {
     assert!(place(MAGENTA) > place(WHITE));
 }
 
-fn point(at: Spot, name: LegName) -> RoutePoint {
+pub(super) fn point(at: Spot, name: LegName) -> RoutePoint {
     let sign = Sign {
         letter: None,
         kind: PointKind::Fix,
@@ -89,6 +89,7 @@ fn point(at: Spot, name: LegName) -> RoutePoint {
         sign: name.ident().map(|_| sign),
         is_overflown: false,
         is_active: false,
+        constraint: None,
     }
 }
 

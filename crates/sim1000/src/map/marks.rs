@@ -13,9 +13,10 @@ use sim1000_avionics::map::{
 use sim1000_avionics::waypoint::Sign;
 
 use super::line::Chain;
-use super::route::{self, plate};
+use super::route;
 use super::subject;
 use super::view::View;
+use super::way_down::{Callout, overlap};
 use crate::colours::{BLACK, ORANGE};
 use crate::waypoint_sign;
 
@@ -76,13 +77,6 @@ impl Taken {
     }
 }
 
-fn overlap(one: &Rect, other: &Rect) -> bool {
-    one.x < other.right()
-        && other.x < one.right()
-        && one.y < other.bottom()
-        && other.y < one.bottom()
-}
-
 /// One thing that is drawn for the symbols or for the flight plan.
 #[derive(Debug)]
 pub(super) enum Thing<'a> {
@@ -102,6 +96,8 @@ pub(super) enum Thing<'a> {
     Symbol(Point, &'a Sign),
     /// The name of one, about this place.
     Name(Point, &'a str),
+    /// An altitude beside a point of the flight plan.
+    Callout(Callout<'a>),
 }
 
 impl Thing<'_> {
@@ -121,6 +117,7 @@ impl Thing<'_> {
             Self::Rose(_) => 1_900,
             Self::Symbol(..) => 600,
             Self::Name(..) => 300,
+            Self::Callout(_) => 700,
         }
     }
 
@@ -137,28 +134,27 @@ impl Thing<'_> {
             Self::Rose(mark) => rose(canvas, view, map, mark),
             Self::Symbol(at, sign) => symbol(canvas, *at, sign),
             Self::Name(at, name) => canvas.edged_text(*at, NAME, BLACK, name),
+            Self::Callout(callout) => callout.draw(canvas),
         }
     }
 }
 
-/// What is seen of these `marks` round the points of the `route`, which has signs of its own: the lowest first.
+/// What is seen of these `marks` round the points of the `route`, which has signs of its own, and whose `words` stand in
+/// these fields: the lowest first.
 pub(super) fn things<'a>(
     canvas: &mut Canvas<'_>,
-    view: &View,
-    map: &Map,
-    (marks, route): (&'a Marks, &Route),
+    (view, map): (&View, &Map),
+    marks: &'a Marks,
+    (route, words): (&Route, Vec<Rect>),
 ) -> Vec<Thing<'a>> {
-    let mut taken = Taken::default();
+    let mut taken = Taken {
+        places: route.points.iter().map(|point| point.at).collect(),
+        names: words,
+    };
     if let Some(mark) = map.subject.mark() {
         taken.places.push(mark.at);
         let plate = view.at(mark.at).map(|at| subject::plate(canvas, at, mark));
         taken.names.extend(plate);
-    }
-    // What ends a leg of the plan has its symbol and its label there.
-    for point in route.points.iter() {
-        taken.places.push(point.at);
-        let label = view.at(point.at).and_then(|at| plate(canvas, at, point));
-        taken.names.extend(label.map(|(plate, _)| plate));
     }
     let mut things: Vec<_> = marks
         .airways()

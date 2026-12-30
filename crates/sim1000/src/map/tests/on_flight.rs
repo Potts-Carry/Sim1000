@@ -48,6 +48,7 @@ fn leg_to(to: Spot) -> Route {
         sign: Some(sign),
         is_overflown: false,
         is_active: true,
+        constraint: None,
     };
     Route::of([piece(line, Along::Course, Stands::Active)], [point])
 }

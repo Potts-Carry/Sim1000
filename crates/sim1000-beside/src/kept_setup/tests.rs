@@ -9,7 +9,9 @@ use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::{STEP, Time};
 use sim1000_avionics::data_bar::Item;
 use sim1000_avionics::deck::{Deck, Hand};
-use sim1000_avionics::map::{MapRange, MapSetup, NorthUpAbove, Orientation, Symbol, Symbols};
+use sim1000_avionics::map::{
+    CalloutSetup, MapRange, MapSetup, NorthUpAbove, Orientation, Symbol, Symbols,
+};
 use sim1000_avionics::setup::profiles::MOST;
 use sim1000_avionics::setup::{
     ArrivalAlert, Backlights, DataBar, Lit, NearAirports, North, PositionFormat, Qfe, QfeMode,
@@ -73,6 +75,11 @@ fn all_else() -> Setup {
             north_up_above: NorthUpAbove {
                 is_on: true,
                 range: MapRange::SMALLEST,
+            },
+            callouts: CalloutSetup {
+                is_on: false,
+                longest: MapRange::SMALLEST,
+                has_all: true,
             },
         },
         storage: Storage::Temporary,

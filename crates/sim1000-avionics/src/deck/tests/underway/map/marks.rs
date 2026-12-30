@@ -177,7 +177,7 @@ fn the_runway_and_the_tower_say_how_large_an_airport_is() {
 
 /// Without an airway and a plan there is none of them on the maps until the crew switches them on in the window.
 ///
-/// [2: MAP-269 normal]
+/// [2: MAP-269 normal] [2: MAP-290 normal]
 #[test]
 fn the_crew_switches_the_intersections_on() {
     let (mut flight, region) = (Flight::new(&[]), region());
@@ -383,6 +383,7 @@ fn no_kind_can_be_seen_from_farther_than_its_largest_range() {
         ("NDB", 25.0),
         ("VOR", 50.0),
         ("VRP", 25.0),
+        ("VNAV Constraints", 1_000.0),
     ];
     assert_eq!(longest(&flight), first);
     flight.work_on(ON, &[Act::Enter]);
@@ -390,7 +391,7 @@ fn no_kind_can_be_seen_from_farther_than_its_largest_range() {
         // On a switch that is on already this changes nothing.
         flight.work_on(ON, &[Act::SmallFms(127), Act::Enter]);
     }
-    let most = [1_000.0, 400.0, 150.0, 40.0, 50.0, 250.0, 40.0];
+    let most = [1_000.0, 400.0, 150.0, 40.0, 50.0, 250.0, 40.0, 1_000.0];
     assert_eq!(
         longest(&flight)
             .iter()
