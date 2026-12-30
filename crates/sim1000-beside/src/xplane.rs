@@ -6,6 +6,7 @@ use std::fmt::Display;
 use std::net::SocketAddr;
 use std::time::Instant;
 
+use avionics_afcs::demand::ServoDemand;
 use avionics_base::readings::{Bearing, Feet, Knots, Range, Readings, Volts};
 use avionics_base::step::{Events, Pacer};
 use avionics_base::transponder::Squawk;
@@ -68,6 +69,11 @@ impl Simulator for Aircraft {
     fn listen(&mut self, listen: &Listen, now: Instant) -> Result<(), impl Display> {
         self.xplane.listen(listen, now)
     }
+
+    /// The interface to X-Plane has no way to its servos.
+    const HAS_SERVOS: bool = false;
+
+    fn fly(&mut self, _: &ServoDemand) {}
 
     fn squawk(&mut self, squawk: &Squawk, now: Instant) -> Result<(), impl Display> {
         self.xplane.squawk(squawk, now)

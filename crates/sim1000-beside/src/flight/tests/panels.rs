@@ -5,6 +5,7 @@
 use std::io::Write as _;
 use std::sync::mpsc::{SendError, Sender, channel};
 
+use avionics_afcs::demand::ServoDemand;
 use avionics_base::readings::{Kilohertz, Percent, Unit, UnitKind};
 use avionics_base::step::{Events, Pacer};
 use avionics_base::time::STEP;
@@ -55,6 +56,7 @@ const FIRST: u32 = 5;
 impl Simulator for Watched<'_> {
     const NAME: &'static str = Aircraft::NAME;
     const SILENT: Self::Simulation = Aircraft::SILENT;
+    const HAS_SERVOS: bool = Aircraft::HAS_SERVOS;
     type Simulation = <Aircraft as Simulator>::Simulation;
     type Heard = Duration;
     type Seen = <Aircraft as Simulator>::Seen;
@@ -99,6 +101,10 @@ impl Simulator for Watched<'_> {
 
     fn listen(&mut self, listen: &Listen, _: Instant) -> Result<(), impl std::fmt::Display> {
         self.hear(Asked::Listen(*listen))
+    }
+
+    fn fly(&mut self, demand: &ServoDemand) {
+        self.aircraft.fly(demand);
     }
 
     fn squawk(&mut self, squawk: &Squawk, now: Instant) -> Result<(), impl std::fmt::Display> {

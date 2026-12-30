@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::{Kilohertz, Message, State, Told, Unit, UnitKind};
+use sim1000_avionics::autopilot::AutopilotKey;
 use sim1000_avionics::chimes::Sounds;
 use sim1000_avionics::crew_window::CrewWindow;
 use sim1000_avionics::deck::Hand;
@@ -23,6 +24,7 @@ fn fly(aircraft: &mut Aircraft, beside: &mut Beside<Said>, seconds: usize) {
         for tune in beside.asks() {
             assert!(aircraft.tune(tune, Instant::now()).is_ok());
         }
+        aircraft.fly(&beside.servo_demand());
     }
 }
 
@@ -56,6 +58,47 @@ fn everything_is_known_and_nobody_is_alerted() {
             assert_eq!(lost(&beside.right().unwrap().unit.shown().engine), "");
         }
     }
+}
+
+/// Whoever presses the keys for the autopilot sees the aircraft do what they say, and its own flight go on afterwards.
+#[test]
+fn it_follows_the_autopilot_while_that_is_engaged() {
+    let (mut aircraft, mut beside) = (Aircraft::new(), Beside::default().with_autopilot());
+    let does = |beside: &mut Beside<Said>, acts: &[Act]| {
+        for act in acts {
+            let on = Display::MultiFunction;
+            beside.take(Hand { on, act: *act });
+        }
+    };
+    let flies = |beside: &Beside<Said>| {
+        let shown = beside.left().unwrap().unit.shown();
+        let [heading, altitude] = [
+            shown.heading.valid().unwrap().0,
+            shown.altitude.valid().unwrap().0,
+        ];
+        (heading - 90.0).abs() < 2.0 && (altitude - 4_500.0).abs() < 40.0
+    };
+    // Its servos are tested first.
+    fly(&mut aircraft, &mut beside, 10);
+    assert_eq!(beside.servo_demand().follow, None);
+    does(
+        &mut beside,
+        &[
+            Act::SelectHeading(90),
+            Act::SelectAltitude(4_500),
+            Act::Autopilot(AutopilotKey::Autopilot),
+            Act::Autopilot(AutopilotKey::Heading),
+            Act::Autopilot(AutopilotKey::VerticalSpeed),
+        ],
+    );
+    does(&mut beside, &[Act::Autopilot(AutopilotKey::NoseUp); 7]);
+    fly(&mut aircraft, &mut beside, 80);
+    assert!(beside.servo_demand().follow.is_some());
+    assert!(flies(&beside), "{:?}", aircraft.flight);
+    does(&mut beside, &[Act::Autopilot(AutopilotKey::Autopilot)]);
+    fly(&mut aircraft, &mut beside, 30);
+    assert_eq!(beside.servo_demand().follow, None);
+    assert!(!flies(&beside), "{:?}", aircraft.flight);
 }
 
 /// No turn is a whole number of microseconds, nor as long as a step. After a quarter of an hour the units are as much

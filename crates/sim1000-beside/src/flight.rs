@@ -164,7 +164,12 @@ fn fly_in_blocking<S: Simulator, C: Camera>(
     // The loop comes round with every record, so that nobody has to ring for it.
     let mut serving = Serving::new(arguments.cockpit, cameras, || {})?;
     let checklists = checklists_blocking(arguments.checklists.as_deref());
-    *serving.beside() = deck_blocking(&arguments, &mut kept, database).with_checklists(checklists);
+    let deck = deck_blocking(&arguments, &mut kept, database).with_checklists(checklists);
+    *serving.beside() = if S::HAS_SERVOS {
+        deck.with_autopilot()
+    } else {
+        deck
+    };
     let panels = Panels::listen(&arguments)?;
     info!(cockpit = %serving.address(), "waits for {}", S::NAME);
     if arguments.instants {
@@ -268,6 +273,7 @@ fn go_on_blocking<S: Simulator, C: Camera>(
                 warn!(?listen, %refused, "a radio is not listened to in this way");
             }
         }
+        simulator.fly(&serving.beside().servo_demand());
         for squawk in serving.beside().squawks() {
             if let Err(refused) = simulator.squawk(squawk, Instant::now()) {
                 warn!(?squawk, %refused, "the transponder is not set");

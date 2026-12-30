@@ -9,9 +9,9 @@ use std::num::NonZeroU8;
 use std::time::Duration;
 
 use avionics_base::readings::{
-    AirData, Airframe, Attitude, Battery, Bus, Cylinder, Display, Dme, Engine, Heading, Message,
-    NavSignal, Picture, Position, Quantity, Radio, Range, Reading, Readings, Satellite, State,
-    Tank, Track, Transponder, UnitKind, Utc, Variation,
+    AirData, Airframe, Attitude, Axis, Battery, Bus, Cylinder, Display, Dme, Engine, Heading,
+    Message, NavSignal, Picture, Position, Quantity, Radio, Range, Reading, Readings, Satellite,
+    Servo, State, Tank, Track, Transponder, UnitKind, Utc, Variation,
 };
 use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
@@ -62,6 +62,7 @@ pub(crate) struct Said {
     utc: [Message<Utc>; 1],
     satellites: Vec<Message<Satellite>>,
     airframe: Message<Airframe>,
+    servos: [Message<Servo>; 3],
     displays: [Message<Display>; 2],
     radios: [Message<Radio>; 4],
     signals: [Message<NavSignal>; 2],
@@ -162,6 +163,7 @@ impl Units {
             utc: [Message::measured(at, gps, 1, Utc::of(utc.as_secs_f64()))],
             satellites: satellites::say(at),
             airframe: Message::measured(at, UnitKind::Airframe, 1, airframe()),
+            servos: [Axis::Roll, Axis::Pitch, Axis::PitchTrim].map(|axis| servo(axis, at)),
             displays: [supply(1), supply(2)],
             radios: self.radios.say(at),
             signals: self.radios.signals(flight.place, at),
@@ -221,6 +223,15 @@ fn airframe() -> Airframe {
         flaps: is(0.0),
         ..Airframe::default()
     }
+}
+
+/// Each has power and holds hardly anything: the aircraft is always in trim.
+fn servo(axis: Axis, at: Time) -> Message<Servo> {
+    let servo = Servo {
+        is_ready: Reading::told(true),
+        effort: is(0.05),
+    };
+    Message::measured(at, UnitKind::Servo(axis), 1, servo)
 }
 
 fn engine() -> Engine {
@@ -285,6 +296,7 @@ impl Said {
             utc: &self.utc,
             satellites: &self.satellites,
             airframe: Some(self.airframe),
+            servos: &self.servos,
             displays: &self.displays,
             radios: &self.radios,
             signals: &self.signals,
