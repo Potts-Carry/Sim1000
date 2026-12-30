@@ -80,7 +80,7 @@ impl Crew {
     }
 
     pub(super) fn nearest(&self) -> NearestPage {
-        self.display().nearest.unwrap()
+        *self.display().nearest.unwrap().waypoints().unwrap()
     }
 
     pub(super) fn selected(&self) -> Selected {

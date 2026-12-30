@@ -20,6 +20,7 @@ use crate::multi_function_display::named_box::tests::boxes;
 use crate::seen::{At, Seen, Shape, areas, right, texts};
 use crate::waypoint_sign::PURPLE;
 
+mod airspaces;
 mod of_an_airport;
 mod units;
 
@@ -157,7 +158,7 @@ fn visual_points() -> NearestPage {
 /// What is drawn of a page.
 fn seen(page: NearestPage) -> Vec<Seen> {
     let display = MultiFunctionDisplay {
-        nearest: Some(page),
+        nearest: Some(Nearby::Waypoints(page)),
         ..MultiFunctionDisplay::default()
     };
     right(&display).pop().unwrap()

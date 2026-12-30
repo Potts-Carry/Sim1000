@@ -29,6 +29,7 @@ use crate::integrity::{self, Integrity};
 use crate::map::Maps;
 use crate::minimum_altitude::{Minimum, MinimumOf};
 use crate::navigation_source::{Courses, Source};
+use crate::nearest::airspaces::Airspaces;
 use crate::selected_altitude::{Alerter, LARGE, SMALL};
 use crate::speed_references::{Reference, SPEEDS, first_speeds};
 use crate::strip::Strip;
@@ -274,6 +275,7 @@ impl Counted {
     /// the maps. Basis of the maps: assumed, requirement MAP-262.
     pub(crate) fn lose_power(&mut self) {
         self.plan.clear();
+        self.airspaces = Airspaces::default();
         self.vertical = VerticalNavigation::default();
         self.points.lose_power();
         self.instruments = Instruments::default();

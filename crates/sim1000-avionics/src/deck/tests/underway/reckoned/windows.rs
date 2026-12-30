@@ -120,10 +120,14 @@ fn the_pages_of_the_nearest_go_by_the_reckoned_place() {
     trip.lose(Receiver::Empty);
     trip.go_for(60);
     for sort in [Ndbs, Vors, VisualPoints] {
-        while page(&trip).nearest.map(|page| page.sort) != Some(sort) {
+        while page(&trip)
+            .nearest
+            .and_then(|page| page.waypoints().map(|page| page.sort))
+            != Some(sort)
+        {
             trip.work(ONE_STEP, on, &[Act::SmallFms(1)]);
         }
-        let list = page(&trip).nearest.unwrap().list;
+        let list = page(&trip).nearest.unwrap().waypoints().unwrap().list;
         assert!(list.is_reckoned, "{sort:?}");
         let first = list.lines.unwrap()[0].unwrap();
         trip.is_so_far(1.5, first.way.distance_nm.unwrap());

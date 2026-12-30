@@ -4,7 +4,7 @@
 
 use core::time::Duration;
 
-use super::Deck;
+use super::{AudioPanel, Clock, Counted, Coupled, Deck, Gate, Place, Reversion, Tuning};
 use crate::faults::Faults;
 use crate::flight_display::HeightUnit;
 use crate::flight_plan::{Turns, Variation};
@@ -13,7 +13,32 @@ use crate::setup::{Backlights, Setup};
 use crate::unit::FlightUnit;
 use crate::user_points::UserPoints;
 
+impl Default for Deck {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Deck {
+    /// A new deck whose displays are dark until the first step.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            counted: Counted::default(),
+            clock: Clock::default(),
+            gate: Gate::default(),
+            flight: Place::default(),
+            multi_function: Place::default(),
+            reversion: Reversion::default(),
+            tuning: Tuning::default(),
+            audio: AudioPanel::default(),
+            coupled: Coupled::default(),
+            paused: false,
+            is_fresh: false,
+            last: None,
+        }
+    }
+
     /// Sets the installation unit for altitude and vertical speed. Applies immediately if powered and
     /// persists across flight display power cycles.
     pub fn set_height_unit(&mut self, unit: HeightUnit) {

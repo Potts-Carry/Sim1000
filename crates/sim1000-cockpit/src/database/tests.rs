@@ -119,3 +119,21 @@ fn an_edition_is_in_force_from_the_second_in_which_it_begins_to_that_in_which_it
         assert_eq!(trust(&ends(expires), at), wanted);
     }
 }
+
+/// Missing or unreadable airspace archives are skipped without taking down the rest of the database.
+#[test]
+fn a_missing_or_damaged_airspace_archive_is_skipped() {
+    let empty = Folder::new("airspaces-empty");
+    assert!(airspaces_blocking(&[empty.path().to_owned()]).is_none());
+
+    let damaged = Folder::new("airspaces-damaged");
+    std::fs::write(damaged.path().join(AIRSPACES), b"not an airspace archive").unwrap();
+    assert!(airspaces_blocking(&[damaged.path().to_owned()]).is_none());
+
+    let folders = Folders {
+        named: Some(damaged.path().to_owned()),
+        ..Folders::default()
+    };
+    let database = Database::in_folders_blocking(&folders, 1_798_102_860);
+    assert_eq!(airports(&database), Ok(9));
+}

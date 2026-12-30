@@ -14,9 +14,10 @@ use sim1000_avionics::map::{
 };
 use sim1000_avionics::setup::profiles::MOST;
 use sim1000_avionics::setup::{
-    ArrivalAlert, Audio, Backlights, ChannelSpacing, DataBar, Follows, Headset, Lit, NearAirports,
-    North, PageNavigation, Pairing, PositionFormat, Qfe, QfeMode, QfeReference, ScaleChoice,
-    Storage, TemperatureUnit, TimeFormat, TimeSetting, Transition, TransitionAlert, Units, Voice,
+    AirspaceAlerts, ArrivalAlert, Audio, Backlights, ChannelSpacing, DataBar, Follows, Headset,
+    Lit, NearAirports, North, PageNavigation, Pairing, PositionFormat, Qfe, QfeMode, QfeReference,
+    ScaleChoice, Storage, TemperatureUnit, TimeFormat, TimeSetting, Transition, TransitionAlert,
+    Units, Voice,
 };
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
@@ -27,6 +28,28 @@ use crate::folder::Folder;
 const HELD_DME: Pairing = Pairing {
     follows: Follows::Hold,
     khz: Some(115_300),
+};
+
+const ALL_AIRSPACES: AirspaceAlerts = AirspaceAlerts {
+    buffer_ft: 500,
+    class_b: true,
+    class_c: true,
+    class_d: true,
+    restricted: true,
+    military: true,
+    other: true,
+};
+
+const OTHER_AUDIO: Audio = Audio {
+    voice: Voice::Male,
+    pilot: Headset {
+        is_spatial: true,
+        is_swapped: false,
+    },
+    copilot: Headset {
+        is_spatial: false,
+        is_swapped: true,
+    },
 };
 
 /// Each part otherwise than on a new display, and each number as far as the page lets it go.
@@ -67,17 +90,7 @@ fn all_else() -> Setup {
             changes_at_once: true,
             seconds: 10,
         },
-        audio: Audio {
-            voice: Voice::Male,
-            pilot: Headset {
-                is_spatial: true,
-                is_swapped: false,
-            },
-            copilot: Headset {
-                is_spatial: false,
-                is_swapped: true,
-            },
-        },
+        audio: OTHER_AUDIO,
         near_airports: NearAirports {
             surface: WantedSurface::WaterOnly,
             runway_ft: 25_000,
@@ -106,6 +119,7 @@ fn all_else() -> Setup {
         },
         storage: Storage::Temporary,
         dme: HELD_DME,
+        airspaces: ALL_AIRSPACES,
         qfe: Qfe::default(),
         backlights: Backlights::default(),
     }

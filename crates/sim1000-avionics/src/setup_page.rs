@@ -3,8 +3,7 @@
 //! The pages on which the crew sets the system up: the cursor on them, what is chosen there, and the way
 //! back to what was set at first.
 //!
-//! Not here yet: the import and the export of a profile of the crew, the alerts of airspaces, and the box of the second
-//! page for the charts.
+//! Not here yet: the import and the export of a profile of the crew, and the box of the second page for the charts.
 
 use core::time::Duration;
 
@@ -18,12 +17,14 @@ use crate::setup::profiles::{CrewProfiles, ProfileCard};
 use crate::setup::{Setup, TimeFormat};
 use crate::unit::{told, variation};
 
+mod airspaces;
 mod entry;
 mod fields;
 mod profiles;
 mod second;
 mod transfer;
 
+pub use airspaces::AirspaceField;
 pub(crate) use entry::Shape;
 pub use entry::{Entry, Entry as NumberEntry};
 pub use fields::Field;

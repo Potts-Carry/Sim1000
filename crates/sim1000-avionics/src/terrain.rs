@@ -45,6 +45,9 @@ pub struct TerrainSystem {
 }
 
 impl TerrainSystem {
+    /// Idle terrain warning system as a constant so it can be written directly in place.
+    pub(crate) const NONE: Self = Self::new();
+
     /// Creates an idle terrain warning system.
     #[must_use]
     pub const fn new() -> Self {

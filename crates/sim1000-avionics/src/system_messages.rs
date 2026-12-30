@@ -5,7 +5,7 @@
 //! What a unit reports of itself, such as that it needs service, is in [`faults`](crate::faults).
 //!
 //! Not here yet: those of a supply that is too low and of a large magnetic variation, for which no source has
-//! a limit, and those of the airspaces and of a steep turn ahead.
+//! a limit.
 
 pub(crate) mod causes;
 
@@ -16,6 +16,7 @@ use avionics_base::readings::Degrees;
 
 use crate::faults::{self, Faults};
 use crate::messages::Notice;
+use crate::nearest::airspaces::Proximity;
 use crate::radios::Which;
 use crate::setup::North;
 
@@ -58,6 +59,8 @@ pub enum About {
     NotMagnetic,
     /// A steep turn is seconds ahead.
     SteepTurn,
+    /// An airspace lies so to the aircraft, of a kind of which the crew wants to hear.
+    Airspace(Proximity),
     /// The next altitude of the plan cannot be reached any more.
     AltitudeOutOfReach,
     /// Something keeps the crew from being led down to the next altitude of the plan.
@@ -106,7 +109,7 @@ pub enum Loss {
 impl About {
     /// Each of them, in the order of the window. The guide says that they have an order by weight, and not
     /// which. Basis: assumed, requirement ANN-344.
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 37] = [
         Self::Magnetometer,
         Self::TooFarNorthOrSouth,
         Self::NoAirspeed,
@@ -129,6 +132,10 @@ impl About {
         Self::PathFailed,
         Self::NotMagnetic,
         Self::SteepTurn,
+        Self::Airspace(Proximity::Inside),
+        Self::Airspace(Proximity::AheadNear),
+        Self::Airspace(Proximity::Ahead),
+        Self::Airspace(Proximity::Near),
         Self::AltitudeOutOfReach,
         Self::NoWayDown(Bar::BesideCourse),
         Self::NoWayDown(Bar::OffTrack),

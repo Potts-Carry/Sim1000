@@ -2,15 +2,16 @@
 // Copyright (C) 2026 Fang Luo
 //! The fields in which the crew sets something, and what the knob does in each.
 
-use super::entry::{Entry, Shape};
+use super::airspaces::AirspaceField;
+use super::entry::{ALTITUDE, DISTANCE, ELEVATION, Entry, LENGTH, LEVEL, OFFSET};
 use super::second::{AudioField, PageField};
 use super::{Part, Settings, Task};
 use avionics_base::navdata::WantedSurface;
 
 use crate::data_bar::Item;
-use crate::setup::limits::{FARTHEST, HIGHEST_FT, HIGHEST_LEVEL, LONGEST_FT};
+use crate::setup::limits::{FARTHEST, HIGHEST_FT, HIGHEST_LEVEL, LONGEST_FT, WIDEST_FT};
 use crate::setup::{
-    ChannelSpacing, DataBar, North, PositionFormat, QfeReference, ScaleChoice, Setup,
+    AirspaceKind, ChannelSpacing, DataBar, North, PositionFormat, QfeReference, ScaleChoice, Setup,
     TemperatureUnit, TimeFormat, TimeSetting, Transition, Units, elevation,
 };
 
@@ -45,6 +46,8 @@ pub enum Field {
     LevelAlert,
     /// That flight level.
     TransitionLevel,
+    /// One of the alerts of the airspaces.
+    Airspace(AirspaceField),
     /// Whether the crew wants to hear of the arrival.
     ArrivalAlert,
     /// How far before the end of the flight.
@@ -80,7 +83,7 @@ pub enum Field {
     Audio(AudioField),
 }
 
-const FIELDS: [Field; 34] = [
+const FIELDS: [Field; 41] = [
     Field::Profile,
     Field::CreateProfile,
     Field::DeleteProfile,
@@ -94,6 +97,13 @@ const FIELDS: [Field; 34] = [
     Field::TransitionAltitude,
     Field::LevelAlert,
     Field::TransitionLevel,
+    Field::Airspace(AirspaceField::Buffer),
+    Field::Airspace(AirspaceField::Alert(AirspaceKind::ClassB)),
+    Field::Airspace(AirspaceField::Alert(AirspaceKind::ClassC)),
+    Field::Airspace(AirspaceField::Alert(AirspaceKind::ClassD)),
+    Field::Airspace(AirspaceField::Alert(AirspaceKind::Restricted)),
+    Field::Airspace(AirspaceField::Alert(AirspaceKind::Military)),
+    Field::Airspace(AirspaceField::Alert(AirspaceKind::Other)),
     Field::ArrivalAlert,
     Field::ArrivalDistance,
     Field::QfeReference,
@@ -144,36 +154,6 @@ const SURFACES: [WantedSurface; 4] = [
     WantedSurface::WaterOnly,
 ];
 const POSITIONS: [PositionFormat; 2] = [PositionFormat::Minutes, PositionFormat::Seconds];
-
-/// Hours and minutes with a sign.
-const OFFSET: Shape = Shape {
-    has_sign: true,
-    largest: &[1, 9, 5, 9],
-};
-/// An altitude in feet, and a flight level.
-const ALTITUDE: Shape = Shape {
-    has_sign: false,
-    largest: &[5, 9, 9, 9, 9],
-};
-const LEVEL: Shape = Shape {
-    has_sign: false,
-    largest: &[5, 9, 9],
-};
-/// Miles and tenths: 02177-03b#s5-5-arrival-alerts has it up to 99.9.
-const DISTANCE: Shape = Shape {
-    has_sign: false,
-    largest: &[9, 9, 9],
-};
-/// The length of a runway in feet.
-const LENGTH: Shape = Shape {
-    has_sign: false,
-    largest: &[2, 9, 9, 9, 9],
-};
-/// An elevation in feet. That it can be below the sea is assumed.
-const ELEVATION: Shape = Shape {
-    has_sign: true,
-    largest: &[9, 9, 9, 9],
-};
 
 /// So many clicks on from `is` among `all`, and not beyond the first and the last. Basis of the ends: assumed,
 /// as on the page with the timers.
@@ -277,6 +257,7 @@ impl Field {
             Self::AltitudeAlert
                 | Self::LevelAlert
                 | Self::ArrivalAlert
+                | Self::Airspace(AirspaceField::Alert(_))
                 | Self::Qfe
                 | Self::Pages(_)
         )
@@ -288,6 +269,7 @@ impl Field {
             units,
             time,
             transition,
+            airspaces,
             arrival,
             data_bar,
             scale,
@@ -313,6 +295,7 @@ impl Field {
             Self::Position => units.position = moved(&POSITIONS, units.position, clicks),
             Self::AltitudeAlert => transition.altitude.is_on = clicks > 0,
             Self::LevelAlert => transition.level.is_on = clicks > 0,
+            Self::Airspace(field) => field.turn(airspaces, clicks),
             Self::ArrivalAlert => arrival.is_on = clicks > 0,
             Self::DataFirst | Self::DataSecond | Self::DataThird | Self::DataFourth => {
                 if let Some(item) = self.of_the_bar(data_bar) {
@@ -354,6 +337,7 @@ impl Field {
                 },
             time: TimeSetting { format, offset_min },
             transition: Transition { altitude, level },
+            airspaces,
             arrival,
             mut data_bar,
             scale,
@@ -385,6 +369,7 @@ impl Field {
             Self::TransitionAltitude => to.transition.altitude.at = altitude.at,
             Self::LevelAlert => to.transition.level.is_on = level.is_on,
             Self::TransitionLevel => to.transition.level.at = level.at,
+            Self::Airspace(field) => field.put(&airspaces, &mut to.airspaces),
             Self::ArrivalAlert => to.arrival.is_on = arrival.is_on,
             Self::ArrivalDistance => to.arrival.tenths_nm = arrival.tenths_nm,
             // The elevation of another reference is not known before that is confirmed.
@@ -427,6 +412,7 @@ impl Field {
                 let its = i32::from(setup.transition.level.at);
                 Some(Entry::of(Some(its), LEVEL))
             }
+            Self::Airspace(field) => field.entry(&setup.airspaces),
             Self::ArrivalDistance => {
                 let its = i32::from(setup.arrival.tenths_nm);
                 Some(Entry::of(Some(its), DISTANCE))
@@ -458,6 +444,7 @@ impl Field {
             }
             Self::TransitionAltitude => set(&mut setup.transition.altitude.at, number, HIGHEST_FT),
             Self::TransitionLevel => set(&mut setup.transition.level.at, number, HIGHEST_LEVEL),
+            Self::Airspace(_) => set(&mut setup.airspaces.buffer_ft, number, WIDEST_FT),
             Self::ArrivalDistance => set(&mut setup.arrival.tenths_nm, number, FARTHEST),
             Self::RunwayLength => set(&mut setup.near_airports.runway_ft, number, LONGEST_FT),
             Self::QfeElevation => {

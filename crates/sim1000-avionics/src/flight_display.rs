@@ -123,10 +123,6 @@ pub struct Clocks {
 }
 
 /// What is open in the lower right corner, where there is room for one window at a time.
-#[expect(
-    clippy::large_enum_variant,
-    reason = "nothing here allocates, and there is one at a time"
-)]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Window {
     /// The messages of the system.

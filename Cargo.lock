@@ -2921,6 +2921,7 @@ dependencies = [
  "avionics-afcs",
  "avionics-base",
  "avionics-navfiles",
+ "avionics-navpacks",
  "avionics-variation",
  "cockpit-link",
  "cockpit-screen",

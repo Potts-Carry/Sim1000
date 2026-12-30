@@ -12,6 +12,7 @@ publish.workspace = true
 avionics-afcs = { workspace = true }
 avionics-base = { workspace = true }
 avionics-navfiles = { workspace = true }
+avionics-navpacks = { workspace = true }
 avionics-variation = { workspace = true }
 cockpit-link = { workspace = true }
 cockpit-screen = { workspace = true }

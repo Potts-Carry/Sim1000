@@ -20,6 +20,7 @@ use crate::flight_plan::{FlightPlan, Navigation};
 use crate::gauges::GaugesError;
 use crate::menu::MenusError;
 use crate::multi_function_unit::MultiFunctionUnit;
+use crate::nearest::airspaces::Airspaces;
 use crate::pages::PagesError;
 use crate::radios::Which;
 use crate::reach;
@@ -106,11 +107,12 @@ pub enum DeckError {
 }
 
 /// The units. A copy goes on as the original does, so a host that takes a flight back keeps copies. The
-/// flight plan and the waypoints of the crew make it large, some 330 kilobytes: keep it behind a pointer.
+/// flight plan and the waypoints of the crew make it large, some 370 kilobytes: keep it behind a pointer.
 /// Handed on by value it goes over the stack, so it is made there once, and all else is written where it
 /// lies: see [`copy_from`](Self::copy_from).
-#[derive(Debug, PartialEq, Default)]
+#[derive(Debug, PartialEq)]
 pub struct Deck {
+    counted: Counted,
     clock: Clock,
     gate: Gate,
     flight: Place<FlightUnit>,
@@ -122,7 +124,6 @@ pub struct Deck {
     paused: bool,
     /// What sounds once has not been told since the last step, and nothing has come between.
     is_fresh: bool,
-    counted: Counted,
     /// The last step on this clock.
     last: Option<Time>,
 }
@@ -375,6 +376,7 @@ impl Deck {
     /// watched as after new power: ANN-337.
     pub fn new_flight(&mut self) {
         self.counted.plan.new_flight();
+        self.counted.airspaces = Airspaces::default();
         self.counted.vertical.new_flight();
         self.coupled.new_flight(self.counted.instruments.source());
         self.counted.protections = self.coupled.protections();

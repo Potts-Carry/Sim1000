@@ -120,6 +120,9 @@ impl Default for TrafficSystem {
 }
 
 impl TrafficSystem {
+    /// Idle traffic system as a constant so it can be written directly in place.
+    pub(crate) const NONE: Self = Self::new();
+
     /// Creates an idle traffic system with no receiver heard yet.
     #[must_use]
     pub const fn new() -> Self {

@@ -3,6 +3,7 @@
 //! What the messages say: the head of each, and the sentence behind it.
 
 use sim1000_avionics::messages::Came;
+use sim1000_avionics::nearest::airspaces::Proximity;
 use sim1000_avionics::radios::Which;
 use sim1000_avionics::setup::North;
 use sim1000_avionics::system_messages::{About, Bar, Lacks, Loss, SystemMessage};
@@ -57,6 +58,12 @@ fn system(message: &SystemMessage, north: North) -> [String; 2] {
             "Non-magnetic NAV ANGLE display units are active.",
         ],
         About::SteepTurn => ["STEEP TURN", "Steep turn ahead."],
+        About::Airspace(Proximity::Inside) => ["INSIDE ARSPC", "Inside airspace."],
+        About::Airspace(Proximity::AheadNear) => ["ARSPC NEAR", "Airspace near and ahead."],
+        About::Airspace(Proximity::Ahead) => {
+            ["ARSPC AHEAD", "Airspace ahead less than 10 minutes."]
+        }
+        About::Airspace(Proximity::Near) => ["ARSPC NEAR", "Airspace near - less than 2 nm."],
         About::AltitudeOutOfReach => ["UNABLE V WPT", "Can't reach current vertical waypoint."],
         About::NoWayDown(bar) => {
             let why = match bar {

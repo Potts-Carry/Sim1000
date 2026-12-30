@@ -13,6 +13,8 @@ pub(crate) const HIGHEST_FT: u16 = 50_000;
 pub(crate) const HIGHEST_LEVEL: u16 = 500;
 /// The largest distance of the alert of the arrival, in tenths of a nautical mile.
 pub(crate) const FARTHEST: u16 = 999;
+/// By how much an airspace can count as higher and lower, in feet. Basis: assumed.
+pub(crate) const WIDEST_FT: u16 = 9_999;
 /// The longest runway that an airport can be asked for, in feet.
 pub(crate) const LONGEST_FT: u16 = 25_000;
 
