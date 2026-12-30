@@ -278,6 +278,16 @@ impl FlightPlan {
         Approach::of(loaded.guidance)
     }
 
+    /// Until the crew activates a leg the approach has no path down any more: what is left of it has none, or it has to
+    /// be given up. One that the altimeter gives once the crew has read of it is not lost.
+    pub(crate) const fn has_lost_glidepath(&self) -> bool {
+        match self.approach.service.stands {
+            Stands::GivenUp(_) => true,
+            Stands::Fallen(level) => !level.has_glidepath(),
+            Stands::Published | Stands::Doubtful => false,
+        }
+    }
+
     /// How far the aircraft is on the approach. None before the leg to its final fix, and on the missed approach.
     /// Without such a fix all of the leg to the missed approach point is behind it. Basis of that: assumed, PRC-122.
     fn stage(&self, now: Time, readings: &Readings<'_>) -> Option<Stage> {

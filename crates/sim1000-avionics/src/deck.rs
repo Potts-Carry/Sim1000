@@ -10,6 +10,7 @@ use avionics_base::step::{
 use avionics_base::time::Time;
 
 use crate::audio_panel::AudioPanel;
+use crate::autopilot::{Coupled, TooMany};
 use crate::chimes::{Chime, Sounds};
 use crate::crew_alerts::CrewAlerts;
 use crate::crew_alerts::causes::Watched;
@@ -36,6 +37,7 @@ use screens::{InStep, Second};
 
 mod asks;
 mod audio;
+mod autopilot;
 mod hands;
 mod installed;
 mod lent;
@@ -95,6 +97,9 @@ pub enum DeckError {
     /// The step was taken, and nothing leads down to the altitudes of the plan.
     #[error(transparent)]
     Vertical(#[from] VerticalNumbersError),
+    /// The step was taken, and the autopilot has not done all that the hands asked it for.
+    #[error(transparent)]
+    Autopilot(#[from] TooMany),
 }
 
 /// The units. A copy goes on as the original does, so a host that takes a flight back keeps copies. The
@@ -110,6 +115,7 @@ pub struct Deck {
     reversion: Reversion,
     tuning: Tuning,
     audio: AudioPanel,
+    coupled: Coupled,
     paused: bool,
     /// What sounds once has not been told since the last step, and nothing has come between.
     is_fresh: bool,
@@ -135,6 +141,7 @@ impl Deck {
             reversion,
             tuning,
             audio,
+            coupled,
             paused,
             is_fresh,
             counted,
@@ -147,6 +154,7 @@ impl Deck {
         self.reversion = *reversion;
         self.tuning = *tuning;
         self.audio = *audio;
+        self.coupled.clone_from(coupled);
         self.paused = *paused;
         self.is_fresh = *is_fresh;
         self.counted.copy_from(counted);
@@ -223,7 +231,7 @@ impl Deck {
             readings,
             database,
         };
-        let shared = (&mut self.tuning, &mut self.audio);
+        let shared = (&mut self.tuning, &mut self.audio, &mut self.coupled);
         hands::dispatch(shared, counted, hands, given, lent.again(), &mut displays);
         self.counted
             .retain(given, last, has_power, lent.stored.as_deref_mut());
@@ -232,30 +240,50 @@ impl Deck {
         self.tuning.finish(now, works);
         self.audio.finish(self.tuning.volumes());
         self.tuning.talk_on(&self.audio);
-        // After the hands: what the crew acknowledges is what it has seen.
-        let stuck = [Which::First, Which::Second].map(|which| self.audio.is_stuck(which));
-        let watched = self
-            .counted
-            .watch([last, now], readings, (has_power, stuck));
-        let mut went = watched.map_err(DeckError::from);
-        if has_power {
-            self.counted.follow_instruments(now, readings);
-            self.counted.instruments.follow(&tick, readings);
-            let is_in_reversion = mode.iter().any(|mode| mode.is_on);
-            let down = self.counted.lead_down(now, readings, is_in_reversion);
-            went = went.and(down.map_err(DeckError::from));
-            self.counted.name_facility(given, &self.tuning);
-            lent.draw_maps(given, &self.counted);
-            let strip = self.counted.read_strip(now, readings);
-            went = went.and(strip.map_err(DeckError::from));
-        }
+        let is_in_reversion = mode.iter().any(|mode| mode.is_on);
+        let seen = self.reversion.seen_by_the_autopilot(works);
+        let parts = (
+            &mut self.counted,
+            &mut self.coupled,
+            &self.tuning,
+            &self.audio,
+        );
+        let mut went = advance_systems(
+            parts,
+            &tick,
+            [last, now],
+            given,
+            lent.again(),
+            (has_power, is_in_reversion, seen),
+        );
         self.tuning.go_by(self.counted.instruments.source());
         for display in displays.into_iter().flatten() {
             went = went.and(display.finish(given, &mut self.counted, &self.tuning, lent.again()));
         }
         went
     }
+}
 
+fn advance_systems(
+    (counted, coupled, tuning, audio): (&mut Counted, &mut Coupled, &Tuning, &AudioPanel),
+    tick: &avionics_base::step::Tick,
+    [last, now]: [Time; 2],
+    given: Given<'_>,
+    mut lent: Lent<'_>,
+    (has_power, is_in_reversion, seen): (bool, bool, avionics_afcs::inputs::Displays),
+) -> Result<(), DeckError> {
+    let mut went = Ok(());
+    if has_power {
+        went = went.and(counted.follow(tick, given, (tuning, is_in_reversion)));
+        lent.draw_maps(given, counted);
+    }
+    went = went.and(coupled.fly(tick, given, (counted, tuning), seen));
+    let stuck = [Which::First, Which::Second].map(|which| audio.is_stuck(which));
+    let watched = counted.watch([last, now], given.readings, (has_power, stuck));
+    went.and(watched.map_err(DeckError::from))
+}
+
+impl Deck {
     /// What is to be written to the card after the last step, once each second while the multi-function display is on.
     /// A host asks after each step that was taken, with the `readings` and the `database` of that step. What the clock
     /// of the computer tells in seconds since 1970, `clock_s`, names the file where the receiver does not tell the day.
@@ -290,15 +318,24 @@ impl Deck {
         if self.paused || self.counted.utility.messages().system.is_mute() {
             return Sounds::default();
         }
+        let is_heard = |chime: &Chime| self.is_fresh || *chime == Chime::Repeats;
+        // The autopilot goes on, and lets go, with both displays dark too.
+        let autopilot = self.coupled.sounds();
         // Nobody hears of an instrument that is not shown: with both displays dark there is nothing to tell.
         let instruments = self.is_fresh.then(|| self.counted.sounds());
         // Behind the instruments the page rests as it was, and what was asked for there with it.
         let tests = self.multi_function_display();
         let chime = Chime::of(&self.counted.crew.alerts)
             .or_else(|| tests?.unit.tests_tone().then_some(Chime::Once));
+        let instruments = instruments.unwrap_or_default();
         Sounds {
-            chime: chime.filter(|chime| self.is_fresh || *chime == Chime::Repeats),
-            ..instruments.unwrap_or_default()
+            chime: chime.filter(is_heard),
+            autopilot_tone: autopilot.autopilot_tone.filter(is_heard),
+            says: autopilot
+                .says
+                .filter(|_| self.is_fresh)
+                .or(instruments.says),
+            ..instruments
         }
     }
 
@@ -327,6 +364,8 @@ impl Deck {
     pub fn new_flight(&mut self) {
         self.counted.plan.new_flight();
         self.counted.vertical.new_flight();
+        self.coupled.new_flight(self.counted.instruments.source());
+        self.counted.protections = self.coupled.protections();
         self.counted.transponder.new_flight();
         self.counted.crew = Watched::default();
         self.counted.instruments.new_flight();
@@ -348,6 +387,7 @@ impl Deck {
         self.is_fresh = false;
         // What was asked for before it is not to come after it.
         self.tuning.forget();
+        self.coupled.forget(event.what == Happening::ClockSet);
         self.audio.forget(event.what == Happening::ClockSet);
         if let Some(units) = &mut self.multi_function.unit {
             units.pages_mut().let_go();

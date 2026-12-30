@@ -16,10 +16,13 @@ use avionics_base::navdata::{
 };
 use avionics_plan::{LegId, LoadedProcedure};
 
+use super::direct_to::Crew;
 use super::*;
 use crate::flight_plan::{Approach, Phase};
 use crate::navigation_source::Course;
 use crate::setup::ScaleChoice;
+
+pub(super) use glidepath::from_a_final_fix;
 
 /// The final fix is so far north, and the line leads to the north.
 const FIX_DEG: f64 = 3.8;

@@ -10,9 +10,11 @@ use std::time::Duration;
 use avionics_base::readings::Volts;
 use avionics_base::step::{EventNumber, Events, HandedOver, Happening, Of};
 use avionics_base::time::Time;
-use avionics_simulate::{ElectricSignals, Hands, MarkerSensitivity, Sensed, Sensors};
+use avionics_simulate::{
+    ElectricSignals, Hands, MarkerSensitivity, OnYoke, Sensed, Sensors, servo_demand,
+};
 use avionics_systems::light::by_dimmer;
-use sim_avionics_bay::{LampLight, Signal};
+use sim_avionics_bay::{LampLight, ServoDemand, Signal};
 use sim1000_avionics::audio_panel::{self, Seat, lamps};
 use sim1000_avionics::checklists::Checklists;
 use sim1000_avionics::deck::{Deck, DeckError, Hand, Lent};
@@ -28,6 +30,7 @@ use sim1000_cockpit::Database;
 use sim1000_cockpit::variation;
 use tracing::{error, info, warn};
 
+use crate::sensed::with_yoke;
 use crate::{almanac, controls};
 
 /// So many non-coalesceable hands count in one step, and the rest is lost. Release events keep
@@ -100,6 +103,12 @@ pub struct Set {
     electrics: ElectricSignals,
     /// How far the dimmer of the avionics is turned up.
     dimmer: Option<f32>,
+    /// What the crew held on the yoke at the last step.
+    on_yoke: OnYoke,
+    /// What the units said at the last step.
+    sensed: Sensed,
+    /// The most of the servos with which these push against the pilot. None: the aircraft has no autopilot.
+    greatest_push: Option<f64>,
     /// What the crew has done since the last step.
     hands: Vec<Hand>,
     /// How the lamps of the audio panel are lit after the last step.
@@ -211,6 +220,9 @@ impl Clone for Set {
             controls: self.controls.clone(),
             electrics: self.electrics.clone(),
             dimmer: self.dimmer,
+            on_yoke: self.on_yoke.clone(),
+            sensed: self.sensed.clone(),
+            greatest_push: self.greatest_push,
             hands: self.hands.clone(),
             lights: self.lights,
             now: self.now,
@@ -224,13 +236,18 @@ impl Set {
     /// A set that has just got its power, with these `sensors`, which goes on with what was
     /// `kept` of the set before it.
     pub(crate) fn with(sensors: Sensors, kept: Rc<Lasting>) -> Self {
+        let mut deck = kept.deck();
+        let greatest_push = sim1000_cockpit::install_autopilot(&mut deck);
         Self {
-            deck: kept.deck(),
+            deck,
             layers: Box::default(),
             sensors,
             controls: Hands::new(&[], &[]),
             electrics: ElectricSignals::new(&[]),
             dimmer: None,
+            on_yoke: OnYoke::new(&[]),
+            sensed: Sensed::default(),
+            greatest_push,
             hands: Vec::new(),
             lights: [LampLight::default(); lamps::COUNT],
             now: Time::START,
@@ -260,7 +277,9 @@ impl Set {
     pub(crate) fn with_controls(mut self, told: &[Signal]) -> Self {
         self.controls = Hands::new(&controls::fitted(), told);
         self.electrics = ElectricSignals::new(told);
-        let missing = self.controls.untold().len();
+        self.on_yoke = OnYoke::new(told);
+        let missing = [self.controls.untold(), self.on_yoke.untold()];
+        let missing = missing.map(<[_]>::len).iter().sum::<usize>();
         if missing > 0 {
             warn!(
                 missing,
@@ -292,6 +311,8 @@ impl Set {
     pub(crate) fn take_hands(&mut self, values: &[Option<f64>]) {
         let line = self.electrics.read(values).radio_lights;
         self.dimmer = line.map(|line| by_dimmer(line, FULL));
+        // The deck makes its own presses of what is held.
+        self.on_yoke.since_last(values);
         let moved = self.controls.since_last(values);
         for hand in moved.iter().filter_map(sim1000_cockpit::hand) {
             self.push_hand(hand);
@@ -332,9 +353,12 @@ impl Set {
     ///
     /// After a step that is refused the count of steps stands still, so the simulator makes the screens
     /// dark.
-    pub(crate) fn go_on(&mut self, now: Time, sensed: &Sensed) {
+    ///
+    /// What the servos are to do then. After such a step the controls are the pilot's.
+    pub(crate) fn go_on(&mut self, now: Time, sensed: Sensed) -> ServoDemand {
+        let yokes = [self.on_yoke.message(now)];
         let went = self.look_back().and_then(|()| {
-            let readings = sensed.readings();
+            let readings = with_yoke(&sensed, &yokes);
             let handed = HandedOver::new(self.heard, &readings);
             let hands = std::mem::take(&mut self.hands);
             let kept = &self.shared.kept.stored;
@@ -357,14 +381,31 @@ impl Set {
             }
             step
         });
+        let is_taken = !matches!(went, Err(DeckError::Step(_) | DeckError::HandedOver(_)));
         self.lights = controls::audio::lights(self.deck.audio_panel());
-        self.now = now;
-        self.shared.last.set(now);
-        self.shared.kept.note(&self.deck);
+        if is_taken {
+            self.sensed = sensed;
+            self.now = now;
+            self.shared.last.set(now);
+            self.shared.kept.note(&self.deck);
+        }
         let had_trouble = self.shared.told.replace(went.is_err());
         if let (Err(why), false) = (went, had_trouble) {
             error!(%why, "the avionics missed a step or a part of it");
         }
+        let asked = self.deck.servo_demand().filter(|_| is_taken);
+        let asked = asked.zip(self.greatest_push);
+        let [yoke] = yokes.map(|yoke| yoke.read_at(now));
+        asked.map_or_else(ServoDemand::default, |(asked, greatest_push)| {
+            servo_demand(&asked, &yoke, greatest_push)
+        })
+    }
+
+    /// Goes on for another autopilot that has let go. Whether this one flies the aircraft now.
+    pub(crate) fn fly_on(&mut self) -> bool {
+        let yokes = [self.on_yoke.message(self.now)];
+        let readings = with_yoke(&self.sensed, &yokes);
+        self.deck.fly_on(&readings, self.shared.kept.database.get())
     }
 
     /// Hands on what the deck asks of its radios and its transponder, once. No radio here tells how loud it is, so the

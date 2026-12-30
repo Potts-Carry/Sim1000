@@ -118,3 +118,31 @@ fn the_channels_are_told_by_how_far_they_are_apart() {
         assert_eq!(line(&seen, &COM, 0).1, said);
     }
 }
+
+/// The box is at the top, and stays away where the aircraft has no protection.
+///
+/// [2: ESP-017 limit] [2: ESP-039 limit]
+#[test]
+fn the_protection_has_a_box_where_there_is_one() {
+    for (protection, said) in [
+        (Some(true), Some(("Enabled", [true, false]))),
+        (Some(false), Some(("Disabled", [false, true]))),
+        (None, None),
+    ] {
+        let page = SetupPage {
+            part: Part::Second,
+            protection,
+            ..page()
+        };
+        let seen = told(page).remove(0);
+        let names = texts(&seen, WHITE);
+        let has_box = names.iter().any(|(word, _)| word == PROTECTION.name);
+        assert_eq!(has_box, said.is_some());
+        let Some((word, ways)) = said else {
+            continue;
+        };
+        let (all, cyan) = line(&seen, &PROTECTION, 0);
+        assert_eq!((all, cyan), (format!("Status{word}"), word.to_owned()));
+        assert_eq!(arrows(&seen, PROTECTION.line(0)), ways);
+    }
+}

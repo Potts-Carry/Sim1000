@@ -61,11 +61,23 @@ pub enum InstallationError {
     },
 }
 
-/// The installation that a table describes. What contradicts itself in it is for
-/// [`Installation::checked`] to find.
-pub fn read(text: &str) -> Result<Installation, InstallationError> {
+/// What a table says of an aircraft.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Described {
+    /// What the shared autopilot keeps to. What contradicts itself in it is for [`Installation::checked`] to find.
+    pub installation: Installation,
+    /// The part of what the servos can do that the strongest push of the protection has: ESP-038. It is for whatever
+    /// moves the servos, and the autopilot does not know it.
+    pub greatest_push: f64,
+}
+
+/// What a table describes.
+pub fn read(text: &str) -> Result<Described, InstallationError> {
     let mut values = Values(entries(text, COLUMNS)?);
-    let all = installation(&mut values)?;
+    let all = Described {
+        installation: installation(&mut values)?,
+        greatest_push: values.next("greatest push of the servos", "1")?,
+    };
     match values.0.next() {
         None => Ok(all),
         Some(entry) => Err(InstallationError::TooMuch { line: entry?.line }),

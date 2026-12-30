@@ -2,9 +2,12 @@
 // Copyright (C) 2026 Fang Luo
 //! The steps of the deck beside a simulator.
 
+mod servos;
+
 use std::collections::VecDeque;
 use std::time::Duration;
 
+use avionics_afcs::demand::ServoDemand;
 use avionics_base::readings::{self, Message, Range, Reading, Readings, UnitKind, Volts};
 use avionics_base::step::{Event, Events, HandedOver, Pacer, Steps};
 use avionics_base::time::Time;
@@ -13,7 +16,7 @@ use avionics_base::tuning::{Listen, Tune};
 use cockpit_link::Power;
 use sim1000_avionics::audio_panel::{self, AudioPanel};
 use sim1000_avionics::checklists::Checklists;
-use sim1000_avionics::chimes::{Chime, Sounds};
+use sim1000_avionics::chimes::Sounds;
 use sim1000_avionics::deck::{Almanac, Deck, DeckError, Hand, Lent, Running, Screen};
 use sim1000_avionics::map::Layers;
 use sim1000_avionics::multi_function_unit::MultiFunctionUnit;
@@ -97,6 +100,8 @@ pub struct Beside<O> {
     listens: Vec<Listen>,
     /// The same of the transponder.
     squawks: Vec<Squawk>,
+    /// What it asks of the servos.
+    servo_demand: ServoDemand,
     /// What the crew was to hear in its steps.
     sounds: Sounds,
     /// What the cockpit says of the supply of the displays, from the left.
@@ -141,6 +146,7 @@ impl<O: Observation> Beside<O> {
             has_acted: false,
             asks: Vec::new(),
             listens: Vec::new(),
+            servo_demand: ServoDemand::default(),
             sounds: Sounds::default(),
             squawks: Vec::new(),
             power: [Power::Unknown; 2],
@@ -281,16 +287,13 @@ impl<O: Observation> Beside<O> {
     /// here.
     pub fn fall_silent(&mut self) {
         self.last = None;
+        self.servo_demand = ServoDemand::default();
     }
 
-    /// What the crew is to hear after the last turn. A chime that goes on does so in a turn without a step too.
+    /// What the crew is to hear after the last turn. What goes on does so in a turn without a step too.
     #[must_use]
     pub fn sounds(&self) -> Sounds {
-        let now = self.deck.sounds();
-        self.sounds.and_then(Sounds {
-            chime: now.chime.filter(|chime| *chime == Chime::Repeats),
-            ..Sounds::default()
-        })
+        self.sounds.and_then(self.deck.sounds().that_goes_on())
     }
 
     /// The simulator says that it is paused.
@@ -380,7 +383,10 @@ impl<O: Observation> Beside<O> {
             let database = self.database.get();
             let step = self.deck.step_with(now, handed, &all, database, lent);
             // A step that was not taken asks for nothing.
-            if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {
+            let is_taken = !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_)));
+            let demand = self.deck.servo_demand().filter(|_| is_taken);
+            self.servo_demand = demand.unwrap_or_default();
+            if is_taken {
                 self.asks.extend(self.deck.asks());
                 self.listens.extend(self.deck.listens());
                 self.sounds = self.sounds.and_then(self.deck.sounds());

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! How the aircraft of the demonstration moves. The same time always brings the same flight.
+//! How the aircraft of the demonstration moves. The same time, flown in the same way, always brings the same flight.
 
 use std::time::Duration;
 
+use avionics_afcs::demand::Commands;
 use avionics_base::earth::{FEET_PER_NM, LatLon, wrap_360};
 
 /// A leg of the flight: how long it lasts, seconds, how fast it turns to the right, degrees a second, and how fast
@@ -38,6 +39,12 @@ const WIND_ROUND_S: f64 = 3_600.0;
 /// How soon it does what the leg wants, seconds.
 const LAG_S: f64 = 2.5;
 const STANDARD_GRAVITY_FT_S2: f64 = 32.174;
+/// How soon it has the bank and the pitch that the autopilot wants, seconds.
+const FOLLOWS_S: f64 = 0.8;
+/// How fast the servos bank it at the most, degrees a second.
+const ROLLS_DEG_S: f64 = 5.0;
+/// No servo holds it steeper than this, up or down: beyond it the aircraft would no longer fly as it does here.
+const STEEPEST_DEG: f64 = 12.0;
 /// Its attitude in level flight, nose up.
 const LEVEL_DEG: f64 = 2.0;
 /// No step is longer than this, so that a computer that stood still brings no leap.
@@ -61,6 +68,8 @@ pub(super) struct Flight {
     /// Over the ground, from true north, and knots.
     pub(super) track_deg: f64,
     pub(super) ground_speed_kt: f64,
+    /// What the autopilot wants while it flies.
+    follows: Option<Commands>,
 }
 
 impl Flight {
@@ -75,6 +84,7 @@ impl Flight {
             climb_ft_min: 0.0,
             track_deg: 0.0,
             ground_speed_kt: 0.0,
+            follows: None,
         };
         flight.drift();
         flight
@@ -85,20 +95,44 @@ impl Flight {
         self.clock
     }
 
+    /// From now on the autopilot flies it, or nobody does and it goes on with its own turns and climbs.
+    pub(super) const fn follow(&mut self, wants: Option<Commands>) {
+        self.follows = wants;
+    }
+
     /// Flies on for so long.
     pub(super) fn go_on(&mut self, for_: Duration) {
         self.clock = self.clock.saturating_add(for_);
         let seconds = for_.as_secs_f64().min(LONGEST_S);
         self.moved_s += seconds;
-        let [_, turn, climb] = leg(self.moved_s);
-        let part = 1.0 - (-seconds / LAG_S).exp();
-        self.turn += (turn - self.turn) * part;
-        self.climb_ft_min += (climb - self.climb_ft_min) * part;
+        if let Some(wants) = self.follows {
+            self.go_after(wants, seconds);
+        } else {
+            let [_, turn, climb] = leg(self.moved_s);
+            let part = 1.0 - (-seconds / LAG_S).exp();
+            self.turn += (turn - self.turn) * part;
+            self.climb_ft_min += (climb - self.climb_ft_min) * part;
+        }
         self.heading_deg = wrap_360(self.heading_deg + self.turn * seconds);
-        self.altitude_ft += self.climb_ft_min * seconds / 60.0;
+        // There is no ground in this flight but the sea.
+        self.altitude_ft = (self.altitude_ft + self.climb_ft_min * seconds / 60.0).max(0.0);
         self.drift();
         let miles = self.ground_speed_kt * seconds / 3_600.0;
         self.place = self.place.moved(self.track_deg, miles);
+    }
+
+    /// Brings it nearer to the bank and the pitch that are wanted, as far as the servos do in so many seconds.
+    fn go_after(&mut self, wants: Commands, seconds: f64) {
+        let part = 1.0 - (-seconds / FOLLOWS_S).exp();
+        let most = ROLLS_DEG_S * seconds;
+        let bank = self.bank_deg();
+        let bank = bank + ((wants.roll_deg - bank) * part).clamp(-most, most);
+        let ft_s = TRUE_AIRSPEED_KT * FEET_PER_NM / 3_600.0;
+        self.turn = (STANDARD_GRAVITY_FT_S2 * bank.to_radians().tan() / ft_s).to_degrees();
+        let pitch = self.pitch_deg();
+        let pitch = pitch + (wants.pitch_deg.clamp(-STEEPEST_DEG, STEEPEST_DEG) - pitch) * part;
+        let ft_min = TRUE_AIRSPEED_KT * FEET_PER_NM / 60.0;
+        self.climb_ft_min = ft_min * (pitch - LEVEL_DEG).to_radians().sin();
     }
 
     /// Works out how it goes over the ground.

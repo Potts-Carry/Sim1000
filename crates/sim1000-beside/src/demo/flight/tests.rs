@@ -53,6 +53,35 @@ fn it_stays_what_a_light_aircraft_does_in_an_hour() {
     );
 }
 
+/// It banks and climbs as the autopilot wants, no more than an aircraft can, and goes on by itself afterwards.
+#[test]
+fn it_goes_after_what_the_autopilot_wants() {
+    let mut flight = after(10);
+    let wants = |roll_deg, pitch_deg| {
+        Some(Commands {
+            roll_deg,
+            pitch_deg,
+        })
+    };
+    flight.follow(wants(-20.0, 6.0));
+    flight.go_on(FRAME);
+    assert!((-0.2..0.0).contains(&flight.bank_deg()), "{flight:?}");
+    let before = flight.clone();
+    (0..500).for_each(|_| flight.go_on(FRAME));
+    assert!((flight.bank_deg() + 20.0).abs() < 0.1, "{flight:?}");
+    assert!((flight.pitch_deg() - 6.0).abs() < 0.1, "{flight:?}");
+    assert!(wrap_180(flight.heading_deg - before.heading_deg) < -20.0);
+    assert!(flight.altitude_ft > before.altitude_ft + 100.0);
+    // Nobody can dive it into the sea.
+    flight.follow(wants(0.0, -40.0));
+    (0..3_600).for_each(|_| flight.go_on(FRAME * 10));
+    assert_eq!(flight.altitude_ft, 0.0);
+    assert!(flight.airspeed_kt() < 145.0);
+    flight.follow(None);
+    (0..500).for_each(|_| flight.go_on(FRAME));
+    assert!((flight.pitch_deg() - LEVEL_DEG).abs() < 4.0, "{flight:?}");
+}
+
 /// The wind from the north-west carries it to the right of where its nose points.
 #[test]
 fn it_drifts_with_the_wind() {

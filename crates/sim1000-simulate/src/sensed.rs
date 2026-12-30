@@ -9,15 +9,16 @@
 use std::num::NonZeroU8;
 use std::rc::Rc;
 
-use avionics_base::readings::{Celsius, Kilohertz, Quantity, Range, Unit, UnitKind};
+use avionics_base::readings::{self, Celsius, Kilohertz, Message, Quantity, Range, Unit, UnitKind};
 use avionics_base::time::STEP;
 use avionics_base::transponder::{Code, Mode};
 use avionics_base::tuning::Tune;
 use avionics_simulate::{
-    EngineSensors, MarkerSensitivity, Powerplant, Ranges, Receivers, Sensors, instant,
+    EngineSensors, MarkerSensitivity, Powerplant, Ranges, Receivers, Sensed, Sensors, instant,
 };
 use sim_avionics_bay::{InstalledAvionics, LampLight, PanelKey, Readings, ServoDemand, Units};
 use sim_core::{TICKS_PER_SECOND, TickSpan};
+use sim1000_avionics::autopilot::AutopilotKey;
 use sim1000_avionics::unit::Act;
 use tracing::error;
 
@@ -96,6 +97,17 @@ const fn range<Q: Quantity>(one: f64, other: f64) -> Range<Q> {
     }
 }
 
+/// What the deck reads: what the units said, and what the crew holds on the yoke.
+pub(crate) fn with_yoke<'a>(
+    sensed: &'a Sensed,
+    yokes: &'a [Message<readings::Yoke>],
+) -> readings::Readings<'a> {
+    readings::Readings {
+        yokes,
+        ..sensed.readings()
+    }
+}
+
 impl Set {
     /// A set that has just got its power, which goes on with what was `kept` and writes there what is next.
     ///
@@ -149,7 +161,7 @@ pub(crate) fn tune(sensors: &mut Sensors, tune: &Tune) {
     }
 }
 
-/// There is no route and no autopilot yet. A set says so, and leaves the controls to the pilot.
+/// There is no route yet, and a set says so.
 impl InstalledAvionics for Set {
     fn period(&self) -> TickSpan {
         let millis = u64::try_from(STEP.as_millis()).unwrap_or(u64::MAX);
@@ -163,8 +175,7 @@ impl InstalledAvionics for Set {
     fn step(&mut self, readings: &Readings<'_>) -> ServoDemand {
         self.take_hands(readings.signals);
         let sensed = self.sensors_mut().sense(readings).clone();
-        self.go_on(instant(readings.now), &sensed);
-        ServoDemand::default()
+        self.go_on(instant(readings.now), sensed)
     }
 
     fn copy(&self) -> Box<dyn InstalledAvionics> {
@@ -172,7 +183,7 @@ impl InstalledAvionics for Set {
     }
 
     fn take_autopilot(&mut self) -> bool {
-        false
+        self.fly_on()
     }
 
     fn hold_talk_key(&mut self, held: bool) {
@@ -191,7 +202,8 @@ impl InstalledAvionics for Set {
             PanelKey::HeadingSync => Act::PushHeading,
             PanelKey::BaroDown => Act::AltimeterSetting(-1),
             PanelKey::BaroUp => Act::AltimeterSetting(1),
-            PanelKey::Autopilot | PanelKey::BaroLocal => return,
+            PanelKey::Autopilot => Act::Autopilot(AutopilotKey::Autopilot),
+            PanelKey::BaroLocal => return,
         };
         self.work(act);
     }
@@ -230,6 +242,30 @@ pub(crate) fn step_with_signals(
             ..*seen
         })
     });
+}
+
+/// What the servos are asked for by a step of `set` at `now` in an aircraft that has these, whose units have the attitude
+/// and the air, and whose signals have these `values`.
+#[cfg(test)]
+pub(crate) fn step_with_servos(
+    set: &mut Set,
+    now: sim_core::SimInstant,
+    (attitude, air): (
+        Option<sim_core::StampedReading<sim_avionics_bay::Attitude>>,
+        Option<sim_core::StampedReading<sim_avionics_bay::AirData>>,
+    ),
+    servos: sim_avionics_bay::ServoReport,
+    values: &[Option<f64>],
+) -> ServoDemand {
+    let place = Geodetic::from_degrees(60.0, -30.0, 1_000.0);
+    let airframe = sim_core::AirframeArticulation::default();
+    read_with((now, place), (attitude, air, None), &airframe, |seen| {
+        set.step(&Readings {
+            servos,
+            signals: values,
+            ..*seen
+        })
+    })
 }
 
 /// What `reads` makes of the readings at `now` of such an aircraft, whose antenna is at `place`.

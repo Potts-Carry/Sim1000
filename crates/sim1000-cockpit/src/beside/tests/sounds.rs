@@ -4,6 +4,7 @@
 
 use avionics_base::readings::{Battery, Engine};
 use avionics_base::time::STEP;
+use sim1000_avionics::chimes::Chime;
 
 use super::*;
 

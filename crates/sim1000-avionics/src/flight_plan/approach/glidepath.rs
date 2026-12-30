@@ -52,6 +52,8 @@ pub struct Lies {
     pub limits: Option<f64>,
     /// The altimeter leads down it, and not the satellites.
     pub is_by_air: bool,
+    /// So far it leads down for each foot along the course.
+    pub slope: f64,
 }
 
 impl Lies {
@@ -201,6 +203,7 @@ impl PathDown {
             above_ft,
             limits: (level == Approach::LnavVnav).then_some(ALLOWED_FT / full_ft),
             is_by_air: false,
+            slope: self.slope(),
         })
     }
 }

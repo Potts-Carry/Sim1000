@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use super::super::ringing::WITHOUT_A_GAP;
 use super::*;
 
 /// How often the samples go from below nought to above it.
@@ -10,15 +11,22 @@ fn rises(samples: &[f64]) -> usize {
 
 /// The names of the files say which is which.
 ///
-/// [2: ANN-355]
+/// [2: ANN-355] [2: AFC-401]
 #[test]
 fn a_warning_has_four_notes_and_the_others_have_one() {
     let notes = ALL.map(|(name, tone)| (name, tone.0.len()));
-    assert_eq!(notes, [(WARNING, 4), (CAUTION, 1), (ALTITUDE, 1)]);
-    let [.., (_, altitude)] = ALL;
+    let ours = [(WARNING, 4), (CAUTION, 1), (ALTITUDE, 1)];
+    assert_eq!(notes[..3], ours);
+    assert_eq!(notes[3..], [(DISCONNECTED, 4), (TESTED, 1)]);
+    let [.., (_, altitude), (_, disconnected), (_, tested)] = ALL;
     let samples: Vec<_> = altitude.samples().collect();
     assert_eq!(samples.len(), RATE as usize);
     assert!(rises(&samples).abs_diff(1_000) <= 1, "{}", rises(&samples));
+    // It is as long as the time until it comes again, so that there is no gap.
+    let lasts = |tone: Tone| tone.samples().count() as f64 / f64::from(RATE);
+    let gap = lasts(disconnected) - WITHOUT_A_GAP.as_secs_f64();
+    assert!(gap.abs() < 1e-3, "{gap}");
+    assert!((lasts(tested) - 0.5).abs() < 1e-3);
 }
 
 /// The voice of the computer has a mean of 0.24 where it is loudest, which was measured in a file of it.

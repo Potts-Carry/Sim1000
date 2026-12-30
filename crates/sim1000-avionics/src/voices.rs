@@ -22,6 +22,10 @@ pub enum Saying {
     Minimums,
     /// The descent along the flight plan begins within a minute.
     VerticalTrack,
+    /// The aircraft is too slow for the autopilot, or is about to be.
+    Airspeed,
+    /// The autopilot levels the aircraft of its own accord.
+    EngagingAutopilot,
 }
 
 impl Saying {
@@ -31,6 +35,8 @@ impl Saying {
         match self {
             Self::Minimums => "Minimums, minimums",
             Self::VerticalTrack => "Vertical track",
+            Self::Airspeed => "Airspeed",
+            Self::EngagingAutopilot => "Engaging Autopilot",
         }
     }
 }

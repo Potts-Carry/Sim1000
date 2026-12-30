@@ -5,6 +5,7 @@
 use super::screens::InStep;
 use super::{Given, Hand, Lent};
 use crate::audio_panel::AudioPanel;
+use crate::autopilot::{Before, Coupled};
 use crate::engine_strip::Counted;
 use crate::instruments::is_dial;
 use crate::navigation_source::Source;
@@ -15,7 +16,7 @@ use crate::unit::Act;
 /// Runs `hands` in slice order against whichever `displays` work, the one at the left first, and against the audio
 /// panel, which does not need them.
 pub(super) fn dispatch(
-    (tuning, audio): (&mut Tuning, &mut AudioPanel),
+    (tuning, audio, coupled): (&mut Tuning, &mut AudioPanel, &mut Coupled),
     counted: &mut Counted,
     hands: &[Hand],
     given: Given<'_>,
@@ -45,7 +46,8 @@ pub(super) fn dispatch(
             continue;
         }
         // Those are of the autopilot alone: a window that is open stays as it is.
-        if matches!(hand.act, Act::Autopilot(_)) {
+        if let Act::Autopilot(key) = hand.act {
+            coupled.press(key);
             continue;
         }
         // The radio that is the source hears the station before while it goes to another one.
@@ -54,10 +56,12 @@ pub(super) fn dispatch(
         if hand.act == Act::PushCourse && goes_away(counted.instruments.source()) {
             continue;
         }
+        let before = Before::of(counted);
         if !counted.select(hand.act, given)
             && let Some(its) = its
         {
             its.work(hand, given, counted, tuning, lent.again());
         }
+        coupled.hear(hand.act, before, counted);
     }
 }

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The station by whose signal the final course of an approach is flown, and to which the radios are tuned for it.
 
+use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{FinalStationKind, NavDb, NavDbError};
 
@@ -16,13 +17,22 @@ pub(crate) enum ApproachEvent {
     Activated,
 }
 
-/// The letters and the frequency of the station of the approach `key` to `airport`, in kilohertz. None: no radio here can
-/// be tuned to one, as for an approach by satellites or by a beacon.
+/// A station to which a radio here can be tuned.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Station {
+    pub(crate) letters: Ident,
+    /// Its frequency, in kilohertz.
+    pub(crate) khz: u32,
+    pub(crate) at: LatLon,
+}
+
+/// The station of the approach `key` to `airport`. None: no radio here can be tuned to one, as for an approach by
+/// satellites or by a beacon.
 pub(crate) fn station(
     database: &dyn NavDb,
     airport: &str,
     key: &str,
-) -> Result<Option<(Ident, u32)>, NavDbError> {
+) -> Result<Option<Station>, NavDbError> {
     let station = database.final_station(airport, key)?;
     let station = station.and_then(|station| {
         let khz = station.khz?;
@@ -32,7 +42,11 @@ pub(crate) fn station(
             }
             FinalStationKind::Beacon => false,
         };
-        is_received.then_some((station.ident, khz))
+        is_received.then_some(Station {
+            letters: station.ident,
+            khz,
+            at: station.at,
+        })
     });
     Ok(station)
 }

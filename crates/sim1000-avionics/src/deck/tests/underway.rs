@@ -5,6 +5,7 @@ mod altitude_without_pfd;
 mod approaches;
 mod arrival;
 mod at_once;
+mod autopilot;
 mod autopilot_keys;
 mod backlight;
 mod checklists;

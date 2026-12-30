@@ -103,7 +103,11 @@ impl Programs {
                 Voice::Female => self.female,
                 Voice::Male => self.male,
             },
-            Sound::Warning | Sound::Caution | Sound::Altitude => self.plays,
+            Sound::Warning
+            | Sound::Caution
+            | Sound::Altitude
+            | Sound::Disconnected
+            | Sound::Tested => self.plays,
         }
     }
 }
@@ -117,6 +121,8 @@ impl Program {
             Sound::Warning => folder.join(tones::WARNING).into_os_string(),
             Sound::Caution => folder.join(tones::CAUTION).into_os_string(),
             Sound::Altitude => folder.join(tones::ALTITUDE).into_os_string(),
+            Sound::Disconnected => folder.join(tones::DISCONNECTED).into_os_string(),
+            Sound::Tested => folder.join(tones::TESTED).into_os_string(),
             Sound::Voice(says) => says.words().into(),
         };
         match self.hears {

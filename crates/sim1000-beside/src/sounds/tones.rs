@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The tones, made here. The guide says when they sound and not how. Basis of all numbers: assumed, requirement
-//! ANN-355.
+//! The tones, made here. The guide says when they sound and not how. Basis of all numbers: assumed, requirements
+//! ANN-355 and AFC-401.
 
 use std::f64::consts::TAU;
 use std::iter;
@@ -18,14 +18,26 @@ const EDGE_S: f64 = 0.01;
 pub(super) const WARNING: &str = "warning.wav";
 pub(super) const CAUTION: &str = "caution.wav";
 pub(super) const ALTITUDE: &str = "altitude.wav";
+pub(super) const DISCONNECTED: &str = "disconnected.wav";
+pub(super) const TESTED: &str = "tested.wav";
 
-pub(super) const ALL: [(&str, Tone); 3] = [
+pub(super) const ALL: [(&str, Tone); 5] = [
     (
         WARNING,
         Tone(&[(988.0, 0.18), (784.0, 0.18), (988.0, 0.18), (784.0, 0.4)]),
     ),
     (CAUTION, Tone(&[(784.0, 0.5)])),
     (ALTITUDE, Tone(&[(1_000.0, 1.0)])),
+    (
+        DISCONNECTED,
+        Tone(&[
+            (1_319.0, 0.2),
+            (1_047.0, 0.2),
+            (1_319.0, 0.2),
+            (1_047.0, 0.2),
+        ]),
+    ),
+    (TESTED, Tone(&[(1_319.0, 0.5)])),
 ];
 
 /// Notes one after the other, each with its pitch in hertz and its length in seconds.

@@ -39,6 +39,13 @@ fn crew(on: Display, changes: &[Change<'_>]) -> (Crew, Shared) {
     (crew, world)
 }
 
+/// On the leg to the final fix of this approach, 17 miles before the fix, with both radios tuned to the localizer. The
+/// plan is the source.
+pub(super) fn on_the_line(title: &str) -> Crew {
+    let (crew, _) = handed_over::on_the_way(title, handed_over::TO_IT);
+    crew
+}
+
 impl Crew {
     /// The page on which something is loaded, on one of the displays.
     fn loading_on(&self, display: Display) -> Option<LoadingPage> {

@@ -12,6 +12,7 @@
 
 mod altitudes;
 mod by_hand;
+mod followed;
 mod numbers;
 mod on_map;
 mod profile;

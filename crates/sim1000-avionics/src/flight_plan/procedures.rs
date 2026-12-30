@@ -56,7 +56,7 @@ impl FlightPlan {
         let approach = self.navigation.plan().procedure(ProcedureKind::Approach)?;
         let station = approach_radio::station(database, &approach.airport, &approach.key);
         let station = station.ok().flatten();
-        station.map(|(_, khz)| (event, khz))
+        station.map(|station| (event, station.khz))
     }
 
     /// Puts a procedure into it, where it belongs, and in the place of one of that kind. The airport at its `end`

@@ -4,6 +4,7 @@
 
 use std::fmt::Display as Say;
 
+use avionics_afcs::demand::ServoDemand;
 use avionics_base::readings::{Heading, Message, Range, Reading, Readings, State, UnitKind};
 use avionics_base::step::{Events, Pacer};
 use avionics_base::time::Time;
@@ -46,6 +47,7 @@ struct Script<'a>(Vec<Does>, &'a Pane);
 impl Simulator for Script<'_> {
     const NAME: &'static str = "a script";
     const SILENT: Does = Does::Nothing;
+    const HAS_SERVOS: bool = false;
     type Simulation = Does;
     type Heard = Does;
     type Seen = Seen;
@@ -86,6 +88,8 @@ impl Simulator for Script<'_> {
     fn listen(&mut self, _: &Listen, _: Instant) -> Result<(), impl Say> {
         Err("it has no radio")
     }
+
+    fn fly(&mut self, _: &ServoDemand) {}
 
     fn squawk(&mut self, _: &Squawk, _: Instant) -> Result<(), impl Say> {
         Err("it has no transponder")

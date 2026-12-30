@@ -19,6 +19,7 @@ use avionics_base::readings::{
 use avionics_base::time::Time;
 
 use crate::arrival;
+use crate::autopilot::Protections;
 use crate::crew_alerts::causes::Watched;
 use crate::faults::{self, Faults};
 use crate::flight_display::HeightUnit;
@@ -138,6 +139,8 @@ pub struct Counted {
     pub(crate) height_unit: HeightUnit,
     /// What the crew has chosen for the maps.
     pub(crate) maps: Maps,
+    /// How what the autopilot keeps the aircraft away from its limits with stands.
+    pub(crate) protections: Protections,
 }
 
 impl Counted {
@@ -172,7 +175,8 @@ impl Counted {
         } else {
             *system = SystemMessages::default();
         }
-        self.crew.follow([last, now], readings, has_power)
+        self.crew
+            .follow([last, now], readings, (has_power, &self.protections))
     }
 }
 
@@ -197,6 +201,7 @@ impl Default for Counted {
             transponder: transponder::Shared::default(),
             height_unit: HeightUnit::default(),
             maps: Maps::default(),
+            protections: Protections::default(),
         }
     }
 }

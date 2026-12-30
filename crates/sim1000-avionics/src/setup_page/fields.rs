@@ -71,13 +71,16 @@ pub enum Field {
     Surface,
     /// The least length of it.
     RunwayLength,
+    /// Whether the autopilot pushes against unusual attitudes. It is no part of what is kept: 02177-03b#s8-11 has it on
+    /// again with each start.
+    Protection,
     /// One of the way from page to page.
     Pages(PageField),
     /// One of what is heard.
     Audio(AudioField),
 }
 
-const FIELDS: [Field; 33] = [
+const FIELDS: [Field; 34] = [
     Field::Profile,
     Field::CreateProfile,
     Field::DeleteProfile,
@@ -104,6 +107,7 @@ const FIELDS: [Field; 33] = [
     Field::Channels,
     Field::Surface,
     Field::RunwayLength,
+    Field::Protection,
     Field::Pages(PageField::FirstClick),
     Field::Pages(PageField::Timeout),
     Field::Audio(AudioField::Voice),
@@ -207,7 +211,7 @@ impl Field {
     const fn part(self) -> Option<Part> {
         match self {
             Self::Profile | Self::CreateProfile | Self::DeleteProfile | Self::RenameProfile => None,
-            Self::Pages(_) | Self::Audio(_) => Some(Part::Second),
+            Self::Protection | Self::Pages(_) | Self::Audio(_) => Some(Part::Second),
             _ => Some(Part::First),
         }
     }
@@ -224,6 +228,7 @@ impl Field {
             Self::QfeElevation => setup.qfe.reference == QfeReference::Manual,
             // Without an elevation it cannot be switched: 02177-03b#fig-1-14 has both of its arrows dark.
             Self::Qfe => setup.qfe.elevation_ft.is_some(),
+            Self::Protection => set.protections.stability.is_some(),
             _ => true,
         }
     }
@@ -321,8 +326,12 @@ impl Field {
             }
             Self::QfeReference => qfe.reference = moved(&REFERENCES, qfe.reference, clicks),
             Self::Qfe => qfe.is_on = clicks > 0 && qfe.elevation_ft.is_some(),
-            // The profiles are not set here.
-            Self::Profile | Self::CreateProfile | Self::DeleteProfile | Self::RenameProfile => {}
+            // They are not set here.
+            Self::Profile
+            | Self::CreateProfile
+            | Self::DeleteProfile
+            | Self::RenameProfile
+            | Self::Protection => {}
             Self::TimeOffset
             | Self::TransitionAltitude
             | Self::TransitionLevel
@@ -358,7 +367,11 @@ impl Field {
             qfe,
         } = *chosen;
         match self {
-            Self::Profile | Self::CreateProfile | Self::DeleteProfile | Self::RenameProfile => {}
+            Self::Profile
+            | Self::CreateProfile
+            | Self::DeleteProfile
+            | Self::RenameProfile
+            | Self::Protection => {}
             Self::TimeFormat => to.time.format = format,
             Self::TimeOffset => to.time.offset_min = offset_min,
             Self::Angle => to.units.north = north,

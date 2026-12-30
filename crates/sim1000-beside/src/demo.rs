@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 //! A made-up flight, for showing the deck where there is no simulator: the same turns and climbs again and again,
-//! with a station to tune to and some waypoints and procedures around. Nobody can fly it. Its radios and its
-//! transponder do what the crew asks.
+//! with a station to tune to and some waypoints and procedures around. Nobody can fly it by hand, but it follows the
+//! autopilot while that is engaged. Its radios and its transponder do what the crew asks.
 
 mod flight;
 mod units;
@@ -12,6 +12,7 @@ use std::convert::Infallible;
 use std::fmt::Display;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use avionics_afcs::demand::ServoDemand;
 use avionics_base::readings::Readings;
 use avionics_base::step::{Events, Pacer};
 use avionics_base::time::STEP;
@@ -114,6 +115,12 @@ impl Simulator for Aircraft {
     fn listen(&mut self, listen: &Listen, _: Instant) -> Result<(), impl Display> {
         self.units.listen(listen);
         Ok::<(), Infallible>(())
+    }
+
+    const HAS_SERVOS: bool = true;
+
+    fn fly(&mut self, demand: &ServoDemand) {
+        self.flight.follow(demand.follow);
     }
 
     fn squawk(&mut self, squawk: &Squawk, _: Instant) -> Result<(), impl Display> {

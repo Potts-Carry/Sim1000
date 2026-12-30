@@ -104,6 +104,8 @@ pub(crate) struct FlightPlan {
     changes: u32,
     /// How many direct courses have been begun. It begins again after the last number.
     directs: u32,
+    /// How often a hand has activated a leg, direct courses too. It begins again after the last number.
+    begun: u32,
     /// By which its courses are told from magnetic north.
     pub(crate) variation: Variation,
     /// By which it goes from leg to leg.
@@ -153,6 +155,7 @@ impl FlightPlan {
         navigation: Navigation::new(RULES, UnitNumber::ONLY),
         changes: 0,
         directs: 0,
+        begun: 0,
         variation: Variation::NOWHERE,
         turns: Turns::USUAL,
         scale: None,
@@ -295,6 +298,7 @@ impl FlightPlan {
         );
         if begins_a_leg {
             self.approach.begin_anew();
+            self.begun = self.begun.wrapping_add(1);
         }
         if matches!(
             command,

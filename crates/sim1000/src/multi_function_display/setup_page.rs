@@ -6,8 +6,8 @@
 //! and its softkeys lie where they do here, to about a unit. As there, what can be changed is cyan. What the
 //! guide calls fixed is white here, though the figure has some of it in cyan.
 //!
-//! Not here yet: the boxes for the alerts of airspaces and of the runway, and those of the second page for the
-//! protection of the autopilot and for the charts. Their places are empty.
+//! Not here yet: the boxes for the alerts of airspaces and of the runway, and that of the second page for the charts.
+//! Their places are empty.
 
 use avionics_base::calendar::Date;
 use avionics_base::navdata::WantedSurface;
@@ -88,6 +88,11 @@ const NEAREST: Box = Box {
     name: "Nearest Airport",
 };
 /// Those of the second page, measured in the second picture of the figure in the same way.
+const PROTECTION: Box = Box {
+    column: 0,
+    ends: [202.1, 244.5],
+    name: "Stability & Protection",
+};
 const PAGES: Box = Box {
     column: 0,
     ends: [267.2, 339.0],
@@ -108,6 +113,16 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
     let mut pen = Pen::new(canvas, cursor);
     profiles::draw(&mut pen, &shown.profiles);
     if shown.part == Part::Second {
+        if let Some(is_on) = shown.protection {
+            pen.open(&PROTECTION);
+            let word = if is_on { "Enabled" } else { "Disabled" };
+            let ways = [is_on, !is_on];
+            pen.steps(
+                PROTECTION.line(0),
+                "Status",
+                (word, Field::Protection, ways),
+            );
+        }
         pages(&mut pen, shown.setup.pages);
         audio(&mut pen, shown.setup.audio);
         return;

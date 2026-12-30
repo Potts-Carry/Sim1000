@@ -13,6 +13,7 @@ use crate::folder::Folder;
 const WARNING: Sounds = Sounds {
     chime: Some(Chime::Repeats),
     altitude_tone: false,
+    autopilot_tone: None,
     says: None,
 };
 
@@ -180,6 +181,7 @@ fn the_thread_plays_what_the_deck_says() {
     let says = Sounds {
         chime: Some(Chime::Once),
         altitude_tone: true,
+        autopilot_tone: Some(Chime::Once),
         says: Some(Saying::Minimums),
     };
     to.try_send((says, Voice::Female)).unwrap();
@@ -197,7 +199,7 @@ fn the_thread_plays_what_the_deck_says() {
     let read = |file: &Path| std::fs::read_to_string(file).unwrap();
     assert_eq!(read(&said), "Minimums, minimums\n");
     assert_eq!(read(&by_a_man), "Vertical track\n");
-    for name in ["altitude.wav", "caution.wav"] {
+    for name in ["altitude.wav", "caution.wav", "tested.wav"] {
         let read = |name: &str| std::fs::read(players.folder.join(name)).unwrap();
         assert_eq!(read(&format!("{name}.played")), read(name));
     }

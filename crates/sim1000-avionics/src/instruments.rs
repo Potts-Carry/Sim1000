@@ -15,6 +15,7 @@ use avionics_systems::selected::SelectedHeading;
 
 use crate::airspeed_trend::AirspeedTrend;
 use crate::altimeter::Altimeter;
+use crate::autopilot::Autopilot;
 use crate::bearings::Bearings;
 use crate::chimes::Sounds;
 use crate::deck::Given;
@@ -72,6 +73,8 @@ pub(crate) struct Instruments {
     reference: above_sea::Reference,
     /// Who answers on the frequency on which the crew talks.
     pub(crate) facility: facility::Watch,
+    /// What there is to show of the autopilot.
+    pub(crate) autopilot: Autopilot,
 }
 
 impl Default for Instruments {
@@ -98,6 +101,7 @@ impl Default for Instruments {
             altitude: Reading::no_data(),
             reference: above_sea::Reference::default(),
             facility: facility::Watch::default(),
+            autopilot: Autopilot::default(),
         }
     }
 }
@@ -121,9 +125,9 @@ impl Instruments {
     /// What the crew is to hear of them after the last step.
     pub(crate) fn sounds(&self) -> Sounds {
         Sounds {
-            chime: None,
             altitude_tone: self.selected.sounds(),
             says: self.minimum.speaks().then_some(Saying::Minimums),
+            ..Sounds::default()
         }
     }
 

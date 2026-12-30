@@ -5,6 +5,7 @@
 use std::fmt::{Debug, Display};
 use std::time::Instant;
 
+use avionics_afcs::demand::ServoDemand;
 use avionics_base::step::{Events, Pacer};
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::{Listen, Tune};
@@ -47,6 +48,12 @@ pub(crate) trait Simulator {
 
     /// Sets how the crew listens to a radio, or says why it does not.
     fn listen(&mut self, listen: &Listen, now: Instant) -> Result<(), impl Display>;
+
+    /// Whether [`fly`](Self::fly) moves its servos.
+    const HAS_SERVOS: bool;
+
+    /// Has the servos do this until it is called again.
+    fn fly(&mut self, demand: &ServoDemand);
 
     /// Sets the transponder, or says why it does not.
     fn squawk(&mut self, squawk: &Squawk, now: Instant) -> Result<(), impl Display>;
