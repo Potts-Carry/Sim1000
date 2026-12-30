@@ -17,6 +17,7 @@ use sim1000_avionics::waypoint::Sign;
 mod far_north;
 mod full;
 mod marks;
+mod on_flight;
 mod subject;
 
 use super::*;
@@ -25,7 +26,7 @@ use crate::colours::{BLACK, CYAN, MAGENTA, WHITE};
 use crate::seen::{Seen, Shape, areas, right, scene, texts};
 
 const HERE: LatLon = LatLon::new(39.0, -95.0);
-const RING: Point = Field::WHOLE.ring;
+const RING: Point = Field::WHOLE.ring.0;
 
 fn map() -> Map {
     Map {
@@ -125,7 +126,7 @@ fn the_ring_lies_as_far_from_the_aircraft_as_the_range_says() {
             // Mercator draws a mile farther north larger.
             let long = 393.0 - end[1];
             assert!((end[0] - 587.0).abs() < 1.0 + long / 20.0, "{end:?}");
-            assert!((long / RADIUS - 1.0).abs() < 0.08, "{range:?} {long}");
+            assert!((long / 174.0 - 1.0).abs() < 0.08, "{range:?} {long}");
         }
     }
     let ring = alone(&map());

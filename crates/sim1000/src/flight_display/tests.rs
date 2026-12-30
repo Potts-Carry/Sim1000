@@ -19,6 +19,7 @@ use crate::seen::{
 mod failed_units;
 mod metric;
 mod reversion;
+mod with_map;
 
 /// Air of which both temperatures are known.
 fn air_outside() -> Outside {
@@ -35,7 +36,9 @@ fn air_outside() -> Outside {
 
 #[test]
 fn the_picture_has_the_size_of_the_original_screen_and_covers_it() {
-    let frame = FlightFace::new().unwrap().frame(&FlightDisplay::default());
+    let frame = FlightFace::new()
+        .unwrap()
+        .frame(&FlightDisplay::default(), &Layers::NONE);
     let frame = frame.unwrap();
     assert_eq!(frame.size, [1024, 768]);
     let [instruments, over] = &frame.sheets;
@@ -51,8 +54,11 @@ fn the_same_state_gives_the_same_picture_whatever_was_drawn_before() {
     for step in 0..=36 {
         let part = f64::from(step);
         let shown = attitude(part * 5.0 - 90.0, part * 10.0 - 180.0, part / 20.0 - 0.9);
-        let fresh = FlightFace::new().unwrap().frame(&shown).unwrap();
-        assert_eq!(used.frame(&shown).unwrap(), fresh, "{step}");
+        let fresh = FlightFace::new()
+            .unwrap()
+            .frame(&shown, &Layers::NONE)
+            .unwrap();
+        assert_eq!(used.frame(&shown, &Layers::NONE).unwrap(), fresh, "{step}");
     }
 }
 

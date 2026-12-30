@@ -65,19 +65,23 @@ pub(crate) fn frame(
     scenes: impl IntoIterator<Item = Vec<u8>>,
     intensity: Intensity,
 ) -> UnitFrame {
+    UnitFrame {
+        size: SIZE,
+        brightness: intensity.light(),
+        sheets: [sheet(map, scenes), Sheet::default()],
+    }
+}
+
+/// One of its two sheets.
+pub(crate) fn sheet(map: Option<MapView>, scenes: impl IntoIterator<Item = Vec<u8>>) -> Sheet {
     let slot = |scene| SceneSlot {
         rect: SCREEN,
         scene,
         keep: Keep::Always,
     };
-    let sheet = Sheet {
+    Sheet {
         maps: map.into_iter().collect(),
         scenes: scenes.into_iter().map(slot).collect(),
-    };
-    UnitFrame {
-        size: SIZE,
-        brightness: intensity.light(),
-        sheets: [sheet, Sheet::default()],
     }
 }
 

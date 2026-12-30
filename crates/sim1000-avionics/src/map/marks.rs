@@ -116,19 +116,19 @@ impl<T: Copy, const N: usize> Layer<T, N> {
         })
     }
 
-    /// Fills it anew if it is due and nothing `has_asked` in this step. True: something did.
+    /// Fills it anew if it is due and `may_ask`. True: it did.
     fn follow(
         &mut self,
         wanted: [bool; 3],
-        (view, has_asked): (&View, bool),
+        (view, may_ask): (&View, bool),
         ask: impl FnOnce(&mut Few<T, N>) -> bool,
     ) -> bool {
         let again = self.has_failed.then_some(AGAIN);
-        let asks = self.is_due(wanted, view, again) && !has_asked;
+        let asks = self.is_due(wanted, view, again) && may_ask;
         if asks {
             self.fill(wanted, view, ask);
         }
-        has_asked || asks
+        asks
     }
 
     /// Fills it anew with what `ask` finds, which tells whether the database failed.
@@ -238,16 +238,18 @@ impl Marks {
         self.has_roses = false;
     }
 
-    /// Goes on to this `view`. At most one kind is asked for. Without a place there are none.
+    /// Goes on to this `view`. At most one kind is asked for, and none unless it `may_ask`. True: one was. Without a
+    /// place there are none.
     pub(crate) fn follow(
         &mut self,
         view: Option<View>,
         symbols: &Symbols,
         (database, points): (&dyn NavDb, &UserPoints),
-    ) {
+        may_ask: bool,
+    ) -> bool {
         let Some(view) = &view else {
             self.clear();
-            return;
+            return false;
         };
         let has = |kind| symbols.has(kind, view.range, view.detail);
         self.has_roses = symbols.compass_rose;
@@ -267,21 +269,25 @@ impl Marks {
         let airways = airways.map(|kind| [has(kind), false, false]);
         let its = Asking { view, database };
         let [low, high] = &mut self.airways;
-        let asked = self
+        let turn = |has_asked: bool| (view, may_ask && !has_asked);
+
+        let mut asked = false;
+        asked |= self
             .airports
-            .follow(airports, (view, false), |to| its.airports(to, airports));
-        let asked = self
+            .follow(airports, turn(asked), |to| its.airports(to, airports));
+        asked |= self
             .navaids
-            .follow(navaids, (view, asked), |to| its.navaids(to, navaids));
-        let mut asked = self
+            .follow(navaids, turn(asked), |to| its.navaids(to, navaids));
+        asked |= self
             .fixes
-            .follow(fixes, (view, asked), |to| its.fixes(to, fixes));
+            .follow(fixes, turn(asked), |to| its.fixes(to, fixes));
         for (layer, wanted, level) in [
             (low, airways[0], AirwayLevel::Low),
             (high, airways[1], AirwayLevel::High),
         ] {
-            asked = layer.follow(wanted, (view, asked), |to| its.airways(to, level));
+            asked |= layer.follow(wanted, turn(asked), |to| its.airways(to, level));
         }
+        asked
     }
 
     fn look_at_own(&mut self, view: &View, is_wanted: bool, points: &UserPoints) {

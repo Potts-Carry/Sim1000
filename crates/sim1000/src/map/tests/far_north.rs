@@ -21,10 +21,10 @@ fn about(lat_deg: f64, range: MapRange) -> Map {
 /// Where on the screen a place so far from the middle of this map is, beside that middle and in radii of the ring.
 fn beside(map: &Map, course_deg: f64, nm: f64) -> Option<[f32; 2]> {
     let field = Field::of(map.room);
-    let ring = field.ring;
+    let (ring, radius) = field.ring;
     let there = map.middle().unwrap().moved(course_deg, nm);
     let at = field.view(map).unwrap().of(there)?;
-    Some([(at.x - ring.x) / RADIUS, (at.y - ring.y) / RADIUS])
+    Some([(at.x - ring.x) / radius, (at.y - ring.y) / radius])
 }
 
 /// How far that is.
@@ -69,9 +69,14 @@ fn the_ring_is_the_range_at_the_scale_of_the_middle() {
 /// [2: MAP-289 limit]
 #[test]
 fn no_place_stands_on_the_wrong_side() {
-    for lat_deg in [80.0, 84.9, -80.0, -84.9] {
+    let both =
+        [Room::Whole, Room::Compass].map(|room| [80.0, 84.9, -80.0, -84.9].map(|lat| (room, lat)));
+    for (room, lat_deg) in both.concat() {
         for range in [MapRange::FIRST, MOST] {
-            let map = about(lat_deg, range);
+            let map = Map {
+                room,
+                ..about(lat_deg, range)
+            };
             let nm = range.metres() / 1_852.0;
             let mut seen = 0;
             for course in (0..360).step_by(5).map(f64::from) {
@@ -102,14 +107,16 @@ fn no_place_stands_on_the_wrong_side() {
 #[test]
 fn near_a_pole_the_map_says_that_there_is_none() {
     let marks = Marks::of([mark("NEAR", PointKind::Vor, [0.0, 5.0])], []);
-    for room in [Room::Whole, Room::BesideColumn, Room::BesidePlan] {
+    for room in [Room::Whole, Room::Inset, Room::InsetAtRight, Room::Compass] {
         for lat_deg in [85.1, 90.0, -85.1, -90.0] {
             let map = Map {
                 room,
+                orientation: Orientation::Heading,
                 ..about(lat_deg, MapRange::FIRST)
             };
             let layers = Layers {
                 marks,
+                on_flight: marks,
                 ..Layers::NONE
             };
             let seen = shows(&map, &layers);

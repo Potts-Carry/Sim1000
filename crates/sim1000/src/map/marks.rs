@@ -7,7 +7,9 @@
 use avionics_base::earth::LatLon;
 use avionics_base::navdata::PointKind;
 use sim_glass::{Canvas, FaceId, Point, Rect, Rgba8, Text, polar, pt};
-use sim1000_avionics::map::{Airway, Line, Map, MapRange, Mark, Marks, Route, RoutePoint, Spot};
+use sim1000_avionics::map::{
+    Airway, Line, Map, MapRange, Mark, Marks, Room, Route, RoutePoint, Spot,
+};
 use sim1000_avionics::waypoint::Sign;
 
 use super::line::Chain;
@@ -170,7 +172,9 @@ pub(super) fn things<'a>(
         let stations = marks.iter().filter(|mark| mark.sign.kind == PointKind::Vor);
         things.extend(stations.map(Thing::Rose));
     }
+    // In the card of the compass there are no intersections, also where an airway has one: requirement MAP-189.
     let ends = marks.airways().flat_map(|airway| airway.ends.iter());
+    let ends = ends.filter(|end| map.room != Room::Compass || end.sign.kind != PointKind::Fix);
     let shown: Vec<_> = marks
         .iter()
         .chain(ends)
@@ -183,7 +187,7 @@ pub(super) fn things<'a>(
     things.extend(symbols.map(|(mark, at)| Thing::Symbol(*at, &mark.sign)));
     for (mark, at) in shown {
         if mark.sign.kind != PointKind::Fix || is_close(map.range) {
-            things.extend(name(canvas, at, mark, &mut taken));
+            things.extend(name(canvas, view, at, mark, &mut taken));
         }
     }
     things
@@ -205,6 +209,7 @@ fn is_close(range: MapRange) -> bool {
 
 fn name<'a>(
     canvas: &mut Canvas<'_>,
+    view: &View,
     at: Point,
     mark: &'a Mark,
     taken: &mut Taken,
@@ -217,7 +222,7 @@ fn name<'a>(
     let middle = pt(at.x, at.y - above);
     let wide = canvas.width(NAME, mark.name.as_str());
     let field = Rect::centred(middle, wide, NAME_HIGH);
-    let has_room = wide > 0.0 && taken.has_room(field);
+    let has_room = wide > 0.0 && view.has_room(field) && taken.has_room(field);
     has_room.then(|| Thing::Name(middle, mark.name.as_str()))
 }
 
@@ -238,14 +243,14 @@ fn route_name<'a>(
     airway: &'a Airway,
     taken: &mut Taken,
 ) -> Option<Thing<'a>> {
-    for chain in view.chains(&leg(airway)) {
+    for chain in view.whole(&leg(airway)) {
         let Some((at, long)) = middle(&chain, view) else {
             continue;
         };
         let wide = canvas.width(ROUTE, airway.route.as_str()) + 2.0 * PLATE_BESIDE;
         let plate = Rect::centred(at, wide, PLATE_HIGH);
         let has_name = long >= LONG && !airway.route.as_str().is_empty();
-        if has_name && taken.has_room(plate) {
+        if has_name && view.has_room(plate) && taken.has_room(plate) {
             return Some(Thing::Plate(plate, airway.route.as_str()));
         }
     }
@@ -273,15 +278,15 @@ fn rose(canvas: &mut Canvas<'_>, view: &View, map: &Map, mark: &Mark) {
     if radius < LEAST_ROSE || !view.window.inset(-radius).contains(at) {
         return;
     }
-    canvas.ring(at, radius, 1.0, ROSE);
+    view.ring(canvas, at, radius, ROSE);
     let north = view.turned(map.east_deg.unwrap_or(0.0));
     for tick in 0..360 / TICKS_DEG {
         let angle = north + f32::from(tick * TICKS_DEG).to_radians();
         let ends = [radius - TICK, radius].map(|far| polar(at, far, angle));
-        canvas.line(ends[0], ends[1], 1.0, ROSE);
+        view.path(canvas, ends.to_vec(), ROSE);
     }
     if map.east_deg.is_some() {
         let ends = [0.4, 1.0].map(|part| polar(at, radius * part, north));
-        canvas.line(ends[0], ends[1], 1.0, ROSE);
+        view.path(canvas, ends.to_vec(), ROSE);
     }
 }

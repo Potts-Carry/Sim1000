@@ -166,6 +166,7 @@ impl<'a> InStep<'a> {
             Unit::Flight(unit, step) => {
                 let went = unit.finish_step(now, readings, counted, step);
                 unit.show_plan(given, counted);
+                unit.show_map(given, counted, lent);
                 unit.tune(tuning);
                 unit.light(intensity);
                 went

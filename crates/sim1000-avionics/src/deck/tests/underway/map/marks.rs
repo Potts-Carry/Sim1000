@@ -3,7 +3,7 @@
 //! What the database and the crew have in the region of the map.
 
 mod asked;
-mod region;
+pub(super) mod region;
 
 use avionics_base::navdata::{
     AirportMark, NavDbError, NavPoint, NavaidMark, PointKind, Site, Surface, Usage,
@@ -43,7 +43,12 @@ pub(super) fn airport_and_plan() -> (Flight, Region) {
 
 /// Takes a step with this in the database, in which these hands work on the display with the map.
 fn step_in(flight: &mut Flight, region: &Region, acts: &[Act]) {
-    let hands: Vec<_> = acts.iter().map(|act| Hand { on: ON, act: *act }).collect();
+    step_on(flight, region, ON, acts);
+}
+
+/// The same with hands on this display.
+pub(super) fn step_on(flight: &mut Flight, region: &Region, on: Display, acts: &[Act]) {
+    let hands: Vec<_> = acts.iter().map(|act| Hand { on, act: *act }).collect();
     flight.now = flight.now.after(STEP);
     let (now, deck, last) = (flight.now, &mut flight.deck, flight.events.last());
     let lent = lent(&mut flight.stored, &mut flight.layers);

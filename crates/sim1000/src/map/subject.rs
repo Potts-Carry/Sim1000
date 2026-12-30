@@ -38,7 +38,7 @@ pub(super) fn plate(canvas: &mut Canvas<'_>, at: Point, mark: &Mark) -> Rect {
 pub(super) fn draw(canvas: &mut Canvas<'_>, middle: Point, view: &View, map: &Map) {
     if let (Subject::Nearest(mark), Some(from)) = (&map.subject, map.at.either()) {
         let line = Line::Straight([Spot::of(from), mark.at]);
-        for chain in view.chains(&line) {
+        for chain in view.whole(&line) {
             for (at, angle) in view.beads(&chain, STEP) {
                 let half = DASH / 2.0;
                 let ends = [-half, half].map(|off| polar(at, off, angle));

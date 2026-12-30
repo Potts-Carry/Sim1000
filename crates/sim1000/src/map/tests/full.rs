@@ -22,7 +22,7 @@ fn many(kind: PointKind, count: u16, row: u16) -> impl Iterator<Item = Mark> {
         let down = f64::from(place / COLUMNS + row) * 14.0 - 310.0;
         let map = map_of(Room::Whole);
         let view = Field::WHOLE.view(&map).unwrap();
-        let ring = Field::WHOLE.ring;
+        let ring = Field::WHOLE.ring.0;
         let at = pt(ring.x + across as f32, ring.y + down as f32);
         let [lat_deg, lon_deg] = view.projection.unproject(at);
         let mut mark = mark(&format!("W{place:06}"), kind, [0.0, 0.0]);
@@ -40,6 +40,7 @@ fn many(kind: PointKind, count: u16, row: u16) -> impl Iterator<Item = Mark> {
 fn map_of(room: Room) -> Map {
     Map {
         room,
+        orientation: Orientation::Heading,
         range: MapRange::FIRST.turned(-3),
         ..map()
     }
@@ -103,11 +104,12 @@ fn plan() -> Route {
 /// [2: MAP-270 limit]
 #[test]
 fn everything_that_has_room_is_drawn() {
-    for room in [Room::Whole, Room::BesideColumn, Room::BesidePlan] {
+    for room in [Room::Whole, Room::Inset, Room::InsetAtRight, Room::Compass] {
         for stations in [80, 0] {
             let layers = Layers {
                 route: plan(),
                 marks: full(stations),
+                on_flight: full(stations),
                 ..Layers::NONE
             };
             let map = map_of(room);
@@ -226,7 +228,7 @@ fn no_thing_takes_more_room_than_it_says() {
         assert!(field.pack(&mut buffers, (&view, &map), things, &mut scenes));
         scenes.iter().map(Vec::len).sum::<usize>()
     };
-    let at = field.ring;
+    let at = field.ring.0;
     let station = mark("VOR", PointKind::Vor, [0.0, 0.0]);
     let symbols = signs();
     let chain = |corners: u16| {

@@ -56,7 +56,10 @@ impl Frames {
         let (frame, is_flown_by) = match screen {
             Screen::Flight(Running { unit, .. }) => {
                 let shown = unit.shown();
-                (self.flight.frame(shown), has_what_one_flies_by(shown))
+                (
+                    self.flight.frame(shown, layers),
+                    has_what_one_flies_by(shown),
+                )
             }
             Screen::Pages(Running { unit, .. }) => (self.pages.frame(unit.shown(), layers), false),
         };

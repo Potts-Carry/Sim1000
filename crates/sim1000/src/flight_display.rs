@@ -34,20 +34,25 @@ mod transponder;
 mod vertical_speed;
 mod wind_box;
 
-use sim_glass::{Canvas, CanvasBuffers, Faces, Point, Rect, UnitFrame, pt};
+use sim_glass::{Canvas, CanvasBuffers, Faces, LayerId, Point, Rect, Sheet, UnitFrame, pt};
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
+use sim1000_avionics::map::{Layers, Map, Room};
 use sim1000_avionics::scales::{Scale, scales};
 
 pub(crate) use self::compass::across;
 pub(crate) use self::navigation_status::distance;
 pub(crate) use self::temperatures::above_standard;
-use crate::FaceError;
+use crate::colours::BLACK;
 use crate::multi_function_display::engine_strip;
-use crate::screen::{edges, frame, ground, instrument};
+use crate::screen::{edges, frame, ground, instrument, sheet};
+use crate::{FaceError, map};
 
 /// Where the nose points: the horizon passes here in level flight. The pointers of the tapes stand as
 /// high. Derived: measured in 02177-03b#fig-5-83, to about half a unit.
 const NOSE: Point = pt(460.0, 285.0);
+
+/// The map in the compass is this one of the scenes: it lies right below the compass.
+const CARD: usize = 5;
 
 /// The marks of every scale.
 type Scales = glass_instruments::Scales<Scale>;
@@ -69,12 +74,72 @@ impl FlightFace {
         })
     }
 
-    /// The picture of `shown`, in units of the original screen. How many pixels a unit has is the
-    /// host's choice.
+    /// The picture of `shown`, in units of the original screen, with what these `layers` hold on its map. How many
+    /// pixels a unit has is the host's choice.
     ///
     /// Each instrument has a scene of its own. One that cannot be drawn is crossed out, and the others
     /// are there. There is an error only when not even the cross can be drawn.
-    pub fn frame(&mut self, shown: &FlightDisplay) -> Result<UnitFrame, FaceError> {
+    pub fn frame(
+        &mut self,
+        shown: &FlightDisplay,
+        layers: &Layers,
+    ) -> Result<UnitFrame, FaceError> {
+        let mut scenes = self.instruments(shown)?;
+        for (field, draw) in small(shown) {
+            scenes.push(instrument(&mut self.buffers, field, |canvas| {
+                draw(canvas, shown);
+                Ok(())
+            })?);
+        }
+        if let Some(strip) = &shown.engine {
+            let field = engine_strip::FIELD;
+            let draw = |canvas: &mut Canvas<'_>| engine_strip::draw(canvas, strip);
+            scenes.push(instrument(&mut self.buffers, field, draw)?);
+        }
+        let mut over = Sheet::default();
+        match &shown.over_ground.map {
+            Some(map) if map.room == Room::Compass => {
+                let its = map::Field::of(map.room).scenes(&mut self.buffers, map, layers)?;
+                scenes.splice(CARD..CARD, its);
+            }
+            Some(map) => {
+                let window = map::Field::of(map.room).window;
+                // It is dark where nobody draws the ground, and not the sky.
+                scenes.push(self.buffers.scene(|canvas| {
+                    canvas.layer(LayerId::Background);
+                    canvas.fill(window, BLACK);
+                })?);
+                over = self.inset(shown, map, layers)?;
+            }
+            None => {}
+        }
+        let mut frame = frame(None, scenes, shown.settings.intensity);
+        let [_, upper] = &mut frame.sheets;
+        *upper = over;
+        Ok(frame)
+    }
+
+    /// The `map` in its corner, over the instruments, as its ground covers what is beneath. At the right the window
+    /// that is open lies over it, and the time that runs there.
+    fn inset(
+        &mut self,
+        shown: &FlightDisplay,
+        map: &Map,
+        layers: &Layers,
+    ) -> Result<Sheet, FaceError> {
+        let field = map::Field::of(map.room);
+        let mut scenes = field.scenes(&mut self.buffers, map, layers)?;
+        if map.room == Room::InsetAtRight {
+            scenes.push(instrument(&mut self.buffers, corner::FIELD, |canvas| {
+                lower_right(canvas, shown);
+                Ok(())
+            })?);
+        }
+        Ok(sheet(field.ground(map), scenes))
+    }
+
+    /// The scenes of the instruments and of the edges, the lowest first.
+    fn instruments(&mut self, shown: &FlightDisplay) -> Result<Vec<Vec<u8>>, FaceError> {
         let scales = &self.scales;
         let ground = ground(&mut self.buffers, None)?;
         let attitude = instrument(&mut self.buffers, attitude::FIELD, |canvas| {
@@ -107,7 +172,7 @@ impl FlightFace {
             let speeds = (shown.vertical_speed, kept);
             vertical_speed::draw(canvas, scales, unit, speeds, required)
         })?;
-        let compass = instrument(&mut self.buffers, compass::FIELD, |canvas| {
+        let compass = instrument(&mut self.buffers, compass::field(shown), |canvas| {
             compass::draw(canvas, scales, &compass::Shown::of(shown))
         })?;
         let status = instrument(&mut self.buffers, navigation_status::FIELD, |canvas| {
@@ -127,7 +192,7 @@ impl FlightFace {
             }
             Ok(())
         })?;
-        let mut scenes = vec![
+        Ok(vec![
             ground,
             attitude,
             airspeed,
@@ -140,19 +205,7 @@ impl FlightFace {
             softkeys,
             speeds,
             transponder,
-        ];
-        for (field, draw) in small(shown) {
-            scenes.push(instrument(&mut self.buffers, field, |canvas| {
-                draw(canvas, shown);
-                Ok(())
-            })?);
-        }
-        if let Some(strip) = &shown.engine {
-            let field = engine_strip::FIELD;
-            let draw = |canvas: &mut Canvas<'_>| engine_strip::draw(canvas, strip);
-            scenes.push(instrument(&mut self.buffers, field, draw)?);
-        }
-        Ok(frame(None, scenes, shown.settings.intensity))
+        ])
     }
 }
 

@@ -9,7 +9,7 @@
 use sim_glass::{Canvas, FaceId, Point, Rect, Text, pt};
 use sim1000_avionics::integrity::Integrity;
 
-use super::CENTRE;
+use super::form::CENTRE;
 use crate::colours::{AMBER, BLACK, SIGN, WHITE};
 
 const LEFT: f32 = CENTRE.x + 153.0;

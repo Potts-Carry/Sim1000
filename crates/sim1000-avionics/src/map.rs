@@ -11,6 +11,7 @@
 
 mod few;
 mod marks;
+pub(crate) mod on_flight;
 mod range;
 mod route;
 pub(crate) mod settings;
@@ -146,6 +147,10 @@ pub struct Layers {
     pub preview: Preview,
     /// What there is in the region of the map of the pages.
     pub marks: Marks,
+    /// What there is in the region of the map of the flight display.
+    pub on_flight: Marks,
+    /// The database was asked in this step, which is once at most for all maps together.
+    pub has_asked: bool,
 }
 
 impl Layers {
@@ -154,6 +159,8 @@ impl Layers {
         route: Route::NONE,
         preview: Preview::NONE,
         marks: Marks::NONE,
+        on_flight: Marks::NONE,
+        has_asked: false,
     };
 
     /// Leaves nothing.
@@ -161,19 +168,42 @@ impl Layers {
         self.route.clear();
         self.preview.clear();
         self.marks.clear();
+        self.on_flight.clear();
+        self.has_asked = false;
     }
 
     /// Draws the plan anew, after the hands, which may have changed it.
     pub(crate) fn follow(&mut self, now: Time, counted: &Counted) {
         let shows_missed = counted.setup.map.missed_approach;
         self.route.follow(now, &counted.plan, shows_missed);
+        self.has_asked = false;
     }
 
     /// Goes on with what there is in the region of the map of the pages, whose middle is `at`.
     pub(crate) fn look(&mut self, given: Given<'_>, at: Option<LatLon>, counted: &Counted) {
         let view = counted.maps.pages.view(given.now, at);
+        let (symbols, within) = (
+            &counted.setup.map.symbols,
+            (given.database, &counted.points),
+        );
+        let may_ask = !self.has_asked;
+        self.has_asked |= self.marks.follow(view, symbols, within, may_ask);
+    }
+
+    /// The same for this `map` of the flight display. In the card of the compass there are no intersections:
+    /// requirement MAP-189.
+    pub(crate) fn look_on_flight(
+        &mut self,
+        given: Given<'_>,
+        map: Option<&Map>,
+        counted: &Counted,
+    ) {
+        let mut symbols = counted.setup.map.symbols;
+        symbols.intersection.is_on &= map.is_some_and(|map| map.room != Room::Compass);
+        let view = map.and_then(|map| counted.maps.flight.view(given.now, map.middle()));
         let within = (given.database, &counted.points);
-        self.marks.follow(view, &counted.setup.map.symbols, within);
+        let may_ask = !self.has_asked;
+        self.has_asked |= self.on_flight.follow(view, &symbols, within, may_ask);
     }
 }
 
@@ -188,6 +218,8 @@ impl Default for Layers {
 pub(crate) struct Maps {
     /// That of the flight display.
     pub(crate) flight: MapChoice,
+    /// Where this display has it.
+    pub(crate) on_flight: on_flight::OnFlight,
     /// That of the pages.
     pub(crate) pages: MapChoice,
 }
@@ -217,6 +249,7 @@ pub struct Map {
 
 impl Map {
     /// The map with this choice, at `now`. North is up where the aircraft is not in the middle: requirement MAP-275.
+    /// On the card of the compass the nose is.
     pub(crate) fn of(
         (choice, room, subject): (MapChoice, Room, Subject),
         now: Time,
@@ -228,9 +261,10 @@ impl Map {
         let nose = nose(readings, now).magnetic.valid();
         let both = nose.zip(ground.east.valid());
         let nose_deg = both.map(|(nose, east)| wrap_360(nose.0 + east.0));
-        let wanted = match subject.middle() {
-            Some(_) => Orientation::North,
-            None => counted.setup.map.orientation_at(choice.range),
+        let wanted = match (room, subject.middle()) {
+            (Room::Compass, _) => Orientation::Heading,
+            (_, Some(_)) => Orientation::North,
+            (_, None) => counted.setup.map.orientation_at(choice.range),
         };
         let up_deg = match wanted {
             Orientation::North => Some(0.0),

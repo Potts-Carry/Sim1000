@@ -137,13 +137,19 @@ impl Tunable for ComRadio {
 
 /// Everything that the face shows of `display`, the lowest first.
 pub(crate) fn seen(display: &FlightDisplay) -> Vec<Seen> {
-    let frame = FlightFace::new().unwrap().frame(display).unwrap();
+    let frame = FlightFace::new()
+        .unwrap()
+        .frame(display, &Layers::NONE)
+        .unwrap();
     of(&frame)
 }
 
 /// Everything in the scene of one instrument, which are counted from the lowest: the attitude is 1.
 pub(crate) fn instrument(display: &FlightDisplay, number: usize) -> Vec<Seen> {
-    let frame = FlightFace::new().unwrap().frame(display).unwrap();
+    let frame = FlightFace::new()
+        .unwrap()
+        .frame(display, &Layers::NONE)
+        .unwrap();
     of_scene(&frame, number)
 }
 

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The maps beside the boxes of a page, and what they are about.
 
-use sim1000_avionics::map::{Mark, Preview, Room, ShortName, Subject};
+use sim1000_avionics::map::{Mark, Room, ShortName, Subject};
 
 use super::*;
 use crate::colours::AMBER;
@@ -16,7 +16,7 @@ const RINGS: [(Room, [f32; 2]); 2] = [
 ];
 
 /// The sign of a waypoint of which nothing else is known.
-const fn plain(kind: PointKind) -> Sign {
+pub(super) const fn plain(kind: PointKind) -> Sign {
     Sign {
         kind,
         is_towered: false,
@@ -27,7 +27,7 @@ const fn plain(kind: PointKind) -> Sign {
     }
 }
 
-fn mark(name: &str, kind: PointKind, at: Spot) -> Mark {
+pub(super) fn mark(name: &str, kind: PointKind, at: Spot) -> Mark {
     Mark {
         at,
         name: ShortName::of(name),
@@ -228,8 +228,7 @@ fn a_way_that_is_looked_at_stands_for_the_plan() {
     };
     let mut layers = Layers {
         route: route("PLAN", 0.0, Stands::Active),
-        preview: Preview::NONE,
-        marks: Marks::of([], []),
+        ..Layers::NONE
     };
     layers.preview.route = route("LOOK", 90.0, Stands::Ahead);
     for (subject, name, colour) in [
@@ -266,8 +265,8 @@ fn the_waypoint_in_the_middle_is_there_once() {
         let with = |marks: &[Mark]| {
             let layers = Layers {
                 route: Route::of([], planned),
-                preview: Preview::NONE,
                 marks: Marks::of(marks.iter().copied(), []),
+                ..Layers::NONE
             };
             shows(&map, &layers)
         };

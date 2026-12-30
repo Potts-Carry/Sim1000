@@ -4,6 +4,7 @@
 
 mod lent;
 mod marks;
+mod on_flight;
 pub(super) mod route;
 mod settings;
 
@@ -17,11 +18,26 @@ use crate::softkeys::levels::Softkey;
 const WEST: Option<f64> = Some(-10.0);
 /// The softkeys that lead to the detail on the flight display, and its own.
 const TO_DETAIL: [Act; 2] = [Act::Softkey(2), Act::Softkey(2)];
+/// Those that open the inset map there, and lead back.
+const TO_INSET: [Act; 5] = [
+    Act::Softkey(2),
+    Act::Softkey(1),
+    Act::Softkey(2),
+    Act::Softkey(11),
+    Act::Softkey(11),
+];
+
+/// A flight with this plan and a map on both displays.
+fn with_both(changes: &[Change<'_>]) -> Flight {
+    let mut flight = Flight::new(changes);
+    flight.work_on(Display::Flight, &TO_INSET);
+    flight
+}
 
 /// The map of what the display shows now.
 pub(super) fn map(flight: &Flight, on: Display) -> Option<Map> {
     match flight.deck.screen(on).unwrap() {
-        Screen::Flight(running) => Some(running.unit.shown().over_ground.map),
+        Screen::Flight(running) => running.unit.shown().over_ground.map,
         Screen::Pages(running) => running.unit.shown().map,
     }
 }
@@ -57,8 +73,7 @@ fn detail_key(flight: &Flight, on: Display) -> Option<Softkey> {
 fn the_knob_goes_through_the_ranges_of_its_own_display() {
     use RangeUnit::{Feet, NauticalMiles};
     for on in Display::ALL {
-        let mut flight = Flight::new(&[]);
-        flight.step();
+        let mut flight = with_both(&[]);
         assert_eq!(range(&flight, on), MapRange::FIRST);
         flight.work_on(on, &[Act::Range(-128)]);
         let mut seen = std::vec![range(&flight, on)];
@@ -106,7 +121,7 @@ fn the_knob_does_nothing_on_a_page_without_a_map() {
 fn the_key_for_the_detail_steps_the_map_of_its_own_display() {
     use Detail::{All, One, Three, Two};
     for on in Display::ALL {
-        let mut flight = Flight::new(&[]);
+        let mut flight = with_both(&[]);
         let key = match on {
             Display::Flight => {
                 flight.work_on(on, &TO_DETAIL[..1]);
@@ -163,7 +178,7 @@ fn the_menu_goes_on_to_the_next_level_and_closes() {
 
 /// Flies to the north-east with the nose further to the right.
 fn eastward() -> Flight {
-    let mut flight = Flight::new(&[&two_points]);
+    let mut flight = with_both(&[&two_points]);
     flight.says = Says {
         track_deg: Some(45.0),
         nose_deg: Some(70.0),
@@ -264,7 +279,7 @@ fn north_is_up_from_the_range_on_that_is_set() {
 #[test]
 fn in_reversion_either_knob_turns_the_map_of_the_flight_display() {
     let (left, right) = (Display::Flight, Display::MultiFunction);
-    let mut flight = Flight::new(&[]);
+    let mut flight = with_both(&[]);
     flight.work_on(right, &[Act::Range(1)]);
     let page = range(&flight, right);
     flight.work_on(left, &[Act::Range(-2)]);
@@ -313,6 +328,7 @@ fn the_choice_for_the_maps_lasts_as_long_as_one_display_has_power() {
     assert_eq!(Display::ALL.map(|on| map(&flight, on).unwrap()), chosen);
     step(&mut flight, None, [0.0, 0.0], &[]);
     step(&mut flight, None, both, &[]);
+    flight.work_on(left, &TO_INSET);
     for on in Display::ALL {
         let map = map(&flight, on).unwrap();
         assert_eq!((map.range, map.detail), (MapRange::FIRST, Detail::All));

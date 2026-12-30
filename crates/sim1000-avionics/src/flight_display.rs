@@ -104,8 +104,8 @@ pub struct OverGround {
     pub track: Placed<Reading<Bearing>>,
     /// Its speed.
     pub speed: Placed<Reading<Knots>>,
-    /// The map of it.
-    pub map: Map,
+    /// The map of it, if the crew wants one on this display.
+    pub map: Option<Map>,
 }
 
 /// The two clocks at the foot of the display.

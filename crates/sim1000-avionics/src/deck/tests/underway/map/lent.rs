@@ -69,7 +69,7 @@ fn nothing_is_left_on_the_maps_without_power() {
 /// A host that lends nothing has a deck that goes on, and the range of its maps can be turned.
 #[test]
 fn a_deck_goes_on_without_layers() {
-    let mut flight = Flight::new(&[&corner]);
+    let mut flight = with_both(&[&corner]);
     for on in Display::ALL {
         flight.now = flight.now.after(STEP);
         let (now, deck, last) = (flight.now, &mut flight.deck, flight.events.last());

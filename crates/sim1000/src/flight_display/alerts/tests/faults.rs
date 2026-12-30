@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 
+use sim1000_avionics::map::Layers;
+
 use super::*;
 use crate::flight_display::FlightFace;
 use crate::seen::of_scene;
@@ -33,7 +35,7 @@ fn each_fault_that_a_unit_reports_has_its_words_in_the_window() {
         deck.take_faults(Faults::of(|each| each == fault));
         units.step(&mut deck, Time::START.after(second), &[]);
         let shown = deck.flight_display().unwrap().unit.shown();
-        let frame = face.frame(shown).unwrap();
+        let frame = face.frame(shown, &Layers::NONE).unwrap();
         let seen = of_scene(&frame, SCENE);
         assert_eq!(said(&seen, BLACK), [fault.head]);
         let expected = format!("- {}", fault.words);

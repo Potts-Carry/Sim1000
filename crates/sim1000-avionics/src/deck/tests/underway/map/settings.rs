@@ -20,7 +20,7 @@ fn lines(flight: &Flight) -> Vec<(&'static str, &'static str, Option<SettingPart
 }
 
 fn opened() -> Flight {
-    let mut flight = Flight::new(&[]);
+    let mut flight = with_both(&[]);
     flight.step();
     flight.work_on(ON, &[Act::Menu]);
     let menu = flight.deck.multi_function_display().unwrap().unit;

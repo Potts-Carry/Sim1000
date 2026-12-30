@@ -41,6 +41,28 @@ fn the_database_is_asked_seldom() {
     assert_eq!(region.asked(), Vec::<&str>::new());
 }
 
+/// While both displays have a map, neither of them asks when the other one has.
+///
+/// [2: MAP-270 limit]
+#[test]
+fn both_maps_together_ask_for_one_kind_in_a_step() {
+    let (mut flight, region) = airport_and_plan();
+    step_on(&mut flight, &region, Display::Flight, &TO_INSET);
+    let mut asked = region.asked();
+    assert_eq!(asked.len(), 1);
+    for _ in 0..12 {
+        step_in(&mut flight, &region, &[]);
+        let now = region.asked();
+        assert!(now.len() <= 1, "{now:?}");
+        asked.extend(now);
+    }
+    asked.sort_unstable();
+    let kinds = ["airports", "fixes", "navaids"];
+    assert_eq!(asked, kinds.map(|kind| [kind; 2]).concat());
+    let there = |marks: &Marks| marks.iter().count();
+    assert_eq!(there(&flight.layers.marks), there(&flight.layers.on_flight));
+}
+
 fn has(flight: &Flight, name: &str) -> bool {
     names(flight).contains(&name.to_owned())
 }

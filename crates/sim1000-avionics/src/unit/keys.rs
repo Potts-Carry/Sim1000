@@ -49,6 +49,7 @@ impl FlightUnit {
         let instruments = &mut counted.instruments;
         instruments.wind.press(self.levels.open(), key.label);
         self.crew.press(key.label, &counted.crew.alerts);
+        counted.maps.on_flight.press(key.label);
         match key.label {
             INCHES_KEY => instruments.pressure = PressureUnit::Inches,
             HECTOPASCALS_KEY => instruments.pressure = PressureUnit::Hectopascals,
@@ -118,6 +119,9 @@ impl FlightUnit {
         if let Some(state) = self.crew.state(key.label, &counted.crew.alerts) {
             return state;
         }
+        if let Some(state) = counted.maps.on_flight.state(key.label) {
+            return state;
+        }
         // Nothing that is an option is installed yet.
         if key.needs.is_some() {
             return KeyState::Missing;
@@ -130,7 +134,8 @@ impl FlightUnit {
             (HECTOPASCALS_KEY, _) => chosen(PressureUnit::Hectopascals),
             (METERS_KEY, _) if instruments.has_other_unit => KeyState::On,
             (STANDARD_KEY | SOURCE_KEY | METERS_KEY | speed_references::KEY, _)
-            | (nearest_window::KEY | DETAIL_KEY, _) => KeyState::Ready,
+            | (nearest_window::KEY, _) => KeyState::Ready,
+            (DETAIL_KEY, _) if self.room(counted).is_some() => KeyState::Ready,
             (label, _) if bearings::KEYS.contains(&label) => KeyState::Ready,
             (alerts_window::KEY, _) => Alerts::state(counted),
             (held::KEY, _) => counted.plan.key(instruments.source() == Source::Satellites),

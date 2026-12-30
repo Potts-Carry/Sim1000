@@ -20,7 +20,7 @@ use crate::backlight_menu;
 use crate::bearings;
 use crate::crew_window::{self, Scroll};
 use crate::dead_reckoning::Placed;
-use crate::deck::{DeckError, Given};
+use crate::deck::{DeckError, Given, Lent};
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_display::{FlightDisplay, HeightUnit, Window};
 use crate::glideslope;
@@ -244,7 +244,9 @@ impl FlightUnit {
             Act::Enter | Act::Clear | Act::FlightPlan | Act::DirectTo | Act::Procedures => {
                 self.work_window(act, given, counted);
             }
-            Act::Range(clicks) => counted.maps.flight.turn(clicks),
+            // Without a map nobody would see what was chosen.
+            Act::Range(clicks) if self.room(counted).is_some() => counted.maps.flight.turn(clicks),
+            Act::Range(_) => {}
             Act::Menu if self.key.is_open() || self.backlight.is_open() => {
                 self.work_window(act, given, counted);
             }
@@ -300,12 +302,6 @@ impl FlightUnit {
         let menu = self.backlight.window(&counted.setup.backlights);
         let menu = menu.map(Window::Backlight);
         self.shown.window = references.or(messages.map(Window::Alerts)).or(menu);
-        self.shown.over_ground.map = Map::of(
-            (counted.maps.flight, Room::default(), Subject::default()),
-            now,
-            readings,
-            counted,
-        );
         self.shown.engine = step.is_in_reversion.then(|| *counted.strip.shown());
         self.shown.units = counted.setup.units;
         self.shown.clocks.timer = counted.utility.timer();
@@ -314,6 +310,23 @@ impl FlightUnit {
         self.shown.clocks.format = time.format;
         row.map(|_| ())?;
         Ok(step.menus?)
+    }
+
+    /// How much room the map has here. None: there is none.
+    fn room(&self, counted: &Counted) -> Option<Room> {
+        let (is_in_reversion, is_unusual) = (self.shown.engine.is_some(), self.shown.is_unusual);
+        counted.maps.on_flight.room(is_in_reversion, is_unusual)
+    }
+
+    /// Shows the map if the crew wants one on this display, and goes on with what lies on it.
+    pub(crate) fn show_map(&mut self, given: Given<'_>, counted: &Counted, lent: Lent<'_>) {
+        self.shown.over_ground.map = self.room(counted).map(|room| {
+            let of = (counted.maps.flight, room, Subject::Aircraft);
+            Map::of(of, given.now, given.readings, counted)
+        });
+        if let Some(layers) = lent.layers {
+            layers.look_on_flight(given, self.shown.over_ground.map.as_ref(), counted);
+        }
     }
 
     /// Opens the menu of the window that is open, or that of the display if none is. Basis of the first: assumed,

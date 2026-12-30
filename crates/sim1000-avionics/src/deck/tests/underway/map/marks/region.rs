@@ -19,7 +19,7 @@ pub(in crate::deck::tests::underway::map) struct Region {
     pub(super) navaids: Vec<NavaidMark>,
     pub(super) fixes: Vec<NavPoint>,
     pub(super) airways: Vec<(&'static str, AirwayLevel, [NavPoint; 2])>,
-    pub(super) fails: Cell<Option<NavDbError>>,
+    pub(in super::super) fails: Cell<Option<NavDbError>>,
     /// Of one airport no more can be read than its name.
     pub(super) is_torn: Cell<bool>,
     pub(super) asked: RefCell<Vec<&'static str>>,

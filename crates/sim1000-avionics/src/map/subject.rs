@@ -27,6 +27,12 @@ pub enum Room {
     BesideColumn,
     /// What the list of a flight plan leaves.
     BesidePlan,
+    /// The lower left corner of the flight display.
+    Inset,
+    /// Its lower right corner, where the engine strip has the left side.
+    InsetAtRight,
+    /// The card of the compass, on which the nose is up.
+    Compass,
 }
 
 /// What a map is about.

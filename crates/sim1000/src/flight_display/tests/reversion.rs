@@ -19,7 +19,10 @@ const EDGE: f32 = 151.5;
 
 /// Everything in every scene, the lowest scene first.
 fn scenes(display: &FlightDisplay) -> Vec<Vec<Seen>> {
-    let frame = FlightFace::new().unwrap().frame(display).unwrap();
+    let frame = FlightFace::new()
+        .unwrap()
+        .frame(display, &Layers::NONE)
+        .unwrap();
     let [instruments, _] = &frame.sheets;
     let slots = instruments.scenes.iter();
     slots.map(|slot| scene(&slot.scene)).collect()

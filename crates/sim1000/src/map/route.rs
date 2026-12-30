@@ -74,7 +74,7 @@ fn way(things: &mut Vec<Thing<'_>>, view: &View, piece: &Piece) {
         Along::Corner => return line(CORNER),
         Along::Heading | Along::Joining => {}
     }
-    for chain in view.chains(&piece.line) {
+    for chain in view.whole(&piece.line) {
         let along = |step| view.beads(&chain, step);
         things.push(match piece.along {
             Along::Joining if is_near => Thing::Arrows(along(JOINING), colour),
@@ -144,6 +144,9 @@ pub(super) fn point(canvas: &mut Canvas<'_>, view: &View, point: &RoutePoint) {
         symbol(canvas, at, sign);
     }
     let plate = plate(canvas, at, ident);
+    if !view.has_room(plate) {
+        return;
+    }
     if point.is_active {
         canvas.fill(plate, DARK);
         canvas.frame(plate, FRAME, WHITE);

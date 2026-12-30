@@ -16,14 +16,15 @@ use sim1000_avionics::navigation_source::{Course, Deviation, Leads, Source};
 use sim1000_avionics::radios::Which;
 use sim1000_avionics::setup::North;
 
-use super::{CENTRE, DEGREES, HDG, SELECTED, TRUE};
+use super::form::CENTRE;
+use super::{DEGREES, HDG, SELECTED, TRUE};
 use crate::colours::{AMBER, FIGURES, GREEN, IN_POINTER, MAGENTA, SIGN};
 use crate::{direction, placed};
 
 /// The box with the figures.
 const BOX: Rect = Rect::new(551.8, SELECTED.y, 88.5, SELECTED.h);
 /// The name of the source.
-const NAME: Text = Text::new(FaceId::Regular, 13.8, GREEN);
+pub(super) const NAME: Text = Text::new(FaceId::Regular, 13.8, GREEN);
 const NAME_AT: Point = pt(CENTRE.x - 44.0, CENTRE.y - 35.5);
 /// The phase of the flight stands on the other side.
 const PHASE_AT: Point = pt(CENTRE.x + 42.5, NAME_AT.y);
@@ -67,14 +68,14 @@ const fn colour(source: Source) -> Rgba8 {
 }
 
 /// The course with the colour of its source, and with that of what the place of the aircraft says of it.
-fn of(course: &Placed<Course>) -> (&Course, [Rgba8; 2]) {
+pub(super) fn of(course: &Placed<Course>) -> (&Course, [Rgba8; 2]) {
     let (Placed::Measured(its) | Placed::Reckoned(its)) = course;
     let colour = colour(its.source);
     let (_, by_place) = placed::coloured(course.as_ref(), colour);
     (its, [colour, by_place])
 }
 
-const fn name(course: &Course) -> &'static str {
+pub(super) const fn name(course: &Course) -> &'static str {
     match (course.source, course.is_localizer) {
         (Source::Satellites, _) => "GPS",
         (Source::Radio(Which::First), false) => "VOR1",
@@ -89,6 +90,15 @@ const fn name(course: &Course) -> &'static str {
 pub(super) fn named(canvas: &mut Canvas<'_>, course: &Placed<Course>) {
     let (course, [colour, by_place]) = of(course);
     canvas.text(NAME_AT, NAME.coloured(colour), name(course));
+    if let Some(phase) = phase(course) {
+        let colour = colour_of_phase(course, by_place);
+        canvas.text(PHASE_AT, NAME.coloured(colour), &phase);
+    }
+    beside(canvas, course, ACROSS_AT, [colour, by_place]);
+}
+
+/// The phase of the flight, or the scale of the bar if the crew has chosen that.
+pub(super) fn phase(course: &Course) -> Option<String> {
     let phase = course.phase.map(|phase| match phase {
         Phase::Departure => "DPRT",
         Phase::Terminal => "TERM",
@@ -107,10 +117,22 @@ pub(super) fn named(canvas: &mut Canvas<'_>, course: &Placed<Course>) {
     });
     // In which form a scale stands there is assumed: that of the page on which it is chosen.
     let chosen = course.chosen_nm.map(|nm| format!("{nm:.2}NM"));
-    if let Some(phase) = chosen.as_deref().or(phase) {
-        let colour = if course.is_doubtful { AMBER } else { by_place };
-        canvas.text(PHASE_AT, NAME.coloured(colour), phase);
-    }
+    chosen.or_else(|| phase.map(str::to_owned))
+}
+
+/// The colour of the phase, where that of what comes of the place is `by_place`.
+pub(super) const fn colour_of_phase(course: &Course, by_place: Rgba8) -> Rgba8 {
+    if course.is_doubtful { AMBER } else { by_place }
+}
+
+/// That the plan stays on its leg, that this one is flown on a heading, and `at` this place the distance beside the
+/// course.
+pub(super) fn beside(
+    canvas: &mut Canvas<'_>,
+    course: &Course,
+    at: Point,
+    [colour, by_place]: [Rgba8; 2],
+) {
     if let Some(held) = course.held {
         let word = match held {
             Held::ByCrew => "OBS",
@@ -120,7 +142,7 @@ pub(super) fn named(canvas: &mut Canvas<'_>, course: &Placed<Course>) {
     }
     // It has no line, and so no distance beside one. That it stands in the place of this one is assumed.
     if course.is_heading {
-        canvas.text(ACROSS_AT, NAME.coloured(colour), "HDG LEG");
+        canvas.text(at, NAME.coloured(colour), "HDG LEG");
     }
     let is_beyond = course.deviation.is_some_and(|deviation| match deviation {
         Deviation::Right(by) => by.abs() > 1.0,
@@ -129,7 +151,7 @@ pub(super) fn named(canvas: &mut Canvas<'_>, course: &Placed<Course>) {
     if let Some(distance) = course.across_nm.filter(|_| is_beyond).and_then(across) {
         let [name, figures, unit] = ACROSS.map(|size| NAME.sized(size).coloured(by_place));
         let runs = [(name, "XTK "), (figures, distance.as_str()), (unit, "NM")];
-        canvas.runs(ACROSS_AT, Align::Centre, &runs);
+        canvas.runs(at, Align::Centre, &runs);
     }
 }
 
