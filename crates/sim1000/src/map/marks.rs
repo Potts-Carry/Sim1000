@@ -33,6 +33,7 @@ const ROUTE: Text = Text::new(FaceId::Bold, 9.5, Rgba8::rgb(34, 38, 40));
 const LONG: f32 = 70.0;
 /// The name of a symbol, and how far it is above an airport and above anything else.
 const NAME: Text = Text::new(FaceId::Bold, 9.5, Rgba8::rgb(205, 210, 212));
+const NAME_RIM: f32 = 1.5;
 const NAME_HIGH: f32 = 12.0;
 const ABOVE_AIRPORT: f32 = 19.5;
 const ABOVE: f32 = 14.0;
@@ -116,24 +117,24 @@ impl Thing<'_> {
             Self::Plate(..) => 130,
             Self::Rose(_) => 1_900,
             Self::Symbol(..) => 600,
-            Self::Name(..) => 300,
+            Self::Name(..) => 500,
             Self::Callout(_) => 700,
         }
     }
 
-    pub(super) fn draw(&self, canvas: &mut Canvas<'_>, view: &View, map: &Map) {
+    pub(super) fn draw(&self, canvas: &mut Canvas<'_>, view: &View, map: &Map, kept: &[Rect]) {
         match self {
             Self::Leg(chain, wide, colour) => canvas.path(chain, *wide, *colour),
             Self::Arrows(beads, colour) => route::arrows(canvas, beads, *colour),
             Self::Squares(beads, colour) => route::squares(canvas, beads, *colour),
-            Self::End(point) => route::point(canvas, view, point),
+            Self::End(point) => route::point(canvas, view, point, kept),
             Self::Plate(plate, name) => {
                 canvas.fill(*plate, PLATE);
                 canvas.text(plate.centre(), ROUTE, name);
             }
             Self::Rose(mark) => rose(canvas, view, map, mark),
             Self::Symbol(at, sign) => symbol(canvas, *at, sign),
-            Self::Name(at, name) => canvas.edged_text(*at, NAME, BLACK, name),
+            Self::Name(at, name) => canvas.rimmed_text(*at, NAME, (NAME_RIM, BLACK), name),
             Self::Callout(callout) => callout.draw(canvas),
         }
     }

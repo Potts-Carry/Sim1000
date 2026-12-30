@@ -91,9 +91,23 @@ pub(super) fn ring(canvas: &mut Canvas<'_>, middle: Point, radius: f32) {
 
 /// Draws the range in its box, with letters that are so much `smaller` than on a page.
 pub(super) fn range(canvas: &mut Canvas<'_>, field: &Field, range: MapRange) {
+    let (edges, at, runs) = range_box(canvas, field, range);
+    canvas.rounded(edges, ROUND, Some(DARK), Some((LINE, WHITE)));
+    canvas.runs(
+        at,
+        Align::Centre,
+        &runs.each_ref().map(|(s, w)| (*s, w.as_str())),
+    );
+}
+
+fn range_box(
+    canvas: &mut Canvas<'_>,
+    field: &Field,
+    range: MapRange,
+) -> (Rect, Point, [(Text, String); 2]) {
     let (figure, unit) = written(range);
     let smaller = |text: Text| text.sized(text.size * field.letters);
-    let runs = [(smaller(FIGURE), figure.as_str()), (smaller(UNIT), unit)];
+    let runs = [(smaller(FIGURE), figure), (smaller(UNIT), unit.to_owned())];
     let wide: f32 = runs
         .iter()
         .map(|(its, word)| canvas.width(*its, word))
@@ -103,9 +117,22 @@ pub(super) fn range(canvas: &mut Canvas<'_>, field: &Field, range: MapRange) {
         Stands::About(at) => at,
         Stands::From(left) => pt(left.x + wide / 2.0, left.y),
     };
-    let edges = Rect::centred(at, wide, field.box_high);
-    canvas.rounded(edges, ROUND, Some(DARK), Some((LINE, WHITE)));
-    canvas.runs(at, Align::Centre, &runs);
+    (Rect::centred(at, wide, field.box_high), at, runs)
+}
+
+/// Areas occupied by the fixed frame labels and north arrow that waypoint plates avoid.
+pub(super) fn kept_clear(canvas: &mut Canvas<'_>, field: &Field, map: &Map) -> Vec<Rect> {
+    let mut kept = vec![range_box(canvas, field, map.range).0];
+    if field.disc.is_none() && map.tells_directions() {
+        let [x, y, wide, high] = UP;
+        let window = field.window;
+        kept.push(Rect::new(window.x + x, window.y + y, wide, high));
+        let [north_x, north_y, size] = field.north;
+        let middle = pt(window.x + north_x, window.y + north_y);
+        let reach = 21.0 * size;
+        kept.push(Rect::centred(middle, 2.0 * reach, 2.0 * reach));
+    }
+    kept
 }
 
 /// Where a box stands whose width goes by its words.

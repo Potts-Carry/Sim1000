@@ -74,7 +74,7 @@ fn called(waypoint: &str) -> LegName {
 
 fn every_word(seen: &[Seen]) -> Vec<String> {
     let words = seen.iter().filter_map(|one| match &one.shape {
-        Shape::Text(word, ..) => Some(word.clone()),
+        Shape::Text(word, ..) if !one.face.is_some_and(sim_glass::is_rim) => Some(word.clone()),
         _ => None,
     });
     words.collect()

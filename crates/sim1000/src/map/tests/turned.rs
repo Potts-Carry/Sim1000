@@ -102,3 +102,56 @@ fn a_map_of_the_legs_does_not_say_which_way_is_up() {
         }
     }
 }
+
+/// Every symbol name carries a dark rim so the range ring breaks cleanly behind its letters.
+#[test]
+fn a_symbol_name_has_a_dark_rim() {
+    let map = Map {
+        range: MapRange::FIRST.turned(-3),
+        ..map()
+    };
+    let layers = Layers {
+        marks: Marks::of([mark("DMRG", PointKind::Airport, [0.0, 2.0])], []),
+        ..Layers::NONE
+    };
+    let seen = shows(&map, &layers);
+    let has_rim = seen.iter().any(|one| {
+        one.face.is_some_and(sim_glass::is_rim)
+            && one.colour == BLACK
+            && matches!(&one.shape, Shape::Text(word, ..) if word == "DMRG")
+    });
+    assert!(has_rim, "expected a black rim beneath DMRG");
+}
+
+/// On the inset map a route waypoint near the upper-left corner moves its label clear of the north arrow.
+#[test]
+fn a_route_label_clears_the_north_arrow_on_the_inset_map() {
+    let field = Field::INSET;
+    let map = Map {
+        room: Room::Inset,
+        orientation: Orientation::Track,
+        up_deg: 116.0,
+        range: MapRange::FIRST,
+        ..map()
+    };
+    let view = field.view(&map).unwrap();
+    let [nx, ny, size] = field.north;
+    let arrow = pt(field.window.x + nx, field.window.y + ny);
+    let [lat_deg, lon_deg] = view.projection.unproject(arrow);
+    let at = Spot::of(LatLon::new(lat_deg, lon_deg));
+    let route = Route::of([], [point(at, called("DMVY"))]);
+    let seen = of(&map, route);
+    let label_at = seen
+        .iter()
+        .find_map(|one| match &one.shape {
+            Shape::Text(word, pos, ..) if word == "DMVY" => Some(*pos),
+            _ => None,
+        })
+        .expect("DMVY label must stay visible");
+    let reach = 21.0 * size;
+    let hits_arrow = (label_at[0] - arrow.x).abs() < reach && (label_at[1] - arrow.y).abs() < reach;
+    assert!(
+        !hits_arrow,
+        "DMVY label at {label_at:?} overlaps north arrow at {arrow:?}"
+    );
+}
