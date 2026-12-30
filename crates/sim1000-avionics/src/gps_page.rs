@@ -48,15 +48,21 @@ pub struct InView {
 }
 
 impl InView {
-    /// What the message tells, unless it is too old to count.
-    fn of(message: Satellite) -> Option<Self> {
+    /// What the message tells, unless it is too old to count. A receiver that may not use the service has neither
+    /// corrections nor a use for the satellites that send them, whatever it says. Basis of that: assumed, SYS-473.
+    fn of(message: Satellite, may_correct: bool) -> Option<Self> {
         let toward = message.azimuth.valid().zip(message.elevation.valid());
+        let sends_corrections = message.satellite >= FIRST_WITH_CORRECTIONS;
+        let reception = match message.reception.known()? {
+            Reception::Used if sends_corrections && !may_correct => Reception::Ready,
+            reception => reception,
+        };
         Some(Self {
             number: message.satellite,
             toward: toward.map(|(azimuth, elevation)| [azimuth.0, elevation.0]),
             signal: message.signal.valid().map(|signal| signal.0),
-            reception: message.reception.known()?,
-            is_corrected: message.is_corrected.known() == Some(true),
+            reception,
+            is_corrected: may_correct && message.is_corrected.known() == Some(true),
         })
     }
 }
@@ -157,7 +163,9 @@ pub struct GpsPage {
 fn page(given: Given<'_>, counted: &Counted, receiver: u8, cursor: Option<Service>) -> GpsPage {
     let Given { now, readings, .. } = given;
     let gps = UnitKind::SatelliteReceiver;
-    let (satellites, left_out) = in_view(given, receiver);
+    let position: Position = told(readings.position, gps, receiver, now);
+    let may_correct = counted.augmentation.allows(position.place());
+    let (satellites, left_out) = in_view(given, receiver, may_correct);
     let active = told(readings.position, gps, ACTIVE, now);
     GpsPage {
         receiver,
@@ -176,14 +184,14 @@ fn page(given: Given<'_>, counted: &Counted, receiver: u8, cursor: Option<Servic
 }
 
 /// The satellites that this receiver tells of, by their numbers, and how many there is no room for.
-fn in_view(given: Given<'_>, receiver: u8) -> ([Option<InView>; MOST], usize) {
+fn in_view(given: Given<'_>, receiver: u8, may_correct: bool) -> ([Option<InView>; MOST], usize) {
     let mut satellites = [None; MOST];
     let its = |message: &&Message<Satellite>| {
         let unit = message.from().unit();
         unit.kind == UnitKind::SatelliteReceiver && unit.number == receiver
     };
     let messages = given.readings.satellites.iter().filter(its);
-    let said = messages.filter_map(|message| InView::of(message.read_at(given.now)));
+    let said = messages.filter_map(|message| InView::of(message.read_at(given.now), may_correct));
     let mut left_out: usize = 0;
     for one in said {
         // The one with the highest number goes when there is no room.

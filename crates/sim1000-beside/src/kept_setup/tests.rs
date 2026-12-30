@@ -9,6 +9,7 @@ use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::{STEP, Time};
 use sim1000_avionics::data_bar::Item;
 use sim1000_avionics::deck::{Deck, Hand};
+use sim1000_avionics::setup::profiles::MOST;
 use sim1000_avionics::setup::{
     ArrivalAlert, Backlights, DataBar, Lit, NearAirports, North, PositionFormat, Qfe, QfeMode,
     QfeReference, ScaleChoice, Storage, TemperatureUnit, TimeFormat, TimeSetting, Transition,
@@ -120,7 +121,8 @@ fn the_profiles_of_the_crew_are_there_with_the_next_start() {
     assert_eq!(*begin().profiles(), none());
 }
 
-/// The active one of the profiles has to be there. Without that nobody knows whose settings the rest are.
+/// The active one of the profiles has to be there. Without that nobody knows whose settings the rest are. Two of one
+/// name could not be told apart, and nobody knows which of too many to leave out.
 ///
 /// [2: SYS-470 invalid] [2: ANN-109]
 #[test]
@@ -128,16 +130,37 @@ fn profiles_that_make_no_sense_are_lost() {
     let folder = Folder::new("setup-profiles-damaged");
     KeptSetup::read_blocking(Some(&folder.0)).keep_blocking(&all_else(), &one());
     let whole = std::fs::read_to_string(file(&folder)).unwrap();
-    for (is, other) in [
-        ("\"active\":0", "\"active\":1"),
-        ("\"name\":\"A\"", "\"name\":\"\""),
-        ("\"name\":\"A\"", "\"name\":\"DEFAULT PROFILE\""),
+    // The list of them has only the one.
+    let begins = whole.find("\"own\":[").unwrap() + "\"own\":[".len();
+    let ends = begins + whole[begins..].find("],\"active\"").unwrap();
+    let one = &whole[begins..ends];
+    let with = |names: &[String]| {
+        let all = names.iter();
+        let all =
+            all.map(|name| one.replacen("\"name\":\"A\"", &format!("\"name\":\"{name}\""), 1));
+        let all = all.collect::<Vec<_>>().join(",");
+        format!("{}{all}{}", &whole[..begins], &whole[ends..])
+    };
+    let named = |count: usize| {
+        (0..count)
+            .map(|place| format!("P{place}"))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(with(&["A".into()]), whole);
+    let (_, is_lost) = found(&folder, &with(&named(MOST)));
+    assert!(!is_lost);
+    for damaged in [
+        whole.replacen("\"active\":0", "\"active\":1", 1),
+        with(&["".into()]),
+        with(&["DEFAULT PROFILE".into()]),
+        with(&["A".into(), "A".into()]),
+        with(&named(MOST + 1)),
     ] {
-        assert!(whole.contains(is), "{is} in {whole}");
-        let (_, is_lost) = found(&folder, &whole.replacen(is, other, 1));
-        assert!(is_lost, "{other}");
+        assert_ne!(damaged, whole);
+        let (_, is_lost) = found(&folder, &damaged);
+        assert!(is_lost, "{damaged}");
         let kept = KeptSetup::read_blocking(Some(&folder.0));
-        assert_eq!(*kept.profiles(), none(), "{other}");
+        assert_eq!(*kept.profiles(), none(), "{damaged}");
     }
 }
 

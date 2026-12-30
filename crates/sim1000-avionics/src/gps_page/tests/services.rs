@@ -89,3 +89,53 @@ fn the_box_with_the_services_stays_while_there_is_no_other() {
         assert_eq!(aircraft.lit(), ["GPS1", "SBAS"]);
     }
 }
+
+/// Without the service of the region no satellite has corrections, and the receiver has no use for those that send
+/// them.
+///
+/// [2: SYS-473]
+#[test]
+fn a_service_that_is_turned_off_leaves_no_mark_at_the_satellites() {
+    let mut aircraft = Aircraft::new();
+    let sends = satellite(133, [200.0, 40.0, 44.0], Reception::Used);
+    aircraft.receivers[0].satellites.push(sends);
+    let seen = |page: &GpsPage| {
+        let all = page.satellites.iter().flatten();
+        all.map(|one| (one.number, one.reception, one.is_corrected))
+            .collect::<Vec<_>>()
+    };
+    let four = [4, 9, 12, 27];
+    let with = |is_corrected, last| {
+        let all = four.map(|number| (number, Reception::Used, is_corrected));
+        let mut all = all.to_vec();
+        all.push((133, last, is_corrected));
+        all
+    };
+    assert_eq!(seen(&aircraft.next()), with(true, Reception::Used));
+    let turn = [Act::PushFms, Act::LargeFms(2), Act::Enter];
+    aircraft.step(&turn);
+    assert_eq!(off(&aircraft.page()), [Service::Waas]);
+    assert_eq!(seen(&aircraft.next()), with(false, Reception::Ready));
+    aircraft.step(&[Act::Enter]);
+    assert_eq!(seen(&aircraft.next()), with(true, Reception::Used));
+}
+
+/// Without power on both displays the crew has to turn a service off again.
+///
+/// [2: SYS-475 failure]
+#[test]
+fn the_services_come_back_with_the_power_of_the_deck() {
+    let mut aircraft = Aircraft::new();
+    aircraft.step(&[Act::PushFms, Act::LargeFms(2), Act::Enter, SECOND]);
+    let page = aircraft.page();
+    assert_eq!((off(&page), page.receiver), (vec![Service::Waas], 2));
+    aircraft.supply = 0.0;
+    aircraft.step(&[]);
+    aircraft.supply = 28.0;
+    for _ in 0..100 {
+        aircraft.step(&[]);
+    }
+    aircraft.step(&[Act::Enter, Act::LargeFms(3), Act::SmallFms(2)]);
+    let page = aircraft.page();
+    assert_eq!((off(&page), page.receiver), (Vec::new(), 1));
+}

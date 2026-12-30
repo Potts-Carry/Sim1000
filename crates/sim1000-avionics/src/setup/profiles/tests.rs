@@ -103,6 +103,8 @@ fn a_name_has_a_letter_first_and_belongs_to_one_profile() {
         (" A", ProfileRefusal::NoName),
         (whole, ProfileRefusal::Taken),
         (DEFAULT_NAME, ProfileRefusal::Taken),
+        // In the list on which a new one is based this stands for the settings of a new display.
+        (FACTORY_NAME, ProfileRefusal::Taken),
     ] {
         assert_eq!(new(text), Err(refusal), "{text:?}");
     }

@@ -161,7 +161,7 @@ impl CrewProfiles {
         }
         let mut all = self.own.items().iter().enumerate();
         let is_taken = all.any(|(other, own)| Some(other) != place && *own.name == *name);
-        if is_taken || name == DEFAULT_NAME {
+        if is_taken || name == DEFAULT_NAME || name == FACTORY_NAME {
             return Err(ProfileRefusal::Taken);
         }
         Ok(())

@@ -132,7 +132,7 @@ impl Augmentation {
 
     /// Whether the crew lets the receivers use the service that is good for something `at` this place, or without one
     /// any at all.
-    fn allows(&self, at: Option<LatLon>) -> bool {
+    pub(crate) fn allows(&self, at: Option<LatLon>) -> bool {
         at.map_or_else(
             || self.services.has_any(),
             |at| self.services.has(Service::of(at)),

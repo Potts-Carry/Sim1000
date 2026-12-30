@@ -105,6 +105,8 @@ struct Aircraft {
     now: Time,
     receivers: [Told; 2],
     east: Option<f64>,
+    /// What both displays get, volts.
+    supply: f64,
 }
 
 impl Aircraft {
@@ -115,6 +117,7 @@ impl Aircraft {
             now: Time::START,
             receivers: [Told::flies(), Told::nothing()],
             east: Some(5.0),
+            supply: 28.0,
         };
         // The group `Aux` is the third after the map, and the page its third.
         aircraft.step(&[Act::LargeFms(3), Act::SmallFms(2)]);
@@ -127,7 +130,7 @@ impl Aircraft {
         let now = self.now;
         let supply = |number| {
             let report = Report {
-                supply: is(28.0),
+                supply: is(self.supply),
                 ..Report::default()
             };
             Message::measured(now, UnitKind::Display, number, report)

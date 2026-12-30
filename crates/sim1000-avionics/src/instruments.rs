@@ -22,6 +22,7 @@ use crate::engine_strip::Counted;
 use crate::facility;
 use crate::flight_display::HeightUnit;
 use crate::flight_id::Letters;
+use crate::integrity::augmentation::Augmentation;
 use crate::integrity::{self, Integrity};
 use crate::minimum_altitude::{Minimum, MinimumOf};
 use crate::navigation_source::{Courses, Source};
@@ -268,5 +269,6 @@ impl Counted {
         self.instruments = Instruments::default();
         self.strip = Strip::default();
         self.setup.qfe = crate::setup::Qfe::NONE;
+        self.augmentation = Augmentation::default();
     }
 }
