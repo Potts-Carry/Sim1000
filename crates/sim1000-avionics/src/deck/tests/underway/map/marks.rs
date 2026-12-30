@@ -13,7 +13,7 @@ pub(super) use region::Region;
 use region::{airport, point, region};
 
 use super::*;
-use crate::map::{Airway, Mark, Marks, Symbol, Symbols};
+use crate::map::{Airway, Mark, Marks, SettingValue, Symbol, Symbols};
 use crate::user_points::{Comment, Reference, UserPoint};
 use crate::waypoint::{Letter, Waypoint};
 
@@ -325,7 +325,7 @@ fn the_airways_have_a_range_of_their_own() {
     settle(
         &mut flight,
         &region,
-        &[Act::Menu, Act::Enter, Act::SmallFms(3), Act::Enter],
+        &[Act::Menu, Act::Enter, Act::SmallFms(4), Act::Enter],
     );
     // Both on, and the high ones up to 75 miles.
     let on = [Act::SmallFms(1), Act::Enter];
@@ -367,7 +367,11 @@ fn no_kind_can_be_seen_from_farther_than_its_largest_range() {
         let window = flight.right().map_settings.unwrap();
         let lines = window.lines.into_iter().flatten();
         lines
-            .filter_map(|line| Some((line.name, line.range?.figure())))
+            .filter(|line| line.is_available)
+            .filter_map(|line| match line.value? {
+                SettingValue::Range(range) => Some((line.name, range.figure())),
+                _ => None,
+            })
             .collect::<Vec<_>>()
     };
     flight.work_on(ON, &[Act::Menu, Act::Enter, Act::SmallFms(1), Act::Enter]);

@@ -84,7 +84,7 @@ impl MultiFunctionUnit {
         true
     }
 
-    /// Shows the map of the page.
+    /// Shows the map of the page, and the cursor in its menu and in the window with the settings.
     pub(crate) fn show_map(&mut self, given: Given<'_>, counted: &mut Counted, mut lent: Lent<'_>) {
         self.shown.map = self.room().map(|room| {
             let subject = self.subject(given, counted, &mut lent);
@@ -96,6 +96,9 @@ impl MultiFunctionUnit {
             map
         });
         let (setup, is_dark) = (counted.setup.map, is_dark(given.now));
+        if let Some(menu) = &mut self.shown.menu {
+            menu.is_dark = is_dark;
+        }
         self.shown.map_settings = self.map_settings.window(setup, is_dark);
     }
 

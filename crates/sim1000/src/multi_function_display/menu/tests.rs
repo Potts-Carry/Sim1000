@@ -30,6 +30,22 @@ fn words(seen: &[Seen], colour: Rgba8) -> Vec<String> {
     all.map(|(word, _)| word).collect()
 }
 
+/// In the dark half of its flashing the cursor is not there, and its option is as readable as the others.
+///
+/// [2: MAP-296]
+#[test]
+fn the_cursor_flashes() {
+    for is_dark in [false, true] {
+        let mut menu = menu(&[("A", true), ("B", true)], Some(1));
+        menu.is_dark = is_dark;
+        let seen = told(menu);
+        let lit = words(&seen, BLACK).len();
+        assert_eq!(lit, usize::from(!is_dark));
+        assert_eq!(seen.iter().any(|one| one.colour == CYAN), !is_dark);
+        assert_eq!(words(&seen, WHITE).contains(&"B".into()), is_dark);
+    }
+}
+
 /// [2: SYS-258, SYS-262, SYS-435]
 #[test]
 fn the_highlighted_option_is_dark_on_cyan_and_what_is_not_available_is_subdued() {

@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{MapRange, Symbols, settings};
+use super::{MapRange, Symbols};
 use crate::vertical_navigation::{Constraint, ConstraintKind};
 
 /// Which way is up on a map.
@@ -20,6 +20,9 @@ pub enum Orientation {
 }
 
 impl Orientation {
+    /// All of them, in the order of the list from which the crew chooses.
+    pub(super) const ALL: [Self; 3] = [Self::North, Self::Track, Self::Heading];
+
     /// What the map says of it.
     #[must_use]
     pub const fn label(self) -> &'static str {
@@ -37,13 +40,6 @@ impl Orientation {
             Self::Track => "Track up",
             Self::Heading => "HDG up",
         }
-    }
-
-    /// So many clicks farther in the list, and not beyond its ends.
-    pub(super) fn turned(self, clicks: i8) -> Self {
-        const ALL: [Orientation; 3] =
-            [Orientation::North, Orientation::Track, Orientation::Heading];
-        settings::turned(&ALL, self, clicks)
     }
 }
 

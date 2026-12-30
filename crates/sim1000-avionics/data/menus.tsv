@@ -1,8 +1,8 @@
 # What the page menu of the multi-function display offers, in its order.
 # rows: the requirements that say it. group, page: whose menu it is, by the names of the table of the pages;
 # a page without a line has no options, and one of its titles can have a menu of its own. option: its label.
-# Not here: what needs equipment that no aircraft of ours has, and two options of the active flight plan that
-# the figure does not show, so that their place is not known: FPL-134 and FPL-147.
+# Not here: what needs equipment that no aircraft of ours has, if its place in the menu is not known, and two options
+# of the active flight plan that the figure does not show, so that theirs is not known: FPL-134 and FPL-147.
 # The place of those of the user waypoints, of the stored flight plans, of a trip and of the setup is assumed: it is the order in
 # which the guide names them. Those for a card and for plans that wait for the crew are not there yet.
 # The sign of the direct-to that belongs to `VNV` is drawn.
@@ -10,6 +10,7 @@ rows	group	page	option
 MAP-074 MAP-075	Map	Navigation Map	Map Settings
 MAP-075 MAP-195	Map	Navigation Map	Declutter (Current Detail All)
 MAP-075 MAP-108	Map	Navigation Map	Measure Bearing/Distance
+MAP-075 MAP-076	Map	Navigation Map	Clear Lightning
 MAP-075 SYS-308	Map	Navigation Map	Chart Mode On
 MAP-075	Map	Navigation Map	Show VSD
 WPT-032	WPT	Airport Information	View Destination Airport

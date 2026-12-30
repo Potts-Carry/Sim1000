@@ -81,8 +81,16 @@ impl MapRange {
     pub const LARGEST: Self = Self(LAST);
     /// The one with which a map begins, 25 nautical miles.
     pub const FIRST: Self = Self(17);
+    pub(super) const NM_1: Self = Self(9);
+    pub(super) const NM_1_5: Self = Self(10);
+    pub(super) const NM_2_5: Self = Self(11);
+    pub(super) const NM_4: Self = Self(12);
+    pub(super) const NM_7_5: Self = Self(14);
+    pub(super) const NM_10: Self = Self(15);
+    pub(super) const NM_15: Self = Self(16);
     pub(super) const NM_40: Self = Self(18);
     pub(super) const NM_50: Self = Self(19);
+    pub(super) const NM_75: Self = Self(20);
     pub(super) const NM_100: Self = Self(21);
     pub(super) const NM_150: Self = Self(22);
     pub(super) const NM_250: Self = Self(23);
@@ -121,6 +129,16 @@ impl MapRange {
     #[must_use]
     pub fn turned(self, clicks: i8) -> Self {
         Self(self.0.saturating_add_signed(clicks).min(LAST))
+    }
+
+    /// The ranges up to `most` that can be set for something on the maps, the smallest first: requirement MAP-293.
+    pub(super) fn settable(most: Self) -> impl Iterator<Item = Self> {
+        (Self::NM_1.0..=most.0).map(Self)
+    }
+
+    /// The one of these that is so many clicks farther.
+    pub(super) fn turned_within(self, clicks: i8, most: Self) -> Self {
+        self.turned(clicks).min(most).max(Self::NM_1)
     }
 }
 
