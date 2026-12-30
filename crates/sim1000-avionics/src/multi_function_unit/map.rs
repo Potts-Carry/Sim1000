@@ -26,6 +26,8 @@ const NAVIGATION_MAP: &str = "Navigation Map";
 const TRAFFIC_MAP: &str = "Traffic Map";
 /// The dedicated relative terrain warning page (`TER-048`).
 const TERRAIN_SVS: &str = "Terrain-SVS";
+/// The page that displays FIS-B data-link weather products.
+const WEATHER_DATA_LINK: &str = "Weather Data Link";
 
 impl MultiFunctionUnit {
     /// How much of the page is a map. None: nothing.
@@ -42,7 +44,10 @@ impl MultiFunctionUnit {
         } else if page == CATALOGUE || page == ACTIVE_PLAN && !self.view.is_wide {
             Some(Room::BesidePlan)
         } else {
-            (page == NAVIGATION_MAP || page == TRAFFIC_MAP || page == TERRAIN_SVS)
+            (page == NAVIGATION_MAP
+                || page == TRAFFIC_MAP
+                || page == TERRAIN_SVS
+                || page == WEATHER_DATA_LINK)
                 .then_some(Room::Whole)
         }
     }
@@ -100,6 +105,11 @@ impl MultiFunctionUnit {
             let traffic_prefs = counted.setup.map.traffic;
             let traffic_badge = counted.traffic.badge(traffic_prefs);
             let terrain_badge = counted.terrain.badge(counted.setup.map.terrain);
+            let weather = counted
+                .setup
+                .map
+                .weather
+                .badge(self.shown.page == WEATHER_DATA_LINK);
             let map = Map::of(of, given.now, given.readings, counted).reviewed(is_reviewed);
             let map = if self.shown.page == TRAFFIC_MAP {
                 map.as_traffic(traffic_badge)
@@ -108,6 +118,7 @@ impl MultiFunctionUnit {
             } else {
                 map.with_traffic(traffic_prefs.overlay_on.then_some(traffic_badge))
                     .with_terrain(terrain_badge)
+                    .with_weather(weather)
             };
             if let Some(layers) = lent.layers {
                 layers.look(given, map.middle(), counted);

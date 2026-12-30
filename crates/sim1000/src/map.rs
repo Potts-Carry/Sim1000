@@ -20,8 +20,10 @@ mod terrain;
 mod traffic;
 mod view;
 mod way_down;
+mod weather;
 
 use avionics_base::earth::LatLon;
+use avionics_weather::Weather;
 use sim_glass::{
     Canvas, CanvasBuffers, FaceId, LayerId, MapContent, MapDetail, MapProjection, MapView, Point,
     Rect, Text, TopDownView, pt,
@@ -208,11 +210,23 @@ impl Field {
     /// The scenes of what stands on the `map` over its ground, the lowest first. The symbols, the flight plan and the
     /// altitudes beside it have as many of their own as they need, so that none of them can take the aircraft with it, nor
     /// the others the plan.
+    #[cfg(test)]
     pub(crate) fn scenes(
         &self,
         buffers: &mut CanvasBuffers,
         map: &Map,
         layers: &Layers,
+    ) -> Result<Vec<Vec<u8>>, FaceError> {
+        self.scenes_with_weather(buffers, map, layers, None)
+    }
+
+    /// Same as [`Self::scenes`], additionally drawing `weather` when supplied.
+    pub(crate) fn scenes_with_weather(
+        &self,
+        buffers: &mut CanvasBuffers,
+        map: &Map,
+        layers: &Layers,
+        weather: Option<&Weather>,
     ) -> Result<Vec<Vec<u8>>, FaceError> {
         let (view, disc) = (self.view(map), self.disc);
         // The card turns with the heading. While nobody knows that, nothing on it could be in its place.
@@ -234,10 +248,15 @@ impl Field {
         if let Some(view) = lies
             && !map.is_traffic
         {
+            if let Some(wx) = weather {
+                scenes
+                    .push(self.weather_scene(buffers, |c| weather::draw_under(c, view, map, wx))?);
+            }
             let (mut things, mut callouts, mut kept) = (Vec::new(), Vec::new(), Vec::new());
             // Nothing is drawn yet: only a canvas knows how wide words are.
             buffers.scene(|canvas| {
                 kept = frame::kept_clear(canvas, self, map);
+                kept.extend(weather::legend_rect(self.window, map));
                 let mut words = way_down::words(canvas, view, route);
                 let over = way_down::callouts(canvas, (view, map), route, &words);
                 words.extend(over.iter().map(|its| its.field));
@@ -248,6 +267,11 @@ impl Field {
             let plan = route::things(view, route, map.subject.mark());
             lacks.is_plan_cut |= !self.pack(buffers, (view, map), &plan, &kept, &mut scenes);
             lacks.is_cut |= !self.pack(buffers, (view, map), &callouts, &kept, &mut scenes);
+            if let Some(wx) = weather {
+                scenes.push(
+                    self.weather_scene(buffers, |c| weather::draw_symbols(c, view, map, wx))?,
+                );
+            }
         }
         scenes.push(instrument(buffers, self.window, |canvas| {
             canvas.layer(LayerId::Guidance);
@@ -256,14 +280,7 @@ impl Field {
                     if is_turned && !map.is_traffic {
                         self.lay(canvas, view, map, (route, lacks));
                     }
-                    frame::range(canvas, self, map.range);
-                    aircraft::draw(canvas, self.ring.0, view, map);
-                    if is_turned {
-                        terrain::draw_impact(canvas, view, map);
-                        traffic::draw_tracks(canvas, self, view, map, &layers.traffic);
-                    }
-                    traffic::draw_status(canvas, self, map);
-                    terrain::draw_status(canvas, self, map);
+                    self.draw_foreground(canvas, view, map, layers, weather, is_turned);
                 }),
                 None => {
                     let words = if map.is_off_maps() { OFF_MAPS } else { LOST };
@@ -282,6 +299,42 @@ impl Field {
             Ok(())
         })?);
         Ok(scenes)
+    }
+
+    /// Draws the range box, ownship, hazards, and weather legend above the map symbols.
+    fn draw_foreground(
+        &self,
+        canvas: &mut Canvas<'_>,
+        view: &View,
+        map: &Map,
+        layers: &Layers,
+        weather: Option<&Weather>,
+        is_turned: bool,
+    ) {
+        frame::range(canvas, self, map.range);
+        aircraft::draw(canvas, self.ring.0, view, map);
+        if is_turned {
+            terrain::draw_impact(canvas, view, map);
+            traffic::draw_tracks(canvas, self, view, map, &layers.traffic);
+        }
+        traffic::draw_status(canvas, self, map);
+        terrain::draw_status(canvas, self, map);
+        if !map.is_traffic {
+            weather::draw_legend(canvas, self.window, map, weather);
+        }
+    }
+
+    /// Draws one clipped guidance scene for data-link weather layers.
+    fn weather_scene(
+        &self,
+        buffers: &mut CanvasBuffers,
+        draw: impl FnOnce(&mut Canvas<'_>),
+    ) -> Result<Vec<u8>, FaceError> {
+        instrument(buffers, self.window, |canvas| {
+            canvas.layer(LayerId::Guidance);
+            canvas.clipped(self.window, draw);
+            Ok(())
+        })
     }
 
     /// Draws what lies beneath everything: the card, and on another map the ring if it `has_ring`.

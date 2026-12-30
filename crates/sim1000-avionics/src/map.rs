@@ -30,6 +30,7 @@ use crate::softkeys::levels::Row;
 use crate::terrain::{TerrainBadge, TerrainOverlayMode};
 use crate::traffic::{TrafficBadge, TrafficView};
 use crate::unit::nose;
+use crate::weather::WeatherBadge;
 
 pub use few::{Few, ShortName, Spot, is_on_maps};
 pub(crate) use marks::View;
@@ -267,6 +268,8 @@ pub struct Map {
     pub is_terrain: bool,
     /// Terrain overlay and alert status when terrain display or alerting is active.
     pub terrain: Option<TerrainBadge>,
+    /// Data-link weather overlay flags for this map.
+    pub weather: WeatherBadge,
 }
 
 impl Map {
@@ -309,6 +312,7 @@ impl Map {
             traffic: None,
             is_terrain: false,
             terrain: None,
+            weather: counted.setup.map.weather.badge(false),
         }
     }
 
@@ -347,6 +351,12 @@ impl Map {
         {
             self.terrain = Some(badge);
         }
+        self
+    }
+
+    /// Sets the data-link weather overlay flags for this map.
+    pub(crate) const fn with_weather(mut self, weather: WeatherBadge) -> Self {
+        self.weather = weather;
         self
     }
 

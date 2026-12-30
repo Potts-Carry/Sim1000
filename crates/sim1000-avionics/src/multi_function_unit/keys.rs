@@ -68,6 +68,7 @@ impl MultiFunctionUnit {
             }
         }
         self.view.press(key.label);
+        let _ = counted.setup.map.weather.press(key.label);
         self.press_user(key.label, given, counted);
         self.press_vertical(key.label, counted);
         if self.is_catalogue() && self.catalogue.choose(key.label, false) {
@@ -144,6 +145,9 @@ impl MultiFunctionUnit {
             return state;
         }
         if let Some(state) = self.checklists_key(key) {
+            return state;
+        }
+        if let Some(state) = counted.setup.map.weather.state(key.label) {
             return state;
         }
         let navigation = counted.plan.navigation();
