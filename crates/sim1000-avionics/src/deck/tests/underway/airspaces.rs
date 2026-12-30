@@ -252,7 +252,7 @@ fn where_the_chosen_airspace_is_gone_the_first_one_is_selected() {
     assert_eq!(crew.sees().1, "B");
 }
 
-/// [2: ASP-017] [2: ASP-018] [2: ASP-019] [2: ASP-014] [2: ASP-027] [2: CNS-085]
+/// [2: ASP-017] [2: ASP-018] [2: ASP-019] [2: ASP-014] [2: ASP-027] [2: CNS-085] [2: CNS-064]
 #[test]
 fn the_boxes_tell_of_the_airspace_that_is_selected() {
     let mut one = space("ONE", [-3.0, 3.0]);
@@ -283,6 +283,32 @@ fn the_boxes_tell_of_the_airspace_that_is_selected() {
     assert_eq!(crew.page().load.unwrap().khz, 118_125);
     crew.work(&[Act::Clear, Act::ClearReleased]);
     assert_eq!(crew.page().load, None);
+    let com = avionics_base::readings::Radio {
+        active: is(Some(118_000.0), 100_000.0, 140_000.0),
+        standby: is(Some(121_800.0), 100_000.0, 140_000.0),
+        ..avionics_base::readings::Radio::default()
+    };
+    let flight = &mut crew.flight;
+    flight.now = flight.now.after(STEP);
+    let radios = [Message::measured(flight.now, UnitKind::Com, 1, com)];
+    let hands = [Act::Enter, Act::Enter].map(|act| Hand {
+        on: Display::MultiFunction,
+        act,
+    });
+    let (now, deck, last) = (flight.now, &mut flight.deck, flight.events.last());
+    flight.says.hand(flight.at, now, |readings| {
+        let readings = Readings {
+            radios: &radios,
+            ..*readings
+        };
+        let handed = HandedOver::new(last, &readings);
+        deck.step(now, handed, &hands, crew.database.as_ref())
+            .unwrap();
+    });
+    assert!(crew.flight.deck.asks().any(|tune| {
+        tune.standby
+            .is_some_and(|khz| (khz.0 - 118_125.0).abs() < 1.0)
+    }));
     // The other one has none, and its box and its key say so.
     crew.work(&[ALERTS, Act::SmallFms(1)]);
     crew.work(&[]);
