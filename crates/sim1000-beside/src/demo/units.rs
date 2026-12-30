@@ -208,6 +208,7 @@ fn position(flight: &Flight) -> Position {
         height_above_sea: is(flight.altitude_ft),
         vertical_speed: is(flight.climb_ft_min),
         accuracy: is(12.0),
+        height_accuracy: is(20.0),
         is_corrected: Reading::told(true),
         is_vouched_for: Reading::told(true),
     }

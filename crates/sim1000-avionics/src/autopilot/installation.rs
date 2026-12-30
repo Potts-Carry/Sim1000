@@ -336,6 +336,8 @@ fn stability<'a>(
             ground_speed_kt: table.next("speed over the ground", "kt")?,
             true_airspeed_kt: table.next("speed through the air", "kt")?,
         }),
+        // The guide draws the push falling with the angle all the way. For the airspeed that is assumed.
+        keeps_greatest: false,
         bank_deg: table.push(
             [
                 "push at a bank from",

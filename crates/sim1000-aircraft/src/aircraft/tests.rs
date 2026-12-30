@@ -95,7 +95,7 @@ fn it_flies_as_the_simulators_and_has_its_letters_for_the_switches() {
     }
 }
 
-/// All of the simulator's controls but these three belong to its avionics.
+/// All of the simulator's controls but these five belong to its avionics.
 #[test]
 fn the_switches_of_the_simulators_aircraft_are_where_they_were() {
     let list = |package: &LoadedSyspack| -> Value {
@@ -109,7 +109,7 @@ fn the_switches_of_the_simulators_aircraft_are_where_they_were() {
     let theirs = list(&sim_pack::builtin_c172s_package().unwrap());
     let made = LoadedSyspack::load(&Aircraft::of_the_simulator().unwrap().source()).unwrap();
     let ours = list(&made);
-    assert_eq!(switches(&ours).len(), 3);
+    assert_eq!(switches(&ours).len(), 5);
     assert_eq!(switches(&ours), switches(&theirs));
     assert_eq!(ours["schema_version"], theirs["schema_version"]);
 }

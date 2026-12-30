@@ -18,9 +18,15 @@ use crate::{AircraftError, STANDBY_INSTRUMENT};
 
 /// The material of the keys and knobs.
 pub(super) const MATERIAL: &str = "MatTwoDisplaysKeys";
-/// The switches below the panel that belong to the aircraft and not to its avionics, as the simulator calls
-/// them. The simulator passes over them in an aircraft whose electric system it does not model.
-const SWITCHES: [&str; 3] = ["elec.battery", "elec.alternator", "elec.avionics"];
+/// The switches below the panel that belong to the aircraft and not to its avionics, and the dimmers of its lights, as
+/// the simulator calls them. The simulator passes over them in an aircraft whose electric system it does not model.
+const SWITCHES: [&str; 5] = [
+    "elec.battery",
+    "elec.alternator",
+    "elec.avionics",
+    "elec.lighting.radio",
+    "elec.lighting.panel",
+];
 /// Where the panel is in the model.
 const PANEL: &str = "/C172/Cabin/InstrumentPanel/TwoDisplays";
 
