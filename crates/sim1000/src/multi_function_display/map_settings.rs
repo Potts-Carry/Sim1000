@@ -12,6 +12,7 @@ use sim1000_avionics::map::{MapSettings, SettingLine, SettingPart, SettingValue}
 use super::menu::{EDGE, EDGE_WIDTH, GROUND};
 use super::named_box::{self, Look};
 use crate::colours::{BLACK, CYAN, GREEN, IDLE, WHITE};
+use crate::entry::draw_number;
 use crate::map;
 
 /// The whole window.
@@ -115,7 +116,11 @@ fn draw_line(canvas: &mut Canvas<'_>, y: f32, line: &SettingLine, is_dark: bool)
             }
         }
     }
-    if let Some(its) = line.value {
+    if let Some(SettingValue::Entry(entry, unit)) = &line.value {
+        let left = RANGE - canvas.width(VALUE, unit);
+        canvas.text(pt(left, y), VALUE.left(), unit);
+        draw_number(canvas, [left, y], (VALUE, LIT[1]), (entry, is_dark), None);
+    } else if let Some(its) = line.value {
         let look = look(SettingPart::Value);
         value(canvas, [RANGE, y], Align::Right, its, look);
     }
@@ -136,6 +141,7 @@ const fn look(is_lit: bool, is_available: bool) -> ValueLook {
 fn written(value: SettingValue) -> (String, &'static str) {
     match value {
         SettingValue::Range(range) => map::written(range),
+        SettingValue::Minutes(minutes) => (format!("{minutes}min"), ""),
         _ => (value.word().unwrap_or_default().to_owned(), ""),
     }
 }

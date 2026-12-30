@@ -18,6 +18,12 @@ const ROUND: f32 = 5.0;
 const BESIDE: f32 = 4.0;
 const FIGURE: Text = Text::new(FaceId::Bold, 12.0, CYAN);
 const UNIT: Text = Text::new(FaceId::Regular, 9.0, CYAN);
+/// The word over a range that the map has chosen by itself. With it the box is so much higher, and the word and the range
+/// stand so far above and below its middle, in heights of a box without it. Basis: derived, measured in
+/// 02177-03b#fig-5-9.
+const BY_ITSELF: &str = "AUTO";
+const AUTO: Text = Text::new(FaceId::Bold, 8.5, CYAN);
+const TWO_LINES: [f32; 3] = [1.5, 0.34, 0.28];
 /// The box with the direction, from the upper left corner of the map.
 const UP: [f32; 4] = [0.5, 1.5, 86.0, 16.0];
 const UP_WORDS: Text = Text::new(FaceId::Bold, 10.0, CYAN);
@@ -89,12 +95,18 @@ pub(super) fn ring(canvas: &mut Canvas<'_>, middle: Point, radius: f32) {
     canvas.ring(middle, radius, LINE, WHITE);
 }
 
-/// Draws the range in its box, with letters that are so much `smaller` than on a page.
-pub(super) fn range(canvas: &mut Canvas<'_>, field: &Field, range: MapRange) {
-    let (edges, at, runs) = range_box(canvas, field, range);
+/// Draws the range in its box, with letters that are so much `smaller` than on a page. Over one that the map has chosen
+/// by itself there is a word that says so.
+pub(super) fn range(canvas: &mut Canvas<'_>, field: &Field, range: MapRange, is_auto: bool) {
+    let (edges, at, runs) = range_box(canvas, field, range, is_auto);
+    let [_, over, below] = if is_auto { TWO_LINES } else { [1.0, 0.0, 0.0] };
     canvas.rounded(edges, ROUND, Some(DARK), Some((LINE, WHITE)));
+    if is_auto {
+        let word = pt(at.x, at.y - over * field.box_high);
+        canvas.text(word, AUTO.sized(AUTO.size * field.letters), BY_ITSELF);
+    }
     canvas.runs(
-        at,
+        pt(at.x, at.y + below * field.box_high),
         Align::Centre,
         &runs.each_ref().map(|(s, w)| (*s, w.as_str())),
     );
@@ -104,6 +116,7 @@ fn range_box(
     canvas: &mut Canvas<'_>,
     field: &Field,
     range: MapRange,
+    is_auto: bool,
 ) -> (Rect, Point, [(Text, String); 2]) {
     let (figure, unit) = written(range);
     let smaller = |text: Text| text.sized(text.size * field.letters);
@@ -112,17 +125,23 @@ fn range_box(
         .iter()
         .map(|(its, word)| canvas.width(*its, word))
         .sum();
+    let wide = wide.max(if is_auto {
+        canvas.width(smaller(AUTO), BY_ITSELF)
+    } else {
+        0.0
+    });
     let wide = wide + 2.0 * BESIDE;
     let at = match field.range {
         Stands::About(at) => at,
         Stands::From(left) => pt(left.x + wide / 2.0, left.y),
     };
-    (Rect::centred(at, wide, field.box_high), at, runs)
+    let [higher, _, _] = if is_auto { TWO_LINES } else { [1.0, 0.0, 0.0] };
+    (Rect::centred(at, wide, field.box_high * higher), at, runs)
 }
 
 /// Areas occupied by the fixed frame labels and north arrow that waypoint plates avoid.
 pub(super) fn kept_clear(canvas: &mut Canvas<'_>, field: &Field, map: &Map) -> Vec<Rect> {
-    let mut kept = vec![range_box(canvas, field, map.range).0];
+    let mut kept = vec![range_box(canvas, field, map.range, map.is_auto).0];
     if field.disc.is_none() && map.tells_directions() {
         let [x, y, wide, high] = UP;
         let window = field.window;

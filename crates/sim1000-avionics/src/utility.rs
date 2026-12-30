@@ -226,6 +226,11 @@ impl Utility {
         self.maximum = self.maximum.max(knots);
     }
 
+    /// Whether the aircraft is in the air, as the last step found it.
+    pub(crate) const fn flies(&self) -> bool {
+        self.airborne.flies()
+    }
+
     /// Sets something back at `now`.
     pub(crate) fn reset(&mut self, what: Reset, now: Time) {
         let is = |one| what == one || what == Reset::All;

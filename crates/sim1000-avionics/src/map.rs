@@ -9,6 +9,7 @@
 //!
 //! Not here yet: the map pointer, the range that goes by the next waypoint, and airspaces.
 
+mod auto_zoom;
 mod extensions;
 mod few;
 mod marks;
@@ -27,12 +28,15 @@ use avionics_base::time::Time;
 use crate::dead_reckoning::Placed;
 use crate::deck::Given;
 use crate::engine_strip::Counted;
+use crate::softkeys::Display;
 use crate::softkeys::levels::Row;
 use crate::terrain::{TerrainBadge, TerrainOverlayMode};
 use crate::traffic::{TrafficBadge, TrafficView};
 use crate::unit::nose;
 use crate::weather::WeatherBadge;
 
+pub use auto_zoom::{AutoZoomSetup, ZoomedDisplays};
+use auto_zoom::{Flown, Zoom};
 pub use extensions::Extensions;
 pub use few::{Few, ShortName, Spot, is_on_maps};
 pub(crate) use marks::View;
@@ -104,6 +108,8 @@ impl Detail {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct MapChoice {
     range: MapRange,
+    /// Whether it is the crew's.
+    zoom: Zoom,
     detail: Detail,
 }
 
@@ -111,6 +117,7 @@ impl MapChoice {
     /// Turns the knob of the range by so many clicks, outwards positive.
     pub(crate) fn turn(&mut self, clicks: i8) {
         self.range = self.range.turned(clicks);
+        self.zoom = Zoom::Turned;
     }
 
     /// How much stands on it.
@@ -247,6 +254,19 @@ pub(crate) struct Maps {
     pub(crate) pages: MapChoice,
 }
 
+impl Maps {
+    /// Chooses the ranges of the maps that do so by themselves.
+    pub(crate) fn zoom(given: Given<'_>, counted: &mut Counted) {
+        let flown = Flown::of(given, counted);
+        let setup = &counted.setup.map.auto_zoom;
+        counted.maps.flight.zoom(Display::Flight, setup, &flown);
+        counted
+            .maps
+            .pages
+            .zoom(Display::MultiFunction, setup, &flown);
+    }
+}
+
 /// A map as a display shows it. The default is that of a display that has been told nothing yet.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Map {
@@ -256,6 +276,8 @@ pub struct Map {
     pub subject: Subject,
     /// How far it is from its middle to the ring.
     pub range: MapRange,
+    /// It has chosen that by itself.
+    pub is_auto: bool,
     /// How much stands on it.
     pub detail: Detail,
     /// Which altitudes stand beside the points of the flight plan.
@@ -314,6 +336,7 @@ impl Map {
             room,
             subject,
             range: choice.range,
+            is_auto: choice.zoom == Zoom::Chosen,
             detail: choice.detail,
             callouts: counted.setup.map.callouts.at(choice.range),
             orientation: up_deg.map_or(Orientation::North, |_| wanted),

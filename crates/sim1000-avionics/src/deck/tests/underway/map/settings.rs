@@ -38,6 +38,12 @@ fn written(value: Option<SettingValue>) -> String {
             assert_eq!(range.unit(), RangeUnit::NauticalMiles);
             format!("{}NM", range.figure())
         }
+        Some(SettingValue::Minutes(minutes)) => format!("{minutes}min"),
+        Some(SettingValue::Entry(entry, unit)) => {
+            let mut letters: Vec<_> = entry.letters().map(String::from).collect();
+            letters[entry.place] = format!("[{}]", letters[entry.place]);
+            format!("{}{unit}", letters.concat())
+        }
         other => word(other).into(),
     }
 }
@@ -58,6 +64,18 @@ fn list(flight: &Flight) -> Option<(Vec<String>, String)> {
         .collect();
     let lit = names[list.lit].clone();
     Some((names, lit))
+}
+
+/// The line with the cursor, and what stands in its field. A figure that is being entered stands in brackets.
+pub(super) fn written_at(flight: &Flight) -> Option<(&'static str, String)> {
+    let mut lines = window(flight)?.lines.into_iter().flatten();
+    lines.find_map(|line| {
+        let its = match line.cursor? {
+            SettingPart::Word => line.word,
+            SettingPart::Value => line.value,
+        };
+        Some((line.name, written(its)))
+    })
 }
 
 /// Goes to a line of the group that is chosen.

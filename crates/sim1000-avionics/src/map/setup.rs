@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{MapRange, Symbols};
+use super::{AutoZoomSetup, MapRange, Symbols};
 use crate::terrain::TerrainPrefs;
 use crate::traffic::TrafficPrefs;
 use crate::vertical_navigation::{Constraint, ConstraintKind};
@@ -130,6 +130,8 @@ pub struct MapSetup {
     pub orientation: Orientation,
     /// From which range on it is north all the same.
     pub north_up_above: NorthUpAbove,
+    /// The ranges that the maps choose.
+    pub auto_zoom: AutoZoomSetup,
     /// The missed approach lies on the map before it is flown.
     pub missed_approach: bool,
     /// The symbols on it.
@@ -149,6 +151,7 @@ impl Default for MapSetup {
         Self {
             orientation: Orientation::North,
             north_up_above: NorthUpAbove::default(),
+            auto_zoom: AutoZoomSetup::default(),
             missed_approach: true,
             symbols: Symbols::default(),
             callouts: CalloutSetup::default(),

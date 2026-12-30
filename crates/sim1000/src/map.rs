@@ -319,7 +319,7 @@ impl Field {
         weather: Option<&Weather>,
         is_turned: bool,
     ) {
-        frame::range(canvas, self, map.range);
+        frame::range(canvas, self, map.range, map.is_auto);
         aircraft::draw(canvas, self.ring.0, view, map);
         if is_turned {
             terrain::draw_impact(canvas, view, map);

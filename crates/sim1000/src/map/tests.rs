@@ -166,6 +166,41 @@ fn the_range_stands_on_the_ring() {
     }
 }
 
+/// Over a range that the map has chosen there is a word that says so, in the same box, which is higher for that.
+///
+/// [2: MAP-086] [2: MAP-300]
+#[test]
+fn the_box_says_that_the_map_has_chosen_the_range() {
+    for room in [
+        Room::Whole,
+        Room::BesideColumn,
+        Room::Inset,
+        Room::InsetAtRight,
+        Room::Compass,
+    ] {
+        let map = Map {
+            room,
+            orientation: Orientation::Heading,
+            ..map()
+        };
+        let auto = |is_auto| texts(&alone(&Map { is_auto, ..map }), CYAN);
+        let place = |words: &[(String, [f32; 2])], word: &str| {
+            words
+                .iter()
+                .find(|(text, _)| text == word)
+                .map(|(_, at)| *at)
+        };
+        assert_eq!(place(&auto(false), "AUTO"), None);
+        let words = auto(true);
+        let (word, figure) = (place(&words, "AUTO").unwrap(), place(&words, "25").unwrap());
+        let high = Field::of(room).box_high;
+        assert!((figure[1] - word[1] - 0.62 * high).abs() < 0.1, "{room:?}");
+        // What says which way is up stays clear of it.
+        let window = Field::of(room).window;
+        assert!(word[1] - 0.41 * high > window.y + 17.5, "{room:?}");
+    }
+}
+
 /// The label says which way is up, and the arrow leads to the north.
 ///
 /// [2: MAP-037] [2: MAP-068]

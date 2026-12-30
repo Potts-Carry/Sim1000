@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The range, the direction at the top and the level of detail of the maps.
 
+mod auto_zoom;
 mod extensions;
 mod lent;
 mod marks;

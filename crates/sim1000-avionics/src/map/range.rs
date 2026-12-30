@@ -131,6 +131,20 @@ impl MapRange {
         Self(self.0.saturating_add_signed(clicks).min(LAST))
     }
 
+    /// The smallest one that is as far as this or farther. The largest one if none is.
+    pub(super) fn at_least(nm: f64) -> Self {
+        let mut all = (0..=LAST).map(Self);
+        let its = all.find(|range| range.metres() >= nm * METRES_PER_NM);
+        its.unwrap_or(Self::LARGEST)
+    }
+
+    /// The largest one that is not farther than this. The smallest one if none is.
+    pub(super) fn at_most(nm: f64) -> Self {
+        let mut all = (0..=LAST).rev().map(Self);
+        let its = all.find(|range| range.metres() <= nm * METRES_PER_NM);
+        its.unwrap_or(Self::SMALLEST)
+    }
+
     /// The ranges up to `most` that can be set for something on the maps, the smallest first: requirement MAP-293.
     pub(super) fn settable(most: Self) -> impl Iterator<Item = Self> {
         (Self::NM_1.0..=most.0).map(Self)

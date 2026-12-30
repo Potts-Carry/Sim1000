@@ -3,7 +3,8 @@
 //! What the window with the settings of the maps shows: a line for each setting, and the list from which one is chosen.
 
 use super::items::SettingGroup;
-use crate::map::{MapRange, Orientation};
+use crate::map::{MapRange, Orientation, ZoomedDisplays};
+use crate::setup_page::NumberEntry;
 
 /// The lines that it has room for.
 pub const MOST_LINES: usize = 15;
@@ -12,7 +13,7 @@ pub const MOST_LINES: usize = 15;
 pub const MOST_CHOICES: usize = 8;
 
 /// What stands in a field.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingValue {
     /// A group of settings.
     Group(SettingGroup),
@@ -22,6 +23,12 @@ pub enum SettingValue {
     Orientation(Orientation),
     /// A range.
     Range(MapRange),
+    /// The displays whose maps choose their ranges.
+    Displays(ZoomedDisplays),
+    /// So many minutes.
+    Minutes(u16),
+    /// A number that is being entered, and its unit.
+    Entry(NumberEntry, &'static str),
     /// What would stand there if the maps had what is set there.
     Plain(&'static str),
 }
@@ -35,7 +42,8 @@ impl SettingValue {
             Self::Switch(true) => Some("On"),
             Self::Switch(false) => Some("Off"),
             Self::Orientation(up) => Some(up.word()),
-            Self::Range(_) => None,
+            Self::Displays(displays) => Some(displays.word()),
+            Self::Range(_) | Self::Minutes(_) | Self::Entry(..) => None,
             Self::Plain(word) => Some(word),
         }
     }
@@ -115,6 +123,8 @@ pub(super) enum Choices {
     Orientations,
     /// The ranges up to this one.
     Ranges(MapRange),
+    /// The displays whose maps choose their ranges.
+    Displays,
 }
 
 impl Choices {
@@ -123,6 +133,7 @@ impl Choices {
             Self::Groups => SettingValue::Group(*SettingGroup::ALL.get(place)?),
             Self::Orientations => SettingValue::Orientation(*Orientation::ALL.get(place)?),
             Self::Ranges(most) => SettingValue::Range(MapRange::settable(most).nth(place)?),
+            Self::Displays => SettingValue::Displays(*ZoomedDisplays::ALL.get(place)?),
         };
         Some(Choice {
             value,
