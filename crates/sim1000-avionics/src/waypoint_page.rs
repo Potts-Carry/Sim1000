@@ -17,7 +17,7 @@ mod facts;
 mod work;
 
 pub use facts::{AirportFacts, Beside, Facts, Kind, LINES, Service, ShownFrequency, ShownRunway};
-pub(crate) use facts::{Part, airport_facts, facts, reference, service_name};
+pub(crate) use facts::{Part, airport_facts, facts, nearest_airport, reference, service_name};
 pub(crate) use work::Work;
 
 /// The option of the menu that shows the end of the flight plan.

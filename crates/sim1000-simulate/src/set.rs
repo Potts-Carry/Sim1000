@@ -269,6 +269,8 @@ impl Set {
             let lent = Lent {
                 stored: stored.as_deref_mut(),
                 checklists: self.shared.kept.checklists.as_deref(),
+                // Nobody here writes the data of the flight down.
+                has_card: false,
             };
             let database = self.shared.kept.database.get();
             let step = self.deck.step_with(now, handed, &hands, database, lent);

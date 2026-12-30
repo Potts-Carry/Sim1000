@@ -13,6 +13,7 @@ mod descent;
 mod direct_to;
 mod entered;
 mod facility;
+mod flight_log;
 mod heard;
 mod held;
 mod integrity;
@@ -75,6 +76,8 @@ struct Flight {
     stored: Box<StoredPlans>,
     /// The checklists that it has, if any.
     checklists: Option<Box<Checklists>>,
+    /// Whether the host has a card for the data of the flight.
+    has_card: bool,
 }
 
 impl Flight {
@@ -92,6 +95,7 @@ impl Flight {
             events: Events::new(),
             stored: memory(),
             checklists: None,
+            has_card: false,
         }
     }
 
@@ -123,6 +127,7 @@ impl Flight {
         let lent = Lent {
             stored: Some(&mut *self.stored),
             checklists: self.checklists.as_deref(),
+            has_card: self.has_card,
         };
         self.says.hand(self.at, now, |readings| {
             let handed = HandedOver::new(last, readings);

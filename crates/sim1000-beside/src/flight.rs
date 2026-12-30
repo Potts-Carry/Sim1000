@@ -17,6 +17,7 @@ use tracing::{info, warn};
 
 use crate::arguments::Arguments;
 use crate::engine_hours::{EngineHours, EngineHoursError};
+use crate::flight_data::FlightData;
 use crate::journal::Journal;
 use crate::kept_setup::KeptSetup;
 use crate::pace::Pace;
@@ -174,7 +175,8 @@ fn fly_in_blocking<S: Simulator, C: Camera>(
         speaker,
         panels,
     };
-    let ended = go_on_blocking(simulator, &mut serving, &mut kept, cabin, pace);
+    let card = FlightData::in_blocking(arguments.flight_log);
+    let ended = go_on_blocking(simulator, &mut serving, &mut kept, cabin, card, pace);
     kept.hours
         .keep_blocking(serving.beside().engine_in_service());
     kept.setup.keep_blocking(serving.beside().setup());
@@ -210,6 +212,7 @@ fn go_on_blocking<S: Simulator, C: Camera>(
     serving: &mut Serving<S::Seen, C>,
     kept: &mut Kept,
     mut cabin: Cabin<'_>,
+    mut card: FlightData,
     mut pace: Pace,
 ) -> Result<(), FlightError> {
     let pane = cabin.pane;
@@ -228,7 +231,9 @@ fn go_on_blocking<S: Simulator, C: Camera>(
         if simulation == S::SILENT {
             serving.beside().fall_silent();
         }
+        serving.beside().put_card(card.is_there());
         serving.go_on(|pacer, events| simulator.turn(&heard, pacer, events))?;
+        card.write_blocking(serving.beside().logged());
         let beside = serving.beside();
         kept.hours.go_on_blocking(beside.engine_in_service());
         kept.setup.go_on_blocking(Instant::now(), beside.setup());

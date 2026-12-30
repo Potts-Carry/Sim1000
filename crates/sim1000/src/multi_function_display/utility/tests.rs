@@ -61,6 +61,19 @@ fn each_line_has_its_label_and_its_value() {
     }
 }
 
+/// [2: ADD-233, SYS-445]
+#[test]
+fn the_logger_says_whether_it_writes() {
+    for (is_logging, status) in [(true, "Status Logging Data "), (false, "Status No Card ")] {
+        let seen = told(UtilityPage {
+            is_logging,
+            ..page()
+        });
+        assert_eq!(line(&seen, LOGGER[0]), "Flight Data Logger ");
+        assert_eq!(line(&seen, STATUS), status);
+    }
+}
+
 /// [2: SYS-439 invalid]
 #[test]
 fn what_is_not_known_has_dashes() {

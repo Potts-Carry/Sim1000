@@ -59,6 +59,9 @@ sim1000 [--xplane 127.0.0.1:49000 | --demo] [--cockpit 127.0.0.1:48100]
   --checklists    the checklists for the display on the right come from this file: `[Name]` begins a group and
                   `[!Name]` the one for an emergency, `= Name` a checklist, and any other line is an item,
                   `what | response`. Without it there is an example, which is not for flight
+  --flight-log    this folder, which has to be there already, is the card that the data of the flight is written
+                  to: a new file each time the display on the right gets power, with a line for each second, for
+                  a program for tables. Without it there is no card
   --fault         for training: a unit reports the fault whose message has this head, such as \"COM1 SERVICE\".
                   Several faults can have the same head, and the option can be given several times
 
@@ -108,6 +111,8 @@ pub struct Arguments {
     pub navigation_data: Option<PathBuf>,
     /// The file with the checklists. None for the example.
     pub checklists: Option<PathBuf>,
+    /// The folder that is the card for the data of the flight. None: there is no card.
+    pub flight_log: Option<PathBuf>,
     /// The faults that the units report of themselves.
     pub faults: Faults,
 }
@@ -144,6 +149,7 @@ impl Default for Arguments {
             memory: None,
             navigation_data: None,
             checklists: None,
+            flight_log: None,
             faults: Faults::NONE,
         }
     }
@@ -253,7 +259,7 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageErr
                 continue;
             }
             "--engine-hours" | "--user-waypoints" | "--memory" | "--navigation-data"
-            | "--checklists" => {
+            | "--checklists" | "--flight-log" => {
                 // Another option is no name of a file.
                 let file = words.next().filter(|word| !word.starts_with("--"));
                 let place = match option.as_str() {
@@ -261,6 +267,7 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageErr
                     "--memory" => &mut arguments.memory,
                     "--navigation-data" => &mut arguments.navigation_data,
                     "--checklists" => &mut arguments.checklists,
+                    "--flight-log" => &mut arguments.flight_log,
                     _ => &mut arguments.user_waypoints,
                 };
                 *place = Some(file.ok_or(UsageError::File(option))?.into());

@@ -35,6 +35,7 @@ pub mod facility;
 pub mod faults;
 pub mod flight_display;
 pub mod flight_id;
+pub mod flight_log;
 pub mod flight_plan;
 pub mod gauges;
 pub mod glideslope;

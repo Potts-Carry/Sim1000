@@ -65,6 +65,10 @@ fn the_files_and_the_folder_for_what_is_kept_can_be_named() {
     assert_eq!(read.checklists, None);
     let read = self::read("--checklists mine.txt").unwrap();
     assert_eq!(read.checklists, Some("mine.txt".into()));
+    assert_eq!(read.flight_log, None);
+    let read = self::read("--flight-log card").unwrap();
+    assert_eq!(read.flight_log, Some("card".into()));
+    assert_eq!(read.checklists, None);
     assert_eq!((read.navigation_data, read.user_waypoints), (None, None));
     let read = self::read("--memory deck --window").unwrap();
     assert_eq!(read.memory, Some("deck".into()));

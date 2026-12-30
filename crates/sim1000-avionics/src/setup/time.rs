@@ -45,6 +45,14 @@ impl TimeSetting {
         (-MOST_MIN..=MOST_MIN).contains(&minutes)
     }
 
+    /// The same offset where local time is told, whatever form the displays have.
+    pub(crate) const fn local(self) -> Self {
+        Self {
+            format: TimeFormat::LocalTwentyFour,
+            ..self
+        }
+    }
+
     /// How many seconds the time that is told is ahead of universal time.
     fn ahead_s(self) -> f64 {
         match self.format {

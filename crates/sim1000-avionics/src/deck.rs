@@ -17,6 +17,7 @@ use crate::crew_alerts::causes::Watched;
 use crate::engine_strip::Counted;
 use crate::faults::Faults;
 use crate::flight_display::HeightUnit;
+use crate::flight_log::Logged;
 use crate::flight_plan::{FlightPlan, Navigation, Turns, Variation};
 use crate::gauges::GaugesError;
 use crate::menu::MenusError;
@@ -277,6 +278,8 @@ impl Deck {
         let mode = Display::ALL.map(|which| self.reversion.mode(which));
         self.counted.fly(now, readings, database);
         self.counted.utility.step(&tick, readings, has_power);
+        let log = &mut self.counted.utility.log;
+        log.step(now, lent.has_card, multi_function);
         self.tuning.hear(now, readings, works);
         self.counted.transponder.hear(now, readings);
         let counted = &mut self.counted;
@@ -317,6 +320,19 @@ impl Deck {
             went = went.and(display.finish(given, &mut self.counted, &self.tuning, lent.again()));
         }
         went
+    }
+
+    /// What is to be written to the card after the last step, once each second while the multi-function display is on.
+    /// A host asks after each step that was taken, with the `readings` and the `database` of that step. What the clock
+    /// of the computer tells in seconds since 1970, `clock_s`, names the file where the receiver does not tell the day.
+    #[must_use]
+    pub fn log<'a>(
+        &'a self,
+        readings: &'a Readings<'a>,
+        database: &dyn NavDb,
+        clock_s: f64,
+    ) -> Option<Logged<'a>> {
+        self.counted.logged(self.last?, readings, database, clock_s)
     }
 
     /// Whether the step is taken.

@@ -268,7 +268,7 @@ fn surely(
 
 /// The nearest airport on which an aeroplane can land. Basis: assumed that a heliport does not count, and a
 /// private airport does.
-pub(super) fn nearest_airport(
+pub(crate) fn nearest_airport(
     near: LatLon,
     database: &dyn NavDb,
 ) -> Result<Option<NavPoint>, Unread> {

@@ -12,6 +12,8 @@ pub struct Lent<'a> {
     pub stored: Option<&'a mut StoredPlans>,
     /// The checklists of the aircraft, the same for as long as it has power. None: it has none.
     pub checklists: Option<&'a Checklists>,
+    /// There is a card, and what [`Deck::log`](super::Deck::log) gives is written to it.
+    pub has_card: bool,
 }
 
 impl Lent<'_> {
@@ -20,6 +22,7 @@ impl Lent<'_> {
         Lent {
             stored: self.stored.as_deref_mut(),
             checklists: self.checklists,
+            has_card: self.has_card,
         }
     }
 }

@@ -70,6 +70,7 @@ impl Crew {
         let lent = Lent {
             stored: Some(&mut *flight.stored),
             checklists: flight.checklists.as_deref(),
+            has_card: flight.has_card,
         };
         flight.says.hand(flight.at, now, |readings| {
             let handed = HandedOver::new(last, readings);

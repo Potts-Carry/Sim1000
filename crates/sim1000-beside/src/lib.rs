@@ -16,6 +16,7 @@ mod card;
 mod demo;
 mod engine_hours;
 mod flight;
+mod flight_data;
 #[cfg(test)]
 mod folder;
 mod journal;

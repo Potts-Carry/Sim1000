@@ -256,6 +256,11 @@ ADD-313	the guide says that both ways lead to the page and not where the cursor 
 ADD-314	the guide says only what ENT does on an item that is not done
 ADD-315	the guide does not say when the marks go; an item of the last flight that seems to be done could be left out
 ADD-316	the deck has the file from the maker of the aircraft; one that quietly gave way to another would have the crew follow a checklist that is not theirs
+ADD-317	the guide lists what is kept and shows only the name of a file (looked at 02177-03b#fig-8-63, 02177-02a, 02177-00b); a figure of before would look like one that was measured
+ADD-318	the guide says that a file begins when the system is powered up with a card in it; in the first moment no unit has told anything, and the file would never have the name of an airport
+ADD-319	the guide does not say what the name is then; the time of the one with the day of the other would be a moment that never was
+ADD-320	the guide does not name the unit of the deflection; how far a needle at its stop would go on nobody knows
+ADD-321	the guide does not say it; a simulator can begin the same flight at the same time again
 WPT-104	the guide gives the 1,000-waypoint limit and the creation prompt but does not specify notice wording when the list is full or the waypoint was created concurrently on the other display
 WPT-105	the guide has a new user waypoint offered for an identifier that is in no database, and does not say what happens while the database cannot be read; its system messages tell of a database with an error and not what an entry does then, so the words are made here in the manner of the notice of a full list
 WPT-106	the guide says with which airport the page opens and how another is chosen, and not for how long that one stays
