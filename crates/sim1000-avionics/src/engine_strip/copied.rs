@@ -27,6 +27,7 @@ impl Counted {
             height_unit,
             maps,
             protections,
+            airspaces,
             traffic,
             terrain,
         } = source;
@@ -49,6 +50,7 @@ impl Counted {
         self.height_unit = *height_unit;
         self.maps = *maps;
         self.protections = *protections;
+        self.airspaces.clone_from(airspaces);
         self.traffic.clone_from(traffic);
         self.terrain.clone_from(terrain);
     }

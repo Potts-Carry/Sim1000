@@ -320,7 +320,8 @@ fn of_airport(airport: &Airport<'_>, part: Part) -> AirportFacts {
     }
 }
 
-fn shown_frequency(frequency: &AirportFrequency<'_>) -> ShownFrequency {
+/// The frequency as a page shows it.
+pub(crate) fn shown_frequency(frequency: &AirportFrequency<'_>) -> ShownFrequency {
     ShownFrequency {
         // A name without room loses its end, and the frequency stays.
         service: service_name(frequency.service),
@@ -332,13 +333,18 @@ fn shown_frequency(frequency: &AirportFrequency<'_>) -> ShownFrequency {
 }
 
 /// As much of `words` as there is room for.
-pub(crate) fn service_name(words: &str) -> Service {
+pub(crate) fn as_much_of<const ROOM: usize>(words: &str) -> Name<ROOM> {
     let mut ends = words
         .char_indices()
         .rev()
         .map(|(at, letter)| at.saturating_add(letter.len_utf8()));
-    let longest = ends.find_map(|end| Service::new(words.get(..end)?).ok());
+    let longest = ends.find_map(|end| Name::new(words.get(..end)?).ok());
     longest.unwrap_or_default()
+}
+
+/// The same for whom a frequency reaches.
+pub(crate) fn service_name(words: &str) -> Service {
+    as_much_of(words)
 }
 
 fn shown_runway(runway: &Runway<'_>, place: usize, all: usize) -> ShownRunway {

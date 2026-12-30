@@ -6,7 +6,7 @@
 //! and its softkeys lie where they do here, to about a unit. As there, what can be changed is cyan. What the
 //! guide calls fixed is white here, though the figure has some of it in cyan.
 //!
-//! Not here yet: the boxes for the alerts of airspaces and of the runway, and that of the second page for the charts.
+//! Not here yet: the box for the alerts of the runway, and that of the second page for the charts.
 //! Their places are empty.
 
 use avionics_base::calendar::Date;
@@ -14,10 +14,11 @@ use avionics_base::navdata::WantedSurface;
 use sim_glass::{Canvas, LayerId, Rect};
 use sim1000_avionics::data_bar::Item;
 use sim1000_avionics::setup::{
-    ArrivalAlert, Audio, ChannelSpacing, DataBar, NearAirports, North, PageNavigation,
-    PositionFormat, Qfe, QfeReference, ScaleChoice, TemperatureUnit, TimeFormat, Transition, Voice,
+    AirspaceAlerts, AirspaceKind, ArrivalAlert, Audio, ChannelSpacing, DataBar, NearAirports,
+    North, PageNavigation, PositionFormat, Qfe, QfeReference, ScaleChoice, TemperatureUnit,
+    TimeFormat, Transition, Voice,
 };
-use sim1000_avionics::setup_page::{AudioField, Field, PageField, Part, SetupPage};
+use sim1000_avionics::setup_page::{AirspaceField, AudioField, Field, PageField, Part, SetupPage};
 
 use super::named_box::GROUND;
 use super::utility;
@@ -56,6 +57,11 @@ const TRANSITION: Box = Box {
     column: 0,
     ends: [632.0, 703.8],
     name: "BARO Transition Alert",
+};
+const AIRSPACES: Box = Box {
+    column: 1,
+    ends: [202.1, 424.4],
+    name: "Airspace Alerts",
 };
 const ARRIVAL: Box = Box {
     column: 1,
@@ -137,6 +143,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
     time(&mut pen, shown);
     units(&mut pen, shown);
     transition(&mut pen, shown.setup.transition);
+    airspaces(&mut pen, shown.setup.airspaces);
     arrival(&mut pen, shown.setup.arrival);
     pen.open(&FLIGHT_DIRECTOR);
     pen.fixed(
@@ -256,6 +263,26 @@ fn transition(pen: &mut Pen<'_, '_>, shown: Transition) {
     pen.switch(line, level.is_on, Field::LevelAlert);
     let hundreds = format!("FL{:03}", level.at);
     pen.number(line, "Level", (&hundreds, "", Field::TransitionLevel));
+}
+
+/// Draws the box that says of which airspaces the crew hears.
+fn airspaces(pen: &mut Pen<'_, '_>, shown: AirspaceAlerts) {
+    pen.open(&AIRSPACES);
+    let feet = shown.buffer_ft.to_string();
+    let buffer = Field::Airspace(AirspaceField::Buffer);
+    pen.number(AIRSPACES.line(0), "Altitude Buffer", (&feet, "FT", buffer));
+    for (number, kind) in (1..).zip(AirspaceKind::ALL) {
+        let label = match kind {
+            AirspaceKind::ClassB => "CL B/TMA/AWY",
+            AirspaceKind::ClassC => "CL C/CTA",
+            AirspaceKind::ClassD => "CL A/D",
+            AirspaceKind::Restricted => "Restricted",
+            AirspaceKind::Military => "MOA (Military)",
+            AirspaceKind::Other => "Other",
+        };
+        let field = Field::Airspace(AirspaceField::Alert(kind));
+        pen.switch_behind(AIRSPACES.line(number), label, (shown.is_on(kind), field));
+    }
 }
 
 /// Draws the box with the alert of the arrival.

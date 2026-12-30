@@ -12,6 +12,41 @@ pub(crate) struct Shape {
     pub(crate) largest: &'static [u8],
 }
 
+/// Hours and minutes with a sign.
+pub(super) const OFFSET: Shape = Shape {
+    has_sign: true,
+    largest: &[1, 9, 5, 9],
+};
+/// An altitude in feet, and a flight level.
+pub(super) const ALTITUDE: Shape = Shape {
+    has_sign: false,
+    largest: &[5, 9, 9, 9, 9],
+};
+pub(super) const LEVEL: Shape = Shape {
+    has_sign: false,
+    largest: &[5, 9, 9],
+};
+/// Miles and tenths: 02177-03b#s5-5-arrival-alerts has it up to 99.9.
+pub(super) const DISTANCE: Shape = Shape {
+    has_sign: false,
+    largest: &[9, 9, 9],
+};
+/// The length of a runway in feet.
+pub(super) const LENGTH: Shape = Shape {
+    has_sign: false,
+    largest: &[2, 9, 9, 9, 9],
+};
+/// An elevation in feet. That it can be below the sea is assumed.
+pub(super) const ELEVATION: Shape = Shape {
+    has_sign: true,
+    largest: &[9, 9, 9, 9],
+};
+/// How much higher and lower an airspace counts as, in feet. That it has four figures is assumed.
+pub(super) const BUFFER: Shape = Shape {
+    has_sign: false,
+    largest: &[9, 9, 9, 9],
+};
+
 /// The figures that are being entered, and the one on which the cursor stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Entry {

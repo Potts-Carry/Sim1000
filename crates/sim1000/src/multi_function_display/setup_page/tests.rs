@@ -19,6 +19,7 @@ use super::*;
 use crate::colours::{BLACK, CYAN, GREEN, LABEL, WHITE};
 use crate::seen::{Seen, areas, right, texts};
 
+mod airspaces;
 mod list;
 mod profiles;
 mod second;
@@ -273,8 +274,8 @@ fn the_box_for_heights_above_a_field_has_its_reference_with_the_elevation() {
         let seen = told(shown).remove(0);
         let both = [0, 1].map(|number| line(&seen, &QFE, number));
         let green = areas(&seen, GREEN).len();
-        // Two belong to the box with the transition, and one to that of the arrival.
-        (both, green - 3)
+        // Two belong to the transition box, six to the airspace alerts, and one to the arrival alert.
+        (both, green - 9)
     };
     let said = |[a, b]: [&str; 2]| (a.to_owned(), b.to_owned());
     // As in the figure. The switch cannot be turned without an elevation.
@@ -307,9 +308,10 @@ fn a_switch_has_a_green_arrow_to_its_other_side() {
     let [on, off] = [0, 1].map(|number| TRANSITION.line(number));
     let tips = green.iter().map(|corners| corners[1]);
     let tips: Vec<_> = tips.map(|[x, y]| (x - on.left, y)).collect();
-    let [(left, above), (right, below), _] = tips[..] else {
+    let [(left, above), (right, below), ..] = tips[..] else {
         panic!("{tips:?}");
     };
+    assert_eq!(tips.len(), 9, "{tips:?}");
     // Measured, the second one beside the same word in the box for heights above a field, where the letters are
     // a little wider.
     assert!((left - 8.3).abs() < 1.0 && (above - on.y).abs() < 0.1);
@@ -397,7 +399,7 @@ fn the_alert_of_the_arrival_has_a_switch_and_a_distance() {
     let seen = told(shown).remove(0);
     assert_eq!(line(&seen, &ARRIVAL, 0).0, "OffDistance99.9NM");
     // The point stays while the figures are entered.
-    let seen = worked(&[Act::LargeFms(9), Act::SmallFms(1), Act::LargeFms(1)]);
+    let seen = worked(&[Act::LargeFms(16), Act::SmallFms(1), Act::LargeFms(1)]);
     assert_eq!(line(&seen, &ARRIVAL, 0).0, "OnDistance11.0NM");
     assert_eq!(lit(&seen), "1");
 }

@@ -15,7 +15,7 @@ use crate::key_window::KeyWindow;
 use crate::load_frequency::LoadWindow;
 use crate::map::{Map, MapSettings};
 use crate::menu::Menu;
-use crate::nearest_page::NearestPage;
+use crate::nearest_page::Nearby;
 use crate::pages::Group;
 use crate::plan_list::PlanList;
 use crate::plan_view::AroundPlan;
@@ -76,8 +76,8 @@ pub struct MultiFunctionDisplay {
     pub user: Option<UserPage>,
     /// What stands on a page with a waypoint of the database, while one is open.
     pub waypoint: Option<WaypointPage>,
-    /// What stands on a page with the nearest waypoints, while one is open.
-    pub nearest: Option<NearestPage>,
+    /// What stands on a page with the nearest waypoints or airspaces, while one is open.
+    pub nearest: Option<Nearby>,
     /// What stands on a page on which the system is set up, while one is open.
     pub setup: Option<SetupPage>,
     /// What stands on the page with the state of the system, while that is open.

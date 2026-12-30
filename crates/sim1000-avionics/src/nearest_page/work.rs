@@ -6,8 +6,9 @@ use avionics_base::earth::LatLon;
 use avionics_base::memory::Ident;
 use avionics_base::time::Time;
 
+use super::airspaces::{self, AirspacesPage};
 use super::facts::{Sight, selected};
-use super::{APPROACHES, Cursor, FREQUENCIES, NearestPage, Selected, Sort};
+use super::{AIRSPACES, APPROACHES, Cursor, FREQUENCIES, Nearby, NearestPage, Selected, Sort};
 use crate::deck::Given;
 use crate::engine_strip::{Counted, is_dark};
 use crate::nearest::{Nearest, Wanted};
@@ -16,11 +17,20 @@ use crate::waypoint::Waypoint;
 use crate::waypoint_page::{AirportFacts, Facts};
 
 /// The page that is open, if it is one of these. Basis: assumed that it begins with the nearest waypoint each time.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "nothing here allocates, and there is one of these for each display"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub(crate) struct Work(Option<Open>);
+pub(crate) enum Work {
+    #[default]
+    Closed,
+    Waypoints(Open),
+    Airspaces(airspaces::Open),
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Open {
+pub(crate) struct Open {
     sort: Sort,
     list: Nearest,
     /// Of which waypoint and which part of it `selected` is, and by which north.
@@ -34,96 +44,122 @@ impl Work {
     /// Goes on with the aircraft where it is now, on the page with this title.
     pub(crate) fn follow(&mut self, title: &str, given: Given<'_>, counted: &Counted) {
         let sort = Sort::of(title);
-        if self.0.map(|open| open.sort) != sort {
-            self.0 = sort.map(Open::new);
+        let is_open = match self {
+            Self::Closed => sort.is_none() && title != AIRSPACES,
+            Self::Waypoints(open) => sort == Some(open.sort),
+            Self::Airspaces(_) => title == AIRSPACES,
+        };
+        if !is_open {
+            *self = match sort {
+                Some(sort) => Self::Waypoints(Open::new(sort)),
+                None if title == AIRSPACES => Self::Airspaces(airspaces::Open::new()),
+                None => Self::Closed,
+            };
         }
-        if let Some(open) = &mut self.0 {
-            open.follow(given, counted);
+        match self {
+            Self::Closed => {}
+            Self::Waypoints(open) => open.follow(given, counted),
+            Self::Airspaces(open) => open.follow(given, counted),
         }
     }
 
-    pub(crate) fn page(&self, now: Time) -> Option<NearestPage> {
-        let open = self.0.as_ref()?;
-        let mut list = open.list.list();
-        if let Ok(lines) = &mut list.lines {
-            let hidden = lines.iter_mut().skip(open.sort.lines());
-            hidden.for_each(|line| *line = None);
+    pub(crate) fn page(&self, now: Time) -> Option<Nearby> {
+        match self {
+            Self::Closed => None,
+            Self::Waypoints(open) => Some(Nearby::Waypoints(open.page(now))),
+            Self::Airspaces(open) => Some(Nearby::Airspaces(AirspacesPage {
+                is_dark: is_dark(now),
+                ..open.page()
+            })),
         }
-        Some(NearestPage {
-            sort: open.sort,
-            list,
-            selected: open.selected,
-            cursor: open.cursor,
-            is_dark: is_dark(now),
-        })
     }
 
     /// Whether the knob belongs to the page.
-    pub(crate) fn has_cursor(&self) -> bool {
-        self.0.is_some_and(|open| open.cursor.is_some())
+    pub(crate) const fn has_cursor(&self) -> bool {
+        match self {
+            Self::Closed => false,
+            Self::Waypoints(open) => open.cursor.is_some(),
+            Self::Airspaces(open) => open.has_cursor(),
+        }
     }
 
     /// Pushes the knob: the cursor comes, or goes.
     pub(crate) fn push(&mut self) {
-        if let Some(open) = &mut self.0 {
-            let is_wanted = open.cursor.is_none();
-            open.put(is_wanted.then_some(Cursor::Waypoint));
+        match self {
+            Self::Closed => {}
+            Self::Waypoints(open) => {
+                let is_wanted = open.cursor.is_none();
+                open.put(is_wanted.then_some(Cursor::Waypoint));
+            }
+            Self::Airspaces(open) => open.push(),
         }
     }
 
     /// Whether a softkey or an option of the menu can put the cursor somewhere now.
     pub(crate) fn offers(&self, label: &str) -> bool {
-        let open = self.0.as_ref();
-        open.is_some_and(|open| Cursor::of(label).is_some_and(|to| open.has(to)))
+        match self {
+            Self::Closed => false,
+            Self::Waypoints(open) => Cursor::of(label).is_some_and(|to| open.has(to)),
+            Self::Airspaces(open) => open.offers(label),
+        }
     }
 
     /// Puts the cursor where this softkey or this option of the menu has it. False: it has none here.
     pub(crate) fn go_to(&mut self, label: &str) -> bool {
         let offers = self.offers(label);
-        if offers && let Some(open) = &mut self.0 {
-            open.put(Cursor::of(label));
+        match self {
+            Self::Waypoints(open) if offers => open.put(Cursor::of(label)),
+            Self::Airspaces(open) if offers => open.go_to(label),
+            _ => {}
         }
         offers
     }
 
-    /// Turns the large ring of the knob: on to another waypoint, frequency or approach. The runway is for the small
-    /// one alone.
+    /// Turns the large ring of the knob: on to another waypoint, airspace, frequency or approach. The runway is for the
+    /// small one alone.
     pub(crate) fn large(&mut self, clicks: i8) {
-        if let Some(open) = &mut self.0
-            && open.cursor != Some(Cursor::Runway)
-        {
-            open.turn(clicks);
+        match self {
+            Self::Waypoints(open) if open.cursor == Some(Cursor::Runway) => {}
+            _ => self.small(clicks),
         }
     }
 
     /// Turns the small ring, which does the same, and goes to another runway.
     pub(crate) fn small(&mut self, clicks: i8) {
-        if let Some(open) = &mut self.0 {
-            open.turn(clicks);
+        match self {
+            Self::Closed => {}
+            Self::Waypoints(open) => open.turn(clicks),
+            Self::Airspaces(open) => open.turn(clicks),
         }
     }
 
-    /// Confirms, which goes on to the next waypoint. Elsewhere there is nothing to confirm yet.
+    /// Confirms, which goes on to the next waypoint or airspace. Elsewhere there is nothing to confirm yet.
     pub(crate) fn enter(&mut self) {
-        if let Some(open) = &mut self.0
-            && open.cursor == Some(Cursor::Waypoint)
-        {
-            open.turn(1);
+        match self {
+            Self::Waypoints(open) if open.cursor == Some(Cursor::Waypoint) => open.turn(1),
+            Self::Airspaces(open) => open.enter(),
+            _ => {}
         }
     }
 
     /// The frequency at the cursor, kilohertz.
     pub(crate) fn frequency(&self) -> Option<u32> {
-        let open = self.0.as_ref()?;
-        let Some(Cursor::Frequency(place)) = open.cursor else {
-            return None;
-        };
-        open.frequency(place)
+        match self {
+            Self::Closed => None,
+            Self::Waypoints(open) => match open.cursor {
+                Some(Cursor::Frequency(place)) => open.frequency(place),
+                _ => None,
+            },
+            Self::Airspaces(open) => open.frequency(),
+        }
     }
 
     /// The waypoint that is selected.
     pub(crate) fn chosen(&self) -> Option<Waypoint> {
-        Some(self.0.as_ref()?.selected?.waypoint)
+        match self {
+            Self::Waypoints(open) => Some(open.selected?.waypoint),
+            _ => None,
+        }
     }
 }
 
@@ -136,6 +172,21 @@ impl Open {
             selected: None,
             sight: Sight::default(),
             cursor: None,
+        }
+    }
+
+    fn page(&self, now: Time) -> NearestPage {
+        let mut list = self.list.list();
+        if let Ok(lines) = &mut list.lines {
+            let hidden = lines.iter_mut().skip(self.sort.lines());
+            hidden.for_each(|line| *line = None);
+        }
+        NearestPage {
+            sort: self.sort,
+            list,
+            selected: self.selected,
+            cursor: self.cursor,
+            is_dark: is_dark(now),
         }
     }
 

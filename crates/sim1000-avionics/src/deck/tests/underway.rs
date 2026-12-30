@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 mod activate_past_end;
 mod adf;
+mod airspaces;
 mod altitude_without_pfd;
 mod approaches;
 mod arrival;

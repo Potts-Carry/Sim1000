@@ -8,6 +8,7 @@ use crate::setup::{Backlight, Intensity, Lit, PositionFormat, Setup, Storage, Te
 use crate::setup_page::{AudioField, Field, Part, SetupPage};
 use crate::softkeys::levels::Look;
 
+mod airspaces;
 mod near_airports;
 mod north;
 mod profiles;
