@@ -8,6 +8,7 @@ mod kept;
 mod underway;
 
 use core::num::NonZeroU8;
+use core::time::Duration;
 use std::boxed::Box;
 use std::vec::Vec;
 
@@ -21,7 +22,8 @@ use avionics_base::step::{Events, Of};
 use avionics_base::time::STEP;
 
 use super::*;
-use crate::flight_display::FlightDisplay;
+use crate::flight_display::{FlightDisplay, HeightUnit};
+use crate::flight_plan::Variation;
 use crate::pages::Group;
 
 /// Steps `deck` from the instant after `now`, `count` times, and gives the last instant.
