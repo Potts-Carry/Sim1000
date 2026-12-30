@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The path down of an approach by satellite.
 
+mod bent;
 mod sources;
 
 use std::format;

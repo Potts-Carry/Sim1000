@@ -35,22 +35,26 @@ enum Stage {
     Final,
 }
 
-/// What the satellites do not give any more.
+/// What the satellites do not give any more. The one can come and go while the other is gone all the time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Gone {
-    Corrections,
+struct Gone<T> {
     /// The place, or that the receiver vouches for it.
-    Place,
+    place: T,
+    corrections: T,
 }
 
-impl Gone {
-    fn of(position: &Position) -> Option<Self> {
-        if !is_sure(position) {
-            return Some(Self::Place);
+impl Gone<bool> {
+    fn of(position: &Position) -> Self {
+        Self {
+            place: !is_sure(position),
+            corrections: position.is_corrected.known() == Some(false),
         }
-        let is_corrected = position.is_corrected.known() != Some(false);
-        (!is_corrected).then_some(Self::Corrections)
     }
+}
+
+/// Since when something is gone that `is_gone` now.
+fn since(before: Option<Time>, is_gone: bool, now: Time) -> Option<Time> {
+    is_gone.then(|| before.filter(|before| *before <= now).unwrap_or(now))
 }
 
 /// What has become of the level.
@@ -78,8 +82,8 @@ pub(super) enum Guide {
 /// What is left of the approach.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Service {
-    /// What is gone, and since when.
-    gone: Option<(Gone, Time)>,
+    /// Since when each is gone.
+    gone: Gone<Option<Time>>,
     stands: Stands,
     pub(super) guide: Guide,
     /// The bar of the course is there. It is not until the crew has read why.
@@ -90,7 +94,10 @@ pub(super) struct Service {
 
 impl Service {
     pub(super) const WHOLE: Self = Self {
-        gone: None,
+        gone: Gone {
+            place: None,
+            corrections: None,
+        },
         stands: Stands::Published,
         guide: Guide::Satellites,
         has_bar: true,
@@ -119,31 +126,56 @@ impl Service {
         &mut self,
         now: Time,
         (published, stage): (Approach, Stage),
-        gone: Option<Gone>,
+        gone: Gone<bool>,
         has_read: bool,
     ) {
         if has_read {
             self.go_on();
         }
+        self.pass_unread(stage);
         // These do without corrections.
         let does_without = matches!(published, Approach::Lnav | Approach::Visual);
-        let gone = gone.filter(|gone| *gone != Gone::Corrections || !does_without);
-        let is_that = |(what, since): &(Gone, Time)| Some(*what) == gone && *since <= now;
-        let before = self.gone.filter(is_that);
-        self.gone = before.or(gone.map(|gone| (gone, now)));
-        let Some((gone, since)) = self.gone else {
-            self.come_back(stage);
-            return;
+        self.gone = Gone {
+            place: since(self.gone.place, gone.place, now),
+            corrections: since(
+                self.gone.corrections,
+                gone.corrections && !does_without,
+                now,
+            ),
         };
-        if now.since(since).is_none_or(|time| time < LASTS) {
+        let Gone { place, corrections } = self.gone;
+        if place.or(corrections).is_none() {
+            self.come_back(stage);
+        }
+        let is_lost = |since: Option<Time>| {
+            let time = since.and_then(|since| now.since(since));
+            time.is_some_and(|time| time >= LASTS)
+        };
+        if matches!(self.stands, Stands::GivenUp(_)) {
             return;
         }
-        match gone {
-            _ if matches!(self.stands, Stands::GivenUp(_)) => {}
-            Gone::Place if stage == Stage::Final => self.give_up(published),
-            Gone::Place if self.stands == Stands::Published => self.doubt(None),
-            Gone::Place => {}
-            Gone::Corrections => self.lose_corrections(published, stage),
+        if !is_lost(place) {
+            if is_lost(corrections) {
+                self.lose_corrections(published, stage);
+            }
+        } else if stage == Stage::Final {
+            self.give_up(published);
+        } else if self.stands == Stands::Published {
+            self.doubt(None);
+        }
+    }
+
+    /// Behind the final fix nobody is led down by what nobody has read before it, also where the corrections have come
+    /// back meanwhile. A message that has a path coming goes. Basis: assumed, PRC-124.
+    fn pass_unread(&mut self, stage: Stage) {
+        let is_unread = matches!(self.says, Some(Loss::Advisory | Loss::Downgrade));
+        let has_course = matches!(
+            self.stands,
+            Stands::Doubtful | Stands::Fallen(Approach::LnavVnav)
+        );
+        if stage == Stage::Final && is_unread && has_course {
+            let still = self.says.filter(|says| *says == Loss::Downgrade);
+            self.fall(Approach::Lnav, still);
         }
     }
 

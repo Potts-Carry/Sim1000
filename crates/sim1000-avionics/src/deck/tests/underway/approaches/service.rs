@@ -4,6 +4,7 @@
 
 mod by_air;
 mod segments;
+mod unread;
 
 use avionics_base::time::STEP;
 
@@ -388,14 +389,9 @@ fn a_message_that_is_not_read_at_the_final_fix_leaves_the_course_alone() {
             path: Path::Missing,
             ..whole(Approach::Lnav)
         };
-        assert_eq!(
-            Sees {
-                says: None,
-                ..flown.sees()
-            },
-            wanted,
-            "{guidance:?}"
-        );
+        // What was said has the altimeter leading down, but for the one that names the level.
+        let says = (guidance == Lpv).then_some(Loss::Downgrade);
+        assert_eq!(flown.sees(), Sees { says, ..wanted }, "{guidance:?}");
         flown.reads();
         assert_eq!(flown.sees(), wanted, "{guidance:?}");
     }

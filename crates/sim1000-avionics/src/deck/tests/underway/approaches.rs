@@ -41,6 +41,9 @@ const WITH_WIDTH: [(ApproachGuidance, Approach); 4] = [
     (ApproachGuidance::Lp, Approach::Lp),
 ];
 
+/// The approaches of the airport.
+const NAMES: [&str; 2] = ["MADE1", "MADE2"];
+
 /// A database that has the path point of the approach and the threshold of its runway, or cannot be read. It counts
 /// how often it is asked for the point.
 struct Points(
@@ -53,13 +56,13 @@ struct Points(
 
 impl NavDb for Points {
     fn path_point(&self, ident: &str, key: &str) -> Result<Option<PathPoint>, NavDbError> {
-        assert_eq!((ident, key), ("BBBB", "MADE1"));
+        assert!(ident == "BBBB" && NAMES.contains(&key), "{key} at {ident}");
         self.2.set(self.2.get().wrapping_add(1));
         self.0
     }
 
     fn final_station(&self, ident: &str, key: &str) -> Result<Option<FinalStation>, NavDbError> {
-        assert_eq!((ident, key), ("BBBB", "MADE1"));
+        assert!(ident == "BBBB" && NAMES.contains(&key), "{key} at {ident}");
         Ok(None)
     }
 

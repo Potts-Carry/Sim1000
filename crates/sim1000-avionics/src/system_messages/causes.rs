@@ -324,6 +324,10 @@ impl SystemMessages {
             let had_come = has_held(*held);
             *held = holds.then(|| held.map_or(Duration::ZERO, |held| held.saturating_add(passed)));
             let has_come = !had_come && has_held(*held);
+            // It says that the altimeter leads down, and nobody is to read that where it does not. Basis: assumed,
+            // PRC-124.
+            let is_void = about == About::Lost(Loss::Advisory) && !holds;
+            *notice = notice.filter(|notice| !is_void || *notice != Notice::Waits);
             *notice = super::after(*notice, [holds, has_come], about.stays());
             let (which, named) = match about {
                 About::CheckCourse(Which::First) => (Which::First, &mut *first),
