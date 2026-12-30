@@ -173,7 +173,8 @@ fn write_replacing(path: &Path, data: &[u8]) -> Result<(), ProfileIoError> {
 }
 
 fn is_safe_name(name: &str) -> bool {
-    let upper = name.to_ascii_uppercase();
+    let stem = name.split('.').next().unwrap_or(name);
+    let upper = stem.to_ascii_uppercase();
     let reserved = matches!(
         upper.as_str(),
         "CON"

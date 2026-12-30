@@ -291,11 +291,7 @@ fn export_uses_default_copy_prompts_overwrite_and_reports_failure() {
         Some((TransferNotice::ExportSucceeded, true))
     );
     assert_eq!(
-        card.files
-            .get(EXPORT_DEFAULT_NAME)
-            .unwrap()
-            .units
-            .temperature,
+        card.files[EXPORT_DEFAULT_NAME].units.temperature,
         TemperatureUnit::Fahrenheit
     );
     flight.set_up_with(&[Act::Enter], &mut card);
@@ -311,27 +307,21 @@ fn export_uses_default_copy_prompts_overwrite_and_reports_failure() {
     flight.set_up_with(&[Act::Clear], &mut card);
     assert!(flight.transfer().unwrap().notice.is_none());
     assert_eq!(
-        card.files
-            .get(EXPORT_DEFAULT_NAME)
-            .unwrap()
-            .units
-            .temperature,
+        card.files[EXPORT_DEFAULT_NAME].units.temperature,
         TemperatureUnit::Fahrenheit
     );
     flight.set_up_with(&[Act::Enter, Act::Enter], &mut card);
     assert_eq!(
-        card.files
-            .get(EXPORT_DEFAULT_NAME)
-            .unwrap()
-            .units
-            .temperature,
+        card.files[EXPORT_DEFAULT_NAME].units.temperature,
         TemperatureUnit::Celsius
     );
     flight.set_up_with(&[Act::Enter], &mut card);
 
     // Write failure reports export failed.
-    let mut fail = FakeCard::default();
-    fail.fail_write = true;
+    let mut fail = FakeCard {
+        fail_write: true,
+        ..Default::default()
+    };
     flight.set_up_with(&[Act::Softkey(EXPORT), Act::Enter], &mut fail);
     assert_eq!(
         flight.transfer().unwrap().notice,
