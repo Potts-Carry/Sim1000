@@ -212,7 +212,7 @@ fn test_mode_suppresses_alerts_and_expires() {
     assert!(sys.alert().is_some());
 }
 
-/// [2: TER-008] [2: TER-038] [2: TER-048]
+/// [2: TER-008] [2: TER-038] [2: TER-048] [2: SYS-170]
 #[test]
 fn deck_uses_gps_altitude_wires_ter_softkey_and_terrain_page() {
     let mut deck = Deck::default();

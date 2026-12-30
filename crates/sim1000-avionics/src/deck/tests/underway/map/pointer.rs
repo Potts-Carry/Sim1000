@@ -47,7 +47,7 @@ fn assert_off(at: LatLon, [east, north]: [f64; 2]) {
 /// The pointer comes on the display whose joystick is pushed, in the middle of the map, and flashes. It is not there on
 /// the other display.
 ///
-/// [2: MAP-099]
+/// [2: MAP-099] [2: SYS-026]
 #[test]
 fn a_push_brings_a_pointer_that_flashes() {
     for on in Display::ALL {
