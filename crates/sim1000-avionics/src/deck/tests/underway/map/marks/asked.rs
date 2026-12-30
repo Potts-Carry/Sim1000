@@ -153,6 +153,42 @@ fn the_larger_airports_have_room_before_the_smaller() {
     }
 }
 
+/// A waypoint that the crew makes or deletes comes and goes within a second or so, though the map stands still.
+#[test]
+fn what_the_crew_makes_is_there_soon() {
+    let (mut flight, region) = (flight(), region());
+    settle(&mut flight, &region, &[]);
+    let its = Ident::new("NEW").unwrap();
+    let new = UserPoint {
+        ident: its,
+        at: LatLon::new(0.1, 0.0),
+        reference: Reference::Place,
+        comment: Comment::EMPTY,
+        is_temporary: false,
+    };
+    let steps = Duration::from_secs(1).as_nanos() / STEP.as_nanos() + 1;
+    assert!(flight.deck.counted.points.add(new));
+    (0..steps).for_each(|_| step_in(&mut flight, &region, &[]));
+    assert!(names(&flight).contains(&"NEW".to_owned()));
+    flight.deck.counted.points.delete(its);
+    (0..steps).for_each(|_| step_in(&mut flight, &region, &[]));
+    assert!(!names(&flight).contains(&"NEW".to_owned()));
+}
+
+/// The crew switches the compass roses off and on without another question to the database.
+#[test]
+fn the_roses_are_there_if_the_crew_wants_them() {
+    let (mut flight, region) = (flight(), region());
+    settle(&mut flight, &region, &[]);
+    region.asked();
+    for is_on in [false, true] {
+        flight.deck.counted.setup.map.symbols.compass_rose = is_on;
+        step_in(&mut flight, &region, &[]);
+        assert_eq!(marks(&flight).has_roses, is_on);
+    }
+    assert_eq!(region.asked(), Vec::<&str>::new());
+}
+
 /// A database that cannot be read takes nothing with it, and what it said before is not shown as if it were there. It
 /// is asked again after a while.
 ///

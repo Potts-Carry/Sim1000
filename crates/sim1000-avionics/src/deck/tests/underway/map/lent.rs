@@ -46,12 +46,15 @@ fn a_flight_that_is_taken_back_has_its_own_plan_on_the_map() {
     };
     let one = add(&mut flight, "MORE");
     (0..40).for_each(|_| flight.step());
-    (flight.deck, flight.now) = (then, now);
+    (flight.deck, flight.now) = (copy_of(&then), now);
     flight.step();
     assert_eq!(named(&flight).0, ["AAAA", "ONE", "TWO", "BBBB"]);
     let other = add(&mut flight, "OTHER");
     assert_eq!(one.len(), other.len());
     assert!(!other.contains(&"MORE".to_owned()));
+    // The change comes before the first step.
+    (flight.deck, flight.now) = (then, now);
+    assert_eq!(add(&mut flight, "THIRD").len(), one.len());
 }
 
 /// Without power nothing stays there that would be shown again at once when it comes back.

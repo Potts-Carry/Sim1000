@@ -190,3 +190,26 @@ fn the_missed_approach_can_be_taken_from_the_map() {
     flight.step();
     assert!(has(&flight, "AGAIN"));
 }
+
+/// It has a switch and no range.
+#[test]
+fn the_compass_rose_is_switched_off_in_the_window() {
+    let mut flight = opened();
+    flight.work_on(ON, &[Act::SmallFms(2)]);
+    flight.work_on(ON, &[Act::Enter]);
+    // Six kinds with a switch and a range each stand before it, and the switch of the missed approach.
+    flight.work_on(ON, &[Act::LargeFms(13)]);
+    let rose = |flight: &Flight| {
+        let mut lines = lines(flight).into_iter();
+        lines.find(|(name, ..)| *name == "Compass Rose").unwrap()
+    };
+    let there = Some(SettingPart::Word);
+    assert_eq!(rose(&flight), ("Compass Rose", "On", there));
+    for (click, word, is_on) in [(-1, "Off", false), (1, "On", true)] {
+        flight.work_on(ON, &[Act::SmallFms(click)]);
+        assert_eq!(rose(&flight), ("Compass Rose", word, there));
+        flight.work_on(ON, &[Act::Enter]);
+        assert_eq!(flight.deck.setup().map.symbols.compass_rose, is_on);
+        flight.work_on(ON, &[Act::LargeFms(-1)]);
+    }
+}
