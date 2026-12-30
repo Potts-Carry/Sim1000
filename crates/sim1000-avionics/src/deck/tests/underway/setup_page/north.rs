@@ -111,7 +111,7 @@ fn the_pointer_to_a_waypoint_goes_with_the_compass() {
     let mut flight = northward();
     select_gps_bearing_one(&mut flight);
     let points = |flight: &Flight| {
-        let pointer = left(flight).bearings[0].unwrap();
+        let pointer = left(flight).stations.pointers[0].unwrap();
         let to = pointer.to.unwrap().measured().unwrap();
         wrap_360(to).round() % 360.0
     };

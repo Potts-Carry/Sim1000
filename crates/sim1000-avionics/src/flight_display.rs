@@ -16,7 +16,8 @@ use crate::alerts_window::AlertsWindow;
 use crate::attitude_notice::AttitudeNotice;
 use crate::autopilot::Autopilot;
 use crate::backlight_menu::BacklightMenu;
-use crate::bearings::Pointer;
+use crate::bearings::Stations;
+use crate::bearings::dme::DmeWindow;
 use crate::crew_window::CrewWindow;
 use crate::dead_reckoning::Placed;
 use crate::direct_to::DirectWindow;
@@ -144,6 +145,8 @@ pub enum Window {
     Nearest(NearestWindow),
     /// What there is to know of one of them.
     Airport(AirportWindow),
+    /// The pairing of the distance measuring equipment.
+    Dme(DmeWindow),
 }
 
 /// Who sends what the radios receive.
@@ -199,8 +202,8 @@ pub struct FlightDisplay {
     pub selected_heading: Option<u16>,
     /// The course that the compass shows, and how the aircraft lies to it.
     pub course: Placed<Course>,
-    /// The two bearing pointers with their windows.
-    pub bearings: [Option<Pointer>; 2],
+    /// The two bearing pointers with their windows, and the distance measuring equipment window.
+    pub stations: Stations,
     /// The glideslope, where there is a scale for it.
     pub glideslope: Option<Glideslope>,
     /// The altitude that the crew has selected, and what the alerter says of it.

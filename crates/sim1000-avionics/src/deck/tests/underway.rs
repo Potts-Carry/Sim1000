@@ -14,6 +14,7 @@ mod compensated;
 mod data_bar;
 mod descent;
 mod direct_to;
+mod dme;
 mod entered;
 mod facility;
 mod flight_log;

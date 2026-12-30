@@ -10,7 +10,7 @@ use crate::tuning::{Hand as Radios, Kind};
 const TRANSFER: Act = Act::Radios(Radios::Press(Kind::Nav));
 
 fn first_pointer(flight: &Flight) -> Option<Pointer> {
-    flight.deck.flight_display()?.unit.shown().bearings[0]
+    flight.deck.flight_display()?.unit.shown().stations.pointers[0]
 }
 
 impl Flight {

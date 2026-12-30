@@ -17,7 +17,7 @@ use crate::attitude_notice;
 use crate::audio_panel;
 use crate::autopilot::AutopilotKey;
 use crate::backlight_menu;
-use crate::bearings;
+use crate::bearings::{self, dme};
 use crate::crew_window::{self, Scroll};
 use crate::dead_reckoning::Placed;
 use crate::deck::{DeckError, Given, Lent};
@@ -136,6 +136,8 @@ pub struct FlightUnit {
     /// What the keys for a direct course and for procedures have opened.
     key: KeyWork,
     nearest: NearestAirports,
+    /// The window that sets what the distance measuring equipment follows.
+    dme: dme::Work,
     /// The menu of the display itself.
     backlight: backlight_menu::Work,
     /// The frequency that the crew takes over from a window.
@@ -156,6 +158,7 @@ impl FlightUnit {
             plan: PlanWork::default(),
             key: KeyWork::default(),
             nearest: NearestAirports::default(),
+            dme: dme::Work::default(),
             backlight: backlight_menu::Work::default(),
             taken: None,
             references: References::default(),
@@ -289,6 +292,7 @@ impl FlightUnit {
         crew_window::call(&mut self.shown.softkeys, key, alerts, is_dark(now));
         Alerts::call(&mut self.shown.softkeys, messages, is_dark(now));
         counted.plan.name_key(&mut self.shown.softkeys);
+        counted.instruments.dme.name_key(&mut self.shown.softkeys);
         let setup = &counted.setup.map;
         counted
             .maps
@@ -301,7 +305,8 @@ impl FlightUnit {
         let references = references.map(Window::References);
         let menu = self.backlight.window(&counted.setup.backlights);
         let menu = menu.map(Window::Backlight);
-        self.shown.window = references.or(messages.map(Window::Alerts)).or(menu);
+        let dme = self.dme.window(counted.setup.dme).map(Window::Dme);
+        self.shown.window = references.or(messages.map(Window::Alerts)).or(menu).or(dme);
         self.shown.engine = step.is_in_reversion.then(|| *counted.strip.shown());
         self.shown.units = counted.setup.units;
         self.shown.clocks.timer = counted.utility.timer();
@@ -411,7 +416,7 @@ impl FlightUnit {
             // Nor its glideslope: 02177-03b#s2-1-vertical-deviation has a word for a localizer without one.
             shown.glideslope = glideslope::beside(course, None, shown.heading);
         }
-        for pointer in &mut shown.bearings {
+        for pointer in &mut shown.stations.pointers {
             if let Some(its) = *pointer
                 && let Some(khz) = goes_to(its.source)
             {

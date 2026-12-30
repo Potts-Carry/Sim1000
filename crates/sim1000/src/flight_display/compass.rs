@@ -10,6 +10,7 @@
 mod band;
 mod bearings;
 mod course;
+mod dme;
 mod form;
 mod integrity;
 mod on_map;
@@ -19,7 +20,7 @@ pub(crate) use self::course::across;
 use avionics_base::readings::{Bearing, DegreesPerSecond, Reading};
 use glass_instruments::whole_degrees;
 use sim_glass::{Align, Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
-use sim1000_avionics::bearings::Pointer;
+use sim1000_avionics::bearings::Stations;
 use sim1000_avionics::dead_reckoning::Placed;
 use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::integrity::Integrity;
@@ -58,7 +59,7 @@ pub(super) struct Shown {
     north: North,
     track: Placed<Reading<Bearing>>,
     course: Placed<Course>,
-    bearings: [Option<Pointer>; 2],
+    stations: Stations,
     turn: Reading<DegreesPerSecond>,
     integrity: Integrity,
     /// Whether the way ahead goes by a place that is only reckoned.
@@ -85,7 +86,7 @@ impl Shown {
             north: display.units.north,
             track: display.over_ground.track,
             course: display.course,
-            bearings: display.bearings,
+            stations: display.stations,
             turn: display.attitude.turn,
             integrity: display.navigation.integrity,
             is_reckoned: display.navigation.ahead.is_reckoned(),
@@ -119,7 +120,8 @@ pub(super) fn draw(
         still(canvas, scales, form, heading)?;
         course::named(canvas, &shown.course);
     }
-    bearings::windows(canvas, &shown.bearings);
+    bearings::windows(canvas, &shown.stations.pointers);
+    dme::draw(canvas, shown.stations.dme, &shown.form);
     integrity::draw(canvas, shown.integrity);
     if shown.is_reckoned {
         course::reckoned(canvas);
@@ -172,7 +174,7 @@ fn card(
     heading: f32,
 ) -> Result<(), FaceError> {
     shown.form.rose.draw_letters(canvas, scales, heading)?;
-    bearings::pointers(canvas, &shown.bearings, &shown.form, heading);
+    bearings::pointers(canvas, &shown.stations.pointers, &shown.form, heading);
     Ok(())
 }
 

@@ -123,14 +123,16 @@ impl Set {
         for (kind, count, first) in [
             (UnitKind::Com, RECEIVERS.coms, AT_FIRST_COM),
             (UnitKind::Nav, RECEIVERS.navs, AT_FIRST_NAV),
+            (UnitKind::Dme, RECEIVERS.dmes, AT_FIRST_NAV),
         ] {
             for number in 1..=count {
+                let standby = (kind != UnitKind::Dme).then_some(first);
                 tune(
                     set.sensors_mut(),
                     &Tune {
                         radio: Unit { kind, number },
                         active: Some(first),
-                        standby: Some(first),
+                        standby,
                     },
                 );
             }
@@ -139,26 +141,10 @@ impl Set {
     }
 }
 
-/// Tunes a radio as the deck asks. The unit for distances has a frequency of its own and goes by the first
-/// radio, as beside the other simulator: the deck cannot choose another yet. Basis: assumed.
+/// Tunes a radio or the unit for distances as the deck asks.
 pub(crate) fn tune(sensors: &mut Sensors, tune: &Tune) {
-    let first = Unit {
-        kind: UnitKind::Nav,
-        number: 1,
-    };
-    let distances = Tune {
-        radio: Unit {
-            kind: UnitKind::Dme,
-            number: 1,
-        },
-        active: tune.active,
-        standby: None,
-    };
-    let follows = (tune.radio == first && tune.active.is_some()).then_some(distances);
-    for tune in [Some(*tune), follows].into_iter().flatten() {
-        if let Err(why) = sensors.tune(&tune) {
-            error!(?tune, %why, "a receiver is not tuned");
-        }
+    if let Err(why) = sensors.tune(tune) {
+        error!(?tune, %why, "a receiver is not tuned");
     }
 }
 

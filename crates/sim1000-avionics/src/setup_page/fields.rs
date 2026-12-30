@@ -298,6 +298,8 @@ impl Field {
             // The pages with a map and with the waypoints of the crew have these.
             map: _,
             storage: _,
+            // The tuning window of the distance measuring equipment has it.
+            dme: _,
             // The menu of the flight display has it.
             backlights: _,
             qfe,
@@ -362,6 +364,8 @@ impl Field {
             // The pages with a map and with the waypoints of the crew have these.
             map: _,
             storage: _,
+            // The tuning window of the distance measuring equipment has it.
+            dme: _,
             // The menu of the flight display has it.
             backlights: _,
             qfe,

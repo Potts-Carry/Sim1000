@@ -4,6 +4,7 @@
 
 use super::{Act, FlightUnit};
 use crate::around::Around;
+use crate::bearings::dme;
 use crate::deck::Given;
 use crate::engine_strip::Counted;
 use crate::plan_work::Stops;
@@ -45,8 +46,7 @@ impl FlightUnit {
             self.taken = self.nearest.work(act, given.database);
             return;
         }
-        if self.backlight.is_open() && act != Act::FlightPlan {
-            self.backlight.work(act, &mut counted.setup.backlights);
+        if self.work_aux_window(act, given, counted) {
             return;
         }
         // What the other display has done before in this step is no news to what is begun only now.
@@ -92,6 +92,23 @@ impl FlightUnit {
         }
     }
 
+    /// Handles the backlight menu and the DME tuning window, if either is open.
+    fn work_aux_window(&mut self, act: Act, given: Given<'_>, counted: &mut Counted) -> bool {
+        if act == Act::FlightPlan {
+            return false;
+        }
+        if self.backlight.is_open() {
+            self.backlight.work(act, &mut counted.setup.backlights);
+            return true;
+        }
+        if self.dme.is_open() {
+            let nav = dme::nav_frequencies(given.readings, given.now);
+            self.dme.work(act, &mut counted.setup.dme, nav);
+            return true;
+        }
+        false
+    }
+
     /// Opens the window for a direct course in the place of the others, or closes it. Basis of that: assumed,
     /// as with the flight plan.
     fn turn_direct(&mut self, given: Given<'_>, counted: &Counted) {
@@ -125,6 +142,7 @@ impl FlightUnit {
             || self.key.is_open()
             || self.nearest.is_open()
             || self.backlight.is_open()
+            || self.dme.is_open()
     }
 
     /// Closes whichever window of the lower right corner is open.
@@ -135,6 +153,7 @@ impl FlightUnit {
         self.key.close();
         self.nearest.close();
         self.backlight.close();
+        self.dme.close();
     }
 
     /// The frequency that the crew has just taken over from a window, once.

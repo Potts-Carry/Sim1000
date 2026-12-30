@@ -3,7 +3,7 @@
 //! The flight display with the engine strip at its left.
 
 use indicate_instrument_scene::HAlign;
-use sim1000_avionics::bearings::{Name, Pointer};
+use sim1000_avionics::bearings::{Name, Pointer, Stations};
 use sim1000_avionics::engine_strip::{EngineStrip, StripPage};
 use sim1000_avionics::multi_function_display::MultiFunctionDisplay;
 use sim1000_avionics::wind_box::{Form, WindBox};
@@ -38,7 +38,10 @@ fn both(engine: EngineStrip, is_unusual: bool) -> [FlightDisplay; 2] {
     };
     let whole = whole(is_unusual);
     let without = FlightDisplay {
-        bearings: [Which::First, Which::Second].map(|which| Some(pointer(which))),
+        stations: Stations {
+            pointers: [Which::First, Which::Second].map(|which| Some(pointer(which))),
+            dme: None,
+        },
         outside: Outside {
             wind: Some(WindBox {
                 form: Form::Whole,
@@ -140,8 +143,8 @@ fn what_stood_at_the_left_edge_stands_beside_the_strip() {
     };
     assert!(crossed(&scenes(&lost)[10], [154.5, 488.0], [240.5, 514.2]));
     // The left bearing pointer has its window in the same line, as far as 236 units from the left edge.
-    for (left, end) in [(lost.bearings[0], 230.0), (None, 241.3)] {
-        lost.bearings[0] = left;
+    for (left, end) in [(lost.stations.pointers[0], 230.0), (None, 241.3)] {
+        lost.stations.pointers[0] = left;
         let crosses = lines(&scenes(&lost)[13], Rgba8::rgb(255, 0, 0), 1.5);
         let x = EDGE + 0.5 + 38.7;
         assert!(near(crosses[0][0], [x, 689.0]) && near(crosses[2][0], [x, 717.5]));
