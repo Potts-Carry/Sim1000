@@ -89,7 +89,7 @@ impl Simulator for Script<'_> {
         Err("it has no radio")
     }
 
-    fn fly(&mut self, _: &ServoDemand) {}
+    fn fly(&mut self, _: &ServoDemand, _: Instant) {}
 
     fn squawk(&mut self, _: &Squawk, _: Instant) -> Result<(), impl Say> {
         Err("it has no transponder")

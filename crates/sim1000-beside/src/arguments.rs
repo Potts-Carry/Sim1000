@@ -72,7 +72,8 @@ Home pushes it. Enter is the key ENT, Backspace CLR, M MENU and P FPL.
 
 The tuning knobs and transfer keys in the cockpit set the frequencies of X-Plane's radios, and the volume knobs
 the volume of each and whether the letters of a station are heard. The softkeys of the transponder set its code
-and its mode, and have it identify the aircraft. Nothing else is written to X-Plane.
+and its mode, and have it identify the aircraft. The autopilot moves X-Plane's aileron, elevator, and elevator
+trim servos while engaged. Nothing else is written to X-Plane.
 
 To fly with it, build it with `cargo build --release -p sim1000-beside`. Without `--release` it draws
 only about a third of the pictures.

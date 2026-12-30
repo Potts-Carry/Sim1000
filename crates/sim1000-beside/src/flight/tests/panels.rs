@@ -103,8 +103,8 @@ impl Simulator for Watched<'_> {
         self.hear(Asked::Listen(*listen))
     }
 
-    fn fly(&mut self, demand: &ServoDemand) {
-        self.aircraft.fly(demand);
+    fn fly(&mut self, demand: &ServoDemand, now: Instant) {
+        self.aircraft.fly(demand, now);
     }
 
     fn squawk(&mut self, squawk: &Squawk, now: Instant) -> Result<(), impl std::fmt::Display> {

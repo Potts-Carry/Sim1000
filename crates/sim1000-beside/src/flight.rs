@@ -273,7 +273,7 @@ fn go_on_blocking<S: Simulator, C: Camera>(
                 warn!(?listen, %refused, "a radio is not listened to in this way");
             }
         }
-        simulator.fly(&serving.beside().servo_demand());
+        simulator.fly(&serving.beside().servo_demand(), Instant::now());
         for squawk in serving.beside().squawks() {
             if let Err(refused) = simulator.squawk(squawk, Instant::now()) {
                 warn!(?squawk, %refused, "the transponder is not set");

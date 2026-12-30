@@ -7,16 +7,22 @@ use std::net::SocketAddr;
 use std::time::Instant;
 
 use avionics_afcs::demand::ServoDemand;
-use avionics_base::readings::{Bearing, Feet, Knots, Range, Readings, Volts};
-use avionics_base::step::{Events, Pacer};
+use avionics_base::readings::{
+    AirData, Airframe, Attitude, Bearing, Feet, Knots, Message, Range, Reading, Readings, Volts,
+    Yoke,
+};
+use avionics_base::step::{Events, Pacer, Steps};
+use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::{Listen, Tune};
+use avionics_servos::{CheckedGains, Gains, Seen as ServoSeen};
 use avionics_xplane::{
-    Change, DmeTuning, EngineSensors, Installation, Powerplant, Ranges, Sensed, Sensors,
-    Simulation, Supplies, Supply, XPlane,
+    Change, DmeTuning, EngineSensors, FlyError, Installation, Powerplant, Ranges, Sensed, Sensors,
+    ServoSupply, Simulation, Supplies, Supply, XPlane,
 };
 use sim1000_avionics::unit::Act;
 use sim1000_cockpit::{Observation, Turn};
+use tracing::warn;
 
 use crate::flight::FlightError;
 use crate::simulator::Simulator;
@@ -26,6 +32,89 @@ use crate::simulator::Simulator;
 pub(crate) struct Aircraft {
     xplane: XPlane,
     sensors: Sensors,
+    servos: ServoState,
+}
+
+/// The latest readings and step instant cached for X-Plane's autopilot servos.
+#[derive(Debug, Default)]
+struct ServoState {
+    at: Option<Time>,
+    input: Option<ServoInput>,
+    pending: Option<ServoInput>,
+    last_error: Option<FlyError>,
+}
+
+/// The sensor messages consumed by [`avionics_servos::Seen`] and [`XPlane::fly`].
+#[derive(Debug, Clone, Copy)]
+struct ServoInput {
+    attitude: Option<Message<Attitude>>,
+    air: Option<Message<AirData>>,
+    airframe: Option<Message<Airframe>>,
+    yoke: Yoke,
+}
+
+const NO_HANDS: Yoke = Yoke {
+    disconnect: Reading::no_data(),
+    steering: Reading::no_data(),
+    go_around: Reading::no_data(),
+    trim: Reading::no_data(),
+};
+
+impl ServoInput {
+    fn from_readings(readings: &Readings<'_>) -> Self {
+        let yoke = (readings.yokes.first())
+            .map_or(NO_HANDS, |message| message.read_at(Message::at(message)));
+        Self {
+            attitude: readings.attitude.first().copied(),
+            air: readings.air.first().copied(),
+            airframe: readings.airframe,
+            yoke,
+        }
+    }
+}
+
+impl ServoState {
+    fn reset(&mut self) {
+        self.at = None;
+        self.input = None;
+        self.pending = None;
+    }
+
+    fn note(&mut self, steps: &Steps, next: Option<ServoInput>) {
+        if let Some(last) = steps.clone().last() {
+            self.at = Some(last);
+            if let Some(input) = next.or_else(|| self.pending.take()) {
+                self.input = Some(input);
+            }
+        } else if next.is_some() {
+            self.pending = next;
+        }
+    }
+
+    fn seen_and_yoke(&self) -> (ServoSeen, Yoke) {
+        let (attitude, air, airframe, yoke) =
+            self.input.map_or((None, None, None, NO_HANDS), |input| {
+                (input.attitude, input.air, input.airframe, input.yoke)
+            });
+        let seen = ServoSeen {
+            now: self.at.unwrap_or(Time::START),
+            attitude,
+            air,
+            airframe,
+        };
+        (seen, yoke)
+    }
+
+    fn record(&mut self, outcome: Result<(), FlyError>) {
+        match outcome {
+            Ok(()) | Err(FlyError::NoFlight) => self.last_error = None,
+            Err(refused) if self.last_error != Some(refused) => {
+                warn!(%refused, "the autopilot servos are not moved");
+                self.last_error = Some(refused);
+            }
+            Err(_) => {}
+        }
+    }
 }
 
 impl Aircraft {
@@ -35,6 +124,7 @@ impl Aircraft {
         Ok(Self {
             xplane: XPlane::open(address, fitted)?,
             sensors: Sensors::new(fitted),
+            servos: ServoState::default(),
         })
     }
 }
@@ -59,7 +149,13 @@ impl Simulator for Aircraft {
     }
 
     fn turn(&mut self, heard: &Self::Heard, pacer: &mut Pacer, events: &mut Events) -> Turn<Seen> {
-        turn(heard, &mut self.sensors)(pacer, events)
+        let made = turn(heard, &mut self.sensors)(pacer, events);
+        if made.clock_set.is_some() || made.is_new_flight {
+            self.servos.reset();
+        }
+        let next = (made.seen.as_ref()).map(|seen| ServoInput::from_readings(&seen.readings()));
+        self.servos.note(&made.steps, next);
+        made
     }
 
     fn tune(&mut self, tune: &Tune, now: Instant) -> Result<(), impl Display> {
@@ -70,10 +166,13 @@ impl Simulator for Aircraft {
         self.xplane.listen(listen, now)
     }
 
-    /// The interface to X-Plane has no way to its servos.
-    const HAS_SERVOS: bool = false;
+    const HAS_SERVOS: bool = true;
 
-    fn fly(&mut self, _: &ServoDemand) {}
+    fn fly(&mut self, demand: &ServoDemand, now: Instant) {
+        let (seen, yoke) = self.servos.seen_and_yoke();
+        let outcome = self.xplane.fly(demand, &yoke, &seen, now);
+        self.servos.record(outcome);
+    }
 
     fn squawk(&mut self, squawk: &Squawk, now: Instant) -> Result<(), impl Display> {
         self.xplane.squawk(squawk, now)
@@ -123,14 +222,37 @@ fn fitted() -> Option<Installation> {
         transponder: true,
         dme: Some(DISTANCES),
         markers: true,
+        adf: false,
         letters: true,
         audio: true,
         buses: 2,
         powerplant: powerplant()?,
         supplies: SUPPLIES,
         pitch_trim: false,
+        servos: Some(gains()?),
         least_speed_for_track: Knots(3.0),
     })
+}
+
+/// Servo gains for a light single-engine aircraft around 100 knots. Basis: assumed; no flight has tuned them yet.
+fn gains() -> Option<CheckedGains> {
+    Gains {
+        at_kt: 100.0,
+        by_speed: [0.4, 2.5],
+        roll_rate: [1.2, 12.0],
+        pitch_rate: [0.8, 4.0],
+        roll: [0.02, 0.012],
+        pitch: [0.03, 0.04],
+        most: 0.6,
+        greatest_push: 0.45,
+        push_limit: 1.0,
+        steady_over_s: 1.5,
+        trim_between: [0.06, 0.015],
+        trim_per_s: 0.03,
+        switch_per_s: 0.06,
+    }
+    .checked()
+    .ok()
 }
 
 /// The unit for distances goes by the first radio to navigate by. X-Plane has one with a frequency of its own
@@ -151,6 +273,8 @@ const SUPPLIES: Supplies = Supplies {
     transponder: FIRST,
     dme: FIRST,
     markers: FIRST,
+    adf: None,
+    servos: Some(ServoSupply::Autopilot),
 };
 const LEAST: Volts = Volts(10.0);
 const EITHER: Option<Supply> = Some(Supply {

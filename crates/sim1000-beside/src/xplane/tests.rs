@@ -402,7 +402,4 @@ fn xplane_dial_changes_update_altimeter_heading_altitude_and_both_courses() {
     );
 }
 
-#[test]
-fn xplane_has_no_servos() {
-    const { assert!(!Aircraft::HAS_SERVOS) };
-}
+mod servos;

@@ -53,7 +53,7 @@ pub(crate) trait Simulator {
     const HAS_SERVOS: bool;
 
     /// Has the servos do this until it is called again.
-    fn fly(&mut self, demand: &ServoDemand);
+    fn fly(&mut self, demand: &ServoDemand, now: Instant);
 
     /// Sets the transponder, or says why it does not.
     fn squawk(&mut self, squawk: &Squawk, now: Instant) -> Result<(), impl Display>;

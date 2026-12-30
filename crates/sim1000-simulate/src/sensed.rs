@@ -79,6 +79,7 @@ const RECEIVERS: Receivers = Receivers {
     coms: 2,
     navs: 2,
     dmes: 1,
+    adfs: 0,
     markers: Some(MarkerSensitivity::Low),
 };
 
