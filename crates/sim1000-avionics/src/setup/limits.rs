@@ -16,6 +16,10 @@ pub(crate) const FARTHEST: u16 = 999;
 /// The longest runway that an airport can be asked for, in feet.
 pub(crate) const LONGEST_FT: u16 = 25_000;
 
+/// How many seconds the window of the page groups stays: 02177-03b#s1-4-page-navigation.
+pub(super) const SHORTEST_S: u8 = 2;
+pub(super) const LONGEST_S: u8 = 10;
+
 /// What stands in place of a number that the page does not take.
 const WANTED: &str = "a number that the crew can enter";
 
@@ -43,6 +47,15 @@ pub(super) fn alert<'de, const MOST: u16, D: Deserializer<'de>>(
         return Err(refused(alert.at.into()));
     }
     Ok(alert)
+}
+
+/// Reads how long the window of the page groups stays.
+pub(super) fn seconds<'de, D: Deserializer<'de>>(from: D) -> Result<u8, D::Error> {
+    let seconds = u8::deserialize(from)?;
+    if !(SHORTEST_S..=LONGEST_S).contains(&seconds) {
+        return Err(refused(seconds.into()));
+    }
+    Ok(seconds)
 }
 
 /// Reads how far local time is ahead.

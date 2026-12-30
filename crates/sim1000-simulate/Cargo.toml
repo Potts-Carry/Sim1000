@@ -12,6 +12,7 @@ publish.workspace = true
 avionics-base = { workspace = true }
 avionics-screens = { workspace = true }
 avionics-simulate = { workspace = true }
+avionics-systems = { workspace = true }
 cockpit-link = { workspace = true }
 sim-avionics-bay = { workspace = true }
 sim-avionics-panel = { workspace = true }

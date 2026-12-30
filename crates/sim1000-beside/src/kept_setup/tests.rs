@@ -14,9 +14,9 @@ use sim1000_avionics::map::{
 };
 use sim1000_avionics::setup::profiles::MOST;
 use sim1000_avionics::setup::{
-    ArrivalAlert, Backlights, DataBar, Lit, NearAirports, North, PositionFormat, Qfe, QfeMode,
-    QfeReference, ScaleChoice, Storage, TemperatureUnit, TimeFormat, TimeSetting, Transition,
-    TransitionAlert, Units,
+    ArrivalAlert, Audio, Backlights, ChannelSpacing, DataBar, Headset, Lit, NearAirports, North,
+    PageNavigation, PositionFormat, Qfe, QfeMode, QfeReference, ScaleChoice, Storage,
+    TemperatureUnit, TimeFormat, TimeSetting, Transition, TransitionAlert, Units, Voice,
 };
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::unit::Act;
@@ -57,6 +57,22 @@ fn all_else() -> Setup {
             Item::TimeOfArrival,
         ]),
         scale: ScaleChoice::ThreeTenths,
+        channels: ChannelSpacing::Narrow,
+        pages: PageNavigation {
+            changes_at_once: true,
+            seconds: 10,
+        },
+        audio: Audio {
+            voice: Voice::Male,
+            pilot: Headset {
+                is_spatial: true,
+                is_swapped: false,
+            },
+            copilot: Headset {
+                is_spatial: false,
+                is_swapped: true,
+            },
+        },
         near_airports: NearAirports {
             surface: WantedSurface::WaterOnly,
             runway_ft: 25_000,
@@ -240,8 +256,8 @@ fn the_light_of_the_displays_is_not_kept() {
     deck.step(Time::START.after(STEP), handed, &hands, &EmptyNavDb)
         .unwrap();
     let light = |setup: &Setup| {
-        let screen = setup.backlights.of(Display::Flight, Lit::Screen);
-        screen.intensity().light()
+        let screen = setup.backlights.intensity(Display::Flight, Lit::Screen);
+        screen.light()
     };
     assert_eq!(light(deck.setup()), 0.1);
     let folder = Folder::new("setup-light");
@@ -265,6 +281,8 @@ fn a_file_with_what_the_crew_cannot_enter_is_lost() {
         ("500}", "501}"),
         ("999", "1000"),
         ("25000", "25001"),
+        ("\"seconds\":10", "\"seconds\":11"),
+        ("\"seconds\":10", "\"seconds\":1"),
         ("\"CrossTrack\"", "\"Rain\""),
         ("}}", "}"),
     ] {

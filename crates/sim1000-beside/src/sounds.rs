@@ -17,6 +17,7 @@ use std::thread::JoinHandle;
 use std::time::Instant;
 
 use sim1000_avionics::chimes::Sounds;
+use sim1000_avionics::setup::Voice;
 use tracing::warn;
 
 use programs::{Program, Programs};
@@ -32,7 +33,7 @@ const MOST: usize = 3;
 /// Whoever makes the sounds. It ends with this.
 #[derive(Debug, Default)]
 pub struct Speaker {
-    to: Option<SyncSender<Sounds>>,
+    to: Option<SyncSender<(Sounds, Voice)>>,
     thread: Option<JoinHandle<()>>,
     /// What was told last.
     told: Sounds,
@@ -67,12 +68,12 @@ impl Speaker {
         }
     }
 
-    /// Hears what there is to be heard after a turn of the deck.
-    pub fn hear(&mut self, sounds: Sounds) {
+    /// Hears what there is to be heard after a turn of the deck, and with whose voice words are said.
+    pub fn hear(&mut self, sounds: Sounds, voice: Voice) {
         // What sounds once is news each time, and a chime that goes on is not.
         let is_news = sounds != self.told || sounds.is_once();
         if let Some(to) = self.to.as_ref().filter(|_| is_news)
-            && to.try_send(sounds).is_ok()
+            && to.try_send((sounds, voice)).is_ok()
         {
             self.told = sounds;
         }
@@ -96,6 +97,8 @@ struct Players {
     programs: Programs,
     /// The folder with the tones, which goes with this.
     folder: PathBuf,
+    /// The voice for words.
+    voice: Voice,
     playing: Vec<(Sound, Child)>,
     /// The programs that could not be started, which is told once for each.
     missing: Vec<Program>,
@@ -111,6 +114,7 @@ impl Players {
         let players = Self {
             programs,
             folder,
+            voice: Voice::default(),
             playing: Vec::new(),
             missing: Vec::new(),
         };
@@ -122,7 +126,7 @@ impl Players {
     }
 
     /// Until the deck is gone.
-    fn go_on_blocking(&mut self, from: &Receiver<Sounds>) {
+    fn go_on_blocking(&mut self, from: &Receiver<(Sounds, Voice)>) {
         let mut ringing = Ringing::default();
         loop {
             let now = Instant::now();
@@ -131,7 +135,10 @@ impl Players {
                 None => from.recv().map_err(|_| RecvTimeoutError::Disconnected),
             };
             let due = match heard {
-                Ok(sounds) => ringing.hear(sounds, Instant::now()),
+                Ok((sounds, voice)) => {
+                    self.voice = voice;
+                    ringing.hear(sounds, Instant::now())
+                }
                 Err(RecvTimeoutError::Timeout) => ringing.go_on(Instant::now()),
                 Err(RecvTimeoutError::Disconnected) => return,
             };
@@ -147,7 +154,7 @@ impl Players {
     fn begin_blocking(&mut self, sound: Sound) {
         self.playing
             .retain_mut(|(_, child)| matches!(child.try_wait(), Ok(None)));
-        let Some(program) = self.programs.of_the_sound(sound) else {
+        let Some(program) = self.programs.of_the_sound(sound, self.voice) else {
             return;
         };
         let mut same = self.playing.iter().filter(|(its, _)| *its == sound);

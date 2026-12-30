@@ -26,7 +26,7 @@ use crate::panels::{Did, Panels};
 use crate::simulator::Simulator;
 use crate::sounds::Speaker;
 use crate::user_waypoints::{UserWaypoints, UserWaypointsError};
-use crate::{demo, xplane};
+use crate::{almanac, demo, xplane};
 
 /// The least time between two pictures, but for what the crew has done.
 const PICTURE: Duration = Duration::from_millis(33);
@@ -202,6 +202,7 @@ fn deck<O: Observation>(arguments: &Arguments, kept: &Kept, database: Database) 
         .with_crew_profiles(kept.setup.profiles())
         .with_height_unit(height_unit)
         .with_faults(faults(arguments.faults, &kept.setup))
+        .with_almanac(almanac::foresee)
         .with_database(database)
 }
 
@@ -264,7 +265,8 @@ fn go_on_blocking<S: Simulator, C: Camera>(
         if S::is_paused(simulation) {
             serving.beside().pause();
         }
-        cabin.speaker.hear(serving.beside().sounds());
+        let voice = serving.beside().setup().audio.voice;
+        cabin.speaker.hear(serving.beside().sounds(), voice);
         let beside = serving.beside();
         journal.note(Display::ALL.map(|which| beside.screen(which)));
         if pace.is_due(Instant::now(), serving.beside().has_acted()) {

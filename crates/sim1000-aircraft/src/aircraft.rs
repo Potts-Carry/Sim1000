@@ -55,7 +55,7 @@ const MODEL: [(&str, &str); 5] = [
     ),
     (
         CABIN,
-        "3c86155bdb40e948bf911b7ef2875984c169ee351570489977e02af06fcf24be",
+        "dcfc3057b1a47a9ca71aa05ad816e6e8a3e998fbdcfa3d895539e0214b4bcc89",
     ),
     (
         SHEET,
@@ -85,7 +85,7 @@ const AIRFRAME_NOTICE: &str = include_str!("../notices/airframe.txt");
 /// Where it is said what the package was made from.
 const ORIGIN_FILE: &str = "notices/origin.txt";
 /// The revision of the simulator that this crate is built with.
-const SIMULATOR_REVISION: &str = "5e6a63acd3b75168c3bb0c5a12f19224204250b9";
+const SIMULATOR_REVISION: &str = "2f27a9ad2ca256f3aadd73254a745e7a2588f526";
 
 /// An aircraft package that the simulator can load.
 #[derive(Debug, Clone, PartialEq, Eq)]

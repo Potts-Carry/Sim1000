@@ -33,7 +33,7 @@ const ALPHABET: &[u8] = b" ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 const HIGHEST: [u8; 7] = [9, 9, 9, 5, 9, 5, 9];
 const WORTH: [u32; 7] = [360_000, 36_000, 3_600, 600, 60, 10, 1];
 /// The day at which an entry begins while nobody knows which day it is. Basis: assumed.
-const SOME_DAY: Date = Date {
+pub(crate) const SOME_DAY: Date = Date {
     year: 2_000,
     month: 1,
     day: 1,
@@ -147,8 +147,8 @@ fn other_kind(is: Kind, clicks: i8) -> Kind {
     Kind::ALL.get(to.min(last)).copied().unwrap_or(is)
 }
 
-/// Turns the day, the month or the year.
-fn other_day(day: Date, place: usize, clicks: i8) -> Date {
+/// This day with its number, its month or its year so many clicks further, whichever has the cursor.
+pub(crate) fn other_day(day: Date, place: usize, clicks: i8) -> Date {
     match place {
         0 => Date {
             day: small(round(i32::from(day.day), [1, DAYS], clicks)),

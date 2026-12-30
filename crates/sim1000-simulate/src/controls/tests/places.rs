@@ -26,6 +26,8 @@ fn list() -> String {
 
 /// The switches of the electric system, which the simulator fits in an aircraft where it models that.
 const SWITCHES: [&str; 3] = ["elec.battery", "elec.alternator", "elec.avionics"];
+/// The dimmers of the lights on the panel, which come with them.
+const DIMMERS: [&str; 2] = ["elec.lighting.radio", "elec.lighting.panel"];
 
 /// A control as the simulator has it for avionics: a key is out or in, a knob has no end.
 fn fitted(named: &PanelControl) -> Control {
@@ -105,6 +107,8 @@ impl Bench {
             "elec.battery" => "/MasterBattery".to_owned(),
             "elec.alternator" => "/MasterAlternator".to_owned(),
             "elec.avionics" => "/AvionicsSwitch".to_owned(),
+            "elec.lighting.radio" => "/RadioDimmer".to_owned(),
+            "elec.lighting.panel" => "/PanelDimmer".to_owned(),
             _ => {
                 let (screen, part) = name.split_once('.').unwrap();
                 format!("/{screen}_controls/{part}")
@@ -141,11 +145,12 @@ fn every_control_of_the_deck_has_a_place_and_no_place_is_without_one() {
         assert!(bench.scene.contains_control(bench.id(name)), "{name}");
     }
     // The simulator models no electric system in this aircraft.
-    assert_eq!(bench.scene.left_out(), SWITCHES);
+    let left_out: Vec<_> = SWITCHES.into_iter().chain(DIMMERS).collect();
+    assert_eq!(bench.scene.left_out(), left_out);
     assert_eq!(bench.scene.control_count(), names.len());
 }
 
-/// Once the simulator fits them, a hand finds each switch and tips it.
+/// Once the simulator fits them, a hand finds each switch and tips it, and turns each dimmer clockwise for more light.
 #[test]
 fn the_switches_of_the_aircraft_have_a_place_when_they_are_fitted() {
     let mut cockpit = cockpit();
@@ -168,6 +173,20 @@ fn the_switches_of_the_aircraft_have_a_place_when_they_are_fitted() {
         let end = at + 0.015 * DVec3::Z;
         let [off, on] = [0, 1].map(|to| bench.moved(name, end, name, ControlWork::ToDetent(to)));
         assert!(on.y - off.y > 0.001, "{name}: {off} {on}");
+    }
+    // The dimmer of the avionics is the end of the knob, and stands before the middle of the other one.
+    for (name, aside) in DIMMERS.into_iter().zip([0.0, 0.01]) {
+        let at = touched(&list, name).unwrap();
+        let ray = Ray {
+            origin: DVec3::new(at.x + aside, -0.2, at.z),
+            direction: DVec3::Y,
+        };
+        let hit = bench.scene.pick(ray, &positions, &poses).unwrap();
+        assert_eq!(hit.control, bench.id(name), "{name}");
+        let top = at + 0.005 * DVec3::Z;
+        let [off, third] =
+            [0.0, 100.0 / 3.0].map(|to| bench.moved(name, top, name, ControlWork::To(to)));
+        assert!(third.x - off.x > 0.004, "{name}: {off} {third}");
     }
 }
 

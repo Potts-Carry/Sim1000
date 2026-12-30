@@ -5,12 +5,13 @@
 use super::*;
 use crate::multi_function_display::MultiFunctionDisplay;
 use crate::setup::{Backlight, Intensity, Lit, PositionFormat, Setup, Storage, TemperatureUnit};
-use crate::setup_page::{Field, Part, SetupPage};
+use crate::setup_page::{AudioField, Field, Part, SetupPage};
 use crate::softkeys::levels::Look;
 
 mod near_airports;
 mod north;
 mod profiles;
+mod second;
 mod time;
 mod transition;
 
@@ -90,9 +91,9 @@ fn two_softkeys_choose_the_page() {
         (bars(&flight), flight.field()),
         ([Some(false), Some(true)], None)
     );
-    // Of the fields it has those of the profiles alone, and without the cursor the page groups are to be reached.
+    // It has fields of its own, and without the cursor the page groups are to be reached.
     flight.set_up(&[Act::PushFms, Act::LargeFms(60)]);
-    assert_eq!(flight.field(), Some(Field::CreateProfile));
+    assert_eq!(flight.field(), Some(Field::Audio(AudioField::CopilotSwap)));
     flight.set_up(&[Act::PushFms, Act::SmallFms(-2)]);
     assert_eq!(flight.right().title, "GPS Status");
     assert_eq!(flight.right().setup, None);

@@ -2,20 +2,24 @@
 // Copyright (C) 2026 Fang Luo
 //! What the crew does on the page.
 //!
-//! The receiver that it looks at stays while the display has power, and the cursor goes with the page. Basis: assumed.
+//! The receiver that it looks at stays while the display has power, as the box does and what the crew has entered there,
+//! and the cursor goes with the page. Basis: assumed.
 
-use super::{GpsPage, page};
-use crate::deck::Given;
+use super::{GpsPage, page, prediction};
+use crate::deck::{Almanac, Given};
 use crate::engine_strip::Counted;
 use crate::integrity::augmentation::Service;
+use crate::setup_page::Moment;
+use crate::trip_page::HERE_OPTION;
 use crate::unit::Act;
 
 /// The title of the page.
 const TITLE: &str = "GPS Status";
 /// The keys of the receivers, and the options of the menu, whose words are assumed.
 const RECEIVERS: [(&str, u8); 2] = [("GPS1", 1), ("GPS2", 2)];
-/// The key of the box with the services.
+/// The keys of the two boxes, of which one is shown: the services, and what a receiver will have at another time.
 const SERVICES_KEY: &str = "SBAS";
+const PREDICTION_KEY: &str = "RAIM";
 
 /// What the display remembers of the page.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -23,6 +27,10 @@ pub(crate) struct Work {
     is_open: bool,
     receiver: u8,
     cursor: Option<Service>,
+    prediction: prediction::Work,
+    has_prediction: bool,
+    /// There is an almanac. Without one the box with the prediction stays away.
+    can_foresee: bool,
 }
 
 impl Default for Work {
@@ -31,6 +39,9 @@ impl Default for Work {
             is_open: false,
             receiver: 1,
             cursor: None,
+            prediction: prediction::Work::default(),
+            has_prediction: false,
+            can_foresee: false,
         }
     }
 }
@@ -44,12 +55,52 @@ impl Work {
     /// The page with this title is opened.
     pub(crate) fn turn_to(&mut self, title: &str) {
         self.is_open = title == TITLE;
+        self.leave();
+    }
+
+    fn leave(&mut self) {
         self.cursor = None;
+        self.prediction.leave();
+    }
+
+    /// What is entered and is not confirmed goes. The cursor stays.
+    pub(crate) fn drop_unconfirmed(&mut self) {
+        self.prediction.drop_unconfirmed();
+    }
+
+    /// Whether the box with the prediction is shown.
+    const fn foresees(&self) -> bool {
+        self.has_prediction && self.can_foresee
     }
 
     pub(crate) fn page(&self, given: Given<'_>, counted: &Counted) -> Option<GpsPage> {
-        self.is_open
-            .then(|| page(given, counted, self.receiver, self.cursor))
+        if !self.is_open {
+            return None;
+        }
+        let ground = || counted.plan.whereabouts(given.now, given.readings);
+        let north = counted.setup.units.north;
+        let shown = || self.prediction.show(ground(), north);
+        Some(GpsPage {
+            cursor: self.cursor,
+            prediction: self.foresees().then(shown),
+            ..page(given, counted, self.receiver)
+        })
+    }
+
+    /// Goes by the almanac, if there is one: it is asked for one of the times that the prediction needs.
+    pub(crate) fn foresee(
+        &mut self,
+        given: Given<'_>,
+        counted: &Counted,
+        almanac: Option<Almanac>,
+    ) {
+        self.can_foresee = almanac.is_some();
+        self.prediction.step(almanac);
+        if self.is_open && self.foresees() {
+            let moment = Moment::of(given.now, given.readings, counted);
+            let now = (moment.time_of_day, moment.date);
+            self.prediction.tell(counted.setup.time, now);
+        }
     }
 
     /// Whether a softkey is on. None: it is no key of this page that does something.
@@ -57,31 +108,52 @@ impl Work {
         if !self.is_open {
             return None;
         }
-        if label == SERVICES_KEY {
-            // The other box, for a place at a time to come, is not here yet.
-            return Some(true);
+        match label {
+            SERVICES_KEY => Some(!self.foresees()),
+            PREDICTION_KEY => self.can_foresee.then(|| self.foresees()),
+            label => receiver(label).map(|number| number == self.receiver),
         }
-        receiver(label).map(|number| number == self.receiver)
     }
 
-    /// Whether an option of the menu is one of this page that can be chosen now: the receiver that is not looked at.
+    /// Whether an option of the menu is one of this page that can be chosen now: the receiver that is not looked at, or
+    /// the place of the aircraft while the cursor stands on the waypoint.
     pub(crate) fn offers(&self, option: &str) -> bool {
-        self.is_open && receiver(option).is_some_and(|number| number != self.receiver)
+        self.is_open
+            && if option == HERE_OPTION {
+                self.prediction.is_at_the_waypoint()
+            } else {
+                receiver(option).is_some_and(|number| number != self.receiver)
+            }
     }
 
     /// Does what this softkey or this option of the menu says. False: that is not of this page.
     pub(crate) fn work(&mut self, label: &str) -> bool {
-        match receiver(label).filter(|_| self.is_open) {
-            Some(number) => self.receiver = number,
-            None => return self.is_open && label == SERVICES_KEY,
+        if !self.is_open {
+            return false;
+        }
+        match label {
+            SERVICES_KEY | PREDICTION_KEY => {
+                self.leave();
+                self.has_prediction = label == PREDICTION_KEY;
+            }
+            HERE_OPTION => self.prediction.choose_here(),
+            label => match receiver(label) {
+                Some(number) => self.receiver = number,
+                None => return false,
+            },
         }
         true
     }
 
     /// Does what a hand on the knob or a key beside it does there while no menu is open. False: it is for something else.
-    pub(crate) fn hand(&mut self, act: Act, counted: &mut Counted) -> bool {
+    pub(crate) fn hand(&mut self, act: Act, given: Given<'_>, counted: &mut Counted) -> bool {
         if !self.is_open {
             return false;
+        }
+        if self.foresees() {
+            let index = given.index(&counted.points, &counted.plan);
+            let ground = counted.plan.whereabouts(given.now, given.readings);
+            return self.prediction.hand(act, index, ground.either().at);
         }
         match (act, self.cursor) {
             (Act::PushFms, None) => self.cursor = Service::ALL.first().copied(),

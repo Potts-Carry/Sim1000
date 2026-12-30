@@ -11,6 +11,7 @@ use sim1000_avionics::utility::{
 };
 
 use super::{CELL, PITCH, UNIT, VALUE, WORD, field, named_box};
+use crate::clock;
 use crate::colours::{BLACK, CYAN, LABEL, WHITE};
 
 /// The left edge of the box, where its name begins, and its upper and its lower edge.
@@ -28,10 +29,6 @@ const RULE: [f32; 4] = [108.6, 608.2, 378.0, 1.2];
 const LETTER: f32 = 13.0;
 /// The ground of what the cursor stands on.
 const LIT: f32 = 19.0;
-
-const MONTHS: [&str; 12] = [
-    "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
-];
 
 /// What the cursor does on a part of a message.
 #[derive(Clone, Copy, Default)]
@@ -149,20 +146,7 @@ fn event(canvas: &mut Canvas<'_>, y: f32, set: &Scheduled, [on, at]: [At; 2]) {
         Some(Entry::Day(day, place)) => (Some(day), Some(place)),
         _ => (set.day, None),
     };
-    let day = day.map_or_else(
-        || ["__", "___", "__"].map(String::from),
-        |day| {
-            let month = usize::from(day.month).checked_sub(1);
-            let month = month.and_then(|month| MONTHS.get(month));
-            let year = day.year.rem_euclid(100);
-            let month = month.copied().unwrap_or("___");
-            [
-                format!("{:02}", day.day),
-                String::from(month),
-                format!("{year:02}"),
-            ]
-        },
-    );
+    let day = clock::date(day);
     let (clock, of_clock) = match at.entry {
         Some(Entry::Clock(clock, place)) => (Some(clock), Some(place)),
         _ => (set.clock, None),

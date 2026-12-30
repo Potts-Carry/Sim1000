@@ -115,7 +115,7 @@ TRP-032	MFD	Aux - Trip Planning	Top	8	FPL	switch	-	-	bar	-
 TRP-032 TRP-037	MFD	Aux - Trip Planning	Top	9	WPTs	switch	-	-	bar	-
 SYS-120	MFD	Aux - GPS Status	Top	4	GPS1	switch	-	-	bar	-
 SYS-120	MFD	Aux - GPS Status	Top	5	GPS2	switch	-	-	bar	-
-SYS-131	MFD	Aux - GPS Status	Top	7	RAIM	switch	-	-	bar	-
+SYS-131 SYS-477	MFD	Aux - GPS Status	Top	7	RAIM	switch	-	-	bar	-
 SYS-138	MFD	Aux - GPS Status	Top	8	SBAS	switch	-	-	bar	-
 SYS-097	MFD	Aux - System Status	Top	4	LRU	switch	-	-	bar	-
 SYS-098	MFD	Aux - System Status	Top	5	ARFRM	switch	-	-	bar	-

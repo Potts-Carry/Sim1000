@@ -238,3 +238,25 @@ fn the_crew_loads_one_of_each_kind() {
     loaded.sort();
     assert_eq!(loaded, ["DEMO1", "DEMO2", "RNAV 12"]);
 }
+
+/// With the waypoint, the time and the date that the box begins with. The satellites are the ones of the almanac, which
+/// this program has beside every simulator.
+///
+/// [2: SYS-131] [2: SYS-135]
+#[test]
+fn the_crew_is_told_whether_the_receiver_will_vouch() {
+    let mut aircraft = Aircraft::new();
+    let mut beside = Beside::default().with_almanac(crate::almanac::foresee);
+    fly(&mut aircraft, &mut beside, 1);
+    let on = Display::MultiFunction;
+    let opens = [Act::LargeFms(3), Act::SmallFms(2), Act::Softkey(7)];
+    let asks = [Act::PushFms, Act::LargeFms(3), Act::Enter];
+    for acts in [opens, asks] {
+        for act in acts {
+            beside.take(Hand { on, act });
+        }
+        fly(&mut aircraft, &mut beside, 1);
+    }
+    let page = beside.right().unwrap().unit.shown().receivers.unwrap();
+    assert_eq!(page.prediction.unwrap().verdict.name(), "RAIM Available");
+}

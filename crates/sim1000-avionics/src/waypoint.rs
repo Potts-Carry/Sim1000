@@ -21,12 +21,14 @@ use crate::user_points::{LETTERS, UserPoint, UserPoints};
 
 mod confirmed;
 mod duplicates;
+mod naming;
 mod navaid;
 mod search;
 mod sign;
 
 pub(crate) use confirmed::Confirmed;
 pub use duplicates::Duplicates;
+pub(crate) use naming::{Naming, Settled};
 pub(crate) use navaid::sent_by;
 pub use search::{Field, Search};
 pub use sign::{Letter, Sign};

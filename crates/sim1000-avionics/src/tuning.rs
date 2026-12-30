@@ -6,8 +6,6 @@
 //! what it has asked for and goes on from there, or fast clicks would all begin at the same old frequency.
 //!
 //! Both displays tune the same radios. With a display that does not work the radios of its number are lost.
-//!
-//! Not here yet: the channels of 8.33 kHz between those of 25.
 
 mod approach;
 mod from_the_panel;
@@ -25,6 +23,7 @@ use crate::load_frequency::Place;
 use crate::navigation_source::{self, Source};
 use crate::radios::{ComRadio, ComSign, Frequencies, NavRadio, Radios, Which};
 use crate::reach;
+use crate::setup::ChannelSpacing;
 use crate::softkeys::Display;
 
 /// The channel for an emergency, in kilohertz: 02177-03b#s4-2-quick-tuning-and-activating-121-500-mhz.
@@ -234,6 +233,8 @@ pub(crate) struct Tuning {
     source: Source,
     /// The radios on which the crew talks, by the audio panel.
     talks_on: [bool; 2],
+    /// How far apart the channels are to talk on.
+    spacing: ChannelSpacing,
 }
 
 impl Tuning {
@@ -381,9 +382,15 @@ impl Tuning {
         }
     }
 
+    /// Tunes the radios to talk with to channels so far apart. A frequency between them stays until it is tuned, which is
+    /// assumed.
+    pub(crate) const fn space(&mut self, spacing: ChannelSpacing) {
+        self.spacing = spacing;
+    }
+
     const fn pair(&mut self, kind: Kind) -> (&mut Pair, Channels) {
         match kind {
-            Kind::Com => (&mut self.com, Channels::COM_25),
+            Kind::Com => (&mut self.com, self.spacing.channels()),
             Kind::Nav => (&mut self.nav, Channels::NAV),
         }
     }

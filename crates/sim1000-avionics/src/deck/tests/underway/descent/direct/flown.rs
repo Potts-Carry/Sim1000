@@ -6,6 +6,7 @@ use avionics_plan::Part;
 
 use super::*;
 use crate::flight_plan::tests::fix;
+use crate::leg_name::LegEnd;
 
 const CLEAR: Option<&str> = Some("Clear Vertical Constraints");
 const CANCEL: Option<&str> = Some("Cancel Direct-To NAV");
@@ -161,12 +162,11 @@ fn a_published_altitude_stays_with_the_course_when_its_arrival_goes() {
     }
 }
 
-/// The plan has no altitude there, and does not let go of that of the course. So long as it leads down the window
-/// shows it, and the menu does not offer to take it away.
+/// The plan has no altitude there, and that of the course goes all the same.
 ///
 /// [2: VNV-107] [2: VNV-108 limit]
 #[test]
-fn the_airport_of_departure_keeps_the_altitude_of_the_course() {
+fn the_altitude_of_the_course_to_the_airport_of_departure_goes_too() {
     for on in BOTH {
         let mut crew = Crew::far(on);
         crew.choose_place(0);
@@ -175,18 +175,22 @@ fn the_airport_of_departure_keeps_the_altitude_of_the_course() {
         crew.work(&[Enter, Enter, Enter]);
         assert_eq!(crew.flight.goal(), "AAAA");
         assert_eq!(crew.planned(0), CrewAltitude::Published);
-        crew.work(&[DirectTo, Menu]);
-        assert_eq!(crew.option(), CANCEL);
-        crew.work(&[Clear, ClearReleased]);
+        crew.work(&[DirectTo]);
         assert_eq!(crew.told(), (Some(Feet(3_000.0)), 0));
         assert_eq!(crew.direct(), (at(3_000.0), 0.0));
-        // One that the crew has entered and not flown yet goes from the window.
+        // One that the crew has entered and not flown yet goes along with it.
         crew.work(&[TO_ALTITUDE, SmallFms(1), LargeFms(1), SmallFms(1), Enter]);
         assert_eq!(crew.told(), (Some(Feet(4_000.0)), 0));
-        crew.work(&[Menu, Enter]);
-        assert_eq!(crew.told(), (Some(Feet(3_000.0)), 0));
-        crew.work(&[Enter, Enter]);
-        assert_eq!(crew.direct(), (at(3_000.0), 0.0));
+        crew.work(&[Menu]);
+        assert_eq!(crew.option(), CLEAR);
+        crew.work(&[Enter]);
+        assert_eq!(crew.told(), (None, 0));
+        assert_eq!(crew.direct(), (CrewAltitude::Off, 0.0));
+        assert_eq!(crew.flight.goal(), "AAAA");
+        // The way leads down to what the plan has next.
+        let (name, altitude) = crew.flight.figures().target.unwrap();
+        assert!(matches!(name.end, LegEnd::Point(ident) if ident.as_str() == "ONE"));
+        assert_eq!(altitude, Feet(3_000.0));
     }
 }
 

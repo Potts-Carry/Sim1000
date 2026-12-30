@@ -3,14 +3,15 @@
 //! The fields in which the crew sets something, and what the knob does in each.
 
 use super::entry::{Entry, Shape};
+use super::second::{AudioField, PageField};
 use super::{Part, Settings, Task};
 use avionics_base::navdata::WantedSurface;
 
 use crate::data_bar::Item;
 use crate::setup::limits::{FARTHEST, HIGHEST_FT, HIGHEST_LEVEL, LONGEST_FT};
 use crate::setup::{
-    DataBar, North, PositionFormat, QfeReference, ScaleChoice, Setup, TemperatureUnit, TimeFormat,
-    TimeSetting, Transition, Units, elevation,
+    ChannelSpacing, DataBar, North, PositionFormat, QfeReference, ScaleChoice, Setup,
+    TemperatureUnit, TimeFormat, TimeSetting, Transition, Units, elevation,
 };
 
 /// Where the cursor can stand, in the order of the large ring: through the box with the profiles, and then down each
@@ -64,13 +65,19 @@ pub enum Field {
     DataFourth,
     /// The scale of the course from the satellites.
     Scale,
+    /// How far apart the channels of the radios to talk with are.
+    Channels,
     /// The surface of a runway where an airport is among the nearest.
     Surface,
     /// The least length of it.
     RunwayLength,
+    /// One of the way from page to page.
+    Pages(PageField),
+    /// One of what is heard.
+    Audio(AudioField),
 }
 
-const FIELDS: [Field; 25] = [
+const FIELDS: [Field; 33] = [
     Field::Profile,
     Field::CreateProfile,
     Field::DeleteProfile,
@@ -94,8 +101,16 @@ const FIELDS: [Field; 25] = [
     Field::DataThird,
     Field::DataFourth,
     Field::Scale,
+    Field::Channels,
     Field::Surface,
     Field::RunwayLength,
+    Field::Pages(PageField::FirstClick),
+    Field::Pages(PageField::Timeout),
+    Field::Audio(AudioField::Voice),
+    Field::Audio(AudioField::PilotSpatial),
+    Field::Audio(AudioField::PilotSwap),
+    Field::Audio(AudioField::CopilotSpatial),
+    Field::Audio(AudioField::CopilotSwap),
 ];
 
 const TIMES: [TimeFormat; 3] = [
@@ -116,6 +131,7 @@ const SCALES: [ScaleChoice; 4] = [
     ScaleChoice::One,
     ScaleChoice::ThreeTenths,
 ];
+const SPACINGS: [ChannelSpacing; 2] = [ChannelSpacing::Wide, ChannelSpacing::Narrow];
 /// As 02177-03b#s5-3-selecting-nearest-airport-surface-and-minimum-runway-length has them.
 const SURFACES: [WantedSurface; 4] = [
     WantedSurface::Any,
@@ -187,6 +203,15 @@ impl Field {
         all.find(|(field, _)| *field == self).map(|(_, item)| item)
     }
 
+    /// The page that has it. None: both have it.
+    const fn part(self) -> Option<Part> {
+        match self {
+            Self::Profile | Self::CreateProfile | Self::DeleteProfile | Self::RenameProfile => None,
+            Self::Pages(_) | Self::Audio(_) => Some(Part::Second),
+            _ => Some(Part::First),
+        }
+    }
+
     /// Whether the cursor can go there while this is set.
     fn is_open(self, set: &Settings<'_>) -> bool {
         let setup = &set.setup;
@@ -194,8 +219,7 @@ impl Field {
             return task.is_possible(set.profiles.len());
         }
         match self {
-            Self::Profile => true,
-            _ if set.part == Part::Second => false,
+            _ if self.part().is_some_and(|part| part != set.part) => false,
             Self::TimeOffset => setup.time.format != TimeFormat::Utc,
             Self::QfeElevation => setup.qfe.reference == QfeReference::Manual,
             // Without an elevation it cannot be switched: 02177-03b#fig-1-14 has both of its arrows dark.
@@ -245,7 +269,11 @@ impl Field {
     pub(super) const fn is_switch(self) -> bool {
         matches!(
             self,
-            Self::AltitudeAlert | Self::LevelAlert | Self::ArrivalAlert | Self::Qfe
+            Self::AltitudeAlert
+                | Self::LevelAlert
+                | Self::ArrivalAlert
+                | Self::Qfe
+                | Self::Pages(_)
         )
     }
 
@@ -258,7 +286,10 @@ impl Field {
             arrival,
             data_bar,
             scale,
+            channels,
             near_airports,
+            pages,
+            audio,
             // The pages with a map and with the waypoints of the crew have these.
             map: _,
             storage: _,
@@ -282,6 +313,9 @@ impl Field {
                 }
             }
             Self::Scale => *scale = moved(&SCALES, *scale, clicks),
+            Self::Channels => *channels = moved(&SPACINGS, *channels, clicks),
+            Self::Pages(field) => field.turn(pages, clicks),
+            Self::Audio(field) => field.turn(audio, clicks),
             Self::Surface => {
                 near_airports.surface = moved(&SURFACES, near_airports.surface, clicks);
             }
@@ -312,7 +346,10 @@ impl Field {
             arrival,
             mut data_bar,
             scale,
+            channels,
             near_airports,
+            pages,
+            audio,
             // The pages with a map and with the waypoints of the crew have these.
             map: _,
             storage: _,
@@ -348,6 +385,9 @@ impl Field {
                 }
             }
             Self::Scale => to.scale = scale,
+            Self::Channels => to.channels = channels,
+            Self::Pages(_) => to.pages = pages,
+            Self::Audio(field) => field.put(&audio, &mut to.audio),
             Self::Surface => to.near_airports.surface = near_airports.surface,
             Self::RunwayLength => to.near_airports.runway_ft = near_airports.runway_ft,
         }

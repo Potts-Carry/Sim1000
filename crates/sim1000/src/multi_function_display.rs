@@ -314,7 +314,11 @@ fn duplicates(shown: &MultiFunctionDisplay) -> Option<(&Duplicates, Placed<Ahead
     let of_page = shown.waypoint.as_ref();
     let of_page = of_page.and_then(|page| Some((page.duplicates.as_ref()?, page.way)));
     let of_trip = shown.trip.as_ref();
-    of_page.or_else(|| of_trip.and_then(|page| Some((page.duplicates.as_ref()?, page.way))))
+    let of_trip = of_trip.and_then(|page| Some((page.duplicates.as_ref()?, page.way)));
+    let foreseen = shown.receivers.as_ref();
+    let foreseen = foreseen.and_then(|page| page.prediction.as_ref());
+    let foreseen = foreseen.and_then(|of| Some((of.duplicates.as_ref()?, of.way)));
+    of_page.or(of_trip).or(foreseen)
 }
 
 /// What stands over the pages of the settings.

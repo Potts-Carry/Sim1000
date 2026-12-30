@@ -26,7 +26,7 @@ use crate::pages::{Group, Title};
 use crate::plan_list::PlanList;
 use crate::plan_view::{AroundPlan, PlanView};
 use crate::plan_work::{ACTIVE_PLAN, PlanWork};
-use crate::setup::Intensity;
+use crate::setup::{Intensity, PageNavigation};
 use crate::setup_page::{self, Moment, Part, Settings, SetupPage};
 use crate::softkeys::Display;
 use crate::softkeys::levels::Levels;
@@ -38,10 +38,6 @@ use crate::user_page::Work;
 use crate::utility::{Cursor, Utility, UtilityPage};
 use crate::vertical_navigation::{ProfileField, VerticalProfile};
 use crate::waypoint_page;
-
-/// How long the window of the page groups stays after the last click. The crew will choose from two to
-/// ten seconds; 02177-03b#fig-1-14 shows this one.
-pub const WINDOW_TIME: Duration = Duration::from_secs(3);
 
 /// How long the key that takes back is held until the navigation map comes.
 pub const HELD: Duration = Duration::from_secs(2);
@@ -149,7 +145,7 @@ impl MultiFunctionUnit {
         counted: &mut Counted,
         acts: impl IntoIterator<Item = Act>,
     ) -> Result<(), DeckError> {
-        let mut went = self.begin_step(now);
+        let mut went = self.begin_step(now, counted.setup.pages);
         let given = Given {
             now,
             readings,
@@ -162,11 +158,12 @@ impl MultiFunctionUnit {
         self.finish_step(now, readings, counted, went)
     }
 
-    pub(crate) fn begin_step(&mut self, now: Time) -> Result<(), DeckError> {
+    /// Begins a step, with what the crew has `set` for the way from page to page.
+    pub(crate) fn begin_step(&mut self, now: Time, set: PageNavigation) -> Result<(), DeckError> {
         self.system.begin_step();
         let mut went = self.begin(now);
         went = went.and(self.levels.advance(now).map_err(DeckError::from));
-        self.close_window(now);
+        self.close_window(now, set.time());
         went
     }
 
@@ -213,7 +210,7 @@ impl MultiFunctionUnit {
             || self.work_direct(act, given, counted, lent.again().stored)
             || self.work_viewed(act, given, counted)?
             || self.work_box(act, counted)
-            || self.work_receivers(act, counted)
+            || self.work_receivers(act, given, counted)
             || self.work_checklists(act, now, checklists)
         {
             return Ok(());
@@ -356,12 +353,12 @@ impl MultiFunctionUnit {
         tuning.show(&mut shown.navigation_radios, &mut shown.com_radios);
     }
 
-    /// Closes the window when its time is over. When the clock was set back the time begins anew.
-    fn close_window(&mut self, now: Time) {
+    /// Closes the window when its `time` is over. When the clock was set back that begins anew.
+    fn close_window(&mut self, now: Time, time: Duration) {
         self.turned = self
             .turned
             .map(|turned| turned.min(now))
-            .filter(|turned| now.since(*turned).unwrap_or_default() < WINDOW_TIME);
+            .filter(|turned| now.since(*turned).unwrap_or_default() < time);
     }
 
     /// Forgets that a key is held.

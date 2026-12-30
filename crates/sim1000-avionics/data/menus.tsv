@@ -44,6 +44,7 @@ SYS-366	Aux	Utility	Reset All
 SYS-310	Aux	System Setup 1/2	Restore Page Defaults
 SYS-330	Aux	System Setup 1/2	Import Crew Profile
 SYS-333	Aux	System Setup 1/2	Export Crew Profile
+SYS-137	Aux	GPS Status	Set WPT to Present Position
 SYS-120 SYS-475	Aux	GPS Status	GPS1
 SYS-120 SYS-475	Aux	GPS Status	GPS2
 SYS-101	Aux	System Status	Select LRU

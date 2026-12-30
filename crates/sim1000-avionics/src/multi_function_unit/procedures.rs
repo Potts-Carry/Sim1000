@@ -111,6 +111,7 @@ impl MultiFunctionUnit {
         self.setup.drop_unconfirmed();
         self.catalogue.drop_unconfirmed();
         self.trip.drop_unconfirmed();
+        self.gps.drop_unconfirmed();
         self.checklists.drop_unconfirmed();
     }
 
@@ -120,8 +121,11 @@ impl MultiFunctionUnit {
     }
 
     /// The labels of the softkeys. There are none while the window is open, or a list on the page on which a procedure
-    /// is chosen: 02177-03b#fig-5-68.
+    /// is chosen: 02177-03b#fig-5-68. Nor are there while the channels of the radios are chosen.
     pub(super) fn labels(&self, row: Row) -> Row {
+        if self.setup.is_at_the_channels() {
+            return Row::default();
+        }
         match self.key.page() {
             Some(loading) if !loading.has_list() => keys(loading.kind(), self.shown.has_checklists),
             None if !self.key.has_procedures() => row,

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 extern crate std;
 
+mod prediction;
 mod services;
 
 use core::time::Duration;
@@ -17,7 +18,7 @@ use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::Time;
 
 use super::*;
-use crate::deck::{Deck, Hand};
+use crate::deck::{Almanac, Deck, Hand, Lent};
 use crate::multi_function_display::MultiFunctionDisplay;
 use crate::setup::North;
 use crate::softkeys::Display;
@@ -59,6 +60,8 @@ struct Told {
     position: Position,
     track: Track,
     utc_s: Option<f64>,
+    /// When the day began, where the receiver tells the date.
+    day_s: Option<f64>,
     satellites: Vec<Satellite>,
 }
 
@@ -68,6 +71,7 @@ impl Told {
             position: Position::default(),
             track: Track::default(),
             utc_s: None,
+            day_s: None,
             satellites: Vec::new(),
         }
     }
@@ -80,6 +84,7 @@ impl Told {
                 longitude: is(-97.0),
                 height_above_sea: is(4_500.0),
                 accuracy: is(30.0),
+                height_accuracy: is(45.0),
                 is_corrected: Reading::told(true),
                 ..Position::default()
             },
@@ -88,6 +93,7 @@ impl Told {
                 ground_speed: is(121.4),
             },
             utc_s: Some(11_432.0),
+            day_s: None,
             satellites: vec![
                 satellite(9, [0.0, 0.0, 41.0], Reception::Used),
                 satellite(4, [120.0, 0.0, 38.0], Reception::Used),
@@ -105,6 +111,8 @@ struct Aircraft {
     now: Time,
     receivers: [Told; 2],
     east: Option<f64>,
+    almanac: Option<Almanac>,
+    database: Box<dyn NavDb>,
     /// What both displays get, volts.
     supply: f64,
 }
@@ -117,6 +125,8 @@ impl Aircraft {
             now: Time::START,
             receivers: [Told::flies(), Told::nothing()],
             east: Some(5.0),
+            almanac: None,
+            database: Box::new(Empty),
             supply: 28.0,
         };
         // The group `Aux` is the third after the map, and the page its third.
@@ -144,11 +154,14 @@ impl Aircraft {
             .collect();
         let utc: Vec<_> = both()
             .filter_map(|(number, told)| {
-                let time: Reading<SecondsOfDay> = is(told.utc_s?);
-                let utc = Utc {
+                let of_day = told.utc_s?;
+                let time: Reading<SecondsOfDay> = is(of_day);
+                let without_date = Utc {
                     time,
                     ..Utc::default()
                 };
+                let utc = told.day_s.map(|day_s| Utc::of(day_s + of_day));
+                let utc = utc.unwrap_or(without_date);
                 Some(Message::measured(now, GPS, number, utc))
             })
             .collect();
@@ -174,7 +187,13 @@ impl Aircraft {
         let on = Display::MultiFunction;
         let hands: Vec<_> = acts.iter().map(|act| Hand { on, act: *act }).collect();
         let handed = HandedOver::new(self.events.last(), &readings);
-        self.deck.step(now, handed, &hands, &Empty).unwrap();
+        let lent = Lent {
+            almanac: self.almanac,
+            ..Lent::default()
+        };
+        self.deck
+            .step_with(now, handed, &hands, &*self.database, lent)
+            .unwrap();
     }
 
     fn shown(&self) -> &MultiFunctionDisplay {
@@ -285,6 +304,7 @@ fn the_box_tells_what_the_receiver_makes_of_its_satellites() {
     let mut aircraft = Aircraft::new();
     let found = aircraft.next().found;
     assert_eq!(found.accuracy_ft, Some(30.0));
+    assert_eq!(found.height_accuracy_ft, Some(45.0));
     // Of three around the horizon and one overhead: the root of 4/3.
     let dilution = found.dilution.unwrap();
     assert!((dilution - 1.154_7).abs() < 1e-3, "{dilution}");

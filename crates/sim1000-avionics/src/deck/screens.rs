@@ -80,7 +80,7 @@ impl Second {
             InStep::flight(unit, now, counted, (Display::MultiFunction, mode))
         } else {
             self.flight = None;
-            let went = self.pages.begin_step(now);
+            let went = self.pages.begin_step(now, counted.setup.pages);
             InStep {
                 unit: Unit::Pages(&mut self.pages, went),
                 which: Display::MultiFunction,
@@ -161,7 +161,7 @@ impl<'a> InStep<'a> {
         let Given { now, readings, .. } = given;
         // After the hands of both displays.
         let lights = &counted.setup.backlights;
-        let intensity = lights.of(self.which, Lit::Screen).intensity();
+        let intensity = lights.intensity(self.which, Lit::Screen);
         match self.unit {
             Unit::Flight(unit, step) => {
                 let went = unit.finish_step(now, readings, counted, step);
@@ -174,6 +174,7 @@ impl<'a> InStep<'a> {
             Unit::Pages(unit, went) => {
                 let went = went.and(unit.show_checklists(lent.checklists, now));
                 let went = went.and(unit.show_catalogue(given, counted, lent.again().stored));
+                unit.foresee(given, counted, lent.almanac);
                 let went = unit.finish_step(now, readings, counted, went);
                 unit.show_plan(given, counted);
                 unit.show_map(given, counted, lent);

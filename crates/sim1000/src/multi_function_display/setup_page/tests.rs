@@ -21,6 +21,7 @@ use crate::seen::{Seen, areas, right, texts};
 
 mod list;
 mod profiles;
+mod second;
 
 fn page() -> SetupPage {
     SetupPage {
@@ -102,10 +103,11 @@ fn each_line_has_its_label_and_its_value_and_only_what_can_be_changed_is_cyan() 
     for (whole, number, all) in [
         (&FLIGHT_DIRECTOR, 0, "Format ActiveSingle Cue"),
         (&COURSE, 1, "System CDI2.00NM"),
-        (&COM, 0, "Channel Spacing25.0 kHz"),
     ] {
         assert_eq!(line(&seen, whole, number), (all.into(), String::new()));
     }
+    let spacing = ("Channel Spacing25.0 kHz".into(), "25.0 kHz".into());
+    assert_eq!(line(&seen, &COM, 0), spacing);
     let data_bar = [
         ("Field 1GS", "GS"),
         ("Field 2DTK", "DTK"),
@@ -400,7 +402,7 @@ fn the_alert_of_the_arrival_has_a_switch_and_a_distance() {
 
 /// [2: SYS-310]
 #[test]
-fn it_asks_before_it_goes_back_and_the_second_page_has_the_profiles_alone() {
+fn it_asks_before_it_goes_back_and_each_page_has_boxes_of_its_own() {
     for (part, first) in [
         (Part::First, "Restore Setup 1"),
         (Part::Second, "Restore Setup 2"),
@@ -412,8 +414,9 @@ fn it_asks_before_it_goes_back_and_the_second_page_has_the_profiles_alone() {
                 ..page()
             });
             let [page, question] = scenes.try_into().expect("a page and a question");
-            let has_more = texts(&page, WHITE).len() > 5;
-            assert_eq!(has_more, part == Part::First);
+            let has = |its: &Box| texts(&page, WHITE).iter().any(|(word, _)| word == its.name);
+            assert_eq!(has(&UNITS), part == Part::First);
+            assert_eq!(has(&AUDIO), part == Part::Second);
             let words = texts(&question, WHITE).into_iter().map(|(word, _)| word);
             assert_eq!(words.collect::<Vec<_>>(), [first, "Page Defaults?"]);
             let highlighted = texts(&question, BLACK);

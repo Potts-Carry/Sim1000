@@ -11,6 +11,7 @@
 //! transponder, with the command to identify. The deck asks for that when a hand turns a knob for tuning or for the
 //! volume, presses that or a transfer key, or works the softkeys of the transponder, and never else.
 
+mod almanac;
 pub mod arguments;
 mod card;
 mod demo;

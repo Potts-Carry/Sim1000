@@ -18,15 +18,17 @@ use crate::setup_page::NumberEntry;
 use crate::user_page::Entry as NameEntry;
 use crate::waypoint::Duplicates;
 
+mod chosen;
 mod fields;
 mod figures;
 mod sensed;
 mod ways;
 mod work;
 
+pub(crate) use chosen::Chosen;
 pub use fields::{Field, figures};
 pub use figures::{FuelStats, Inputs, OtherStats, TripStats};
-pub(crate) use work::Work;
+pub(crate) use work::{HERE_OPTION, Work};
 
 /// Its title.
 pub(crate) const TRIP: &str = "Trip Planning";

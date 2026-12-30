@@ -22,6 +22,7 @@ pub(super) fn dispatch(
     mut lent: Lent<'_>,
     displays: &mut [Option<InStep<'_>>; 2],
 ) {
+    tuning.space(counted.setup.channels);
     for hand in hands {
         if let Act::Audio(does) = hand.act {
             if let Some(turned) = audio.work(does) {

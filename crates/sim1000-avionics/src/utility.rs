@@ -19,8 +19,10 @@ mod fields;
 mod plans;
 mod scheduler;
 
+pub(crate) use fields::turned;
 pub use fields::{Button, Cursor, Entry, Field, direction, figures};
 pub use plans::{Letters, Part, long_figures};
+pub(crate) use plans::{SOME_DAY, other_day};
 pub use scheduler::{Kind, LETTERS, MESSAGES, Scheduled, Scheduler, Words};
 
 /// The seconds of a day.

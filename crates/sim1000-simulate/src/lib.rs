@@ -16,6 +16,7 @@
 //! their places in the cockpit too, but the simulator models no electric system for this aircraft, so no hand
 //! moves them.
 
+mod almanac;
 mod controls;
 mod maker;
 mod panel;

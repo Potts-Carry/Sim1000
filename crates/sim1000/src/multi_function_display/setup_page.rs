@@ -6,18 +6,18 @@
 //! and its softkeys lie where they do here, to about a unit. As there, what can be changed is cyan. What the
 //! guide calls fixed is white here, though the figure has some of it in cyan.
 //!
-//! Not here yet: the boxes for the alerts of airspaces and of the runway, and those of the second page. Their places
-//! are empty.
+//! Not here yet: the boxes for the alerts of airspaces and of the runway, and those of the second page for the
+//! protection of the autopilot and for the charts. Their places are empty.
 
 use avionics_base::calendar::Date;
 use avionics_base::navdata::WantedSurface;
 use sim_glass::{Canvas, LayerId, Rect};
 use sim1000_avionics::data_bar::Item;
 use sim1000_avionics::setup::{
-    ArrivalAlert, DataBar, NearAirports, North, PositionFormat, Qfe, QfeReference, ScaleChoice,
-    TemperatureUnit, TimeFormat, Transition,
+    ArrivalAlert, Audio, ChannelSpacing, DataBar, NearAirports, North, PageNavigation,
+    PositionFormat, Qfe, QfeReference, ScaleChoice, TemperatureUnit, TimeFormat, Transition, Voice,
 };
-use sim1000_avionics::setup_page::{Field, Part, SetupPage};
+use sim1000_avionics::setup_page::{AudioField, Field, PageField, Part, SetupPage};
 
 use super::named_box::GROUND;
 use super::utility;
@@ -87,8 +87,19 @@ const NEAREST: Box = Box {
     ends: [516.4, 588.2],
     name: "Nearest Airport",
 };
+/// Those of the second page, measured in the second picture of the figure in the same way.
+const PAGES: Box = Box {
+    column: 0,
+    ends: [267.2, 339.0],
+    name: "Page Navigation",
+};
+const AUDIO: Box = Box {
+    column: 0,
+    ends: [362.0, 523.4],
+    name: "Audio",
+};
 
-/// Draws the page. Both have the box with the profiles, and of the second one there is no more.
+/// Draws the page. Both have the box with the profiles.
 pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
     canvas.layer(LayerId::Annunciation);
     canvas.fill(FIELD, GROUND);
@@ -97,6 +108,8 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
     let mut pen = Pen::new(canvas, cursor);
     profiles::draw(&mut pen, &shown.profiles);
     if shown.part == Part::Second {
+        pages(&mut pen, shown.setup.pages);
+        audio(&mut pen, shown.setup.audio);
         return;
     }
     time(&mut pen, shown);
@@ -119,7 +132,12 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
     }
     course(&mut pen, shown);
     pen.open(&COM);
-    pen.fixed(COM.line(0), "Channel Spacing", &[("25.0 kHz", "")]);
+    let spacing = match shown.setup.channels {
+        ChannelSpacing::Wide => "25.0 kHz",
+        ChannelSpacing::Narrow => "8.33 kHz",
+    };
+    let spacing = (&[(spacing, "")][..], Field::Channels);
+    pen.field(COM.line(0), "Channel Spacing", spacing);
     near_airports(&mut pen, shown.setup.near_airports);
 }
 
@@ -127,7 +145,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, shown: &SetupPage) {
 fn time(pen: &mut Pen<'_, '_>, shown: &SetupPage) {
     let time = shown.setup.time;
     pen.open(&TIME);
-    let date = shown.moment.date.and_then(written_date);
+    let date = shown.moment.date.map(written_date);
     let date = date.as_deref().unwrap_or("__-___-__");
     pen.fixed(TIME.line(0), "Date", &[(date, "")]);
     let told = shown.moment.format;
@@ -161,16 +179,8 @@ fn time(pen: &mut Pen<'_, '_>, shown: &SetupPage) {
 }
 
 /// The day, the month and the year, as in the figure.
-fn written_date(date: Date) -> Option<String> {
-    const MONTHS: [&str; 12] = [
-        "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
-    ];
-    let month = MONTHS.get(usize::from(date.month).checked_sub(1)?)?;
-    Some(format!(
-        "{:02}-{month}-{:02}",
-        date.day,
-        date.year.rem_euclid(100)
-    ))
+fn written_date(date: Date) -> String {
+    clock::date(Some(date)).join("-")
 }
 
 fn units(pen: &mut Pen<'_, '_>, shown: &SetupPage) {
@@ -288,6 +298,45 @@ fn qfe(pen: &mut Pen<'_, '_>, shown: Qfe) {
         pen.switch(line, shown.is_on, Field::Qfe);
     } else {
         pen.no_switch(line);
+    }
+}
+
+/// Draws the box that says how the knob goes from page to page.
+fn pages(pen: &mut Pen<'_, '_>, shown: PageNavigation) {
+    pen.open(&PAGES);
+    let at_once = (shown.changes_at_once, Field::Pages(PageField::FirstClick));
+    pen.switch_behind(PAGES.line(0), "Change On 1st Click", at_once);
+    let seconds = shown.seconds.to_string();
+    let timeout = (&*seconds, Field::Pages(PageField::Timeout), shown.ways());
+    pen.steps(PAGES.line(1), "Timeout Seconds", timeout);
+}
+
+/// Draws the box with what is set of the things that are heard.
+fn audio(pen: &mut Pen<'_, '_>, shown: Audio) {
+    pen.open(&AUDIO);
+    let voice = match shown.voice {
+        Voice::Female => "Female",
+        Voice::Male => "Male",
+    };
+    let voice = (&[(voice, "")][..], Field::Audio(AudioField::Voice));
+    pen.field(AUDIO.line(0), "Voice", voice);
+    let Audio { pilot, copilot, .. } = shown;
+    let switches = [
+        ("Pilot 3D Audio", pilot.is_spatial, AudioField::PilotSpatial),
+        ("Pilot L-R Swap", pilot.is_swapped, AudioField::PilotSwap),
+        (
+            "Copilot 3D Audio",
+            copilot.is_spatial,
+            AudioField::CopilotSpatial,
+        ),
+        (
+            "Copilot L-R Swap",
+            copilot.is_swapped,
+            AudioField::CopilotSwap,
+        ),
+    ];
+    for (number, (label, is_on, field)) in (1..).zip(switches) {
+        pen.switch_behind(AUDIO.line(number), label, (is_on, Field::Audio(field)));
     }
 }
 

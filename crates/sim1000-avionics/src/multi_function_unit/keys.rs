@@ -32,6 +32,9 @@ impl MultiFunctionUnit {
         counted: &mut Counted,
         checklists: Option<&Checklists>,
     ) -> Result<(), DeckError> {
+        if self.setup.is_at_the_channels() {
+            return Ok(());
+        }
         let now = given.now;
         self.levels.advance(now)?;
         let before = self.levels.open();
@@ -47,7 +50,9 @@ impl MultiFunctionUnit {
         self.nearest.go_to(key.label);
         counted.strip.press(&key, before, &mut counted.fuel);
         self.system.work(key.label);
-        self.gps.work(key.label);
+        if self.gps.work(key.label) {
+            self.shown.menu = None;
+        }
         if self.trip.work(key.label, &counted.plan) {
             self.shown.menu = None;
             if self.trip.has_cursor() {
