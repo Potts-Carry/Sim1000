@@ -232,7 +232,9 @@ impl VerticalNavigation {
     pub(crate) fn bar(&self) -> Option<Bar> {
         let would_be_shown = || {
             let path = self.path.zip(self.way);
-            path.is_some_and(|((numbers, _), way)| self.is_near(&numbers, &way))
+            path.is_some_and(|((numbers, _), way)| {
+                self.is_near(&numbers, &way) && !is_too_low(&numbers, &way)
+            })
         };
         match self.found {
             Err(Without::BesideCourse) if would_be_shown() => Some(Bar::BesideCourse),
@@ -272,14 +274,13 @@ impl VerticalNavigation {
             path.forget();
         }
         let way = find(&mut path, plan, aircraft, self.sea);
-        if let Ok(Way {
-            descent: Some(Descent {
-                is_direct: false, ..
-            }),
-            ..
-        }) = way
-        {
-            self.begun = None;
+        let leads_elsewhere = way
+            .ok()
+            .and_then(|way| way.descent)
+            .is_some_and(|descent| !descent.is_direct);
+        if leads_elsewhere && self.begun.take().is_some() {
+            // The altitude is behind or out of reach, and the path to it does not come back with another one there.
+            path.forget();
         }
         self.way = way.ok();
         self.found = way.and_then(|way| follow(&numbers, plan, way, is_in_reversion));
@@ -371,11 +372,16 @@ fn follow(
     if off_deg > numbers.off_deg {
         return Err(Without::OffTrack);
     }
-    let is_too_low = |descent: Descent| descent.above_crossing_ft < -numbers.below_ft;
-    if way.descent.is_some_and(is_too_low) {
+    if is_too_low(numbers, &way) {
         return Err(Without::TooLow);
     }
     Ok(way)
+}
+
+/// Whether the aircraft is so far below the target that nothing leads down to it.
+fn is_too_low(numbers: &Numbers, way: &Way) -> bool {
+    way.descent
+        .is_some_and(|descent| descent.above_crossing_ft < -numbers.below_ft)
 }
 
 impl Counted {

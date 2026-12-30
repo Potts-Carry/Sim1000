@@ -179,6 +179,14 @@ impl FlightPlan {
         }
     }
 
+    /// Whether the altitude at the end of this leg can be taken away. The plan keeps that of a direct course to the
+    /// airport from which the flight began.
+    pub(crate) fn can_clear_altitude(&self, leg: LegId) -> bool {
+        let altitude = CrewAltitude::Off;
+        let command = PlanCommand::SetAltitude { leg, altitude };
+        can(&self.navigation, &command, &Here { at: None }).is_ok()
+    }
+
     /// Takes the altitude away at the end of this leg.
     pub(crate) fn clear_altitude(&mut self, leg: LegId, here: Here) {
         let altitude = CrewAltitude::Off;

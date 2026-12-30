@@ -14,6 +14,7 @@ use crate::vertical_navigation::Until;
 use crate::waypoint::tests::few;
 
 mod by_name;
+mod flown;
 mod plan;
 
 use Act::{Clear, ClearReleased, DirectTo, Enter, LargeFms, Menu, SmallFms};
@@ -61,6 +62,24 @@ impl Crew {
     /// What the plan has at the end of the leg at this place.
     fn planned(&self, place: usize) -> CrewAltitude {
         self.flight.deck.navigation().plan().legs()[place].crew_altitude()
+    }
+
+    /// Takes the end of the leg at this place of the plan out of the list in the window.
+    fn choose_place(&mut self, place: usize) {
+        let line = i8::try_from(place.saturating_add(1)).unwrap();
+        self.work(&[DirectTo, SmallFms(-1), LargeFms(line), Enter]);
+    }
+
+    /// What the direct course has that is flown: its altitude, and how far before the waypoint.
+    fn direct(&self) -> (CrewAltitude, f64) {
+        let active = self.flight.deck.navigation().active().unwrap();
+        let direct = active.direct().unwrap();
+        (active.leg().crew_altitude(), direct.before_nm)
+    }
+
+    /// The highlighted option of the menu.
+    fn option(&self) -> Option<&'static str> {
+        self.window().unwrap().menu.unwrap().chosen()
     }
 
     /// The altitude that is led down to.
@@ -205,20 +224,13 @@ fn a_direct_course_that_is_chosen_again_keeps_its_altitude() {
             assert_eq!(crew.told(), (Some(level), 0));
             crew.work(&FIVE_MILES);
             crew.work(&[Enter, Enter]);
-            let direct = |crew: &Crew| {
-                let active = crew.flight.deck.navigation().active().unwrap();
-                (
-                    active.leg().crew_altitude(),
-                    active.direct().unwrap().before_nm,
-                )
-            };
             let flown = (CrewAltitude::Level(90), 5.0);
-            assert_eq!(direct(&crew), flown);
+            assert_eq!(crew.direct(), flown);
             crew.work(&[DirectTo]);
             assert_eq!(crew.told(), (Some(level), 5));
             crew.work(&[Enter, Enter]);
             assert_eq!(crew.window(), None);
-            assert_eq!(direct(&crew), flown);
+            assert_eq!(crew.direct(), flown);
         }
     }
 }
@@ -239,13 +251,12 @@ fn the_menu_takes_the_altitude_away() {
             crew.work(&[Enter, Enter]);
             assert_eq!(crew.target(), Some(Feet(3_000.0)));
             crew.work(&[DirectTo, Menu]);
-            let chosen = |crew: &Crew| crew.window().unwrap().menu.unwrap().chosen();
-            assert_eq!(chosen(&crew), Some("Clear Vertical Constraints"));
+            assert_eq!(crew.option(), Some("Clear Vertical Constraints"));
             crew.work(&[SmallFms(1)]);
-            assert_eq!(chosen(&crew), Some("Cancel Direct-To NAV"));
+            assert_eq!(crew.option(), Some("Cancel Direct-To NAV"));
             // One that is open stays as it is.
             crew.work(&[Menu]);
-            assert_eq!(chosen(&crew), Some("Cancel Direct-To NAV"));
+            assert_eq!(crew.option(), Some("Cancel Direct-To NAV"));
             crew.work(&[LargeFms(-1), Enter]);
             assert_eq!(
                 (crew.window().unwrap().menu, crew.told()),
@@ -264,7 +275,7 @@ fn the_menu_takes_the_altitude_away() {
             assert_eq!(crew.target(), None);
             // Only the course is left to be cancelled.
             crew.work(&[Menu]);
-            assert_eq!(chosen(&crew), Some("Cancel Direct-To NAV"));
+            assert_eq!(crew.option(), Some("Cancel Direct-To NAV"));
         }
     }
 }

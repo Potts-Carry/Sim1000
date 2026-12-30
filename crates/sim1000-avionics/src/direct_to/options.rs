@@ -20,10 +20,7 @@ impl DirectTo {
     /// first that can.
     pub(super) fn options(&self, plan: &FlightPlan) -> Option<Menu> {
         let Options(at) = self.menu?;
-        let options = [
-            (CLEAR, self.crossing(plan).altitude.is_some()),
-            (CANCEL, plan.is_direct()),
-        ];
+        let options = [(CLEAR, self.can_clear(plan)), (CANCEL, plan.is_direct())];
         let options = options.map(|(label, is_available)| MenuOption {
             label,
             is_available,

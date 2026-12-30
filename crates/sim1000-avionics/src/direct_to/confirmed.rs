@@ -140,8 +140,8 @@ impl DirectTo {
         let how = How {
             course: self.course.and_then(|course| course.degrees()),
             north: around.north,
-            altitude: self.crossing.altitude,
-            before_nm: self.crossing.before_nm,
+            altitude: self.altitude_to_fly(around.plan),
+            before_nm: self.before_to_fly(around.plan),
         };
         let is_flown = around.plan.fly_direct(to, how, around.here);
         if is_flown {

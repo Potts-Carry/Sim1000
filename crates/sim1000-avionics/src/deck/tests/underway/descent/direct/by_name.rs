@@ -92,15 +92,22 @@ fn the_menu_takes_away_the_altitude_of_the_waypoint_that_was_entered() {
 #[test]
 fn the_menu_does_not_take_the_altitude_of_another_waypoint() {
     for on in BOTH {
-        let mut crew = Crew::outside(on);
-        crew.work(&[DirectTo]);
-        assert_eq!(crew.told(), (Some(Feet(3_000.0)), 0));
-        crew.work_on(other(on), &[DirectTo, Menu, SmallFms(1), Enter]);
-        assert_eq!(crew.flight.goal(), "ONE");
-        crew.work(&[Menu, Enter]);
-        assert_eq!(crew.told(), (None, 0));
-        assert_eq!(crew.planned(1), at(3_000.0));
-        assert_eq!(crew.target(), Some(Feet(3_000.0)));
+        for entered in [None, Some(Feet(4_000.0))] {
+            let mut crew = Crew::outside(on);
+            crew.work(&[DirectTo]);
+            assert_eq!(crew.told(), (Some(Feet(3_000.0)), 0));
+            if entered.is_some() {
+                crew.work(&[TO_ALTITUDE, SmallFms(1), LargeFms(1), SmallFms(1), Enter]);
+            }
+            crew.work_on(other(on), &[DirectTo, Menu, SmallFms(1), Enter]);
+            assert_eq!(crew.flight.goal(), "ONE");
+            // Nothing leads to the waypoint any more but what the crew has entered.
+            assert_eq!(crew.told(), (entered, 0));
+            crew.work(&[Menu, Enter]);
+            assert_eq!(crew.told(), (None, 0));
+            assert_eq!(crew.planned(1), at(3_000.0));
+            assert_eq!(crew.target(), Some(Feet(3_000.0)));
+        }
     }
 }
 

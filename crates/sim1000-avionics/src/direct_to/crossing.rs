@@ -44,6 +44,14 @@ pub enum CrossingEntry {
     Before(NumberEntry),
 }
 
+/// What the crew has given in the window. The rest is what counts at the waypoint.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(super) struct Own {
+    altitude: Option<CrossingAltitude>,
+    before_nm: Option<u16>,
+    pub(super) entry: Option<CrossingEntry>,
+}
+
 impl CrossingEntry {
     /// So many nautical miles before the waypoint.
     #[must_use]
@@ -82,13 +90,14 @@ impl DirectTo {
 
     /// The leg that is flown now, in the plan or outside of it, if it ends at the waypoint of the window.
     fn leg_flown<'a>(&self, plan: &'a FlightPlan) -> Option<&'a PlanLeg> {
-        let flown = plan.navigation().active()?.leg();
-        let is_it = match self.leg(plan) {
-            Some(leg) => leg == flown.id(),
-            None => {
-                let there = self.found.map(|found| found.waypoint.at);
-                flown.ends_at().map(|point| point.at) == there
-            }
+        let navigation = plan.navigation();
+        let flown = navigation.active()?.leg();
+        let is_it = if navigation.active_place().is_some() {
+            self.leg(plan) == Some(flown.id())
+        } else {
+            let its = self.found.map(|found| found.waypoint);
+            let ends = flown.ends_at().map(|point| (point.ident, point.at));
+            ends == its.map(|waypoint| (waypoint.ident, waypoint.at))
         };
         is_it.then_some(flown)
     }
@@ -98,31 +107,46 @@ impl DirectTo {
         plan.altitude_direct(self.leg(plan)?)
     }
 
-    /// What the direct course has that is flown already, if the window opens with its waypoint.
-    pub(super) fn crossing_flown(&self, plan: &FlightPlan) -> Crossing {
-        let direct = plan
-            .navigation()
-            .active()
-            .and_then(|active| active.direct());
-        let Some((leg, direct)) = self.leg_flown(plan).zip(direct) else {
-            return Crossing::default();
-        };
+    /// The altitude of the direct course that is flown to the waypoint, where the plan does not have it: outside of the
+    /// plan, also when a waypoint in it has the same name and place, and at the airport from which the flight began.
+    fn altitude_of_the_course(&self, plan: &FlightPlan) -> Option<CrossingAltitude> {
+        let flown = self.leg_flown(plan)?;
+        plan.navigation().active()?.direct()?;
+        let is_in_plan = self.leg(plan) == Some(flown.id());
+        CrossingAltitude::of(flown.crew_altitude(), None)
+            .filter(|_| !is_in_plan || self.altitude_of_the_plan(plan).is_none())
+    }
+
+    /// How far before the waypoint the direct course has its altitude that is flown there.
+    fn before_of_the_course(&self, plan: &FlightPlan) -> u16 {
+        let direct = self
+            .leg_flown(plan)
+            .and_then(|_| plan.navigation().active()?.direct());
+        direct.map_or(0, |direct| libm::round(direct.before_nm) as u16)
+    }
+
+    /// What the window shows: what the crew has given there, and otherwise what counts at the waypoint now. That can
+    /// change while the window is open.
+    pub(super) fn crossing(&self, plan: &FlightPlan) -> Crossing {
         Crossing {
-            // What the plan has is looked up there, as it can change while the window is open.
-            altitude: CrossingAltitude::of(leg.crew_altitude(), None)
-                .filter(|_| self.altitude_of_the_plan(plan).is_none()),
-            before_nm: libm::round(direct.before_nm) as u16,
-            entry: None,
+            altitude: self
+                .altitude_to_fly(plan)
+                .or_else(|| self.altitude_of_the_plan(plan)),
+            before_nm: self.before_to_fly(plan),
+            entry: self.crossing.entry,
         }
     }
 
-    /// The same with the altitude that the plan has at the waypoint, while the crew has given no other one.
-    pub(super) fn crossing(&self, plan: &FlightPlan) -> Crossing {
+    /// The altitude that a direct course from here on needs to be told. None: that of the plan counts, if it has one.
+    pub(super) fn altitude_to_fly(&self, plan: &FlightPlan) -> Option<CrossingAltitude> {
         let own = self.crossing.altitude;
-        Crossing {
-            altitude: own.or_else(|| self.altitude_of_the_plan(plan)),
-            ..self.crossing
-        }
+        own.or_else(|| self.altitude_of_the_course(plan))
+    }
+
+    /// The distance before the waypoint that goes with it.
+    pub(super) fn before_to_fly(&self, plan: &FlightPlan) -> u16 {
+        let own = self.crossing.before_nm;
+        own.unwrap_or_else(|| self.before_of_the_course(plan))
     }
 
     /// Turns the small ring in one of the two fields. The distance belongs to an altitude, and no way down leads to
@@ -162,7 +186,7 @@ impl DirectTo {
                 if to_go_nm.is_some_and(|to_go_nm| f64::from(nm) >= to_go_nm) {
                     return;
                 }
-                self.crossing.before_nm = u16::try_from(nm).unwrap_or_default();
+                self.crossing.before_nm = u16::try_from(nm).ok();
             }
             None => {}
         }
@@ -174,14 +198,28 @@ impl DirectTo {
         };
     }
 
+    /// The leg that has the altitude which counts at the waypoint, if that can be taken from it.
+    fn leg_to_clear(&self, plan: &FlightPlan) -> Option<LegId> {
+        let of_the_course = self.altitude_of_the_course(plan);
+        let flown = self.leg_flown(plan).map(PlanLeg::id);
+        let of_the_plan = self.altitude_of_the_plan(plan);
+        let leg = of_the_course
+            .and(flown)
+            .or_else(|| of_the_plan.and(self.leg(plan)));
+        leg.filter(|leg| plan.can_clear_altitude(*leg))
+    }
+
+    /// Whether there is an altitude that can be taken away.
+    pub(super) fn can_clear(&self, plan: &FlightPlan) -> bool {
+        self.crossing.altitude.is_some() || self.leg_to_clear(plan).is_some()
+    }
+
     /// Takes the altitude at the waypoint away, in the window and where the plan or the flight has it.
     pub(super) fn clear_crossing(&mut self, around: &mut Around<'_>) {
-        // Another waypoint may be flown to by now, whose altitude is not that of the window.
-        let flown = self.leg_flown(around.plan).map(PlanLeg::id);
-        if let Some(leg) = self.leg(around.plan).or(flown) {
+        if let Some(leg) = self.leg_to_clear(around.plan) {
             around.plan.clear_altitude(leg, around.here);
         }
-        self.crossing = Crossing::default();
+        self.crossing = Own::default();
     }
 
     /// How high the field lies, if the waypoint is an airport of which that is known.

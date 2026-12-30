@@ -10,14 +10,6 @@ use crate::flight_plan::How;
 use crate::plan_work::{PlanFault, PlanWindow};
 use crate::setup::North;
 
-impl Crew {
-    /// Takes the end of the leg at this place of the plan out of the list in the window.
-    fn choose_place(&mut self, place: usize) {
-        let line = i8::try_from(place.saturating_add(1)).unwrap();
-        self.work(&[DirectTo, SmallFms(-1), LargeFms(line), Enter]);
-    }
-}
-
 /// The distance before another waypoint is not that before this one.
 ///
 /// [2: VNV-107]

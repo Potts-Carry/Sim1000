@@ -129,3 +129,23 @@ fn nobody_is_told_before_a_path_would_be_shown() {
         }
     }
 }
+
+/// More than 250 feet below the target nothing is shown, and so nothing can be lost.
+///
+/// [2: VNV-111 limit]
+#[test]
+fn nobody_is_told_of_a_course_that_is_left_too_low() {
+    for (feet, is_told) in [(2_760.0, true), (2_740.0, false)] {
+        let mut flight = on_the_way_down();
+        let path = flight.told_at(1.5, feet).path;
+        assert_eq!(path.is_some(), is_told, "{feet}");
+        flight.says.track_deg = Some(180.0);
+        let told = flight.told_after(2 * SETTLED);
+        let expected: &[_] = if is_told {
+            &[About::NoWayDown(Bar::OffTrack)]
+        } else {
+            &[]
+        };
+        assert_eq!(told, expected, "{feet}");
+    }
+}

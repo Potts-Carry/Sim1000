@@ -78,8 +78,12 @@ impl VerticalNavigation {
         };
         // As many of the clicks count as lead to a path that may be.
         let all = (1..=clicks.saturating_abs()).rev();
-        all.map(|some| some.saturating_mul(clicks.signum()))
+        let is_changed = all
+            .map(|some| some.saturating_mul(clicks.signum()))
             .any(&mut choose);
+        if is_changed {
+            self.begun = None;
+        }
     }
 
     /// Where a descent leads that begins at once: to the end of the leg `at` the cursor, or without an altitude there to
@@ -111,6 +115,8 @@ impl VerticalNavigation {
             let altitude = leg_of(navigation, leg);
             let altitude = altitude.and_then(|leg| designated(navigation.plan(), leg));
             self.begun = altitude.map(|altitude| (leg, altitude));
+            // It comes after every direct course so far, also after one of this step.
+            self.directs = plan.directs();
         }
     }
 

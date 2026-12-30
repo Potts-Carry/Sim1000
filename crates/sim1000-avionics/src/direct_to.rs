@@ -107,8 +107,7 @@ pub(crate) struct DirectTo {
     search: Search,
     found: Option<Found>,
     origin: Origin,
-    /// What the crew has given. Otherwise the altitude of the plan counts.
-    crossing: Crossing,
+    crossing: crossing::Own,
     course: Option<CourseEntry>,
     lists: Option<Lists>,
     over: Option<Over>,
@@ -143,20 +142,16 @@ impl DirectTo {
             .or_else(|| plan.flown_to().map(of_the_plan));
         let (waypoint, origin) = start.unzip();
         let origin = origin.unwrap_or(Origin::Entered);
-        let window = Self {
+        Self {
             cursor: Cursor::Waypoint,
             search: Search::whole(waypoint.map(|waypoint| waypoint.ident)),
             found: waypoint.map(Found::alone),
             origin,
-            crossing: Crossing::default(),
+            crossing: crossing::Own::default(),
             course: None,
             lists: None,
             over: None,
             menu: None,
-        };
-        Self {
-            crossing: window.crossing_flown(plan),
-            ..window
         }
     }
 
@@ -347,7 +342,7 @@ impl DirectTo {
     /// assumed.
     fn forget(&mut self) {
         self.course = None;
-        self.crossing = Crossing::default();
+        self.crossing = crossing::Own::default();
     }
 
     /// Highlights another option of the menu, or another waypoint of one name. While something is said nothing else
