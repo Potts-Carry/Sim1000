@@ -13,19 +13,21 @@ use crate::nearest_page::{self, FREQUENCIES, NearestPage, Selected, Sort};
 use crate::setup::{NearAirports, North, Setup};
 use crate::tuning::Kind;
 
+mod frequencies;
 mod keys;
 mod told;
 
 type Place = nearest_page::Cursor;
 
-/// The titles of the group, in the order of the small ring, of the pages that have a list of waypoints.
-const NEAREST: [&str; 6] = [
+/// The titles of the group, in the order of the small ring.
+const NEAREST: [&str; 7] = [
     "Nearest Airports",
     "Nearest Intersections",
     "Nearest NDB",
     "Nearest VOR",
     "Nearest VRP",
     "Nearest User WPTS",
+    "Nearest Frequencies",
 ];
 const AIRPORTS: usize = 0;
 const VORS: usize = 3;
@@ -135,9 +137,19 @@ fn the_group_has_a_page_for_each_kind_of_waypoint() {
         assert_eq!(crew.nearest().sort, sort);
         crew.work(&[Act::SmallFms(1)]);
     }
-    // The two pages behind them have nothing yet.
+    // Nearest Frequencies is now populated; Nearest Airspaces still has its own view.
     assert_eq!(crew.display().title, "Nearest Frequencies");
-    assert_eq!(crew.display().nearest, None);
+    assert_eq!(crew.nearest().sort, Sort::Frequencies);
+    assert!(crew.nearest().frequencies.is_some());
+    crew.work(&[Act::SmallFms(1)]);
+    assert_eq!(crew.display().title, "Nearest Airspaces");
+    assert!(
+        crew.display()
+            .nearest
+            .as_ref()
+            .and_then(|nearby| nearby.airspaces())
+            .is_some()
+    );
 }
 
 /// It goes when the last waypoint does, so that the knob leads to other pages again.

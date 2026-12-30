@@ -8,6 +8,7 @@ use avionics_base::time::Time;
 
 use super::airspaces::{self, AirspacesPage};
 use super::facts::{Sight, selected};
+use super::frequencies::FrequenciesState;
 use super::{AIRSPACES, APPROACHES, Cursor, FREQUENCIES, Nearby, NearestPage, Selected, Sort};
 use crate::deck::Given;
 use crate::engine_strip::{Counted, is_dark};
@@ -26,6 +27,7 @@ pub(crate) enum Work {
     #[default]
     Closed,
     Waypoints(Open),
+    Frequencies(FreqOpen),
     Airspaces(airspaces::Open),
 }
 
@@ -40,6 +42,12 @@ pub(crate) struct Open {
     cursor: Option<Cursor>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(crate) struct FreqOpen {
+    frequencies: FrequenciesState,
+    cursor: Option<Cursor>,
+}
+
 impl Work {
     /// Goes on with the aircraft where it is now, on the page with this title.
     pub(crate) fn follow(&mut self, title: &str, given: Given<'_>, counted: &Counted) {
@@ -47,10 +55,12 @@ impl Work {
         let is_open = match self {
             Self::Closed => sort.is_none() && title != AIRSPACES,
             Self::Waypoints(open) => sort == Some(open.sort),
+            Self::Frequencies(_) => sort == Some(Sort::Frequencies),
             Self::Airspaces(_) => title == AIRSPACES,
         };
         if !is_open {
             *self = match sort {
+                Some(Sort::Frequencies) => Self::Frequencies(FreqOpen::new()),
                 Some(sort) => Self::Waypoints(Open::new(sort)),
                 None if title == AIRSPACES => Self::Airspaces(airspaces::Open::new()),
                 None => Self::Closed,
@@ -59,6 +69,7 @@ impl Work {
         match self {
             Self::Closed => {}
             Self::Waypoints(open) => open.follow(given, counted),
+            Self::Frequencies(open) => open.follow(given, counted),
             Self::Airspaces(open) => open.follow(given, counted),
         }
     }
@@ -67,6 +78,7 @@ impl Work {
         match self {
             Self::Closed => None,
             Self::Waypoints(open) => Some(Nearby::Waypoints(open.page(now))),
+            Self::Frequencies(open) => Some(Nearby::Waypoints(open.page(now))),
             Self::Airspaces(open) => Some(Nearby::Airspaces(AirspacesPage {
                 is_dark: is_dark(now),
                 ..open.page()
@@ -79,6 +91,7 @@ impl Work {
         match self {
             Self::Closed => false,
             Self::Waypoints(open) => open.cursor.is_some(),
+            Self::Frequencies(open) => open.cursor.is_some(),
             Self::Airspaces(open) => open.has_cursor(),
         }
     }
@@ -91,6 +104,7 @@ impl Work {
                 let is_wanted = open.cursor.is_none();
                 open.put(is_wanted.then_some(Cursor::Waypoint));
             }
+            Self::Frequencies(open) => open.push(),
             Self::Airspaces(open) => open.push(),
         }
     }
@@ -100,6 +114,7 @@ impl Work {
         match self {
             Self::Closed => false,
             Self::Waypoints(open) => Cursor::of(label).is_some_and(|to| open.has(to)),
+            Self::Frequencies(open) => Cursor::of(label).is_some_and(|to| open.has(to)),
             Self::Airspaces(open) => open.offers(label),
         }
     }
@@ -109,6 +124,7 @@ impl Work {
         let offers = self.offers(label);
         match self {
             Self::Waypoints(open) if offers => open.put(Cursor::of(label)),
+            Self::Frequencies(open) if offers => open.put(Cursor::of(label)),
             Self::Airspaces(open) if offers => open.go_to(label),
             _ => {}
         }
@@ -129,6 +145,7 @@ impl Work {
         match self {
             Self::Closed => {}
             Self::Waypoints(open) => open.turn(clicks),
+            Self::Frequencies(open) => open.turn(clicks),
             Self::Airspaces(open) => open.turn(clicks),
         }
     }
@@ -150,6 +167,10 @@ impl Work {
                 Some(Cursor::Frequency(place)) => open.frequency(place),
                 _ => None,
             },
+            Self::Frequencies(open) => {
+                let (section, place) = open.cursor?.freq_section()?;
+                open.frequencies.frequency(section, place)
+            }
             Self::Airspaces(open) => open.frequency(),
         }
     }
@@ -185,6 +206,7 @@ impl Open {
             sort: self.sort,
             list,
             selected: self.selected,
+            frequencies: None,
             cursor: self.cursor,
             is_dark: is_dark(now),
         }
@@ -268,6 +290,7 @@ impl Open {
             Cursor::Runway => self.runways() > 1,
             Cursor::Frequency(place) => place < self.frequencies(),
             Cursor::Approach(place) => place < self.approaches(),
+            Cursor::Artcc(_) | Cursor::Fss(_) | Cursor::Wx(_) => false,
         }
     }
 
@@ -300,7 +323,7 @@ impl Open {
                 let to = moved(place, self.approaches());
                 self.cursor = Some(Cursor::Approach(to));
             }
-            None => {}
+            Some(Cursor::Artcc(_) | Cursor::Fss(_) | Cursor::Wx(_)) | None => {}
         }
         self.scroll();
     }
@@ -319,7 +342,88 @@ impl Open {
             Some(Cursor::Approach(place)) => {
                 sight.approaches = shown(sight.approaches, APPROACHES, place);
             }
-            Some(Cursor::Waypoint | Cursor::Runway) | None => {}
+            Some(
+                Cursor::Waypoint
+                | Cursor::Runway
+                | Cursor::Artcc(_)
+                | Cursor::Fss(_)
+                | Cursor::Wx(_),
+            )
+            | None => {}
+        }
+    }
+}
+
+impl FreqOpen {
+    fn new() -> Self {
+        Self::default()
+    }
+
+    fn page(&self, now: Time) -> NearestPage {
+        NearestPage {
+            sort: Sort::Frequencies,
+            list: Nearest::default().list(),
+            selected: None,
+            frequencies: Some(self.frequencies.page()),
+            cursor: self.cursor,
+            is_dark: is_dark(now),
+        }
+    }
+
+    fn follow(&mut self, given: Given<'_>, counted: &Counted) {
+        let north = counted.setup.units.north;
+        let ground = counted.plan.whereabouts(given.now, given.readings);
+        let ground = ground.map(|ground| ground.seen_from(north));
+        self.frequencies.follow(ground, (given.database, given.now));
+        if let Some((section, place)) = self.cursor.and_then(Cursor::freq_section) {
+            if let Some(at) = self.frequencies.held_place(section) {
+                self.cursor = Some(Cursor::of_section(section, at));
+                self.frequencies.scroll_to(section, at);
+            } else if place < self.frequencies.count(section) {
+                self.cursor = Some(Cursor::of_section(section, place));
+                self.frequencies.hold(section, place);
+                self.frequencies.scroll_to(section, place);
+            } else {
+                self.cursor = None;
+                self.frequencies.clear_hold();
+            }
+        }
+    }
+
+    fn push(&mut self) {
+        let next = if self.cursor.is_some() {
+            None
+        } else {
+            self.frequencies
+                .first_non_empty()
+                .map(|section| Cursor::of_section(section, 0))
+        };
+        self.put(next);
+    }
+
+    fn has(&self, at: Cursor) -> bool {
+        at.freq_section()
+            .is_some_and(|(section, place)| place < self.frequencies.count(section))
+    }
+
+    fn put(&mut self, to: Option<Cursor>) {
+        self.cursor = to;
+        match to.and_then(Cursor::freq_section) {
+            Some((section, place)) => {
+                self.frequencies.hold(section, place);
+                self.frequencies.scroll_to(section, place);
+            }
+            None => self.frequencies.clear_hold(),
+        }
+    }
+
+    fn turn(&mut self, clicks: i8) {
+        if let Some((section, place)) = self.cursor.and_then(Cursor::freq_section) {
+            let last = self.frequencies.count(section).saturating_sub(1);
+            let to = place.saturating_add_signed(isize::from(clicks)).min(last);
+            self.cursor = Some(Cursor::of_section(section, to));
+            self.frequencies.hold(section, to);
+            self.frequencies.scroll_to(section, to);
         }
     }
 }

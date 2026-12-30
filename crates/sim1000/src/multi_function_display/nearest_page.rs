@@ -23,6 +23,7 @@ use crate::{direction, place, plan_window, waypoint_sign};
 
 mod airport;
 mod airspaces;
+mod frequencies;
 
 /// The right part of the page, beside the map.
 pub(super) const FIELD: Rect = super::waypoint_page::FIELD;
@@ -97,6 +98,10 @@ fn waypoints(canvas: &mut Canvas<'_>, page: &NearestPage, units: Units) {
         airport::draw(canvas, page, units.north);
         return;
     }
+    if page.sort == Sort::Frequencies {
+        frequencies::draw(canvas, page, units.north);
+        return;
+    }
     let name = match page.sort {
         Sort::Airports => "Nearest Airports",
         Sort::Intersections => "Nearest INT",
@@ -104,12 +109,13 @@ fn waypoints(canvas: &mut Canvas<'_>, page: &NearestPage, units: Units) {
         Sort::Vors => "Nearest VOR",
         Sort::VisualPoints => "Nearest VRP",
         Sort::UserPoints => "Nearest User",
+        Sort::Frequencies => "Nearest Frequencies",
     };
     let places = (LIST_FOOT, SIGN_X, &LIST_BAR);
     list(canvas, page, name, places, units.north);
     let (selected, format) = (page.selected.as_ref(), units.position);
     match page.sort {
-        Sort::Airports => {}
+        Sort::Airports | Sort::Frequencies => {}
         Sort::Intersections => intersection(canvas, selected, format),
         Sort::Ndbs | Sort::Vors => navaid(canvas, page, format),
         Sort::VisualPoints => {

@@ -208,6 +208,9 @@ WPT-046 WPT-111	MFD	NRST - Nearest Airports	Top	8	APR	do	-	-	-	-
 WPT-046 WPT-111	MFD	NRST - Nearest Airports	Top	10	LD APR	do	-	-	-	-
 WPT-083 WPT-112 CNS-086	MFD	NRST - Nearest VOR	Top	5	VOR	do	-	-	-	-
 WPT-073 WPT-112 CNS-084 CNS-086	MFD	NRST - Nearest VOR	Top	6	FREQ	do	-	-	-	-
+CNS-068	MFD	NRST - Nearest Frequencies	Top	5	ARTCC	do	-	-	-	-
+CNS-068	MFD	NRST - Nearest Frequencies	Top	6	FSS	do	-	-	-	-
+CNS-068	MFD	NRST - Nearest Frequencies	Top	7	WX	do	-	-	-	-
 ASP-027	MFD	NRST - Nearest Airspaces	Top	3	Map Opt	do	-	-	-	-
 ASP-027 ASP-014 ASP-021	MFD	NRST - Nearest Airspaces	Top	7	Alerts	do	-	-	-	-
 ASP-027 ASP-014	MFD	NRST - Nearest Airspaces	Top	8	FREQ	do	-	-	-	-
