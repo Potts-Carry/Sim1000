@@ -61,6 +61,8 @@ pub(crate) struct Work {
     before: Option<Place>,
     /// The items that are done, by their place among those of all lists.
     marks: [bool; ITEMS],
+    /// The item from which the key that takes back has just taken the mark.
+    taken: Option<usize>,
     keys: Keys,
 }
 
@@ -72,6 +74,7 @@ impl Default for Work {
             choice: None,
             before: None,
             marks: [false; ITEMS],
+            taken: None,
             keys: Keys::default(),
         }
     }
@@ -213,8 +216,13 @@ impl Work {
         self.look(all);
     }
 
-    /// Opens a list with its first item. From those for an emergency a key leads back.
+    /// Opens a list with its first item. One that was finished begins anew, and one that is half done stays as it is.
+    /// Basis of both: assumed, requirement ADD-315. From those for an emergency a key leads back.
     fn open(&mut self, list: usize, all: &Checklists) {
+        let items = all.items_of(list);
+        if self.is_done(items.clone()) {
+            items.for_each(|item| self.mark(item, false));
+        }
         let was_emergency = all.is_emergency(self.place.list);
         if !all.is_emergency(list) {
             self.before = None;
@@ -241,9 +249,25 @@ impl Work {
     /// Takes back: a window closes, or the mark at the cursor goes.
     pub(crate) fn clear(&mut self, all: &Checklists) {
         if self.choice.take().is_none() && self.has_cursor {
+            let mut items = all.items_of(self.place.list);
+            let item = items.nth(self.place.at);
+            let taken = item.filter(|item| self.has_mark(*item));
             self.uncheck(all);
+            self.taken = taken;
         }
         self.look(all);
+    }
+
+    /// The key was let go, so that the mark was meant.
+    pub(crate) const fn let_go(&mut self) {
+        self.taken = None;
+    }
+
+    /// The key was held for the navigation map, and not for the mark, which comes back.
+    pub(crate) fn give_back(&mut self) {
+        if let Some(item) = self.taken {
+            self.mark(item, true);
+        }
     }
 
     fn uncheck(&mut self, all: &Checklists) {
@@ -252,7 +276,9 @@ impl Work {
         }
     }
 
+    /// Whatever the crew does with a mark is newer than what the key has taken.
     fn mark(&mut self, item: usize, is_done: bool) {
+        self.taken = None;
         if let Some(mark) = self.marks.get_mut(item) {
             *mark = is_done;
         }
@@ -260,6 +286,11 @@ impl Work {
 
     fn has_mark(&self, item: usize) -> bool {
         self.marks.get(item) == Some(&true)
+    }
+
+    /// Whether each of these items is done.
+    fn is_done(&self, mut items: Range<usize>) -> bool {
+        items.all(|item| self.has_mark(item))
     }
 
     /// The page, in the dark half of what flashes on the screen or in the other one.
@@ -277,7 +308,7 @@ impl Work {
             });
         }
         let is_end = at >= items.len();
-        let is_done = items.clone().all(|item| self.has_mark(item));
+        let is_done = self.is_done(items.clone());
         let ending = match (is_done, is_end) {
             (true, _) => Some(Ending::Finished),
             (false, true) => Some(Ending::NotFinished),

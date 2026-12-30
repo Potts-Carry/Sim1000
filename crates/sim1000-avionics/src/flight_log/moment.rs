@@ -101,7 +101,7 @@ impl<'a> Moment<'a> {
             Some(Glideslope::Above(dots)) => dots,
             Some(Glideslope::AtStop { above }) => at_stop(above),
             Some(Glideslope::Missing) => return None,
-            None => self.counted.vertical.shown()?.line?.above,
+            None => self.counted.vertical.shown()?.line?.above.clamp(-1.0, 1.0),
         })
     }
 }

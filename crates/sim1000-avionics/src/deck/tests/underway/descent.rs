@@ -13,6 +13,7 @@ mod entered;
 mod goes;
 mod messages;
 mod page;
+mod recorded;
 
 use avionics_base::navdata::AltitudeLimit;
 use avionics_plan::{CrewAltitude, Direct};

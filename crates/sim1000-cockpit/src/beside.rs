@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The steps of the deck beside a simulator.
 
+use std::collections::VecDeque;
 use std::time::Duration;
 
 use avionics_base::readings::{self, Message, Range, Reading, Readings, UnitKind, Volts};
@@ -24,7 +25,7 @@ use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_points::UserPoints;
 
 use crate::database::Database;
-use crate::logged::{LoggedLine, clock_s};
+use crate::logged::{self, LoggedLine, clock_s};
 use crate::stored_plans::stored_plans;
 use crate::variation::variation;
 
@@ -71,7 +72,7 @@ pub struct Beside<O> {
     /// There is a card for the data of the flight.
     has_card: bool,
     /// What is to be written to it since the host has taken it last.
-    logged: Vec<LoggedLine>,
+    logged: VecDeque<LoggedLine>,
     events: Events,
     pacer: Pacer,
     /// The sensors have been heard, so there is an aircraft to be in.
@@ -123,7 +124,7 @@ impl<O: Observation> Beside<O> {
             stored: stored_plans(),
             checklists: None,
             has_card: false,
-            logged: Vec::new(),
+            logged: VecDeque::new(),
             events: Events::new(),
             pacer: Pacer::new(0),
             is_aboard: false,
@@ -253,12 +254,13 @@ impl<O: Observation> Beside<O> {
     }
 
     /// Says whether there is a card for the data of the flight. Whoever says so writes what [`logged`](Self::logged)
-    /// gives to it.
+    /// gives to it, and takes that at least once a minute.
     pub const fn put_card(&mut self, is_there: bool) {
         self.has_card = is_there;
     }
 
-    /// What is to be written to the card since the last call, the first of it first.
+    /// What is to be written to the card since the last call, the first of it first. No more than the last sixty lines
+    /// wait here, which are those of a minute, and those before them are lost.
     pub fn logged(&mut self) -> impl Iterator<Item = LoggedLine> {
         self.logged.drain(..)
     }
@@ -406,8 +408,9 @@ impl<O: Observation> Beside<O> {
                 self.listens.extend(self.deck.listens());
                 self.sounds = self.sounds.and_then(self.deck.sounds());
                 self.squawks.extend(self.deck.squawks());
-                let logged = self.deck.log(&readings, database, clock_s());
-                self.logged.extend(logged.map(LoggedLine::of));
+                if let Some(line) = self.deck.log(&readings, database, clock_s()) {
+                    logged::wait(&mut self.logged, LoggedLine::of(line));
+                }
             }
             result = result.and(step);
         }

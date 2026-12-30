@@ -30,7 +30,7 @@ fn names(lists: &Checklists) -> Vec<&str> {
         .collect()
 }
 
-/// [2: ADD-309]
+/// [2: ADD-309 normal]
 #[test]
 fn the_example_can_be_read_and_says_what_it_is() {
     let lists = checklists_blocking(None).unwrap();

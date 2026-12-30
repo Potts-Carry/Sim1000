@@ -14,7 +14,7 @@ use sim_core::{CockpitControls, ControlWork, CrewAction};
 use sim_pack::LoadedSyspack;
 use sim1000_aircraft::Aircraft;
 
-use super::named;
+use super::{AUTOPILOT, FLIGHT, MULTI_FUNCTION, called, named};
 
 /// The list of the places in the package, as text.
 fn list() -> String {
@@ -247,4 +247,29 @@ fn the_controls_stand_in_their_order() {
         .flat_map(|unit| (1..=12).map(move |number| (unit, format!("softkey_{number}"))));
     let places: Vec<f64> = softkeys.map(|(unit, name)| across(unit, &name)).collect();
     assert!(places.is_sorted_by(|left, right| left < right));
+}
+
+/// Two columns of six keys, the left one with that for the autopilot itself at the top.
+///
+/// [2: AFC-016 normal] [2: AFC-017 normal] [2: AFC-018 normal] [2: AFC-019 normal]
+/// [2: AFC-020 normal] [2: AFC-021 normal]
+/// [2: AFC-022 normal] [2: AFC-024 normal] [2: AFC-025 normal] [2: AFC-026 normal]
+/// [2: AFC-027 normal] [2: AFC-028 normal]
+#[test]
+fn the_keys_for_the_autopilot_stand_in_their_two_columns() {
+    let list = serde_json::from_str(&list()).unwrap();
+    for unit in [FLIGHT, MULTI_FUNCTION] {
+        let at = AUTOPILOT.map(|(name, _)| touched(&list, &called(unit, name)).unwrap());
+        let (left, right) = at.split_at(6);
+        for column in [left, right] {
+            assert!(
+                column.is_sorted_by(|upper, lower| upper.z > lower.z),
+                "{column:?}"
+            );
+        }
+        for (left, right) in left.iter().zip(right) {
+            assert!(left.x < right.x, "{left} {right}");
+            assert!((left.z - right.z).abs() < 0.001, "{left} {right}");
+        }
+    }
 }

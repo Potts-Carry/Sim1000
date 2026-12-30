@@ -110,7 +110,7 @@ fn after(does: &[Does]) -> (bool, Option<State>) {
         &mut serving,
         &mut kept,
         out,
-        FlightData::default(),
+        &mut FlightData::default(),
         Pace::new(PICTURE),
     )
     .unwrap();

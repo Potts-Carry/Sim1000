@@ -73,11 +73,8 @@ impl MultiFunctionUnit {
             self.waypoints.drop_cursor();
             self.catalogue.drop_unconfirmed();
         }
-        if self.shown.group != Group::FlightPlan && to.group == Group::FlightPlan {
-            self.before_plan = self.first_title(self.shown.group, self.shown.page)?;
-        }
-        if self.shown.group != Group::Checklists && to.group == Group::Checklists {
-            self.before_checklists = self.first_title(self.shown.group, self.shown.page)?;
+        if self.shown.group != to.group {
+            self.note_before(to.group)?;
         }
         self.shown.group = to.group;
         self.shown.page = to.page;
@@ -89,6 +86,48 @@ impl MultiFunctionUnit {
             keys => keys,
         };
         self.levels.turn_to(keys, now);
+        Ok(())
+    }
+
+    /// Notes the page from which the crew comes to those of the flight plan or to the checklists.
+    ///
+    /// From one of these to the other it takes along what lay before both, so that their ways back never lead round
+    /// in a circle.
+    fn note_before(&mut self, to: Group) -> Result<(), PagesError> {
+        let from = self.first_title(self.shown.group, self.shown.page)?;
+        let leads_there = |before: Option<Title<'_>>| before.is_some_and(|page| page.group == to);
+        match to {
+            Group::FlightPlan => {
+                if leads_there(self.before_checklists) {
+                    self.before_checklists = self.before_plan;
+                }
+                self.before_plan = from;
+            }
+            Group::Checklists => {
+                if leads_there(self.before_plan) {
+                    self.before_plan = self.before_checklists;
+                }
+                self.before_checklists = from;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Goes back to the page from which the crew came. What lay before that stays: this is no new way there. The
+    /// navigation map stands in for a page that is not known, which is assumed.
+    pub(super) fn go_back(
+        &mut self,
+        before: Option<Title<'static>>,
+        now: Time,
+    ) -> Result<(), DeckError> {
+        let before = match before {
+            None => self.first(Group::Map)?,
+            before => before,
+        };
+        let ways = (self.before_plan, self.before_checklists);
+        self.go_to(before, now)?;
+        (self.before_plan, self.before_checklists) = ways;
         Ok(())
     }
 

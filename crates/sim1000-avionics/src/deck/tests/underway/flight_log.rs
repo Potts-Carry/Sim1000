@@ -122,7 +122,7 @@ fn a_line_a_second_is_written_while_the_multi_function_display_is_on() {
     assert_eq!(flight.go(SECOND * 5, &[]), []);
 }
 
-/// [2: ADD-231, ADD-318 limit]
+/// [2: ADD-318 limit] [2: ADD-231]
 #[test]
 fn each_time_the_power_comes_a_new_file_begins() {
     let mut flight = Recorded::new();
@@ -270,6 +270,23 @@ fn a_line_says_what_the_navigation_goes_by() {
         ("VDI/GP/GS Deflection", "1.000"),
     ]);
     assert_eq!(flight.line(&[SOURCE]).of("HSI Source"), "NAV2");
+}
+
+/// A zero would say that the aircraft is on a glideslope that nobody hears. At the stop of its scale one that is
+/// neither above nor below is none either.
+///
+/// [2: ADD-245 invalid]
+#[test]
+fn a_localizer_without_a_glideslope_leaves_its_cell_empty() {
+    let mut flight = Recorded::new();
+    flight.told.hears_slope = false;
+    let without = [("CDI Deflection", "0.250"), ("VDI/GP/GS Deflection", "")];
+    flight.line(&[SOURCE]).have(&without);
+    flight.told.hears_slope = true;
+    let line = flight.line(&[]);
+    assert_eq!(line.of("VDI/GP/GS Deflection"), "-0.500");
+    flight.told.beams = ([0.25, 0.0], true);
+    assert_eq!(flight.line(&[]).of("VDI/GP/GS Deflection"), "");
 }
 
 /// The plan leads to the north at the meridian, 0.012 degrees or 0.74 miles to the right.
