@@ -47,6 +47,7 @@ pub fn hand(moved: &cockpit_link::Hand) -> Option<Hand> {
             Ring::Small => Act::SmallFms(near(clicks)),
         },
         (Control::Knob(TwoRings::Pages, _), Movement::Press) => Act::PushFms,
+        (Control::Key(Key::Stick), Movement::Turn(clicks)) => Act::Range(near(clicks)),
         (Control::Key(Key::Enter), Movement::Press) => Act::Enter,
         (Control::Key(Key::Menu), Movement::Press) => Act::Menu,
         (Control::Key(Key::FlightPlan), Movement::Press) => Act::FlightPlan,

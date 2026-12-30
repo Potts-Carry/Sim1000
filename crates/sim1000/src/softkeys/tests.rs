@@ -14,7 +14,12 @@ fn told(softkeys: Row) -> Vec<Seen> {
 }
 
 fn key(label: &'static str, look: Look, bar: Option<bool>) -> Option<Softkey> {
-    Some(Softkey { label, look, bar })
+    Some(Softkey {
+        label,
+        look,
+        bar,
+        choice: None,
+    })
 }
 
 /// The corners of every key of this colour. The shade over it is a plain rectangle.
@@ -43,6 +48,28 @@ fn twelve_labels_stand_over_their_keys() {
         assert!((x - middle(slot)).abs() < 0.1, "{name} {x}");
         assert!((y - 751.8).abs() < 0.1);
     }
+}
+
+/// The word is of another colour than the label, and both keep within the key.
+///
+/// [2: SYS-150]
+#[test]
+fn the_choice_that_is_taken_stands_after_the_label() {
+    let mut row = Row::default();
+    row[9] = key("Detail", Look::Plain, None).map(|key| Softkey {
+        choice: Some("All"),
+        ..key
+    });
+    let seen = told(row);
+    let [(label, [from, _])] = &texts(&seen, WHITE)[..] else {
+        panic!();
+    };
+    let [(choice, [to, _])] = &texts(&seen, CYAN)[..] else {
+        panic!();
+    };
+    assert_eq!((label.as_str(), choice.as_str()), ("Detail", "All"));
+    assert!((from - (middle(10) - 38.3)).abs() < 1.0, "{from}");
+    assert!((to - (middle(10) + 36.5)).abs() < 1.0, "{to}");
 }
 
 /// [2: SYS-153, SYS-156]

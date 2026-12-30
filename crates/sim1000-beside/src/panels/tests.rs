@@ -221,9 +221,9 @@ fn the_keys_of_the_audio_panel_work_but_for_two() {
 fn a_control_that_does_nothing_yet_is_told_of_once() {
     let mut seats = Seats::new([Some("a".to_string()), None], [true; 2]);
     let stick = Control::Key(Key::Stick);
-    for clicks in [1, 2] {
-        let turned = What::Moved(stick, Movement::Turn(clicks));
-        assert_eq!(seats.hear(&news("a", turned)), []);
+    for _ in 0..2 {
+        let pushed = What::Moved(stick, Movement::Press);
+        assert_eq!(seats.hear(&news("a", pushed)), []);
     }
     // To let a key go is not to do nothing with it.
     seats.press("a");

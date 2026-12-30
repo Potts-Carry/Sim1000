@@ -11,6 +11,7 @@ use crate::catalogue_page::CATALOGUE;
 use crate::deck::{DeckError, Given};
 use crate::engine_strip::Counted;
 use crate::load_frequency::{LoadWindow, Place};
+use crate::map::Detail;
 use crate::menu::Menu;
 use crate::plan_work::{ACTIVE_PLAN, PlanOption, Stops};
 use crate::setup_page::{Part, RESTORE, Settings};
@@ -178,6 +179,10 @@ impl MultiFunctionUnit {
             }) {
                 self.shown.menu = None;
             }
+            if self.has_map() && chosen == Some(counted.maps.pages.detail().option()) {
+                self.declutter(counted);
+                self.shown.menu = None;
+            }
             if chosen == Some(RESTORE) {
                 self.setup.ask();
                 self.shown.menu = None;
@@ -330,10 +335,13 @@ impl MultiFunctionUnit {
                     || label == RESTORE
                     || self.offers_vertical(label, counted)
                     || self.offers_along(label, navigation)
+                    || label == Detail::All.option()
                     || option
                         .is_some_and(|option| option.is_available(navigation, counted.can_store))
             };
-            self.shown.menu = Some(Menu::of(group, page, is_available)?);
+            let mut menu = Menu::of(group, page, is_available)?;
+            menu.rename(Detail::All.option(), counted.maps.pages.detail().option());
+            self.shown.menu = Some(menu);
             self.plan.drop_unconfirmed();
             self.waypoints.drop_unconfirmed();
             self.setup.drop_unconfirmed();

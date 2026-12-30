@@ -26,6 +26,7 @@ use crate::flight_display::{FlightDisplay, HeightUnit, Window};
 use crate::glideslope;
 use crate::instruments::Instruments;
 use crate::key_window::KeyWork;
+use crate::map::Map;
 use crate::menu::MenusError;
 use crate::navigation_source::{Course, Source};
 use crate::navigation_status::NavigationStatus;
@@ -89,6 +90,8 @@ pub enum Act {
     SmallFms(i8),
     /// Pushes this knob.
     PushFms,
+    /// Turns the knob for the range of the map by so many clicks, clockwise positive: that goes farther out.
+    Range(i8),
     /// Presses the key that confirms.
     Enter,
     /// Presses the key that takes back.
@@ -241,6 +244,7 @@ impl FlightUnit {
             Act::Enter | Act::Clear | Act::FlightPlan | Act::DirectTo | Act::Procedures => {
                 self.work_window(act, given, counted);
             }
+            Act::Range(clicks) => counted.maps.flight.turn(clicks),
             Act::Menu if self.key.is_open() || self.backlight.is_open() => {
                 self.work_window(act, given, counted);
             }
@@ -283,6 +287,7 @@ impl FlightUnit {
         crew_window::call(&mut self.shown.softkeys, key, alerts, is_dark(now));
         Alerts::call(&mut self.shown.softkeys, messages, is_dark(now));
         counted.plan.name_key(&mut self.shown.softkeys);
+        counted.maps.flight.name_key(&mut self.shown.softkeys);
         let north = counted.setup.units.north;
         let east = counted.plan.whereabouts(now, readings).either().east;
         let messages = self.alerts.window(messages, north, east.valid());
@@ -291,6 +296,7 @@ impl FlightUnit {
         let menu = self.backlight.window(&counted.setup.backlights);
         let menu = menu.map(Window::Backlight);
         self.shown.window = references.or(messages.map(Window::Alerts)).or(menu);
+        self.shown.over_ground.map = Map::of(counted.maps.flight, now, readings, counted);
         self.shown.engine = step.is_in_reversion.then(|| *counted.strip.shown());
         self.shown.units = counted.setup.units;
         self.shown.clocks.timer = counted.utility.timer();

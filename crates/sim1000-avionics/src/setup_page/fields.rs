@@ -259,7 +259,8 @@ impl Field {
             data_bar,
             scale,
             near_airports,
-            // The page with the waypoints of the crew has it.
+            // The pages with a map and with the waypoints of the crew have these.
+            map: _,
             storage: _,
             // The menu of the flight display has it.
             backlights: _,
@@ -312,7 +313,8 @@ impl Field {
             mut data_bar,
             scale,
             near_airports,
-            // The page with the waypoints of the crew has it.
+            // The pages with a map and with the waypoints of the crew have these.
+            map: _,
             storage: _,
             // The menu of the flight display has it.
             backlights: _,

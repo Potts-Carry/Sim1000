@@ -29,6 +29,7 @@ fn it_has_the_radios_and_the_softkeys_of_the_flight_display() {
         label: "Engine",
         look: Look::Plain,
         bar: None,
+        choice: None,
     });
     let [_, _, navigation, talking, softkeys, _] = &right(&shown)[..] else {
         panic!();

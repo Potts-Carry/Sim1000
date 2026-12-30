@@ -48,6 +48,7 @@ pub mod key_window;
 mod leaning;
 pub mod leg_name;
 pub mod load_frequency;
+pub mod map;
 pub mod menu;
 pub mod messages;
 pub mod minimum_altitude;

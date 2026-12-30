@@ -11,6 +11,7 @@ use crate::bearings;
 use crate::crew_window;
 use crate::engine_strip::Counted;
 use crate::flight_plan::held;
+use crate::map::DETAIL_KEY;
 use crate::navigation_source::Source;
 use crate::nearest_window;
 use crate::softkeys::levels::KeyState;
@@ -61,6 +62,7 @@ impl FlightUnit {
             METERS_KEY => instruments.has_other_unit = !instruments.has_other_unit,
             SOURCE_KEY => instruments.courses.choose(),
             held::KEY => counted.plan.press(),
+            DETAIL_KEY => counted.maps.flight.declutter(),
             label if bearings::KEYS.contains(&label) => instruments.bearings.press(label),
             alerts_window::KEY if crew_window::acknowledge(&mut counted.crew.alerts) => {}
             nearest_window::KEY => {
@@ -128,7 +130,7 @@ impl FlightUnit {
             (HECTOPASCALS_KEY, _) => chosen(PressureUnit::Hectopascals),
             (METERS_KEY, _) if instruments.has_other_unit => KeyState::On,
             (STANDARD_KEY | SOURCE_KEY | METERS_KEY | speed_references::KEY, _)
-            | (nearest_window::KEY, _) => KeyState::Ready,
+            | (nearest_window::KEY | DETAIL_KEY, _) => KeyState::Ready,
             (label, _) if bearings::KEYS.contains(&label) => KeyState::Ready,
             (alerts_window::KEY, _) => Alerts::state(counted),
             (held::KEY, _) => counted.plan.key(instruments.source() == Source::Satellites),

@@ -8,8 +8,8 @@ use avionics_base::readings::Readings;
 use avionics_base::time::Time;
 
 use super::{Cause, CrewAlerts, Holds, Level, in_places};
-use crate::engine_strip::{amperes, band, fuel, hears_sensors, oil_pressure, volts};
-use crate::gauges::{Gauge, GaugesError, Part};
+use crate::engine_strip::{amperes, fuel, hears_sensors, oil_pressure, volts};
+use crate::gauges::{Gauge, GaugesError, Part, band};
 
 /// The limits of the main bus: below the first the voltage is low, and from the second on it is high.
 /// Basis: assumed, requirement ANN-333.

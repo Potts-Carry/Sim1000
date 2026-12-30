@@ -9,6 +9,7 @@ use avionics_base::step::{Events, HandedOver};
 use avionics_base::time::{STEP, Time};
 use sim1000_avionics::data_bar::Item;
 use sim1000_avionics::deck::{Deck, Hand};
+use sim1000_avionics::map::{MapRange, MapSetup, NorthUpAbove, Orientation};
 use sim1000_avionics::setup::profiles::MOST;
 use sim1000_avionics::setup::{
     ArrivalAlert, Backlights, DataBar, Lit, NearAirports, North, PositionFormat, Qfe, QfeMode,
@@ -57,6 +58,13 @@ fn all_else() -> Setup {
         near_airports: NearAirports {
             surface: WantedSurface::WaterOnly,
             runway_ft: 25_000,
+        },
+        map: MapSetup {
+            orientation: Orientation::Heading,
+            north_up_above: NorthUpAbove {
+                is_on: true,
+                range: MapRange::SMALLEST,
+            },
         },
         storage: Storage::Temporary,
         qfe: Qfe::default(),

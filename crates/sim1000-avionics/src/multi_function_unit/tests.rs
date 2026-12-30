@@ -82,7 +82,7 @@ fn it_begins_with_the_navigation_map_and_its_softkeys() {
     let keys = shown.softkeys.iter().flatten();
     let dead: Vec<_> = keys.filter(|key| subdued(key)).collect();
     let dead: Vec<_> = dead.iter().map(|key| key.label).collect();
-    assert_eq!(dead, ["Detail", "Charts", "Checklist"]);
+    assert_eq!(dead, ["Charts", "Checklist"]);
 }
 
 /// [2: SYS-264, SYS-349, SYS-351]
@@ -427,11 +427,8 @@ fn the_menu_opens_by_its_key_and_goes_by_the_key_that_takes_back_or_a_push() {
         assert_eq!((first.label, first.is_available), ("Map Settings", false));
         assert_eq!(tried.window(), None, "the knob is the menu's now");
         let page = tried.page();
-        // The knob belongs to the menu, and nothing there can be chosen yet.
-        tried.after(
-            STEP,
-            &[Act::LargeFms(2), Act::SmallFms(2), Act::Enter, Act::Menu],
-        );
+        // The knob belongs to the menu, and there is no second option yet.
+        tried.after(STEP, &[Act::LargeFms(2), Act::SmallFms(2), Act::Menu]);
         assert_eq!(tried.unit.shown().menu, Some(menu));
         assert_eq!((tried.page(), tried.window()), (page, None));
         tried.after(STEP, &[closes, Act::ClearReleased]);

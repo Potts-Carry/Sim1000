@@ -52,6 +52,7 @@ fn a_copy_has_every_part_of_the_deck() {
     deck.take_setup(seconds());
     deck.take_faults(Faults::of(|_| true));
     deck.counted.can_store = true;
+    deck.counted.maps.pages.turn(1);
     let made = Waypoint::of_the_crew(&deck.counted.points.all()[0]);
     deck.counted.recent.remember(made);
     deck.counted.plan.change(&two_points).unwrap();

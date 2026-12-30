@@ -23,9 +23,10 @@ use crate::crew_alerts::causes::Watched;
 use crate::faults::{self, Faults};
 use crate::flight_display::HeightUnit;
 use crate::flight_plan::FlightPlan;
-use crate::gauges::{Gauge, GaugesError, OF_172S, Part, read};
+use crate::gauges::{Gauge, GaugesError, band};
 use crate::instruments::Instruments;
 use crate::integrity::augmentation::Augmentation;
+use crate::map::Maps;
 use crate::setup::Setup;
 use crate::setup::profiles::CrewProfiles;
 use crate::strip::Strip;
@@ -135,6 +136,8 @@ pub struct Counted {
     pub(crate) transponder: transponder::Shared,
     /// The unit of altitude and vertical speed for which the aircraft is fitted.
     pub(crate) height_unit: HeightUnit,
+    /// What the crew has chosen for the maps.
+    pub(crate) maps: Maps,
 }
 
 impl Counted {
@@ -193,6 +196,7 @@ impl Default for Counted {
             strip: Strip::default(),
             transponder: transponder::Shared::default(),
             height_unit: HeightUnit::default(),
+            maps: Maps::default(),
         }
     }
 }
@@ -453,26 +457,6 @@ pub(crate) fn volts(readings: &Readings<'_>, now: Time) -> [Option<f32>; 2] {
         return [None; 2];
     }
     BOTH.map(|number| figure(told(readings.buses, UnitKind::Bus, number.get(), now).volts))
-}
-
-/// The band of caution or warning in which a value lies, both ends of the band among it. Beyond the
-/// scale it is what it is at its end, where the pointer stands.
-pub(crate) fn band(gauge: Gauge, at: f32) -> Result<Option<Part>, GaugesError> {
-    let mut at = at;
-    for span in read(OF_172S)? {
-        let span = span?;
-        if span.gauge != gauge {
-            continue;
-        }
-        match span.part {
-            Part::Scale => at = at.clamp(span.from, span.to),
-            part @ (Part::Amber | Part::Red) if (span.from..=span.to).contains(&at) => {
-                return Ok(Some(part));
-            }
-            _ => {}
-        }
-    }
-    Ok(None)
 }
 
 #[cfg(test)]

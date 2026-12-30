@@ -377,6 +377,7 @@
 02177-03b#s5-2-map-display-symbols
 02177-03b#s5-2-map-orientation
 02177-03b#s5-2-map-panning
+02177-03b#s5-2-map-range
 02177-03b#s5-2-measuring-bearing-and-distance
 02177-03b#s5-2-measuring-bearing-and-distance-between-any-two-points
 02177-03b#s5-2-reviewing-information-for-a-special-use-or-controlled

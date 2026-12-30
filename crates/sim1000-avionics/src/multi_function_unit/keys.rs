@@ -9,6 +9,7 @@ use crate::checklists::Checklists;
 use crate::deck::{DeckError, Given};
 use crate::engine_strip::Counted;
 use crate::flight_plan::Navigation;
+use crate::map::DETAIL_KEY;
 use crate::plan_work::{ACTIVATE, ACTIVE_PLAN, PlanOption};
 use crate::setup_page::Part;
 use crate::softkeys::levels::KeyState;
@@ -63,6 +64,7 @@ impl MultiFunctionUnit {
         }
         match key.label {
             DEFAULTS_KEY => self.setup.ask(),
+            DETAIL_KEY => self.declutter(counted),
             NEW_POINT if self.is_stored() && self.is_catalogue() => {
                 self.shown.menu = None;
                 self.catalogue.drop_unconfirmed();
@@ -133,7 +135,7 @@ impl MultiFunctionUnit {
         let navigation = counted.plan.navigation();
         match (key.label, key.kind) {
             (CHARTS_KEY, _) => KeyState::Unavailable,
-            (_, Kind::Level(_)) | (DEFAULTS_KEY, _) => KeyState::Ready,
+            (_, Kind::Level(_)) | (DEFAULTS_KEY | DETAIL_KEY, _) => KeyState::Ready,
             (label, _) if self.nearest.offers(label) => KeyState::Ready,
             (label, _) if self.system.hides(label) => KeyState::Missing,
             (label, _) if self.system.has(label) == Some(true) => KeyState::On,

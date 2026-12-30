@@ -258,6 +258,10 @@ impl MultiFunctionUnit {
                 Ok(())
             }
             Act::FlightPlan => self.turn_plan(now),
+            Act::Range(clicks) => {
+                self.turn_range(clicks, counted);
+                Ok(())
+            }
             // The deck does these for both displays.
             Act::AltimeterSetting(_)
             | Act::Radios(_)
@@ -309,6 +313,7 @@ impl MultiFunctionUnit {
         self.user.name_key(&mut self.shown.softkeys);
         self.name_check();
         self.label_option(counted);
+        counted.maps.pages.name_key(&mut self.shown.softkeys);
         went.and(names.map(|_| ()).map_err(DeckError::from))
             .and(row.map(|_| ()).map_err(DeckError::from))
     }
@@ -446,6 +451,7 @@ impl MultiFunctionUnit {
         };
         let ground = counted.plan.whereabouts(now, readings);
         self.shown.key = self.key.shown(counted, &ground, now);
+        self.show_map(given, counted);
     }
 
     /// Whether the crew has asked for the tone of the alerts in the last step.
@@ -465,6 +471,7 @@ mod catalogue;
 mod checklists;
 mod hands;
 mod keys;
+mod map;
 mod paging;
 mod procedures;
 mod receivers;

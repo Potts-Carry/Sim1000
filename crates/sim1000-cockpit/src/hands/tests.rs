@@ -224,13 +224,28 @@ fn the_keys_for_the_autopilot_are_heard_on_both_displays() {
 #[test]
 fn a_control_without_work_does_nothing() {
     for control in [
-        Control::Key(Key::Stick),
         Control::Knob(TwoRings::Left, Ring::Large),
         Control::Other(999),
     ] {
         for movement in [Movement::Press, Movement::Turn(1)] {
             assert_eq!(moved(Place::LEFT, control, movement), None);
         }
+    }
+}
+
+#[test]
+fn the_joystick_turns_the_range_of_the_map_of_its_display() {
+    let stick = Control::Key(Key::Stick);
+    for (place, on) in [
+        (Place::LEFT, Display::Flight),
+        (Place::RIGHT, Display::MultiFunction),
+    ] {
+        for (clicks, near) in [(1, 1), (-3, -3), (999, 127), (-999, -128)] {
+            let act = Act::Range(near);
+            let hand = moved(place, stick, Movement::Turn(clicks));
+            assert_eq!(hand, Some(Hand { on, act }));
+        }
+        assert_eq!(moved(place, stick, Movement::Press), None);
     }
 }
 

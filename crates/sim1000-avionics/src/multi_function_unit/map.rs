@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The map on the pages of the multi-function display.
+//!
+//! Not here yet: the maps of the other pages than the one that is all map.
+
+use super::MultiFunctionUnit;
+use crate::deck::Given;
+use crate::engine_strip::Counted;
+use crate::map::Map;
+
+/// The page that is all map.
+const NAVIGATION_MAP: &str = "Navigation Map";
+
+impl MultiFunctionUnit {
+    /// Whether there is a map on the page.
+    pub(super) fn has_map(&self) -> bool {
+        self.shown.page == NAVIGATION_MAP
+    }
+
+    /// Turns the knob of the range, which does nothing on a page without a map.
+    pub(super) fn turn_range(&self, clicks: i8, counted: &mut Counted) {
+        if self.has_map() {
+            counted.maps.pages.turn(clicks);
+        }
+    }
+
+    /// Takes away one more level of what stands on the map, and tells the menu if it is open.
+    pub(super) fn declutter(&mut self, counted: &mut Counted) {
+        let choice = &mut counted.maps.pages;
+        let before = choice.detail().option();
+        choice.declutter();
+        if let Some(menu) = &mut self.shown.menu {
+            menu.rename(before, choice.detail().option());
+        }
+    }
+
+    /// Shows the map of the page.
+    pub(super) fn show_map(&mut self, given: Given<'_>, counted: &Counted) {
+        let map = || Map::of(counted.maps.pages, given.now, given.readings, counted);
+        self.shown.map = self.has_map().then(map);
+    }
+}
