@@ -402,4 +402,39 @@ fn xplane_dial_changes_update_altimeter_heading_altitude_and_both_courses() {
     );
 }
 
+#[test]
+fn adf_is_fitted_on_bus_one_and_reports_bearing() {
+    let mut set = vec![
+        (
+            "sim/cockpit2/radios/actuators/adf1_frequency_hz".to_owned(),
+            350.0,
+        ),
+        ("sim/cockpit2/radios/actuators/adf1_power".to_owned(), 1.0),
+        (
+            "sim/cockpit2/radios/indicators/adf1_relative_bearing_deg".to_owned(),
+            45.0,
+        ),
+    ];
+    for (place, letter) in "NDB".bytes().enumerate() {
+        set.push((
+            format!("sim/cockpit2/radios/indicators/adf1_nav_id[{place}]"),
+            f32::from(letter),
+        ));
+    }
+    let alive = seen_with([10.0, 0.0], &set);
+    let [adf] = alive.readings().adfs else {
+        panic!("one ADF is fitted");
+    };
+    let read = adf.read_at(Message::at(adf));
+    assert_eq!(read.is_on.known(), Some(true));
+    assert_eq!(read.letters.known().as_deref(), Some("NDB"));
+    assert_eq!(read.relative_bearing.valid().map(|deg| deg.0), Some(45.0));
+
+    let dark = seen_with([9.9, 28.0], &set);
+    let [adf] = dark.readings().adfs else {
+        panic!("one ADF is fitted");
+    };
+    assert_eq!(adf.read_at(Message::at(adf)).is_on.known(), Some(false));
+}
+
 mod servos;

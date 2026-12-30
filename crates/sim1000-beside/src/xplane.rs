@@ -222,7 +222,7 @@ fn fitted() -> Option<Installation> {
         transponder: true,
         dme: Some(DISTANCES),
         markers: true,
-        adf: false,
+        adf: true,
         letters: true,
         audio: true,
         buses: 2,
@@ -273,7 +273,7 @@ const SUPPLIES: Supplies = Supplies {
     transponder: FIRST,
     dme: FIRST,
     markers: FIRST,
-    adf: None,
+    adf: FIRST,
     servos: Some(ServoSupply::Autopilot),
 };
 const LEAST: Volts = Volts(10.0);

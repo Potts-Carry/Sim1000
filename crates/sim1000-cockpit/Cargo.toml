@@ -14,6 +14,7 @@ avionics-base = { workspace = true }
 avionics-navfiles = { workspace = true }
 avionics-navpacks = { workspace = true }
 avionics-variation = { workspace = true }
+avionics-weather = { workspace = true }
 cockpit-link = { workspace = true }
 cockpit-screen = { workspace = true }
 sim-glass = { workspace = true }

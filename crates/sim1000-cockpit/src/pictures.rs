@@ -5,6 +5,7 @@
 use std::error::Error;
 use std::time::Duration;
 
+use avionics_weather::Weather;
 use cockpit_screen::Shows;
 use sim_glass_screen::{Camera, Offer, Shown, WaitingScreen, Went};
 use sim1000::{FaceError, FlightFace, MultiFunctionFace};
@@ -51,18 +52,31 @@ impl Frames {
     /// What the display has to show, with these `layers` on its map; none without power, and none without a frame, of which the log is told
     /// once.
     pub fn offer(&mut self, screen: Option<Screen<'_>>, layers: &Layers) -> Option<Offer> {
+        self.offer_with_weather(screen, layers, None)
+    }
+
+    /// What the display has to show, with these `layers` and optional FIS-B data-link `weather` overlays on its map.
+    pub fn offer_with_weather(
+        &mut self,
+        screen: Option<Screen<'_>>,
+        layers: &Layers,
+        weather: Option<&Weather>,
+    ) -> Option<Offer> {
         let screen = screen?;
         // A host can hide its own instruments where there is all that one flies by.
         let (frame, is_flown_by) = match screen {
             Screen::Flight(Running { unit, .. }) => {
                 let shown = unit.shown();
                 (
-                    self.flight.frame(shown, layers),
+                    self.flight.frame_with_weather(shown, layers, weather),
                     has_what_one_flies_by(shown),
                 )
             }
             Screen::Start(Running { unit, .. }) => (self.pages.start(unit), false),
-            Screen::Pages(Running { unit, .. }) => (self.pages.frame(unit.shown(), layers), false),
+            Screen::Pages(Running { unit, .. }) => (
+                self.pages.frame_with_weather(unit.shown(), layers, weather),
+                false,
+            ),
         };
         let frame = match frame {
             Ok(frame) => frame,
@@ -104,12 +118,24 @@ impl<E: Error + 'static> Pictures<E> {
     /// `now` is any clock that goes on while the flight stands still.
     pub fn draw<C: Camera<Error = E>>(
         &mut self,
-        (screen, layers): (Option<Screen<'_>>, &Layers),
+        shown: (Option<Screen<'_>>, &Layers),
         size: [u32; 2],
         now: Duration,
         camera: &mut C,
     ) {
-        let offer = self.frames.offer(screen, layers);
+        self.draw_with_weather(shown, None, size, now, camera);
+    }
+
+    /// Same as [`Self::draw`], forwarding optional FIS-B data-link `weather` overlays to the map renderer.
+    pub fn draw_with_weather<C: Camera<Error = E>>(
+        &mut self,
+        (screen, layers): (Option<Screen<'_>>, &Layers),
+        weather: Option<&Weather>,
+        size: [u32; 2],
+        now: Duration,
+        camera: &mut C,
+    ) {
+        let offer = self.frames.offer_with_weather(screen, layers, weather);
         self.screen.look(offer, size, now);
         let went = self.screen.draw(camera);
         if let (Some(Went::Failed { news: true }), Some(why)) = (went, self.screen.failure()) {

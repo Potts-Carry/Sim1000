@@ -79,7 +79,7 @@ const RECEIVERS: Receivers = Receivers {
     coms: 2,
     navs: 2,
     dmes: 1,
-    adfs: 0,
+    adfs: 1,
     markers: Some(MarkerSensitivity::Low),
 };
 
@@ -88,6 +88,7 @@ const RECEIVERS: Receivers = Receivers {
 /// which the simulator does not keep. Basis: assumed.
 const AT_FIRST_COM: Kilohertz = Kilohertz(118_000.0);
 const AT_FIRST_NAV: Kilohertz = Kilohertz(108_000.0);
+const AT_FIRST_ADF: Kilohertz = Kilohertz(190.0);
 
 /// From one end to the other, in whatever order they come. Ends that are no numbers do not compile in a
 /// constant, since turning them round never ends.
@@ -124,9 +125,10 @@ impl Set {
             (UnitKind::Com, RECEIVERS.coms, AT_FIRST_COM),
             (UnitKind::Nav, RECEIVERS.navs, AT_FIRST_NAV),
             (UnitKind::Dme, RECEIVERS.dmes, AT_FIRST_NAV),
+            (UnitKind::Adf, RECEIVERS.adfs, AT_FIRST_ADF),
         ] {
             for number in 1..=count {
-                let standby = (kind != UnitKind::Dme).then_some(first);
+                let standby = matches!(kind, UnitKind::Com | UnitKind::Nav).then_some(first);
                 tune(
                     set.sensors_mut(),
                     &Tune {

@@ -45,13 +45,27 @@ impl LoggedLine {
 
 /// The lines that wait for the host.
 #[derive(Debug, Default)]
-pub(crate) struct Waiting {
+pub struct Waiting {
     lines: VecDeque<LoggedLine>,
     /// So many have given way since the host has taken them last.
     lost: u64,
 }
 
 impl Waiting {
+    /// Creates an empty queue.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            lines: VecDeque::new(),
+            lost: 0,
+        }
+    }
+
+    /// Pushes a flight-log line borrowed from the deck during a step.
+    pub fn push_logged(&mut self, logged: Logged<'_>) {
+        self.push(LoggedLine::of(logged));
+    }
+
     /// Puts this `line` behind the others. The first one gives way where there is no more room, and the file that was
     /// to begin with it begins with the next.
     pub(crate) fn push(&mut self, line: LoggedLine) {
@@ -66,7 +80,7 @@ impl Waiting {
     }
 
     /// All of them, for the host. The log tells how many have given way before it came.
-    pub(crate) fn take(&mut self) -> impl Iterator<Item = LoggedLine> {
+    pub fn take(&mut self) -> impl Iterator<Item = LoggedLine> {
         let lost = std::mem::take(&mut self.lost);
         if lost > 0 {
             warn!(
@@ -79,7 +93,8 @@ impl Waiting {
 }
 
 /// What the clock of this computer tells, in seconds since 1970. One that is set before that tells the beginning.
-pub(crate) fn clock_s() -> f64 {
+#[must_use]
+pub fn clock_s() -> f64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.map_or(0.0, |since| since.as_secs_f64())
 }

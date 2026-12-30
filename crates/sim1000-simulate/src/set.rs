@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! A set of these avionics that has power.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::fmt;
 use std::rc::Rc;
 use std::time::Duration;
@@ -14,24 +14,27 @@ use avionics_simulate::{
     ElectricSignals, Hands, MarkerSensitivity, OnYoke, Sensed, Sensors, servo_demand,
 };
 use avionics_systems::light::by_dimmer;
+use avionics_weather::Weather;
 use sim_avionics_bay::{LampLight, ServoDemand, Signal};
 use sim1000_avionics::audio_panel::{self, Seat, lamps};
 use sim1000_avionics::checklists::Checklists;
 use sim1000_avionics::deck::{Deck, DeckError, Hand, Lent};
+use sim1000_avionics::flight_display::standby::StandbyUnit;
 use sim1000_avionics::map::Layers;
 use sim1000_avionics::setup::Setup;
-use sim1000_avionics::setup::profiles::CrewProfiles;
+use sim1000_avionics::setup::profiles::{CrewProfiles, ProfileCard};
 use sim1000_avionics::softkeys::Display;
 use sim1000_avionics::stored_plans::StoredPlans;
 use sim1000_avionics::tuning;
 use sim1000_avionics::unit::Act;
 use sim1000_avionics::user_points::UserPoints;
-use sim1000_cockpit::Database;
-use sim1000_cockpit::variation;
+use sim1000_cockpit::{Database, FlightLogQueue, TrafficInput, clock_s, variation};
 use tracing::{error, info, warn};
 
 use crate::sensed::with_yoke;
 use crate::{almanac, controls};
+
+mod extras;
 
 /// So many non-coalesceable hands count in one step, and the rest is lost. Release events keep
 /// headroom up to twice this cap in total so up to `MOST_HANDS` trailing releases survive a full
@@ -103,6 +106,12 @@ pub struct Set {
     electrics: ElectricSignals,
     /// How far the dimmer of the avionics is turned up.
     dimmer: Option<f32>,
+    /// Optional host-supplied traffic feed for the next step.
+    traffic: Option<TrafficInput>,
+    /// Optional host-supplied FIS-B weather payload for map rendering.
+    weather: Option<Box<Weather>>,
+    /// Optional standalone standby instrument state.
+    standby: Option<Box<StandbyUnit>>,
     /// What the crew held on the yoke at the last step.
     on_yoke: OnYoke,
     /// What the units said at the last step.
@@ -149,6 +158,12 @@ pub(crate) struct Lasting {
     database: Database,
     /// The checklists of the aircraft. None: their file cannot be used.
     checklists: Option<Box<Checklists>>,
+    /// Whether a flight-log card is inserted.
+    has_card: Cell<bool>,
+    /// Crew profile card in the top slot of the multi-function display.
+    profile_card: RefCell<Option<Box<dyn ProfileCard + Send>>>,
+    /// Buffered flight-log lines waiting for a host to drain them.
+    logged: RefCell<FlightLogQueue>,
 }
 
 impl fmt::Debug for Lasting {
@@ -220,6 +235,9 @@ impl Clone for Set {
             controls: self.controls.clone(),
             electrics: self.electrics.clone(),
             dimmer: self.dimmer,
+            traffic: self.traffic.clone(),
+            weather: self.weather.clone(),
+            standby: self.standby.clone(),
             on_yoke: self.on_yoke.clone(),
             sensed: self.sensed.clone(),
             greatest_push: self.greatest_push,
@@ -245,6 +263,9 @@ impl Set {
             controls: Hands::new(&[], &[]),
             electrics: ElectricSignals::new(&[]),
             dimmer: None,
+            traffic: None,
+            weather: None,
+            standby: None,
             on_yoke: OnYoke::new(&[]),
             sensed: Sensed::default(),
             greatest_push,
@@ -363,23 +384,31 @@ impl Set {
             let hands = std::mem::take(&mut self.hands);
             let kept = &self.shared.kept.stored;
             let mut stored = kept.take();
+            let has_card = self.shared.kept.has_card.get();
+            let traffic = self.traffic.as_ref().map(TrafficInput::as_feed);
+            let mut profile_card = self.shared.kept.profile_card.borrow_mut();
             let lent = Lent {
                 stored: stored.as_deref_mut(),
                 checklists: self.shared.kept.checklists.as_deref(),
                 has_bad_checklists: self.shared.kept.checklists.is_none(),
-                // Nobody here writes the data of the flight down.
-                has_card: false,
+                has_card,
                 dimmer: self.dimmer,
                 layers: Some(&mut self.layers),
                 almanac: Some(almanac::foresee),
-                traffic: None,
-                profile_card: None,
+                traffic: traffic.as_ref(),
+                profile_card: profile_card
+                    .as_deref_mut()
+                    .map(|card| card as &mut (dyn ProfileCard + 'static)),
             };
             let database = self.shared.kept.database.get();
             let step = self.deck.step_with(now, handed, &hands, database, lent);
+            drop(profile_card);
             kept.set(stored);
             // A step that was not taken asks for nothing.
             if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {
+                if has_card && let Some(line) = self.deck.log(&readings, database, clock_s()) {
+                    self.shared.kept.logged.borrow_mut().push_logged(line);
+                }
                 self.hand_on();
             }
             step
