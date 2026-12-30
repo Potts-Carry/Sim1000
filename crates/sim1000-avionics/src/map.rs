@@ -229,15 +229,9 @@ impl Layers {
         self.route.follow(given.now, counted, missed_approach);
         self.traffic = counted.traffic.snapshot(traffic, true);
         let needs_grid = svt.terrain || !matches!(terrain.overlay, TerrainOverlayMode::Off);
-        if needs_grid
-            && let Some(at) = counted
-                .plan
-                .whereabouts(given.now, given.readings)
-                .either()
-                .at
-            && self.terrain.needs_sample(at)
-        {
-            self.terrain.sample_from(at, given.database);
+        if needs_grid {
+            let at = counted.plan.whereabouts(given.now, given.readings);
+            self.look_terrain(given, at.either().at);
         }
         let turn = (given.now, symbols.runway_extension.is_on);
         self.has_asked = self.extensions.follow(turn, &counted.plan, given.database);
