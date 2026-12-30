@@ -50,21 +50,59 @@ sim-rf = { git = "https://github.com/SokolySystems/Simulate", rev = "2f27a9ad2ca
 
 # The tests fly for hours of the clock, step by step, and spend their time in these crates. The others are only built.
 # Overflow checks and debug assertions stay on, since they do not hang on the level.
+[profile.test.package.ab_glyph]
+opt-level = 2
+[profile.test.package.ab_glyph_rasterizer]
+opt-level = 2
+[profile.test.package.avionics-afcs]
+opt-level = 2
 [profile.test.package.avionics-base]
 opt-level = 2
 [profile.test.package.avionics-plan]
 opt-level = 2
 [profile.test.package.avionics-scales]
 opt-level = 2
+[profile.test.package.avionics-simulate]
+opt-level = 2
 [profile.test.package.avionics-systems]
+opt-level = 2
+[profile.test.package.avionics-variation]
+opt-level = 2
+[profile.test.package.avionics-xplane]
+opt-level = 2
+[profile.test.package.flate2]
 opt-level = 2
 [profile.test.package.glass-instruments]
 opt-level = 2
+[profile.test.package.png]
+opt-level = 2
+[profile.test.package.sim-atmosphere]
+opt-level = 2
+[profile.test.package.sim-geo]
+opt-level = 2
 [profile.test.package.sim-glass]
+opt-level = 2
+[profile.test.package.sim-gnss]
+opt-level = 2
+[profile.test.package.sim-navaids]
+opt-level = 2
+[profile.test.package.sim-rf]
 opt-level = 2
 [profile.test.package.sim1000]
 opt-level = 2
+[profile.test.package.sim1000-aircraft]
+opt-level = 2
 [profile.test.package.sim1000-avionics]
+opt-level = 2
+[profile.test.package.sim1000-beside]
+opt-level = 2
+[profile.test.package.sim1000-cockpit]
+opt-level = 2
+[profile.test.package.sim1000-simulate]
+opt-level = 2
+[profile.test.package.tiny-skia]
+opt-level = 2
+[profile.test.package.tiny-skia-path]
 opt-level = 2
 
 [workspace.lints.rust]
