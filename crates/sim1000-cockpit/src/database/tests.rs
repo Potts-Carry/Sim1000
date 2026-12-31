@@ -137,3 +137,68 @@ fn a_missing_or_damaged_airspace_archive_is_skipped() {
     let database = Database::in_folders_blocking(&folders, 1_798_102_860);
     assert_eq!(airports(&database), Ok(9));
 }
+
+fn sample_dof_bytes() -> Vec<u8> {
+    let heading = "  CURRENCY DATE = 11/26/26\n\
+OAS#      V CO ST CITY             LATITUDE     LONGITUDE     OBSTACLE             AGL   AMSL LT ACC MAR FAA\n";
+    let record = format!(
+        "10-000123 O US DE {:<16} 39 45 30.00N 075 32 15.50W {:<18} 1 00310 00505 R 4 D M {:<14} A 2026123\n",
+        "WILMINGTON", "TOWER", "1998AEA00512OE"
+    );
+    format!("{heading}{record}").into_bytes()
+}
+
+/// `DOF.DAT` loads with or without a matching `.sha256` sidecar, and corrupt or mismatched files are skipped.
+#[test]
+fn a_folder_with_obstacles_loads_and_verifies_optional_sha256() {
+    let empty = Folder::new("dof-empty");
+    assert!(obstacles_blocking(&[empty.path().to_owned()]).is_none());
+
+    let valid = Folder::new("dof-valid");
+    let bytes = sample_dof_bytes();
+    let dof_path = valid.path().join(OBSTACLES);
+    std::fs::write(&dof_path, &bytes).unwrap();
+    let digest = Sha256::digest(&bytes);
+    let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+    std::fs::write(
+        valid.path().join("DOF.DAT.sha256"),
+        format!("{hex}  DOF.DAT\n"),
+    )
+    .unwrap();
+
+    let folders = Folders {
+        named: Some(valid.path().to_owned()),
+        ..Folders::default()
+    };
+    let database = Database::in_folders_blocking(&folders, 1_798_102_860);
+    let mut seen = 0_usize;
+    let found = database
+        .get()
+        .obstacles(LatLon::new(39.76, -75.54), 5.0, 10, &mut |_| {
+            seen = seen.wrapping_add(1);
+            ControlFlow::Continue(())
+        });
+    assert!(found.is_ok());
+    assert_eq!(seen, 1);
+
+    // Mismatched checksum skips the file.
+    let bad_sum = Folder::new("dof-bad-sum");
+    std::fs::write(bad_sum.path().join(OBSTACLES), &bytes).unwrap();
+    std::fs::write(
+        bad_sum.path().join("DOF.DAT.sha256"),
+        "0000000000000000000000000000000000000000000000000000000000000000  DOF.DAT\n",
+    )
+    .unwrap();
+    assert!(obstacles_blocking(&[bad_sum.path().to_owned()]).is_none());
+
+    // Corrupt obstacle file without sidecar is skipped without failing the database.
+    let corrupt = Folder::new("dof-corrupt");
+    std::fs::write(corrupt.path().join(OBSTACLES), b"not an obstacle file").unwrap();
+    assert!(obstacles_blocking(&[corrupt.path().to_owned()]).is_none());
+    let folders = Folders {
+        named: Some(corrupt.path().to_owned()),
+        ..Folders::default()
+    };
+    let database = Database::in_folders_blocking(&folders, 1_798_102_860);
+    assert_eq!(airports(&database), Ok(9));
+}

@@ -2936,6 +2936,7 @@ dependencies = [
  "avionics-weather",
  "cockpit-link",
  "cockpit-screen",
+ "sha2 0.11.3",
  "sim-glass",
  "sim-glass-screen",
  "sim1000",
