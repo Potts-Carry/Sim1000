@@ -20,9 +20,13 @@ all="$(cargo tree --locked --workspace --all-features --target all -e all --pref
 # revision has to be looked at again. deny.toml names the same crates.
 indicate='(https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8):'
 without=' indicate-alerts indicate-frames indicate-instrument-analog indicate-instrument-descriptor indicate-instrument-feeder indicate-instrument-glyphs indicate-instrument-hmd indicate-instrument-hud indicate-instrument-panels indicate-instrument-raster indicate-instrument-registry indicate-instrument-scene indicate-instrument-state indicate-instrument-symbology indicate-instrument-volumes indicate-intent indicate-interaction indicate-sha256 '
+# Same pinned-revision allowance for the four Navigate crates pulled in by sim-navdata.
+navigate='(https://github.com/SokolySystems/Navigate?rev=926442f7309679b9e148fdc4143215376cc8e9a4#926442f7):'
+navigate_without=' navigate-astrodynamics navigate-contract navigate-data navigate-geodesy '
 # A crate whose manifest names no licence: what its files say is for a person to read.
 silent="$({ grep -E ': *(\(\*\))?$' <<< "$all" || true; } | sort -u |
-    awk -v indicate="$indicate" -v without="$without" '!($3 == indicate && index(without, " " $1 " "))')"
+    awk -v indicate="$indicate" -v without="$without" -v navigate="$navigate" -v navigate_without="$navigate_without" \
+        '!(($3 == indicate && index(without, " " $1 " ")) || ($3 == navigate && index(navigate_without, " " $1 " ")))')"
 if [ -n "$silent" ]; then
     echo "check-licenses: no licence in the manifest: $silent" >&2
     exit 1
@@ -31,8 +35,9 @@ fi
 # it. Their addresses stand here whole, so a namesake elsewhere is none of them. Which crates may stand on
 # the simulator is for check-boundaries.
 core='(https://github.com/luofang34/avionics-core?rev='
+maplibre='(https://github.com/luofang34/maplibre-rs-experimental?rev='
 simulator='(https://github.com/SokolySystems/'
-foreign="$(grep AGPL <<< "$all" | grep -vF -e "($here/" -e "$core" -e "${simulator}Simulate?rev=" \
+foreign="$(grep AGPL <<< "$all" | grep -vF -e "($here/" -e "$core" -e "$maplibre" -e "${simulator}Simulate?rev=" \
     -e "${simulator}Flightbag?rev=" -e "${simulator}mbd?rev=" -e "${simulator}world?rev=" | sort -u || true)"
 if [ -n "$foreign" ]; then
     echo "check-licenses: AGPL, but not ours: $foreign" >&2
