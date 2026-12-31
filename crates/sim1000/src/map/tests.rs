@@ -356,6 +356,83 @@ fn the_ground_is_asked_for_beneath_the_map() {
     assert_eq!(areas(&dark[0], BLACK).len(), 1);
 }
 
+/// Requested ground detail reflects map declutter, terrain overlay mode, and hazard-page gating.
+#[test]
+fn ground_detail_follows_declutter_terrain_and_traffic() {
+    use sim1000_avionics::terrain::{TerrainBadge, TerrainOverlayMode};
+    let detail_of = |map: &Map| {
+        let MapContent::TopDown(view) = Field::WHOLE.ground(map).unwrap().content else {
+            panic!("expected TopDown view");
+        };
+        view.detail
+    };
+    let badge = |overlay| {
+        Some(TerrainBadge {
+            overlay,
+            alert: None,
+            is_silenced: false,
+            is_inhibited: false,
+            uncharted: false,
+            testing: false,
+            on_ground: false,
+            ground_ft: None,
+            clearance_ft: None,
+            has_data: false,
+        })
+    };
+    let full = detail_of(&Map {
+        detail: Detail::All,
+        terrain: None,
+        ..map()
+    });
+    assert!(!full.topography);
+    assert!(full.water && full.small_water && full.roads && full.places && full.borders);
+    assert!(full.airport_surface && full.taxiway_names);
+    assert!(!full.white && !full.night);
+
+    for decluttered in [Detail::Three, Detail::Two, Detail::One] {
+        let d = detail_of(&Map {
+            detail: decluttered,
+            terrain: badge(TerrainOverlayMode::Topo),
+            ..map()
+        });
+        assert!(d.topography, "{decluttered:?}");
+        assert!(d.water && d.airport_surface && d.taxiway_names);
+        assert!(!d.small_water && !d.roads && !d.places && !d.borders);
+    }
+
+    assert!(
+        !detail_of(&Map {
+            terrain: badge(TerrainOverlayMode::Relative),
+            ..map()
+        })
+        .topography
+    );
+    assert!(
+        !detail_of(&Map {
+            terrain: badge(TerrainOverlayMode::Off),
+            ..map()
+        })
+        .topography
+    );
+    assert!(
+        !detail_of(&Map {
+            is_terrain: true,
+            terrain: badge(TerrainOverlayMode::Topo),
+            ..map()
+        })
+        .topography
+    );
+    assert_eq!(
+        Field::WHOLE.ground(&Map {
+            is_traffic: true,
+            ..map()
+        }),
+        None
+    );
+    assert_eq!(Field::of(Room::Compass).ground(&map()), None);
+}
+
 /// The map that cannot be drawn is crossed out, and everything beside it is as it was.
 #[test]
 fn a_map_that_fails_takes_nothing_with_it() {

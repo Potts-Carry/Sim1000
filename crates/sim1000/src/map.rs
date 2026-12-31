@@ -203,11 +203,19 @@ impl Field {
             ..from_ring
         };
         let has_all = map.detail == Detail::All;
+        let topography = !map.is_terrain
+            && map.terrain.is_some_and(|terrain| {
+                terrain.overlay == sim1000_avionics::terrain::TerrainOverlayMode::Topo
+            });
         let detail = MapDetail {
-            topography: false,
+            topography,
+            water: true,
+            small_water: has_all,
             roads: has_all,
             places: has_all,
             borders: has_all,
+            airport_surface: true,
+            taxiway_names: true,
             ..MapDetail::default()
         };
         Some(MapView {
