@@ -43,6 +43,8 @@ pub(crate) struct Told {
     pub(crate) number: Shown,
     pub(crate) effective: Shown,
     pub(crate) expires: Shown,
+    effective_utc_s: Option<i64>,
+    expires_utc_s: Option<i64>,
 }
 
 /// The databases of a display.
@@ -55,13 +57,10 @@ impl Databases {
     pub(crate) fn of(database: &dyn NavDb, readings: &Readings<'_>, now: Time) -> Self {
         let mut all = [None; MOST];
         let utc = told(readings.utc, UnitKind::SatelliteReceiver, 1, now).unix_s();
-        let mut places = all.iter_mut();
-        let mut take = |edition: &Edition<'_>| match places.next() {
-            Some(place) => {
-                *place = Some(Told::of(edition, utc));
-                ControlFlow::Continue(())
-            }
-            None => ControlFlow::Break(()),
+        let mut take = |edition: &Edition<'_>| {
+            let candidate = Told::of(edition, utc);
+            insert_or_merge(&mut all, candidate);
+            ControlFlow::Continue(())
         };
         // One that fails on the way says nothing, as one that is not there: what it has said may be wrong too.
         if database.editions(&mut take).is_err() {
@@ -114,6 +113,8 @@ impl Told {
             words: None,
             is_out: false,
         },
+        effective_utc_s: None,
+        expires_utc_s: None,
     };
 
     /// What this edition says at so many seconds of universal time. While nobody knows the day, no database is out
@@ -133,7 +134,43 @@ impl Told {
                 edition.expires,
                 utc_s.is_some_and(|now| edition.expired(now)),
             ),
+            effective_utc_s: edition.effective_utc_s,
+            expires_utc_s: edition.expires_utc_s,
         }
+    }
+
+    /// Combines another sub-pack of the same [`Holds`] kind, keeping the strictest validity window
+    /// (latest effective date, earliest expiry date, and out-of-date if any sub-pack is out).
+    fn merge(&mut self, other: Self) {
+        if self.region.words.is_none() {
+            self.region = other.region;
+        }
+        if self.number.words.is_none() {
+            self.number = other.number;
+        }
+        let take_other_eff = match (self.effective_utc_s, other.effective_utc_s) {
+            (None, Some(_)) => true,
+            (Some(a), Some(b)) => b > a,
+            (None, None) => !self.effective.is_out && other.effective.is_out,
+            (Some(_), None) => false,
+        };
+        if take_other_eff {
+            self.effective.words = other.effective.words;
+            self.effective_utc_s = other.effective_utc_s;
+        }
+        self.effective.is_out |= other.effective.is_out;
+
+        let take_other_exp = match (self.expires_utc_s, other.expires_utc_s) {
+            (None, Some(_)) => true,
+            (Some(a), Some(b)) => b < a,
+            (None, None) => !self.expires.is_out && other.expires.is_out,
+            (Some(_), None) => false,
+        };
+        if take_other_exp {
+            self.expires.words = other.expires.words;
+            self.expires_utc_s = other.expires_utc_s;
+        }
+        self.expires.is_out |= other.expires.is_out;
     }
 
     fn lines(&self) -> [DatabaseLine; LINES_OF_ONE] {
@@ -152,6 +189,24 @@ impl Shown {
     fn of(words: &str, is_out: bool) -> Self {
         let words = Name::new(words).ok().filter(|words| !words.is_empty());
         Self { words, is_out }
+    }
+}
+
+/// Inserts `candidate` into the first empty slot, or merges it into the existing entry with the
+/// same [`Holds`] kind.
+fn insert_or_merge(all: &mut [Option<Told>; MOST], candidate: Told) {
+    for slot in all.iter_mut() {
+        match slot {
+            Some(existing) if existing.holds == candidate.holds => {
+                existing.merge(candidate);
+                return;
+            }
+            None => {
+                *slot = Some(candidate);
+                return;
+            }
+            Some(_) => {}
+        }
     }
 }
 
