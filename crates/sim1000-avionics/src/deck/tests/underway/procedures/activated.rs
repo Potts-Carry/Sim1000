@@ -235,3 +235,94 @@ fn a_question_lapses_when_the_other_display_has_changed_the_plan() {
         }
     }
 }
+
+/// `Activate Missed Approach` is offered only at or after the FAF with GPS active and missed legs
+/// ahead; switching away from GPS while it is highlighted refuses activation.
+///
+/// [2: PRC-092, PRC-093]
+#[test]
+fn activate_missed_approach_requires_faf_and_gps() {
+    let missed = "Activate Missed Approach";
+    let no_missed = |plan: &mut Plan<LEGS>, numbers: &mut Numbers| {
+        let legs = [
+            ProcedureLeg::to(fix("BEGIN", 3.6), FixRole::Initial),
+            ProcedureLeg::to(fix("FINAL", 3.8), FixRole::Final),
+            ProcedureLeg::to(fix("RW36", 3.98), FixRole::MissedApproachPoint),
+        ];
+        plan.load(made(ProcedureKind::Approach, "BBBB"), &legs, numbers)
+    };
+    for leg in ["ONE", "BEGIN", "GOING"] {
+        let mut crew = Crew::with(Display::Flight, &[&two_points, &approach]);
+        crew.fly(leg);
+        crew.work(&[Act::Procedures]);
+        assert!(!crew.offered().contains(&missed), "{leg}");
+    }
+    let mut crew = Crew::with(Display::Flight, &[&two_points, &no_missed]);
+    crew.fly("FINAL");
+    crew.work(&[Act::Procedures]);
+    assert!(!crew.offered().contains(&missed));
+
+    // With NAV1 selected instead of GPS, the option is subdued.
+    let mut crew = Crew::with(Display::Flight, &[&two_points, &approach]);
+    crew.fly("FINAL");
+    crew.work_on(Display::Flight, &[Act::Softkey(6)]);
+    crew.work(&[Act::Procedures]);
+    assert!(!crew.offered().contains(&missed));
+
+    // Highlight on GPS, switch CDI to NAV1 from the other display, then press ENT: refused.
+    let mut crew = Crew::with(Display::MultiFunction, &[&two_points, &approach]);
+    crew.fly("FINAL");
+    crew.work(&[Act::Procedures, Act::LargeFms(1)]);
+    assert_eq!(crew.highlighted(), Some(missed));
+    crew.work_on(Display::Flight, &[Act::Softkey(6)]);
+    crew.work(&[Act::Enter]);
+    assert!(!crew.flight.deck.navigation().goes_missed());
+    assert!(crew.procedures().is_some());
+    assert_ne!(crew.highlighted(), Some(missed));
+}
+
+/// Selecting `Activate Missed Approach` before the MAP arms the missed approach (`PRC-088`); once
+/// suspended at the MAP (`Waits::AtMissedPoint`), it advances directly onto the missed leg.
+///
+/// [2: PRC-092, PRC-093]
+#[test]
+fn activate_missed_approach_from_procedures_on_both_displays() {
+    let missed = "Activate Missed Approach";
+    for on in BOTH {
+        let mut crew = Crew::with(on, &[&two_points, &approach]);
+        crew.fly("FINAL");
+        crew.work(&[Act::Procedures]);
+        assert!(crew.offered().contains(&missed));
+        crew.work(&[Act::LargeFms(1)]);
+        assert_eq!(crew.highlighted(), Some(missed));
+        crew.work(&[Act::Enter]);
+        assert_eq!(crew.procedures(), None);
+        assert!(crew.flight.deck.navigation().goes_missed());
+        assert_eq!(crew.flight.goal(), "FINAL");
+
+        let mut crew = Crew::with(on, &[&two_points, &approach]);
+        crew.fly("RW36");
+        let map = crew
+            .flight
+            .deck
+            .navigation()
+            .active()
+            .unwrap()
+            .leg()
+            .known_end()
+            .unwrap();
+        crew.flight.at = Some(map.moved(0.0, -0.5));
+        crew.flight.step();
+        crew.flight.at = Some(map.moved(0.0, 0.5));
+        crew.flight.step();
+        assert_eq!(
+            crew.flight.deck.navigation().waits(),
+            Some(avionics_plan::Waits::AtMissedPoint)
+        );
+        crew.work(&[Act::Procedures, Act::LargeFms(1)]);
+        assert_eq!(crew.highlighted(), Some(missed));
+        crew.work(&[Act::Enter]);
+        assert_eq!(crew.procedures(), None);
+        assert_eq!(crew.flight.goal(), "GOING");
+    }
+}

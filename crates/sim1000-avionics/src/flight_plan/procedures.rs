@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! What the crew does with the departure, the arrival and the approach of the plan.
 
+use avionics_base::command::can;
 use avionics_base::legs::Path;
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{FixRole, NavDb, ProcedureKind, ProcedureLeg};
@@ -41,6 +42,36 @@ impl FlightPlan {
         let active = self.navigation.active_place();
         let leg = active.and_then(|place| self.navigation.plan().legs().get(place));
         leg.is_some_and(|leg| leg.part() == Part::Approach && !leg.role().is_missed())
+    }
+
+    /// Whether the missed approach can be activated manually: GPS is the active source, the active
+    /// leg is on the approach at or after the FAF (or MAP when there is no FAF) and not already
+    /// missed, and the plan accepts `GoMissed` (`PRC-093`).
+    pub(crate) fn can_go_missed(&self, by_satellites: bool) -> bool {
+        if !by_satellites
+            || can(&self.navigation, &PlanCommand::GoMissed, &Here::default()).is_err()
+        {
+            return false;
+        }
+        let plan = self.navigation.plan();
+        let find = |role| plan.legs().iter().position(|leg| leg.role() == role);
+        let Some(end) = find(FixRole::MissedApproachPoint) else {
+            return false;
+        };
+        let first = find(FixRole::Final).unwrap_or(end);
+        let Some(active) = self.navigation.active_place() else {
+            return false;
+        };
+        (first..=end).contains(&active)
+            && plan
+                .legs()
+                .get(active)
+                .is_some_and(|leg| leg.part() == Part::Approach && !leg.role().is_missed())
+    }
+
+    /// Activates the missed approach (`PRC-092`).
+    pub(crate) fn activate_missed(&mut self, here: Here) -> Result<(), PlanRefusal> {
+        self.carry_out(&PlanCommand::GoMissed, here).map(|_| ())
     }
 
     /// Which approach it has: its airport, and what the crew calls it.

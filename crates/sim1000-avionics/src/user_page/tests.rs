@@ -77,6 +77,7 @@ impl Tried {
             minimum_of: &mut MinimumOf::default(),
             storage: &mut Storage::default(),
             airports: NearAirports::default().criteria(),
+            by_satellites: true,
         };
         act(&mut self.work, &mut around);
     }
