@@ -81,12 +81,19 @@ impl FlightUnit {
         course.degrees = degrees.and_then(|degrees| north.whole(degrees, east.valid()));
         shown.course = Placed::Measured(course);
         let selected_alt = shown.selected_altitude.feet.map(f64::from);
+        let at = ground.either().at;
+        let heading_true_deg = nose
+            .valid()
+            .zip(east.valid())
+            .map(|(mag, var)| avionics_base::earth::wrap_360(mag.0 + var.0));
         shown.over_ground.svt = SvtView::from_inputs(SvtInputs {
             prefs: counted.setup.map.svt,
             has_pitch: shown.attitude.pitch.valid().is_some(),
             has_bank: shown.attitude.bank.valid().is_some(),
             heading_deg: shown.heading.valid().map(|h| h.0),
-            lat_deg: ground.either().at.map(|at| at.lat_deg),
+            lat_deg: at.map(|pos| pos.lat_deg),
+            lon_deg: at.map(|pos| pos.lon_deg),
+            heading_true_deg,
             track_deg: shown.over_ground.track.either().valid().map(|t| t.0),
             ground_speed_kt: shown.over_ground.speed.either().valid().map(|s| s.0),
             vertical_speed_fpm: shown.vertical_speed.valid().map(|v| v.0),

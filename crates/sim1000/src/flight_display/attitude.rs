@@ -30,7 +30,7 @@ use sim1000_avionics::terrain::TerrainGrid;
 /// closest at the nose, and from the nose to one that is `a` degrees away it is this times the tangent
 /// of `a`. That holds for each mark in 02177-03b#fig-2-3, #fig-2-53 and #fig-5-83 to a unit. Half the
 /// height of the screen: up and down it shows 90 degrees. With synthetic vision it is another.
-const EYE: f32 = 384.0;
+pub(super) const EYE: f32 = 384.0;
 /// So many degrees above the horizon the sky has this colour. Between two of these it changes evenly, and beyond
 /// them it does not.
 const HAZE: [(f32, Rgba8); 4] = [
@@ -81,8 +81,7 @@ pub(super) fn draw_with_svt(
     attitude: &Attitude,
     notice: Option<AttitudeNotice>,
     commands: Option<Commands>,
-    svt: Option<&SvtView>,
-    terrain: &TerrainGrid,
+    svt: Option<(&SvtView, &TerrainGrid, bool)>,
 ) -> Result<(), FaceError> {
     if let Some(words @ (AttitudeNotice::StandStill | AttitudeNotice::WingsLevel)) = notice {
         let marked = still(canvas, scales, |colour| colour);
@@ -94,19 +93,26 @@ pub(super) fn draw_with_svt(
     let (Some(pitch), Some(bank)) = (pitch, bank) else {
         return without(canvas, scales);
     };
-    let svt_on = svt.filter(|view| view.active);
+    let svt_on = svt.filter(|(view, _, _)| view.active);
     // With the right wing down the horizon goes up at the right.
     let turned = -bank.to_radians();
     canvas.clipped(SCREEN, |canvas| {
         canvas.placed(NOSE, turned, |canvas| {
             canvas.layer(LayerId::Background);
             match svt_on {
-                Some(view) => svt::draw_backdrop(canvas, pitch, turned, Some(view), terrain),
+                Some((view, terrain, host_svt)) => {
+                    let line = down(pitch).clamp(-FAR, FAR);
+                    if host_svt && steep_held(line, turned).is_none() {
+                        canvas.line(pt(-FAR, line), pt(FAR, line), LINE, WHITE);
+                    } else {
+                        svt::draw_backdrop(canvas, pitch, turned, Some(view), terrain);
+                    }
+                }
                 None => horizon(canvas, pitch, turned),
             }
         });
     });
-    if let Some(view) = svt_on {
+    if let Some((view, _, _)) = svt_on {
         svt::draw_overlays(canvas, view, pitch, bank);
     }
     let mut marked = Ok(());

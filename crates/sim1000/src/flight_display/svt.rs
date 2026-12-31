@@ -4,15 +4,23 @@
 //! heading ticks/labels, pathway boxes, flight path marker, airport signs, and extreme-pitch bars.
 
 use avionics_base::earth::{LatLon, wrap_180};
-use sim_glass::{Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
+use sim_glass::ConformalView;
+use sim_glass::{Canvas, FaceId, LayerId, MapContent, MapView, Rect, Rgba8, Text, pt};
+use sim1000_avionics::attitude_notice::AttitudeNotice;
+use sim1000_avionics::flight_display::FlightDisplay;
 use sim1000_avionics::flight_display::svt::{AirportCue, SvtView};
 use sim1000_avionics::terrain::TerrainGrid;
 
-use super::attitude::{down, steep_held};
+use super::attitude::{self, down, steep_held};
 use super::{NOSE, airspeed, altitude};
 use crate::colours::{BLACK, GREEN, MAGENTA, SKY, SKY_LOW, WHITE};
 use crate::screen::SCREEN;
 
+/// Map view identifier used for the conformal host-rendered synthetic vision layer.
+pub(super) const VIEW_ID: &str = "svt";
+/// Lowest valid conformal camera height above mean sea level in metres (Dead Sea margin).
+const MIN_HEIGHT_MSL_M: f64 = -420.0;
+const METRES_PER_FOOT: f64 = 0.3048;
 /// Farther from [`NOSE`] than any corner of the screen.
 const FAR: f32 = 800.0;
 /// Pixels per degree horizontally (`460 px / 29 deg`, placing +35.5 deg at 1023 px per SVT-002).
@@ -58,6 +66,53 @@ const RELIEF_STEP_DEG: i32 = 3;
 const RELIEF_WARNING: Rgba8 = Rgba8::rgb(212, 38, 34);
 const RELIEF_CAUTION: Rgba8 = Rgba8::rgb(228, 206, 28);
 const RELIEF_RIDGE: Rgba8 = Rgba8::rgba(18, 26, 16, 130);
+
+/// Builds the conformal host terrain request while synthetic vision is active and valid.
+pub(super) fn ground(shown: &FlightDisplay) -> Option<MapView> {
+    let svt = &shown.over_ground.svt;
+    if !svt.active
+        || matches!(
+            shown.attitude_notice,
+            Some(AttitudeNotice::StandStill | AttitudeNotice::WingsLevel)
+        )
+    {
+        return None;
+    }
+    let pitch_deg = shown.attitude.pitch.valid()?.0;
+    let bank_deg = shown.attitude.bank.valid()?.0;
+    let lat_deg = svt.lat_deg?;
+    let lon_deg = svt.lon_deg?;
+    let heading_true_deg = svt.heading_true_deg?;
+    let height_msl_m = svt.alt_ft? * METRES_PER_FOOT;
+    if ![
+        pitch_deg,
+        bank_deg,
+        lat_deg,
+        lon_deg,
+        heading_true_deg,
+        height_msl_m,
+    ]
+    .into_iter()
+    .all(f64::is_finite)
+        || height_msl_m < MIN_HEIGHT_MSL_M
+    {
+        return None;
+    }
+    Some(MapView {
+        id: VIEW_ID.to_owned(),
+        rect: SCREEN,
+        content: MapContent::Conformal(ConformalView {
+            lat_deg,
+            lon_deg,
+            height_msl_m,
+            heading_true_deg,
+            pitch_deg,
+            bank_deg,
+            pixels_per_degree: f64::from(attitude::EYE).to_radians(),
+            boresight: [f64::from(NOSE.x), f64::from(NOSE.y)],
+        }),
+    })
+}
 
 /// Draws the perspective SVT background inside the rotated horizon frame (`LayerId::Background`).
 pub(super) fn draw_backdrop(

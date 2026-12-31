@@ -37,7 +37,9 @@ mod vertical_speed;
 mod wind_box;
 
 use avionics_weather::Weather;
-use sim_glass::{Canvas, CanvasBuffers, Faces, LayerId, Point, Rect, Sheet, UnitFrame, pt};
+use sim_glass::{
+    Canvas, CanvasBuffers, Faces, LayerId, MapView, Point, Rect, Sheet, UnitFrame, pt,
+};
 use sim1000_avionics::flight_display::{FlightDisplay, Window};
 use sim1000_avionics::map::{Layers, Map, Room};
 use sim1000_avionics::scales::{Scale, scales};
@@ -67,6 +69,7 @@ type Scales = glass_instruments::Scales<Scale>;
 pub struct FlightFace {
     buffers: CanvasBuffers,
     scales: Scales,
+    host_terrain: bool,
 }
 
 impl FlightFace {
@@ -75,7 +78,13 @@ impl FlightFace {
         Ok(Self {
             buffers: CanvasBuffers::new(Faces::load()?),
             scales: scales()?.collect::<Result<_, _>>()?,
+            host_terrain: false,
         })
+    }
+
+    /// Tells the face whether the host renders conformal 3D terrain behind synthetic vision.
+    pub fn set_host_terrain(&mut self, ready: bool) {
+        self.host_terrain = ready;
     }
 
     /// The picture of `shown`, in units of the original screen, with what these `layers` hold on its map. How many
@@ -98,7 +107,21 @@ impl FlightFace {
         layers: &Layers,
         weather: Option<&Weather>,
     ) -> Result<UnitFrame, FaceError> {
-        let mut scenes = self.instruments(shown, &layers.terrain)?;
+        let svt_map = svt::ground(shown);
+        let is_steep = match (
+            shown.attitude.pitch.valid().map(|p| p.0 as f32),
+            shown.attitude.bank.valid().map(|b| b.0 as f32),
+        ) {
+            (Some(pitch), Some(bank)) => attitude::steep_held(
+                attitude::down(pitch).clamp(-800.0, 800.0),
+                -bank.to_radians(),
+            )
+            .is_some(),
+            _ => false,
+        };
+        let show_host_svt = self.host_terrain && svt_map.is_some() && !is_steep;
+        let bg_map = svt_map.as_ref().filter(|_| show_host_svt);
+        let mut scenes = self.instruments(shown, &layers.terrain, bg_map, show_host_svt)?;
         for (field, draw) in small(shown) {
             scenes.push(instrument(&mut self.buffers, field, |canvas| {
                 draw(canvas, shown);
@@ -134,7 +157,7 @@ impl FlightFace {
             }
             None => {}
         }
-        let mut frame = frame(None, scenes, shown.settings.intensity);
+        let mut frame = frame(svt_map, scenes, shown.settings.intensity);
         let [_, upper] = &mut frame.sheets;
         *upper = over;
         Ok(frame)
@@ -165,9 +188,11 @@ impl FlightFace {
         &mut self,
         shown: &FlightDisplay,
         terrain: &TerrainGrid,
+        bg_map: Option<&MapView>,
+        host_svt: bool,
     ) -> Result<Vec<Vec<u8>>, FaceError> {
         let scales = &self.scales;
-        let ground = ground(&mut self.buffers, None)?;
+        let ground = ground(&mut self.buffers, bg_map)?;
         let attitude = instrument(&mut self.buffers, attitude::FIELD, |canvas| {
             let notice = shown.attitude_notice;
             attitude::draw_with_svt(
@@ -176,8 +201,7 @@ impl FlightFace {
                 &shown.attitude,
                 notice,
                 shown.autopilot.bars,
-                Some(&shown.over_ground.svt),
-                terrain,
+                Some((&shown.over_ground.svt, terrain, host_svt)),
             )
         })?;
         let airspeed = instrument(&mut self.buffers, airspeed::FIELD, |canvas| {

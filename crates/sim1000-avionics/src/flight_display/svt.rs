@@ -147,6 +147,10 @@ pub struct SvtInputs {
     pub heading_deg: Option<f64>,
     /// Valid GPS latitude in degrees, if available.
     pub lat_deg: Option<f64>,
+    /// Valid GPS longitude in degrees, if available.
+    pub lon_deg: Option<f64>,
+    /// Valid true heading in degrees, if available.
+    pub heading_true_deg: Option<f64>,
     /// Valid track angle in degrees matching `heading_deg`, if available.
     pub track_deg: Option<f64>,
     /// Ground speed in knots, if available.
@@ -178,6 +182,12 @@ pub struct SvtView {
     pub active: bool,
     /// Valid heading in degrees for horizon heading labels (`SVT-022`).
     pub heading_deg: Option<f64>,
+    /// Valid GPS latitude in degrees for conformal host terrain.
+    pub lat_deg: Option<f64>,
+    /// Valid GPS longitude in degrees for conformal host terrain.
+    pub lon_deg: Option<f64>,
+    /// Valid true heading in degrees for conformal host terrain.
+    pub heading_true_deg: Option<f64>,
     /// Ground speed in knots for flight path marker gating (`SVT-020`).
     pub ground_speed_kt: Option<f64>,
     /// Flight path climb/descent angle, degrees positive up.
@@ -226,6 +236,9 @@ impl SvtView {
             prefs: input.prefs,
             active,
             heading_deg: input.heading_deg,
+            lat_deg: input.lat_deg,
+            lon_deg: input.lon_deg,
+            heading_true_deg: input.heading_true_deg,
             ground_speed_kt: input.ground_speed_kt,
             flight_path_pitch_deg,
             flight_path_drift_deg,
