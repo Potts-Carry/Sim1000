@@ -112,8 +112,8 @@ pub(super) fn draw_with_svt(
             }
         });
     });
-    if let Some((view, _, _)) = svt_on {
-        svt::draw_overlays(canvas, view, pitch, bank);
+    if let Some((view, _, host_svt)) = svt_on {
+        svt::draw_overlays(canvas, view, pitch, bank, host_svt);
     }
     let mut marked = Ok(());
     canvas.clipped(PITCH_WINDOW, |canvas| {

@@ -23,8 +23,14 @@ const MIN_HEIGHT_MSL_M: f64 = -420.0;
 const METRES_PER_FOOT: f64 = 0.3048;
 /// Farther from [`NOSE`] than any corner of the screen.
 const FAR: f32 = 800.0;
-/// Pixels per degree horizontally (`460 px / 29 deg`, placing +35.5 deg at 1023 px per SVT-002).
+/// Pixels per degree horizontally for non-host stylized SVT (`460 px / 29 deg`, SVT-002).
 const PX_PER_DEG: f32 = 460.0 / 29.0;
+/// Isotropic pixels per degree matching [`ConformalView::pixels_per_degree`] (`EYE.to_radians()`).
+pub(super) const CONFORMAL_PX_PER_DEG: f32 = attitude::EYE * (core::f32::consts::PI / 180.0);
+/// Maximum horizontal angle culled for horizon heading ticks and airport signs.
+const MAX_HDG_DEG_STYLIZED: f64 = 32.0;
+const MAX_SIGN_DEG_STYLIZED: f64 = 34.0;
+const MAX_ANGLE_DEG_CONFORMAL: f64 = 55.0;
 /// Reversionary left field-of-view limit in degrees (`SVT-003`).
 const REV_LEFT_DEG: f32 = 21.5;
 /// Topographic distance-shaded terrain bands below the horizon (`SVT-004`).
@@ -83,7 +89,7 @@ pub(super) fn ground(shown: &FlightDisplay) -> Option<MapView> {
     let lat_deg = svt.lat_deg?;
     let lon_deg = svt.lon_deg?;
     let heading_true_deg = svt.heading_true_deg?;
-    let height_msl_m = svt.alt_ft? * METRES_PER_FOOT;
+    let height_msl_m = svt.geo_alt_ft.or(svt.alt_ft)? * METRES_PER_FOOT;
     if ![
         pitch_deg,
         bank_deg,
@@ -241,9 +247,20 @@ fn draw_terrain_grid(canvas: &mut Canvas<'_>, pitch: f32, line: f32) {
 }
 
 /// Draws overlays that sit on the synthetic view behind the PFD attitude/tape instruments.
-pub(super) fn draw_overlays(canvas: &mut Canvas<'_>, svt: &SvtView, pitch: f32, bank: f32) {
+pub(super) fn draw_overlays(
+    canvas: &mut Canvas<'_>,
+    svt: &SvtView,
+    pitch: f32,
+    bank: f32,
+    host_svt: bool,
+) {
+    let px_per_deg = if host_svt {
+        CONFORMAL_PX_PER_DEG
+    } else {
+        PX_PER_DEG
+    };
     let fov_left = if svt.is_reversion {
-        NOSE.x - REV_LEFT_DEG * PX_PER_DEG
+        NOSE.x - REV_LEFT_DEG * px_per_deg
     } else {
         0.0
     };
@@ -256,22 +273,32 @@ pub(super) fn draw_overlays(canvas: &mut Canvas<'_>, svt: &SvtView, pitch: f32, 
         // Earth and avoid `tan(bank)` divergence near ±90° bank.
         canvas.placed(NOSE, turned, |canvas| {
             if svt.shows_pathways() {
-                draw_pathways(canvas, svt, pitch);
+                draw_pathways(canvas, svt, pitch, px_per_deg);
             }
             if svt.shows_heading_labels()
                 && let Some(hdg) = svt.heading_deg
             {
-                draw_horizon_heading(canvas, hdg, pitch, turned);
+                let max_deg = if host_svt {
+                    MAX_ANGLE_DEG_CONFORMAL
+                } else {
+                    MAX_HDG_DEG_STYLIZED
+                };
+                draw_horizon_heading(canvas, hdg, pitch, turned, (px_per_deg, max_deg));
             }
         });
         if svt.shows_airport_sign()
             && let Some(cue) = svt.airport_cue
             && let Some(hdg) = svt.heading_deg
         {
-            draw_airport_sign(canvas, cue, hdg, svt.alt_ft, pitch);
+            let max_deg = if host_svt {
+                MAX_ANGLE_DEG_CONFORMAL
+            } else {
+                MAX_SIGN_DEG_STYLIZED
+            };
+            draw_airport_sign(canvas, cue, hdg, svt.alt_ft, pitch, (px_per_deg, max_deg));
         }
         if svt.shows_flight_path_marker() {
-            draw_flight_path_marker(canvas, svt, pitch);
+            draw_flight_path_marker(canvas, svt, pitch, px_per_deg);
         }
     });
 }
@@ -294,7 +321,13 @@ fn draw_extreme_bars(canvas: &mut Canvas<'_>, pitch: f32, turned: f32) {
 
 /// Draws horizon heading ticks every 10° and figures every 30° inside the rotated horizon frame,
 /// masking labels and ticks clear of the screen-space airspeed and altitude tapes (`SVT-022`/`023`).
-fn draw_horizon_heading(canvas: &mut Canvas<'_>, heading_deg: f64, pitch: f32, turned: f32) {
+fn draw_horizon_heading(
+    canvas: &mut Canvas<'_>,
+    heading_deg: f64,
+    pitch: f32,
+    turned: f32,
+    (px_per_deg, max_deg): (f32, f64),
+) {
     let line = down(pitch);
     let (sin, cos) = turned.sin_cos();
     let horizon_screen_y = NOSE.y + line;
@@ -304,10 +337,10 @@ fn draw_horizon_heading(canvas: &mut Canvas<'_>, heading_deg: f64, pitch: f32, t
     for step in 0..36_u16 {
         let tick_deg = f64::from(step) * 10.0;
         let delta = wrap_180(tick_deg - heading_deg);
-        if delta.abs() > 32.0 {
+        if delta.abs() > max_deg {
             continue;
         }
-        let rx = delta as f32 * PX_PER_DEG;
+        let rx = delta as f32 * px_per_deg;
         let is_major = step.is_multiple_of(3);
         let half_w = if is_major { 16.0 } else { 4.0 };
         let screen_x = NOSE.x + rx * cos - line * sin;
@@ -324,7 +357,7 @@ fn draw_horizon_heading(canvas: &mut Canvas<'_>, heading_deg: f64, pitch: f32, t
 }
 
 /// Draws wireframe perspective pathway boxes in the rotated horizon frame (`SVT-024..031`).
-fn draw_pathways(canvas: &mut Canvas<'_>, svt: &SvtView, pitch: f32) {
+fn draw_pathways(canvas: &mut Canvas<'_>, svt: &SvtView, pitch: f32, px_per_deg: f32) {
     let colour = if svt.active_leg_magenta {
         MAGENTA
     } else {
@@ -342,9 +375,9 @@ fn draw_pathways(canvas: &mut Canvas<'_>, svt: &SvtView, pitch: f32) {
             let cy_deg = (alt_off_ft / dist_ft).atan().to_degrees() as f32;
             let hw_deg = (PATH_HALF_W_FT / dist_ft).atan().to_degrees() as f32;
             let hh_deg = (PATH_HALF_H_FT / dist_ft).atan().to_degrees() as f32;
-            let cx = cx_deg * PX_PER_DEG;
+            let cx = cx_deg * px_per_deg;
             let cy = down(pitch - cy_deg);
-            let hw = hw_deg * PX_PER_DEG;
+            let hw = hw_deg * px_per_deg;
             let hh = (down(pitch - (cy_deg - hh_deg)) - cy).abs().max(6.0);
             let alpha = (235_u8).saturating_sub(idx as u8 * 40);
             let stroke = Rgba8::rgba(colour.r, colour.g, colour.b, alpha);
@@ -359,8 +392,8 @@ fn draw_pathways(canvas: &mut Canvas<'_>, svt: &SvtView, pitch: f32) {
 }
 
 /// Draws the green velocity-vector flight path marker (`SVT-020`, `SVT-021`).
-fn draw_flight_path_marker(canvas: &mut Canvas<'_>, svt: &SvtView, pitch: f32) {
-    let x = (NOSE.x + svt.flight_path_drift_deg as f32 * PX_PER_DEG).clamp(40.0, SCREEN.w - 40.0);
+fn draw_flight_path_marker(canvas: &mut Canvas<'_>, svt: &SvtView, pitch: f32, px_per_deg: f32) {
+    let x = (NOSE.x + svt.flight_path_drift_deg as f32 * px_per_deg).clamp(40.0, SCREEN.w - 40.0);
     let dy = down(pitch - svt.flight_path_pitch_deg as f32);
     let y = (NOSE.y + dy).clamp(50.0, SCREEN.h - 90.0);
     let r = 9.0;
@@ -382,12 +415,13 @@ fn draw_airport_sign(
     heading_deg: f64,
     own_alt_ft: Option<f64>,
     pitch: f32,
+    (px_per_deg, max_deg): (f32, f64),
 ) {
     let delta = wrap_180(cue.bearing_deg - heading_deg);
-    if delta.abs() > 34.0 {
+    if delta.abs() > max_deg {
         return;
     }
-    let x = NOSE.x + delta as f32 * PX_PER_DEG;
+    let x = NOSE.x + delta as f32 * px_per_deg;
     if overlaps_tape(x, 26.0) {
         return;
     }

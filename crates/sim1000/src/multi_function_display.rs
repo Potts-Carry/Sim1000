@@ -54,6 +54,7 @@ use crate::start_page;
 #[derive(Debug, Clone)]
 pub struct MultiFunctionFace {
     buffers: CanvasBuffers,
+    host_maps: bool,
 }
 
 impl MultiFunctionFace {
@@ -61,7 +62,13 @@ impl MultiFunctionFace {
     pub fn new() -> Result<Self, FaceError> {
         Ok(Self {
             buffers: CanvasBuffers::new(Faces::load()?),
+            host_maps: false,
         })
+    }
+
+    /// Tells the face whether the host renders smooth topographic map tiles underneath maps.
+    pub fn set_host_maps(&mut self, ready: bool) {
+        self.host_maps = ready;
     }
 
     /// The picture of what it says when it gets its power.
@@ -127,7 +134,9 @@ impl MultiFunctionFace {
         };
         let over = over.into_iter().flatten();
         let on_map = match map {
-            Some((field, map)) => field.scenes_with_weather(buffers, map, layers, weather)?,
+            Some((field, map)) => {
+                field.scenes_with_weather(buffers, map, layers, weather, self.host_maps)?
+            }
             None => Vec::new(),
         };
         let scenes = edges.into_iter().chain(on_map).chain(over);

@@ -3,6 +3,8 @@
 //! The loop of the program.
 
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use avionics_xplane::LinkError;
@@ -132,7 +134,25 @@ pub fn fly_blocking<C: Camera>(
     pane: &Pane,
     database: Database,
 ) -> Result<(), FlightError> {
-    fly_at_blocking(arguments, cameras, pane, database, Pace::new(PICTURE))
+    fly_at_blocking(arguments, cameras, pane, database, Pace::new(PICTURE), None)
+}
+
+/// Same as [`fly_blocking`], forwarding the host conformal terrain readiness flag from [`Card`](crate::Card).
+pub fn fly_with_terrain_blocking<C: Camera>(
+    arguments: Arguments,
+    cameras: [C; 2],
+    pane: &Pane,
+    database: Database,
+    host_terrain: Arc<AtomicBool>,
+) -> Result<(), FlightError> {
+    fly_at_blocking(
+        arguments,
+        cameras,
+        pane,
+        database,
+        Pace::new(PICTURE),
+        Some(host_terrain),
+    )
 }
 
 /// The same, drawing at that `pace`.
@@ -142,14 +162,31 @@ fn fly_at_blocking<C: Camera>(
     pane: &Pane,
     database: Database,
     pace: Pace,
+    host_terrain: Option<Arc<AtomicBool>>,
 ) -> Result<(), FlightError> {
     if arguments.demo {
         let aircraft = demo::Aircraft::new();
-        return fly_in_blocking(aircraft, arguments, cameras, pane, database, pace);
+        return fly_in_blocking(
+            aircraft,
+            arguments,
+            cameras,
+            pane,
+            database,
+            pace,
+            host_terrain,
+        );
     }
     let xplane = xplane::Aircraft::open(arguments.xplane)?;
     info!(address = %arguments.xplane, "asks X-Plane");
-    fly_in_blocking(xplane, arguments, cameras, pane, database, pace)
+    fly_in_blocking(
+        xplane,
+        arguments,
+        cameras,
+        pane,
+        database,
+        pace,
+        host_terrain,
+    )
 }
 
 /// The same with this `simulator`.
@@ -160,10 +197,13 @@ fn fly_in_blocking<S: Simulator, C: Camera>(
     pane: &Pane,
     database: Database,
     pace: Pace,
+    host_terrain: Option<Arc<AtomicBool>>,
 ) -> Result<(), FlightError> {
     let mut kept = Kept::read_blocking(&arguments)?;
+    let host_maps = !arguments.no_maps && host_terrain.is_some();
     // The loop comes round with every record, so that nobody has to ring for it.
     let mut serving = Serving::new(arguments.cockpit, cameras, || {})?;
+    serving.set_host_maps(host_maps);
     let checklists = checklists_blocking(arguments.checklists.as_deref());
     let deck = deck_blocking(&arguments, &mut kept, database).with_checklists(checklists);
     *serving.beside() = if S::HAS_SERVOS {
@@ -187,7 +227,15 @@ fn fly_in_blocking<S: Simulator, C: Camera>(
         panels,
     };
     let mut card = FlightData::in_blocking(arguments.flight_log);
-    let ended = go_on_blocking(simulator, &mut serving, &mut kept, cabin, &mut card, pace);
+    let ended = go_on_blocking(
+        simulator,
+        &mut serving,
+        &mut kept,
+        cabin,
+        &mut card,
+        pace,
+        host_terrain.as_deref(),
+    );
     kept.hours
         .keep_blocking(serving.beside().engine_in_service());
     let beside = serving.beside();
@@ -239,6 +287,7 @@ fn go_on_blocking<S: Simulator, C: Camera>(
     mut cabin: Cabin<'_>,
     card: &mut FlightData,
     mut pace: Pace,
+    host_terrain: Option<&AtomicBool>,
 ) -> Result<(), FlightError> {
     let pane = cabin.pane;
     let begun = Instant::now();
@@ -293,6 +342,9 @@ fn go_on_blocking<S: Simulator, C: Camera>(
         if pace.is_due(Instant::now(), serving.beside().has_acted()) {
             let now = begun.elapsed();
             let is_paused = serving.beside().is_paused();
+            if let Some(flag) = host_terrain {
+                serving.set_host_terrain(flag.load(Ordering::Relaxed));
+            }
             serving.show(now);
             for which in Display::ALL {
                 pane.show(which, serving.picture(which), is_paused, now);

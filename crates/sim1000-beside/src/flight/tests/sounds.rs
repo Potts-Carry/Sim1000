@@ -32,6 +32,7 @@ fn a_warning_in_the_flight_is_heard() {
                 out,
                 &mut FlightData::default(),
                 pace,
+                None,
             )
         });
         waypoints::until_it_is_there(&mut stand_in, &pane);

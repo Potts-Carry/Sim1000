@@ -70,6 +70,7 @@ pub struct FlightFace {
     buffers: CanvasBuffers,
     scales: Scales,
     host_terrain: bool,
+    host_maps: bool,
 }
 
 impl FlightFace {
@@ -79,12 +80,18 @@ impl FlightFace {
             buffers: CanvasBuffers::new(Faces::load()?),
             scales: scales()?.collect::<Result<_, _>>()?,
             host_terrain: false,
+            host_maps: false,
         })
     }
 
     /// Tells the face whether the host renders conformal 3D terrain behind synthetic vision.
     pub fn set_host_terrain(&mut self, ready: bool) {
         self.host_terrain = ready;
+    }
+
+    /// Tells the face whether the host renders smooth topographic map tiles underneath maps.
+    pub fn set_host_maps(&mut self, ready: bool) {
+        self.host_maps = ready;
     }
 
     /// The picture of `shown`, in units of the original screen, with what these `layers` hold on its map. How many
@@ -141,6 +148,7 @@ impl FlightFace {
                     map,
                     layers,
                     weather,
+                    self.host_maps,
                 )?;
                 scenes.splice(CARD..CARD, its);
             }
@@ -173,7 +181,8 @@ impl FlightFace {
         weather: Option<&Weather>,
     ) -> Result<Sheet, FaceError> {
         let field = map::Field::of(map.room);
-        let mut scenes = field.scenes_with_weather(&mut self.buffers, map, layers, weather)?;
+        let mut scenes =
+            field.scenes_with_weather(&mut self.buffers, map, layers, weather, self.host_maps)?;
         if map.room == Room::InsetAtRight {
             scenes.push(instrument(&mut self.buffers, corner::FIELD, |canvas| {
                 lower_right(canvas, shown);

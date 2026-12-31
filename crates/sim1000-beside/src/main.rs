@@ -9,7 +9,7 @@ use std::process::ExitCode;
 use sim1000_avionics::softkeys::Display;
 use sim1000_beside::arguments::{self, Arguments, USAGE, Wanted};
 use sim1000_beside::pane::Pane;
-use sim1000_beside::{Card, database_blocking, fly_blocking, window};
+use sim1000_beside::{Card, database_blocking, fly_with_terrain_blocking, window};
 use sim1000_cockpit::Database;
 use tracing_subscriber::EnvFilter;
 
@@ -42,11 +42,13 @@ fn main() -> ExitCode {
     } else {
         Card::both_blocking()
     };
+    let host_terrain = cards[0].host_terrain_flag();
     let ended = if windows.is_empty() {
         let nobody = Pane::new(&[]);
-        fly_blocking(arguments, cards, &nobody, database).map_err(Into::into)
+        fly_with_terrain_blocking(arguments, cards, &nobody, database, host_terrain)
+            .map_err(Into::into)
     } else {
-        in_windows_blocking(arguments, &windows, database, cards)
+        in_windows_blocking(arguments, &windows, database, cards, host_terrain)
     };
     let Err(error) = ended else {
         return ExitCode::SUCCESS;
@@ -70,6 +72,7 @@ fn in_windows_blocking(
     windows: &[Display],
     database: Database,
     cards: [Card; 2],
+    host_terrain: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> Result<(), Box<dyn Error>> {
     let pane = Pane::new(windows);
     let fills = arguments.full_screen.then(|| window::Wish {
@@ -79,7 +82,7 @@ fn in_windows_blocking(
     std::thread::scope(|scope| {
         let flight = scope.spawn(|| {
             let _closes = Closes(&pane);
-            fly_blocking(arguments, cards, &pane, database)
+            fly_with_terrain_blocking(arguments, cards, &pane, database, host_terrain)
         });
         let shown = window::show_blocking(&pane, windows, fills);
         pane.close();

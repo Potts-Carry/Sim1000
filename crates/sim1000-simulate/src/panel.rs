@@ -88,6 +88,18 @@ impl Panel {
     /// every one without a set.
     fn show(&mut self, gpu: Gpu<'_>, set: Option<&Set>, places: &[ScreenPlace]) {
         self.is_aboard = set.is_some();
+        let host_maps = self.maps.is_ready();
+        let host_terrain = set
+            .and_then(|s| s.deck().flight_display())
+            .and_then(|run| {
+                let svt = &run.unit.shown().over_ground.svt;
+                svt.lat_deg.zip(svt.lon_deg)
+            })
+            .is_some_and(|(lat, lon)| self.maps.shows_ground_from(lat, lon));
+        self.flight.frames.set_host_maps(host_maps);
+        self.flight.frames.set_host_terrain(host_terrain);
+        self.multi_function.frames.set_host_maps(host_maps);
+        self.multi_function.frames.set_host_terrain(host_terrain);
         let [(_, left_offer), (_, right_offer)] = self.offers(set);
         let offered = [(FLIGHT, &left_offer), (MULTI_FUNCTION, &right_offer)];
         let pictures = self.maps.draw_offers(places, &offered);

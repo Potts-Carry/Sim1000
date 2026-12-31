@@ -38,6 +38,18 @@ impl PanelMapsState {
         self.failed = false;
     }
 
+    /// Whether a host map engine is currently attached and ready.
+    pub(super) const fn is_ready(&self) -> bool {
+        self.maps.is_some()
+    }
+
+    /// Whether the map engine currently shows terrain from `(lat_deg, lon_deg)`.
+    pub(super) fn shows_ground_from(&self, lat_deg: f64, lon_deg: f64) -> bool {
+        self.maps
+            .as_ref()
+            .is_some_and(|maps| maps.shows_ground_from(lat_deg, lon_deg))
+    }
+
     /// Ensures [`GlassMaps`] is initialized when `frame` supplies a map runtime.
     pub(super) fn prepare(&mut self, frame: &PanelFrame<'_>) {
         if self.maps.is_some() || self.failed {
@@ -77,7 +89,6 @@ impl PanelMapsState {
                 warn!(screen = name, %error, "a map frame could not be drawn");
             }
         }
-        // HOOK(#288): propagate `maps.shows_ground_from(lat, lon)` to `FlightFace::set_host_terrain`.
         maps.pictures()
     }
 }

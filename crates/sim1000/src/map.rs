@@ -235,7 +235,7 @@ impl Field {
         map: &Map,
         layers: &Layers,
     ) -> Result<Vec<Vec<u8>>, FaceError> {
-        self.scenes_with_weather(buffers, map, layers, None)
+        self.scenes_with_weather(buffers, map, layers, None, false)
     }
 
     /// Same as [`Self::scenes`], additionally drawing `weather` when supplied.
@@ -245,6 +245,7 @@ impl Field {
         map: &Map,
         layers: &Layers,
         weather: Option<&Weather>,
+        host_maps: bool,
     ) -> Result<Vec<Vec<u8>>, FaceError> {
         let (view, disc) = (self.view(map), self.disc);
         // The card turns with the heading. While nobody knows that, nothing on it could be in its place.
@@ -281,7 +282,7 @@ impl Field {
                 buffers,
                 (view, map),
                 (marks, route, layers),
-                weather,
+                (weather, host_maps),
                 (&mut lacks, &mut scenes),
             )?;
         }
@@ -338,12 +339,12 @@ impl Field {
         buffers: &mut CanvasBuffers,
         (view, map): (&View, &Map),
         (marks, route, layers): (&sim1000_avionics::map::Marks, &Route, &Layers),
-        weather: Option<&Weather>,
+        (weather, host_maps): (Option<&Weather>, bool),
         (lacks, scenes): (&mut frame::Lacks, &mut Vec<Vec<u8>>),
     ) -> Result<(), FaceError> {
-        if map.terrain.is_some() && layers.terrain.has_data {
+        if terrain::should_draw_grid(map, &layers.terrain, host_maps) {
             scenes.push(self.weather_scene(buffers, |c| {
-                terrain::draw_grid(c, view, map, &layers.terrain);
+                terrain::draw_grid(c, view, map, &layers.terrain, host_maps);
             })?);
         }
         if let Some(wx) = weather {
