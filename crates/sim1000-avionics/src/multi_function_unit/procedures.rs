@@ -9,6 +9,7 @@ use crate::around::Around;
 use crate::checklist_page::CHECKLIST;
 use crate::deck::{DeckError, Given, Lent};
 use crate::engine_strip::Counted;
+use crate::navigation_source::Source;
 use crate::pages::Group;
 use crate::procedure_loading::Loading;
 use crate::softkeys::levels::{Look, Row, Softkey};
@@ -98,7 +99,10 @@ impl MultiFunctionUnit {
             return;
         }
         self.close_questions();
-        self.key.open_procedures(&counted.plan);
+        self.key.open_procedures(
+            &counted.plan,
+            counted.instruments.source() == Source::Satellites,
+        );
     }
 
     /// Closes what the page asks or offers, for a window that comes over it.

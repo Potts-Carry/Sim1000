@@ -13,6 +13,7 @@ use crate::deck::Given;
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_plan::{FlightPlan, Variation};
 use crate::minimum_altitude::{Minimum, MinimumOf};
+use crate::navigation_source::Source;
 use crate::procedure_loading::{Loading, LoadingPage};
 use crate::setup::{North, Storage};
 use crate::submenu::Recent;
@@ -40,6 +41,8 @@ pub(crate) struct Around<'a> {
     pub(crate) storage: &'a mut Storage,
     /// The airports that the crew wants among the nearest.
     pub(crate) airports: AirportCriteria,
+    /// Whether satellites (GPS) are the active navigation source.
+    pub(crate) by_satellites: bool,
 }
 
 impl Counted {
@@ -59,6 +62,7 @@ impl<'a> Around<'a> {
     pub(crate) fn of(given: Given<'a>, counted: &'a mut Counted) -> Self {
         let ground = counted.plan.whereabouts(given.now, given.readings);
         let ground = ground.either();
+        let by_satellites = counted.instruments.source() == Source::Satellites;
         Self {
             points: &mut counted.points,
             plan: &mut counted.plan,
@@ -71,6 +75,7 @@ impl<'a> Around<'a> {
             minimum_of: &mut counted.instruments.minimum_of,
             storage: &mut counted.setup.storage,
             airports: counted.setup.near_airports.criteria(),
+            by_satellites,
         }
     }
 

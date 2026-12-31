@@ -7,6 +7,7 @@ use crate::around::Around;
 use crate::bearings::dme;
 use crate::deck::Given;
 use crate::engine_strip::Counted;
+use crate::navigation_source::Source;
 use crate::plan_work::Stops;
 use crate::transponder;
 use crate::user_page::here;
@@ -154,7 +155,10 @@ impl FlightUnit {
         self.close_windows();
         if opens {
             self.transponder.release_knob();
-            self.key.open_procedures(&counted.plan);
+            self.key.open_procedures(
+                &counted.plan,
+                counted.instruments.source() == Source::Satellites,
+            );
         }
     }
 

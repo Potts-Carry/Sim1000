@@ -70,6 +70,7 @@ impl Crew {
             minimum_of: &mut MinimumOf::default(),
             storage: &mut Storage::default(),
             airports: NearAirports::default().criteria(),
+            by_satellites: true,
         })
     }
 

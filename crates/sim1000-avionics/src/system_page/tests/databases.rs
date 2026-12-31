@@ -146,3 +146,61 @@ fn the_box_goes_with_the_cursor_through_all_databases() {
     assert_eq!(aircraft.cursor(), Some(Cursor::Database(14)));
     assert_eq!(aircraft.page().databases_of, [2, 15]);
 }
+
+/// Multiple sub-packs of the same `Holds` kind collapse into a single row with the strictest
+/// validity window (latest effective date, earliest expiry date, out-of-date if any sub-pack is
+/// out) so all seven `Holds` kinds stay visible without truncation.
+///
+/// [2: SYS-455] [2: DBM-011]
+#[test]
+fn multiple_editions_of_same_kind_aggregate_to_strictest_window() {
+    let mut aircraft = Aircraft::new();
+    let later_eff = Edition {
+        coverage: "Procedures, US",
+        effective: "26-DEC-24",
+        effective_utc_s: Some(BEGINS_S + 2 * DAY_S),
+        ..NAVIGATION
+    };
+    let earlier_exp = Edition {
+        coverage: "Airspace Areas",
+        expires: "20-DEC-24",
+        expires_utc_s: Some(BEGINS_S + 10 * DAY_S),
+        ..NAVIGATION
+    };
+    let sub_a = Edition {
+        coverage: "Navaids",
+        ..NAVIGATION
+    };
+    let sub_b = Edition {
+        coverage: "Airspace",
+        ..NAVIGATION
+    };
+    aircraft.aboard.0 = [
+        NAVIGATION,
+        sub_a,
+        later_eff,
+        sub_b,
+        NAVIGATION.holding(Holds::Obstacles),
+        NAVIGATION.holding(Holds::Directory),
+        NAVIGATION.holding(Holds::Taxiways),
+        NAVIGATION.holding(Holds::TerminalCharts),
+        NAVIGATION.holding(Holds::Terrain),
+        NAVIGATION.holding(Holds::Charts),
+        // Arrives after all seven slots are full; must still merge into Navigation.
+        earlier_exp,
+    ]
+    .to_vec();
+    aircraft.utc_s = Some((BEGINS_S + 11 * DAY_S) as f64);
+    aircraft.step(&[]);
+    assert_eq!(aircraft.page().databases_of, [0, 35]);
+    assert_eq!(
+        said(&aircraft)[..5],
+        [
+            "Navigation - INTERNAL",
+            "Region K1",
+            "Cycle 2410",
+            "Effective 26-DEC-24",
+            "Expires 20-DEC-24*",
+        ]
+    );
+}
