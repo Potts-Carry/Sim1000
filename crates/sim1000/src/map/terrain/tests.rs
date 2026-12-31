@@ -212,3 +212,38 @@ fn terrain_svs_page_renders_dem_relief_and_no_data_notice() {
     let frame_empty = face.frame(mfd_empty, &layers_empty).unwrap();
     assert_ne!(frame_ok, frame_empty);
 }
+
+#[test]
+fn host_maps_skips_coarse_topo_grid_while_keeping_relative_and_terrain_page() {
+    use sim1000_avionics::terrain::{TerrainBadge, TerrainGrid, TerrainOverlayMode};
+
+    let mut grid = TerrainGrid::EMPTY;
+    grid.has_data = true;
+    let map_with = |overlay, is_terrain| sim1000_avionics::map::Map {
+        terrain: Some(TerrainBadge {
+            overlay,
+            alert: None,
+            is_silenced: false,
+            is_inhibited: false,
+            uncharted: false,
+            testing: false,
+            on_ground: false,
+            ground_ft: None,
+            clearance_ft: None,
+            has_data: true,
+        }),
+        is_terrain,
+        ..sim1000_avionics::map::Map::default()
+    };
+    let topo_nav = map_with(TerrainOverlayMode::Topo, false);
+    let rel_nav = map_with(TerrainOverlayMode::Relative, false);
+    let topo_page = map_with(TerrainOverlayMode::Topo, true);
+    let off_nav = map_with(TerrainOverlayMode::Off, false);
+
+    assert!(super::should_draw_grid(&topo_nav, &grid, false));
+    assert!(!super::should_draw_grid(&topo_nav, &grid, true));
+    assert!(super::should_draw_grid(&rel_nav, &grid, true));
+    assert!(super::should_draw_grid(&topo_page, &grid, true));
+    assert!(!super::should_draw_grid(&off_nav, &grid, false));
+    assert!(!super::should_draw_grid(&off_nav, &grid, true));
+}

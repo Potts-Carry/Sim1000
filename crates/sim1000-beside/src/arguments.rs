@@ -43,6 +43,7 @@ sim1000 [--xplane 127.0.0.1:49000 | --demo] [--cockpit 127.0.0.1:48100]
                   them, if it needs one
   --instants      for measuring: the log says when a key was heard and when its picture was sent
   --metric        shows altitude and vertical speed in meters and meters per second
+  --no-maps       disables open map tiles and terrain ground downloads (maps remain black)
   --silent        makes no sound. Without it the chimes, the tones and the voice of the deck are heard
   --engine-hours  keeps how long the engine has been in service, as whole seconds, in this file. Without it
                   the engine is new at every start
@@ -102,6 +103,8 @@ pub struct Arguments {
     pub instants: bool,
     /// Whether altitude and vertical speed use metric units.
     pub metric: bool,
+    /// Whether open map tiles and terrain ground fetching are disabled.
+    pub no_maps: bool,
     /// Whether nothing is to be heard.
     pub silent: bool,
     /// The file with the time that the engine has been in service.
@@ -146,6 +149,7 @@ impl Default for Arguments {
             panels: None,
             instants: false,
             metric: false,
+            no_maps: false,
             silent: false,
             engine_hours: None,
             user_waypoints: None,
@@ -207,6 +211,7 @@ fn switch(arguments: &mut Arguments, option: &str) -> bool {
         "--instants" => &mut arguments.instants,
         "--silent" => &mut arguments.silent,
         "--metric" => &mut arguments.metric,
+        "--no-maps" => &mut arguments.no_maps,
         "--panels" => {
             arguments.panels.get_or_insert_default();
             return true;

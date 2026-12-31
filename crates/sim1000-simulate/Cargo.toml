@@ -16,14 +16,18 @@ avionics-systems = { workspace = true }
 avionics-weather = { workspace = true }
 cockpit-link = { workspace = true }
 sim-avionics-bay = { workspace = true }
-sim-avionics-panel = { workspace = true }
+sim-avionics-panel = { workspace = true, features = ["maps"] }
 sim-core = { workspace = true }
+sim-geo = { workspace = true }
+sim-glass-maps = { workspace = true }
 sim-glass-screen = { workspace = true }
+sim-glass-view = { workspace = true }
 sim-render = { workspace = true }
 sim1000 = { path = "../sim1000" }
 sim1000-avionics = { path = "../sim1000-avionics" }
 sim1000-cockpit = { path = "../sim1000-cockpit" }
 tracing = "0.1.44"
+web-time = "1"
 wgpu = "30.0.1"
 
 [dev-dependencies]
@@ -33,7 +37,6 @@ serde_json = "1"
 sim-aircraft-systems = { workspace = true }
 sim-atmosphere = { workspace = true }
 sim-cockpit-3d = { workspace = true }
-sim-geo = { workspace = true }
 sim-gnss = { workspace = true }
 sim-navaids = { workspace = true }
 sim-pack = { workspace = true }

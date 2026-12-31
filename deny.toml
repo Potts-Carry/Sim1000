@@ -42,7 +42,14 @@ exceptions = [
     { crate = "indicate-instrument-volumes", allow = ["LicenseRef-none"] },
     { crate = "indicate-intent", allow = ["LicenseRef-none"] },
     { crate = "indicate-interaction", allow = ["LicenseRef-none"] },
+    # Mozilla root CA bundle pulled in by reqwest/hyper-rustls for map tile HTTPS.
+    { crate = "webpki-roots", allow = ["CDLA-Permissive-2.0"] },
     { crate = "indicate-sha256", allow = ["LicenseRef-none"] },
+    # Four Navigate crates pulled in by sim-navdata omit `license` in their manifests.
+    { crate = "navigate-astrodynamics", allow = ["LicenseRef-none"] },
+    { crate = "navigate-contract", allow = ["LicenseRef-none"] },
+    { crate = "navigate-data", allow = ["LicenseRef-none"] },
+    { crate = "navigate-geodesy", allow = ["LicenseRef-none"] },
 ]
 
 [[licenses.clarify]]
@@ -135,14 +142,38 @@ crate = "indicate-sha256"
 expression = "LicenseRef-none"
 license-files = []
 
+[[licenses.clarify]]
+crate = "navigate-astrodynamics"
+expression = "LicenseRef-none"
+license-files = []
+
+[[licenses.clarify]]
+crate = "navigate-contract"
+expression = "LicenseRef-none"
+license-files = []
+
+[[licenses.clarify]]
+crate = "navigate-data"
+expression = "LicenseRef-none"
+license-files = []
+
+[[licenses.clarify]]
+crate = "navigate-geodesy"
+expression = "LicenseRef-none"
+license-files = []
+
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
 # One by one, by the whole address and never by owner; Cargo.toml and Cargo.lock hold the revision.
 allow-git = [
     "https://github.com/luofang34/avionics-core", # the shared core
+    "https://github.com/luofang34/maplibre-rs-experimental", # map tile renderer used by sim-maplibre
+    "https://github.com/SokolySystems/Airmass", # weather core used by world
     "https://github.com/SokolySystems/Indicate", # the scenes and letters that the core draws with
+    "https://github.com/SokolySystems/Navigate", # astrodynamics, geodesy and navdata used by sim-navdata/sim-orbital
     "https://github.com/SokolySystems/Simulate", # the simulator, whose renderer draws the displays and whose cockpit has a place for them
+    "https://github.com/SokolySystems/Surveillance", # traffic/surveillance types used by sim-maplibre
     "https://github.com/SokolySystems/Flightbag", # its airports
     "https://github.com/SokolySystems/mbd", # its machines
     "https://github.com/SokolySystems/world", # its air and its magnetic field

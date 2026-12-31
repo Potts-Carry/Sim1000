@@ -162,6 +162,7 @@ fn asked_by(says: &'static [u8], pulled: Option<u32>, last: u32) -> Option<Asked
         cabin,
         &mut FlightData::default(),
         Pace::new(PICTURE),
+        None,
     )
     .unwrap();
     asked.try_recv().ok()

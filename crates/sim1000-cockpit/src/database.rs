@@ -3,20 +3,24 @@
 //! The navigation database that a host gives its deck.
 
 use std::fmt;
+use std::io::ErrorKind;
 use std::ops::ControlFlow;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use avionics_base::navdata::{Edition, EmptyNavDb, NavDb};
 pub use avionics_navfiles::Folders;
 use avionics_navfiles::open_blocking;
-use avionics_navpacks::Airspaces;
+use avionics_navpacks::{Airspaces, Obstacles};
+use sha2::{Digest, Sha256};
 use tracing::{error, info, warn};
 
 /// The compiled airspace archive published beside the other navigation packs.
 const AIRSPACES: &str = "airspace.pmtiles";
 /// Optional auxiliary airspace areas (radar service areas, veils, identification zones).
 const AIRSPACE_AREAS: &str = "airspace_areas.json";
+/// The authority's Digital Obstacle File published beside the other navigation packs.
+const OBSTACLES: &str = "DOF.DAT";
 
 /// A navigation database. The default has nothing in it.
 pub struct Database(Box<dyn NavDb + Send + Sync>);
@@ -49,7 +53,9 @@ impl Database {
         let places = folders.places_blocking(utc_s);
         match open_blocking(&places, utc_s) {
             Ok(packs) => {
-                let packs = packs.with_airspaces(airspaces_blocking(&places));
+                let packs = packs
+                    .with_airspaces(airspaces_blocking(&places))
+                    .with_obstacles(obstacles_blocking(&places));
                 tell(&packs, utc_s);
                 Self::new(packs)
             }
@@ -125,6 +131,58 @@ fn airspaces_blocking(places: &[PathBuf]) -> Option<Airspaces> {
     }
     warn!(?places, "there are no airspaces");
     None
+}
+
+/// Opens the first readable `DOF.DAT` obstacle file in `places`, verifying an optional `.sha256` sidecar.
+fn obstacles_blocking(places: &[PathBuf]) -> Option<Obstacles> {
+    for folder in places {
+        let path = folder.join(OBSTACLES);
+        if !path.is_file() {
+            continue;
+        }
+        let bytes = match std::fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                warn!(path = %path.display(), %error, "the obstacle file cannot be read");
+                continue;
+            }
+        };
+        if !checksum_matches_blocking(&path, &bytes) {
+            warn!(path = %path.display(), "the obstacle file checksum does not match");
+            continue;
+        }
+        let obstacles = match Obstacles::read(&bytes) {
+            Ok(obstacles) => obstacles,
+            Err(error) => {
+                warn!(path = %path.display(), %error, "the obstacle file is not used");
+                continue;
+            }
+        };
+        info!(
+            folder = %folder.display(),
+            obstacles = obstacles.len(),
+            as_of = obstacles.as_of(),
+            "obstacles"
+        );
+        return Some(obstacles);
+    }
+    warn!(?places, "there are no obstacles");
+    None
+}
+
+/// Checks an optional `<path>.sha256` sidecar (`<hex>  <name>`). Returns `true` when absent or matching.
+fn checksum_matches_blocking(path: &Path, bytes: &[u8]) -> bool {
+    let mut beside = path.as_os_str().to_owned();
+    beside.push(".sha256");
+    let text = match std::fs::read_to_string(beside) {
+        Ok(text) => text,
+        Err(error) if error.kind() == ErrorKind::NotFound => return true,
+        Err(_) => return false,
+    };
+    let expected = text.split_whitespace().next().unwrap_or("");
+    let digest = Sha256::digest(bytes);
+    let actual: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+    !expected.is_empty() && expected.eq_ignore_ascii_case(&actual)
 }
 
 /// A folder that this program was told goes before one that every program on the computer is told.

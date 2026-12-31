@@ -229,3 +229,29 @@ fn standby_unit_is_opt_in_and_cloned_with_set() {
     assert!(set.standby().is_none());
     assert!(copy.standby().is_some());
 }
+
+#[test]
+fn grounded_db_converts_simulator_ground_metres_to_feet() {
+    use avionics_base::navdata::{Database, EmptyNavDb, NavDb};
+    use sim_avionics_bay::Ground;
+
+    let ground = Ground::new(|place| {
+        if (place.lat_rad.to_degrees() - 39.0).abs() < 0.01 {
+            Some(100.0)
+        } else {
+            None
+        }
+    });
+    let empty = EmptyNavDb;
+    let wrapped = crate::grounded_db::GroundedDb::new(&empty, Some(&ground));
+    assert!(wrapped.has(Database::Terrain));
+    let ft = wrapped
+        .terrain_ft(LatLon::new(39.0, -75.0))
+        .unwrap()
+        .unwrap();
+    assert!((ft - 328.083_989_501_312_3).abs() < 1e-6);
+    assert!(wrapped.terrain_ft(LatLon::new(10.0, 10.0)).is_err());
+
+    let bare = crate::grounded_db::GroundedDb::new(&empty, None);
+    assert!(!bare.has(Database::Terrain));
+}

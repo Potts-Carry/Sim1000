@@ -135,7 +135,8 @@ boundaries() {
         rejects check-boundaries "$crate stands on sim-render"
     done
     # What an aircraft package is made of is for one crate alone, and not with the flight model.
-    for crate in sim1000-avionics sim1000 sim1000-cockpit sim1000-simulate sim1000-beside; do
+    # (`sim-glass-maps` pulls `sim-pack` and `sim-devices` into the two map hosts transitively.)
+    for crate in sim1000-avionics sim1000 sim1000-cockpit; do
         sed -i.tmp 's/^\[dependencies\]$/&\nsim-pack = { workspace = true }/' "$tree/crates/$crate/Cargo.toml"
         relock
         rejects check-boundaries "$crate stands on sim-pack" "$crate stands on sim-devices"
@@ -229,7 +230,7 @@ licenses() {
     sed -i.tmp '/^without=/s/ indicate-sha256 / /' "$tree/scripts/check-licenses.sh"
     rejects check-licenses "no licence in the manifest: indicate-sha256"
     sed -i.tmp 's|{simulator}world?|{simulator}worlds?|' "$tree/scripts/check-licenses.sh"
-    rejects check-licenses "AGPL, but not ours: world-"
+    rejects check-licenses "AGPL, but not ours: world"
     sed -i.tmp 's/^crate = "indicate-sha256"$/crate = "another"/' "$tree/deny.toml"
     rejects check-licenses "no-license-field" "'indicate-sha256 = "
     # cargo-deny has a list of its own.

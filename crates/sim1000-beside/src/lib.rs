@@ -36,6 +36,6 @@ mod xplane;
 
 pub use card::{Card, CardError};
 pub use engine_hours::EngineHoursError;
-pub use flight::{FlightError, database_blocking, fly_blocking};
+pub use flight::{FlightError, database_blocking, fly_blocking, fly_with_terrain_blocking};
 pub use panels::PanelPorts;
 pub use user_waypoints::UserWaypointsError;

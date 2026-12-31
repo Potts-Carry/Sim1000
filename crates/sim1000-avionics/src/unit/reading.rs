@@ -86,6 +86,8 @@ impl FlightUnit {
             .valid()
             .zip(east.valid())
             .map(|(mag, var)| avionics_base::earth::wrap_360(mag.0 + var.0));
+        let gps = crate::unit::told(readings.position, UnitKind::SatelliteReceiver, 1, now);
+        let geo_alt_ft = gps.height_above_sea.valid().map(|alt| alt.0);
         shown.over_ground.svt = SvtView::from_inputs(SvtInputs {
             prefs: counted.setup.map.svt,
             has_pitch: shown.attitude.pitch.valid().is_some(),
@@ -98,6 +100,7 @@ impl FlightUnit {
             ground_speed_kt: shown.over_ground.speed.either().valid().map(|s| s.0),
             vertical_speed_fpm: shown.vertical_speed.valid().map(|v| v.0),
             alt_ft: shown.altitude.valid().map(|a| a.0),
+            geo_alt_ft,
             is_reversion: shown.engine.is_some(),
             active_leg_magenta: course.source == Source::Satellites,
             has_active_course: course.deviation.is_some(),

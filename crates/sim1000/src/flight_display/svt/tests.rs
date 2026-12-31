@@ -36,6 +36,7 @@ fn active_svt(is_reversion: bool, active_leg_magenta: bool) -> SvtView {
         pathway_target_alt_ft: Some(5_000.0),
         cross_track_nm: Some(0.0),
         alt_ft: Some(4_900.0),
+        geo_alt_ft: None,
         airport_cue: Some(AirportCue {
             ident: *b"KILG",
             bearing_deg: 8.0,
@@ -200,6 +201,63 @@ fn conformal_view_emits_and_gates_on_required_inputs() {
     let mut bad_hdg = base;
     bad_hdg.over_ground.svt.heading_true_deg = Some(f64::NAN);
     assert!(ground(&bad_hdg).is_none());
+
+    // Geometric GPS MSL altitude overrides barometric altitude for conformal camera height.
+    let mut with_geo = base;
+    with_geo.over_ground.svt.geo_alt_ft = Some(5_150.0);
+    match ground(&with_geo).expect("geo altitude view").content {
+        MapContent::Conformal(c) => {
+            assert!((c.height_msl_m - 5_150.0 * METRES_PER_FOOT).abs() < 1e-6);
+        }
+        other => panic!("expected Conformal view, got {other:?}"),
+    }
+
+    // Non-finite geometric altitude falls back cleanly to barometric altitude.
+    let mut nan_geo = base;
+    nan_geo.over_ground.svt.geo_alt_ft = Some(f64::NAN);
+    match ground(&nan_geo)
+        .expect("baro fallback view when geo_alt_ft is NaN")
+        .content
+    {
+        MapContent::Conformal(c) => {
+            assert!((c.height_msl_m - 4_900.0 * METRES_PER_FOOT).abs() < 1e-6);
+        }
+        other => panic!("expected Conformal view, got {other:?}"),
+    }
+}
+
+#[test]
+fn conformal_svt_uses_isotropic_scale_and_wider_angle_window() {
+    assert!((f64::from(CONFORMAL_PX_PER_DEG) - f64::from(attitude::EYE).to_radians()).abs() < 1e-5);
+    let mut display = level_display();
+    let mut svt = active_svt(false, true);
+    svt.airport_cue = Some(AirportCue {
+        ident: *b"KOFF",
+        bearing_deg: 308.0,
+        distance_nm: 6.5,
+        elevation_ft: 100.0,
+    });
+    svt.prefs.pathways = false;
+    svt.prefs.heading_labels = false;
+    display.over_ground.svt = svt;
+
+    let mut stylized = FlightFace::new().unwrap();
+    let stylized_frame = stylized.frame(&display, &Layers::NONE).unwrap();
+    let mut conformal = FlightFace::new().unwrap();
+    conformal.set_host_terrain(true);
+    let conformal_frame = conformal.frame(&display, &Layers::NONE).unwrap();
+
+    let has_koff = |frame: &sim_glass::UnitFrame| {
+        frame.sheets.iter().any(|sheet| {
+            sheet.scenes.iter().any(|slot| {
+                crate::seen::scene(&slot.scene).into_iter().any(
+                    |item| matches!(&item.shape, crate::seen::Shape::Text(t, ..) if t == "KOFF"),
+                )
+            })
+        })
+    };
+    assert!(!has_koff(&stylized_frame));
+    assert!(has_koff(&conformal_frame));
 }
 
 #[test]

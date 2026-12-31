@@ -44,6 +44,12 @@ fn metric_is_enabled_only_when_asked_for() {
 }
 
 #[test]
+fn no_maps_is_enabled_only_when_asked_for() {
+    assert!(!read("--window").unwrap().no_maps);
+    assert!(read("--no-maps --window").unwrap().no_maps);
+}
+
+#[test]
 fn it_sounds_unless_it_is_told_not_to() {
     assert!(!read("--window").unwrap().silent);
     assert!(read("--silent --window").unwrap().silent);

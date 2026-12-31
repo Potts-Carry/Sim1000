@@ -16,6 +16,9 @@ use sim1000_cockpit::Frames;
 
 use crate::Set;
 
+mod maps;
+use maps::PanelMapsState;
+
 /// What the model of the cockpit calls the display in front of the pilot.
 pub(crate) const FLIGHT: &str = "flight_display";
 /// What it calls the one in the middle.
@@ -25,6 +28,7 @@ pub(crate) const MULTI_FUNCTION: &str = "multi_function_display";
 pub struct Panel {
     flight: Screen,
     multi_function: Screen,
+    maps: PanelMapsState,
     /// The aircraft flown has a set. Without one the screens are dark.
     is_aboard: bool,
 }
@@ -53,6 +57,7 @@ impl Panel {
         Ok(Self {
             flight: Screen::new(Display::Flight, FLIGHT)?,
             multi_function: Screen::new(Display::MultiFunction, MULTI_FUNCTION)?,
+            maps: PanelMapsState::new(),
             is_aboard: false,
         })
     }
@@ -83,10 +88,23 @@ impl Panel {
     /// every one without a set.
     fn show(&mut self, gpu: Gpu<'_>, set: Option<&Set>, places: &[ScreenPlace]) {
         self.is_aboard = set.is_some();
-        for (display, offer) in self.offers(set) {
-            // No page has a map yet.
-            display.show(gpu, places, offer, &[]);
-        }
+        let host_maps = self.maps.is_ready();
+        let svt_origin = set.and_then(|s| s.deck().flight_display()).and_then(|run| {
+            let svt = &run.unit.shown().over_ground.svt;
+            svt.lat_deg.zip(svt.lon_deg)
+        });
+        let host_terrain = self.maps.svt_ground_ready();
+        self.flight.frames.set_host_maps(host_maps);
+        self.flight.frames.set_host_terrain(host_terrain);
+        self.multi_function.frames.set_host_maps(host_maps);
+        self.multi_function.frames.set_host_terrain(false);
+        let [(_, left_offer), (_, right_offer)] = self.offers(set);
+        let offered = [(FLIGHT, &left_offer), (MULTI_FUNCTION, &right_offer)];
+        let pictures = self.maps.draw_offers(places, &offered, svt_origin);
+        self.flight.display.show(gpu, places, left_offer, &pictures);
+        self.multi_function
+            .display
+            .show(gpu, places, right_offer, &pictures);
     }
 }
 
@@ -96,9 +114,14 @@ impl AvionicsPanel for Panel {
     }
 
     fn draw(&mut self, avionics: &dyn InstalledAvionics, frame: &PanelFrame<'_>) {
+        self.maps.prepare(frame);
         let set: Option<&Set> = (avionics as &dyn Any).downcast_ref();
         let gpu = (frame.device, frame.queue);
         self.show(gpu, set, &frame.cockpit_screens());
+    }
+
+    fn drop_maps(&mut self) {
+        self.maps.drop_maps();
     }
 
     fn quads(&self) -> Vec<OverlayQuad<'_>> {

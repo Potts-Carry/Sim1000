@@ -159,6 +159,8 @@ pub struct SvtInputs {
     pub vertical_speed_fpm: Option<f64>,
     /// Ownship altitude in feet, if available.
     pub alt_ft: Option<f64>,
+    /// Valid GPS geometric MSL altitude in feet, if available (preferred for conformal terrain).
+    pub geo_alt_ft: Option<f64>,
     /// Whether the flight display is in reversionary mode (`SVT-003`).
     pub is_reversion: bool,
     /// Whether the active course comes from GPS (magenta) rather than a localizer (green).
@@ -206,6 +208,8 @@ pub struct SvtView {
     pub cross_track_nm: Option<f64>,
     /// Ownship altitude in feet.
     pub alt_ft: Option<f64>,
+    /// Valid GPS geometric MSL altitude in feet, if available (preferred for conformal terrain).
+    pub geo_alt_ft: Option<f64>,
     /// Optional nearest airport sign cue.
     pub airport_cue: Option<AirportCue>,
 }
@@ -248,6 +252,7 @@ impl SvtView {
             pathway_target_alt_ft: input.pathway_target_alt_ft,
             cross_track_nm: input.cross_track_nm,
             alt_ft: input.alt_ft,
+            geo_alt_ft: input.geo_alt_ft,
             airport_cue: input.airport_cue,
         }
     }

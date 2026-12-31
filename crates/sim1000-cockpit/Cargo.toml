@@ -17,6 +17,7 @@ avionics-variation = { workspace = true }
 avionics-weather = { workspace = true }
 cockpit-link = { workspace = true }
 cockpit-screen = { workspace = true }
+sha2 = "0.11"
 sim-glass = { workspace = true }
 sim-glass-screen = { workspace = true }
 sim1000 = { path = "../sim1000" }

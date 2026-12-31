@@ -199,9 +199,77 @@ fn conformal_fields_propagate_from_inputs() {
         lat_deg: Some(39.0),
         lon_deg: Some(-75.5),
         heading_true_deg: Some(345.0),
+        geo_alt_ft: Some(5_120.0),
         ..SvtInputs::default()
     });
     assert_eq!(view.lat_deg, Some(39.0));
     assert_eq!(view.lon_deg, Some(-75.5));
     assert_eq!(view.heading_true_deg, Some(345.0));
+    assert_eq!(view.geo_alt_ft, Some(5_120.0));
+}
+
+#[test]
+fn heading_true_deg_applies_east_and_west_variation_through_deck() {
+    use avionics_base::navdata::EmptyNavDb;
+    use avionics_base::readings::{
+        Bearing, Feet, Heading, Message, Position, Range, Reading, Readings, UnitKind, Variation,
+    };
+    use avionics_base::step::{Events, HandedOver};
+    use avionics_base::time::{STEP, Time};
+
+    let check = |mag_deg: f64, east_var_deg: f64, want_true: f64, want_geo_ft: f64| {
+        let mut deck = crate::deck::Deck::default();
+        let now = Time::START.after(STEP);
+        let brg_r = Range::<Bearing>::new(0.0, 360.0).unwrap();
+        let var_r = Range::<avionics_base::readings::Degrees>::new(-180.0, 180.0).unwrap();
+        let lat_r = Range::new(-90.0, 90.0).unwrap();
+        let lon_r = Range::new(-180.0, 180.0).unwrap();
+        let alt_r = Range::<Feet>::new(-2_000.0, 60_000.0).unwrap();
+        let heading = [Message::measured(
+            now,
+            UnitKind::Attitude,
+            1,
+            Heading {
+                magnetic: Reading::measured(mag_deg, brg_r),
+                ..Heading::default()
+            },
+        )];
+        let position = [Message::measured(
+            now,
+            UnitKind::SatelliteReceiver,
+            1,
+            Position {
+                latitude: Reading::measured(39.0, lat_r),
+                longitude: Reading::measured(-75.0, lon_r),
+                height_above_sea: Reading::measured(want_geo_ft, alt_r),
+                ..Position::default()
+            },
+        )];
+        let variation = Message::measured(
+            now,
+            UnitKind::SatelliteReceiver,
+            1,
+            Variation {
+                east: Reading::measured(east_var_deg, var_r),
+            },
+        );
+        let readings = Readings {
+            heading: &heading,
+            position: &position,
+            variation: Some(variation),
+            ..Readings::NONE
+        };
+        let handed = HandedOver::new(Events::new().last(), &readings);
+        deck.step(now, handed, &[], &EmptyNavDb).unwrap();
+        let svt = deck.flight_display().unwrap().unit.shown().over_ground.svt;
+        let got = svt.heading_true_deg.expect("true heading");
+        assert!(
+            (got - want_true).abs() < 1e-6,
+            "got {got}, want {want_true}"
+        );
+        assert_eq!(svt.geo_alt_ft, Some(want_geo_ft));
+    };
+
+    check(355.0, 12.0, 7.0, 4_321.0);
+    check(5.0, -12.0, 353.0, 2_500.0);
 }

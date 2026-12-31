@@ -51,14 +51,34 @@ pub(super) fn draw_rings(canvas: &mut Canvas<'_>, field: &Field) {
     }
 }
 
+/// Whether `draw_grid` should paint resident terrain elevation cells for `map`.
+///
+/// Suppresses the coarse 2D `Topo` grid when smooth host MapLibre topography is already rendered
+/// underneath; always keeps `Relative` clearance cells and the dedicated `Terrain-SVS` page.
+pub(super) fn should_draw_grid(map: &Map, grid: &TerrainGrid, host_maps: bool) -> bool {
+    let Some(badge) = map.terrain else {
+        return false;
+    };
+    if !grid.has_data || badge.overlay == TerrainOverlayMode::Off {
+        return false;
+    }
+    !(host_maps && !map.is_terrain && badge.overlay == TerrainOverlayMode::Topo)
+}
+
 /// Draws resident relative (`TER-014`/`TER-015`) or topographic terrain elevation cells.
-pub(super) fn draw_grid(canvas: &mut Canvas<'_>, view: &View, map: &Map, grid: &TerrainGrid) {
+pub(super) fn draw_grid(
+    canvas: &mut Canvas<'_>,
+    view: &View,
+    map: &Map,
+    grid: &TerrainGrid,
+    host_maps: bool,
+) {
+    if !should_draw_grid(map, grid, host_maps) {
+        return;
+    }
     let Some(badge) = map.terrain else {
         return;
     };
-    if !grid.has_data || badge.overlay == TerrainOverlayMode::Off {
-        return;
-    }
     let own_alt_ft = badge
         .ground_ft
         .zip(badge.clearance_ft)

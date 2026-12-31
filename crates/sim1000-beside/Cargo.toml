@@ -28,6 +28,7 @@ pollster = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sim-glass = { workspace = true }
+sim-glass-maps = { workspace = true }
 sim-glass-screen = { workspace = true }
 sim-glass-view = { workspace = true }
 sim-render = { workspace = true }

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The autopilot servos of X-Plane through [`Aircraft`].
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use avionics_afcs::demand::{Commands, ServoDemand, TrimDemand};
@@ -201,7 +202,17 @@ fn xplane_autopilot_lets_go_on_pause_and_drop() {
     }
     stand_in.take().unwrap();
     assert_eq!(stand_in.get(AP_OVERRIDE), 1.0);
-    drop(aircraft);
+    let dropped = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            drop(aircraft);
+            dropped.store(true, Ordering::Release);
+        });
+        while !dropped.load(Ordering::Acquire) {
+            stand_in.take().unwrap();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    });
     stand_in.take().unwrap();
     assert_eq!(stand_in.get(AP_OVERRIDE), 0.0);
 }

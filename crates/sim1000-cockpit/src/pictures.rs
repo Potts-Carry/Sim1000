@@ -49,6 +49,17 @@ impl Frames {
         })
     }
 
+    /// Tells the flight display face whether the host renders conformal 3D terrain behind SVT.
+    pub fn set_host_terrain(&mut self, ready: bool) {
+        self.flight.set_host_terrain(ready);
+    }
+
+    /// Tells both faces whether the host renders smooth topographic map tiles underneath maps.
+    pub fn set_host_maps(&mut self, ready: bool) {
+        self.flight.set_host_maps(ready);
+        self.pages.set_host_maps(ready);
+    }
+
     /// What the display has to show, with these `layers` on its map; none without power, and none without a frame, of which the log is told
     /// once.
     pub fn offer(&mut self, screen: Option<Screen<'_>>, layers: &Layers) -> Option<Offer> {
@@ -110,6 +121,16 @@ impl<E: Error + 'static> Pictures<E> {
             frames: Frames::new(which)?,
             screen: WaitingScreen::new(),
         })
+    }
+
+    /// Tells the flight display face whether the host renders conformal 3D terrain behind SVT.
+    pub fn set_host_terrain(&mut self, ready: bool) {
+        self.frames.set_host_terrain(ready);
+    }
+
+    /// Tells both faces whether the host renders smooth topographic map tiles underneath maps.
+    pub fn set_host_maps(&mut self, ready: bool) {
+        self.frames.set_host_maps(ready);
     }
 
     /// Shows what the display has to show, `size` pixels large, and has `camera` draw it if it is new.

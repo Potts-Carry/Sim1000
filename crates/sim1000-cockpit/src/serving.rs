@@ -205,6 +205,18 @@ impl<O: Observation, C: Camera> Serving<O, C> {
         self.instants.take()
     }
 
+    /// Tells the flight display whether the host renders conformal 3D terrain behind SVT.
+    pub fn set_host_terrain(&mut self, ready: bool) {
+        self.left.set_host_terrain(ready);
+        self.right.set_host_terrain(ready);
+    }
+
+    /// Tells both displays whether the host renders smooth topographic map tiles underneath maps.
+    pub fn set_host_maps(&mut self, ready: bool) {
+        self.left.set_host_maps(ready);
+        self.right.set_host_maps(ready);
+    }
+
     /// Shows what the displays have to show after the last step. This is to be called at least twice a
     /// second. `now` is any clock that goes on while the flight stands still.
     pub fn show(&mut self, now: Duration) {
