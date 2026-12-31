@@ -46,3 +46,19 @@ fn the_window_is_as_in_the_figure() {
     }
     assert_eq!(boxes.len(), measured.len());
 }
+
+#[test]
+fn the_map_box_draws_the_embedded_mini_map() {
+    let [_, seen] = both(window());
+    let map_box = BOXES[2].1;
+    let badge = texts(&seen, CYAN);
+    let ten_nm = badge.iter().find(|(word, _)| word == "10NM");
+    let (_, at) = ten_nm.expect("expected 10NM mini-map range badge");
+    assert!(map_box.contains(pt(at[0], at[1])), "{at:?} in {map_box:?}");
+    let ident_plates = texts(&seen, WHITE);
+    let plate = ident_plates.iter().find(|(word, at)| {
+        word.as_str() == window().found.unwrap().waypoint.ident.as_str()
+            && map_box.contains(pt(at[0], at[1]))
+    });
+    assert!(plate.is_some(), "expected waypoint pin ident in Map box");
+}

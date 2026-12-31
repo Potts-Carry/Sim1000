@@ -14,6 +14,7 @@ mod aircraft;
 mod airspaces;
 mod extensions;
 mod frame;
+pub(crate) mod hold;
 mod line;
 mod marks;
 pub(crate) mod mini;
