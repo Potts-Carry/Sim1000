@@ -9,10 +9,21 @@ use sim_glass_maps::{Corner, CreditPlace};
 
 /// Default disk limit for cached public open map tiles (512 MiB).
 pub(super) const TILE_CACHE_LIMIT_BYTES: u64 = 512 * 1024 * 1024;
-/// Bottom softkey bar clearance on full-screen synthetic vision views, logical pixels.
-const SVT_BOTTOM_CLEAR_PX: f32 = 34.0;
+/// Upper-right sky rectangle for full-screen synthetic vision credit placement, logical pixels.
+/// Below `facility`/`flight_id` (`y <= 80.5`) and sized for the wrapped two-line credit plate
+/// (`~154x38 px`) right-aligned above the vertical speed scale (`y >= 132.5`).
+const SVT_CREDIT_RECT: Rect = Rect::new(820.0, 84.0, 200.0, 56.0);
 /// Environment variable overriding the default open tile cache folder.
 const CACHE_ENV: &str = "SIMULATE_TILE_CACHE_DIR";
+
+/// Intersects `preferred` with `bounds`, returning an empty rectangle if disjoint.
+pub(super) fn clamp_to_rect(preferred: Rect, bounds: Rect) -> Rect {
+    let x = preferred.x.max(bounds.x);
+    let y = preferred.y.max(bounds.y);
+    let right = preferred.right().min(bounds.right());
+    let bottom = preferred.bottom().min(bounds.bottom());
+    Rect::new(x, y, (right - x).max(0.0), (bottom - y).max(0.0))
+}
 
 /// Resolves the open tile cache directory: `$SIMULATE_TILE_CACHE_DIR`, then OS cache directory.
 #[must_use]
@@ -54,13 +65,8 @@ pub(super) fn credit_places(frame: &UnitFrame) -> Vec<CreditPlace<'_>> {
                 "pages" => (view.rect, Corner::LowerLeft),
                 "flight" => (view.rect, Corner::LowerRight),
                 "svt" => (
-                    Rect::new(
-                        view.rect.x,
-                        view.rect.y,
-                        view.rect.w,
-                        (view.rect.h - SVT_BOTTOM_CLEAR_PX).max(0.0),
-                    ),
-                    Corner::LowerLeft,
+                    clamp_to_rect(SVT_CREDIT_RECT, view.rect),
+                    Corner::UpperRight,
                 ),
                 _ => (view.rect, Corner::LowerLeft),
             };
