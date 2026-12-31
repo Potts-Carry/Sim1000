@@ -269,6 +269,19 @@ fn check_editions_and_aux_page(db: &Database) {
             }
         }
     }
+    let heads: Vec<&str> = in_cycle
+        .iter()
+        .filter_map(|l| match l {
+            DatabaseLine::Head(name) => Some(*name),
+            DatabaseLine::Says(..) => None,
+        })
+        .collect();
+    assert_eq!(
+        heads,
+        vec!["Navigation - INTERNAL", "Obstacle - INTERNAL"],
+        "expected aggregated Navigation + Obstacle headers"
+    );
+    assert_eq!(in_cycle.len(), 10, "expected 2 aggregated 5-line entries");
     assert!(in_cycle.iter().any(|l| matches!(
         l,
         DatabaseLine::Says("Cycle", s) if s.words.as_deref() == Some("2613") && !s.is_out
@@ -348,6 +361,20 @@ fn real_airac_2613_navdata_and_procedures() {
         return;
     };
     let db = open_airac(dir);
+    let mut is_2613 = false;
+    db.get()
+        .editions(&mut |ed| {
+            if ed.holds == Holds::Navigation && ed.cycle == "2613" {
+                is_2613 = true;
+                return ControlFlow::Break(());
+            }
+            ControlFlow::Continue(())
+        })
+        .unwrap();
+    if !is_2613 {
+        info!("skipping AIRAC 2613 test: installed cycle is not 2613");
+        return;
+    }
     check_editions_and_aux_page(&db);
 
     for ident in ["KSFO", "KOAK", "KSJC", "KHAF", "KILG", "KDOV"] {
