@@ -89,7 +89,7 @@ pub(super) fn ground(shown: &FlightDisplay) -> Option<MapView> {
     let lat_deg = svt.lat_deg?;
     let lon_deg = svt.lon_deg?;
     let heading_true_deg = svt.heading_true_deg?;
-    let height_msl_m = svt.geo_alt_ft.or(svt.alt_ft)? * METRES_PER_FOOT;
+    let height_msl_m = svt.geo_alt_ft.filter(|v| v.is_finite()).or(svt.alt_ft)? * METRES_PER_FOOT;
     if ![
         pitch_deg,
         bank_deg,
@@ -295,7 +295,8 @@ pub(super) fn draw_overlays(
             } else {
                 MAX_SIGN_DEG_STYLIZED
             };
-            draw_airport_sign(canvas, cue, hdg, svt.alt_ft, pitch, (px_per_deg, max_deg));
+            let own_alt_ft = svt.geo_alt_ft.filter(|v| v.is_finite()).or(svt.alt_ft);
+            draw_airport_sign(canvas, cue, hdg, own_alt_ft, pitch, (px_per_deg, max_deg));
         }
         if svt.shows_flight_path_marker() {
             draw_flight_path_marker(canvas, svt, pitch, px_per_deg);

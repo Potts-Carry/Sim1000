@@ -89,20 +89,18 @@ impl Panel {
     fn show(&mut self, gpu: Gpu<'_>, set: Option<&Set>, places: &[ScreenPlace]) {
         self.is_aboard = set.is_some();
         let host_maps = self.maps.is_ready();
-        let host_terrain = set
-            .and_then(|s| s.deck().flight_display())
-            .and_then(|run| {
-                let svt = &run.unit.shown().over_ground.svt;
-                svt.lat_deg.zip(svt.lon_deg)
-            })
-            .is_some_and(|(lat, lon)| self.maps.shows_ground_from(lat, lon));
+        let svt_origin = set.and_then(|s| s.deck().flight_display()).and_then(|run| {
+            let svt = &run.unit.shown().over_ground.svt;
+            svt.lat_deg.zip(svt.lon_deg)
+        });
+        let host_terrain = self.maps.svt_ground_ready();
         self.flight.frames.set_host_maps(host_maps);
         self.flight.frames.set_host_terrain(host_terrain);
         self.multi_function.frames.set_host_maps(host_maps);
-        self.multi_function.frames.set_host_terrain(host_terrain);
+        self.multi_function.frames.set_host_terrain(false);
         let [(_, left_offer), (_, right_offer)] = self.offers(set);
         let offered = [(FLIGHT, &left_offer), (MULTI_FUNCTION, &right_offer)];
-        let pictures = self.maps.draw_offers(places, &offered);
+        let pictures = self.maps.draw_offers(places, &offered, svt_origin);
         self.flight.display.show(gpu, places, left_offer, &pictures);
         self.multi_function
             .display

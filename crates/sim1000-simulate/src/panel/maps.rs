@@ -13,6 +13,7 @@ use web_time::Instant;
 pub(super) struct PanelMapsState {
     maps: Option<GlassMaps>,
     failed: bool,
+    svt_ground_ready: bool,
     clock: Instant,
 }
 
@@ -28,6 +29,7 @@ impl PanelMapsState {
         Self {
             maps: None,
             failed: false,
+            svt_ground_ready: false,
             clock: Instant::now(),
         }
     }
@@ -36,6 +38,7 @@ impl PanelMapsState {
     pub(super) fn drop_maps(&mut self) {
         self.maps = None;
         self.failed = false;
+        self.svt_ground_ready = false;
     }
 
     /// Whether a host map engine is currently attached and ready.
@@ -43,11 +46,9 @@ impl PanelMapsState {
         self.maps.is_some()
     }
 
-    /// Whether the map engine currently shows terrain from `(lat_deg, lon_deg)`.
-    pub(super) fn shows_ground_from(&self, lat_deg: f64, lon_deg: f64) -> bool {
-        self.maps
-            .as_ref()
-            .is_some_and(|maps| maps.shows_ground_from(lat_deg, lon_deg))
+    /// Whether the most recent flight-display draw confirmed terrain from the SVT origin.
+    pub(super) const fn svt_ground_ready(&self) -> bool {
+        self.svt_ground_ready
     }
 
     /// Ensures [`GlassMaps`] is initialized when `frame` supplies a map runtime.
@@ -70,16 +71,21 @@ impl PanelMapsState {
         }
     }
 
-    /// Draws requested maps for `offers` and returns the resident map textures.
+    /// Draws requested maps for `offers`, updates PFD SVT terrain readiness immediately after the
+    /// flight display draws (before another display advances the map clock), and returns resident
+    /// map textures.
     pub(super) fn draw_offers(
         &mut self,
         places: &[ScreenPlace],
         offers: &[(&str, &Option<Offer>)],
+        svt_origin: Option<(f64, f64)>,
     ) -> Vec<MapPicture<'_>> {
         let Some(maps) = self.maps.as_mut() else {
+            self.svt_ground_ready = false;
             return Vec::new();
         };
         let now = self.clock.elapsed();
+        let mut svt_ready = false;
         for &(name, offer) in offers {
             let Some(offer) = offer else {
                 continue;
@@ -87,8 +93,15 @@ impl PanelMapsState {
             let scale = scale_for(places, name, offer.frame.size);
             if let Err(error) = maps.draw(now, &offer.frame, scale) {
                 warn!(screen = name, %error, "a map frame could not be drawn");
+                continue;
+            }
+            if name == super::FLIGHT
+                && let Some((lat, lon)) = svt_origin
+            {
+                svt_ready = maps.shows_ground_from(lat, lon);
             }
         }
+        self.svt_ground_ready = svt_ready;
         maps.pictures()
     }
 }
@@ -107,5 +120,26 @@ fn scale_for(places: &[ScreenPlace], name: &str, frame_size: [u32; 2]) -> f64 {
         scale
     } else {
         1.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn svt_ground_ready_resets_on_drop_and_without_maps() {
+        let mut state = PanelMapsState::new();
+        assert!(!state.svt_ground_ready());
+
+        state.svt_ground_ready = true;
+        assert!(state.svt_ground_ready());
+        state.drop_maps();
+        assert!(!state.svt_ground_ready());
+
+        state.svt_ground_ready = true;
+        let pictures = state.draw_offers(&[], &[], Some((40.0, -75.0)));
+        assert!(pictures.is_empty());
+        assert!(!state.svt_ground_ready());
     }
 }

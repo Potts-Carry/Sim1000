@@ -211,6 +211,19 @@ fn conformal_view_emits_and_gates_on_required_inputs() {
         }
         other => panic!("expected Conformal view, got {other:?}"),
     }
+
+    // Non-finite geometric altitude falls back cleanly to barometric altitude.
+    let mut nan_geo = base;
+    nan_geo.over_ground.svt.geo_alt_ft = Some(f64::NAN);
+    match ground(&nan_geo)
+        .expect("baro fallback view when geo_alt_ft is NaN")
+        .content
+    {
+        MapContent::Conformal(c) => {
+            assert!((c.height_msl_m - 4_900.0 * METRES_PER_FOOT).abs() < 1e-6);
+        }
+        other => panic!("expected Conformal view, got {other:?}"),
+    }
 }
 
 #[test]
