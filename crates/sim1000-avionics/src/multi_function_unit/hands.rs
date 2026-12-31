@@ -240,6 +240,19 @@ impl MultiFunctionUnit {
         }
         let navigation = counted.plan.navigation();
         let spot = self.plan.spot(navigation);
+        let leg = self.plan.leg(navigation);
+        let at = here(given.readings, given.now);
+        if self.shown.page == ACTIVE_PLAN
+            && let Some(hold) = chosen.and_then(|label| {
+                let around = Around::of(given, counted);
+                crate::hold_window::begin_menu_hold(label, leg, &around, at)
+            })
+        {
+            self.shown.menu = None;
+            self.key.open_hold(hold);
+            return;
+        }
+        let navigation = counted.plan.navigation();
         let option = |label| PlanOption::of(label, navigation, spot);
         if let Some(option) = chosen.and_then(option) {
             self.plan.ask(option);
@@ -404,6 +417,13 @@ impl MultiFunctionUnit {
                     || (self.setup.has_card() && TransferKind::of(label).is_some())
                     || self.offers_vertical(label, counted)
                     || self.offers_along(label, navigation)
+                    || (page == ACTIVE_PLAN
+                        && crate::hold_window::offers_menu_hold(
+                            label,
+                            &counted.plan,
+                            self.plan.leg(navigation),
+                            ground.0.is_some(),
+                        ))
                     || label == SETTINGS
                     || self.offers_to_measure(label)
                     || label == Detail::All.option()

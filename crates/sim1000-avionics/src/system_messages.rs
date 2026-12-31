@@ -71,6 +71,8 @@ pub enum About {
     Lost(Loss),
     /// The end of the flight is as near as the crew has set.
     Arrival,
+    /// The expect-further-clearance time of an active holding pattern has passed (`ANN-181`).
+    HoldExpired,
 }
 
 /// What keeps the crew from being led down.
@@ -109,7 +111,7 @@ pub enum Loss {
 impl About {
     /// Each of them, in the order of the window. The guide says that they have an order by weight, and not
     /// which. Basis: assumed, requirement ANN-344.
-    pub const ALL: [Self; 37] = [
+    pub const ALL: [Self; 38] = [
         Self::Magnetometer,
         Self::TooFarNorthOrSouth,
         Self::NoAirspeed,
@@ -147,6 +149,7 @@ impl About {
         Self::Approach(Lacks::Frequency),
         Self::Approach(Lacks::Source),
         Self::Arrival,
+        Self::HoldExpired,
     ];
 
     /// It is there until the power goes or a new flight begins, also when it was read and its cause is gone:

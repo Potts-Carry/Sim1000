@@ -129,6 +129,7 @@ fn a_procedure_has_its_name_above_and_its_legs_say_how_they_end() {
                     is_heading,
                     role,
                     along_nm: None,
+                    is_hold: false,
                 },
                 ..point
             }),

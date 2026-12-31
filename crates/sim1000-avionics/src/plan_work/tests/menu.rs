@@ -6,7 +6,7 @@ use super::*;
 
 impl Tried {
     fn open_menu(&mut self) {
-        self.work.open_menu(self.plan.navigation(), true).unwrap();
+        self.work.open_menu(&self.plan, true, false).unwrap();
     }
 
     fn chosen(&self) -> Option<&'static str> {
@@ -35,7 +35,7 @@ fn the_menu_offers_what_can_be_done_with_the_plan() {
     // What was being entered is gone.
     assert_eq!(
         (tried.window(), tried.chosen()),
-        (None, Some("Create ATK Offset Waypoint"))
+        (None, Some("Hold At Waypoint"))
     );
     let menu = tried.work.menu().unwrap();
     let options = menu.options();
@@ -44,6 +44,7 @@ fn the_menu_offers_what_can_be_done_with_the_plan() {
         .map(|option| option.label)
         .collect();
     let offered = [
+        "Hold At Waypoint",
         "Create ATK Offset Waypoint",
         "Delete Flight Plan",
         "Store Flight Plan",
@@ -52,7 +53,7 @@ fn the_menu_offers_what_can_be_done_with_the_plan() {
     assert_eq!(there, offered);
     assert_eq!(menu.options().count(), 18);
     // The knobs belong to it, and not to the list. Opened again it stays as it is.
-    tried.large(3);
+    tried.large(4);
     tried.open_menu();
     assert_eq!(
         (tried.chosen(), tried.at()),

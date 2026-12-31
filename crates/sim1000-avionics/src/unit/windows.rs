@@ -63,11 +63,7 @@ impl FlightUnit {
                 self.references.turn(clicks, counted);
                 self.alerts.turn(clicks, counted.utility.messages());
             }
-            Act::Enter => {
-                self.references.enter(counted);
-                let at = here(given.readings, given.now);
-                self.plan.enter(&mut Around::of(given, counted), at);
-            }
+            Act::Enter => self.enter_plan_or_hold(given, counted),
             // That it closes the one of the plan where it has nothing else to do there is assumed.
             Act::Clear => {
                 self.references.clear();
@@ -89,6 +85,23 @@ impl FlightUnit {
                 self.plan.close_menu();
             }
             _ => {}
+        }
+    }
+
+    /// Handles `ENT` for the flight plan window, opening `Hold at` when a hold menu item is chosen.
+    fn enter_plan_or_hold(&mut self, given: Given<'_>, counted: &mut Counted) {
+        self.references.enter(counted);
+        let at = here(given.readings, given.now);
+        let chosen = self.plan.menu().and_then(|menu| menu.chosen());
+        let leg = self.plan.leg(counted.plan.navigation());
+        let mut around = Around::of(given, counted);
+        if let Some(hold) =
+            chosen.and_then(|label| crate::hold_window::begin_menu_hold(label, leg, &around, at))
+        {
+            self.plan.close_menu();
+            self.key.open_hold(hold);
+        } else {
+            self.plan.enter(&mut around, at);
         }
     }
 

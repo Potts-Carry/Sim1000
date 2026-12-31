@@ -230,16 +230,20 @@ impl PlanWork {
     /// assumed too.
     pub(crate) fn open_menu(
         &mut self,
-        navigation: &Navigation,
+        plan: &FlightPlan,
         can_store: bool,
+        has_position: bool,
     ) -> Result<(), MenusError> {
         if self.has_cursor && self.menu.is_none() {
             self.drop_unconfirmed();
+            let navigation = plan.navigation();
             let spot = self.spot(navigation);
+            let leg = self.leg(navigation);
             let is_available = |label: &str| {
                 let option = PlanOption::of(label, navigation, spot);
                 option.is_some_and(|option| option.is_available(navigation, can_store))
                     || self.offers_along(label, navigation)
+                    || crate::hold_window::offers_menu_hold(label, plan, leg, has_position)
             };
             let menu = Menu::of(Group::FlightPlan.name(), ACTIVE_PLAN, is_available)?;
             self.menu = Some(menu);

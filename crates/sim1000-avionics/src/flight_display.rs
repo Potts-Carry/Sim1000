@@ -29,6 +29,7 @@ use crate::engine_strip::EngineStrip;
 use crate::facility::Facility;
 use crate::flight_id::FlightId;
 use crate::glideslope::Glideslope;
+use crate::hold_window::HoldWindow;
 use crate::map::Map;
 use crate::minimum_altitude::MinimumAltitude;
 use crate::navigation_source::Course;
@@ -137,6 +138,8 @@ pub enum Window {
     Plan(PlanList<PLAN_LINES>),
     /// The waypoint that the crew chooses to fly to direct.
     Direct(DirectWindow),
+    /// The window in which the crew configures a user-defined holding pattern (`FPL-150`).
+    Hold(HoldWindow),
     /// How light the displays are.
     Backlight(BacklightMenu),
     /// What can be done with procedures.
@@ -261,6 +264,15 @@ impl FlightDisplay {
     pub const fn direct(&self) -> Option<&DirectWindow> {
         match &self.window {
             Some(Window::Direct(window)) => Some(window),
+            _ => None,
+        }
+    }
+
+    /// The `Hold at` window, if it is open (`FPL-150`).
+    #[must_use]
+    pub const fn hold(&self) -> Option<&HoldWindow> {
+        match &self.window {
+            Some(Window::Hold(window)) => Some(window),
             _ => None,
         }
     }

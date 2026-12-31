@@ -10,6 +10,7 @@ mod direct_to;
 pub(crate) mod engine_strip;
 mod flight_plan;
 mod gps_page;
+mod hold_window;
 pub(crate) mod load_window;
 mod loading_page;
 mod map_settings;
@@ -342,6 +343,9 @@ fn by_key(
     match key {
         KeyWindow::Direct(window) => add(scenes, buffers, direct_to::field(window), |canvas| {
             direct_to::draw(canvas, window, units, layers, ownship);
+        }),
+        KeyWindow::Hold(window) => add(scenes, buffers, hold_window::field(window), |canvas| {
+            hold_window::draw(canvas, window, units);
         }),
         KeyWindow::Procedures(window) => {
             add(scenes, buffers, procedures::field(window), |canvas| {

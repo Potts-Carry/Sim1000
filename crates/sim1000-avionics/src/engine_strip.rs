@@ -179,6 +179,7 @@ impl Counted {
                 loss: self.plan.loss(),
                 north: self.setup.units.north,
                 keys_stuck,
+                hold_expired: crate::hold_window::is_efc_expired(&self.plan, readings, now),
             };
             system.follow([last, now], readings, flown);
             system.hear(&self.faults.and(faults::reported(readings, now)));

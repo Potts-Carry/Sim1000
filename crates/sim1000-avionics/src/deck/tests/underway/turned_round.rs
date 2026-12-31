@@ -7,26 +7,22 @@ use super::status_box::{east_leg, shown};
 use super::*;
 use crate::flight_plan::{Held, Variation};
 use crate::navigation_status::Leg as Shown;
-use avionics_base::navdata::EmptyNavDb;
 
 /// Opens the page of the plan and takes `Invert Flight Plan` from its menu.
 fn turn_round(flight: &mut Flight) {
-    let acts = [
-        Act::FlightPlan,
-        Act::Menu,
-        // Behind those that end vertical navigation and delete the plan.
-        Act::LargeFms(2),
-        Act::Enter,
-        Act::Enter,
-    ];
-    let on = Display::MultiFunction;
-    let hands = acts.map(|act| Hand { on, act });
-    flight.now = flight.now.after(STEP);
-    let (now, deck) = (flight.now, &mut flight.deck);
-    flight.says.hand(flight.at, now, |readings| {
-        let handed = HandedOver::new(Events::new().last(), readings);
-        deck.step(now, handed, &hands, &EmptyNavDb).unwrap();
-    });
+    flight.work_on(Display::MultiFunction, &[Act::FlightPlan, Act::Menu]);
+    for _ in 0..18 {
+        let chosen = flight
+            .deck
+            .multi_function_display()
+            .and_then(|d| d.unit.shown().menu.as_ref()?.chosen());
+        if chosen == Some("Invert Flight Plan") {
+            flight.work_on(Display::MultiFunction, &[Act::Enter, Act::Enter]);
+            return;
+        }
+        flight.work_on(Display::MultiFunction, &[Act::LargeFms(1)]);
+    }
+    panic!("Invert Flight Plan not found in active flight plan menu");
 }
 
 fn order(flight: &Flight) -> Vec<&str> {

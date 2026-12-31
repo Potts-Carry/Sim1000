@@ -180,6 +180,8 @@ fn a_waypoint_that_lies_elsewhere_now_is_shown_before_it_is_accepted() {
             crew.work(&[Act::DirectTo]);
             crew.letters(&[letter]);
             crew.work(&[Act::LargeFms(20)]);
+            assert_eq!(crew.stands().1, Cursor::Hold);
+            crew.work(&[Act::LargeFms(-1)]);
             assert_eq!(crew.stands().1, Cursor::Activate);
             if has_course {
                 crew.work(&[Act::LargeFms(-1), Act::SmallFms(1), Act::LargeFms(-9)]);

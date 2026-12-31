@@ -263,7 +263,11 @@ impl FlightUnit {
             Act::Menu if self.key.is_open() || self.backlight.is_open() => {
                 self.work_window(act, given, counted);
             }
-            Act::Menu => step.menus = step.menus.and(self.open_menu(counted)),
+            Act::Menu => {
+                step.menus = step
+                    .menus
+                    .and(self.open_menu(given.now, given.readings, counted))
+            }
             // There is no window yet in which this would do anything.
             Act::ClearReleased => {}
             // The deck does these for both displays.
@@ -380,14 +384,20 @@ impl FlightUnit {
 
     /// Opens the menu of the window that is open, or that of the display if none is. Basis of the first: assumed,
     /// requirement SYS-464.
-    fn open_menu(&mut self, counted: &Counted) -> Result<(), MenusError> {
+    fn open_menu(
+        &mut self,
+        now: Time,
+        readings: &Readings<'_>,
+        counted: &Counted,
+    ) -> Result<(), MenusError> {
         if !self.has_window() && !self.shown.is_unusual {
             self.transponder.release_knob();
             self.backlight.open();
         }
         self.references.open_menu();
+        let has_position = crate::user_page::here(readings, now).is_some();
         self.plan
-            .open_menu(counted.plan.navigation(), counted.can_store)
+            .open_menu(&counted.plan, counted.can_store, has_position)
     }
 
     /// Stores the active flight plan if the crew has just confirmed that.
