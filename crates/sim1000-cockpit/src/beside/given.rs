@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use avionics_weather::Weather;
 use sim1000_avionics::checklists::Checklists;
 use sim1000_avionics::deck::Almanac;
 use sim1000_avionics::faults::Faults;
@@ -15,6 +16,7 @@ use sim1000_avionics::user_points::UserPoints;
 
 use super::{Beside, Observation};
 use crate::database::Database;
+use crate::traffic::TrafficInput;
 
 impl<O: Observation> Beside<O> {
     /// The same with this navigation database.
@@ -37,6 +39,42 @@ impl<O: Observation> Beside<O> {
     pub const fn with_almanac(mut self, almanac: Almanac) -> Self {
         self.almanac = Some(almanac);
         self
+    }
+
+    /// The same with this optional traffic receiver feed.
+    #[must_use]
+    pub fn with_traffic(mut self, traffic: Option<TrafficInput>) -> Self {
+        self.traffic = traffic;
+        self
+    }
+
+    /// Replaces the optional traffic receiver feed used on subsequent steps.
+    pub fn set_traffic(&mut self, traffic: Option<TrafficInput>) {
+        self.traffic = traffic;
+    }
+
+    /// The current optional traffic receiver feed.
+    #[must_use]
+    pub const fn traffic(&self) -> Option<&TrafficInput> {
+        self.traffic.as_ref()
+    }
+
+    /// The same with this optional FIS-B data-link weather payload for map rendering.
+    #[must_use]
+    pub fn with_weather(mut self, weather: Option<Weather>) -> Self {
+        self.weather = weather.map(Box::new);
+        self
+    }
+
+    /// Replaces the optional FIS-B data-link weather payload used when rendering maps.
+    pub fn set_weather(&mut self, weather: Option<Weather>) {
+        self.weather = weather.map(Box::new);
+    }
+
+    /// The current optional FIS-B data-link weather payload.
+    #[must_use]
+    pub fn weather(&self) -> Option<&Weather> {
+        self.weather.as_deref()
     }
 
     /// The same with these waypoints of the crew.

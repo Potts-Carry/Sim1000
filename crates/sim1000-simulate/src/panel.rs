@@ -61,14 +61,20 @@ impl Panel {
     fn offers(&mut self, set: Option<&Set>) -> [(&mut CockpitDisplay, Option<Offer>); 2] {
         let deck = set.map(Set::deck);
         let layers = set.map_or(&Layers::NONE, Set::layers);
+        let weather = set.and_then(Set::weather);
         let [flight, multi_function] =
             Display::ALL.map(|which| deck.and_then(|deck| deck.screen(which)));
         let (left, right) = (&mut self.flight, &mut self.multi_function);
         [
-            (&mut left.display, left.frames.offer(flight, layers)),
+            (
+                &mut left.display,
+                left.frames.offer_with_weather(flight, layers, weather),
+            ),
             (
                 &mut right.display,
-                right.frames.offer(multi_function, layers),
+                right
+                    .frames
+                    .offer_with_weather(multi_function, layers, weather),
             ),
         ]
     }

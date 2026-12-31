@@ -111,6 +111,56 @@ fn lit(panel: &Panel) -> Vec<(&str, [u32; 2])> {
 }
 
 #[test]
+fn weather_is_forwarded_when_offering_frames() {
+    use avionics_base::earth::LatLon;
+    use avionics_weather::{RadarLoop, Weather, WeatherGrid};
+
+    let (mut set, mut panel) = (flown(), Panel::new().unwrap());
+    let wx = Weather {
+        regional: RadarLoop {
+            newest: Some(WeatherGrid {
+                south_west: LatLon::new(59.0, -31.0),
+                cell_lon_deg: 2.0,
+                cell_lat_deg: 2.0,
+                columns: 1,
+                levels: vec![5],
+                age_min: 1.0,
+            }),
+            ..RadarLoop::default()
+        },
+        ..Weather::default()
+    };
+    // Open the inset map with NEXRAD and the weather legend enabled so weather changes the frame.
+    let setup = {
+        let mut s = *set.deck().setup();
+        s.map.weather.nexrad = true;
+        s.map.weather.wx_legend = true;
+        s
+    };
+    let mut with_wx_set = Set::switched_on(Rc::default());
+    with_wx_set.set_weather(Some(wx));
+    with_wx_set.deck_take_setup(setup);
+    for slot in [2, 1, 2] {
+        with_wx_set.work(Act::Softkey(slot));
+    }
+    crate::sensed::tests::fly_over(&mut with_wx_set, 1_000, [60.0, -30.0]);
+    crate::sensed::tests::fly_over(&mut with_wx_set, 1_020, [60.0, -30.0]);
+    let [left_wx, _] = panel.offers(Some(&with_wx_set)).map(|(_, o)| o.unwrap());
+    with_wx_set.set_weather(None);
+    let [left_none, _] = panel.offers(Some(&with_wx_set)).map(|(_, o)| o.unwrap());
+    assert_ne!(
+        left_wx.frame, left_none.frame,
+        "expected weather payload to reach Panel::offers"
+    );
+    // Keep default set offering cleanly with no weather.
+    set.set_weather(None);
+    assert_eq!(
+        offered(&mut panel, &set),
+        [Some((3, true)), Some((3, false))]
+    );
+}
+
+#[test]
 #[ignore = "it draws on a graphics card, which the runner of the checks has not"]
 fn each_display_is_on_its_own_screen_in_the_size_of_that() {
     let gpu = pollster::block_on(HeadlessGpu::new()).unwrap();

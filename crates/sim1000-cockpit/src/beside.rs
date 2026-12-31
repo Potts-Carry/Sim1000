@@ -12,6 +12,7 @@ use avionics_base::step::{Event, Events, HandedOver, Pacer, Steps};
 use avionics_base::time::Time;
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::{Listen, Tune};
+use avionics_weather::Weather;
 use cockpit_link::Power;
 use sim1000_avionics::audio_panel::{self, AudioPanel};
 use sim1000_avionics::checklists::Checklists;
@@ -28,6 +29,7 @@ use sim1000_avionics::unit::Act;
 use crate::database::Database;
 use crate::logged::{LoggedLine, Waiting, clock_s};
 use crate::stored_plans::stored_plans;
+use crate::traffic::TrafficInput;
 use crate::variation::variation;
 
 mod given;
@@ -80,6 +82,10 @@ pub struct Beside<O> {
     profile_card: Option<Box<dyn ProfileCard + Send>>,
     /// What tells what the satellites will give at another place and time.
     almanac: Option<Almanac>,
+    /// Optional host-supplied traffic receiver feed for the next step.
+    traffic: Option<TrafficInput>,
+    /// Optional host-supplied FIS-B weather payload for map rendering.
+    weather: Option<Box<Weather>>,
     /// What is to be written to it since the host has taken it last.
     logged: Waiting,
     /// What lies on the maps of the deck.
@@ -140,6 +146,8 @@ impl<O: Observation> Beside<O> {
             has_card: false,
             profile_card: None,
             almanac: None,
+            traffic: None,
+            weather: None,
             logged: Waiting::default(),
             layers: Box::new(Layers::NONE),
             events: Events::new(),
@@ -378,6 +386,7 @@ impl<O: Observation> Beside<O> {
                 })
                 .chain(hands)
                 .collect();
+            let traffic = self.traffic.as_ref().map(TrafficInput::as_feed);
             let lent = Lent {
                 stored: self.stored.as_deref_mut(),
                 checklists: self.checklists.as_deref(),
@@ -387,7 +396,7 @@ impl<O: Observation> Beside<O> {
                 dimmer: None,
                 layers: Some(&mut self.layers),
                 almanac: self.almanac,
-                traffic: None,
+                traffic: traffic.as_ref(),
                 profile_card: self
                     .profile_card
                     .as_mut()

@@ -15,6 +15,7 @@ mod audio;
 mod changes;
 mod flight_reset;
 mod held;
+mod host_wiring;
 mod logged;
 mod new_flight;
 mod radios;

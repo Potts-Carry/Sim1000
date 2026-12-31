@@ -26,4 +26,4 @@ mod set;
 pub use maker::Maker;
 pub use panel::Panel;
 pub use set::Set;
-pub use sim1000_cockpit::Database;
+pub use sim1000_cockpit::{Database, LoggedLine, StandbyDisplay, TrafficInput};

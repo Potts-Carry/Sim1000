@@ -214,18 +214,22 @@ impl<O: Observation, C: Camera> Serving<O, C> {
         });
         let is_paused = self.beside.is_paused();
         let [for_left, for_right] = &mut self.cameras;
+        let weather = self.beside.weather();
         let (before, began) = (instants::number(&self.left.picture()), Stamp::now());
         let screen = self.beside.screen(Display::Flight);
         let shown = (screen, self.beside.layers());
-        self.left.draw(shown, left, now, for_left);
+        self.left
+            .draw_with_weather(shown, weather, left, now, for_left);
         let shown = self.left.picture();
         self.instants
             .picture(Display::Flight, [began, Stamp::now()], before, &shown);
         self.server.show(Place::LEFT, self.left.shows(is_paused));
+        let weather = self.beside.weather();
         let (before, began) = (instants::number(&self.right.picture()), Stamp::now());
         let screen = self.beside.screen(Display::MultiFunction);
         let shown = (screen, self.beside.layers());
-        self.right.draw(shown, right, now, for_right);
+        self.right
+            .draw_with_weather(shown, weather, right, now, for_right);
         let shown = self.right.picture();
         self.instants.picture(
             Display::MultiFunction,

@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use avionics_simulate::OnYoke;
 use sim_avionics_bay::{AvionicsMaker, InstalledAvionics, PanelControl, PanelLamp, PowerOn, Tail};
-
+use sim1000_avionics::setup::profiles::ProfileCard;
 use sim1000_cockpit::{Database, checklists_blocking};
 
 use crate::controls::audio::{AUDIO, LAMPS};
@@ -36,6 +36,20 @@ impl Maker {
         Self {
             kept: Rc::new(Lasting::new(database, checklists_blocking(None))),
         }
+    }
+
+    /// Marks whether a flight-log card is present for sets switched on by this maker.
+    #[must_use]
+    pub fn with_card(self, is_there: bool) -> Self {
+        self.kept.set_card(is_there);
+        self
+    }
+
+    /// Attaches an optional crew profile card for importing and exporting profiles.
+    #[must_use]
+    pub fn with_profile_card(self, card: Option<Box<dyn ProfileCard + Send>>) -> Self {
+        self.kept.set_profile_card(card);
+        self
     }
 }
 
