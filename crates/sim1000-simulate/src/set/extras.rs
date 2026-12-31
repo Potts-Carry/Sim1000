@@ -3,6 +3,7 @@
 //! Optional host-supplied inputs on [`Set`] and [`Lasting`].
 
 use avionics_weather::Weather;
+use sim_avionics_bay::Ground;
 use sim1000_avionics::flight_display::standby::StandbyUnit;
 use sim1000_avionics::setup::profiles::ProfileCard;
 use sim1000_cockpit::{LoggedLine, TrafficInput};
@@ -68,6 +69,13 @@ impl Set {
     #[cfg(test)]
     pub(crate) fn deck_take_setup(&mut self, setup: sim1000_avionics::setup::Setup) {
         self.deck.take_setup(setup);
+    }
+
+    /// Attaches the simulator's live terrain elevation source for `NavDb::terrain_ft`.
+    #[must_use]
+    pub fn with_ground(mut self, ground: Ground) -> Self {
+        self.ground = Some(ground);
+        self
     }
 
     /// Borrows the optional standalone standby instrument state.

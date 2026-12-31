@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! Which aircraft this deck is for.
 
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use avionics_simulate::OnYoke;
@@ -36,6 +37,12 @@ impl Maker {
         Self {
             kept: Rc::new(Lasting::new(database, checklists_blocking(None))),
         }
+    }
+
+    /// Loads the navigation database of this computer (preferring `named` when provided).
+    #[must_use]
+    pub fn of_this_computer_blocking(named: Option<PathBuf>) -> Self {
+        Self::with_database(Database::of_this_computer_blocking(named))
     }
 
     /// Marks whether a flight-log card is present for sets switched on by this maker.
@@ -74,7 +81,7 @@ impl AvionicsMaker for Maker {
 
     fn switch_on(&self, _tail: &Tail<'_>, power: PowerOn) -> Box<dyn InstalledAvionics> {
         let set = Set::switched_on(Rc::clone(&self.kept));
-        Box::new(set.with_controls(&power.signals))
+        Box::new(set.with_controls(&power.signals).with_ground(power.ground))
     }
 }
 

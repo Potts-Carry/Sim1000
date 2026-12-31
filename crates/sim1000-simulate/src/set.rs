@@ -15,7 +15,7 @@ use avionics_simulate::{
 };
 use avionics_systems::light::by_dimmer;
 use avionics_weather::Weather;
-use sim_avionics_bay::{LampLight, ServoDemand, Signal};
+use sim_avionics_bay::{Ground, LampLight, ServoDemand, Signal};
 use sim1000_avionics::audio_panel::{self, Seat, lamps};
 use sim1000_avionics::checklists::Checklists;
 use sim1000_avionics::deck::{Deck, DeckError, Hand, Lent};
@@ -31,6 +31,7 @@ use sim1000_avionics::user_points::UserPoints;
 use sim1000_cockpit::{Database, FlightLogQueue, TrafficInput, clock_s, variation};
 use tracing::{error, info, warn};
 
+use crate::grounded_db::GroundedDb;
 use crate::sensed::with_yoke;
 use crate::{almanac, controls};
 
@@ -112,6 +113,8 @@ pub struct Set {
     weather: Option<Box<Weather>>,
     /// Optional standalone standby instrument state.
     standby: Option<Box<StandbyUnit>>,
+    /// Live terrain elevation source supplied by the simulator.
+    ground: Option<Ground>,
     /// What the crew held on the yoke at the last step.
     on_yoke: OnYoke,
     /// What the units said at the last step.
@@ -238,6 +241,7 @@ impl Clone for Set {
             traffic: self.traffic.clone(),
             weather: self.weather.clone(),
             standby: self.standby.clone(),
+            ground: self.ground.clone(),
             on_yoke: self.on_yoke.clone(),
             sensed: self.sensed.clone(),
             greatest_push: self.greatest_push,
@@ -266,6 +270,7 @@ impl Set {
             traffic: None,
             weather: None,
             standby: None,
+            ground: None,
             on_yoke: OnYoke::new(&[]),
             sensed: Sensed::default(),
             greatest_push,
@@ -400,13 +405,13 @@ impl Set {
                     .as_deref_mut()
                     .map(|card| card as &mut (dyn ProfileCard + 'static)),
             };
-            let database = self.shared.kept.database.get();
-            let step = self.deck.step_with(now, handed, &hands, database, lent);
+            let database = GroundedDb::new(self.shared.kept.database.get(), self.ground.as_ref());
+            let step = self.deck.step_with(now, handed, &hands, &database, lent);
             drop(profile_card);
             kept.set(stored);
             // A step that was not taken asks for nothing.
             if !matches!(step, Err(DeckError::Step(_) | DeckError::HandedOver(_))) {
-                if has_card && let Some(line) = self.deck.log(&readings, database, clock_s()) {
+                if has_card && let Some(line) = self.deck.log(&readings, &database, clock_s()) {
                     self.shared.kept.logged.borrow_mut().push_logged(line);
                 }
                 self.hand_on();
@@ -437,7 +442,8 @@ impl Set {
     pub(crate) fn fly_on(&mut self) -> bool {
         let yokes = [self.on_yoke.message(self.now)];
         let readings = with_yoke(&self.sensed, &yokes);
-        self.deck.fly_on(&readings, self.shared.kept.database.get())
+        let database = GroundedDb::new(self.shared.kept.database.get(), self.ground.as_ref());
+        self.deck.fly_on(&readings, &database)
     }
 
     /// Hands on what the deck asks of its radios and its transponder, once. No radio here tells how loud it is, so the

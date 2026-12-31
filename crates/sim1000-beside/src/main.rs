@@ -37,11 +37,16 @@ fn main() -> ExitCode {
     }
     let database = database_blocking(&arguments);
     let windows: Vec<_> = arguments.in_windows().collect();
+    let cards = if arguments.no_maps {
+        Card::both_without_maps_blocking()
+    } else {
+        Card::both_blocking()
+    };
     let ended = if windows.is_empty() {
         let nobody = Pane::new(&[]);
-        fly_blocking(arguments, Card::both_blocking(), &nobody, database).map_err(Into::into)
+        fly_blocking(arguments, cards, &nobody, database).map_err(Into::into)
     } else {
-        in_windows_blocking(arguments, &windows, database)
+        in_windows_blocking(arguments, &windows, database, cards)
     };
     let Err(error) = ended else {
         return ExitCode::SUCCESS;
@@ -64,6 +69,7 @@ fn in_windows_blocking(
     arguments: Arguments,
     windows: &[Display],
     database: Database,
+    cards: [Card; 2],
 ) -> Result<(), Box<dyn Error>> {
     let pane = Pane::new(windows);
     let fills = arguments.full_screen.then(|| window::Wish {
@@ -73,7 +79,7 @@ fn in_windows_blocking(
     std::thread::scope(|scope| {
         let flight = scope.spawn(|| {
             let _closes = Closes(&pane);
-            fly_blocking(arguments, Card::both_blocking(), &pane, database)
+            fly_blocking(arguments, cards, &pane, database)
         });
         let shown = window::show_blocking(&pane, windows, fills);
         pane.close();
