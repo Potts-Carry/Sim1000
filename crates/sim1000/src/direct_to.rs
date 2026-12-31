@@ -60,7 +60,8 @@ pub(crate) fn draw(canvas: &mut Canvas<'_>, places: &Places, window: &DirectWind
     let [activate, hold] = places.buttons;
     let is_here = window.cursor == Cursor::Activate;
     button(canvas, activate, places.button, ("Activate?", is_here));
-    button(canvas, hold, places.button, ("Hold?", false));
+    let is_hold = window.cursor == Cursor::Hold;
+    button(canvas, hold, places.button, ("Hold?", is_hold));
 }
 
 /// Draws the altitude at the waypoint and the distance before it. What is entered there looks as it does in the list

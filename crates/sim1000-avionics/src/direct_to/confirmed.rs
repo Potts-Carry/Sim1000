@@ -4,18 +4,23 @@
 
 use avionics_base::navdata::PointKind;
 
-use super::{Cursor, DirectTo, Origin, Over};
+use super::{Cursor, DirectOutcome, DirectTo, Origin, Over};
 use crate::around::Around;
 use crate::flight_plan::{Destination, How};
+use crate::hold_window::HoldWork;
 use crate::plan_work::PlanFault;
 use crate::submenu::Taken;
 use crate::waypoint::{Confirmed, Found, Index, Search, Waypoint};
 
 impl DirectTo {
     /// Confirms. The first time it accepts the waypoint, or the course, and the second time that is flown.
-    pub(super) fn enter(&mut self, around: &mut Around<'_>) -> bool {
+    pub(super) fn enter(&mut self, around: &mut Around<'_>) -> DirectOutcome {
         if self.menu.is_some() {
-            return self.choose_option(around);
+            return if self.choose_option(around) {
+                DirectOutcome::Stay
+            } else {
+                DirectOutcome::Close
+            };
         }
         if let Some(lists) = self.lists.take() {
             match lists.confirm(around) {
@@ -28,14 +33,14 @@ impl DirectTo {
                 Taken::Nothing => {}
                 Taken::Changed(now) => self.lists = Some(now),
             }
-            return true;
+            return DirectOutcome::Stay;
         }
         match self.over.take() {
             Some(Over::Duplicates(all)) => {
                 self.settle(around.index().confirm_of(&all));
-                return true;
+                return DirectOutcome::Stay;
             }
-            Some(Over::Fault(_)) => return true,
+            Some(Over::Fault(_)) => return DirectOutcome::Stay,
             None => {}
         }
         match self.cursor {
@@ -47,9 +52,34 @@ impl DirectTo {
                     self.cursor = Cursor::Activate;
                 }
             }
-            Cursor::Activate => return self.activate(around),
+            Cursor::Activate => {
+                return if self.activate(around) {
+                    DirectOutcome::Stay
+                } else {
+                    DirectOutcome::Close
+                };
+            }
+            Cursor::Hold => return self.open_hold(around),
         }
-        true
+        DirectOutcome::Stay
+    }
+
+    /// Opens the `Hold at` window for the current `Direct To` waypoint (`FPL-155`, `FPL-161`).
+    fn open_hold(&mut self, around: &Around<'_>) -> DirectOutcome {
+        if self.found.is_some_and(|found| found.has_others) {
+            self.accept(around.index());
+            return DirectOutcome::Stay;
+        }
+        let Some(waypoint) = self.found.map(|found| found.waypoint) else {
+            self.cursor = Cursor::Waypoint;
+            return DirectOutcome::Stay;
+        };
+        let course = self
+            .course
+            .and_then(|c| c.degrees())
+            .or_else(|| around.course_to(self.found.as_ref()));
+        let leg = self.leg(around.plan);
+        DirectOutcome::OpenHold(HoldWork::open_direct_to(leg, &waypoint, course))
     }
 
     /// Accepts the waypoint that is shown, or asks which one is meant. A name that nobody knows is not accepted,

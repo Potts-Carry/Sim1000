@@ -54,7 +54,7 @@ fn hold_preview_draws_solid_inbound_and_dotted_outbound_with_arrows_and_fix() {
     assert!(
         texts(&seen, CYAN)
             .iter()
-            .any(|(w, _)| w == "000\u{b0} IN R")
+            .any(|(w, _)| w == "360\u{b0} IN R")
     );
 }
 

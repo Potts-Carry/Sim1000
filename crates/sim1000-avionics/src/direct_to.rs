@@ -13,6 +13,7 @@ use crate::around::Around;
 use crate::dead_reckoning::Placed;
 use crate::flight_plan::reckoned::Whereabouts;
 use crate::flight_plan::{Destination, FlightPlan};
+use crate::hold_window::HoldWork;
 use crate::menu::Menu;
 use crate::navigation_status::Ahead;
 use crate::plan_work::PlanFault;
@@ -46,6 +47,23 @@ pub enum Cursor {
     Course,
     /// On the button that begins to fly there.
     Activate,
+    /// On the button that opens the `Hold at` window for that waypoint (`FPL-155`).
+    Hold,
+}
+
+/// Outcome of handling one action inside [`DirectTo`].
+#[expect(
+    clippy::large_enum_variant,
+    reason = "zero-alloc Copy outcome; at most one exists per step"
+)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum DirectOutcome {
+    /// Keep the `Direct To` window open.
+    Stay,
+    /// Close the `Direct To` window.
+    Close,
+    /// Replace `Direct To` with the `Hold at` window for this waypoint.
+    OpenHold(HoldWork),
 }
 
 /// What stands over the window.
@@ -159,26 +177,38 @@ impl DirectTo {
     }
 
     /// Does what this hand does in the window. Another one than those of the knob for the pages and of the keys
-    /// beside it does nothing here. False: it closes.
-    pub(crate) fn work(&mut self, act: Act, around: &mut Around<'_>) -> bool {
+    /// beside it does nothing here.
+    pub(crate) fn work(&mut self, act: Act, around: &mut Around<'_>) -> DirectOutcome {
         match act {
-            Act::LargeFms(clicks) => self.large(clicks, around),
-            Act::SmallFms(clicks) => self.small(clicks, around),
+            Act::LargeFms(clicks) => {
+                self.large(clicks, around);
+                DirectOutcome::Stay
+            }
+            Act::SmallFms(clicks) => {
+                self.small(clicks, around);
+                DirectOutcome::Stay
+            }
             Act::Enter => self.enter(around),
-            Act::Clear => self.clear(),
+            Act::Clear => {
+                if self.clear() {
+                    DirectOutcome::Stay
+                } else {
+                    DirectOutcome::Close
+                }
+            }
             // One that is open stays as it is, and what stands over the window goes. Basis: assumed.
             Act::Menu => {
                 (self.over, self.lists) = (None, None);
                 self.menu = self.menu.or(Some(Options::default()));
-                true
+                DirectOutcome::Stay
             }
             // Without a menu there is always a cursor, which does not go. Basis: assumed, as on the flight
             // display with its other windows.
             Act::PushFms => {
                 self.menu = None;
-                true
+                DirectOutcome::Stay
             }
-            _ => true,
+            _ => DirectOutcome::Stay,
         }
     }
 
@@ -233,7 +263,7 @@ impl DirectTo {
             Cursor::Waypoint => !self.search.is_whole(),
             Cursor::Altitude | Cursor::Before => self.crossing.entry.is_some(),
             Cursor::Course => self.course.is_some(),
-            Cursor::Activate => false,
+            Cursor::Activate | Cursor::Hold => false,
         }
     }
 
@@ -273,7 +303,8 @@ impl DirectTo {
                     self.cursor = Cursor::Activate;
                 }
             }
-            Cursor::Activate => {}
+            Cursor::Activate => self.cursor = Cursor::Hold,
+            Cursor::Hold => {}
         }
     }
 
@@ -292,6 +323,7 @@ impl DirectTo {
                 }
             }
             Cursor::Activate => self.cursor = Cursor::Course,
+            Cursor::Hold => self.cursor = Cursor::Activate,
         }
     }
 
@@ -320,7 +352,7 @@ impl DirectTo {
                 let entry = self.course.get_or_insert(CourseEntry::of(shown));
                 entry.turn(clicks);
             }
-            Cursor::Activate => {}
+            Cursor::Activate | Cursor::Hold => {}
         }
         true
     }

@@ -188,14 +188,18 @@ fn lines_of(
 
 /// What a leg is called in its runs of letters, and what its waypoint is for.
 pub(crate) fn leg(name: &LegName) -> (String, &'static str, &'static str) {
-    let (word, unit) = match name.end {
-        LegEnd::Point(ident) => match name.along_nm {
-            Some(nm) => (format!("{} {nm:+}", ident.as_str()), "NM"),
-            None => (ident.as_str().to_owned(), ""),
-        },
-        LegEnd::Altitude(feet) => (feet.to_string(), "FT"),
-        LegEnd::ByHand => ("MANSEQ".to_owned(), ""),
-        LegEnd::Nameless => (NOTHING.to_owned(), ""),
+    let (word, unit) = if name.is_hold {
+        ("HOLD".to_owned(), "")
+    } else {
+        match name.end {
+            LegEnd::Point(ident) => match name.along_nm {
+                Some(nm) => (format!("{} {nm:+}", ident.as_str()), "NM"),
+                None => (ident.as_str().to_owned(), ""),
+            },
+            LegEnd::Altitude(feet) => (feet.to_string(), "FT"),
+            LegEnd::ByHand => ("MANSEQ".to_owned(), ""),
+            LegEnd::Nameless => (NOTHING.to_owned(), ""),
+        }
     };
     let role = match name.role {
         FixRole::Initial => " iaf",

@@ -278,6 +278,17 @@ impl FlightPlan {
     }
 
     /// Takes up the leg as it is now, so that its line is there with the next picture.
+    /// Carries out a holding-pattern command and refreshes tracked course/revision state.
+    pub(crate) fn carry_hold(
+        &mut self,
+        command: &PlanCommand,
+        here: Here,
+    ) -> Result<(), avionics_plan::PlanRefusal> {
+        self.carry_out(command, here)?;
+        self.take_up();
+        Ok(())
+    }
+
     pub(super) fn take_up(&mut self) {
         // The arrow of the leg that a hand has chosen has not turned over.
         self.turned = None;

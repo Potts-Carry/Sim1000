@@ -16,6 +16,7 @@ mod direction;
 mod entry;
 mod error;
 mod flight_display;
+mod hold_window;
 mod map;
 mod menu_options;
 mod multi_function_display;

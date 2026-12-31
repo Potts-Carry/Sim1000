@@ -17,6 +17,7 @@ mod dme_tuning;
 mod facility;
 mod flight_id;
 pub(crate) mod flight_plan;
+mod hold_window;
 mod loading_window;
 mod menu;
 mod missing;
@@ -302,6 +303,7 @@ fn lower_right(canvas: &mut Canvas<'_>, shown: &FlightDisplay) {
         Some(Window::References(window)) => references::draw(canvas, shown, window),
         Some(Window::Plan(plan)) => plan_window::draw(canvas, plan, shown.units),
         Some(Window::Direct(window)) => direct_to::draw(canvas, window, shown.units),
+        Some(Window::Hold(window)) => hold_window::draw(canvas, window, shown.units),
         Some(Window::Backlight(menu)) => backlight_menu::draw(canvas, menu),
         Some(Window::Procedures(window)) => procedures::draw(canvas, window),
         Some(Window::Loading(page)) => loading_window::draw(canvas, page),

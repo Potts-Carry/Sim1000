@@ -27,18 +27,11 @@ const PLATE_PAD: f32 = 3.0;
 const PLATE_H: f32 = 15.0;
 const BOX_INSET: f32 = 1.5;
 const TOP_CLEAR: f32 = 8.0;
-const PAD: f32 = 22.0;
+const PAD: f32 = 26.0;
 /// Relative racetrack straight length to turn radius ratio (`L / R`).
 const LEG_RATIO: f32 = 2.6;
 
 /// Turn direction for a holding pattern preview.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "prepared for Hold at window wiring once avionics-plan exposes user-defined holds"
-    )
-)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HoldTurn {
     /// Standard right-hand holding turns.
@@ -98,13 +91,6 @@ struct Geometry {
 }
 
 /// Draws the `Hold at` racetrack preview inside `rect` (`FPL-152`).
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "prepared for Hold at window wiring once avionics-plan exposes user-defined holds"
-    )
-)]
 pub(crate) fn draw(canvas: &mut Canvas<'_>, rect: Rect, preview: &HoldPreview<'_>) {
     let top = if preview.has_top_label {
         TOP_CLEAR
@@ -265,7 +251,8 @@ fn draw_fix(canvas: &mut Canvas<'_>, at: Point, sign: Option<&Sign>, ident: &str
 
 fn draw_badge(canvas: &mut Canvas<'_>, field: Rect, preview: &HoldPreview<'_>) {
     let mode = if preview.is_inbound { "IN" } else { "OUT" };
-    let course = wrap_360(preview.course_deg).round() as u16 % 360;
+    let raw = wrap_360(preview.course_deg).round() as u16 % 360;
+    let course = if raw == 0 { 360 } else { raw };
     let label = format!("{course:03}\u{b0} {mode} {}", preview.turn.letter());
     let wide = canvas.width(BADGE, &label) + 2.0 * PLATE_PAD;
     let box_rect = Rect::new(field.x + 4.0, field.y + 4.0, wide, 15.0);

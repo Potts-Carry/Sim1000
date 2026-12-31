@@ -199,6 +199,14 @@ fn the_cursor_stands_where_it_is() {
             },
             &["Activate?"],
         ),
+        (
+            DirectWindow {
+                cursor: Cursor::Hold,
+                course: course(1),
+                ..base
+            },
+            &["Hold?"],
+        ),
     ] {
         for seen in both(window) {
             assert_eq!(all(&seen, BLACK), lit);

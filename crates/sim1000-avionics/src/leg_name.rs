@@ -36,6 +36,8 @@ pub struct LegName {
     /// It lies on the way of the plan so many nautical miles behind the waypoint of this name, or before it where that is
     /// below zero.
     pub along_nm: Option<i16>,
+    /// It is a holding pattern leg (published or crew-defined, `FPL-162`).
+    pub is_hold: bool,
 }
 
 impl LegName {
@@ -48,14 +50,17 @@ impl LegName {
             (End::Crew, None) => LegEnd::ByHand,
             _ => LegEnd::Nameless,
         };
+        let is_hold = matches!(its.path(), Path::Hold { .. })
+            || matches!(leg.source(), LegSource::CrewHold { .. });
         Self {
             end,
             is_heading: matches!(its.path(), Path::Heading { .. }),
             role: leg.role(),
             along_nm: match leg.source() {
                 LegSource::Along(way) => Some(libm::round(way.nm) as i16),
-                LegSource::Own | LegSource::Airway(_) => None,
+                LegSource::Own | LegSource::Airway(_) | LegSource::CrewHold { .. } => None,
             },
+            is_hold,
         }
     }
 

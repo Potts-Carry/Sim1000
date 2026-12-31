@@ -243,4 +243,6 @@ fn tell(database: &dyn NavDb, utc_s: i64) {
 #[cfg(test)]
 mod airac_2613;
 #[cfg(test)]
+mod airac_2613_e2e;
+#[cfg(test)]
 mod tests;

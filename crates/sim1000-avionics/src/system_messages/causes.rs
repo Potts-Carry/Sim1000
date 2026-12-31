@@ -104,6 +104,8 @@ pub(crate) struct Flown {
     /// Whether the key for talking on the first and on the second radio is stuck. The audio panel counts how long it is
     /// held, since it is that count which stops the radio: CNS-222.
     pub(crate) keys_stuck: [bool; 2],
+    /// Whether the active holding pattern's EFC time has passed (`ANN-181`).
+    pub(crate) hold_expired: bool,
 }
 
 /// What the units say at one moment.
@@ -276,6 +278,7 @@ impl<'a> Heard<'a> {
             About::Approach(lacks) => self.flown.lacks == Some(lacks),
             About::Lost(loss) => self.flown.loss == Some(loss),
             About::Arrival => matches!(self.flown.arrival, Nearness::Reached(_)),
+            About::HoldExpired => self.flown.hold_expired,
         }
     }
 }
@@ -314,9 +317,11 @@ impl SystemMessages {
         for (about, (held, notice)) in About::ALL.into_iter().zip(entries) {
             let after = match about {
                 // What was lost has been so for a while already.
-                About::KeyStuck(_) | About::SteepTurn | About::Arrival | About::Lost(_) => {
-                    Duration::ZERO
-                }
+                About::KeyStuck(_)
+                | About::SteepTurn
+                | About::Arrival
+                | About::HoldExpired
+                | About::Lost(_) => Duration::ZERO,
                 _ => SETTLED,
             };
             // A position that is lost for a while is no reason to say again that the end is reached.

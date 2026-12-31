@@ -38,6 +38,7 @@ pub mod flight_plan;
 pub mod gauges;
 pub mod glideslope;
 pub mod gps_page;
+pub mod hold_window;
 mod instruments;
 pub mod integrity;
 pub mod key_window;

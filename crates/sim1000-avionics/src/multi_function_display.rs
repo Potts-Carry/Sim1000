@@ -11,6 +11,7 @@ use crate::dead_reckoning::Placed;
 use crate::direct_to::DirectWindow;
 use crate::engine_strip::EngineStrip;
 use crate::gps_page::GpsPage;
+use crate::hold_window::HoldWindow;
 use crate::key_window::KeyWindow;
 use crate::load_frequency::LoadWindow;
 use crate::map::{Map, MapSettings};
@@ -150,6 +151,15 @@ impl MultiFunctionDisplay {
     pub const fn direct(&self) -> Option<&DirectWindow> {
         match &self.key {
             Some(KeyWindow::Direct(window)) => Some(window),
+            _ => None,
+        }
+    }
+
+    /// The `Hold at` window, if it is open (`FPL-150`).
+    #[must_use]
+    pub const fn hold(&self) -> Option<&HoldWindow> {
+        match &self.key {
+            Some(KeyWindow::Hold(window)) => Some(window),
             _ => None,
         }
     }

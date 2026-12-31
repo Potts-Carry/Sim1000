@@ -63,7 +63,7 @@ impl MultiFunctionUnit {
                 return;
             }
             // A window with a key of its own stands in the place of it.
-            (KeyWork::Direct(_) | KeyWork::Procedures(_), _) => true,
+            (KeyWork::Direct(_) | KeyWork::Hold(_) | KeyWork::Procedures(_), _) => true,
             (KeyWork::Closed, _) => false,
         };
         let Some(kind) = kind.filter(|_| !is_open) else {

@@ -89,6 +89,7 @@ fn system(message: &SystemMessage, north: North) -> [String; 2] {
             let sentence = format!("Arriving at waypoint -{waypoint}");
             return ["WPT ARRIVAL".to_owned(), sentence];
         }
+        About::HoldExpired => ["HOLD EXPIRED", "Holding EFC time expired."],
     };
     texts.map(str::to_owned)
 }

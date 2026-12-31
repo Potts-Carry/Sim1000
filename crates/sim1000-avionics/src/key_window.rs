@@ -10,11 +10,12 @@ use avionics_plan::LegId;
 
 use crate::around::Around;
 use crate::dead_reckoning::Placed;
-use crate::direct_to::{DirectTo, DirectWindow};
+use crate::direct_to::{DirectOutcome, DirectTo, DirectWindow};
 use crate::engine_strip::{Counted, is_dark};
 use crate::flight_display::Window;
 use crate::flight_plan::FlightPlan;
 use crate::flight_plan::reckoned::Whereabouts;
+use crate::hold_window::{HoldWindow, HoldWork};
 use crate::map::Pointed;
 use crate::navigation_source::Source;
 use crate::procedure_loading::{Loading, LoadingPage};
@@ -31,6 +32,8 @@ use crate::waypoint::{Index, Waypoint};
 pub enum KeyWindow {
     /// The window in which a waypoint is chosen to fly to direct.
     Direct(DirectWindow),
+    /// The `Hold at` window for creating a user-defined holding pattern (`FPL-150`).
+    Hold(HoldWindow),
     /// The window with what can be done with procedures.
     Procedures(ProceduresWindow),
     /// The page on which a departure, an arrival or an approach is chosen, in the place of the page that is open.
@@ -41,6 +44,7 @@ impl From<KeyWindow> for Window {
     fn from(window: KeyWindow) -> Self {
         match window {
             KeyWindow::Direct(window) => Self::Direct(window),
+            KeyWindow::Hold(window) => Self::Hold(window),
             KeyWindow::Procedures(window) => Self::Procedures(window),
             KeyWindow::Loading(page) => Self::Loading(page),
         }
@@ -58,6 +62,7 @@ pub(crate) enum KeyWork {
     #[default]
     Closed,
     Direct(DirectTo),
+    Hold(HoldWork),
     Procedures(Procedures),
     /// The page on which the procedures of an airport are looked at.
     Viewed(Loading),
@@ -78,6 +83,11 @@ impl KeyWork {
     /// The same with the place at which the pointer of a map points.
     pub(crate) fn open_pointed(&mut self, pointed: &Pointed, plan: &FlightPlan, index: Index<'_>) {
         *self = Self::Direct(DirectTo::pointed(pointed, plan, index));
+    }
+
+    /// Opens the `Hold at` window (`FPL-150`).
+    pub(crate) fn open_hold(&mut self, hold: HoldWork) {
+        *self = Self::Hold(hold);
     }
 
     /// Opens the window with what can be done with the procedures of the `plan`.
@@ -116,7 +126,7 @@ impl KeyWork {
     pub(crate) const fn viewed(&mut self) -> Option<&mut Loading> {
         match self {
             Self::Viewed(page) => Some(page),
-            Self::Closed | Self::Direct(_) | Self::Procedures(_) => None,
+            Self::Closed | Self::Direct(_) | Self::Hold(_) | Self::Procedures(_) => None,
         }
     }
 
@@ -129,7 +139,7 @@ impl KeyWork {
     }
 
     pub(crate) const fn is_direct(&self) -> bool {
-        matches!(self, Self::Direct(_))
+        matches!(self, Self::Direct(_) | Self::Hold(_))
     }
 
     pub(crate) const fn has_procedures(&self) -> bool {
@@ -157,8 +167,16 @@ impl KeyWork {
     pub(crate) fn work(&mut self, act: Act, around: &mut Around<'_>) -> Option<ProcedureKind> {
         let goes = match self {
             Self::Closed | Self::Viewed(_) => return None,
-            Self::Direct(direct) => {
-                if direct.work(act, around) {
+            Self::Direct(direct) => match direct.work(act, around) {
+                DirectOutcome::Stay => Goes::On,
+                DirectOutcome::Close => Goes::Back,
+                DirectOutcome::OpenHold(hold) => {
+                    *self = Self::Hold(hold);
+                    return None;
+                }
+            },
+            Self::Hold(hold) => {
+                if hold.work(act, around) {
                     Goes::On
                 } else {
                     Goes::Back
@@ -186,6 +204,10 @@ impl KeyWork {
             Self::Closed => return None,
             Self::Direct(direct) => {
                 KeyWindow::Direct(direct.shown(&counted.plan, ground, north, is_dark(now)))
+            }
+            Self::Hold(hold) => {
+                let east = ground.either().east.valid();
+                KeyWindow::Hold(hold.shown(north, east, is_dark(now)))
             }
             Self::Procedures(Procedures::Window(open)) => {
                 let by_satellites = counted.instruments.source() == Source::Satellites;
