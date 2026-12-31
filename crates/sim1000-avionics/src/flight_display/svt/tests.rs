@@ -192,3 +192,16 @@ fn pfd_opt_svs_softkeys_wire_through_flight_unit_and_setup() {
     assert!(counted.setup.map.svt.heading_labels);
     assert!(counted.setup.map.svt.airport_signs);
 }
+
+#[test]
+fn conformal_fields_propagate_from_inputs() {
+    let view = SvtView::from_inputs(SvtInputs {
+        lat_deg: Some(39.0),
+        lon_deg: Some(-75.5),
+        heading_true_deg: Some(345.0),
+        ..SvtInputs::default()
+    });
+    assert_eq!(view.lat_deg, Some(39.0));
+    assert_eq!(view.lon_deg, Some(-75.5));
+    assert_eq!(view.heading_true_deg, Some(345.0));
+}
