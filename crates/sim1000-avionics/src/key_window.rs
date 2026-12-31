@@ -16,6 +16,7 @@ use crate::flight_display::Window;
 use crate::flight_plan::FlightPlan;
 use crate::flight_plan::reckoned::Whereabouts;
 use crate::map::Pointed;
+use crate::navigation_source::Source;
 use crate::procedure_loading::{Loading, LoadingPage};
 use crate::procedures::{Procedures, ProceduresWindow};
 use crate::unit::Act;
@@ -80,8 +81,8 @@ impl KeyWork {
     }
 
     /// Opens the window with what can be done with the procedures of the `plan`.
-    pub(crate) fn open_procedures(&mut self, plan: &FlightPlan) {
-        *self = Self::Procedures(Procedures::window(plan));
+    pub(crate) fn open_procedures(&mut self, plan: &FlightPlan, by_satellites: bool) {
+        *self = Self::Procedures(Procedures::window(plan, by_satellites));
     }
 
     /// Opens the page for a procedure of this kind, which goes into this `plan`. If that is a stored one it has the
@@ -187,8 +188,9 @@ impl KeyWork {
                 KeyWindow::Direct(direct.shown(&counted.plan, ground, north, is_dark(now)))
             }
             Self::Procedures(Procedures::Window(open)) => {
+                let by_satellites = counted.instruments.source() == Source::Satellites;
                 open.notice(&counted.plan);
-                KeyWindow::Procedures(open.shown(&counted.plan))
+                KeyWindow::Procedures(open.shown(&counted.plan, by_satellites))
             }
             Self::Procedures(Procedures::Loading(page)) | Self::Viewed(page) => {
                 KeyWindow::Loading(counted.loading_page(page, now))

@@ -2,8 +2,6 @@
 // Copyright (C) 2026 Fang Luo
 //! The window with what can be done with the procedures of an airport, and with those that are in the flight
 //! plan.
-//!
-//! Not here yet: the missed approach, whose option is there and subdued.
 
 use avionics_base::navdata::{NavDb, ProcedureKind};
 pub use avionics_plan::LoadedProcedure;
@@ -57,11 +55,11 @@ impl Choice {
         }
     }
 
-    fn is_available(self, plan: &FlightPlan) -> bool {
+    fn is_available(self, plan: &FlightPlan, by_satellites: bool) -> bool {
         match self {
             Self::VectorToFinal => plan.has_final_leg(),
             Self::Approach => plan.has_approach(),
-            Self::MissedApproach => false,
+            Self::MissedApproach => plan.can_go_missed(by_satellites),
             Self::Select(_) => true,
         }
     }
@@ -119,9 +117,9 @@ pub(crate) enum Procedures {
 impl Procedures {
     /// The window, with the approach of the `plan` highlighted, or without one the first thing that can be chosen,
     /// which is assumed.
-    pub(crate) fn window(plan: &FlightPlan) -> Self {
+    pub(crate) fn window(plan: &FlightPlan, by_satellites: bool) -> Self {
         Self::Window(Open {
-            choice: first(plan),
+            choice: first(plan, by_satellites),
             over: None,
             known: plan.changes(),
         })
@@ -141,7 +139,7 @@ impl Procedures {
         };
         let stays = match act {
             Act::LargeFms(clicks) | Act::SmallFms(clicks) => {
-                open.turn(clicks, around.plan);
+                open.turn(clicks, around.plan, around.by_satellites);
                 true
             }
             Act::Enter => match open.selects() {
@@ -159,19 +157,21 @@ impl Procedures {
 }
 
 /// What is highlighted when the window opens.
-fn first(plan: &FlightPlan) -> Option<Choice> {
-    let mut there = CHOICES.iter().filter(|choice| choice.is_available(plan));
+fn first(plan: &FlightPlan, by_satellites: bool) -> Option<Choice> {
+    let mut there = CHOICES
+        .iter()
+        .filter(|choice| choice.is_available(plan, by_satellites));
     let approach = Choice::Approach;
-    if approach.is_available(plan) {
+    if approach.is_available(plan, by_satellites) {
         return Some(approach);
     }
     there.next().copied()
 }
 
-fn menu(plan: &FlightPlan, highlighted: Option<Choice>) -> Menu {
+fn menu(plan: &FlightPlan, highlighted: Option<Choice>, by_satellites: bool) -> Menu {
     let options = CHOICES.map(|choice| MenuOption {
         label: choice.label(),
-        is_available: choice.is_available(plan),
+        is_available: choice.is_available(plan, by_satellites),
     });
     let line = CHOICES
         .iter()
@@ -193,10 +193,10 @@ impl Open {
     }
 
     /// The window with the procedures of the `plan`.
-    pub(crate) fn shown(&self, plan: &FlightPlan) -> ProceduresWindow {
+    pub(crate) fn shown(&self, plan: &FlightPlan, by_satellites: bool) -> ProceduresWindow {
         let own = plan.navigation().plan();
         ProceduresWindow {
-            options: menu(plan, self.highlighted(plan)),
+            options: menu(plan, self.highlighted(plan, by_satellites), by_satellites),
             loaded: KINDS.map(|kind| own.procedure(kind).copied()),
             over: self.over,
         }
@@ -204,9 +204,11 @@ impl Open {
 
     /// What is highlighted now. The other display may have changed the plan, so that what was highlighted cannot
     /// be chosen any more.
-    fn highlighted(&self, plan: &FlightPlan) -> Option<Choice> {
-        let stays = self.choice.filter(|choice| choice.is_available(plan));
-        stays.or_else(|| first(plan))
+    fn highlighted(&self, plan: &FlightPlan, by_satellites: bool) -> Option<Choice> {
+        let stays = self
+            .choice
+            .filter(|choice| choice.is_available(plan, by_satellites));
+        stays.or_else(|| first(plan, by_satellites))
     }
 
     /// The kind of procedure that is to be chosen, if that is highlighted and nothing stands over the window.
@@ -217,12 +219,12 @@ impl Open {
         }
     }
 
-    fn turn(&mut self, clicks: i8, plan: &FlightPlan) {
+    fn turn(&mut self, clicks: i8, plan: &FlightPlan, by_satellites: bool) {
         match &mut self.over {
             Some(Over::Discontinue { is_yes }) if clicks != 0 => *is_yes = clicks < 0,
             Some(_) => {}
             None => {
-                let mut menu = menu(plan, self.highlighted(plan));
+                let mut menu = menu(plan, self.highlighted(plan, by_satellites), by_satellites);
                 menu.turn(clicks);
                 let line = menu.highlighted;
                 self.choice = line.and_then(|line| CHOICES.get(line)).copied();
@@ -234,7 +236,7 @@ impl Open {
     fn enter(&mut self, around: &mut Around<'_>) -> bool {
         // The other display may have been first in this step, and the crew has not seen yet what it would confirm.
         if self.notice(around.plan) {
-            self.choice = self.highlighted(around.plan);
+            self.choice = self.highlighted(around.plan, around.by_satellites);
             return true;
         }
         match self.over.take() {
@@ -248,7 +250,7 @@ impl Open {
             None => {}
         }
         let shown = self.choice;
-        self.choice = self.highlighted(around.plan);
+        self.choice = self.highlighted(around.plan, around.by_satellites);
         if self.choice != shown {
             // The crew has not seen yet what it would choose.
             return true;
@@ -260,7 +262,8 @@ impl Open {
             }
             Some(Choice::Approach) => around.plan.activate_approach(around.here),
             Some(Choice::VectorToFinal) => around.plan.activate_final_leg(around.here),
-            Some(Choice::MissedApproach | Choice::Select(_)) | None => return true,
+            Some(Choice::MissedApproach) => around.plan.activate_missed(around.here),
+            Some(Choice::Select(_)) | None => return true,
         };
         self.stays_after(done)
     }
