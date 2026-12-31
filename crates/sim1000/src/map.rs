@@ -288,12 +288,7 @@ impl Field {
                     }
                     self.draw_foreground(canvas, view, map, layers, weather, is_turned);
                 }),
-                None => {
-                    let words = if map.is_off_maps() { OFF_MAPS } else { LOST };
-                    canvas.text(self.ring.0, NOWHERE, words);
-                    traffic::draw_status(canvas, self, map);
-                    terrain::draw_status(canvas, self, map);
-                }
+                None => self.draw_no_position(canvas, map, layers, weather),
             }
             let tells_up = disc.is_none() && map.tells_directions();
             if let Some(view) = view.as_ref().filter(|_| tells_up) {
@@ -311,6 +306,24 @@ impl Field {
         Ok(scenes)
     }
 
+    /// Draws missing-position notice and hazard page status panels when no map view exists.
+    fn draw_no_position(
+        &self,
+        canvas: &mut Canvas<'_>,
+        map: &Map,
+        layers: &Layers,
+        weather: Option<&Weather>,
+    ) {
+        let words = if map.is_off_maps() { OFF_MAPS } else { LOST };
+        canvas.text(self.ring.0, NOWHERE, words);
+        traffic::draw_status(canvas, self, map, layers.traffic.tracks.len());
+        terrain::draw_status(canvas, self, map, &layers.terrain);
+        if map.weather.is_weather_page {
+            weather::draw_legend(canvas, self.window, map, weather);
+            weather::draw_page_notice(canvas, self, map, weather);
+        }
+    }
+
     /// Packs weather, symbol, route, callout, and vector layers for a turned non-traffic map.
     fn pack_layers(
         &self,
@@ -320,6 +333,11 @@ impl Field {
         weather: Option<&Weather>,
         (lacks, scenes): (&mut frame::Lacks, &mut Vec<Vec<u8>>),
     ) -> Result<(), FaceError> {
+        if map.terrain.is_some() && layers.terrain.has_data {
+            scenes.push(self.weather_scene(buffers, |c| {
+                terrain::draw_grid(c, view, map, &layers.terrain);
+            })?);
+        }
         if let Some(wx) = weather {
             scenes.push(self.weather_scene(buffers, |c| weather::draw_under(c, view, map, wx))?);
         }
@@ -372,10 +390,11 @@ impl Field {
             terrain::draw_impact(canvas, view, map);
             traffic::draw_tracks(canvas, self, view, map, &layers.traffic);
         }
-        traffic::draw_status(canvas, self, map);
-        terrain::draw_status(canvas, self, map);
+        traffic::draw_status(canvas, self, map, layers.traffic.tracks.len());
+        terrain::draw_status(canvas, self, map, &layers.terrain);
         if !map.is_traffic {
             weather::draw_legend(canvas, self.window, map, weather);
+            weather::draw_page_notice(canvas, self, map, weather);
         }
     }
 
@@ -402,6 +421,10 @@ impl Field {
             frame::ring(canvas, middle, radius);
             if map.is_traffic {
                 traffic::draw_rings(canvas, self);
+            } else if map.is_terrain {
+                terrain::draw_rings(canvas, self);
+            } else if map.weather.is_weather_page {
+                weather::draw_rings(canvas, self);
             }
         }
     }

@@ -100,3 +100,57 @@ fn overlaps_tape_excludes_airspeed_and_altitude_columns() {
     assert!(!overlaps_tape(80.0, 10.0));
     assert!(!overlaps_tape(920.0, 10.0));
 }
+
+struct RidgeDb(f64);
+
+impl avionics_base::navdata::NavDb for RidgeDb {
+    fn terrain_ft(
+        &self,
+        at: avionics_base::earth::LatLon,
+    ) -> Result<Option<f64>, avionics_base::navdata::NavDbError> {
+        let north_nm = (at.lat_deg - 40.0) * 60.0;
+        let elev = if north_nm > 2.0 { self.0 } else { 500.0 };
+        Ok(Some(elev))
+    }
+}
+
+#[test]
+fn svt_dem_relief_differs_from_fallback_and_shades_caution_and_warning() {
+    let mut face = FlightFace::new().unwrap();
+    let base = level_display();
+    let display = FlightDisplay {
+        over_ground: sim1000_avionics::flight_display::OverGround {
+            svt: active_svt(false, true),
+            ..base.over_ground
+        },
+        ..base
+    };
+    let origin = avionics_base::earth::LatLon::new(40.0, -75.0);
+    let mut low = Layers::NONE;
+    low.terrain.sample_from(origin, &RidgeDb(2_000.0));
+    let mut caution = Layers::NONE;
+    caution.terrain.sample_from(origin, &RidgeDb(4_200.0));
+    let mut warning = Layers::NONE;
+    warning.terrain.sample_from(origin, &RidgeDb(5_200.0));
+
+    let f_fallback = face.frame(&display, &Layers::NONE).unwrap();
+    let f_low = face.frame(&display, &low).unwrap();
+    let f_caution = face.frame(&display, &caution).unwrap();
+    let f_warning = face.frame(&display, &warning).unwrap();
+    let colours_of = |frame: &sim_glass::UnitFrame| -> Vec<Rgba8> {
+        frame
+            .sheets
+            .iter()
+            .flat_map(|s| s.scenes.iter())
+            .flat_map(|sc| crate::seen::scene(&sc.scene))
+            .map(|item| item.colour)
+            .collect()
+    };
+    let low_c = colours_of(&f_low);
+    let caution_c = colours_of(&f_caution);
+    let warning_c = colours_of(&f_warning);
+    assert_ne!(f_fallback, f_low);
+    assert!(!low_c.contains(&RELIEF_CAUTION) && !low_c.contains(&RELIEF_WARNING));
+    assert!(caution_c.contains(&RELIEF_CAUTION) && !caution_c.contains(&RELIEF_WARNING));
+    assert!(warning_c.contains(&RELIEF_WARNING));
+}

@@ -5,6 +5,7 @@
 //! Runs with zero allocation, enforces GPS altitude clearance per `TER-008`, gates broken ADC/GPS
 //! sensors, and exposes softkey controls for `Map - Terrain-SVS` and the `TER` overlay toggle.
 
+mod grid;
 mod prefs;
 
 use core::time::Duration;
@@ -16,6 +17,7 @@ pub use avionics_terrain::{
     AlertLevel, Call, CautionElevation, HazardAlert, HazardKind, LookAhead, Ownship, Sensitivity,
     StepOutcome, TerrainSetup, TerrainState,
 };
+pub use grid::{TERRAIN_NO_DATA, TERRAIN_SIDE, TERRAIN_STEP_NM, TerrainGrid};
 pub use prefs::{TerrainBadge, TerrainOverlayMode, TerrainPrefs};
 
 use crate::engine_strip::Counted;
@@ -42,6 +44,9 @@ pub struct TerrainSystem {
     test_started: Option<Time>,
     pending_call: Option<Call>,
     on_ground: bool,
+    ground_ft: Option<i32>,
+    clearance_ft: Option<i32>,
+    has_data: bool,
 }
 
 impl TerrainSystem {
@@ -57,6 +62,9 @@ impl TerrainSystem {
             test_started: None,
             pending_call: None,
             on_ground: false,
+            ground_ft: None,
+            clearance_ft: None,
+            has_data: false,
         }
     }
 
@@ -166,6 +174,9 @@ impl TerrainSystem {
             uncharted: self.state.is_uncharted_ahead(),
             testing: self.is_testing(),
             on_ground: self.on_ground,
+            ground_ft: self.ground_ft,
+            clearance_ft: self.clearance_ft,
+            has_data: self.has_data,
         }
     }
 }
@@ -191,6 +202,9 @@ impl Counted {
         let gps_alt = gps_ok
             .then(|| gps.height_above_sea.valid().map(|ft| ft.0))
             .flatten();
+        self.terrain.ground_ft = None;
+        self.terrain.clearance_ft = None;
+        self.terrain.has_data = false;
         let ownship = ground.at.map(|at| {
             let (terrain_ft, terrain_failed) = match database.terrain_ft(at) {
                 Ok(ft) => (ft, false),
@@ -200,11 +214,15 @@ impl Counted {
                 ) => (None, false),
                 Err(_) => (None, true),
             };
+            let agl_ft = gps_alt.zip(terrain_ft).map(|(alt, terr)| alt - terr);
+            self.terrain.has_data = terrain_ft.is_some();
+            self.terrain.ground_ft = terrain_ft.map(|ft| libm::round(ft) as i32);
+            self.terrain.clearance_ft = agl_ft.map(|ft| libm::round(ft) as i32);
             Ownship {
                 at,
                 // TER-008: use GPS altitude above GSL for alerting.
                 altitude_ft: gps_alt,
-                above_ground_ft: gps_alt.zip(terrain_ft).map(|(alt, terr)| alt - terr),
+                above_ground_ft: agl_ft,
                 track_deg: ground.track.valid().map_or(0.0, |trk| trk.0),
                 ground_speed_kt: ground.ground_speed.valid().map_or(0.0, |spd| spd.0),
                 vertical_fpm: gps_ok

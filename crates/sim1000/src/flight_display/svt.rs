@@ -3,9 +3,10 @@
 //! Synthetic Vision Technology (SVT) background renderer: perspective terrain, grid, horizon
 //! heading ticks/labels, pathway boxes, flight path marker, airport signs, and extreme-pitch bars.
 
-use avionics_base::earth::wrap_180;
+use avionics_base::earth::{LatLon, wrap_180};
 use sim_glass::{Canvas, FaceId, LayerId, Rect, Rgba8, Text, pt};
 use sim1000_avionics::flight_display::svt::{AirportCue, SvtView};
+use sim1000_avionics::terrain::TerrainGrid;
 
 use super::attitude::{down, steep_held};
 use super::{NOSE, airspeed, altitude};
@@ -48,8 +49,24 @@ pub(super) fn overlaps_tape(x: f32, half_w: f32) -> bool {
     hits(air) || hits(alt)
 }
 
+/// Perspective range rings used when projecting resident DEM terrain ridges (far to near, NM).
+const RELIEF_RINGS_NM: [f64; 7] = [10.0, 7.5, 5.5, 3.8, 2.5, 1.5, 0.8];
+/// Bearing sample step across the synthetic view horizontal field (degrees).
+const RELIEF_HALF_DEG: i32 = 36;
+const RELIEF_STEP_DEG: i32 = 3;
+/// Terrain caution and warning shading matching `TER-015` (relative to ownship altitude).
+const RELIEF_WARNING: Rgba8 = Rgba8::rgb(212, 38, 34);
+const RELIEF_CAUTION: Rgba8 = Rgba8::rgb(228, 206, 28);
+const RELIEF_RIDGE: Rgba8 = Rgba8::rgba(18, 26, 16, 130);
+
 /// Draws the perspective SVT background inside the rotated horizon frame (`LayerId::Background`).
-pub(super) fn draw_backdrop(canvas: &mut Canvas<'_>, pitch: f32, turned: f32) {
+pub(super) fn draw_backdrop(
+    canvas: &mut Canvas<'_>,
+    pitch: f32,
+    turned: f32,
+    svt: Option<&SvtView>,
+    terrain: &TerrainGrid,
+) {
     let line = down(pitch).clamp(-FAR, FAR);
     let band = |top: f32, foot: f32| Rect::new(-FAR, top, 2.0 * FAR, (foot - top).max(0.0));
     let [_, _, _, (_, deepest_col)] = TERRAIN_BANDS;
@@ -60,7 +77,7 @@ pub(super) fn draw_backdrop(canvas: &mut Canvas<'_>, pitch: f32, turned: f32) {
         return;
     }
     canvas.shade(band(-FAR, line), SKY, SKY_LOW);
-    // Distance-shaded topographic bands from horizon downward.
+    // Distance-shaded topographic bands from horizon downward (fallback and base floor).
     for [(a_deg, a_col), (b_deg, b_col)] in TERRAIN_BANDS.array_windows() {
         let top = down(pitch + a_deg).clamp(line, FAR);
         let foot = down(pitch + b_deg).clamp(line, FAR);
@@ -70,9 +87,88 @@ pub(super) fn draw_backdrop(canvas: &mut Canvas<'_>, pitch: f32, turned: f32) {
     }
     let deepest = down(pitch + 16.0).clamp(line, FAR);
     canvas.fill(band(deepest, FAR), deepest_col);
-    draw_terrain_grid(canvas, pitch, line);
+    let drew_dem = svt.is_some_and(|view| draw_terrain_relief(canvas, pitch, view, terrain));
+    if !drew_dem {
+        draw_terrain_grid(canvas, pitch, line);
+    }
     // Crisp white zero-pitch line across the whole display (SVT-015).
     canvas.line(pt(-FAR, line), pt(FAR, line), 2.0, WHITE);
+}
+
+/// Projects resident DEM elevations as painter's-algorithm terrain ridges with caution/warning
+/// shading. Returns `false` when no DEM data or ownship state is available.
+fn draw_terrain_relief(
+    canvas: &mut Canvas<'_>,
+    pitch: f32,
+    svt: &SvtView,
+    terrain: &TerrainGrid,
+) -> bool {
+    let (Some(origin), Some(heading_deg), Some(alt_ft)) =
+        (terrain.origin, svt.heading_deg, svt.alt_ft)
+    else {
+        return false;
+    };
+    if !terrain.has_data {
+        return false;
+    }
+    let cos_lat = origin.lat_deg.to_radians().cos().abs().max(0.15);
+    let mut drew_any = false;
+    for (ring_idx, &dist_nm) in RELIEF_RINGS_NM.iter().enumerate() {
+        let depth_t = ring_idx as f32 / (RELIEF_RINGS_NM.len().saturating_sub(1)) as f32;
+        let mut ridge: Vec<(f32, f32, f64)> = Vec::with_capacity(25);
+        let mut az_i = -RELIEF_HALF_DEG;
+        while az_i <= RELIEF_HALF_DEG {
+            let az_deg = f64::from(az_i);
+            let brg_rad = (heading_deg + az_deg).to_radians();
+            let probe = LatLon {
+                lat_deg: origin.lat_deg + (dist_nm * brg_rad.cos()) / 60.0,
+                lon_deg: origin.lon_deg + (dist_nm * brg_rad.sin()) / (60.0 * cos_lat),
+            };
+            if let Some(elev_ft) = terrain.sample_ft(probe) {
+                let elev_deg = ((elev_ft - alt_ft) / (dist_nm * FT_PER_NM))
+                    .atan()
+                    .to_degrees() as f32;
+                let x = az_deg as f32 * PX_PER_DEG;
+                let y = down(pitch - elev_deg).clamp(-FAR, FAR);
+                ridge.push((x, y, elev_ft));
+            }
+            az_i += RELIEF_STEP_DEG;
+        }
+        if ridge.len() < 2 {
+            continue;
+        }
+        drew_any = true;
+        for [(x0, y0, e0), (x1, y1, e1)] in ridge.array_windows() {
+            let avg_elev = (*e0 + *e1) * 0.5;
+            let colour = relief_colour(avg_elev, alt_ft, depth_t);
+            let quad = [pt(*x0, *y0), pt(*x1, *y1), pt(*x1, FAR), pt(*x0, FAR)];
+            canvas.polygon(&quad, colour);
+            canvas.line(pt(*x0, *y0), pt(*x1, *y1), 1.2, RELIEF_RIDGE);
+        }
+    }
+    drew_any
+}
+
+/// Topographic + relative-clearance colour for a projected terrain ridge quad (`TER-015`).
+fn relief_colour(elev_ft: f64, alt_ft: f64, depth_t: f32) -> Rgba8 {
+    let diff = elev_ft - alt_ft;
+    if diff >= -100.0 {
+        return RELIEF_WARNING;
+    }
+    if diff >= -1_000.0 {
+        return RELIEF_CAUTION;
+    }
+    let (r, g, b) = if elev_ft >= 6_000.0 {
+        (134.0_f32, 112.0, 82.0)
+    } else if elev_ft >= 3_000.0 {
+        (108.0, 98.0, 58.0)
+    } else if elev_ft >= 1_000.0 {
+        (76.0, 96.0, 46.0)
+    } else {
+        (46.0, 74.0, 36.0)
+    };
+    let shade = 0.72 + 0.28 * depth_t;
+    Rgba8::rgb((r * shade) as u8, (g * shade) as u8, (b * shade) as u8)
 }
 
 /// Draws perspective north-south and east-west grid lines receding to the horizon (`SVT-007`).

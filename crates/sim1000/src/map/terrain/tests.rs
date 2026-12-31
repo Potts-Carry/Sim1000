@@ -175,3 +175,40 @@ fn renders_terrain_page_warning_and_overlay_badge() {
     assert!(pfd.over_ground.map.unwrap().terrain.is_some());
     assert!(!pfd_face.frame(pfd, &layers).unwrap().sheets.is_empty());
 }
+
+struct EmptyTerrainDb;
+
+impl NavDb for EmptyTerrainDb {
+    fn terrain_ft(&self, _at: LatLon) -> Result<Option<f64>, NavDbError> {
+        Err(NavDbError::Missing)
+    }
+}
+
+#[test]
+fn terrain_svs_page_renders_dem_relief_and_no_data_notice() {
+    let open = [Hand {
+        on: Display::MultiFunction,
+        act: Act::SmallFms(5),
+    }];
+    let mut face = MultiFunctionFace::new().unwrap();
+
+    let mut deck_ok = Deck::default();
+    let mut layers_ok = Layers::NONE;
+    run_step(&mut deck_ok, &mut layers_ok, &RidgeDb(2_500.0), &open);
+    assert!(layers_ok.terrain.has_data);
+    let mfd_ok = deck_ok.multi_function_display().unwrap().unit.shown();
+    let badge_ok = mfd_ok.map.unwrap().terrain.unwrap();
+    assert!(badge_ok.has_data);
+    assert_eq!(badge_ok.ground_ft, Some(500));
+    assert_eq!(badge_ok.clearance_ft, Some(1_900));
+    let frame_ok = face.frame(mfd_ok, &layers_ok).unwrap();
+
+    let mut deck_empty = Deck::default();
+    let mut layers_empty = Layers::NONE;
+    run_step(&mut deck_empty, &mut layers_empty, &EmptyTerrainDb, &open);
+    assert!(!layers_empty.terrain.has_data);
+    let mfd_empty = deck_empty.multi_function_display().unwrap().unit.shown();
+    assert!(!mfd_empty.map.unwrap().terrain.unwrap().has_data);
+    let frame_empty = face.frame(mfd_empty, &layers_empty).unwrap();
+    assert_ne!(frame_ok, frame_empty);
+}

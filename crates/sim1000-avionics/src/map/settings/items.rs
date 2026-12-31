@@ -3,8 +3,8 @@
 //! The settings of the maps in their groups and in their order: 02177-03b#fig-5-8, 02177-03b#fig-5-37,
 //! 02177-03b#fig-8-3, 02177-03b#tab-5-2 and 02177-03b#tab-5-5.
 //!
-//! What the maps do not show yet stands in its place and is subdued. Not here yet: what the groups for the weather, the
-//! traffic and the profile of the flight hold.
+//! What the maps do not show yet stands in its place and is subdued. Not here yet: what the group for the profile of
+//! the flight holds.
 
 mod tables;
 
@@ -12,7 +12,8 @@ use super::turned;
 use super::value::{Choices, SettingLine, SettingPart, SettingValue, TimeForm};
 use crate::map::{LookAhead, MapRange, MapSetup, Orientation, SymbolKind, ZoomedDisplays};
 use crate::setup_page::{NumberEntry, Shape};
-use tables::{AIRSPACE, AIRWAYS, AVIATION, LAND, MAP};
+use crate::traffic::{ALTITUDE_MODES, TrafficFilter, VectorMode};
+use tables::{AIRSPACE, AIRWAYS, AVIATION, LAND, MAP, TRAFFIC, WEATHER};
 
 /// The longest reserve of fuel, minutes.
 const MOST_RESERVE_MIN: u16 = 23 * 60 + 59;
@@ -74,7 +75,9 @@ impl SettingGroup {
             Self::Aviation => &AVIATION,
             Self::Airspace => &AIRSPACE,
             Self::Airways => &AIRWAYS,
-            Self::Weather | Self::Traffic | Self::Profile => &[],
+            Self::Weather => &WEATHER,
+            Self::Traffic => &TRAFFIC,
+            Self::Profile => &[],
         }
     }
 
@@ -120,6 +123,15 @@ pub(super) enum Item {
     AltitudeArc,
     WindVector,
     FuelRange,
+    WxNexrad,
+    WxMetar,
+    WxLightning,
+    WxCloudTops,
+    WxLegend,
+    TrafficOverlay,
+    TrafficMode,
+    TrafficAltMode,
+    TrafficMotion,
     Symbol(SymbolKind),
     Absent(Absent),
 }
@@ -150,6 +162,15 @@ impl Item {
             Self::AltitudeArc => "Select ALT Arc",
             Self::WindVector => "Wind Vector",
             Self::FuelRange => "Fuel Range (RSV)",
+            Self::WxNexrad => "NEXRAD",
+            Self::WxMetar => "METAR",
+            Self::WxLightning => "Lightning",
+            Self::WxCloudTops => "Cloud Tops",
+            Self::WxLegend => "WX Legend",
+            Self::TrafficOverlay => "Traffic",
+            Self::TrafficMode => "Traffic Mode",
+            Self::TrafficAltMode => "ALT Mode",
+            Self::TrafficMotion => "Motion Vector",
             Self::Absent(its) => its.name,
             Self::Symbol(kind) => match kind {
                 SymbolKind::LargeAirport => "Large Airport",
@@ -175,7 +196,16 @@ impl Item {
             | Self::CompassRose
             | Self::AllCallouts
             | Self::AltitudeArc
-            | Self::WindVector => &[SettingPart::Word],
+            | Self::WindVector
+            | Self::WxNexrad
+            | Self::WxMetar
+            | Self::WxLightning
+            | Self::WxCloudTops
+            | Self::WxLegend
+            | Self::TrafficOverlay
+            | Self::TrafficMode
+            | Self::TrafficAltMode
+            | Self::TrafficMotion => &[SettingPart::Word],
             Self::NorthUpAbove
             | Self::Callouts
             | Self::AutoZoom
@@ -191,10 +221,19 @@ impl Item {
     const fn switch(self, setup: &mut MapSetup) -> Option<&mut bool> {
         match self {
             Self::Orientation
+            | Self::TrafficMode
+            | Self::TrafficAltMode
+            | Self::TrafficMotion
             | Self::MostAhead
             | Self::LeastAhead
             | Self::TimeOut
             | Self::Absent(_) => None,
+            Self::WxNexrad => Some(&mut setup.weather.nexrad),
+            Self::WxMetar => Some(&mut setup.weather.metar),
+            Self::WxLightning => Some(&mut setup.weather.lightning),
+            Self::WxCloudTops => Some(&mut setup.weather.cloud_tops),
+            Self::WxLegend => Some(&mut setup.weather.wx_legend),
+            Self::TrafficOverlay => Some(&mut setup.traffic.overlay_on),
             Self::AutoZoom => Some(&mut setup.auto_zoom.is_on),
             Self::TrackVector => Some(&mut setup.vectors.track),
             Self::AltitudeArc => Some(&mut setup.vectors.altitude),
@@ -295,6 +334,9 @@ impl Item {
             (Self::TrackVector, SettingPart::Value) => Some(Choices::LookAhead),
             (_, SettingPart::Value) => Some(Choices::Ranges(self.most())),
             (Self::Orientation, SettingPart::Word) => Some(Choices::Orientations),
+            (Self::TrafficMode, SettingPart::Word) => Some(Choices::TrafficFilters),
+            (Self::TrafficAltMode, SettingPart::Word) => Some(Choices::AltitudeModes),
+            (Self::TrafficMotion, SettingPart::Word) => Some(Choices::VectorModes),
             _ => None,
         }
     }
@@ -315,7 +357,22 @@ impl Item {
             // Off stands before on.
             *is_on = clicks > 0 || *is_on && clicks == 0;
         } else {
-            setup.orientation = turned(&Orientation::ALL, setup.orientation, clicks);
+            match self {
+                Self::TrafficMode => {
+                    setup.traffic.filter =
+                        turned(&TrafficFilter::ALL, setup.traffic.filter, clicks);
+                }
+                Self::TrafficAltMode => {
+                    setup.traffic.altitude =
+                        turned(&ALTITUDE_MODES, setup.traffic.altitude, clicks);
+                }
+                Self::TrafficMotion => {
+                    setup.traffic.vectors = turned(&VectorMode::ALL, setup.traffic.vectors, clicks);
+                }
+                _ => {
+                    setup.orientation = turned(&Orientation::ALL, setup.orientation, clicks);
+                }
+            }
         }
     }
 
@@ -326,6 +383,15 @@ impl Item {
             (Self::Absent(its), SettingPart::Value) => its.value,
             (Self::Orientation, SettingPart::Word) => {
                 Some(SettingValue::Orientation(setup.orientation))
+            }
+            (Self::TrafficMode, SettingPart::Word) => {
+                Some(SettingValue::TrafficFilter(setup.traffic.filter))
+            }
+            (Self::TrafficAltMode, SettingPart::Word) => {
+                Some(SettingValue::AltitudeMode(setup.traffic.altitude))
+            }
+            (Self::TrafficMotion, SettingPart::Word) => {
+                Some(SettingValue::VectorMode(setup.traffic.vectors))
             }
             (_, SettingPart::Word) => self
                 .switch(&mut setup)

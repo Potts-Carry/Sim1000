@@ -16,8 +16,8 @@ pub use avionics_traffic::{
     TrafficOutcome, TrafficService, TrafficSetup, TrafficState, TrafficTrack,
 };
 pub use prefs::{
-    TrafficBadge, TrafficFilter, TrafficMode, TrafficPrefs, VectorMode, altitude_label,
-    altitude_short, next_altitude_mode,
+    ALTITUDE_MODES, TrafficBadge, TrafficFilter, TrafficMode, TrafficPrefs, VectorMode,
+    altitude_label, altitude_short, next_altitude_mode,
 };
 
 /// Maximum number of assessed traffic tracks held at one time.

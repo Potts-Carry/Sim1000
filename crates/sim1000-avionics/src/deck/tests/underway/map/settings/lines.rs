@@ -68,12 +68,27 @@ const AIRWAYS: [Said; 2] = [
     ("Low ALT Airways", "Off", "50NM", true),
     ("High ALT Airways", "Off", "50NM", true),
 ];
-const GROUPS: [(&str, &[Said]); 5] = [
+const WEATHER: [Said; 5] = [
+    ("NEXRAD", "Off", "", true),
+    ("METAR", "Off", "", true),
+    ("Lightning", "Off", "", true),
+    ("Cloud Tops", "Off", "", true),
+    ("WX Legend", "Off", "", true),
+];
+const TRAFFIC: [Said; 4] = [
+    ("Traffic", "Off", "", true),
+    ("Traffic Mode", "All Traffic", "", true),
+    ("ALT Mode", "NORMAL", "", true),
+    ("Motion Vector", "Off", "", true),
+];
+const GROUPS: [(&str, &[Said]); 7] = [
     ("Map", &MAP),
     ("Land", &LAND),
     ("Aviation", &AVIATION),
     ("Airspace", &AIRSPACE),
     ("Airways", &AIRWAYS),
+    ("Weather", &WEATHER),
+    ("Traffic", &TRAFFIC),
 ];
 
 /// Each line of every group stands in its place, and what the maps do not show is subdued there.
@@ -139,8 +154,10 @@ fn the_knobs_go_through_every_field_that_can_be_set() {
         let mut flight = opened();
         flight.work_on(ON, &[Act::SmallFms(number), Act::Enter]);
         for _ in &wanted {
-            // Of a switch that is on, and of one that is off, one of the two is something else.
-            flight.work_on(ON, &[Act::SmallFms(-1), Act::Enter]);
+            // Of a switch that is on, and of one that is off, one of the two is something else;
+            // groups whose defaults all sit at index zero move forward with `+1`.
+            let step = if number >= 5 { 1 } else { -1 };
+            flight.work_on(ON, &[Act::SmallFms(step), Act::Enter]);
         }
         let is_changed = flight.deck.setup().map != MapSetup::default();
         assert_eq!(is_changed, !wanted.is_empty());
@@ -159,16 +176,11 @@ fn a_group_is_chosen_from_a_list() {
     let mut flight = opened();
     assert_eq!(list(&flight), None);
     let names = [
-        "Map",
-        "Land",
-        "Aviation",
-        "Airspace",
-        "Airways",
-        "(Weather)",
-        "(Traffic)",
-        "(VSD)",
+        "Map", "Land", "Aviation", "Airspace", "Airways", "Weather", "Traffic", "(VSD)",
     ];
-    for name in ["Land", "Aviation", "Airspace", "Airways", "Airways"] {
+    for name in [
+        "Land", "Aviation", "Airspace", "Airways", "Weather", "Traffic", "Traffic",
+    ] {
         flight.work_on(ON, &[Act::SmallFms(1)]);
         let (seen, lit) = list(&flight).unwrap();
         assert_eq!((seen, lit.as_str()), (names.map(String::from).into(), name));
@@ -176,7 +188,7 @@ fn a_group_is_chosen_from_a_list() {
     }
     // The large knob goes through it too, and what is not confirmed is lost.
     flight.work_on(ON, &[Act::LargeFms(-2)]);
-    assert_eq!(list(&flight).unwrap().1, "Aviation");
+    assert_eq!(list(&flight).unwrap().1, "Airways");
     flight.work_on(ON, &[Act::Clear]);
     let shown = window(&flight).unwrap();
     assert_eq!((shown.group, shown.list), (SettingGroup::Map, None));
@@ -230,4 +242,31 @@ fn a_range_is_chosen_from_a_list() {
     assert_eq!(list(&flight), Some((ways.into(), "Track up".into())));
     flight.work_on(ON, &[Act::Clear, Act::LargeFms(1), Act::SmallFms(1)]);
     assert_eq!((lines(&flight)[1].1, list(&flight)), ("On", None));
+}
+
+/// Weather and Traffic settings groups mutate `MapSetup` directly (`TFC-133..136`).
+#[test]
+fn weather_and_traffic_groups_update_map_setup() {
+    let mut flight = opened();
+    // Group 5 is Weather: toggle NEXRAD and WX Legend on.
+    flight.work_on(ON, &[Act::SmallFms(5), Act::Enter]);
+    assert_eq!(window(&flight).unwrap().group, SettingGroup::Weather);
+    flight.work_on(ON, &[Act::SmallFms(1), Act::Enter]); // NEXRAD On -> METAR
+    flight.work_on(ON, &[Act::LargeFms(3), Act::SmallFms(1), Act::Enter]); // WX Legend On
+    let wx = flight.deck.setup().map.weather;
+    assert!(wx.nexrad && !wx.metar && !wx.lightning && !wx.cloud_tops && wx.wx_legend);
+
+    // Return to group selector and open Traffic (group 6).
+    let mut flight = opened();
+    flight.work_on(ON, &[Act::SmallFms(6), Act::Enter]);
+    assert_eq!(window(&flight).unwrap().group, SettingGroup::Traffic);
+    flight.work_on(ON, &[Act::SmallFms(1), Act::Enter]); // Traffic On -> Traffic Mode
+    flight.work_on(ON, &[Act::SmallFms(2), Act::Enter]); // TA Only -> ALT Mode
+    flight.work_on(ON, &[Act::SmallFms(1), Act::Enter]); // Above -> Motion Vector
+    flight.work_on(ON, &[Act::SmallFms(2), Act::Enter]); // REL
+    let tfc = flight.deck.setup().map.traffic;
+    assert!(tfc.overlay_on);
+    assert_eq!(tfc.filter, crate::traffic::TrafficFilter::TaOnly);
+    assert_eq!(tfc.altitude, crate::traffic::AltitudeMode::Above);
+    assert_eq!(tfc.vectors, crate::traffic::VectorMode::Relative);
 }

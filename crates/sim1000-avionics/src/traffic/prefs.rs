@@ -42,6 +42,9 @@ pub enum VectorMode {
 }
 
 impl VectorMode {
+    /// All motion vector modes in menu order.
+    pub const ALL: [Self; 3] = [Self::Off, Self::Absolute, Self::Relative];
+
     /// Next mode when cycling with the softkey.
     #[must_use]
     pub const fn next(self) -> Self {
@@ -76,6 +79,9 @@ pub enum TrafficFilter {
 }
 
 impl TrafficFilter {
+    /// All traffic filter modes in menu order (`TFC-134..136`).
+    pub const ALL: [Self; 3] = [Self::All, Self::TaPa, Self::TaOnly];
+
     /// Whether a track with `threat` passes this filter.
     #[must_use]
     pub const fn allows(self, threat: Threat) -> bool {
@@ -131,6 +137,14 @@ impl Default for TrafficPrefs {
         }
     }
 }
+
+/// All altitude display bands in menu order.
+pub const ALTITUDE_MODES: [AltitudeMode; 4] = [
+    AltitudeMode::Normal,
+    AltitudeMode::Above,
+    AltitudeMode::Below,
+    AltitudeMode::Unrestricted,
+];
 
 /// Short label for an [`AltitudeMode`] shown under the map traffic icon (`TFC-132`).
 #[must_use]

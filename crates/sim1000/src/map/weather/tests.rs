@@ -292,3 +292,45 @@ fn legend_rect_covers_whole_and_inset_and_omits_compass() {
     assert!(legend_rect(win, &base_map(Room::Compass, on)).is_none());
     assert!(legend_rect(win, &base_map(Room::Whole, WeatherBadge::default())).is_none());
 }
+
+#[test]
+fn weather_page_renders_empty_notice_distinct_from_live_data() {
+    let mut face = MultiFunctionFace::new().unwrap();
+    let badge = WeatherBadge {
+        is_weather_page: true,
+        ..WeatherBadge::default()
+    };
+    let shown = MultiFunctionDisplay {
+        map: Some(base_map(Room::Whole, badge)),
+        ..MultiFunctionDisplay::default()
+    };
+    let wx = sample_weather();
+    let live = face
+        .frame_with_weather(&shown, &Layers::NONE, Some(&wx))
+        .unwrap();
+    let empty = face
+        .frame_with_weather(&shown, &Layers::NONE, Some(&Weather::default()))
+        .unwrap();
+    let absent = face.frame(&shown, &Layers::NONE).unwrap();
+    let words_of = |frame: &sim_glass::UnitFrame| -> Vec<String> {
+        frame
+            .sheets
+            .iter()
+            .flat_map(|s| s.scenes.iter())
+            .flat_map(|sc| crate::seen::scene(&sc.scene))
+            .filter_map(|item| match item.shape {
+                crate::seen::Shape::Text(text, _, _, _) => Some(text),
+                _ => None,
+            })
+            .collect()
+    };
+    let live_words = words_of(&live);
+    let empty_words = words_of(&empty);
+    let absent_words = words_of(&absent);
+    assert_ne!(live, empty);
+    assert!(!live_words.iter().any(|w| w == "NO FIS-B WX DATA"));
+    assert!(empty_words.iter().any(|w| w == "NO FIS-B WX DATA"));
+    assert!(empty_words.iter().any(|w| w == "NO DATA"));
+    assert!(absent_words.iter().any(|w| w == "NO FIS-B WX DATA"));
+    assert!(absent_words.iter().any(|w| w == "NO DATA"));
+}

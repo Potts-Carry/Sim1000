@@ -24,6 +24,7 @@ use crate::FaceError;
 use crate::colours::{BLACK, GROUND, LOST, SHADED, SKY, SKY_LOW, WHITE, YELLOW};
 use crate::screen::SCREEN;
 use sim1000_avionics::flight_display::svt::SvtView;
+use sim1000_avionics::terrain::TerrainGrid;
 
 /// How far the eye is from the screen, in units. The pitch scale is seen in perspective: its marks are
 /// closest at the nose, and from the nose to one that is `a` degrees away it is this times the tangent
@@ -81,6 +82,7 @@ pub(super) fn draw_with_svt(
     notice: Option<AttitudeNotice>,
     commands: Option<Commands>,
     svt: Option<&SvtView>,
+    terrain: &TerrainGrid,
 ) -> Result<(), FaceError> {
     if let Some(words @ (AttitudeNotice::StandStill | AttitudeNotice::WingsLevel)) = notice {
         let marked = still(canvas, scales, |colour| colour);
@@ -99,7 +101,7 @@ pub(super) fn draw_with_svt(
         canvas.placed(NOSE, turned, |canvas| {
             canvas.layer(LayerId::Background);
             match svt_on {
-                Some(_) => svt::draw_backdrop(canvas, pitch, turned),
+                Some(view) => svt::draw_backdrop(canvas, pitch, turned, Some(view), terrain),
                 None => horizon(canvas, pitch, turned),
             }
         });
