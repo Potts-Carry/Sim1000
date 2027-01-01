@@ -116,7 +116,7 @@ impl<L: avionics_msfs::Simulator<Error = Infallible>> Simulator for Aircraft<L> 
     }
 
     fn is_gone(simulation: Simulation) -> bool {
-        matches!(simulation, Simulation::NoFlight | Simulation::Silent)
+        simulation == Simulation::Silent
     }
 
     fn turn(&mut self, heard: &Self::Heard, pacer: &mut Pacer, events: &mut Events) -> Turn<Seen> {
