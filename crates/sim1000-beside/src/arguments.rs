@@ -13,13 +13,16 @@ use crate::panels::PanelPorts;
 
 /// How the program is called.
 pub const USAGE: &str = "\
-sim1000 [--xplane 127.0.0.1:49000 | --demo] [--cockpit 127.0.0.1:48100]
+sim1000 [--xplane 127.0.0.1:49000 | --msfs ADDRESS | --demo] [--cockpit 127.0.0.1:48100]
         [--window] [--window-right] [--full-screen] [--screen-left N] [--screen-right N]
         [--panels] [--panel-left PORT] [--panel-right PORT] [--panel-speed 115200] [--instants] [--metric] [--silent]
         [--engine-hours FILE] [--user-waypoints FILE] [--memory FOLDER]
         [--navigation-data FOLDER] [--checklists FILE] [--fault HEAD]
 
   --xplane        where X-Plane listens
+  --msfs          flies beside Microsoft Flight Simulator instead, which listens for programs at this address,
+                  and only reads there: no knob or key of the deck does anything to that simulator, and the
+                  deck has no autopilot. No flight has tried it yet
   --demo          flies a made-up flight instead, without any simulator. It adds nothing to the file of
                   --engine-hours
   --cockpit       where the plugin in the cockpit calls this program
@@ -86,6 +89,8 @@ With RUST_LOG=info,wgpu_hal=error,sim1000_beside=debug the log says what the dis
 pub struct Arguments {
     /// Where X-Plane listens.
     pub xplane: SocketAddr,
+    /// Where Microsoft Flight Simulator listens, if the deck flies beside that one.
+    pub msfs: Option<SocketAddr>,
     /// Whether a made-up flight takes the place of X-Plane.
     pub demo: bool,
     /// Where the plugin in the cockpit calls the deck. Windows gives ports from 49152 on to whoever asks
@@ -142,6 +147,7 @@ impl Default for Arguments {
         Self {
             xplane: ([127, 0, 0, 1], 49_000).into(),
             cockpit: ([127, 0, 0, 1], 48_100).into(),
+            msfs: None,
             demo: false,
             windows: [false; 2],
             full_screen: false,
@@ -195,6 +201,9 @@ pub enum UsageError {
     /// This option has no file or folder behind it.
     #[error("{0} needs the name of a file or a folder")]
     File(String),
+    /// The deck flies beside one simulator.
+    #[error("--xplane, --msfs and --demo exclude each other: the deck has one aircraft")]
+    Aircraft,
     /// No fault has this head.
     #[error("no unit reports a fault {0:?}")]
     Fault(String),
@@ -227,12 +236,17 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageErr
     let mut arguments = Arguments::default();
     let mut heads = Vec::new();
     let mut words = words.into_iter();
+    let mut is_xplane_named = false;
     while let Some(option) = words.next() {
         if switch(&mut arguments, &option) {
             continue;
         }
         let place = match option.as_str() {
-            "--xplane" => &mut arguments.xplane,
+            "--xplane" => {
+                is_xplane_named = true;
+                &mut arguments.xplane
+            }
+            "--msfs" => arguments.msfs.get_or_insert(arguments.xplane),
             "--cockpit" => &mut arguments.cockpit,
             "--panel-left" | "--panel-right" => {
                 let port = words.next().filter(|word| !word.starts_with("--"));
@@ -295,13 +309,21 @@ pub fn parse(words: impl IntoIterator<Item = String>) -> Result<Wanted, UsageErr
         let address = words.next().and_then(|word| word.parse().ok());
         *place = address.ok_or(UsageError::Address(option))?;
     }
-    if let [Some(left), Some(right)] = arguments.screens
-        && left == right
-    {
-        return Err(UsageError::SameScreen(left));
-    }
+    agree(&arguments, is_xplane_named)?;
     arguments.faults = Faults::of(|fault| heads.iter().any(|head| head == fault.head));
     Ok(Wanted::Flight(Box::new(arguments)))
+}
+
+/// Whether the options can hold together: there is one aircraft, and a screen for each display.
+fn agree(arguments: &Arguments, is_xplane_named: bool) -> Result<(), UsageError> {
+    let aircraft = [is_xplane_named, arguments.msfs.is_some(), arguments.demo];
+    if aircraft.into_iter().filter(|is_named| *is_named).count() > 1 {
+        return Err(UsageError::Aircraft);
+    }
+    match arguments.screens {
+        [Some(left), Some(right)] if left == right => Err(UsageError::SameScreen(left)),
+        _ => Ok(()),
+    }
 }
 
 #[cfg(test)]

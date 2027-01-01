@@ -30,7 +30,7 @@ use crate::profile_card::FolderProfileCard;
 use crate::simulator::Simulator;
 use crate::sounds::Speaker;
 use crate::user_waypoints::{UserWaypoints, UserWaypointsError};
-use crate::{almanac, demo, xplane};
+use crate::{almanac, demo, msfs, xplane};
 
 /// The least time between two pictures, but for what the crew has done.
 const PICTURE: Duration = Duration::from_millis(33);
@@ -41,6 +41,9 @@ pub enum FlightError {
     /// X-Plane cannot be heard.
     #[error("X-Plane cannot be heard")]
     XPlane(#[from] LinkError),
+    /// Microsoft Flight Simulator cannot be called there.
+    #[error("Microsoft Flight Simulator cannot be called there")]
+    Msfs(#[from] avionics_msfs::Broken),
     /// No cockpit can be served.
     #[error("no cockpit can be served")]
     Serving(#[from] ServingError),
@@ -126,7 +129,7 @@ fn chosen(arguments: &Arguments, there: impl FnOnce(Option<PathBuf>) -> Database
     }
 }
 
-/// Flies beside X-Plane, or the demonstration, until `pane` is closed. The `cameras` draw the displays, from the
+/// Flies beside a simulator, or the demonstration, until `pane` is closed. The `cameras` draw the displays, from the
 /// left, and `pane` has the pictures too. The crew finds waypoints in `database`.
 pub fn fly_blocking<C: Camera>(
     arguments: Arguments,
@@ -166,6 +169,19 @@ fn fly_at_blocking<C: Camera>(
 ) -> Result<(), FlightError> {
     if arguments.demo {
         let aircraft = demo::Aircraft::new();
+        return fly_in_blocking(
+            aircraft,
+            arguments,
+            cameras,
+            pane,
+            database,
+            pace,
+            host_terrain,
+        );
+    }
+    if let Some(address) = arguments.msfs {
+        let aircraft = msfs::Aircraft::at(address)?;
+        info!(%address, "{}", msfs::READS_ONLY);
         return fly_in_blocking(
             aircraft,
             arguments,
@@ -302,7 +318,7 @@ fn go_on_blocking<S: Simulator, C: Camera>(
         }
         serving.attend();
         cabin.work(serving.beside());
-        if simulation == S::SILENT {
+        if S::is_gone(simulation) {
             serving.beside().fall_silent();
         }
         serving.beside().put_card(card.is_there());

@@ -15,6 +15,7 @@ publish = false
 avionics-afcs = { git = "https://github.com/luofang34/avionics-core", rev = "85733192850bc13baeff2d3d32c7a75ea2aba00f" }
 avionics-base = { git = "https://github.com/luofang34/avionics-core", rev = "85733192850bc13baeff2d3d32c7a75ea2aba00f" }
 avionics-memory = { git = "https://github.com/luofang34/avionics-core", rev = "85733192850bc13baeff2d3d32c7a75ea2aba00f" }
+avionics-msfs = { git = "https://github.com/luofang34/avionics-core", rev = "85733192850bc13baeff2d3d32c7a75ea2aba00f" }
 avionics-navfiles = { git = "https://github.com/luofang34/avionics-core", rev = "85733192850bc13baeff2d3d32c7a75ea2aba00f" }
 avionics-navpacks = { git = "https://github.com/luofang34/avionics-core", rev = "85733192850bc13baeff2d3d32c7a75ea2aba00f" }
 avionics-plan = { git = "https://github.com/luofang34/avionics-core", rev = "85733192850bc13baeff2d3d32c7a75ea2aba00f" }

@@ -233,6 +233,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "avionics-msfs"
+version = "0.1.0"
+source = "git+https://github.com/luofang34/avionics-core?rev=85733192850bc13baeff2d3d32c7a75ea2aba00f#85733192850bc13baeff2d3d32c7a75ea2aba00f"
+dependencies = [
+ "avionics-base",
+ "thiserror 2.0.27",
+ "tracing",
+]
+
+[[package]]
 name = "avionics-navfiles"
 version = "0.1.0"
 source = "git+https://github.com/luofang34/avionics-core?rev=85733192850bc13baeff2d3d32c7a75ea2aba00f#85733192850bc13baeff2d3d32c7a75ea2aba00f"
@@ -5572,6 +5582,7 @@ dependencies = [
  "avionics-afcs",
  "avionics-base",
  "avionics-memory",
+ "avionics-msfs",
  "avionics-plan",
  "avionics-servos",
  "avionics-simulate",

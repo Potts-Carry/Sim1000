@@ -35,6 +35,12 @@ pub(crate) trait Simulator {
     /// Whether the simulation stands still because somebody wants it to.
     fn is_paused(simulation: Self::Simulation) -> bool;
 
+    /// Whether nothing of a flight is told any more. What the sensors said last is not for the time that goes on
+    /// from there.
+    fn is_gone(simulation: Self::Simulation) -> bool {
+        simulation == Self::SILENT
+    }
+
     /// Turns what was `heard` into a turn of the deck.
     fn turn(
         &mut self,

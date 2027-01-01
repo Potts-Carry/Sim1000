@@ -16,6 +16,7 @@ path = "src/main.rs"
 avionics-afcs = { workspace = true }
 avionics-base = { workspace = true }
 avionics-memory = { workspace = true }
+avionics-msfs = { workspace = true }
 avionics-plan = { workspace = true }
 avionics-servos = { workspace = true }
 avionics-simulate = { workspace = true }
@@ -46,6 +47,7 @@ objc2-app-kit = { version = "0.2.2", default-features = false, features = ["std"
 objc2-foundation = { version = "0.2.2", default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSString", "NSThread"] }
 
 [dev-dependencies]
+avionics-msfs = { workspace = true, features = ["stand-in"] }
 avionics-xplane = { workspace = true, features = ["stand-in"] }
 serialport = { version = "4.10.1", default-features = false }
 

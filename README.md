@@ -24,6 +24,8 @@ target/release/sim1000 --window
 
 The tuning knobs and the transfer keys of both displays set the active and standby frequencies of X-Plane's COM and NAV radios. The softkeys of the transponder set its code and its mode, and have it identify the aircraft. The volume knobs set the volume of these radios on the audio panel of the pilot, and a push on the one for NAV silences that radio, with the Morse letters of its station, or lets it be heard again; X-Plane has no squelch for the one for COM. While the autopilot is engaged, the program also writes aileron, elevator, and elevator-trim servo demands. It writes nothing else to X-Plane.
 
+With `--msfs 127.0.0.1:PORT` instead of `--xplane` the deck flies beside Microsoft Flight Simulator on the same computer, which has to listen for programs at that port. **It only reads there, and no flight has tried it yet**: no knob or key does anything to that simulator, and the deck has no autopilot. The transponder, the volts and the amperes are shown as missing until a flight has shown what the simulator tells of them. So is every other value that the simulator does not tell.
+
 ## Check a change
 
 ```bash
